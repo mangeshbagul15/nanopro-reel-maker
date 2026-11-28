@@ -41,6 +41,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v6_agent_loop", "🔄 Studio V6 — LLM vs AI Agent Loop (Failure → Reflection → Recovery · Live Memory & Cost Meter)"),
     ("v7_cost_room", "💰 Studio V7 — Agent Cost & Latency Control Room (Live Cost Meter · Token Stack · Call Ledger · Latency Waterfall)"),
     ("v8_batch_cycle", "🏦 Studio V8 — SOD·BOD·EOD Batch Cycle Control Room (BFSI · Batch Window Countdown · Dependency DAG · Critical Path · Reconciliation)"),
+    ("v9_vibe_coding", "🚀 Studio V9 — Vibe Coding Step-by-Step Studio (Idea→Prompt→Cursor/Claude→Blueprint→Ship · Camera Zoom-In/Out · Scene Transitions · Motion & Particles)"),
 ]
 
 
@@ -56,6 +57,7 @@ def is_studio_v2_mode(mode_key: str) -> bool:
         "v6_agent_loop",
         "v7_cost_room",
         "v8_batch_cycle",
+        "v9_vibe_coding",
         "v5_live_ide",
         "v7_blueprint_whiteboard",
     ) or mk in STUDIO_PRO_KEYS
@@ -82,8 +84,18 @@ def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto"
         return "cost_room"
     if mk == "v8_batch_cycle":
         return "batch_cycle"
+    if mk == "v9_vibe_coding":
+        return "vibe_coding"
 
     low = f" {str(topic or '').lower()} "
+    vibe_kw = (
+        "vibe coding", "vibe code", "vibe-code", "vibecoding", "cursor", "cursorrules",
+        "claude code", "claude.md", "ai se app", "prompt se app", "coding with ai",
+        "vibe coder", "prompt to app", "ai app builder",
+    )
+    if any(k in low for k in vibe_kw):
+        return "vibe_coding"
+
     dc_kw = (
         "data center", "datacenter", "it park", "port opening", "url whitelist",
         "group policy", "gpo", "active directory", "mcs", "managed cloud",
@@ -217,6 +229,8 @@ def _scene_count_guidance(duration_mode: str, sub_engine: str) -> str:
         return "9 to 12 control-room scenes (Cost Hook -> Token Bloat Anatomy -> Call Ledger -> Anti-Pattern Scan -> Naive vs Optimized Compare -> Fix Cache -> Fix Summarize -> Fix Route/Early Exit -> Latency Waterfall -> Savings Verdict -> CTA)"
     if sub_engine == "batch_cycle":
         return "12 to 15 batch-cycle control-room scenes (Batch Window Hook -> SOD/BOD/EOD Clock Anatomy -> Business Date vs Calendar Date -> Dependency DAG Topology -> Critical Path -> Triggers & Recurring Schedules -> Data Lineage Gate -> SLA Window -> Failure Anatomy -> Recovery Playbook -> Reconciliation -> Orchestrator Compare -> Batch Waterfall Gantt -> Verdict/CTA)"
+    if sub_engine == "vibe_coding":
+        return "12 to 15 punchy vibe-coding scenes (Hook: prompt -> working app -> Prompt Flow PRD/Blueprint/Code -> Blueprint & PRD Gate -> Tool Stack -> Step-by-Step Timeline -> Git Checkpoint Tree -> Spaghetti Trap -> Context Files (.cursorrules/CLAUDE.md) -> Root-Cause Debug Compare -> Vibe vs Traditional -> Rules Checklist -> Before/After Refactor -> Verdict + CTA)"
     return "8 to 11 crisp storyboard scenes (Interview Hook -> Misconception Meter -> Problem Scenario -> Spaghetti vs Clean Hub -> Paired Real-World Analogy -> Takeaway -> Follow CTA)"
 
 
@@ -435,6 +449,27 @@ def _normalize_v2_scenes(
                 vd["cta"].setdefault("option_b", "❌ Legacy Cron")
                 vd["cta"].setdefault("option_a", "✅ Optimized DAG")
                 vd["cta"].setdefault("footer_note", "Save this before your next nightly batch!")
+        elif sub_engine == "vibe_coding":
+            sm = str(vd.get("scene_mode") or "hero_hook").strip()
+            if sm not in (
+                "hero_hook", "prompt_flow", "blueprint_prd", "tool_stack", "step_timeline",
+                "checkpoint_tree", "spaghetti_trap", "context_files", "debug_compare",
+                "vibe_vs_traditional", "rules_checklist", "before_after", "verdict_cta",
+            ):
+                sm = "hero_hook"
+            vd["scene_mode"] = sm
+            if not str(vd.get("caption") or "").strip():
+                vd["caption"] = nar[:120]
+            if sm == "hero_hook" and not str(vd.get("question") or "").strip():
+                vd["question"] = f"Vibe coding kya hai? — {short_top} sirf prompt se app ban jaati hai?"
+            if sm == "verdict_cta":
+                if not isinstance(vd.get("cta"), dict):
+                    vd["cta"] = {}
+                vd["cta"].setdefault("label_b", "TRAP")
+                vd["cta"].setdefault("label_a", "FLOW")
+                vd["cta"].setdefault("option_b", "❌ Spaghetti")
+                vd["cta"].setdefault("option_a", "✅ Vibe Coding")
+                vd["cta"].setdefault("footer_note", "Save this before your next build!")
 
         _engine_labels = {
             "vector_storyboard": ("v2_vector_storyboard", "Studio V2 (Vector Storyboard)"),
@@ -444,6 +479,7 @@ def _normalize_v2_scenes(
             "agent_loop": ("v6_agent_loop", "Studio V6 (LLM vs AI Agent Loop)"),
             "cost_room": ("v7_cost_room", "Studio V7 (Agent Cost & Latency Control Room)"),
             "batch_cycle": ("v8_batch_cycle", "Studio V8 (SOD·BOD·EOD Batch Cycle Control Room)"),
+            "vibe_coding": ("v9_vibe_coding", "Studio V9 (Vibe Coding Step-by-Step Studio)"),
         }
         v_type_out, r_eng_out = _engine_labels.get(sub_engine, (f"v2_{sub_engine}", f"Studio ({sub_engine})"))
 
@@ -2785,6 +2821,359 @@ def _fallback_batch_cycle(topic: str, watermark: str, tone: str, cta_style: str,
     }
 
 
+def _generate_v9_vibe_coding_llm(
+    topic: str,
+    tone: str,
+    duration_mode: str,
+    voice: str,
+    watermark: str,
+    audience_level: str,
+    hook_style: str,
+    cta_style: str,
+    cta_keyword: str,
+) -> Optional[Dict[str, Any]]:
+    lang_instr = _language_rule(voice, topic, tone=tone)
+    sc_guide = _scene_count_guidance(duration_mode, "vibe_coding")
+    cta_note = f"Comment '{cta_keyword.strip().upper()}'" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this before your next build!"
+
+    prompt = f"""You are a Studio V9 "Vibe Coding Step-by-Step Studio" Director.
+Design ONE continuous 9:16 dark "vibe coding control room" storyboard JSON for topic: "{topic}"
+Audience: {audience_level} | Hook: {hook_style} | Final CTA: {cta_note}
+Target Scenes: {sc_guide}
+{lang_instr}
+
+PARADIGM (CRITICAL): Vibe coding = prompt se app banane ka disciplined process — NOT chaos.
+Show: idea -> prompt -> AI IDE (Cursor) / agent (Claude Code) / git (GitHub) -> blueprint & PRD pehle ->
+generate in small steps -> test -> ship. Then show the TRAP (spaghetti + missing git checkpoint -> bugs multiply),
+the guard-rails (context files .cursorrules/CLAUDE.md, root-cause debug prompt, rules checklist),
+a vibe-vs-traditional comparison, a before/after refactor, and a final verdict CTA.
+Reference KPIs (use unless topic implies otherwise): Idea->App 15 min. Prompt chain small steps. Spaghetti = 0 if git checkpoints + small prompts used.
+
+Allowed `scene_mode` values (pick per scene): "hero_hook" | "prompt_flow" | "blueprint_prd" | "tool_stack" | "step_timeline" | "checkpoint_tree" | "spaghetti_trap" | "context_files" | "debug_compare" | "vibe_vs_traditional" | "rules_checklist" | "before_after" | "verdict_cta".
+
+For EVERY scene's `visual_data` provide:
+- `scene_mode`, `hud_pill`, `headline_white` (max 3 words), `headline_accent` (max 3 words), `accent_color` ("cyan"|"slate"|"blue"|"emerald"|"violet"|"amber"|"rose")
+- `question` (only hero_hook), `caption` (one crisp narration line, <=120 chars)
+- `prompt_cards`: list of {{"label":"PRD likho","sub":"scope + features"}} (only prompt_flow; 3 items)
+- `tools`: list of {{"name":"Cursor","sub":"AI IDE · inline edit","color":"cyan"}} (only tool_stack; 3 items)
+- `steps`: list of {{"label":"Idea","sub":"1 min"}} (only step_timeline; 5 items)
+- `checkpoints`: list of {{"label":"init","color":"slate"}} (only checkpoint_tree; 5 items)
+- `bugs`: list of {{"label":"New Bug #1"}} (only spaghetti_trap; 3 items)
+- `context_files`: list of {{"name":".cursorrules","lines":["stack: Next.js + TS","style: clean + tests","never: rm -rf"]}} (only context_files; 2 items)
+- `compare`: list of {{"label":"Speed","old":0.30,"new":0.95}} (only vibe_vs_traditional; 4 rows)
+- `rules`: list of strings (only rules_checklist; 5 items)
+- `before_items` / `after_items`: list of strings (only before_after; 4 each)
+- `metrics`: list of [["15m","IDEA→APP"],["1","PROMPT CHAIN"],["0","SPAGHETTI"]] (only verdict_cta; 3 items)
+- `cta` (ONLY verdict_cta): {{"label_b":"TRAP","label_a":"FLOW","option_b":"❌ Spaghetti","option_a":"✅ Vibe Coding","footer_note":"{cta_note}"}}
+Card labels MUST stay short. Put full sentences only in `question` / `caption` / narration.
+
+Scene arc: hero_hook -> prompt_flow -> blueprint_prd -> tool_stack -> step_timeline -> checkpoint_tree -> spaghetti_trap -> context_files -> debug_compare -> vibe_vs_traditional -> rules_checklist -> before_after -> verdict_cta.
+
+Return STRICT JSON:
+{{ "scenes": [ {{ "scene_id": 1, "role": "hook|misconception|problem|solution|proof|cta", "sfx_cue": "punch_impact|pop_snap|alert_ping|success_chime|whoosh", "narration": "...", "visual_data": {{...}} }} ] }}"""
+
+    raw_text = ""
+    if GEMINI_API_KEY:
+        try:
+            from google import genai
+            client = genai.Client(api_key=GEMINI_API_KEY)
+            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+                try:
+                    res = client.models.generate_content(model=m, contents=prompt)
+                    cand = str(getattr(res, "text", "") or "").strip()
+                    if cand:
+                        raw_text = cand
+                        break
+                except Exception:
+                    continue
+        except Exception:
+            pass
+    if not raw_text and GROQ_API_KEY:
+        try:
+            from groq import Groq
+            gc = Groq(api_key=GROQ_API_KEY)
+            res = gc.chat.completions.create(
+                model="openai/gpt-oss-120b",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.4,
+                timeout=22,
+            )
+            raw_text = res.choices[0].message.content.strip() if res.choices else ""
+        except Exception:
+            pass
+
+    parsed = _extract_json_block(raw_text)
+    if not parsed or not isinstance(parsed.get("scenes"), list) or len(parsed["scenes"]) < 4:
+        return None
+    norm = _normalize_v2_scenes(parsed["scenes"], tone, watermark, "vibe_coding", topic=topic)
+    if len(norm) < 4:
+        return None
+    return {
+        "topic": topic,
+        "v2_engine": "vibe_coding",
+        "art_style": "v2_midnight_navy",
+        "header_brand": (watermark or DEFAULT_WATERMARK).strip(),
+        "scenes": norm,
+    }
+
+
+def _fallback_vibe_coding(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """Deterministic 13-scene Vibe Coding Step-by-Step Studio timeline — never fails, doubles as the reference blueprint."""
+    clean_topic = (topic.strip() or "Vibe Coding Step-by-Step")[:54]
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this before your next build!"
+
+    prompt_cards = [
+        {"label": "PRD likho", "sub": "scope + features"},
+        {"label": "Blueprint banao", "sub": "files + flow"},
+        {"label": "Phir code maango", "sub": "small steps"},
+    ]
+    tools = [
+        {"name": "Cursor", "sub": "AI IDE · inline edit", "color": "cyan"},
+        {"name": "Claude Code", "sub": "CLI agent · repo-wide", "color": "violet"},
+        {"name": "GitHub", "sub": "checkpoints · PRs", "color": "slate"},
+    ]
+    steps = [
+        {"label": "Idea", "sub": "1 min"},
+        {"label": "Prompt", "sub": "3 min"},
+        {"label": "Generate", "sub": "6 min"},
+        {"label": "Test", "sub": "3 min"},
+        {"label": "Ship", "sub": "2 min"},
+    ]
+    checkpoints = [
+        {"label": "init", "color": "slate"},
+        {"label": "prd.md", "color": "cyan"},
+        {"label": "feat/auth", "color": "blue"},
+        {"label": "fix/bug", "color": "amber"},
+        {"label": "release", "color": "emerald"},
+    ]
+    bugs = [{"label": "New Bug #1"}, {"label": "New Bug #2"}, {"label": "New Bug #3"}]
+    context_files = [
+        {"name": ".cursorrules", "lines": ["stack: Next.js + TS", "style: clean + tests", "never: rm -rf"]},
+        {"name": "CLAUDE.md", "lines": ["run: pnpm dev", "tone: concise", "rules: small prompts"]},
+    ]
+    compare = [
+        {"label": "Speed", "old": 0.30, "new": 0.95},
+        {"label": "Safety", "old": 0.85, "new": 0.55},
+        {"label": "Cost", "old": 0.35, "new": 0.80},
+        {"label": "Prod scale", "old": 0.90, "new": 0.60},
+    ]
+    rules = [
+        "Pehle blueprint & PRD",
+        "Small prompts rakho",
+        "Git checkpoint har step",
+        "Context file (.cursorrules)",
+        "Root-cause prompt, error paste nahi",
+    ]
+    before_items = ["1 file, 500 lines", "no tests", "hidden side-effects", "breaks on change"]
+    after_items = ["modules split", "tests cover", "pure functions", "safe to change"]
+    metrics = [["15m", "IDEA→APP"], ["1", "PROMPT CHAIN"], ["0", "SPAGHETTI"]]
+
+    scenes = [
+        {
+            "role": "hook",
+            "duration": 4.6,
+            "sfx_cue": "punch_impact",
+            "narration": "Sirf prompt likha — aur 15 minute me ek working app ban gayi. Ye hai vibe coding. Par rukna, sirf prompt maarna kaafi nahi — ek disciplined step-by-step process chahiye.",
+            "visual_data": {
+                "scene_mode": "hero_hook",
+                "hud_pill": "VIBE CODING · LIVE",
+                "headline_white": "Prompt se",
+                "headline_accent": "working app",
+                "accent_color": "cyan",
+                "question": f"Vibe coding kya hai? — {clean_topic} sirf prompt se app ban jaati hai?",
+                "caption": "Idea → App · 15 min · AI likhta hai, tum direct karte ho",
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Vibe coding ka real flow ye hai: pehle PRD likho, phir blueprint banao, aur phir chhote chhote prompts me code maango. Bade prompt se spaghetti banti hai.",
+            "visual_data": {
+                "scene_mode": "prompt_flow",
+                "hud_pill": "PROMPT FLOW",
+                "headline_white": "Teen step",
+                "headline_accent": "prompt chain",
+                "accent_color": "cyan",
+                "caption": "PRD → Blueprint → Code · chhote prompts",
+                "prompt_cards": prompt_cards,
+            },
+        },
+        {
+            "role": "misconception",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Sabse bada rule — code se pehle PRD aur blueprint. Pehle scope, features aur files tay karo, tabhi AI sahi code dega.",
+            "visual_data": {
+                "scene_mode": "blueprint_prd",
+                "hud_pill": "PRD → BLUEPRINT",
+                "headline_white": "Code se",
+                "headline_accent": "pehle socho",
+                "accent_color": "violet",
+                "caption": "rule: PRD → Blueprint → Code",
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Tool stack simple rakho: Cursor editing ke liye, Claude Code repo-wide agent ke liye, aur GitHub checkpoints ke liye. IDE plus agent plus git — zero to live.",
+            "visual_data": {
+                "scene_mode": "tool_stack",
+                "hud_pill": "TOOL STACK",
+                "headline_white": "Cursor · Claude",
+                "headline_accent": "· GitHub",
+                "accent_color": "cyan",
+                "caption": "IDE + agent + git = zero-to-live",
+                "tools": tools,
+            },
+        },
+        {
+            "role": "proof",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Poori journey sirf 15 minute: idea, prompt, generate, test, ship. Har step chhota, har step verifiable.",
+            "visual_data": {
+                "scene_mode": "step_timeline",
+                "hud_pill": "STEP-BY-STEP",
+                "headline_white": "Idea → Ship",
+                "headline_accent": "15 min",
+                "accent_color": "amber",
+                "caption": "Idea → Prompt → Generate → Test → Ship",
+                "steps": steps,
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.2,
+            "sfx_cue": "success_chime",
+            "narration": "Har step pe git checkpoint lagao — init, prd, feature, fix, release. Agar AI kuch todh de, tum safe undo kar sakte ho.",
+            "visual_data": {
+                "scene_mode": "checkpoint_tree",
+                "hud_pill": "GIT CHECKPOINTS",
+                "headline_white": "Har step",
+                "headline_accent": "ek commit",
+                "accent_color": "emerald",
+                "caption": "init → prd → feat → fix → release",
+                "checkpoints": checkpoints,
+            },
+        },
+        {
+            "role": "problem",
+            "duration": 5.2,
+            "sfx_cue": "alert_ping",
+            "narration": "Aur yahi trap hai: ek bug fix karne bologe, AI teen naye bugs bana dega — kyunki koi git checkpoint nahi aur prompts bade the.",
+            "visual_data": {
+                "scene_mode": "spaghetti_trap",
+                "hud_pill": "SPAGHETTI TRAP",
+                "headline_white": "1 bug →",
+                "headline_accent": "+3 naye bugs",
+                "accent_color": "rose",
+                "caption": "No checkpoint + bade prompts = spaghetti",
+                "bugs": bugs,
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Guard rail ke liye context file banao — .cursorrules aur CLAUDE.md. Isme stack, style aur hard rules likho, taaki AI tumhara tarika follow kare.",
+            "visual_data": {
+                "scene_mode": "context_files",
+                "hud_pill": "CONTEXT FILES",
+                "headline_white": "AI ko",
+                "headline_accent": "style sikhao",
+                "accent_color": "violet",
+                "caption": ".cursorrules + CLAUDE.md = taught rules",
+                "context_files": context_files,
+            },
+        },
+        {
+            "role": "proof",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Debug karte waqt poora traceback paste na karo. Root cause pucho: kya expected tha, kya hua, kaunsi file aur line — phir asli fix milta hai.",
+            "visual_data": {
+                "scene_mode": "debug_compare",
+                "hud_pill": "ROOT-CAUSE DEBUG",
+                "headline_white": "Error paste",
+                "headline_accent": "vs root cause",
+                "accent_color": "emerald",
+                "caption": "symptom → cause → real fix",
+            },
+        },
+        {
+            "role": "proof",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Vibe coding speed deta hai, traditional approach safety deta hai. Production me dono chahiye — vibe ke saath discipline.",
+            "visual_data": {
+                "scene_mode": "vibe_vs_traditional",
+                "hud_pill": "VIBE vs TRADITIONAL",
+                "headline_white": "Speed vs",
+                "headline_accent": "safety",
+                "accent_color": "cyan",
+                "caption": "production me vibe + discipline",
+                "compare": compare,
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.2,
+            "sfx_cue": "success_chime",
+            "narration": "Ye paanch rules yaad rakho: pehle blueprint, chhote prompts, git checkpoint har step, context file, aur root-cause prompt. Habit banao, phir vibe coding safe hai.",
+            "visual_data": {
+                "scene_mode": "rules_checklist",
+                "hud_pill": "RULES CHECKLIST",
+                "headline_white": "5 rules",
+                "headline_accent": "safe vibe",
+                "accent_color": "emerald",
+                "caption": "habit banao · phir vibe coding safe hai",
+                "rules": rules,
+            },
+        },
+        {
+            "role": "proof",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Before: ek hi file me 500 lines, no tests, hidden side-effects. After: modules split, tests cover, pure functions — change karna safe ho gaya.",
+            "visual_data": {
+                "scene_mode": "before_after",
+                "hud_pill": "BEFORE → AFTER",
+                "headline_white": "Spaghetti se",
+                "headline_accent": "clean code",
+                "accent_color": "amber",
+                "caption": "refactor: modular · tested · safe",
+                "before_items": before_items,
+                "after_items": after_items,
+            },
+        },
+        {
+            "role": "cta",
+            "duration": 4.0,
+            "sfx_cue": "whoosh",
+            "narration": f"Toh vibe coding ka matlab random nahi — ek disciplined step-by-step process hai. Blueprint, chhote prompts, git checkpoints aur context files apnao. {cta_note}",
+            "visual_data": {
+                "scene_mode": "verdict_cta",
+                "hud_pill": "VERDICT · VIBE",
+                "headline_white": "Idea → App",
+                "headline_accent": "15 min",
+                "accent_color": "emerald",
+                "caption": "Idea→App 15m · spaghetti 0 · level: shipped",
+                "metrics": metrics,
+                "cta": {"label_b": "TRAP", "label_a": "FLOW", "option_b": "❌ Spaghetti", "option_a": "✅ Vibe Coding", "footer_note": cta_note},
+            },
+        },
+    ]
+    return {
+        "topic": topic,
+        "v2_engine": "vibe_coding",
+        "art_style": "v2_midnight_navy",
+        "header_brand": (watermark or DEFAULT_WATERMARK).strip(),
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "vibe_coding", topic=topic),
+    }
+
+
 def generate_v2_timeline(
     topic: str,
     v2_mode: str = "v2_auto",
@@ -2862,6 +3251,13 @@ def generate_v2_timeline(
         )
         if tl is None:
             tl = _fallback_batch_cycle(topic, wm_clean, tone, cta_style, cta_keyword)
+    elif sub == "vibe_coding":
+        tl = _generate_v9_vibe_coding_llm(
+            topic, tone, duration_mode, voice, wm_clean,
+            audience_level, hook_style, cta_style, cta_keyword,
+        )
+        if tl is None:
+            tl = _fallback_vibe_coding(topic, wm_clean, tone, cta_style, cta_keyword)
     else:
         tl = _generate_v2_vector_llm(
             topic, tone, duration_mode, voice, wm_clean,

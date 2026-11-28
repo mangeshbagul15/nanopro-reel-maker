@@ -23,7 +23,7 @@ _RELOAD_ORDER = [
     "core.director", "core.voice", "core.thumbnail_engine", "core.animator", "core.subtitles",
     "core.renderer", "core.quality_gate", "core.studio_v2_director",
     "core.studio_v2_vector", "core.studio_v2_isometric",
-    "core.studio_v3_ide", "core.studio_v4_whiteboard", "core.studio_v5_datacenter", "core.studio_v6_agent_loop", "core.studio_v7_cost_room", "core.studio_v8_batch_cycle", "core.studio_pro_engines", "core.uploader",
+    "core.studio_v3_ide", "core.studio_v4_whiteboard", "core.studio_v5_datacenter", "core.studio_v6_agent_loop", "core.studio_v7_cost_room", "core.studio_v8_batch_cycle", "core.studio_v9_vibe_coding", "core.studio_pro_engines", "core.uploader",
 ]
 _loaded_core = [m for m in _RELOAD_ORDER if m in sys.modules] + [
     k for k in list(sys.modules.keys()) if k.startswith("core.") and k not in _RELOAD_ORDER
@@ -70,6 +70,7 @@ from core.studio_v5_datacenter import (
 from core.studio_v6_agent_loop import render_v6_agent_loop_scene_frames
 from core.studio_v7_cost_room import render_v7_cost_room_scene_frames
 from core.studio_v8_batch_cycle import render_v8_batch_cycle_scene_frames
+from core.studio_v9_vibe_coding import render_v9_vibe_coding_scene_frames
 from core.studio_pro_engines import (
     STUDIO_PRO_KEYS,
     render_studio_pro_scene_frames,
@@ -1208,7 +1209,7 @@ with tab_create:
                     if sc_start - 0.1 <= float(w.get("start", 0.0)) <= sc_end + 0.1
                 ]
                 v_type = str(sc_obj.get("visual_type") or "")
-                if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle") or v_type in STUDIO_PRO_KEYS:
+                if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle", "v9_vibe_coding") or v_type in STUDIO_PRO_KEYS:
                     sc_obj.setdefault("visual_data", {})["watermark"] = channel_watermark
                 if v_type == "v2_vector_storyboard":
                     render_v2_vector_scene_frames(
@@ -1292,6 +1293,18 @@ with tab_create:
                     )
                 elif v_type == "v8_batch_cycle":
                     render_v8_batch_cycle_scene_frames(
+                        sc_obj,
+                        idx_i + 1,
+                        prev_scene=(aligned_scenes[idx_i - 1] if idx_i > 0 else None),
+                        format_ratio=aspect_ratio[0],
+                        scene_words=sc_words,
+                        tone=chosen_tone,
+                        fps=export_fps,
+                        res_scale=export_scale,
+                        frame_ext=export_ext,
+                    )
+                elif v_type == "v9_vibe_coding":
+                    render_v9_vibe_coding_scene_frames(
                         sc_obj,
                         idx_i + 1,
                         prev_scene=(aligned_scenes[idx_i - 1] if idx_i > 0 else None),
@@ -1686,6 +1699,19 @@ with tab_create:
                                 f"- **Critical Path:** {_path.get('label', '5h 20m')} · "
                                 f"slack {_slack.get('label', '2h 40m')} · "
                                 f"risk {v_data.get('naive_risk', '1 in 4')} → {v_data.get('opt_risk', '0')}"
+                            )
+                        elif v_type == "v9_vibe_coding":
+                            _metrics = v_data.get("metrics") or []
+                            _metric_txt = " · ".join(
+                                f"{m[0]} {m[1]}" for m in _metrics if isinstance(m, (list, tuple)) and len(m) > 1
+                            )
+                            st.markdown(f"- **Vibe Coding Mode:** `{v_data.get('scene_mode', 'hero_hook')}`")
+                            st.markdown(
+                                f"- **Headline:** {v_data.get('headline_white', '')} "
+                                f"{v_data.get('headline_accent', '')} · accent `{v_data.get('accent_color', 'cyan')}`"
+                            )
+                            st.markdown(
+                                f"- **Reference KPIs:** {_metric_txt or 'Idea→App 15m · prompt chain small · spaghetti 0'}"
                             )
                         elif v_type in ("v2_vector_storyboard", "v2_spatial_isometric"):
                             st.markdown(f"- **Studio Mode:** `{v_data.get('widget_type') or v_data.get('scene_mode', 'world_cam')}`")
