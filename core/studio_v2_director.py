@@ -43,6 +43,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v8_batch_cycle", "🏦 Studio V8 — SOD·BOD·EOD Batch Cycle Control Room (BFSI · Batch Window Countdown · Dependency DAG · Critical Path · Reconciliation)"),
     ("v9_vibe_coding", "🚀 Studio V9 — Vibe Coding Step-by-Step Studio (Idea→Prompt→Cursor/Claude→Blueprint→Ship · Camera Zoom-In/Out · Scene Transitions · Motion & Particles)"),
     ("v10_mega_world_pro", "🚀 Studio V10 — Mega Tech World Pro (8-District 2.5D Enterprise World · In-Place Cutaway · Unified Camera Rig · Ambient Traffic, Fiber & Data Pipelines)"),
+    ("v11_security_supplychain", "🛡️ Studio V11 — Supply-Chain & Cyber Incident World (5-Zone 2.5D Infra · Token Theft → SOC Containment → Data Audit · In-Place Consoles · Threat Radar)"),
 ]
 
 
@@ -60,6 +61,7 @@ def is_studio_v2_mode(mode_key: str) -> bool:
         "v8_batch_cycle",
         "v9_vibe_coding",
         "v10_mega_world_pro",
+        "v11_security_supplychain",
         "v5_live_ide",
         "v7_blueprint_whiteboard",
     ) or mk in STUDIO_PRO_KEYS
@@ -90,8 +92,20 @@ def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto"
         return "vibe_coding"
     if mk == "v10_mega_world_pro":
         return "mega_world_pro"
+    if mk == "v11_security_supplychain":
+        return "security_supplychain"
 
     low = f" {str(topic or '').lower()} "
+    sec_kw = (
+        "github breach", "token theft", "supply chain", "supply-chain", "cyber incident",
+        "soc", "devsecops", "zero trust", "zero-trust", "signing key", "key rotation",
+        "token rotation", "stolen token", "ghp_", "infosec", "security incident",
+        "attacker", "api rate spike", "project granite", "code fortress", "data vault",
+        "unauthorized repo", "ai-assisted scan",
+    )
+    if any(k in low for k in sec_kw):
+        return "security_supplychain"
+
     mega_kw = (
         "mega tech world", "mega world", "tech world", "enterprise world", "2.5d world",
         "isometric world", "city simulation", "digital twin", "smart city", "tech city",
@@ -245,6 +259,8 @@ def _scene_count_guidance(duration_mode: str, sub_engine: str) -> str:
         return "12 to 15 punchy vibe-coding scenes (Hook: prompt -> working app -> Prompt Flow PRD/Blueprint/Code -> Blueprint & PRD Gate -> Tool Stack -> Step-by-Step Timeline -> Git Checkpoint Tree -> Spaghetti Trap -> Context Files (.cursorrules/CLAUDE.md) -> Root-Cause Debug Compare -> Vibe vs Traditional -> Rules Checklist -> Before/After Refactor -> Verdict + CTA)"
     if sub_engine == "mega_world_pro":
         return "8 to 10 continuous 2.5D mega-world scenes (World Overview & Route -> In-Place Cutaway Arrival -> Deep IDE/Query Execution -> Source Ingestion & CDC/Batch Sync -> Cloud Processing & Storage -> Warehouse Modeling & SQL Grid -> DAG Orchestration & Dependency Flow -> In-Place Failure-to-Recovery Replay -> Multi-District Architecture Recap & Trade-Off -> Final Verdict & World Zoom-Out)"
+    if sub_engine == "security_supplychain":
+        return "8 continuous 2.5D cyber-world scenes (Hook & Perimeter Overview -> Token Theft Vector (Workstation Cutaway) -> Unauthorized Repo Access & AI-Assisted Scan -> Anomaly Detection & SOC Alert -> Project Granite Containment Lock (Revoke/Rotate/Pause) -> Supply-Chain Build Integrity Gate -> Customer Data Isolation Audit -> DevSecOps Takeaways & Zoom-Out Verdict)"
     return "8 to 11 crisp storyboard scenes (Interview Hook -> Misconception Meter -> Problem Scenario -> Spaghetti vs Clean Hub -> Paired Real-World Analogy -> Takeaway -> Follow CTA)"
 
 
@@ -504,6 +520,26 @@ def _normalize_v2_scenes(
                 vd["cta"].setdefault("option_b", "❌ Single-node")
                 vd["cta"].setdefault("option_a", "✅ Distributed World")
                 vd["cta"].setdefault("footer_note", "Save this architecture before your next build!")
+        elif sub_engine == "security_supplychain":
+            sm = str(vd.get("scene_mode") or "perimeter_overview").strip()
+            if sm not in (
+                "perimeter_overview", "token_theft", "repo_scan", "soc_alert", "granite_lock",
+                "build_gate", "data_audit", "devsecops_verdict",
+            ):
+                sm = "perimeter_overview"
+            vd["scene_mode"] = sm
+            if not str(vd.get("caption") or "").strip():
+                vd["caption"] = nar[:120]
+            if sm == "perimeter_overview" and not str(vd.get("question") or "").strip():
+                vd["question"] = f"Ek hi 2.5D cyber world me breach se recovery tak — {short_top} SOC kaise contain karta hai?"
+            if sm == "devsecops_verdict":
+                if not isinstance(vd.get("cta"), dict):
+                    vd["cta"] = {}
+                vd["cta"].setdefault("label_b", "EXPOSED")
+                vd["cta"].setdefault("label_a", "SECURED")
+                vd["cta"].setdefault("option_b", "❌ Long-Lived PAT")
+                vd["cta"].setdefault("option_a", "✅ Zero-Trust CI/CD")
+                vd["cta"].setdefault("footer_note", "Save this before your next build!")
 
         _engine_labels = {
             "vector_storyboard": ("v2_vector_storyboard", "Studio V2 (Vector Storyboard)"),
@@ -515,6 +551,7 @@ def _normalize_v2_scenes(
             "batch_cycle": ("v8_batch_cycle", "Studio V8 (SOD·BOD·EOD Batch Cycle Control Room)"),
             "vibe_coding": ("v9_vibe_coding", "Studio V9 (Vibe Coding Step-by-Step Studio)"),
             "mega_world_pro": ("v10_mega_world_pro", "Studio V10 (Mega Tech World Pro)"),
+            "security_supplychain": ("v11_security_supplychain", "Studio V11 (Supply-Chain & Cyber Incident World)"),
         }
         v_type_out, r_eng_out = _engine_labels.get(sub_engine, (f"v2_{sub_engine}", f"Studio ({sub_engine})"))
 
@@ -3502,6 +3539,277 @@ def _fallback_mega_world_pro(topic: str, watermark: str, tone: str, cta_style: s
     }
 
 
+def _generate_v11_security_supplychain_llm(
+    topic: str,
+    tone: str,
+    duration_mode: str,
+    voice: str,
+    watermark: str,
+    audience_level: str,
+    hook_style: str,
+    cta_style: str,
+    cta_keyword: str,
+) -> Optional[Dict[str, Any]]:
+    lang_instr = _language_rule(voice, topic, tone=tone)
+    sc_guide = _scene_count_guidance(duration_mode, "security_supplychain")
+    cta_note = f"Comment '{cta_keyword.strip().upper()}'" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this before your next build!"
+
+    prompt = f"""You are a Studio V11 "Supply-Chain & Cyber Incident World" Director — a 2.5D cyber-infrastructure simulation engine.
+Design ONE continuous 9:16 cyber-world storyboard JSON for topic: "{topic}"
+Audience: {audience_level} | Hook: {hook_style} | Final CTA: {cta_note}
+Target Scenes: {sc_guide}
+{lang_instr}
+
+PARADIGM (CRITICAL): ONE unified 2.5D world (5 zones: Employee Workstation & Credential Vault,
+Enterprise GitHub & Source Code Fortress, Attacker AI-Assisted Automation Node (external, dark-crimson),
+SOC Incident Response War Room "Project Granite", Customer Production & Business Data Vault).
+The camera flies smoothly between zones — never hard cuts; zoom-in opens walls in place (dollhouse cutaway).
+The incident phases progress BREACH -> CONTAINMENT -> AUDIT across the 8 scenes.
+
+Allowed `scene_mode` values (pick per scene, in this EXACT order):
+"perimeter_overview" | "token_theft" | "repo_scan" | "soc_alert" | "granite_lock" | "build_gate" | "data_audit" | "devsecops_verdict".
+
+For EVERY scene's `visual_data` provide:
+- `scene_mode`, `phase` ("BREACH"|"CONTAINMENT"|"AUDIT"), `hud_pill`, `headline_white` (max 3 words), `headline_accent` (max 3 words), `accent_color` ("cyan"|"slate"|"blue"|"indigo"|"emerald"|"violet"|"amber"|"orange"|"rose")
+- `question` (only perimeter_overview), `caption` (one crisp narration line, <=120 chars)
+- `token`: {{"label":"GitHub Auth Token","masked":"ghp_****4f2a","scope":"repo:internal-core","state":"compromised"}} (only token_theft / granite_lock)
+- `repos`: list of {{"name":"main","state":"clean|scan|modified","diff":"+12 / -4"}} (only repo_scan; 3 items)
+- `alerts`: list of {{"name":"API rate spike 340%","sev":"critical|high|med"}} (only soc_alert; 3-4 items)
+- `containment`: list of {{"step":"REVOKE stolen GitHub tokens","detail":"all PAT + SSH keys"}} (only granite_lock; 3 items: REVOKE, ROTATE, PAUSE)
+- `gate`: {{"name":"Signed Build Verification","verified":true,"detail":"checksum + provenance OK","blocked":"tampered code blocked"}} (only build_gate)
+- `audit`: list of {{"label":"Unauthorized Customer Data Access","value":"0","ok":true}} (only data_audit; 3 items)
+- `verdict`: list of {{"title":"Short-Lived Tokens","sub":"OIDC · 15-min TTL"}} (only devsecops_verdict; 3 items)
+- `metrics`: list of [["0","BREACHES"],["100%","SIGNED"],["0","DATA LEAKS"]] (only devsecops_verdict; 3 items)
+- `cta` (ONLY devsecops_verdict): {{"label_b":"EXPOSED","label_a":"SECURED","option_b":"❌ Long-Lived PAT","option_a":"✅ Zero-Trust CI/CD","footer_note":"{cta_note}"}}
+Card labels MUST stay short. Put full sentences only in `question` / `caption` / narration.
+
+Scene arc: perimeter_overview -> token_theft -> repo_scan -> soc_alert -> granite_lock -> build_gate -> data_audit -> devsecops_verdict.
+
+Return STRICT JSON:
+{{ "scenes": [ {{ "scene_id": 1, "role": "hook|problem|solution|proof|cta", "sfx_cue": "punch_impact|pop_snap|alert_ping|success_chime|whoosh", "narration": "...", "visual_data": {{...}} }} ] }}"""
+
+    raw_text = ""
+    if GEMINI_API_KEY:
+        try:
+            from google import genai
+            client = genai.Client(api_key=GEMINI_API_KEY)
+            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+                try:
+                    res = client.models.generate_content(model=m, contents=prompt)
+                    cand = str(getattr(res, "text", "") or "").strip()
+                    if cand:
+                        raw_text = cand
+                        break
+                except Exception:
+                    continue
+        except Exception:
+            pass
+    if not raw_text and GROQ_API_KEY:
+        try:
+            from groq import Groq
+            gc = Groq(api_key=GROQ_API_KEY)
+            res = gc.chat.completions.create(
+                model="openai/gpt-oss-120b",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.4,
+                timeout=22,
+            )
+            raw_text = res.choices[0].message.content.strip() if res.choices else ""
+        except Exception:
+            pass
+
+    parsed = _extract_json_block(raw_text)
+    if not parsed or not isinstance(parsed.get("scenes"), list) or len(parsed["scenes"]) < 4:
+        return None
+    norm = _normalize_v2_scenes(parsed["scenes"], tone, watermark, "security_supplychain", topic=topic)
+    if len(norm) < 4:
+        return None
+    return {
+        "topic": topic,
+        "v2_engine": "security_supplychain",
+        "art_style": "v2_midnight_navy",
+        "header_brand": (watermark or DEFAULT_WATERMARK).strip(),
+        "scenes": norm,
+    }
+
+
+def _fallback_security_supplychain(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """Deterministic 8-scene Studio V11 Supply-Chain & Cyber Incident World timeline — never fails."""
+    clean_topic = (topic.strip() or "GitHub Supply-Chain Incident")[:54]
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this before your next build!"
+
+    token = {"label": "GitHub Auth Token", "masked": "ghp_****4f2a", "scope": "repo:internal-core", "state": "compromised"}
+    repos = [
+        {"name": "main", "state": "clean", "diff": "+0 / -0"},
+        {"name": "release", "state": "scan", "diff": "+12 / -4"},
+        {"name": "internal-core", "state": "modified", "diff": "+8 / -9"},
+    ]
+    alerts = [
+        {"name": "API rate spike 340%", "sev": "high"},
+        {"name": "Token replay · off-hours", "sev": "critical"},
+        {"name": "Repo write burst", "sev": "high"},
+        {"name": "CI queue anomaly", "sev": "med"},
+    ]
+    containment = [
+        {"step": "REVOKE stolen GitHub tokens", "detail": "all PAT + SSH keys"},
+        {"step": "ROTATE signing keys", "detail": "old → revoked · new → active"},
+        {"step": "PAUSE dev/build pipelines", "detail": "CI/CD freeze locks engaged"},
+    ]
+    gate = {"name": "Signed Build Verification", "verified": True, "detail": "checksum + provenance OK", "blocked": "tampered code blocked"}
+    audit = [
+        {"label": "Unauthorized Customer Data Access", "value": "0", "ok": True},
+        {"label": "Clean Release Binaries", "value": "100%", "ok": True},
+        {"label": "Segmented Cluster Isolation", "value": "4/4", "ok": True},
+    ]
+    verdict = [
+        {"title": "Short-Lived Tokens", "sub": "OIDC · 15-min TTL"},
+        {"title": "Signing-Key Rotation", "sub": "auto-rotate daily"},
+        {"title": "Zero-Trust CI/CD", "sub": "signed artefacts only"},
+    ]
+    metrics = [["0", "BREACHES"], ["100%", "SIGNED"], ["0", "DATA LEAKS"]]
+
+    scenes = [
+        {
+            "role": "hook",
+            "duration": 5.0,
+            "sfx_cue": "punch_impact",
+            "narration": "Ek hi 2.5D cyber world me breach se recovery tak sab kuch live dikhta hai — workstation, GitHub source fortress, attacker node, SOC war room aur customer data vault. Chalo perimeter dekhte hain.",
+            "visual_data": {
+                "scene_mode": "perimeter_overview",
+                "phase": "BREACH",
+                "hud_pill": "PERIMETER · BREACH",
+                "headline_white": "Ek world",
+                "headline_accent": "cyber incident",
+                "accent_color": "cyan",
+                "question": f"Ek hi 2.5D cyber world me breach se recovery tak — {clean_topic} SOC kaise contain karta hai?",
+                "caption": "5 zones · normal commits loud → crimson threat pulse at attacker node",
+            },
+        },
+        {
+            "role": "problem",
+            "duration": 5.0,
+            "sfx_cue": "alert_ping",
+            "narration": "Pehla vector: workstation ke credential vault se ek GitHub auth token chori ho jata hai aur bahar attacker node tak exfiltrate ho jata hai.",
+            "visual_data": {
+                "scene_mode": "token_theft",
+                "phase": "BREACH",
+                "hud_pill": "TOKEN THEFT · BREACH",
+                "headline_white": "Token chori",
+                "headline_accent": "exfiltration",
+                "accent_color": "rose",
+                "caption": "compromised GitHub PAT glows crimson · exfiltrates to attacker node",
+                "token": token,
+            },
+        },
+        {
+            "role": "problem",
+            "duration": 5.2,
+            "sfx_cue": "alert_ping",
+            "narration": "Ab stolen token ko source fortress me replay kiya jata hai — ek AI-assisted scanner repos index karta hai, source trees clone karta hai aur unauthorized diff modifications try karta hai.",
+            "visual_data": {
+                "scene_mode": "repo_scan",
+                "phase": "BREACH",
+                "hud_pill": "REPO SCAN · BREACH",
+                "headline_white": "Unauthorized",
+                "headline_accent": "repo access",
+                "accent_color": "orange",
+                "caption": "AI scanner beam indexes repos · clone + diff modification attempt",
+                "repos": repos,
+            },
+        },
+        {
+            "role": "problem",
+            "duration": 5.0,
+            "sfx_cue": "alert_ping",
+            "narration": "Off-hours me API rate spike aur token replay detect hota hai — SOC war room me crimson alerts fire hote hain, camera me halka micro-shake.",
+            "visual_data": {
+                "scene_mode": "soc_alert",
+                "phase": "CONTAINMENT",
+                "hud_pill": "SOC ALERT · CONTAINMENT",
+                "headline_white": "Anomaly",
+                "headline_accent": "detected",
+                "accent_color": "rose",
+                "caption": "off-hours API spike + token replay · crimson SOC telemetry",
+                "alerts": alerts,
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.4,
+            "sfx_cue": "pop_snap",
+            "narration": "Project Granite engage hota hai — ek hi scene me SOC console khulta hai aur teen rapid defenses chalti hain: stolen tokens revoke, signing keys rotate aur build pipelines pause.",
+            "visual_data": {
+                "scene_mode": "granite_lock",
+                "phase": "CONTAINMENT",
+                "hud_pill": "PROJECT GRANITE · LOCK",
+                "headline_white": "Containment",
+                "headline_accent": "in place",
+                "accent_color": "amber",
+                "caption": "revoke → rotate → pause · old key revoked · CI/CD frozen",
+                "containment": containment,
+                "token": token,
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.0,
+            "sfx_cue": "success_chime",
+            "narration": "Supply-chain gate pe signed build verification tampered ya unverified code ko customer software update channel me jaane se block kar deta hai.",
+            "visual_data": {
+                "scene_mode": "build_gate",
+                "phase": "CONTAINMENT",
+                "hud_pill": "BUILD INTEGRITY GATE",
+                "headline_white": "Signed build",
+                "headline_accent": "verified only",
+                "accent_color": "emerald",
+                "caption": "checksum + provenance verified · tampered code blocked",
+                "gate": gate,
+            },
+        },
+        {
+            "role": "proof",
+            "duration": 5.0,
+            "sfx_cue": "success_chime",
+            "narration": "Ab customer data vault ka isolation audit — emerald scan confirm karta hai ki zero unauthorized customer data access hua aur release binaries clean hain.",
+            "visual_data": {
+                "scene_mode": "data_audit",
+                "phase": "AUDIT",
+                "hud_pill": "CUSTOMER DATA AUDIT",
+                "headline_white": "Zero data",
+                "headline_accent": "leakage",
+                "accent_color": "emerald",
+                "caption": "0 unauthorized access · clean release binaries · 4/4 clusters",
+                "audit": audit,
+            },
+        },
+        {
+            "role": "cta",
+            "duration": 4.6,
+            "sfx_cue": "whoosh",
+            "narration": f"Toh yahi DevSecOps verdict hai — short-lived tokens, automatic signing-key rotation aur zero-trust CI/CD. {cta_note}",
+            "visual_data": {
+                "scene_mode": "devsecops_verdict",
+                "phase": "AUDIT",
+                "hud_pill": "DEVSECOPS VERDICT",
+                "headline_white": "Zero-trust",
+                "headline_accent": "shipped",
+                "accent_color": "emerald",
+                "caption": "short-lived tokens · key rotation · zero-trust CI/CD",
+                "verdict": verdict,
+                "metrics": metrics,
+                "cta": {"label_b": "EXPOSED", "label_a": "SECURED", "option_b": "❌ Long-Lived PAT", "option_a": "✅ Zero-Trust CI/CD", "footer_note": cta_note},
+            },
+        },
+    ]
+    return {
+        "topic": topic,
+        "v2_engine": "security_supplychain",
+        "art_style": "v2_midnight_navy",
+        "header_brand": (watermark or DEFAULT_WATERMARK).strip(),
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "security_supplychain", topic=topic),
+    }
+
+
 def generate_v2_timeline(
     topic: str,
     v2_mode: str = "v2_auto",
@@ -3593,6 +3901,13 @@ def generate_v2_timeline(
         )
         if tl is None:
             tl = _fallback_mega_world_pro(topic, wm_clean, tone, cta_style, cta_keyword)
+    elif sub == "security_supplychain":
+        tl = _generate_v11_security_supplychain_llm(
+            topic, tone, duration_mode, voice, wm_clean,
+            audience_level, hook_style, cta_style, cta_keyword,
+        )
+        if tl is None:
+            tl = _fallback_security_supplychain(topic, wm_clean, tone, cta_style, cta_keyword)
     else:
         tl = _generate_v2_vector_llm(
             topic, tone, duration_mode, voice, wm_clean,
