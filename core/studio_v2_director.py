@@ -40,6 +40,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v5_datacenter_park", "🏢 Studio V5 — Enterprise Data Center & IT Park (Campus → Dept → Engineer Fly-In)"),
     ("v6_agent_loop", "🔄 Studio V6 — LLM vs AI Agent Loop (Failure → Reflection → Recovery · Live Memory & Cost Meter)"),
     ("v7_cost_room", "💰 Studio V7 — Agent Cost & Latency Control Room (Live Cost Meter · Token Stack · Call Ledger · Latency Waterfall)"),
+    ("v8_batch_cycle", "🏦 Studio V8 — SOD·BOD·EOD Batch Cycle Control Room (BFSI · Batch Window Countdown · Dependency DAG · Critical Path · Reconciliation)"),
 ]
 
 
@@ -54,6 +55,7 @@ def is_studio_v2_mode(mode_key: str) -> bool:
         "v5_datacenter_park",
         "v6_agent_loop",
         "v7_cost_room",
+        "v8_batch_cycle",
         "v5_live_ide",
         "v7_blueprint_whiteboard",
     ) or mk in STUDIO_PRO_KEYS
@@ -78,6 +80,8 @@ def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto"
         return "agent_loop"
     if mk == "v7_cost_room":
         return "cost_room"
+    if mk == "v8_batch_cycle":
+        return "batch_cycle"
 
     low = f" {str(topic or '').lower()} "
     dc_kw = (
@@ -113,6 +117,15 @@ def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto"
     )
     if any(k in low for k in agent_kw):
         return "agent_loop"
+
+    batch_kw = (
+        "sod", "bod", "eod", "batch window", "batch cycle", "batch processing",
+        "business date", "business-date", "day close", "day-close", "control-m",
+        "controlm", "autosys", "nightly batch", "overnight batch", "batch job",
+        "batch jobs", "dependency dag", "critical path", "reconciliation",
+    )
+    if any(k in low for k in batch_kw):
+        return "batch_cycle"
 
     iso_kw = (
         "blue-green", "blue green", "canary", "deployment", "devops", "ci/cd", "cicd",
@@ -202,6 +215,8 @@ def _scene_count_guidance(duration_mode: str, sub_engine: str) -> str:
         return "6 to 10 cognitive-loop scenes (Hook Split -> Simple LLM dead-end -> Agent Goal/Plan -> Tool Call Failure -> Reflection/Retry -> Loop #2 Recovery Verified -> Verdict -> Poll CTA)"
     if sub_engine == "cost_room":
         return "9 to 12 control-room scenes (Cost Hook -> Token Bloat Anatomy -> Call Ledger -> Anti-Pattern Scan -> Naive vs Optimized Compare -> Fix Cache -> Fix Summarize -> Fix Route/Early Exit -> Latency Waterfall -> Savings Verdict -> CTA)"
+    if sub_engine == "batch_cycle":
+        return "12 to 15 batch-cycle control-room scenes (Batch Window Hook -> SOD/BOD/EOD Clock Anatomy -> Business Date vs Calendar Date -> Dependency DAG Topology -> Critical Path -> Triggers & Recurring Schedules -> Data Lineage Gate -> SLA Window -> Failure Anatomy -> Recovery Playbook -> Reconciliation -> Orchestrator Compare -> Batch Waterfall Gantt -> Verdict/CTA)"
     return "8 to 11 crisp storyboard scenes (Interview Hook -> Misconception Meter -> Problem Scenario -> Spaghetti vs Clean Hub -> Paired Real-World Analogy -> Takeaway -> Follow CTA)"
 
 
@@ -399,6 +414,27 @@ def _normalize_v2_scenes(
                 vd["cta"].setdefault("option_b", "❌ Naive Agent")
                 vd["cta"].setdefault("option_a", "✅ Optimized Agent")
                 vd["cta"].setdefault("footer_note", "Save this before your next LLM bill!")
+        elif sub_engine == "batch_cycle":
+            sm = str(vd.get("scene_mode") or "cycle_hook").strip()
+            if sm not in (
+                "cycle_hook", "clock_anatomy", "business_date", "dag_topology", "critical_path",
+                "triggers", "dependency_gate", "sla_window", "failure_anatomy", "recovery_playbook",
+                "reconciliation", "orchestrator_compare", "batch_waterfall", "verdict_cta", "cta",
+            ):
+                sm = "cycle_hook"
+            vd["scene_mode"] = sm
+            if not str(vd.get("caption") or "").strip():
+                vd["caption"] = nar[:120]
+            if sm == "cycle_hook" and not str(vd.get("question") or "").strip():
+                vd["question"] = f"Nightly batch itna bada kyun? — {short_top} ka SOD/BOD/EOD kaise chalta hai?"
+            if sm in ("verdict_cta", "cta"):
+                if not isinstance(vd.get("cta"), dict):
+                    vd["cta"] = {}
+                vd["cta"].setdefault("label_b", "BEFORE")
+                vd["cta"].setdefault("label_a", "AFTER")
+                vd["cta"].setdefault("option_b", "❌ Legacy Cron")
+                vd["cta"].setdefault("option_a", "✅ Optimized DAG")
+                vd["cta"].setdefault("footer_note", "Save this before your next nightly batch!")
 
         _engine_labels = {
             "vector_storyboard": ("v2_vector_storyboard", "Studio V2 (Vector Storyboard)"),
@@ -407,6 +443,7 @@ def _normalize_v2_scenes(
             "blueprint_whiteboard": ("v4_blueprint_whiteboard", "Studio V4 (Blueprint Whiteboard Studio)"),
             "agent_loop": ("v6_agent_loop", "Studio V6 (LLM vs AI Agent Loop)"),
             "cost_room": ("v7_cost_room", "Studio V7 (Agent Cost & Latency Control Room)"),
+            "batch_cycle": ("v8_batch_cycle", "Studio V8 (SOD·BOD·EOD Batch Cycle Control Room)"),
         }
         v_type_out, r_eng_out = _engine_labels.get(sub_engine, (f"v2_{sub_engine}", f"Studio ({sub_engine})"))
 
@@ -2362,6 +2399,392 @@ def _fallback_cost_room(topic: str, watermark: str, tone: str, cta_style: str, c
     }
 
 
+def _generate_v8_batch_cycle_llm(
+    topic: str,
+    tone: str,
+    duration_mode: str,
+    voice: str,
+    watermark: str,
+    audience_level: str,
+    hook_style: str,
+    cta_style: str,
+    cta_keyword: str,
+) -> Optional[Dict[str, Any]]:
+    lang_instr = _language_rule(voice, topic, tone=tone)
+    sc_guide = _scene_count_guidance(duration_mode, "batch_cycle")
+    cta_note = f"Comment '{cta_keyword.strip().upper()}'" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this before your next nightly batch!"
+
+    prompt = f"""You are a Studio V8 "SOD·BOD·EOD Batch Cycle Control Room" Director (BFSI / banking data-engineering).
+Design ONE continuous 9:16 dark "batch control room" storyboard JSON for topic: "{topic}"
+Audience: {audience_level} | Hook: {hook_style} | Final CTA: {cta_note}
+Target Scenes: {sc_guide}
+{lang_instr}
+
+PARADIGM (CRITICAL): Treat the nightly batch as a control room. Show the BATCH WINDOW countdown (22:00 -> 06:00), SOD/BOD/EOD clock anatomy, business-date vs calendar-date, a DEPENDENCY DAG topology (jobs -> tasks), the CRITICAL PATH vs SLACK, trigger types (time/file/event), a data-lineage gate, the SLA window, failure anatomy, a recovery playbook (retry + backoff + idempotency + backfill), reconciliation (matched vs breaks), orchestrator compare (legacy cron vs modern DAG), and a batch waterfall Gantt.
+Reference KPI (use these exact numbers unless the topic implies otherwise): Window 22:00->06:00 = 480min. Critical path 5h20m (320min), slack 2h40m (160min). Jobs ~6,000. Naive failure risk "1 in 4" -> Optimized "0". Streams 6 -> 24. Lineage: Trade 12.4M -> Positions 1.2M -> Valuation 1.2M -> PnL 1.2M -> GL Post 48k. Reconciliation matched 1,198,402 / breaks 3 / 99.999%.
+Do NOT draw a generic server/network diagram. This is a BATCH SCHEDULING + DAG control room.
+
+Allowed `scene_mode` values (pick per scene): "cycle_hook" | "clock_anatomy" | "business_date" | "dag_topology" | "critical_path" | "triggers" | "dependency_gate" | "sla_window" | "failure_anatomy" | "recovery_playbook" | "reconciliation" | "orchestrator_compare" | "batch_waterfall" | "verdict_cta".
+
+For EVERY scene's `visual_data` provide:
+- `scene_mode`, `hud_pill`, `headline_white` (max 3 words), `headline_accent` (max 3 words), `accent_color` ("cyan"|"slate"|"blue"|"emerald"|"violet"|"amber"|"rose")
+- `question` (only cycle_hook), `caption` (one crisp narration line, <=120 chars)
+- `window`: {{"start":"22:00","end":"06:00","mins":480}}
+- `path`: {{"mins":320,"label":"5h 20m"}} | `slack`: {{"mins":160,"label":"2h 40m"}}
+- `jobs`:"6,000", `naive_risk`:"1 in 4", `opt_risk`:"0", `streams`:"6 → 24"
+- `dag_nodes`: list of {{"id":"extract","label":"Extract","sub":"feeds","x":90,"y":440,"w":170}} (9 nodes; ids: extract, stage, reference, trade, positions, valuation, report, pnl, glpost)
+- `dag_edges`: list of {{["extract","stage"]}} pairs (11 edges) and `critical`: ["trade","positions","valuation","glpost"]
+- `lineage`: list of {{"label":"Trade","count":"12.4M","color":"blue"}} (Trade 12.4M -> GL Post 48k)
+- `triggers`: list of {{"icon":"T","label":"Time / Cron","sub":"next fire 22:00:00","color":"cyan","on":true}} (Time/File/Event)
+- `failures`: list of {{"label":"Late MT file","sev":0.90,"color":"rose"}} (6 items)
+- `backoff`: [1,2,4,8,16]
+- `recon`: {{"matched":"1,198,402","breaks":"3","pct":"99.999%"}}
+- `compare`: list of {{"label":"shell chaining","old":0.20,"new":0.95}} (4 rows)
+- `gantt`: list of {{"label":"Extract","x":2,"w":26,"color":"blue","crit":false}} (6 bars)
+- `kpis`: list of [["Window","480m"],["Jobs","6,000"],["Open","06:00"]]
+- `cta` (ONLY final verdict/cta scene): {{"label_b":"BEFORE","label_a":"AFTER","option_b":"❌ Legacy Cron","option_a":"✅ Optimized DAG","footer_note":"{cta_note}"}}
+Node/table labels MUST stay short. Put full sentences only in `question` / `caption` / narration.
+
+Scene arc: cycle_hook (split hero + countdown) -> clock_anatomy -> business_date -> dag_topology -> critical_path -> triggers -> dependency_gate -> sla_window -> failure_anatomy -> recovery_playbook -> reconciliation -> orchestrator_compare -> batch_waterfall -> verdict_cta.
+
+Return STRICT JSON:
+{{ "scenes": [ {{ "scene_id": 1, "role": "hook|misconception|problem|solution|proof|cta", "sfx_cue": "punch_impact|pop_snap|alert_ping|success_chime|whoosh", "narration": "...", "visual_data": {{...}} }} ] }}"""
+
+    raw_text = ""
+    if GEMINI_API_KEY:
+        try:
+            from google import genai
+            client = genai.Client(api_key=GEMINI_API_KEY)
+            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+                try:
+                    res = client.models.generate_content(model=m, contents=prompt)
+                    cand = str(getattr(res, "text", "") or "").strip()
+                    if cand:
+                        raw_text = cand
+                        break
+                except Exception:
+                    continue
+        except Exception:
+            pass
+    if not raw_text and GROQ_API_KEY:
+        try:
+            from groq import Groq
+            gc = Groq(api_key=GROQ_API_KEY)
+            res = gc.chat.completions.create(
+                model="openai/gpt-oss-120b",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.4,
+                timeout=22,
+            )
+            raw_text = res.choices[0].message.content.strip() if res.choices else ""
+        except Exception:
+            pass
+
+    parsed = _extract_json_block(raw_text)
+    if not parsed or not isinstance(parsed.get("scenes"), list) or len(parsed["scenes"]) < 4:
+        return None
+    norm = _normalize_v2_scenes(parsed["scenes"], tone, watermark, "batch_cycle", topic=topic)
+    if len(norm) < 4:
+        return None
+    return {
+        "topic": topic,
+        "v2_engine": "batch_cycle",
+        "art_style": "v2_midnight_navy",
+        "header_brand": (watermark or DEFAULT_WATERMARK).strip(),
+        "scenes": norm,
+    }
+
+
+def _fallback_batch_cycle(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """Deterministic 14-scene SOD·BOD·EOD Batch Cycle Control Room timeline — never fails, doubles as the reference blueprint."""
+    clean_topic = (topic.strip() or "SOD, BOD Aur EOD Batch Processing Cycles")[:54]
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this before your next nightly batch!"
+
+    window = {"start": "22:00", "end": "06:00", "mins": 480}
+    path = {"mins": 320, "label": "5h 20m"}
+    slack = {"mins": 160, "label": "2h 40m"}
+    dag_nodes = [
+        {"id": "extract", "label": "Extract", "sub": "feeds", "x": 90, "y": 440, "w": 170},
+        {"id": "stage", "label": "Stage", "sub": "files", "x": 455, "y": 440, "w": 170},
+        {"id": "reference", "label": "Reference", "sub": "prices", "x": 820, "y": 440, "w": 170},
+        {"id": "trade", "label": "Trade", "sub": "capture", "x": 90, "y": 730, "w": 170},
+        {"id": "positions", "label": "Positions", "sub": "netting", "x": 455, "y": 730, "w": 170},
+        {"id": "valuation", "label": "Valuation", "sub": "marks", "x": 820, "y": 730, "w": 170},
+        {"id": "report", "label": "Report", "sub": "BD scope", "x": 90, "y": 1020, "w": 170},
+        {"id": "pnl", "label": "PnL", "sub": "attrib", "x": 455, "y": 1020, "w": 170},
+        {"id": "glpost", "label": "GL Post", "sub": "ledger", "x": 820, "y": 1020, "w": 170},
+    ]
+    dag_edges = [
+        ["extract", "stage"], ["extract", "trade"], ["stage", "reference"],
+        ["trade", "positions"], ["positions", "reference"], ["positions", "valuation"],
+        ["positions", "pnl"], ["valuation", "glpost"], ["pnl", "glpost"],
+        ["trade", "report"], ["report", "pnl"],
+    ]
+    critical = ["trade", "positions", "valuation", "glpost"]
+    lineage = [
+        {"label": "Trade", "count": "12.4M", "color": "blue"},
+        {"label": "Positions", "count": "1.2M", "color": "cyan"},
+        {"label": "Valuation", "count": "1.2M", "color": "violet"},
+        {"label": "PnL", "count": "1.2M", "color": "amber"},
+        {"label": "GL Post", "count": "48k", "color": "emerald"},
+    ]
+    triggers = [
+        {"icon": "T", "label": "Time / Cron", "sub": "next fire 22:00:00", "color": "cyan", "on": True},
+        {"icon": "F", "label": "File Sensor", "sub": "waiting · MT feed", "color": "amber", "on": False},
+        {"icon": "E", "label": "Event", "sub": "upstream success", "color": "violet", "on": False},
+    ]
+    failures = [
+        {"label": "Late MT file", "sev": 0.90, "color": "rose"},
+        {"label": "Stuck sensor", "sev": 0.80, "color": "rose"},
+        {"label": "Straggler task", "sev": 0.60, "color": "amber"},
+        {"label": "DB contention", "sev": 0.50, "color": "amber"},
+        {"label": "Non-idempotent rerun", "sev": 0.70, "color": "violet"},
+        {"label": "No timeout guard", "sev": 0.45, "color": "amber"},
+    ]
+    backoff = [1, 2, 4, 8, 16]
+    recon = {"matched": "1,198,402", "breaks": "3", "pct": "99.999%"}
+    compare = [
+        {"label": "shell chaining", "old": 0.20, "new": 0.95},
+        {"label": "declared deps", "old": 0.25, "new": 0.90},
+        {"label": "auto-retry", "old": 0.20, "new": 0.90},
+        {"label": "backfill by date", "old": 0.15, "new": 0.85},
+    ]
+    gantt = [
+        {"label": "Extract", "x": 2, "w": 26, "color": "blue", "crit": False},
+        {"label": "Stage", "x": 12, "w": 22, "color": "cyan", "crit": False},
+        {"label": "Valuation", "x": 32, "w": 30, "color": "violet", "crit": True},
+        {"label": "PnL", "x": 50, "w": 22, "color": "amber", "crit": False},
+        {"label": "GL Post", "x": 60, "w": 24, "color": "emerald", "crit": True},
+        {"label": "Report", "x": 72, "w": 26, "color": "slate", "crit": False},
+    ]
+
+    scenes = [
+        {
+            "role": "hook",
+            "duration": 4.5,
+            "sfx_cue": "punch_impact",
+            "narration": "Raat 10 baje se subah 6 baje tak chalne wala nightly batch — bank ka poora day close isi window me hota hai. SOD, BOD aur EOD kaise chalte hain, chalo control room se dekhte hain.",
+            "visual_data": {
+                "scene_mode": "cycle_hook",
+                "hud_pill": "BATCH WINDOW · LIVE",
+                "headline_white": "Nightly batch",
+                "headline_accent": "ka control room",
+                "accent_color": "cyan",
+                "question": f"Nightly batch itna bada kyun? — {clean_topic}",
+                "caption": "Window 22:00 → 06:00 · 480 min · ~6,000 jobs",
+                "window": window, "path": path, "slack": slack,
+                "jobs": "6,000", "naive_risk": "1 in 4", "opt_risk": "0", "streams": "6 → 24",
+            },
+        },
+        {
+            "role": "misconception",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "EOD sirf ek job nahi — ek chain hai. EOD day ka data close karta hai, SOD naya din open karta hai, aur BOD business ke liye books taiyaar karta hai.",
+            "visual_data": {
+                "scene_mode": "clock_anatomy",
+                "hud_pill": "SOD · BOD · EOD",
+                "headline_white": "Teen cycle",
+                "headline_accent": "ek din me",
+                "accent_color": "violet",
+                "caption": "EOD 22:00 · SOD/BOD 06:00 · 24h cycle",
+                "window": window, "path": path,
+            },
+        },
+        {
+            "role": "misconception",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Sabse bada confusion — business date aur calendar date ka. Cut-off ke baad ka data next business date pe jaata hai, calendar date pe nahi.",
+            "visual_data": {
+                "scene_mode": "business_date",
+                "hud_pill": "BUSINESS DATE",
+                "headline_white": "Business date ≠",
+                "headline_accent": "calendar date",
+                "accent_color": "amber",
+                "caption": "BD 06-14 · CD 06-13 · cut-off 21:45",
+                "window": window,
+            },
+        },
+        {
+            "role": "problem",
+            "duration": 5.5,
+            "sfx_cue": "alert_ping",
+            "narration": "6,000 jobs randomly nahi chalte — ek dependency DAG me hain. Extract se Trade, Trade se Positions, Positions se Valuation, aur phir GL Post.",
+            "visual_data": {
+                "scene_mode": "dag_topology",
+                "hud_pill": "DEPENDENCY DAG",
+                "headline_white": "6,000 jobs",
+                "headline_accent": "ek order me",
+                "accent_color": "cyan",
+                "caption": "DAG: Extract → Trade → Positions → Valuation → GL",
+                "dag_nodes": dag_nodes, "dag_edges": dag_edges, "critical": critical,
+                "jobs": "6,000",
+            },
+        },
+        {
+            "role": "proof",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Poora DAG ek saath nahi chalta. Sabse lamba chain — critical path — 5 ghante 20 minute leta hai. Baaki jobs ke paas 2h 40m ka slack hota hai.",
+            "visual_data": {
+                "scene_mode": "critical_path",
+                "hud_pill": "CRITICAL PATH",
+                "headline_white": "5h 20m",
+                "headline_accent": "longest chain",
+                "accent_color": "rose",
+                "caption": "Critical path 320m · slack 160m",
+                "path": path, "slack": slack,
+                "dag_nodes": dag_nodes, "dag_edges": dag_edges, "critical": critical,
+            },
+        },
+        {
+            "role": "problem",
+            "duration": 5.0,
+            "sfx_cue": "alert_ping",
+            "narration": "Job kab chale — teen tarah ke triggers: time ya cron, file sensor jaise MT file aa jaaye, ya upstream event success. Inhi ke bina batch start nahi hota.",
+            "visual_data": {
+                "scene_mode": "triggers",
+                "hud_pill": "TRIGGERS",
+                "headline_white": "Time · File",
+                "headline_accent": "· Event",
+                "accent_color": "violet",
+                "caption": "Cron fire 22:00 · file sensor waiting · event on upstream",
+                "triggers": triggers,
+            },
+        },
+        {
+            "role": "problem",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Data lineage mein ek gate — Trade 12.4M records se shuru, Positions, Valuation, PnL se hokar GL Post me sirf 48,000 postings banti hain.",
+            "visual_data": {
+                "scene_mode": "dependency_gate",
+                "hud_pill": "LINEAGE GATE",
+                "headline_white": "12.4M →",
+                "headline_accent": "48k GL",
+                "accent_color": "blue",
+                "caption": "Trade 12.4M → GL Post 48k",
+                "lineage": lineage,
+            },
+        },
+        {
+            "role": "proof",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "SLA window 480 minute ki hai, critical path 320 minute leta hai — matlab 67% window use hoti hai. Agar ye number 100% paar kare, batch breach.",
+            "visual_data": {
+                "scene_mode": "sla_window",
+                "hud_pill": "SLA WINDOW",
+                "headline_white": "67% window",
+                "headline_accent": "used",
+                "accent_color": "amber",
+                "caption": "Window 480m · path 320m · 67% used",
+                "window": window, "path": path, "slack": slack,
+            },
+        },
+        {
+            "role": "problem",
+            "duration": 5.0,
+            "sfx_cue": "alert_ping",
+            "narration": "Batch fail kyun hota hai? Late MT file, stuck sensor, straggler task, DB contention — aur sabse khatarnak, non-idempotent rerun jo double post kar deta hai.",
+            "visual_data": {
+                "scene_mode": "failure_anatomy",
+                "hud_pill": "FAILURE MODES",
+                "headline_white": "6 common",
+                "headline_accent": "failures",
+                "accent_color": "rose",
+                "caption": "Top risk: late MT file · risk HIGH",
+                "failures": failures,
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.5,
+            "sfx_cue": "success_chime",
+            "narration": "Recovery playbook: smart retry with exponential backoff 1 se 16 minute, idempotency key taaqi double post na ho, aur business-date backfill se sirf ek din dobara chale.",
+            "visual_data": {
+                "scene_mode": "recovery_playbook",
+                "hud_pill": "RECOVERY PLAYBOOK",
+                "headline_white": "Retry + backoff",
+                "headline_accent": "+ idempotency",
+                "accent_color": "emerald",
+                "caption": "Backoff 1→16m · 3 retries · idem keys",
+                "backoff": backoff, "failures": failures,
+            },
+        },
+        {
+            "role": "proof",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Batch ke baad reconciliation — 1,198,402 records matched, sirf 3 breaks. 99.999% accuracy, aur wahi 3 breaks human review ke liye flag.",
+            "visual_data": {
+                "scene_mode": "reconciliation",
+                "hud_pill": "RECONCILIATION",
+                "headline_white": "99.999%",
+                "headline_accent": "matched",
+                "accent_color": "emerald",
+                "caption": "Matched 1,198,402 · breaks 3 · 99.999%",
+                "recon": recon,
+            },
+        },
+        {
+            "role": "proof",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Purana tareeka — shell scripts chain — 1 in 4 baar fail. Naya DAG orchestrator declared dependencies ke saath 0 breaches deta hai.",
+            "visual_data": {
+                "scene_mode": "orchestrator_compare",
+                "hud_pill": "CRON vs DAG",
+                "headline_white": "1 in 4 →",
+                "headline_accent": "zero breach",
+                "accent_color": "cyan",
+                "caption": "Legacy cron vs modern DAG · 4 wins",
+                "compare": compare, "naive_risk": "1 in 4", "opt_risk": "0", "streams": "6 → 24",
+            },
+        },
+        {
+            "role": "proof",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Poori batch window ek waterfall — Extract se Stage, Valuation, PnL, GL Post, Report. Critical bars red me dikhte hain, overlap se time bachta hai.",
+            "visual_data": {
+                "scene_mode": "batch_waterfall",
+                "hud_pill": "BATCH WATERFALL",
+                "headline_white": "Window ka",
+                "headline_accent": "poora map",
+                "accent_color": "violet",
+                "caption": "6 jobs · window 480m · overlap parallel",
+                "gantt": gantt, "window": window, "jobs": "6,000",
+            },
+        },
+        {
+            "role": "cta",
+            "duration": 3.8,
+            "sfx_cue": "whoosh",
+            "narration": f"Toh SOD, BOD aur EOD sirf jobs nahi — ek disciplined control room hai. Legacy cron chhodo, declared DAG, retry aur backfill apnao. {cta_note}",
+            "visual_data": {
+                "scene_mode": "verdict_cta",
+                "hud_pill": "VERDICT · BATCH",
+                "headline_white": "Zero breach",
+                "headline_accent": "batch window",
+                "accent_color": "emerald",
+                "caption": "Path 320m · breach 0 · streams 6 → 24",
+                "path": path, "slack": slack, "window": window,
+                "naive_risk": "1 in 4", "opt_risk": "0", "streams": "6 → 24", "jobs": "6,000",
+                "cta": {"label_b": "BEFORE", "label_a": "AFTER", "option_b": "❌ Legacy Cron", "option_a": "✅ Optimized DAG", "footer_note": cta_note},
+            },
+        },
+    ]
+    return {
+        "topic": topic,
+        "v2_engine": "batch_cycle",
+        "art_style": "v2_midnight_navy",
+        "header_brand": (watermark or DEFAULT_WATERMARK).strip(),
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "batch_cycle", topic=topic),
+    }
+
+
 def generate_v2_timeline(
     topic: str,
     v2_mode: str = "v2_auto",
@@ -2432,6 +2855,13 @@ def generate_v2_timeline(
         )
         if tl is None:
             tl = _fallback_cost_room(topic, wm_clean, tone, cta_style, cta_keyword)
+    elif sub == "batch_cycle":
+        tl = _generate_v8_batch_cycle_llm(
+            topic, tone, duration_mode, voice, wm_clean,
+            audience_level, hook_style, cta_style, cta_keyword,
+        )
+        if tl is None:
+            tl = _fallback_batch_cycle(topic, wm_clean, tone, cta_style, cta_keyword)
     else:
         tl = _generate_v2_vector_llm(
             topic, tone, duration_mode, voice, wm_clean,
