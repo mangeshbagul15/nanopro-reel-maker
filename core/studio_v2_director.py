@@ -44,6 +44,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v9_vibe_coding", "🚀 Studio V9 — Vibe Coding Step-by-Step Studio (Idea→Prompt→Cursor/Claude→Blueprint→Ship · Camera Zoom-In/Out · Scene Transitions · Motion & Particles)"),
     ("v10_mega_world_pro", "🚀 Studio V10 — Mega Tech World Pro (8-District 2.5D Enterprise World · In-Place Cutaway · Unified Camera Rig · Ambient Traffic, Fiber & Data Pipelines)"),
     ("v11_security_supplychain", "🛡️ Studio V11 — Supply-Chain & Cyber Incident World (5-Zone 2.5D Infra · Token Theft → SOC Containment → Data Audit · In-Place Consoles · Threat Radar)"),
+    ("v12_radial_canvas", "🕸️ Studio V12 — Radial Agent & Pipeline Canvas (Central Hub · Dashed Orbital Rings · 6 Numbered Nodes 01–06 · Floating Mini-Cards · Word-Highlighted Captions)"),
 ]
 
 
@@ -62,6 +63,7 @@ def is_studio_v2_mode(mode_key: str) -> bool:
         "v9_vibe_coding",
         "v10_mega_world_pro",
         "v11_security_supplychain",
+        "v12_radial_canvas",
         "v5_live_ide",
         "v7_blueprint_whiteboard",
     ) or mk in STUDIO_PRO_KEYS
@@ -94,8 +96,18 @@ def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto"
         return "mega_world_pro"
     if mk == "v11_security_supplychain":
         return "security_supplychain"
+    if mk == "v12_radial_canvas":
+        return "radial_canvas"
 
     low = f" {str(topic or '').lower()} "
+    radial_kw = (
+        "radial", "radial canvas", "radial pipeline", "6 step", "6-step", "six step",
+        "orbital", "hub and spoke", "hub & spoke", "numbered steps", "agent pipeline",
+        "pipeline canvas", "automation pipeline", "6 agents", "agent workflow",
+        "agentic workflow", "step by step pipeline", "6 node", "radial agent",
+    )
+    if any(k in low for k in radial_kw):
+        return "radial_canvas"
     sec_kw = (
         "github breach", "token theft", "supply chain", "supply-chain", "cyber incident",
         "soc", "devsecops", "zero trust", "zero-trust", "signing key", "key rotation",
@@ -261,6 +273,8 @@ def _scene_count_guidance(duration_mode: str, sub_engine: str) -> str:
         return "8 to 10 continuous 2.5D mega-world scenes (World Overview & Route -> In-Place Cutaway Arrival -> Deep IDE/Query Execution -> Source Ingestion & CDC/Batch Sync -> Cloud Processing & Storage -> Warehouse Modeling & SQL Grid -> DAG Orchestration & Dependency Flow -> In-Place Failure-to-Recovery Replay -> Multi-District Architecture Recap & Trade-Off -> Final Verdict & World Zoom-Out)"
     if sub_engine == "security_supplychain":
         return "8 continuous 2.5D cyber-world scenes (Hook & Perimeter Overview -> Token Theft Vector (Workstation Cutaway) -> Unauthorized Repo Access & AI-Assisted Scan -> Anomaly Detection & SOC Alert -> Project Granite Containment Lock (Revoke/Rotate/Pause) -> Supply-Chain Build Integrity Gate -> Customer Data Isolation Audit -> DevSecOps Takeaways & Zoom-Out Verdict)"
+    if sub_engine == "radial_canvas":
+        return "8 radial-canvas scenes (Intro Overview & 100% Automated pill -> Node 01 Discovery -> Node 02 Analysis -> Node 03 Generation -> Node 04 Editing -> Node 05 Approval -> Node 06 Auto-Publish -> Outro Pull-Back Summary & CTA)"
     return "8 to 11 crisp storyboard scenes (Interview Hook -> Misconception Meter -> Problem Scenario -> Spaghetti vs Clean Hub -> Paired Real-World Analogy -> Takeaway -> Follow CTA)"
 
 
@@ -540,6 +554,26 @@ def _normalize_v2_scenes(
                 vd["cta"].setdefault("option_b", "❌ Long-Lived PAT")
                 vd["cta"].setdefault("option_a", "✅ Zero-Trust CI/CD")
                 vd["cta"].setdefault("footer_note", "Save this before your next build!")
+        elif sub_engine == "radial_canvas":
+            sm = str(vd.get("scene_mode") or "radial_intro").strip()
+            if sm not in (
+                "radial_intro", "node_discover", "node_analyze", "node_generate",
+                "node_edit", "node_approve", "node_publish", "radial_outro",
+            ):
+                sm = "radial_intro"
+            vd["scene_mode"] = sm
+            if not str(vd.get("caption") or "").strip():
+                vd["caption"] = nar[:120]
+            if sm == "radial_intro" and not str(vd.get("question") or "").strip():
+                vd["question"] = f"Ek hi radial canvas me 6-step automated pipeline — {short_top} kaise end-to-end chalti hai?"
+            if sm == "radial_outro":
+                if not isinstance(vd.get("cta"), dict):
+                    vd["cta"] = {}
+                vd["cta"].setdefault("label_b", "MANUAL")
+                vd["cta"].setdefault("label_a", "AUTOPILOT")
+                vd["cta"].setdefault("option_b", "❌ Manual Grind")
+                vd["cta"].setdefault("option_a", "✅ Fully Automated")
+                vd["cta"].setdefault("footer_note", "Save this pipeline before your next build!")
 
         _engine_labels = {
             "vector_storyboard": ("v2_vector_storyboard", "Studio V2 (Vector Storyboard)"),
@@ -552,6 +586,7 @@ def _normalize_v2_scenes(
             "vibe_coding": ("v9_vibe_coding", "Studio V9 (Vibe Coding Step-by-Step Studio)"),
             "mega_world_pro": ("v10_mega_world_pro", "Studio V10 (Mega Tech World Pro)"),
             "security_supplychain": ("v11_security_supplychain", "Studio V11 (Supply-Chain & Cyber Incident World)"),
+            "radial_canvas": ("v12_radial_canvas", "Studio V12 (Radial Agent & Pipeline Canvas)"),
         }
         v_type_out, r_eng_out = _engine_labels.get(sub_engine, (f"v2_{sub_engine}", f"Studio ({sub_engine})"))
 
@@ -3810,6 +3845,276 @@ def _fallback_security_supplychain(topic: str, watermark: str, tone: str, cta_st
     }
 
 
+def _generate_v12_radial_canvas_llm(
+    topic: str,
+    tone: str,
+    duration_mode: str,
+    voice: str,
+    watermark: str,
+    audience_level: str,
+    hook_style: str,
+    cta_style: str,
+    cta_keyword: str,
+) -> Optional[Dict[str, Any]]:
+    lang_instr = _language_rule(voice, topic, tone=tone)
+    sc_guide = _scene_count_guidance(duration_mode, "radial_canvas")
+    cta_note = f"Comment '{cta_keyword.strip().upper()}'" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this pipeline before your next build!"
+
+    prompt = f"""You are a Studio V12 "Radial Agent & Pipeline Canvas" Director — a single-canvas radial node engine.
+Design ONE continuous 9:16 radial-canvas storyboard JSON for topic: "{topic}"
+Audience: {audience_level} | Hook: {hook_style} | Final CTA: {cta_note}
+Target Scenes: {sc_guide}
+{lang_instr}
+
+PARADIGM (CRITICAL): ONE unified dark canvas with a central hub and 6 numbered orbital nodes.
+The camera pans & zooms smoothly from node to node — never hard cuts; contextual floating
+mini-cards pop in beside the active node. Nodes are always the same 6-step radial structure.
+
+Allowed `scene_mode` values (pick per scene, in this EXACT order):
+"radial_intro" | "node_discover" | "node_analyze" | "node_generate" | "node_edit" | "node_approve" | "node_publish" | "radial_outro".
+
+The 6 nodes are FIXED (ids: discover, analyze, generate, edit, approve, publish) — colors:
+discover=blue, analyze=amber, generate=purple, edit=pink, approve=emerald, publish=red.
+
+For EVERY scene's `visual_data` provide:
+- `scene_mode`, `hud_pill`, `headline_white` (max 3 words), `headline_accent` (max 3 words), `accent_color` ("cyan"|"slate"|"blue"|"indigo"|"emerald"|"violet"|"amber"|"orange"|"rose"|"pink")
+- `question` (only radial_intro), `caption` (one crisp narration line, <=120 chars)
+- `hub` (only radial_intro): {{"title":"AI Hub","sub":"Data & AI Core"}} (adapt title to the topic)
+- `nodes` (optional, any scene): list of {{"id":"discover","title":"Discovery","sub":"Ingestion · Research"}} to adapt labels to the topic
+- `cards` (only on node_* scenes): {{"<node_id>": <mini-card>}} where mini-card is one of:
+    checklist: {{"type":"checklist","title":"Ranked Sources","rows":[["Repo signals",true],["Docs & issues",false],["Community Q&A",false]]}}
+    spark: {{"type":"spark","title":"Trend & Profile","label":"+38%","series":[3,5,4,7,6,9,8,11,12]}}
+    worker: {{"type":"worker","title":"Generation Engine","worker":"AI Worker","batch":"12 items generated"}}
+    tracks: {{"type":"tracks","title":"Pipeline Edit","tracks":["Cuts + SFX","Captions","PRO EDIT"]}}
+    review: {{"type":"review","title":"Quality Gate","state":"Approve","note":"auto-validated"}}
+    publish: {{"type":"publish","title":"Multi-Target Sync","targets":["YouTube","Shorts","Instagram"]}}
+- `verdict` (only radial_outro): list of {{"title":"Discover → Research","sub":"auto source scan"}} (3 items)
+- `metrics` (only radial_outro): list of [["6","AGENTS"],["24/7","AUTOMATED"],["0","MANUAL STEPS"]] (3 items)
+- `cta` (ONLY radial_outro): {{"label_b":"MANUAL","label_a":"AUTOPILOT","option_b":"❌ Manual Grind","option_a":"✅ Fully Automated","footer_note":"{cta_note}"}}
+Card labels MUST stay short. Put full sentences only in `question` / `caption` / narration.
+
+Scene arc: radial_intro -> node_discover -> node_analyze -> node_generate -> node_edit -> node_approve -> node_publish -> radial_outro.
+
+Return STRICT JSON:
+{{ "scenes": [ {{ "scene_id": 1, "role": "hook|problem|solution|proof|cta", "sfx_cue": "punch_impact|pop_snap|alert_ping|success_chime|whoosh", "narration": "...", "visual_data": {{...}} }} ] }}"""
+
+    raw_text = ""
+    if GEMINI_API_KEY:
+        try:
+            from google import genai
+            client = genai.Client(api_key=GEMINI_API_KEY)
+            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+                try:
+                    res = client.models.generate_content(model=m, contents=prompt)
+                    cand = str(getattr(res, "text", "") or "").strip()
+                    if cand:
+                        raw_text = cand
+                        break
+                except Exception:
+                    continue
+        except Exception:
+            pass
+    if not raw_text and GROQ_API_KEY:
+        try:
+            from groq import Groq
+            gc = Groq(api_key=GROQ_API_KEY)
+            res = gc.chat.completions.create(
+                model="openai/gpt-oss-120b",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.4,
+                timeout=22,
+            )
+            raw_text = res.choices[0].message.content.strip() if res.choices else ""
+        except Exception:
+            pass
+
+    parsed = _extract_json_block(raw_text)
+    if not parsed or not isinstance(parsed.get("scenes"), list) or len(parsed["scenes"]) < 4:
+        return None
+    norm = _normalize_v2_scenes(parsed["scenes"], tone, watermark, "radial_canvas", topic=topic)
+    if len(norm) < 4:
+        return None
+    return {
+        "topic": topic,
+        "v2_engine": "radial_canvas",
+        "art_style": "v2_midnight_navy",
+        "header_brand": (watermark or DEFAULT_WATERMARK).strip(),
+        "scenes": norm,
+    }
+
+
+def _fallback_radial_canvas(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """Deterministic 8-scene Studio V12 Radial Agent & Pipeline Canvas timeline — never fails."""
+    clean_topic = (topic.strip() or "Automated Agent Pipeline")[:54]
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this pipeline before your next build!"
+
+    nodes = [
+        {"id": "discover", "title": "Discovery", "sub": "Ingestion · Research"},
+        {"id": "analyze", "title": "Analysis", "sub": "Profiling · Schema"},
+        {"id": "generate", "title": "Generation", "sub": "Transform · Compute"},
+        {"id": "edit", "title": "Editing", "sub": "Enrichment · Polish"},
+        {"id": "approve", "title": "Approval", "sub": "Validation · Quality"},
+        {"id": "publish", "title": "Auto-Publish", "sub": "Delivery · Sync"},
+    ]
+    c_discover = {"type": "checklist", "title": "Ranked Sources",
+                  "rows": [["Repo signals", True], ["Docs & issues", False], ["Community Q&A", False]]}
+    c_analyze = {"type": "spark", "title": "Trend & Profile", "label": "+38%",
+                 "series": [3, 5, 4, 7, 6, 9, 8, 11, 12]}
+    c_generate = {"type": "worker", "title": "Generation Engine", "worker": "AI Worker",
+                  "batch": "12 items generated"}
+    c_edit = {"type": "tracks", "title": "Pipeline Edit", "tracks": ["Cuts + SFX", "Captions", "PRO EDIT"]}
+    c_approve = {"type": "review", "title": "Quality Gate", "state": "Approve", "note": "auto-validated"}
+    c_publish = {"type": "publish", "title": "Multi-Target Sync", "targets": ["YouTube", "Shorts", "Instagram"]}
+    verdict = [
+        {"title": "Discover → Research", "sub": "auto source scan"},
+        {"title": "Generate → Validate", "sub": "batch compute + gate"},
+        {"title": "Publish → Sync", "sub": "multi-target delivery"},
+    ]
+    metrics = [["6", "AGENTS"], ["24/7", "AUTOMATED"], ["0", "MANUAL STEPS"]]
+    hub = {"title": "AI Hub", "sub": "Data & AI Core"}
+
+    scenes = [
+        {
+            "role": "hook",
+            "duration": 5.0,
+            "sfx_cue": "punch_impact",
+            "narration": "Ek hi radial canvas me poora automated pipeline — central hub ke around 6 numbered nodes: discovery, analysis, generation, editing, approval aur auto-publish. Chalo ek ek step dekhte hain.",
+            "visual_data": {
+                "scene_mode": "radial_intro",
+                "hud_pill": "RADIAL PIPELINE · AUTO",
+                "headline_white": "6-step",
+                "headline_accent": "automated pipeline",
+                "accent_color": "cyan",
+                "question": f"Ek hi radial canvas me 6-step automated pipeline — {clean_topic} kaise end-to-end chalti hai?",
+                "caption": "central hub · dashed orbital rings · 6 numbered nodes 01–06",
+                "nodes": nodes,
+                "hub": hub,
+            },
+        },
+        {
+            "role": "problem",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Node 01 Discovery — agent automatically sources aur rank karta hai saare inputs, repos signals se lekar docs aur community Q&A tak.",
+            "visual_data": {
+                "scene_mode": "node_discover",
+                "hud_pill": "01 · DISCOVERY",
+                "headline_white": "Node 01",
+                "headline_accent": "discovery",
+                "accent_color": "blue",
+                "caption": "agent scans & ranks every source before anything runs",
+                "nodes": nodes,
+                "cards": {"discover": c_discover},
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Node 02 Analysis — data ka profile, schema aur trend check hota hai, aur ek chhota sparkline batata hai ki pattern badh raha hai ya nahi.",
+            "visual_data": {
+                "scene_mode": "node_analyze",
+                "hud_pill": "02 · ANALYSIS",
+                "headline_white": "Node 02",
+                "headline_accent": "analysis",
+                "accent_color": "amber",
+                "caption": "profiling · schema check · live trend sparkline",
+                "nodes": nodes,
+                "cards": {"analyze": c_analyze},
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.2,
+            "sfx_cue": "pop_snap",
+            "narration": "Node 03 Generation — compute engine parallel me items generate karta hai aur ek batch counter live update karta rehta hai.",
+            "visual_data": {
+                "scene_mode": "node_generate",
+                "hud_pill": "03 · GENERATION",
+                "headline_white": "Node 03",
+                "headline_accent": "generation",
+                "accent_color": "violet",
+                "caption": "parallel compute · batch engine fans out the work",
+                "nodes": nodes,
+                "cards": {"generate": c_generate},
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Node 04 Editing — pipeline polish stage: cuts plus SFX, captions aur pro edit, sab layered timeline me ek saath enrich hote hain.",
+            "visual_data": {
+                "scene_mode": "node_edit",
+                "hud_pill": "04 · EDITING",
+                "headline_white": "Node 04",
+                "headline_accent": "editing",
+                "accent_color": "rose",
+                "caption": "multi-track polish · cuts + SFX · captions · pro edit",
+                "nodes": nodes,
+                "cards": {"edit": c_edit},
+            },
+        },
+        {
+            "role": "proof",
+            "duration": 5.0,
+            "sfx_cue": "success_chime",
+            "narration": "Node 05 Approval — quality gate automatically validate karta hai aur ek Approve state ke saath aage badhne deta hai ya Edit pe roak deta hai.",
+            "visual_data": {
+                "scene_mode": "node_approve",
+                "hud_pill": "05 · APPROVAL",
+                "headline_white": "Node 05",
+                "headline_accent": "quality gate",
+                "accent_color": "emerald",
+                "caption": "auto-validation gate · approve or send back to edit",
+                "nodes": nodes,
+                "cards": {"approve": c_approve},
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.0,
+            "sfx_cue": "success_chime",
+            "narration": "Node 06 Auto-Publish — ek hi click me saare targets pe sync ho jata hai: YouTube, Shorts aur Instagram, sab live checkmarks ke saath.",
+            "visual_data": {
+                "scene_mode": "node_publish",
+                "hud_pill": "06 · AUTO-PUBLISH",
+                "headline_white": "Node 06",
+                "headline_accent": "auto-publish",
+                "accent_color": "rose",
+                "caption": "multi-target sync · YouTube · Shorts · Instagram",
+                "nodes": nodes,
+                "cards": {"publish": c_publish},
+            },
+        },
+        {
+            "role": "cta",
+            "duration": 4.6,
+            "sfx_cue": "whoosh",
+            "narration": f"Toh yahi hai end-to-end radial automation — 6 agents, 24/7 automated aur zero manual steps. {cta_note}",
+            "visual_data": {
+                "scene_mode": "radial_outro",
+                "hud_pill": "RADIAL PIPELINE · VERDICT",
+                "headline_white": "Fully",
+                "headline_accent": "automated",
+                "accent_color": "emerald",
+                "caption": "6 agents · 24/7 automated · 0 manual steps",
+                "nodes": nodes,
+                "verdict": verdict,
+                "metrics": metrics,
+                "cta": {"label_b": "MANUAL", "label_a": "AUTOPILOT", "option_b": "❌ Manual Grind", "option_a": "✅ Fully Automated", "footer_note": cta_note},
+            },
+        },
+    ]
+    return {
+        "topic": topic,
+        "v2_engine": "radial_canvas",
+        "art_style": "v2_midnight_navy",
+        "header_brand": (watermark or DEFAULT_WATERMARK).strip(),
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "radial_canvas", topic=topic),
+    }
+
+
 def generate_v2_timeline(
     topic: str,
     v2_mode: str = "v2_auto",
@@ -3908,6 +4213,13 @@ def generate_v2_timeline(
         )
         if tl is None:
             tl = _fallback_security_supplychain(topic, wm_clean, tone, cta_style, cta_keyword)
+    elif sub == "radial_canvas":
+        tl = _generate_v12_radial_canvas_llm(
+            topic, tone, duration_mode, voice, wm_clean,
+            audience_level, hook_style, cta_style, cta_keyword,
+        )
+        if tl is None:
+            tl = _fallback_radial_canvas(topic, wm_clean, tone, cta_style, cta_keyword)
     else:
         tl = _generate_v2_vector_llm(
             topic, tone, duration_mode, voice, wm_clean,
