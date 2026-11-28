@@ -2,10 +2,11 @@
 Studio V12 — Radial Agent & Pipeline Canvas renderer.
 
 A production-grade, 100% additive Studio engine: ONE continuous dark 2D canvas
-(#05070D / #0B1120) that renders a central hub surrounded by dashed orbital
-rings and six numbered orbital node cards (01–06). The camera pans & zooms
-(easeInOutCubic) onto each active node while contextual floating mini-cards pop
-in beside it — zero hard cuts, zero slide swaps.
+(#05070D / #0B1120) that renders a central AI Core hub wrapped by a horizontal
+snake pipeline of six numbered node cards (01–06) flowing left→right on the
+top row, down the right side, then right→left on the bottom row. The camera
+pans & zooms (easeInOutCubic) onto each active node while contextual floating
+mini-cards pop in beside it — zero hard cuts, zero slide swaps.
 
 Structure (Intro + 6 Step Focus Beats + Outro Pull-Back = 8 scenes):
   radial_intro -> node_discover -> node_analyze -> node_generate -> node_edit
@@ -78,10 +79,22 @@ _MODE_STEP: Dict[str, int] = {
     "radial_outro": -1,
 }
 
-_HUB_CX, _HUB_CY, _RING_R = 540, 912, 330
+_HUB_CX, _HUB_CY = 540, 980
+_FLOW_R = 330  # nominal spacing radius (kept for camera framing reference)
+
+# Horizontal snake pipeline layout (2 rows x 3 columns) on the 9:16 canvas.
+# Flow: 01 -> 02 -> 03 (top row, L->R), down the right side, then 04 -> 05 -> 06 (bottom row, R->L).
+_PIPE_POS: Dict[int, tuple] = {
+    0: (180, 620),   # 01 Discovery  — top-left
+    1: (540, 620),   # 02 Analysis   — top-center
+    2: (900, 620),   # 03 Generation — top-right
+    3: (900, 1340),  # 04 Editing    — bottom-right
+    4: (540, 1340),  # 05 Approval   — bottom-center
+    5: (180, 1340),  # 06 Auto-Publish — bottom-left
+}
 
 # ---------------------------------------------------------------------------
-# 6 numbered orbital nodes (fixed radial structure, topic-adaptive labels)
+# 6 numbered pipeline nodes (fixed snake structure, topic-adaptive labels)
 # ---------------------------------------------------------------------------
 _DEF_NODES: List[Dict[str, Any]] = [
     {"id": "discover", "n": 1, "title": "Discovery", "sub": "Ingestion · Research", "icon": "🔍", "color": "#38BDF8"},
@@ -92,11 +105,11 @@ _DEF_NODES: List[Dict[str, Any]] = [
     {"id": "publish", "n": 6, "title": "Auto-Publish", "sub": "Delivery · Sync", "icon": "🚀", "color": "#EF4444"},
 ]
 for _i, _nd in enumerate(_DEF_NODES):
-    _ang = -math.pi / 2 + _i * (math.pi / 3)
-    _nd["x"] = round(_HUB_CX + _RING_R * math.cos(_ang))
-    _nd["y"] = round(_HUB_CY + _RING_R * math.sin(_ang))
+    _px, _py = _PIPE_POS[_i]
+    _nd["x"] = _px
+    _nd["y"] = _py
 
-_DEF_HUB = {"title": "AI Hub", "sub": "Data & AI Core", "x": _HUB_CX, "y": _HUB_CY, "color": "#38BDF8"}
+_DEF_HUB = {"title": "AI Core", "sub": "Orchestration Engine", "x": _HUB_CX, "y": _HUB_CY, "color": "#38BDF8"}
 
 # Contextual floating mini-card payloads (one per node)
 _DEF_CARDS: Dict[str, Dict[str, Any]] = {
@@ -132,14 +145,14 @@ _DEF_KPIS: Dict[str, List[List[str]]] = {
 
 # Default camera rig per scene mode (the JS rig mirrors it)
 _CAMERA_RIG: Dict[str, Dict[str, Any]] = {
-    "radial_intro": {"focus": -1, "z0": 1.00, "z1": 1.12, "pan": True},
+    "radial_intro": {"focus": -1, "z0": 0.92, "z1": 1.05, "pan": True},
     "node_discover": {"focus": 0, "z0": 1.55, "z1": 1.72},
     "node_analyze": {"focus": 1, "z0": 1.60, "z1": 1.74},
     "node_generate": {"focus": 2, "z0": 1.60, "z1": 1.76},
     "node_edit": {"focus": 3, "z0": 1.60, "z1": 1.74},
     "node_approve": {"focus": 4, "z0": 1.60, "z1": 1.74},
     "node_publish": {"focus": 5, "z0": 1.60, "z1": 1.74},
-    "radial_outro": {"focus": -1, "z0": 1.74, "z1": 1.00, "pan": True},
+    "radial_outro": {"focus": -1, "z0": 1.74, "z1": 0.92, "pan": True},
 }
 
 
@@ -212,8 +225,8 @@ class RadialBlueprintCompiler:
         low = f" {self.topic.lower()} {self.narration.lower()} "
         for label, kws in self.HUB_KEYWORDS.items():
             if any(k in low for k in kws):
-                return {"title": label, "sub": "Data & AI Core"}
-        return {"title": "AI Hub", "sub": "Data & AI Core"}
+                return {"title": label, "sub": "Orchestration Engine"}
+        return {"title": "AI Core", "sub": "Orchestration Engine"}
 
     def compile(self) -> Dict[str, Any]:
         hub = dict(_DEF_HUB)
@@ -527,7 +540,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
   const ctx = canvas.getContext('2d');
 
   const ACCENT = STATE.accent || '#38BDF8';
-  const HUB = STATE.hub || { title: 'AI Hub', sub: 'Data & AI Core', x: 540, y: 912, color: '#38BDF8' };
+  const HUB = STATE.hub || { title: 'AI Core', sub: 'Orchestration Engine', x: 540, y: 980, color: '#38BDF8' };
   const NODES = STATE.nodes || [];
   const CARDS = STATE.cards || {};
   const VERDICT = STATE.verdict || [];
@@ -561,7 +574,10 @@ _TEMPLATE = r"""<!DOCTYPE html>
   const FOCUS_X = BASE_W / 2;
   const FOCUS_Y = (SAFE_TOP + SAFE_BOT) / 2;
   const HUBX = HUB.x, HUBY = HUB.y;
-  const RING_R = 330;
+  const FLOW_R = 330;
+
+  // Ordered consecutive pipeline edges (snake: 01->02->03->04->05->06)
+  const FLOW_EDGES = [[0,1],[1,2],[2,3],[3,4],[4,5]];
 
   // Camera rig (x, y, zoom, micro-shake)
   const CAM = { x: HUBX, y: HUBY, zoom: 1.0, sx: 0, sy: 0 };
@@ -632,16 +648,73 @@ _TEMPLATE = r"""<!DOCTYPE html>
     rr(x, y, w, h, 18 * SC); ctx.fill(); ctx.stroke();
     ctx.restore();
   }
+  function arrow(ax, ay, bx, by, color, lw, head) {
+    const dx = bx - ax, dy = by - ay;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const hl = head || 14 * SC;
+    const hx = bx - ux * hl * 1.1, hy = by - uy * hl * 1.1;
+    ctx.save();
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(hx, hy); ctx.stroke();
+    const px = -uy, py = ux;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(bx, by);
+    ctx.lineTo(hx + px * hl * 0.55, hy + py * hl * 0.55);
+    ctx.lineTo(hx - px * hl * 0.55, hy - py * hl * 0.55);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
 
   const WORLD_CX = HUBX, WORLD_CY = HUBY;
 
-  function drawRings(lp) {
-    const c = w2s(HUBX, HUBY);
-    const mo = (STATE.motion && STATE.motion.orbit) || 1;
-    const rot = lp * 46 * mo;
-    [[0.55, 0.20], [0.82, 0.15], [1.08, 0.11]].forEach(function (rg, i) {
-      ring(c.x, c.y, RING_R * rg[0] * CAM.zoom, (12 + i * 6) * SC, rot * (i % 2 ? -1 : 1),
-           ahex(ACCENT, rg[1]), 1.6 * SC);
+  // Animated pipeline flow: snake arrows between consecutive nodes (01->02->...->06)
+  function drawPipelineFlow(lp, activeIdx) {
+    const mf = (STATE.motion && STATE.motion.flow) || 1;
+    FLOW_EDGES.forEach(function (e, i) {
+      const a = w2s(NODES[e[0]].x, NODES[e[0]].y);
+      const b = w2s(NODES[e[1]].x, NODES[e[1]].y);
+      const active = (activeIdx === e[1]) || (activeIdx === e[0] && i === 0);
+      const col = NODES[e[1]].color;
+      // animated flow dashes
+      ctx.save();
+      ctx.globalAlpha = active ? 0.95 : 0.34;
+      ctx.strokeStyle = active ? ahex(col, 0.85) : ahex(col, 0.28);
+      ctx.lineWidth = (active ? 3.0 : 1.8) * SC;
+      ctx.setLineDash([10 * SC, 8 * SC]);
+      ctx.lineDashOffset = -lp * 70 * mf;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+      // travelling packet
+      const t = (lp * 1.6 * mf + i / FLOW_EDGES.length) % 1;
+      glowDot(lerp(a.x, b.x, t), lerp(a.y, b.y, t), (active ? 5 : 3.2) * SC, col, active ? 0.95 : 0.4);
+      // arrowhead near destination (only when flow is visible)
+      const ah = 14 * CAM.zoom;
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const ln = Math.hypot(dx, dy) || 1;
+      const ux = dx / ln, uy = dy / ln;
+      const bx = b.x - ux * (58 * CAM.zoom), by = b.y - uy * (58 * CAM.zoom);
+      arrow(a.x + ux * 6 * SC, a.y + uy * 6 * SC, bx, by,
+            active ? ahex(col, 0.8) : ahex(col, 0.30),
+            (active ? 2.6 : 1.4) * SC, ah);
+    });
+  }
+
+  // Subtle orchestration links from the central AI Core hub to every node
+  function drawHubLinks(lp, activeIdx) {
+    const a = w2s(HUBX, HUBY);
+    NODES.forEach(function (nd, i) {
+      const b = w2s(nd.x, nd.y);
+      const active = i === activeIdx;
+      ctx.save();
+      ctx.globalAlpha = active ? 0.55 : 0.16;
+      ctx.strokeStyle = ahex(nd.color, active ? 0.55 : 0.22);
+      ctx.lineWidth = (active ? 1.8 : 1.0) * SC;
+      ctx.setLineDash([5 * SC, 7 * SC]); ctx.lineDashOffset = -lp * 40;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.setLineDash([]); ctx.restore();
     });
   }
 
@@ -675,20 +748,6 @@ _TEMPLATE = r"""<!DOCTYPE html>
     txt(HUB.title, c.x, c.y - 9 * SC, 27 * CAM.zoom, '#FFFFFF', 900, 'center', 1);
     ctx.restore();
     txt(HUB.sub, c.x, c.y + 20 * SC, 16 * CAM.zoom, ahex(ACCENT, 0.92), 800, 'center', 1, 0.5 * SC);
-  }
-
-  function drawConnector(node, active, lp) {
-    const a = w2s(HUBX, HUBY), b = w2s(node.x, node.y);
-    const mf = (STATE.motion && STATE.motion.flow) || 1;
-    ctx.save();
-    ctx.globalAlpha = active ? 0.95 : 0.30;
-    ctx.strokeStyle = active ? ahex(node.color, 0.9) : ahex(node.color, 0.30);
-    ctx.lineWidth = (active ? 2.6 : 1.4) * SC;
-    ctx.setLineDash([10 * SC, 8 * SC]); ctx.lineDashOffset = -lp * 64 * mf;
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-    ctx.setLineDash([]); ctx.restore();
-    const t = (lp * 1.7 * mf + node.n / 6.0) % 1;
-    glowDot(lerp(a.x, b.x, t), lerp(a.y, b.y, t), 4 * SC, node.color, active ? 0.95 : 0.4);
   }
 
   function drawNode(node, active, appear, lp) {
@@ -832,8 +891,11 @@ _TEMPLATE = r"""<!DOCTYPE html>
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.moveTo(mcx, mcy); ctx.arc(mcx, mcy, rad - 6 * SC, ang - 0.6, ang + 0.6); ctx.closePath(); ctx.fill();
     NODES.forEach(function (nd, i) {
-      const a = -Math.PI / 2 + i * (Math.PI / 3);
-      const px = mcx + Math.cos(a) * (rad - 22 * SC), py = mcy + Math.sin(a) * (rad - 22 * SC);
+      // mini-map mirrors the real 2-row snake pipeline layout
+      const row = i < 3 ? 0 : 1;
+      const col = row === 0 ? i : (5 - i);
+      const px = mcx + (col - 1) * 30 * SC;
+      const py = mcy + (row - 0.5) * 52 * SC;
       const act = i === STATE.stepIndex;
       glowDot(px, py, (act ? 4.6 : 3.0) * SC, nd.color, act ? 1 : 0.7);
     });
@@ -854,7 +916,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
     if (mode === 'radial_intro') {
       const a = smooth(clamp01((lp - 0.12) / 0.3));
       const c = w2s(HUBX, HUBY);
-      const py = c.y + RING_R * CAM.zoom + 40 * SC;
+      const py = c.y + 72 * CAM.zoom + 40 * SC;
       const pw = 420 * CAM.zoom, ph = 62 * CAM.zoom;
       ctx.save(); ctx.globalAlpha = a * 0.96;
       ctx.fillStyle = ahex(ACCENT, 0.16); ctx.strokeStyle = ACCENT; ctx.lineWidth = 2.4 * SC;
@@ -897,11 +959,12 @@ _TEMPLATE = r"""<!DOCTYPE html>
   function drawDistrictLayer(lp, mode) {
     const focus = (CAMRIG[mode] || {}).focus;
     const activeIdx = (typeof focus === 'number') ? focus : -1;
-    // ambient + rings
+    // ambient
     drawAmbient(lp);
-    drawRings(lp);
-    // connectors first (behind nodes)
-    NODES.forEach(function (nd, i) { drawConnector(nd, i === activeIdx, lp); });
+    // hub orchestration links (behind everything)
+    drawHubLinks(lp, activeIdx);
+    // pipeline flow arrows between consecutive nodes
+    drawPipelineFlow(lp, activeIdx);
     drawHub(lp);
     // nodes
     NODES.forEach(function (nd, i) {
@@ -1013,8 +1076,8 @@ def render_v12_radial_canvas_scene_frames(
     draw = ImageDraw.Draw(img)
     draw.text((70, 130), f"{vd.get('headline_white', '')} {vd.get('headline_accent', '')}", fill=(232, 238, 249))
     draw.ellipse([w / 2 - 120, h / 2 - 120, w / 2 + 120, h / 2 + 120], outline=(56, 189, 248), width=4)
-    draw.text((w / 2 - 90, h / 2 - 8), "AI Hub · Data & AI Core", fill=(56, 189, 248))
-    draw.text((80, 330), "Radial Agent & Pipeline Canvas: 6 numbered orbital nodes 01-06", fill=(147, 163, 183))
+    draw.text((w / 2 - 90, h / 2 - 8), "AI Core · Orchestration Engine", fill=(56, 189, 248))
+    draw.text((80, 330), "Horizontal Agent Pipeline: 6 numbered snake nodes 01-06", fill=(147, 163, 183))
     draw.rectangle([60, 730, w - 60, 1130], outline=(168, 85, 247), width=3)
     draw.text((80, 760), "Discovery -> Analysis -> Generation -> Editing -> Approval -> Auto-Publish", fill=(199, 213, 234))
     draw.text((80, 1180), "Word-highlighted captions · radar minimap · @badge · 100% automated", fill=(110, 231, 183))
