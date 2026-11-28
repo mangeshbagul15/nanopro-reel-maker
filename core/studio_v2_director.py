@@ -42,6 +42,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v7_cost_room", "💰 Studio V7 — Agent Cost & Latency Control Room (Live Cost Meter · Token Stack · Call Ledger · Latency Waterfall)"),
     ("v8_batch_cycle", "🏦 Studio V8 — SOD·BOD·EOD Batch Cycle Control Room (BFSI · Batch Window Countdown · Dependency DAG · Critical Path · Reconciliation)"),
     ("v9_vibe_coding", "🚀 Studio V9 — Vibe Coding Step-by-Step Studio (Idea→Prompt→Cursor/Claude→Blueprint→Ship · Camera Zoom-In/Out · Scene Transitions · Motion & Particles)"),
+    ("v10_mega_world_pro", "🚀 Studio V10 — Mega Tech World Pro (8-District 2.5D Enterprise World · In-Place Cutaway · Unified Camera Rig · Ambient Traffic, Fiber & Data Pipelines)"),
 ]
 
 
@@ -58,6 +59,7 @@ def is_studio_v2_mode(mode_key: str) -> bool:
         "v7_cost_room",
         "v8_batch_cycle",
         "v9_vibe_coding",
+        "v10_mega_world_pro",
         "v5_live_ide",
         "v7_blueprint_whiteboard",
     ) or mk in STUDIO_PRO_KEYS
@@ -86,8 +88,18 @@ def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto"
         return "batch_cycle"
     if mk == "v9_vibe_coding":
         return "vibe_coding"
+    if mk == "v10_mega_world_pro":
+        return "mega_world_pro"
 
     low = f" {str(topic or '').lower()} "
+    mega_kw = (
+        "mega tech world", "mega world", "tech world", "enterprise world", "2.5d world",
+        "isometric world", "city simulation", "digital twin", "smart city", "tech city",
+        "data pipeline world", "enterprise architecture world", "mega architecture",
+    )
+    if any(k in low for k in mega_kw):
+        return "mega_world_pro"
+
     vibe_kw = (
         "vibe coding", "vibe code", "vibe-code", "vibecoding", "cursor", "cursorrules",
         "claude code", "claude.md", "ai se app", "prompt se app", "coding with ai",
@@ -231,6 +243,8 @@ def _scene_count_guidance(duration_mode: str, sub_engine: str) -> str:
         return "12 to 15 batch-cycle control-room scenes (Batch Window Hook -> SOD/BOD/EOD Clock Anatomy -> Business Date vs Calendar Date -> Dependency DAG Topology -> Critical Path -> Triggers & Recurring Schedules -> Data Lineage Gate -> SLA Window -> Failure Anatomy -> Recovery Playbook -> Reconciliation -> Orchestrator Compare -> Batch Waterfall Gantt -> Verdict/CTA)"
     if sub_engine == "vibe_coding":
         return "12 to 15 punchy vibe-coding scenes (Hook: prompt -> working app -> Prompt Flow PRD/Blueprint/Code -> Blueprint & PRD Gate -> Tool Stack -> Step-by-Step Timeline -> Git Checkpoint Tree -> Spaghetti Trap -> Context Files (.cursorrules/CLAUDE.md) -> Root-Cause Debug Compare -> Vibe vs Traditional -> Rules Checklist -> Before/After Refactor -> Verdict + CTA)"
+    if sub_engine == "mega_world_pro":
+        return "8 to 10 continuous 2.5D mega-world scenes (World Overview & Route -> In-Place Cutaway Arrival -> Deep IDE/Query Execution -> Source Ingestion & CDC/Batch Sync -> Cloud Processing & Storage -> Warehouse Modeling & SQL Grid -> DAG Orchestration & Dependency Flow -> In-Place Failure-to-Recovery Replay -> Multi-District Architecture Recap & Trade-Off -> Final Verdict & World Zoom-Out)"
     return "8 to 11 crisp storyboard scenes (Interview Hook -> Misconception Meter -> Problem Scenario -> Spaghetti vs Clean Hub -> Paired Real-World Analogy -> Takeaway -> Follow CTA)"
 
 
@@ -470,6 +484,26 @@ def _normalize_v2_scenes(
                 vd["cta"].setdefault("option_b", "❌ Spaghetti")
                 vd["cta"].setdefault("option_a", "✅ Vibe Coding")
                 vd["cta"].setdefault("footer_note", "Save this before your next build!")
+        elif sub_engine == "mega_world_pro":
+            sm = str(vd.get("scene_mode") or "world_overview").strip()
+            if sm not in (
+                "world_overview", "cutaway_arrival", "deep_ide", "source_ingest", "cloud_process",
+                "warehouse_sql", "dag_orchestrate", "failure_replay", "arch_recap", "verdict_out",
+            ):
+                sm = "world_overview"
+            vd["scene_mode"] = sm
+            if not str(vd.get("caption") or "").strip():
+                vd["caption"] = nar[:120]
+            if sm == "world_overview" and not str(vd.get("question") or "").strip():
+                vd["question"] = f"Ek hi 2.5D world me poori enterprise architecture — {short_top} end-to-end kaise chalti hai?"
+            if sm == "verdict_out":
+                if not isinstance(vd.get("cta"), dict):
+                    vd["cta"] = {}
+                vd["cta"].setdefault("label_b", "NAIVE")
+                vd["cta"].setdefault("label_a", "OPTIMIZED")
+                vd["cta"].setdefault("option_b", "❌ Single-node")
+                vd["cta"].setdefault("option_a", "✅ Distributed World")
+                vd["cta"].setdefault("footer_note", "Save this architecture before your next build!")
 
         _engine_labels = {
             "vector_storyboard": ("v2_vector_storyboard", "Studio V2 (Vector Storyboard)"),
@@ -480,6 +514,7 @@ def _normalize_v2_scenes(
             "cost_room": ("v7_cost_room", "Studio V7 (Agent Cost & Latency Control Room)"),
             "batch_cycle": ("v8_batch_cycle", "Studio V8 (SOD·BOD·EOD Batch Cycle Control Room)"),
             "vibe_coding": ("v9_vibe_coding", "Studio V9 (Vibe Coding Step-by-Step Studio)"),
+            "mega_world_pro": ("v10_mega_world_pro", "Studio V10 (Mega Tech World Pro)"),
         }
         v_type_out, r_eng_out = _engine_labels.get(sub_engine, (f"v2_{sub_engine}", f"Studio ({sub_engine})"))
 
@@ -3174,6 +3209,299 @@ def _fallback_vibe_coding(topic: str, watermark: str, tone: str, cta_style: str,
     }
 
 
+def _generate_v10_mega_world_llm(
+    topic: str,
+    tone: str,
+    duration_mode: str,
+    voice: str,
+    watermark: str,
+    audience_level: str,
+    hook_style: str,
+    cta_style: str,
+    cta_keyword: str,
+) -> Optional[Dict[str, Any]]:
+    lang_instr = _language_rule(voice, topic, tone=tone)
+    sc_guide = _scene_count_guidance(duration_mode, "mega_world_pro")
+    cta_note = f"Comment '{cta_keyword.strip().upper()}'" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this architecture before your next build!"
+
+    prompt = f"""You are a Studio V10 "Mega Tech World Pro" Director — a 2.5D isometric enterprise-city simulation engine.
+Design ONE continuous 9:16 mega-world storyboard JSON for topic: "{topic}"
+Audience: {audience_level} | Hook: {hook_style} | Final CTA: {cta_note}
+Target Scenes: {sc_guide}
+{lang_instr}
+
+PARADIGM (CRITICAL): ONE unified 2.5D isometric world (8 interconnected districts: Dev Hub, Core Banking OLTP,
+AWS Cloud, Snowflake Warehouse, Airflow Orchestration, AI Agents & RAG, InfoSec Fortress, Infra & Observability).
+The camera flies smoothly between districts — never hard cuts; zoom-in opens roofs/walls in place (dollhouse cutaway),
+zoom-out returns to the living world (ambient traffic, glowing data packets, blinking server LEDs).
+
+Allowed `scene_mode` values (pick per scene, in this order):
+"world_overview" | "cutaway_arrival" | "deep_ide" | "source_ingest" | "cloud_process" | "warehouse_sql" | "dag_orchestrate" | "failure_replay" | "arch_recap" | "verdict_out".
+
+For EVERY scene's `visual_data` provide:
+- `scene_mode`, `hud_pill`, `headline_white` (max 3 words), `headline_accent` (max 3 words), `accent_color` ("cyan"|"slate"|"blue"|"indigo"|"emerald"|"violet"|"amber"|"rose")
+- `question` (only world_overview), `caption` (one crisp narration line, <=120 chars)
+- `code_lines`: list of short code strings (only deep_ide; 5-6 lines)
+- `s3_buckets`: list of {{"name":"RAW","pct":0.9,"color":"slate"}} (only cloud_process; 3 items)
+- `dag_tasks`: list of {{"name":"extract","state":"success|running|queued","dur":"2m"}} (only dag_orchestrate; 4-6 items)
+- `tiers`: list of {{"name":"L0 RAW","sub":"landing tables","color":"slate"}} (only warehouse_sql; 3 items)
+- `source`: {{"name":"CORE OLTP","sub":"Oracle · Finacle","delta":"52 GB / day","window":"SOD · BOD · EOD"}} (only source_ingest)
+- `failure`: {{"title":"MemoryError · 2GB CSV","detail":"single-node load OOM","fix":"chunk + Parquet + partition","fix_detail":"memory-safe · 4x faster"}} (only failure_replay)
+- `tradeoff`: list of {{"label":"Cost","left":0.72,"right":0.40}} (only arch_recap; 3 rows)
+- `metrics`: list of [["8","DISTRICTS"],["35GB","DAILY"],["99.9%","UPTIME"]] (only verdict_out; 3 items)
+- `cta` (ONLY verdict_out): {{"label_b":"NAIVE","label_a":"OPTIMIZED","option_b":"❌ Single-node","option_a":"✅ Distributed World","footer_note":"{cta_note}"}}
+Card labels MUST stay short. Put full sentences only in `question` / `caption` / narration.
+
+Scene arc: world_overview -> cutaway_arrival -> deep_ide -> source_ingest -> cloud_process -> warehouse_sql -> dag_orchestrate -> failure_replay -> arch_recap -> verdict_out.
+
+Return STRICT JSON:
+{{ "scenes": [ {{ "scene_id": 1, "role": "hook|misconception|problem|solution|proof|cta", "sfx_cue": "punch_impact|pop_snap|alert_ping|success_chime|whoosh", "narration": "...", "visual_data": {{...}} }} ] }}"""
+
+    raw_text = ""
+    if GEMINI_API_KEY:
+        try:
+            from google import genai
+            client = genai.Client(api_key=GEMINI_API_KEY)
+            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+                try:
+                    res = client.models.generate_content(model=m, contents=prompt)
+                    cand = str(getattr(res, "text", "") or "").strip()
+                    if cand:
+                        raw_text = cand
+                        break
+                except Exception:
+                    continue
+        except Exception:
+            pass
+    if not raw_text and GROQ_API_KEY:
+        try:
+            from groq import Groq
+            gc = Groq(api_key=GROQ_API_KEY)
+            res = gc.chat.completions.create(
+                model="openai/gpt-oss-120b",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.4,
+                timeout=22,
+            )
+            raw_text = res.choices[0].message.content.strip() if res.choices else ""
+        except Exception:
+            pass
+
+    parsed = _extract_json_block(raw_text)
+    if not parsed or not isinstance(parsed.get("scenes"), list) or len(parsed["scenes"]) < 4:
+        return None
+    norm = _normalize_v2_scenes(parsed["scenes"], tone, watermark, "mega_world_pro", topic=topic)
+    if len(norm) < 4:
+        return None
+    return {
+        "topic": topic,
+        "v2_engine": "mega_world_pro",
+        "art_style": "v2_midnight_navy",
+        "header_brand": (watermark or DEFAULT_WATERMARK).strip(),
+        "scenes": norm,
+    }
+
+
+def _fallback_mega_world_pro(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """Deterministic 10-scene Studio V10 Mega Tech World Pro timeline — never fails, doubles as reference blueprint."""
+    clean_topic = (topic.strip() or "Mega Tech World Pro")[:54]
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this architecture before your next build!"
+
+    code_lines = [
+        "# pipeline.py — end-to-end world",
+        "import pandas as pd",
+        "df = pd.read_csv('source.csv', chunksize=50000)",
+        "clean = df.dropna().astype({'amt': 'float'})",
+        "clean.to_parquet('s3://curated/orders/')",
+        "print('rows loaded ✓')",
+    ]
+    s3_buckets = [
+        {"name": "RAW", "pct": 0.92, "color": "slate"},
+        {"name": "PROCESSED", "pct": 0.66, "color": "blue"},
+        {"name": "CURATED", "pct": 0.86, "color": "emerald"},
+    ]
+    dag_tasks = [
+        {"name": "extract", "state": "success", "dur": "2m"},
+        {"name": "transform", "state": "running", "dur": "5m"},
+        {"name": "load", "state": "queued", "dur": "--"},
+        {"name": "dbt_build", "state": "success", "dur": "3m"},
+        {"name": "notify", "state": "queued", "dur": "--"},
+    ]
+    tiers = [
+        {"name": "L0 RAW", "sub": "landing tables", "color": "slate"},
+        {"name": "L1 CURATED", "sub": "dedup + typed", "color": "blue"},
+        {"name": "L2 DIM/REPORT", "sub": "star schema", "color": "cyan"},
+    ]
+    source = {"name": "CORE OLTP", "sub": "Oracle · Finacle", "delta": "52 GB / day", "window": "SOD · BOD · EOD"}
+    failure = {"title": "MemoryError · 2GB CSV", "detail": "single-node load OOM", "fix": "chunk + Parquet + partition", "fix_detail": "memory-safe · 4x faster"}
+    tradeoff = [
+        {"label": "Cost", "left": 0.72, "right": 0.40},
+        {"label": "Latency", "left": 0.34, "right": 0.90},
+        {"label": "Simplicity", "left": 0.86, "right": 0.42},
+    ]
+    metrics = [["8", "DISTRICTS"], ["35GB", "DAILY"], ["99.9%", "UPTIME"]]
+
+    scenes = [
+        {
+            "role": "hook",
+            "duration": 5.0,
+            "sfx_cue": "punch_impact",
+            "narration": "Ek hi 2.5D world me poori enterprise architecture chalti hai — developers, core banking, cloud, warehouse, orchestration aur observability. Chalo live route dekhte hain.",
+            "visual_data": {
+                "scene_mode": "world_overview",
+                "hud_pill": "MEGA TECH WORLD · LIVE",
+                "headline_white": "Ek world",
+                "headline_accent": "poori architecture",
+                "accent_color": "cyan",
+                "question": f"Ek hi 2.5D world me poori enterprise architecture — {clean_topic} end-to-end kaise chalti hai?",
+                "caption": "8 districts · live route · ambient traffic alive",
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Camera smooth tarike se dev hub pe aata hai aur building ki chhat khud khul jaati hai — bina scene cut ke, andar ka kaam live dikhta hai.",
+            "visual_data": {
+                "scene_mode": "cutaway_arrival",
+                "hud_pill": "IN-PLACE CUTAWAY",
+                "headline_white": "Chhat khulti",
+                "headline_accent": "andar ka kaam",
+                "accent_color": "cyan",
+                "caption": "roof peel · interior open · no scene cut",
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Deep zoom karte hi engineer ke monitor pe live code likhta hai — syntax highlight, blinking cursor, autocomplete aur live output drawer.",
+            "visual_data": {
+                "scene_mode": "deep_ide",
+                "hud_pill": "DEEP IDE",
+                "headline_white": "Live code",
+                "headline_accent": "line-by-line",
+                "accent_color": "cyan",
+                "caption": "read_csv chunksize · memory-safe streaming",
+                "code_lines": code_lines,
+            },
+        },
+        {
+            "role": "problem",
+            "duration": 5.0,
+            "sfx_cue": "alert_ping",
+            "narration": "Ab data pipe core banking tak jaati hai. Yahan se CDC delta aur nightly batch window me data nikalta hai — din bhar 50 GB se zyada ka delta.",
+            "visual_data": {
+                "scene_mode": "source_ingest",
+                "hud_pill": "SOURCE INGEST · CDC",
+                "headline_white": "OLTP se",
+                "headline_accent": "delta stream",
+                "accent_color": "blue",
+                "caption": "core OLTP · DMS replication · SOD/BOD/EOD",
+                "source": source,
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Phir cloud district — VPC fence ke andar S3 buckets raw se processed aur curated tak, Glue aur Lambda workers transform karte hain, IAM har hop guard karta hai.",
+            "visual_data": {
+                "scene_mode": "cloud_process",
+                "hud_pill": "AWS CLOUD DISTRICT",
+                "headline_white": "Cloud me",
+                "headline_accent": "process + store",
+                "accent_color": "amber",
+                "caption": "raw → processed → curated · IAM guarded",
+                "s3_buckets": s3_buckets,
+            },
+        },
+        {
+            "role": "proof",
+            "duration": 5.2,
+            "sfx_cue": "success_chime",
+            "narration": "Snowflake warehouse me L0 raw se L1 curated aur L2 dimensional tak data model hota hai — star schema ke fact aur dimension blocks, aur live SQL result grid.",
+            "visual_data": {
+                "scene_mode": "warehouse_sql",
+                "hud_pill": "SNOWFLAKE WAREHOUSE",
+                "headline_white": "L0 → L2",
+                "headline_accent": "star schema",
+                "accent_color": "cyan",
+                "caption": "raw → curated → dimensional · SQL grid",
+                "tiers": tiers,
+            },
+        },
+        {
+            "role": "solution",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Poore pipeline ko Airflow orchestrate karta hai — har task queued se running aur success tak, live duration badges ke saath, aur scheduler heartbeat.",
+            "visual_data": {
+                "scene_mode": "dag_orchestrate",
+                "hud_pill": "AIRFLOW DAG",
+                "headline_white": "Queued →",
+                "headline_accent": "success",
+                "accent_color": "emerald",
+                "caption": "dependency flow · live durations · heartbeat",
+                "dag_tasks": dag_tasks,
+            },
+        },
+        {
+            "role": "problem",
+            "duration": 5.4,
+            "sfx_cue": "alert_ping",
+            "narration": "Aur ab asli problem: single node pe 2 GB CSV load karne se MemoryError aa jaata hai. Par fix bhi usi scene me — chunking, Parquet aur partitioning se memory-safe aur 4x fast.",
+            "visual_data": {
+                "scene_mode": "failure_replay",
+                "hud_pill": "FAILURE → RECOVERY",
+                "headline_white": "OOM se",
+                "headline_accent": "recovered",
+                "accent_color": "rose",
+                "caption": "in-place fix: chunk + Parquet + partition",
+                "failure": failure,
+            },
+        },
+        {
+            "role": "tradeoff",
+            "duration": 5.0,
+            "sfx_cue": "pop_snap",
+            "narration": "Wapas pull-back karte hain. Saare districts ek doosre se juda hua ek hi living system hain — aur yahan trade-off clear hai: cost, latency aur simplicity.",
+            "visual_data": {
+                "scene_mode": "arch_recap",
+                "hud_pill": "MULTI-DISTRICT RECAP",
+                "headline_white": "Sab juda",
+                "headline_accent": "hua hua",
+                "accent_color": "cyan",
+                "caption": "cost vs latency vs simplicity",
+                "tradeoff": tradeoff,
+            },
+        },
+        {
+            "role": "cta",
+            "duration": 4.4,
+            "sfx_cue": "whoosh",
+            "narration": f"Toh yahi hai mega tech world — ek hi 2.5D world me dev se banking, cloud, warehouse, orchestration aur infra tak. {cta_note}",
+            "visual_data": {
+                "scene_mode": "verdict_out",
+                "hud_pill": "FINAL VERDICT",
+                "headline_white": "8 districts",
+                "headline_accent": "shipped",
+                "accent_color": "emerald",
+                "caption": "8 districts · 35GB/day · 99.9% uptime",
+                "metrics": metrics,
+                "cta": {"label_b": "NAIVE", "label_a": "OPTIMIZED", "option_b": "❌ Single-node", "option_a": "✅ Distributed World", "footer_note": cta_note},
+            },
+        },
+    ]
+    return {
+        "topic": topic,
+        "v2_engine": "mega_world_pro",
+        "art_style": "v2_midnight_navy",
+        "header_brand": (watermark or DEFAULT_WATERMARK).strip(),
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "mega_world_pro", topic=topic),
+    }
+
+
 def generate_v2_timeline(
     topic: str,
     v2_mode: str = "v2_auto",
@@ -3258,6 +3586,13 @@ def generate_v2_timeline(
         )
         if tl is None:
             tl = _fallback_vibe_coding(topic, wm_clean, tone, cta_style, cta_keyword)
+    elif sub == "mega_world_pro":
+        tl = _generate_v10_mega_world_llm(
+            topic, tone, duration_mode, voice, wm_clean,
+            audience_level, hook_style, cta_style, cta_keyword,
+        )
+        if tl is None:
+            tl = _fallback_mega_world_pro(topic, wm_clean, tone, cta_style, cta_keyword)
     else:
         tl = _generate_v2_vector_llm(
             topic, tone, duration_mode, voice, wm_clean,
