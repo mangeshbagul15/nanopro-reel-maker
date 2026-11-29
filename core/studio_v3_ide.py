@@ -164,15 +164,37 @@ def _build_ide_html(
     max_chars = max((len(ln) for ln in code_lines), default=32)
     is_wide = width > height
     sc = min(width, height) / 1080.0
+    # Width-safe ceiling so a bumped-up font can never wrap/clip a code line
+    _pad_est = (42 if not is_wide else 88) * sc
+    _avail_w = max(240.0, float(width) - 2 * _pad_est - 96 * sc)
+    _width_cap = int(_avail_w / (max(24, max_chars) * 0.62))
     if is_wide:
-        code_font_px = int(max(18, min(24, int(920 / max(28, max_chars) * 1.4))) * sc)
+        base_font = max(18, min(24, int(920 / max(28, max_chars) * 1.4)))
+    elif max_chars <= 38:
+        base_font = 31
+    elif max_chars <= 48:
+        base_font = 27
     else:
-        if max_chars <= 38:
-            code_font_px = int(31 * sc)
-        elif max_chars <= 48:
-            code_font_px = int(27 * sc)
-        else:
-            code_font_px = int(24 * sc)
+        base_font = 24
+    # Fewer code lines -> larger code: fills the editor panel and reads far
+    # better on a 9:16 mobile screen (no sparse, tiny code block)
+    if len(code_lines) <= 4:
+        base_font += 6
+    elif len(code_lines) <= 6:
+        base_font += 3
+    base_font = max(18, min(base_font, max(20, _width_cap)))
+    code_font_px = int(base_font * sc)
+
+    # Adaptive row padding: expand the code rows to fill the editor panel for the
+    # common 7-9 line case, with a hard cap so 4-line scenes never look bloated.
+    _n_rows = len(code_lines)
+    if not is_wide:
+        _est_editor_h = height * 0.44
+        _free = _est_editor_h - 40 * sc - 11 * sc * max(0, _n_rows - 1)
+        _pad = (_free / max(1, _n_rows) - code_font_px * 1.5) / 2.0
+        row_pad_px = int(max(9 * sc, min(26 * sc, _pad)))
+    else:
+        row_pad_px = int(11 * sc)
 
     code_rows_html: List[str] = []
     for idx_l, raw_line in enumerate(code_lines, start=1):
@@ -338,17 +360,20 @@ def _build_ide_html(
     background: #34D399; color: #022C22; box-shadow: 0 0 30px rgba(52,211,153,0.85);
   }}
 
-  /* Code Editor Surface (auto height — no empty void!) */
+  /* Code Editor Surface — centers the code block vertically and lets the panel
+     absorb the slack, so there is never an empty void or a stretched code block */
   .editor-area {{
-    padding: {int(24*sc)}px {int(18*sc)}px {int(20*sc)}px;
+    flex: 1 1 auto; min-height: 0;
+    padding: {int(20*sc)}px {int(18*sc)}px {int(20*sc)}px;
     font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
-    font-size: {code_font_px}px; line-height: 1.56;
-    display: flex; flex-direction: column; gap: {int(8*sc)}px;
+    font-size: {code_font_px}px; line-height: 1.5;
+    display: flex; flex-direction: column; justify-content: center;
+    gap: {int(11*sc)}px;
     background: linear-gradient(180deg, #0B1324 0%, #0D162B 100%);
   }}
   .code-line {{
     display: flex; align-items: center; gap: {int(12*sc)}px;
-    padding: {int(9*sc)}px {int(14*sc)}px; border-radius: 12px;
+    padding: {row_pad_px}px {int(14*sc)}px; border-radius: 12px;
     border-left: 5px solid transparent; white-space: pre-wrap; word-break: break-word;
   }}
   .code-line.focus-err {{
@@ -399,12 +424,12 @@ def _build_ide_html(
     font-size: {int(27*sc)}px; font-weight: 800; color: #FFFFFF; line-height: 1.3;
   }}
 
-  /* Expanded Live Output Drawer (fills bottom half cleanly) */
+  /* Live Output Drawer — sizes to its content (no giant empty void) */
   .output-drawer {{
-    flex: 1; display: flex; flex-direction: column; justify-content: flex-start;
+    flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-start;
     background: #060B16; border-top: 2.5px solid {d_metric_hex};
-    padding: {int(22*sc)}px {int(24*sc)}px {int(24*sc)}px;
-    gap: {int(16*sc)}px;
+    padding: {int(20*sc)}px {int(24*sc)}px {int(22*sc)}px;
+    gap: {int(14*sc)}px;
   }}
   .drawer-head {{
     display: flex; align-items: center; justify-content: space-between;
