@@ -14,7 +14,16 @@ from core.tone_engine import (
     resolve_effective_tone,
 )
 
+from core.mood_voice_engine import assign_mood_arc, mood_prompt_directive
+
 VISUAL_HISTORY_PATH = OUTPUT_DIR / "visual_history.json"
+
+
+def _apply_mood_arc(timeline: Dict[str, Any], mood_arc: str, allow_secret_whisper: bool) -> Dict[str, Any]:
+    """Attach a valid `mood` to every scene when a mood preset is selected (no-op otherwise)."""
+    if mood_arc and isinstance(timeline, dict):
+        assign_mood_arc(timeline, mood_arc, allow_secret_whisper)
+    return timeline
 
 # Compatible geometry families across ALL_STUDIO_LAYOUTS (Core 153 + Pro 154 + IT/SDLC 155 + Domain 360 + Grammar 156)
 _DIVERSE_LAYOUT_FAMILIES: Dict[str, Tuple[str, ...]] = {
@@ -613,6 +622,8 @@ def generate_timeline(
     hook_style: str = "ai_auto",
     cta_style: str = "save_share",
     cta_keyword: str = "",
+    mood_arc: str = "",
+    allow_secret_whisper: bool = True,
 ) -> Dict[str, Any]:
     """
     Generates a structured video timeline blueprint using Gemini/Groq/OpenRouter models,
@@ -773,6 +784,8 @@ def generate_timeline(
             + f"- AVOID repeating recent backdrops {avoid_bds[-6:]}; pick distinct `backdrop`, `transition`, and `text_fx` per scene.\n"
         )
 
+    mood_directive = mood_prompt_directive(mood_arc, allow_secret_whisper) if mood_arc else ""
+
     user_prompt = (
         f"Topic: '{topic}'.\n"
         f"{tone_directive}\n"
@@ -785,7 +798,8 @@ def generate_timeline(
         f"Target Depth / Duration: {dur_guidance}\n"
         f"{style_directive}\n"
         f"{variety_directive}\n"
-        f"MANDATORY REQUIREMENT: For EVERY scene, make sure the visual_data fields (node labels, schemas, table rows, code snippet, bullet points, metrics) "
+        + (f"{mood_directive}\n" if mood_directive else "")
+        + f"MANDATORY REQUIREMENT: For EVERY scene, make sure the visual_data fields (node labels, schemas, table rows, code snippet, bullet points, metrics) "
         f"EXACTLY match and illustrate what the narrator is speaking cleanly (NEVER cut Hinglish sentences in half — use concise English tech nouns on cards!). "
         f"You may also optionally include `actions` ([{{'verb': 'travel_token|wire_handshake|construct_assemble|spotlight_sequence|disrupt_shake|filter_gate|fanout_split|inspect_zoom|state_flip|buffer_fill_drain|cipher_scramble|slot_reorder', 'word': 'spoken_trigger_word', 'from_idx': 0, 'to_idx': 1, 'label': 'SHORT TAG'}}]), "
         f"`sub_visual_type` for >12s long scenes, or custom Layer-2 `visual_data.html` (`window.__setStudioProgress(p)`) for rare physics simulations.\n"
@@ -835,6 +849,7 @@ def generate_timeline(
                         if clean_json and "scenes" in clean_json and len(clean_json["scenes"]) > 0:
                             clean_json = _enforce_engine_style(clean_json, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword)
                             _save_visual_history(hist, clean_json, session_history=visual_history)
+                            _apply_mood_arc(clean_json, mood_arc, allow_secret_whisper)
                             clean_json["meta_director"] = {
                                 "model_used": model_name,
                                 "engine_style": engine_style,
@@ -899,6 +914,7 @@ def generate_timeline(
                     if clean_json and "scenes" in clean_json and len(clean_json["scenes"]) > 0:
                         clean_json = _enforce_engine_style(clean_json, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword)
                         _save_visual_history(hist, clean_json, session_history=visual_history)
+                        _apply_mood_arc(clean_json, mood_arc, allow_secret_whisper)
                         clean_json["meta_director"] = {
                             "model_used": f"groq/{g_model}",
                             "engine_style": engine_style,
@@ -954,6 +970,7 @@ def generate_timeline(
                         if clean_json and "scenes" in clean_json and len(clean_json["scenes"]) > 0:
                             clean_json = _enforce_engine_style(clean_json, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword)
                             _save_visual_history(hist, clean_json, session_history=visual_history)
+                            _apply_mood_arc(clean_json, mood_arc, allow_secret_whisper)
                             clean_json["meta_director"] = {
                                 "model_used": f"openrouter/{or_model}",
                                 "engine_style": engine_style,
@@ -985,6 +1002,7 @@ def generate_timeline(
     )
     fallback_tl = _enforce_engine_style(fallback_tl, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword)
     _save_visual_history(hist, fallback_tl, session_history=visual_history)
+    _apply_mood_arc(fallback_tl, mood_arc, allow_secret_whisper)
     fallback_tl["meta_director"] = {
         "model_used": "emergency_deterministic_composer",
         "engine_style": engine_style,

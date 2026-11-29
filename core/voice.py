@@ -12,6 +12,7 @@ import requests
 import edge_tts
 from groq import Groq
 from core.config import GROQ_API_KEY, ELEVENLABS_API_KEY, OUTPUT_DIR, FFMPEG_EXE
+from core.mood_voice_engine import get_allowed_moods, synthesize_mood_segment
 from core.tone_engine import (
     DEFAULT_CONCRETE_TONE,
     DEFAULT_TONE_KEY,
@@ -933,7 +934,9 @@ def generate_voiceover(
     voice: str = DEFAULT_VOICE,
     elevenlabs_model: str = DEFAULT_ELEVENLABS_MODEL,
     tone: str = DEFAULT_TONE_KEY,
-    allow_elevenlabs: bool = True
+    allow_elevenlabs: bool = True,
+    mood_arc: str = "",
+    allow_secret_whisper: bool = True,
 ) -> Tuple[Path, List[Dict[str, Any]], List[Dict[str, Any]]]:
     """
     Synthesizes each scene's voiceover individually to guarantee 100% exact timing
@@ -955,9 +958,26 @@ def generate_voiceover(
         scene_audio_paths.append(sc_path)
 
     # 1. Synthesize all scene voiceovers concurrently for 3x-4x speedup (sequential only when ElevenLabs quota requires)
+    _mood_allowed = set(get_allowed_moods(mood_arc, allow_secret_whisper)) if mood_arc else set()
+    _is_plain_edge = (
+        not str(voice).startswith("elevenlabs:")
+        and not str(voice).startswith("dual:")
+        and not is_dual_tone(tone)
+    )
+
     def _synth_one(idx_item):
         i, sc, text, p = idx_item
         sc_tone = resolve_effective_tone(tone, scene_tone=sc.get("scene_tone"), role=sc.get("role"), idx=i)
+        scene_mood = str(sc.get("mood") or "normal").strip().lower()
+        # Dynamic mood prosody path (Edge-TTS only, non-normal moods) with safe fallback to the standard path
+        if _is_plain_edge and mood_arc and scene_mood != "normal" and scene_mood in _mood_allowed:
+            clean_voice = str(voice).replace("edge:", "").split("|", 1)[0].strip()
+            if synthesize_mood_segment(
+                text, p, voice=clean_voice, mood=scene_mood,
+                preset=mood_arc, allow_secret_whisper=allow_secret_whisper,
+            ):
+                _ensure_valid_audio(p)
+                return i, []
         spans = _synthesize_single_scene(
             text, p, voice=voice, elevenlabs_model=elevenlabs_model,
             tone=sc_tone, allow_elevenlabs=allow_elevenlabs, dialogue=sc.get("dialogue"),

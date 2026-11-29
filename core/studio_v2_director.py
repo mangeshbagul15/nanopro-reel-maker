@@ -29,6 +29,7 @@ from core.tone_engine import (
     get_tone_profile,
     is_dual_tone,
 )
+from core.mood_voice_engine import assign_mood_arc
 
 STUDIO_V2_MODE_OPTIONS = [
     ("classic_nanopro", "🧠 Classic NanoPro Studio (All 1,221 Engines + 24 Specialist Modes — Untouched)"),
@@ -4127,6 +4128,8 @@ def generate_v2_timeline(
     cta_style: str = "save_share",
     cta_keyword: str = "",
     dc_travel_mode: str = "auto",
+    mood_arc: str = "",
+    allow_secret_whisper: bool = True,
 ) -> Dict[str, Any]:
     """Entry point for Studio V2 / V3 / V4 / V5 Storyboard Directors (isolated from classic NanoPro)."""
     wm_clean = str(watermark or DEFAULT_WATERMARK).strip() or DEFAULT_WATERMARK
@@ -4246,4 +4249,9 @@ def generate_v2_timeline(
         vd.setdefault("_total_scenes", tot)
         if ws and "world_spec" not in vd:
             vd["world_spec"] = ws
+
+    # Dynamic emotional mood tagging for every Studio engine (V2..V12 + Pro) — preserves
+    # any AI-provided mood, otherwise assigns a deterministic role/position based arc.
+    if mood_arc:
+        assign_mood_arc(tl, mood_arc, allow_secret_whisper)
     return tl

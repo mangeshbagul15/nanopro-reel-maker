@@ -20,7 +20,7 @@ _RELOAD_ORDER = [
     "core.svg_engine", "core.mesh_shader_engine", "core.shapes_3d",
     "core.layouts_pro", "core.layouts_it_sdlc", "core.layouts_domain_220",
     "core.layouts_studio", "core.web_generative_engine", "core.cinematic_engine",
-    "core.director", "core.voice", "core.thumbnail_engine", "core.animator", "core.subtitles",
+    "core.director", "core.mood_voice_engine", "core.voice", "core.thumbnail_engine", "core.animator", "core.subtitles",
     "core.renderer", "core.quality_gate", "core.studio_v2_director",
     "core.studio_v2_vector", "core.studio_v2_isometric",
     "core.studio_v3_ide", "core.studio_v4_whiteboard", "core.studio_v5_datacenter", "core.studio_v6_agent_loop", "core.studio_v7_cost_room", "core.studio_v8_batch_cycle", "core.studio_v9_vibe_coding", "core.studio_v10_mega_world_pro", "core.studio_security_supplychain_v11", "core.studio_v12_radial_canvas", "core.studio_pro_engines", "core.uploader",
@@ -52,6 +52,7 @@ from core.config import OUTPUT_DIR, VIDEO_FPS, FORMAT_SPECS, DEFAULT_WATERMARK, 
 from core.presets import load_creator_presets, save_custom_creator_preset
 from core.tone_engine import DEFAULT_TONE_KEY, DUAL_TONE_KEY, INDIAN_BOY_STYLE_OPTIONS, TONE_PROFILES, UI_TONE_OPTIONS, collect_sfx_timeline, is_dual_tone
 from core.director import generate_timeline, generate_viral_meta, generate_video_titles, load_visual_history, reset_visual_history
+from core.mood_voice_engine import MOOD_ARC_OPTIONS, DEFAULT_MOOD_PRESET
 from core.voice import generate_voiceover, DEFAULT_VOICE, get_elevenlabs_usage, ELEVENLABS_MODELS, VOICE_CATALOG
 from core.animator import render_scene_frames, generate_thumbnail_9_16, generate_thumbnail_pack
 from core.subtitles import generate_ass_subtitles
@@ -292,6 +293,21 @@ with st.sidebar:
         if st.session_state.get("gender_filter_pills") == "🗣️ Dual Pair":
             st.session_state["gender_filter_pills"] = "All"
     st.session_state["_prev_tone_option"] = chosen_tone
+
+    st.session_state.setdefault("mood_arc_select", DEFAULT_MOOD_PRESET)
+    selected_mood_arc = st.selectbox(
+        "Dynamic Mood & Secret Arc (AI Auto-Tagging)",
+        options=MOOD_ARC_OPTIONS,
+        index=0,
+        key="mood_arc_select",
+        help="AI script प्रमाणे curiosity, tension, secret whisper, happy relief आणि fun/smile ओळी आपोआप tag करेल.",
+    )
+    allow_secret_whisper = st.checkbox(
+        "Allow Secret Whisper Segments",
+        value=True,
+        key="allow_secret_whisper_chk",
+        help="मध्येच कानात लपून सांगतोय असा soft/insider whisper segment अनुमत ठेवायचा की नाही.",
+    )
 
     st.markdown("---")
     st.markdown("### 🎙️ Voice & TTS Engine")
@@ -1102,6 +1118,8 @@ with tab_create:
                     cta_style=chosen_cta_style,
                     cta_keyword=chosen_cta_keyword,
                     dc_travel_mode=chosen_dc_travel,
+                    mood_arc=selected_mood_arc,
+                    allow_secret_whisper=allow_secret_whisper,
                 )
             else:
                 timeline = generate_timeline(
@@ -1117,6 +1135,8 @@ with tab_create:
                     hook_style=chosen_hook_style,
                     cta_style=chosen_cta_style,
                     cta_keyword=chosen_cta_keyword,
+                    mood_arc=selected_mood_arc,
+                    allow_secret_whisper=allow_secret_whisper,
                 )
 
                 # Apply ALL manual overrides, color cadence & 2026 motion flags BEFORE UI preview table, TTS, & rendering!
@@ -1176,7 +1196,9 @@ with tab_create:
                 voice=chosen_voice,
                 elevenlabs_model=elevenlabs_model_id,
                 tone=chosen_tone,
-                allow_elevenlabs=(voice_provider == "ElevenLabs AI (Ultra-Realistic)")
+                allow_elevenlabs=(voice_provider == "ElevenLabs AI (Ultra-Realistic)"),
+                mood_arc=selected_mood_arc,
+                allow_secret_whisper=allow_secret_whisper,
             )
 
             with st.expander("🔊 Audio & Word Timestamps", expanded=False):
