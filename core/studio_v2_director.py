@@ -617,7 +617,242 @@ def _normalize_v2_scenes(
 # ---------------------------------------------------------------------------
 # Offline / Fallback Deterministic High-Craft Blueprints (Never Fails)
 # ---------------------------------------------------------------------------
+def _v2_cta_btn(cta_style: str, cta_keyword: str) -> str:
+    return f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "+ Follow करो"
+
+
+def _v2_follow_cta_scene(watermark: str, cta_style: str, cta_keyword: str, pills: Optional[List[str]] = None) -> Dict[str, Any]:
+    return {
+        "role": "cta",
+        "sfx_cue": "success_chime",
+        "narration": "ऐसे ही practical SQL और coding concepts के लिए चैनल को अभी follow करो और video save कर लो.",
+        "visual_data": {
+            "tag_pill": "FOLLOW",
+            "headline_white": "practical SQL +",
+            "headline_accent": "CODING concepts",
+            "accent_color": "cyan",
+            "widget_type": "follow_cta",
+            "pills": pills or ["SQL", "Python", "Interview", "Practical"],
+            "handle_title": watermark,
+            "handle_sub": "Tech & Engineering, आसान भाषा में",
+            "cta_button": _v2_cta_btn(cta_style, cta_keyword),
+        },
+    }
+
+
+def _v2_vector_pack(topic: str, watermark: str, category: str, scenes: List[Dict[str, Any]], tone: str) -> Dict[str, Any]:
+    return {
+        "topic": topic,
+        "v2_engine": "vector_storyboard",
+        "art_style": "v2_midnight_navy",
+        "header_brand": (watermark or "NANOPRO TECH").lstrip("@").upper(),
+        "category_tag": category,
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "vector_storyboard"),
+    }
+
+
+def _fallback_vector_sql_execution_order(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """Topic-accurate Clean Vector Storyboard: SQL written order vs engine execution order."""
+    scenes = [
+        {
+            "role": "hook", "sfx_cue": "punch_impact",
+            "narration": "अगर interviewer पूछे कि SQL query likhne ka order और engine chalane ka order एक ही है क्या, तो सोचकर जवाब देना.",
+            "visual_data": {
+                "tag_pill": "INTERVIEW QUESTION", "headline_white": "SQL likhte", "headline_accent": "ek order, चलता दूसरा",
+                "accent_color": "amber", "widget_type": "chat_dialogue",
+                "messages": [
+                    {"sender": "HR", "text": "SELECT से शुरू करते हो — तो engine भी SELECT से चलाता है?", "color": "cyan", "delay_p": 0.08},
+                    {"sender": "YOU", "text": "हाँ... जो लिखा है वही order होगा ना?", "color": "amber", "delay_p": 0.52},
+                ],
+            },
+        },
+        {
+            "role": "misconception", "sfx_cue": "alert_ping",
+            "narration": "यहीं सबसे बड़ा myth है — query जैसी लिखी जाती है, engine वैसे नहीं चलाता.",
+            "visual_data": {
+                "tag_pill": "BADA MYTH", "headline_white": "Likha order =", "headline_accent": "Chalne ka order ✗",
+                "accent_color": "cyan", "widget_type": "meter_verdict",
+                "highlight_eyebrow": "ASSUMPTION", "highlight_text": "Written order = Execution order",
+                "dialogue_sender": "HR", "dialogue_text": '"ये तो बिलकुल अलग होता है..."',
+                "bars": [
+                    {"label": "Likha hua order", "pct": 100, "color": "rose", "right_label": "LIKHA"},
+                    {"label": "Asli engine order", "pct": 0, "color": "emerald", "right_label": "CHALTA"},
+                ],
+                "stamp": "MYTH ✗",
+            },
+        },
+        {
+            "role": "solution", "sfx_cue": "success_chime",
+            "narration": "Engine ka order हमेशा tables से शुरू होकर, rows और groups filter करके, सबसे आखिर में SELECT करता है.",
+            "visual_data": {
+                "tag_pill": "ASLI ENGINE ORDER", "headline_white": "Engine ka", "headline_accent": "step-by-step order",
+                "accent_color": "cyan", "widget_type": "progressive_cards",
+                "hero_icon": "server", "hero_label": "Query Engine",
+                "cards": [
+                    {"icon": "db", "text": "FROM + JOIN — pehle tables load"},
+                    {"icon": "file", "text": "WHERE — individual rows filter"},
+                    {"icon": "git", "text": "GROUP BY + HAVING — groups banao, filter"},
+                    {"icon": "code", "text": "SELECT + ORDER BY + LIMIT — sabse aakhir"},
+                ],
+                "footer_pill": "FROM पहले · SELECT सबसे आखिर",
+            },
+        },
+        {
+            "role": "proof", "sfx_cue": "pop_snap",
+            "narration": "यही सबसे तेज़ जवाब है — जो लिखते हैं और जो engine चलाता है, दोनों अलग order हैं.",
+            "visual_data": {
+                "tag_pill": "YAAD RAKHO", "headline_white": "लिखा vs", "headline_accent": "चलाया✗",
+                "accent_color": "amber", "widget_type": "split_verdict",
+                "left_col": {"title": "जो तुम लिखते हो", "body": "SELECT, FROM, WHERE, GROUP BY, HAVING", "status": "cross"},
+                "right_col": {"title": "जो engine चलाता है", "body": "FROM, WHERE, GROUP BY, HAVING, SELECT, ORDER BY, LIMIT", "status": "check"},
+                "equation_line": "Likha ≠ Chalaya", "footer_pill": "Interview me yahi poochte hain",
+            },
+        },
+        _v2_follow_cta_scene(watermark, cta_style, cta_keyword, ["SQL", "Interview", "Execution Order", "Practical"]),
+    ]
+    return _v2_vector_pack(topic, watermark, "SQL · CORE", scenes, tone)
+
+
+def _fallback_vector_sql_where_having(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """Topic-accurate Clean Vector Storyboard: WHERE (rows) vs HAVING (groups)."""
+    scenes = [
+        {
+            "role": "hook", "sfx_cue": "punch_impact",
+            "narration": "WHERE और HAVING में क्या फर्क है — ये सवाल interview में सबसे ज़्यादा फँसाता है.",
+            "visual_data": {
+                "tag_pill": "INTERVIEW TRAP", "headline_white": "WHERE vs HAVING", "headline_accent": "farak kya hai?",
+                "accent_color": "amber", "widget_type": "chat_dialogue",
+                "messages": [
+                    {"sender": "HR", "text": "WHERE और HAVING — दोनों filter ही करते हैं ना?", "color": "cyan", "delay_p": 0.08},
+                    {"sender": "YOU", "text": "हाँ... कोई बड़ा farak तो नहीं?", "color": "amber", "delay_p": 0.52},
+                ],
+            },
+        },
+        {
+            "role": "misconception", "sfx_cue": "alert_ping",
+            "narration": "बड़ा myth — लगता है दोनों एक ही हैं, लेकिन एक rows पे चलता है और दूसरा groups पे.",
+            "visual_data": {
+                "tag_pill": "COMMON TRAP", "headline_white": "WHERE = HAVING", "headline_accent": "समझना ✗",
+                "accent_color": "cyan", "widget_type": "meter_verdict",
+                "highlight_eyebrow": "MYTH", "highlight_text": "WHERE aur HAVING same hain",
+                "dialogue_sender": "HR", "dialogue_text": '"यहीं तो trap है..."',
+                "bars": [
+                    {"label": "Same lagta hai", "pct": 95, "color": "rose", "right_label": "GALAT"},
+                    {"label": "Asli farak", "pct": 5, "color": "emerald", "right_label": "ROWS vs GROUPS"},
+                ],
+                "stamp": "TRAP ✗",
+            },
+        },
+        {
+            "role": "problem", "sfx_cue": "pop_snap",
+            "narration": "WHERE हर single row पे चलता है — GROUP BY से पहले. HAVING groups पे चलता है — GROUP BY के बाद.",
+            "visual_data": {
+                "tag_pill": "STAGE KA FARAK", "headline_white": "Ek rows पे,", "headline_accent": "doosra groups पे",
+                "accent_color": "amber", "widget_type": "progressive_cards",
+                "hero_icon": "file", "hero_label": "Filter Stages",
+                "cards": [
+                    {"icon": "file", "text": "WHERE — GROUP BY से PEHLE"},
+                    {"icon": "git", "text": "HAVING — GROUP BY के BAAD"},
+                    {"icon": "db", "text": "WHERE — single rows पे"},
+                    {"icon": "cpu", "text": "HAVING — COUNT / AVG / SUM पे"},
+                ],
+                "footer_pill": "WHERE rows · HAVING groups",
+            },
+        },
+        {
+            "role": "solution", "sfx_cue": "success_chime",
+            "narration": "सबसे clean जवाब — WHERE rows filter करता है, HAVING groups filter करता है.",
+            "visual_data": {
+                "tag_pill": "SAHI TARIKA", "headline_white": "WHERE rows,", "headline_accent": "HAVING groups",
+                "accent_color": "cyan", "widget_type": "split_verdict",
+                "left_col": {"title": "WHERE — ROWS", "body": "GROUP BY se PEHLE · aggregate allowed nahi (ERROR 1111)", "status": "cross"},
+                "right_col": {"title": "HAVING — GROUPS", "body": "GROUP BY ke BAAD · AVG / SUM / COUNT allowed", "status": "check"},
+                "equation_line": "WHERE rows ≠ HAVING groups", "footer_pill": "Bas yahi ek farak hai",
+            },
+        },
+        _v2_follow_cta_scene(watermark, cta_style, cta_keyword, ["SQL", "Interview", "WHERE/HAVING", "Practical"]),
+    ]
+    return _v2_vector_pack(topic, watermark, "SQL · INTERVIEW", scenes, tone)
+
+
+def _fallback_vector_python_loop_control(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """Topic-accurate Clean Vector Storyboard: Python break vs continue vs pass."""
+    scenes = [
+        {
+            "role": "hook", "sfx_cue": "punch_impact",
+            "narration": "break, continue और pass — तीनों loop में आते हैं, लेकिन तीनों का काम बिलकुल अलग है.",
+            "visual_data": {
+                "tag_pill": "PYTHON BASICS", "headline_white": "break · continue", "headline_accent": "· pass ka farak",
+                "accent_color": "amber", "widget_type": "chat_dialogue",
+                "messages": [
+                    {"sender": "HR", "text": "break, continue, pass — तीनों loop रोक देते हैं ना?", "color": "cyan", "delay_p": 0.08},
+                    {"sender": "YOU", "text": "हाँ... तीनों एक जैसे ही लगते हैं?", "color": "amber", "delay_p": 0.52},
+                ],
+            },
+        },
+        {
+            "role": "misconception", "sfx_cue": "alert_ping",
+            "narration": "यहीं गलती होती है — तीनों को एक समझ लेना. असल में तीनों का काम अलग है.",
+            "visual_data": {
+                "tag_pill": "COMMON MYTH", "headline_white": "Teeno", "headline_accent": "same hain ✗",
+                "accent_color": "cyan", "widget_type": "meter_verdict",
+                "highlight_eyebrow": "MYTH", "highlight_text": "break = continue = pass",
+                "dialogue_sender": "HR", "dialogue_text": '"तीनों का काम अलग-अलग है..."',
+                "bars": [
+                    {"label": "Same lagte hain", "pct": 90, "color": "rose", "right_label": "GALAT"},
+                    {"label": "Asli farak", "pct": 10, "color": "emerald", "right_label": "ALAG-ALAG"},
+                ],
+                "stamp": "GALAT ✗",
+            },
+        },
+        {
+            "role": "solution", "sfx_cue": "success_chime",
+            "narration": "break loop से बाहर निकलता है, continue current iteration skip करता है, और pass कुछ नहीं करता.",
+            "visual_data": {
+                "tag_pill": "3 KEYWORDS · 1 LOOK", "headline_white": "Teeno ka", "headline_accent": "alag kaam",
+                "accent_color": "cyan", "widget_type": "progressive_cards",
+                "hero_icon": "code", "hero_label": "Loop Control",
+                "cards": [
+                    {"icon": "plug", "text": "break — loop se turant BAHAR"},
+                    {"icon": "git", "text": "continue — ye iteration skip, next pe"},
+                    {"icon": "file", "text": "pass — kuch nahi karta (placeholder)"},
+                ],
+                "footer_pill": "break bahar · continue aage · pass chup",
+            },
+        },
+        {
+            "role": "analogy", "sfx_cue": "pop_snap",
+            "narration": "एक ही loop में तीनों का रोल अलग — यही एक picture में याद रखो.",
+            "visual_data": {
+                "tag_pill": "SAME LOOP · 3 ROLES", "headline_white": "Ek loop,", "headline_accent": "teen kaam",
+                "accent_color": "amber", "widget_type": "analogy_tree",
+                "top_node": {"icon": "cpu", "label": "for loop"},
+                "hub_label": "Loop Control", "hub_color": "amber",
+                "branches": [
+                    {"icon": "plug", "label": "break → exit", "color": "rose", "check": True},
+                    {"icon": "git", "label": "continue → next", "color": "cyan", "check": True},
+                    {"icon": "file", "label": "pass → no-op", "color": "emerald", "check": True},
+                ],
+                "equation_line": "break out · continue on · pass through",
+                "footer_pill": "Interview me yahi poochte hain",
+            },
+        },
+        _v2_follow_cta_scene(watermark, cta_style, cta_keyword, ["Python", "Loop Control", "Basics", "Practical"]),
+    ]
+    return _v2_vector_pack(topic, watermark, "PYTHON · BASICS", scenes, tone)
+
+
 def _fallback_vector_storyboard(topic: str, watermark: str, tone: str, hook_style: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    t_low = str(topic or "").lower()
+    # Exact topic fallbacks so the Vector Storyboard never shows off-topic (MCP) sketches.
+    if "having" in t_low and ("where" in t_low or "vs" in t_low):
+        return _fallback_vector_sql_where_having(topic, watermark, tone, cta_style, cta_keyword)
+    _sql_keys = ("sql", "select", "query", "database", "join", "group by", "order by")
+    if any(k in t_low for k in _sql_keys) and ("execution order" in t_low or "chalata" in t_low or "chalta" in t_low or "likhte" in t_low):
+        return _fallback_vector_sql_execution_order(topic, watermark, tone, cta_style, cta_keyword)
+    if ("break" in t_low and "continue" in t_low) or "loop control" in t_low:
+        return _fallback_vector_python_loop_control(topic, watermark, tone, cta_style, cta_keyword)
+
     clean_topic = (topic.strip() or "MCP (Model Context Protocol)")[:54]
     raw_words = re.sub(r"[^A-Za-z0-9_+ ]", "", clean_topic).strip().split()
     short_title = (raw_words[0] if (raw_words and raw_words[0].isupper() and len(raw_words[0]) <= 8) else " ".join(raw_words[:3])) or "Core Concept"
