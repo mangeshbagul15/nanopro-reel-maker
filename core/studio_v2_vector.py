@@ -441,31 +441,31 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
   .spark.s2 {{ right: 16%; bottom: 22%; background: #FACC15; }}
   .spark.s3 {{ left: 22%; bottom: 14%; background: #34D399; opacity: 0.5; }}
   .spark.s4 {{ right: 26%; top: 12%; opacity: 0.45; }}
-  .stage-body {{ position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; width: 100%; }}
+  .stage-body {{ position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; width: 100%; height: 100%; }}
   .reveal {{ opacity: 0; transform: translateY(16px); transition: none; }}
   .reveal.on {{ opacity: 1; transform: translateY(0); }}
 
   /* Chat dialogue */
-  .chat-wrap {{ display: flex; flex-direction: column; gap: {int(28*scale_base)}px; position: relative; }}
-  .chat-row {{ display: flex; align-items: center; gap: {int(18*scale_base)}px; }}
+  .chat-wrap {{ flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: {int(28*scale_base)}px; position: relative; }}
+  .chat-row {{ display: flex; align-items: center; gap: {int(22*scale_base)}px; }}
   .avatar {{
     position: relative;
-    width: {int(64*scale_base)}px; height: {int(64*scale_base)}px; border-radius: 50%;
-    display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: {int(22*scale_base)}px; flex-shrink: 0;
+    width: {int(84*scale_base)}px; height: {int(84*scale_base)}px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: {int(28*scale_base)}px; flex-shrink: 0;
     box-shadow: 0 6px 18px rgba(0,0,0,0.35);
   }}
   .av-dot {{
-    position: absolute; right: -1px; bottom: -1px; width: {int(16*scale_base)}px; height: {int(16*scale_base)}px;
-    border-radius: 50%; border: 2.5px solid #0b1226;
+    position: absolute; right: -1px; bottom: -1px; width: {int(20*scale_base)}px; height: {int(20*scale_base)}px;
+    border-radius: 50%; border: 3px solid #0b1226;
   }}
   .bubble {{
     position: relative; overflow: hidden;
     flex: 1; background: rgba(15,23,42,0.92); border: 2px solid rgba(34,211,238,0.5);
-    border-radius: {int(18*scale_base)}px; padding: {int(22*scale_base)}px {int(26*scale_base)}px {int(22*scale_base)}px {int(34*scale_base)}px;
-    font-size: {int(31*scale_base)}px; font-weight: 600; color: #F1F5F9; line-height: 1.35;
+    border-radius: {int(20*scale_base)}px; padding: {int(30*scale_base)}px {int(34*scale_base)}px {int(30*scale_base)}px {int(44*scale_base)}px;
+    font-size: {int(38*scale_base)}px; font-weight: 600; color: #F1F5F9; line-height: 1.35;
   }}
   .bubble-bar {{
-    position: absolute; left: 0; top: 0; bottom: 0; width: {int(6*scale_base)}px; border-radius: 0;
+    position: absolute; left: 0; top: 0; bottom: 0; width: {int(8*scale_base)}px; border-radius: 0;
   }}
   .stamp-red {{
     align-self: flex-end; margin-top: {int(18*scale_base)}px; transform: rotate(-6deg);
@@ -475,41 +475,41 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
   }}
 
   /* Meter Verdict */
-  .meter-wrap {{ display: flex; flex-direction: column; gap: {int(26*scale_base)}px; }}
+  .meter-wrap {{ flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: {int(26*scale_base)}px; }}
   .dashed-box {{
-    border: 2px dashed rgba(148,163,184,0.45); border-radius: 18px; padding: {int(22*scale_base)}px; text-align: center;
+    border: 2px dashed rgba(148,163,184,0.45); border-radius: 18px; padding: {int(30*scale_base)}px; text-align: center;
     background: rgba(30,41,59,0.35);
   }}
-  .eyebrow {{ font-size: {int(20*scale_base)}px; letter-spacing: 3px; color: #94A3B8; margin-bottom: 8px; font-weight: 700; }}
-  .def-big {{ font-size: {int(34*scale_base)}px; font-weight: 800; color: #22D3EE; }}
-  .meters-block {{ display: flex; flex-direction: column; gap: {int(22*scale_base)}px; margin-top: 8px; }}
-  .meter-top {{ display: flex; justify-content: space-between; font-size: {int(27*scale_base)}px; font-weight: 700; margin-bottom: 10px; }}
-  .meter-track {{ width: 100%; height: {int(22*scale_base)}px; background: rgba(51,65,85,0.65); border-radius: 999px; overflow: hidden; }}
+  .eyebrow {{ font-size: {int(24*scale_base)}px; letter-spacing: 3px; color: #94A3B8; margin-bottom: 8px; font-weight: 700; }}
+  .def-big {{ font-size: {int(46*scale_base)}px; font-weight: 800; color: #22D3EE; }}
+  .meters-block {{ display: flex; flex-direction: column; gap: {int(28*scale_base)}px; margin-top: 8px; }}
+  .meter-top {{ display: flex; justify-content: space-between; font-size: {int(34*scale_base)}px; font-weight: 700; margin-bottom: 12px; }}
+  .meter-track {{ width: 100%; height: {int(34*scale_base)}px; background: rgba(51,65,85,0.65); border-radius: 999px; overflow: hidden; }}
   .meter-fill {{ height: 100%; border-radius: 999px; }}
 
   /* Progressive Cards */
-  .pcards-wrap {{ display: flex; flex-direction: column; align-items: center; gap: {int(26*scale_base)}px; }}
-  .hero-col {{ display: flex; flex-direction: column; align-items: center; gap: 10px; }}
+  .pcards-wrap {{ flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: {int(26*scale_base)}px; }}
+  .hero-col {{ display: flex; flex-direction: column; align-items: center; gap: 14px; }}
   .hero-ring {{
-    position: relative; width: {int(132*scale_base)}px; height: {int(132*scale_base)}px; border-radius: 50%;
+    position: relative; width: {int(176*scale_base)}px; height: {int(176*scale_base)}px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center;
     background: radial-gradient(circle at 50% 40%, rgba(34,211,238,0.18), rgba(15,23,42,0.9) 70%);
     border: 2px solid rgba(34,211,238,0.45); box-shadow: 0 0 42px rgba(34,211,238,0.28), inset 0 0 22px rgba(34,211,238,0.14);
   }}
   .hero-ring::after {{
-    content: ""; position: absolute; inset: {int(14*scale_base)}px; border-radius: 50%;
+    content: ""; position: absolute; inset: {int(18*scale_base)}px; border-radius: 50%;
     border: 1.5px dashed rgba(34,211,238,0.35);
   }}
-  .hero-lbl {{ font-size: {int(25*scale_base)}px; color: #94A3B8; font-weight: 700; }}
-  .pcards-list {{ width: 100%; display: flex; flex-direction: column; gap: {int(18*scale_base)}px; }}
+  .hero-lbl {{ font-size: {int(30*scale_base)}px; color: #94A3B8; font-weight: 700; }}
+  .pcards-list {{ width: 100%; display: flex; flex-direction: column; gap: {int(24*scale_base)}px; }}
   .pcard {{
-    display: flex; align-items: center; gap: {int(20*scale_base)}px;
-    background: rgba(15,23,42,0.92); border: 2px solid rgba(34,211,238,0.45); border-radius: 18px;
-    padding: {int(22*scale_base)}px {int(26*scale_base)}px; font-size: {int(30*scale_base)}px; font-weight: 700;
+    display: flex; align-items: center; gap: {int(24*scale_base)}px;
+    background: rgba(15,23,42,0.92); border: 2px solid rgba(34,211,238,0.45); border-radius: 20px;
+    padding: {int(30*scale_base)}px {int(32*scale_base)}px; font-size: {int(38*scale_base)}px; font-weight: 700;
   }}
   .pcard-num {{
-    width: {int(52*scale_base)}px; height: {int(52*scale_base)}px; border-radius: 12px;
-    display: flex; align-items: center; justify-content: center; font-size: {int(26*scale_base)}px; font-weight: 900; flex-shrink: 0;
+    width: {int(68*scale_base)}px; height: {int(68*scale_base)}px; border-radius: 16px;
+    display: flex; align-items: center; justify-content: center; font-size: {int(32*scale_base)}px; font-weight: 900; flex-shrink: 0;
   }}
   .footer-pill {{
     margin-top: {int(10*scale_base)}px; align-self: center;
@@ -519,7 +519,7 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
   }}
 
   /* Spaghetti & Hub & Analogy SVG Stage */
-  .graph-stage {{ position: relative; width: 760px; height: 580px; margin: 0 auto; transform: scale({scale_base * (1.12 if not is_wide else 0.72):.3f}); transform-origin: center center; }}
+  .graph-stage {{ position: relative; width: 760px; height: 580px; margin: 0 auto; transform: scale({scale_base * (1.16 if not is_wide else 0.72):.3f}); transform-origin: center center; }}
   .graph-svg {{ position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }}
   .left-hero {{ position: absolute; left: 22px; top: 215px; width: 130px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }}
   .left-lbl {{ font-size: 22px; font-weight: 700; color: #94A3B8; }}
@@ -534,8 +534,8 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
   }}
 
   /* Hub Radiate */
-  .hub-wrap {{ display: flex; flex-direction: column; align-items: center; gap: {int(16*scale_base)}px; width: 100%; }}
-  .hub-canvas {{ position: relative; width: 760px; height: 490px; transform: scale({scale_base * (1.12 if not is_wide else 0.72):.3f}); transform-origin: top center; }}
+  .hub-wrap {{ flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: {int(16*scale_base)}px; width: 100%; }}
+  .hub-canvas {{ position: relative; width: 760px; height: 490px; transform: scale({scale_base * (1.16 if not is_wide else 0.72):.3f}); transform-origin: top center; }}
   .hub-left {{
     position: absolute; left: 10px; top: 185px; width: 165px; height: 130px; border-radius: 20px;
     border: 2.2px solid rgba(34,211,238,0.65); background: rgba(15,23,42,0.95);
@@ -553,10 +553,10 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
     background: rgba(15,23,42,0.95); border: 2px solid #22D3EE;
     display: flex; align-items: center; gap: 12px; padding: 0 16px; font-size: 22px; font-weight: 700;
   }}
-  .eq-line {{ font-size: {int(27*scale_base)}px; font-weight: 700; color: #E2E8F0; text-align: center; }}
+  .eq-line {{ font-size: {int(34*scale_base)}px; font-weight: 700; color: #E2E8F0; text-align: center; }}
 
   /* Analogy Tree */
-  .tree-canvas {{ position: relative; width: 760px; height: 520px; transform: scale({scale_base * (1.12 if not is_wide else 0.72):.3f}); transform-origin: top center; }}
+  .tree-canvas {{ position: relative; width: 760px; height: 520px; transform: scale({scale_base * (1.16 if not is_wide else 0.72):.3f}); transform-origin: top center; }}
   .tree-top {{
     position: absolute; left: 255px; top: 18px; width: 250px; height: 74px; border-radius: 16px;
     border: 2px solid rgba(148,163,184,0.55); background: rgba(15,23,42,0.95);
@@ -575,42 +575,42 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
   .chk {{ color: #34D399; font-size: 32px; font-weight: 900; }}
 
   /* Split Verdict */
-  .split-wrap {{ display: flex; flex-direction: column; align-items: center; gap: {int(28*scale_base)}px; }}
-  .split-cols {{ display: grid; grid-template-columns: 1fr 1fr; gap: {int(22*scale_base)}px; width: 100%; }}
+  .split-wrap {{ flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: {int(28*scale_base)}px; width: 100%; }}
+  .split-cols {{ display: grid; grid-template-columns: 1fr 1fr; gap: {int(26*scale_base)}px; width: 100%; }}
   .scol {{
-    border-radius: 22px; padding: {int(30*scale_base)}px {int(22*scale_base)}px; text-align: center;
-    display: flex; flex-direction: column; justify-content: space-between; min-height: {int(380*scale_base)}px;
+    border-radius: 22px; padding: {int(36*scale_base)}px {int(28*scale_base)}px; text-align: center;
+    display: flex; flex-direction: column; justify-content: space-between; min-height: {int(560*scale_base)}px;
   }}
   .scol.left {{ background: rgba(244,63,94,0.08); border: 2px solid rgba(244,63,94,0.45); }}
   .scol.right {{ background: rgba(52,211,153,0.08); border: 2px solid rgba(52,211,153,0.55); }}
-  .scol-head {{ display: flex; align-items: center; justify-content: center; gap: {int(12*scale_base)}px; }}
-  .scol-title {{ font-size: {int(34*scale_base)}px; font-weight: 800; }}
-  .scol-body {{ font-size: {int(27*scale_base)}px; color: #CBD5E1; line-height: 1.35; }}
-  .scol-mark {{ font-size: {int(62*scale_base)}px; font-weight: 900; }}
-  .eq-big {{ font-size: {int(42*scale_base)}px; font-weight: 900; color: #FACC15; }}
+  .scol-head {{ display: flex; align-items: center; justify-content: center; gap: {int(14*scale_base)}px; }}
+  .scol-title {{ font-size: {int(42*scale_base)}px; font-weight: 800; }}
+  .scol-body {{ font-size: {int(33*scale_base)}px; color: #CBD5E1; line-height: 1.4; }}
+  .scol-mark {{ font-size: {int(76*scale_base)}px; font-weight: 900; }}
+  .eq-big {{ font-size: {int(52*scale_base)}px; font-weight: 900; color: #FACC15; }}
 
   /* Follow CTA */
-  .cta-wrap {{ display: flex; flex-direction: column; align-items: center; gap: {int(26*scale_base)}px; width: 100%; }}
-  .cta-icons {{ display: flex; gap: {int(16*scale_base)}px; width: 100%; }}
+  .cta-wrap {{ flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: {int(26*scale_base)}px; width: 100%; }}
+  .cta-icons {{ display: flex; gap: {int(18*scale_base)}px; width: 100%; }}
   .cta-icon {{
-    flex: 1; border: 2px solid; border-radius: 16px; padding: {int(16*scale_base)}px 0;
+    flex: 1; border: 2px solid; border-radius: 18px; padding: {int(22*scale_base)}px 0;
     display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,0.85);
   }}
-  .tag-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: {int(16*scale_base)}px; width: 100%; }}
+  .tag-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: {int(20*scale_base)}px; width: 100%; }}
   .tag-grid-item {{
-    border: 2px solid #22D3EE; border-radius: 16px; padding: {int(20*scale_base)}px;
-    text-align: center; font-size: {int(28*scale_base)}px; font-weight: 700; background: rgba(15,23,42,0.85);
+    border: 2px solid #22D3EE; border-radius: 18px; padding: {int(28*scale_base)}px;
+    text-align: center; font-size: {int(36*scale_base)}px; font-weight: 700; background: rgba(15,23,42,0.85);
   }}
   .brand-box {{
-    width: 100%; display: flex; align-items: center; justify-content: center; gap: 20px;
-    border: 2px solid rgba(148,163,184,0.3); border-radius: 22px; padding: {int(26*scale_base)}px;
+    width: 100%; display: flex; align-items: center; justify-content: center; gap: 24px;
+    border: 2px solid rgba(148,163,184,0.3); border-radius: 22px; padding: {int(34*scale_base)}px;
     background: rgba(15,23,42,0.92);
   }}
-  .brand-big {{ font-size: {int(34*scale_base)}px; font-weight: 900; color: #F8FAFC; }}
-  .brand-sub {{ font-size: {int(23*scale_base)}px; color: #94A3B8; margin-top: 4px; }}
+  .brand-big {{ font-size: {int(42*scale_base)}px; font-weight: 900; color: #F8FAFC; }}
+  .brand-sub {{ font-size: {int(28*scale_base)}px; color: #94A3B8; margin-top: 6px; }}
   .cta-btn {{
-    width: 100%; padding: {int(22*scale_base)}px; border-radius: 18px;
-    background: #FACC15; color: #091128; font-size: {int(32*scale_base)}px; font-weight: 900; text-align: center;
+    width: 100%; padding: {int(28*scale_base)}px; border-radius: 20px;
+    background: #FACC15; color: #091128; font-size: {int(42*scale_base)}px; font-weight: 900; text-align: center;
     box-shadow: 0 0 36px rgba(250,204,21,0.45);
   }}
   .corner-wm {{
