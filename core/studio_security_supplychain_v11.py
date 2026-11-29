@@ -605,14 +605,50 @@ _TEMPLATE = r"""<!DOCTYPE html>
   }
   function pulse(t) { return 0.5 + 0.5 * Math.sin(t * Math.PI * 2); }
 
-  // ---- base geometry (9:16 safe zones: top 12%, bottom 18%, right 12%) ----
+  // ---- base geometry ----
   const BASE_W = W / SC, BASE_H = H / SC;
-  const SAFE_TOP = BASE_H * 0.130, SAFE_BOT = BASE_H * 0.820;
   const SAFE_L = BASE_W * 0.055, SAFE_R = BASE_W * 0.880;
   const FOCUS_X = (SAFE_L + SAFE_R) / 2;
-  const FOCUS_Y = (SAFE_TOP + SAFE_BOT) / 2 + BASE_H * 0.01;
   const ISO_HZ = 0.62;
   const K = 1.16;
+
+  // ---- adaptive vertical bands ----
+  // The real HTML HUD (top) and caption/CTA band (bottom) are measured at runtime
+  // so canvas content NEVER collides with them. A dedicated top "strip" then holds
+  // the mode banner + phase tracker + threat radar in non-overlapping rows.
+  const CHIP_H = 58 * SC;          // mode banner height
+  const ROW_GAP = 14 * SC;         // gap between banner row and the phase/radar row
+  const RADAR = 118 * SC;          // threat-radar size
+  const RADAR_LABEL = 20 * SC;     // space under the radar for its label
+  let SAFE_TOP = BASE_H * 0.130;   // recomputed in recomputeLayout()
+  let SAFE_BOT = BASE_H * 0.820;   // recomputed in recomputeLayout()
+  let STRIP_TOP = SAFE_TOP;        // top of the reserved strip
+  let ROW_TOP = SAFE_TOP;          // top of the phase-tracker / radar row
+  let CONTENT_TOP = SAFE_TOP;      // where world consoles may start
+  let CONTENT_H = 1;               // usable height for consoles
+  let FOCUS_Y = (SAFE_TOP + SAFE_BOT) / 2;
+
+  function recomputeLayout() {
+    const hudEl = document.querySelector('.hud');
+    const botEl = document.querySelector('.safe-bottom');
+    const ctaEl = document.getElementById('ctaRow');
+    const hudH = hudEl ? hudEl.getBoundingClientRect().height / SC : BASE_H * 0.16;
+    let botH = BASE_H * 0.16;
+    if (botEl) {
+      const wasOn = ctaEl ? ctaEl.classList.contains('on') : false;
+      if (ctaEl) ctaEl.classList.add('on');            // measure worst case (CTA visible)
+      botH = botEl.getBoundingClientRect().height / SC;
+      if (ctaEl && !wasOn) ctaEl.classList.remove('on');
+    }
+    SAFE_TOP = hudH + 14 * SC;
+    SAFE_BOT = BASE_H - botH - 10 * SC;
+    STRIP_TOP = SAFE_TOP;
+    ROW_TOP = STRIP_TOP + CHIP_H + ROW_GAP;
+    CONTENT_TOP = ROW_TOP + RADAR + RADAR_LABEL + 10 * SC;
+    CONTENT_H = Math.max(120 * SC, SAFE_BOT - CONTENT_TOP);
+    FOCUS_Y = (CONTENT_TOP + SAFE_BOT) / 2;
+  }
+  recomputeLayout();
 
   // ---- zones + roads from state ----
   const ZONES = STATE.zones || [];
@@ -674,15 +710,41 @@ _TEMPLATE = r"""<!DOCTYPE html>
     const c2 = proj(wx + f, wy + f, 0), d = proj(wx - f, wy + f, 0);
     poly([a, b, c2, d], ahex(C(col).line, 0.06), lineCol || ahex(C(col).line, 0.45), alpha, null);
   }
-  function txt(s, x, y, size, color, weight, align, alpha, ls) {
+  function _fontCss(size, weight) {
+    return (weight || 700) + ' ' + Math.round(size * SC) + 'px "Segoe UI","Noto Sans Devanagari","Apple Color Emoji",system-ui,sans-serif';
+  }
+  function measureTxt(s, size, weight) {
+    ctx.save();
+    ctx.font = _fontCss(size, weight);
+    const w = ctx.measureText(String(s)).width / SC;
+    ctx.restore();
+    return w;
+  }
+  function txt(s, x, y, size, color, weight, align, alpha, ls, maxW) {
+    const str = String(s);
     ctx.save();
     ctx.globalAlpha = alpha === undefined ? 1 : alpha;
     ctx.fillStyle = color || '#E8EEF9';
     ctx.textAlign = align || 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = (weight || 700) + ' ' + Math.round(size * SC) + 'px "Segoe UI","Noto Sans Devanagari","Apple Color Emoji",system-ui,sans-serif';
+    ctx.font = _fontCss(size, weight);
     if (ls && ('letterSpacing' in ctx)) ctx.letterSpacing = (ls * SC) + 'px';
-    ctx.fillText(String(s), x, y);
+    if (maxW && maxW > 0 && ctx.measureText(str).width > maxW * SC) {
+      const words = str.split(/\s+/);
+      const lines = [];
+      let cur = '';
+      words.forEach(function (wd) {
+        const test = cur ? cur + ' ' + wd : wd;
+        if (!cur || ctx.measureText(test).width <= maxW * SC) { cur = test; }
+        else { lines.push(cur); cur = wd; }
+      });
+      if (cur) lines.push(cur);
+      const lh = size * 1.24 * SC;
+      const y0 = y - ((lines.length - 1) * lh) / 2;
+      lines.forEach(function (ln, i) { ctx.fillText(ln, x, y0 + i * lh); });
+    } else {
+      ctx.fillText(str, x, y);
+    }
     if (ls && ('letterSpacing' in ctx)) ctx.letterSpacing = '0px';
     ctx.restore();
   }
@@ -937,10 +999,16 @@ _TEMPLATE = r"""<!DOCTYPE html>
     if (cutaway && isFocus) drawInterior(d, lp, a);
     const lp2 = isoPt(d.x, d.y);
     const labY = lp2.y + 74 * SC;
-    chip(lp2.x - 150 * SC, labY, 300 * SC, 56 * SC,
-      (d.icon || '') + ' ' + (d.name || d.id),
-      act ? c.line : 'rgba(148,163,184,0.35)',
-      act ? c.line : '#94A3B8', a * (isFocus ? 1 : 0.9), isFocus);
+    // Fade the zone label out as it slides toward the frame edge so no text is clipped.
+    const halfW = 150 * SC;
+    const edgeRoom = Math.min(lp2.x - halfW, BASE_W - (lp2.x + halfW));
+    const labFade = clamp01((edgeRoom - 6 * SC) / (100 * SC));
+    if (labFade > 0.02) {
+      chip(lp2.x - halfW, labY, 300 * SC, 56 * SC,
+        (d.icon || '') + ' ' + (d.name || d.id),
+        act ? c.line : 'rgba(148,163,184,0.35)',
+        act ? c.line : '#94A3B8', a * (isFocus ? 1 : 0.9) * labFade, isFocus);
+    }
   }
 
   function drawInterior(d, lp, a) {
@@ -969,14 +1037,18 @@ _TEMPLATE = r"""<!DOCTYPE html>
         (STATE.token.state || 'compromised'), (STATE.token.state === 'revoked') ? 'emerald' : 'rose', a, true);
     } else if (d.id === 'gh') {
       const p = proj(d.x, d.y, 22);
-      (STATE.repos || []).forEach(function (r, i) {
-        const col = r.state === 'clean' ? 'emerald' : (r.state === 'modified' ? 'rose' : 'amber');
-        const ry = p.y - 60 * SC + i * 52 * SC;
-        chip(p.x - 220 * SC, ry, 300 * SC, 44 * SC, '⎇ ' + (r.name || ''), C(col).line, C(col).line, a, r.state === 'modified');
-        txt(r.diff || '', p.x + 140 * SC, ry + 22 * SC, 20, C(col).line, 800, 'left', a);
-      });
-      shieldShape(p.x + 210 * SC, p.y + 20 * SC, 40 * SC, 'blue', a);
-      txt('SIGN', p.x + 210 * SC, p.y + 22 * SC, 17, C('blue').line, 900, 'center', a);
+      // Fade the interior overlays before they reach the right frame edge.
+      const ia = clamp01((BASE_W - (p.x + 250 * SC)) / (120 * SC));
+      if (ia > 0.02) {
+        (STATE.repos || []).forEach(function (r, i) {
+          const col = r.state === 'clean' ? 'emerald' : (r.state === 'modified' ? 'rose' : 'amber');
+          const ry = p.y - 60 * SC + i * 52 * SC;
+          chip(p.x - 220 * SC, ry, 300 * SC, 44 * SC, '⎇ ' + (r.name || ''), C(col).line, C(col).line, a * ia, r.state === 'modified');
+          txt(r.diff || '', p.x + 140 * SC, ry + 22 * SC, 20, C(col).line, 800, 'left', a * ia);
+        });
+        shieldShape(p.x + 210 * SC, p.y + 20 * SC, 40 * SC, 'blue', a * ia);
+        txt('SIGN', p.x + 210 * SC, p.y + 22 * SC, 17, C('blue').line, 900, 'center', a * ia);
+      }
     } else if (d.id === 'soc') {
       const p = proj(d.x, d.y, 22);
       card(p.x - 260 * SC, p.y - 120 * SC, 520 * SC, 90 * SC, C('amber').line, 'rgba(7,12,24,0.9)', a, false, C('amber').glow, 14);
@@ -1042,13 +1114,15 @@ _TEMPLATE = r"""<!DOCTYPE html>
   const PRAND = rng(STATE.seed || 13);
   const PARTICLES = [];
   for (let i = 0; i < 40; i++) {
-    PARTICLES.push({ x: PRAND() * BASE_W, y: SAFE_TOP + PRAND() * (SAFE_BOT - SAFE_TOP), r: 1 + PRAND() * 2.2, s: 0.3 + PRAND() * 0.9, o: 0.12 + PRAND() * 0.4 });
+    // store normalised Y so particles always stay inside the measured content band
+    PARTICLES.push({ x: PRAND() * BASE_W, fy: PRAND(), r: 1 + PRAND() * 2.2, s: 0.3 + PRAND() * 0.9, o: 0.12 + PRAND() * 0.4, ph: PRAND() });
   }
   function drawFX(lp) {
     const m = STATE.motion || { packet: 1 };
+    const bandTop = CONTENT_TOP, bandH = Math.max(1, SAFE_BOT - CONTENT_TOP);
     for (let i = 0; i < PARTICLES.length; i++) {
       const p = PARTICLES[i];
-      const y = SAFE_TOP + (((p.y - SAFE_TOP) + lp * 34 * p.s) % (SAFE_BOT - SAFE_TOP));
+      const y = bandTop + (((p.fy * bandH) + lp * 34 * p.s) % bandH);
       const x = p.x + Math.sin(lp * 2 + i) * 10;
       ctx.save();
       ctx.globalAlpha = p.o * (0.6 + 0.4 * Math.sin(lp * 6 + i));
@@ -1062,7 +1136,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
     g.addColorStop(0, 'rgba(56,189,248,0)');
     g.addColorStop(0.5, ahex(STATE.accent, 0.09));
     g.addColorStop(1, 'rgba(56,189,248,0)');
-    ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, SAFE_TOP - 40, BASE_W, (SAFE_BOT - SAFE_TOP) + 80); ctx.restore();
+    ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, bandTop - 40, BASE_W, bandH + 80); ctx.restore();
   }
   function drawWipe(lp) {
     const p = clamp01(lp / 0.24);
@@ -1098,11 +1172,8 @@ _TEMPLATE = r"""<!DOCTYPE html>
   function modePerimeterOverview(lp, wp) {
     drawWorld(lp, { dim: false });
     drawRouteGlow(lp);
-    const rv = clamp01((lp - 0.06) / 0.35);
-    chip(CXm() - 270 * SC, SAFE_TOP + 8 * SC, 540 * SC, 58 * SC,
-      '🛡 5-ZONE CYBER WORLD · NORMAL COMMITS FLOWING', STATE.accent, STATE.accent, rv, true);
     txt('aerial pan · green commits ws→gh · crimson threat pulse at attacker node',
-      CXm(), SAFE_BOT - 46 * SC, 24, '#8A9AB5', 700, 'center', clamp01((lp - 0.6) / 0.3));
+      CXm(), SAFE_BOT - 34 * SC, 22, '#8A9AB5', 700, 'center', clamp01((lp - 0.6) / 0.3), 0, CWm());
   }
 
   // ============ MODE: token_theft ============
@@ -1133,69 +1204,66 @@ _TEMPLATE = r"""<!DOCTYPE html>
       glowDot(lerp(pa.x, pb.x, t), lerp(pa.y, pb.y, t) - 40 * SC, 9 * SC, C('rose').line, ea);
       txt('EXFILTRATION', (pa.x + pb.x) / 2, (pa.y + pb.y) / 2 - 64 * SC, 22, C('rose').line, 900, 'center', ea, 1);
     }
-    chip(CXm() - 250 * SC, SAFE_TOP + 8 * SC, 500 * SC, 58 * SC,
-      '🔑 TOKEN THEFT VECTOR · WORKSTATION CUTAWAY', C('rose').line, C('rose').line, clamp01((lp - 0.08) / 0.35), true);
   }
 
   // ============ MODE: repo_scan ============
   function modeRepoScan(lp, wp) {
     drawWorld(lp, { dim: true, focus: 'gh', cutaway: true });
-    const w = CWm() * 0.92, x = CXm() - w / 2, y = SAFE_TOP + 84 * SC, h = (SAFE_BOT - SAFE_TOP) * 0.60;
+    const w = CWm() * 0.92, x = CXm() - w / 2, y = CONTENT_TOP, h = CONTENT_H * 0.80;
     const rv = clamp01((lp - 0.04) / 0.28);
     card(x, y, w, h, C('orange').line, 'rgba(7,12,24,0.94)', rv, true, C('orange').glow, 20);
     txt('🛰 AI-ASSISTED SCANNER · repo indexer', x + 30 * SC, y + 34 * SC, 24, C('orange').line, 900, 'left', rv, 1);
     // scanner beam sweeping the repo list
-    const beamY = y + 84 * SC + ((lp * 1.3) % 1) * (h - 130 * SC);
+    const beamY = y + 84 * SC + ((lp * 1.3) % 1) * Math.max(20 * SC, h - 130 * SC);
     ctx.save(); ctx.globalAlpha = rv * 0.5;
     const bg = ctx.createLinearGradient(x, beamY - 20 * SC, x, beamY + 20 * SC);
     bg.addColorStop(0, 'rgba(251,146,60,0)'); bg.addColorStop(0.5, ahex(C('orange').line, 0.4)); bg.addColorStop(1, 'rgba(251,146,60,0)');
     ctx.fillStyle = bg; ctx.fillRect(x + 10 * SC, beamY - 20 * SC, w - 20 * SC, 40 * SC);
     ctx.restore();
     const repos = STATE.repos || [];
+    const rowH = Math.min(62 * SC, Math.max(44 * SC, (h - 120 * SC) / Math.max(1, repos.length)));
     repos.forEach(function (r, i) {
       const a = clamp01((lp - (0.16 + i * 0.14)) / 0.24);
-      const ry = y + 100 * SC + i * 62 * SC;
+      const ry = y + 100 * SC + i * rowH;
       const col = r.state === 'clean' ? 'emerald' : (r.state === 'modified' ? 'rose' : 'amber');
-      chip(x + 30 * SC, ry, 360 * SC, 48 * SC, '⎇ ' + (r.name || ''), C(col).line, C(col).line, a, r.state === 'modified');
-      txt('clone ✓   diff ' + (r.diff || ''), x + 420 * SC, ry + 24 * SC, 21, C(col).line, 700, 'left', a);
-      if (r.state === 'modified') txt('⚠ unauthorized modification attempt', x + 420 * SC, ry + 56 * SC, 18, C('rose').line, 800, 'left', a * (0.6 + 0.4 * pulse(lp * 6)));
+      chip(x + 30 * SC, ry, 360 * SC, 46 * SC, '⎇ ' + (r.name || ''), C(col).line, C(col).line, a, r.state === 'modified');
+      txt('clone ✓   diff ' + (r.diff || ''), x + 420 * SC, ry + 23 * SC, 21, C(col).line, 700, 'left', a);
+      if (r.state === 'modified') txt('⚠ unauthorized modification attempt', x + 420 * SC, ry + 50 * SC, 18, C('rose').line, 800, 'left', a * (0.6 + 0.4 * pulse(lp * 6)));
     });
-    chip(CXm() - 280 * SC, SAFE_TOP + 8 * SC, 560 * SC, 56 * SC,
-      '🔐 SOURCE FORTRESS · STOLEN TOKEN REPLAYED INSIDE', C('orange').line, C('orange').line, rv, true);
   }
 
   // ============ MODE: soc_alert ============
   function modeSocAlert(lp, wp) {
     drawWorld(lp, { dim: true, focus: 'soc' });
-    const w = CWm() * 0.92, x = CXm() - w / 2, y = SAFE_TOP + 70 * SC, h = (SAFE_BOT - SAFE_TOP) * 0.64;
+    const w = CWm() * 0.92, x = CXm() - w / 2, y = CONTENT_TOP, h = CONTENT_H * 0.84;
     const rv = clamp01((lp - 0.03) / 0.26);
     card(x, y, w, h, C('rose').line, 'rgba(37,8,16,0.94)', rv, true, C('rose').glow, 20);
     txt('🚨 SOC TELEMETRY · ANOMALY DETECTED', x + 30 * SC, y + 36 * SC, 26, C('rose').line, 900, 'left', rv, 1);
     const alerts = STATE.alerts || [];
+    const rowH = Math.min(62 * SC, Math.max(46 * SC, (h - 120 * SC) / Math.max(1, alerts.length)));
     alerts.forEach(function (al, i) {
       const a = clamp01((lp - (0.14 + i * 0.12)) / 0.22);
-      const ry = y + 100 * SC + i * 62 * SC;
+      const ry = y + 100 * SC + i * rowH;
       const col = (al.sev === 'critical' || al.sev === 'high') ? 'rose' : 'amber';
       glowDot(x + 60 * SC, ry + 22 * SC, (al.sev === 'critical' ? 14 : 10) * SC, C(col).line, a * (0.55 + 0.45 * pulse(lp * (al.sev === 'critical' ? 7 : 4))));
       card(x + 96 * SC, ry, w - 220 * SC, 52 * SC, C(col).line, 'rgba(9,17,40,0.86)', a, al.sev === 'critical', al.sev === 'critical' ? C(col).glow : null, 12);
       txt(al.name || '', x + 120 * SC, ry + 26 * SC, 22, '#EAF1FB', 800, 'left', a);
       txt(String(al.sev || '').toUpperCase(), x + w - 60 * SC, ry + 26 * SC, 19, C(col).line, 900, 'right', a, 1);
     });
-    chip(CXm() - 260 * SC, SAFE_TOP + 8 * SC, 520 * SC, 56 * SC,
-      '⚡ OFF-HOURS API SPIKE · PROJECT GRANITE ENGAGED', C('rose').line, C('rose').line, rv, true);
   }
 
   // ============ MODE: granite_lock ============
   function modeGraniteLock(lp, wp) {
     drawWorld(lp, { dim: true, focus: 'soc' });
-    const w = CWm() * 0.92, x = CXm() - w / 2, y = SAFE_TOP + 66 * SC, h = (SAFE_BOT - SAFE_TOP) * 0.66;
+    const w = CWm() * 0.92, x = CXm() - w / 2, y = CONTENT_TOP, h = CONTENT_H * 0.86;
     const rv = clamp01((lp - 0.03) / 0.24);
     card(x, y, w, h, C('amber').line, 'rgba(9,17,40,0.96)', rv, true, C('amber').glow, 20);
     txt('🧱 PROJECT GRANITE · CONTAINMENT CONSOLE', x + 30 * SC, y + 36 * SC, 26, C('amber').line, 900, 'left', rv, 1);
     const steps = STATE.containment || [];
+    const slot = Math.min(96 * SC, Math.max(72 * SC, (h - 220 * SC) / Math.max(1, steps.length)));
     steps.forEach(function (s, i) {
       const a = clamp01((lp - (0.14 + i * 0.20)) / 0.22);
-      const ry = y + 100 * SC + i * 92 * SC;
+      const ry = y + 96 * SC + i * slot;
       const done = a >= 0.7;
       const col = done ? 'emerald' : 'amber';
       glowDot(x + 62 * SC, ry + 30 * SC, (done ? 14 : 11) * SC, C(col).line, a * (done ? 1 : (0.5 + 0.5 * pulse(lp * 6))));
@@ -1215,16 +1283,14 @@ _TEMPLATE = r"""<!DOCTYPE html>
         STATE.token.label || 'GitHub Auth Token', (STATE.token.masked || '') + ' → REVOKED', 'emerald', ra, true);
     }
     txt('old signing key → revoked · new key → active · CI/CD pipelines paused',
-      CXm(), y + h + 34 * SC, 22, '#8A9AB5', 700, 'center', rv);
-    chip(CXm() - 250 * SC, SAFE_TOP + 8 * SC, 500 * SC, 54 * SC,
-      '🔒 CONTAINMENT · 3 DEFENSES IN-PLACE', C('amber').line, C('amber').line, rv, true);
+      CXm(), y + h + 34 * SC, 22, '#8A9AB5', 700, 'center', rv, 0, CWm());
   }
 
   // ============ MODE: build_gate ============
   function modeBuildGate(lp, wp) {
     drawWorld(lp, { dim: true, focus: 'gh' });
     const g = STATE.gate || {};
-    const w = CWm() * 0.90, x = CXm() - w / 2, y = SAFE_TOP + 90 * SC, h = (SAFE_BOT - SAFE_TOP) * 0.54;
+    const w = CWm() * 0.90, x = CXm() - w / 2, y = CONTENT_TOP, h = CONTENT_H * 0.80;
     const rv = clamp01((lp - 0.04) / 0.28);
     card(x, y, w, h, C('emerald').line, 'rgba(5,32,24,0.94)', rv, true, C('emerald').glow, 20);
     txt('🧾 SUPPLY-CHAIN BUILD INTEGRITY GATE', x + 30 * SC, y + 36 * SC, 25, C('emerald').line, 900, 'left', rv, 1);
@@ -1244,28 +1310,25 @@ _TEMPLATE = r"""<!DOCTYPE html>
       txt('✓ VERIFIED · ' + (g.detail || ''), x + 168 * SC, y + h * 0.56 + 26 * SC, 21, C('emerald').line, 800, 'left', chk);
       txt('⛔ ' + (g.blocked || 'tampered code blocked'), x + 168 * SC, y + h * 0.56 + 54 * SC, 19, C('rose').line, 700, 'left', chk);
     }
-    chip(CXm() - 250 * SC, SAFE_TOP + 8 * SC, 500 * SC, 54 * SC,
-      '🔏 SIGNED BUILD VERIFICATION · ZERO-TRUST', C('emerald').line, C('emerald').line, rv, true);
   }
 
   // ============ MODE: data_audit ============
   function modeDataAudit(lp, wp) {
     drawWorld(lp, { dim: true, focus: 'cust' });
-    const w = CWm() * 0.92, x = CXm() - w / 2, y = SAFE_TOP + 80 * SC, h = (SAFE_BOT - SAFE_TOP) * 0.58;
+    const w = CWm() * 0.92, x = CXm() - w / 2, y = CONTENT_TOP, h = CONTENT_H * 0.84;
     const rv = clamp01((lp - 0.04) / 0.28);
     card(x, y, w, h, C('emerald').line, 'rgba(5,32,24,0.94)', rv, true, C('emerald').glow, 20);
     txt('🔎 CUSTOMER DATA ISOLATION AUDIT', x + 30 * SC, y + 36 * SC, 26, C('emerald').line, 900, 'left', rv, 1);
     const audit = STATE.audit || [];
+    const rowH = Math.min(74 * SC, Math.max(56 * SC, (h - 130 * SC) / Math.max(1, audit.length)));
     audit.forEach(function (a2, i) {
       const a = clamp01((lp - (0.16 + i * 0.16)) / 0.24);
-      const ry = y + 100 * SC + i * 74 * SC;
+      const ry = y + 100 * SC + i * rowH;
       glowDot(x + 62 * SC, ry + 28 * SC, 12 * SC, C('emerald').line, a * (0.5 + 0.5 * pulse(lp * 3 + i)));
       card(x + 100 * SC, ry, w - 200 * SC, 60 * SC, C('emerald').line, 'rgba(7,12,24,0.86)', a, false, null, 12);
       txt(a2.label || '', x + 124 * SC, ry + 30 * SC, 21, '#EAF1FB', 700, 'left', a);
       txt(a2.value || '', x + w - 60 * SC, ry + 30 * SC, 28, C('emerald').line, 900, 'right', a);
     });
-    chip(CXm() - 280 * SC, SAFE_TOP + 8 * SC, 560 * SC, 56 * SC,
-      '🟢 0 UNAUTHORIZED CUSTOMER DATA ACCESS · CLEAN BINARIES', C('emerald').line, C('emerald').line, rv, true);
   }
 
   // ============ MODE: devsecops_verdict ============
@@ -1293,20 +1356,63 @@ _TEMPLATE = r"""<!DOCTYPE html>
     metrics.slice(0, 3).forEach(function (m, i) {
       const mxx = CXm() - (mw * 1.5 + mg) + i * (mw + mg);
       const a2 = clamp01((lp - (0.6 + i * 0.07)) / 0.2);
-      card(mxx, SAFE_TOP + 8 * SC, mw, 108 * SC, 'rgba(148,163,184,0.24)', 'rgba(9,17,40,0.86)', a2, false, null, 16);
-      txt(m[0], mxx + mw / 2, SAFE_TOP + 48 * SC, 40, '#FFFFFF', 900, 'center', a2);
-      txt(m[1], mxx + mw / 2, SAFE_TOP + 90 * SC, 19, '#8A9AB5', 800, 'center', a2, 1);
+      card(mxx, ROW_TOP, mw, 108 * SC, 'rgba(148,163,184,0.24)', 'rgba(9,17,40,0.86)', a2, false, null, 16);
+      txt(m[0], mxx + mw / 2, ROW_TOP + 40 * SC, 40, '#FFFFFF', 900, 'center', a2);
+      txt(m[1], mxx + mw / 2, ROW_TOP + 82 * SC, 19, '#8A9AB5', 800, 'center', a2, 1);
     });
   }
 
-  // ---- HUD: threat radar + incident phase tracker ----
-  function drawMinimap() {
-    const size = 156 * SC, mx = SAFE_R - size - 8 * SC, my = SAFE_TOP + 8 * SC;
+  // ---- TOP STRIP: mode banner + incident phase tracker + threat radar ----
+  // Everything lives in reserved rows (see recomputeLayout) so nothing overlaps
+  // the HTML HUD above or the world consoles below.
+  const MODE_CHIP = {
+    perimeter_overview: ['🛡 5-ZONE CYBER WORLD · NORMAL COMMITS FLOWING', 'accent'],
+    token_theft:        ['🔑 TOKEN THEFT VECTOR · WORKSTATION CUTAWAY', 'rose'],
+    repo_scan:          ['🔐 SOURCE FORTRESS · STOLEN TOKEN REPLAYED', 'orange'],
+    soc_alert:          ['⚡ OFF-HOURS SPIKE · PROJECT GRANITE ENGAGED', 'rose'],
+    granite_lock:       ['🔒 CONTAINMENT · 3 DEFENSES IN-PLACE', 'amber'],
+    build_gate:         ['🔏 SIGNED-BUILD VERIFICATION · ZERO-TRUST', 'emerald'],
+    data_audit:         ['🟢 0 UNAUTHORIZED DATA ACCESS · CLEAN BUILD', 'emerald'],
+    devsecops_verdict:  null,
+  };
+  function drawModeBanner(lp) {
+    const info = MODE_CHIP[STATE.mode];
+    if (!info) return;
+    const label = info[0];
+    const col = (info[1] === 'accent') ? STATE.accent : C(info[1]).line;
+    const rv = clamp01((lp - 0.06) / 0.30);
+    const tw = measureTxt(label, 21, 800);
+    const bw = clamp(tw + 64 * SC, 420 * SC, CWm());
+    chip(CXm() - bw / 2, STRIP_TOP, bw, CHIP_H, label, col, col, rv, true);
+  }
+  function drawPhaseTracker(yTop) {
+    const phases = ['BREACH', 'CONTAINMENT', 'AUDIT'];
+    const cur = Math.max(0, phases.indexOf(String(STATE.phase || 'BREACH')));
+    const py = yTop || ROW_TOP;
+    let px = SAFE_L;
+    const gap = 8 * SC;
+    phases.forEach(function (p, i) {
+      const active = i <= cur;
+      const now = i === cur;
+      const wdt = (p.length * 15 + 34) * SC;
+      ctx.save(); ctx.globalAlpha = active ? 0.95 : 0.4;
+      ctx.fillStyle = now ? ahex(C('amber').line, 0.20) : 'rgba(11,18,38,0.8)';
+      ctx.strokeStyle = now ? C('amber').line : (active ? ahex(STATE.accent, 0.6) : 'rgba(148,163,184,0.28)');
+      ctx.lineWidth = (now ? 2.6 : 1.6) * SC;
+      rr(px, py, wdt, 44 * SC, 10 * SC); ctx.fill(); ctx.stroke();
+      ctx.restore();
+      txt(p, px + wdt / 2, py + 23 * SC, 17, active ? (now ? C('amber').line : '#E8EEF9') : '#8A9AB5', 800, 'center', active ? 1 : 0.45, 1);
+      if (i < 2) { txt('›', px + wdt + gap / 2, py + 23 * SC, 20, '#8A9AB5', 900, 'center', active ? 0.9 : 0.4); }
+      px += wdt + gap + 8 * SC;
+    });
+  }
+  function drawRadar(yTop) {
+    const size = RADAR, mx = SAFE_R - size, my = yTop || ROW_TOP;
     const rad = size / 2, mcx = mx + rad, mcy = my + rad;
     ctx.save();
     ctx.globalAlpha = 0.94;
     ctx.fillStyle = 'rgba(7,12,24,0.82)';
-    rr(mx, my, size, size, 16); ctx.fill();
+    rr(mx, my, size, size, 16 * SC); ctx.fill();
     ctx.strokeStyle = ahex(STATE.accent, 0.5); ctx.lineWidth = 2 * SC; ctx.stroke();
     // range rings
     ctx.strokeStyle = 'rgba(148,163,184,0.18)';
@@ -1334,29 +1440,17 @@ _TEMPLATE = r"""<!DOCTYPE html>
     ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2 * SC;
     ctx.beginPath(); ctx.arc(cx, cy, 7 * SC, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
-    txt('THREAT RADAR', mx + 8 * SC, my + size + 14 * SC, 16, '#8A9AB5', 800, 'left', 0.9, 2);
-    drawPhaseTracker();
+    txt('THREAT RADAR', mx + size - 2 * SC, my + size + 12 * SC, 16, '#8A9AB5', 800, 'right', 0.9, 2);
   }
-  function drawPhaseTracker() {
-    const phases = ['BREACH', 'CONTAINMENT', 'AUDIT'];
-    const cur = Math.max(0, phases.indexOf(String(STATE.phase || 'BREACH')));
-    const py = SAFE_TOP + 8 * SC;
-    let px = SAFE_L + 4 * SC;
-    const gap = 8 * SC;
-    phases.forEach(function (p, i) {
-      const active = i <= cur;
-      const now = i === cur;
-      const wdt = (p.length * 15 + 34) * SC;
-      ctx.save(); ctx.globalAlpha = active ? 0.95 : 0.4;
-      ctx.fillStyle = now ? ahex(C('amber').line, 0.20) : 'rgba(11,18,38,0.8)';
-      ctx.strokeStyle = now ? C('amber').line : (active ? ahex(STATE.accent, 0.6) : 'rgba(148,163,184,0.28)');
-      ctx.lineWidth = (now ? 2.6 : 1.6) * SC;
-      rr(px, py, wdt, 44 * SC, 10 * SC); ctx.fill(); ctx.stroke();
-      ctx.restore();
-      txt(p, px + wdt / 2, py + 23 * SC, 17, active ? (now ? C('amber').line : '#E8EEF9') : '#8A9AB5', 800, 'center', active ? 1 : 0.45, 1);
-      if (i < 2) { txt('›', px + wdt + gap / 2, py + 23 * SC, 20, '#8A9AB5', 900, 'center', active ? 0.9 : 0.4); }
-      px += wdt + gap + 8 * SC;
-    });
+  function drawTopStrip(lp) {
+    if (STATE.mode === 'devsecops_verdict') {
+      // finale: no banner/radar — phase tracker on top, metrics (drawn in the mode) below
+      drawPhaseTracker(STRIP_TOP);
+      return;
+    }
+    drawModeBanner(lp);
+    drawPhaseTracker(ROW_TOP);
+    drawRadar(ROW_TOP);
   }
 
   let progressLP = 0, progressWP = 0;
@@ -1381,7 +1475,7 @@ _TEMPLATE = r"""<!DOCTYPE html>
     else if (m === 'build_gate') modeBuildGate(lp, wp);
     else if (m === 'data_audit') modeDataAudit(lp, wp);
     else modeDevsecopsVerdict(lp, wp);
-    drawMinimap();
+    drawTopStrip(lp);
     ctx.restore();
     drawWipe(lp);
     ctx.save();
@@ -1406,6 +1500,21 @@ _TEMPLATE = r"""<!DOCTYPE html>
       ctaRow.classList.remove('on');
     }
     draw();
+  };
+  // Re-measure once web fonts (Devanagari / emoji) finish loading — HUD height
+  // can change after first paint, so we re-sync the canvas bands and redraw.
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { recomputeLayout(); draw(); });
+  }
+  // Layout probe (used by QA / the render pipeline to assert non-overlap).
+  window.__v11Layout = function () {
+    return {
+      W: W, H: H, SC: SC,
+      safeTop: SAFE_TOP, safeBot: SAFE_BOT,
+      stripTop: STRIP_TOP, rowTop: ROW_TOP,
+      contentTop: CONTENT_TOP, contentH: CONTENT_H, focusY: FOCUS_Y,
+      chipH: CHIP_H, radar: RADAR, safeL: SAFE_L, safeR: SAFE_R,
+    };
   };
   window.__setStudioProgress(0.0, 0.0);
 </script>
