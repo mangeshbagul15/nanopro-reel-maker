@@ -1312,10 +1312,350 @@ Return STRICT JSON:
     }
 
 
+def _fallback_ide_sql_execution_order(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """SQL-aware Live IDE: written order vs engine execution order."""
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this SQL tip!"
+    scenes = [
+        {
+            "role": "misconception",
+            "sfx_cue": "punch_impact",
+            "narration": "Query tum upar se likhte ho, par SQL engine use neeche se chalata hai — yahi 90% logon ka confusion hai!",
+            "visual_data": {
+                "hud_pill": "SQL ORDER GOLMAAL", "headline_white": "Upar se likha,",
+                "headline_accent": "neeche se chala!", "accent_color": "rose",
+                "language": "sql", "file_name": "written_order.sql", "tab_secondary": "engine.log",
+                "code_lines": [
+                    "SELECT status, COUNT(*) AS n   -- likha SABSE PEHLE",
+                    "FROM orders                    -- chalta 1st",
+                    "WHERE created_at > '2026-01-01' -- chalta 2nd",
+                    "GROUP BY status                -- chalta 3rd",
+                    "LIMIT 5;                       -- chalta SABSE LAST",
+                ],
+                "focus_lines": [1], "line_status": "error", "diff_marks": {},
+                "ide_steps": [{"line": 1, "p": 0.12, "click": True}, {"target": "run_btn", "p": 0.52, "click": True}],
+                "callout": {"title": "⚠️ ORDER TRAP", "text": "SELECT pehle likha, par chalta SABSE BAAD!", "line": 1, "color": "rose", "delay_p": 0.22},
+                "output_drawer": {
+                    "mode": "terminal", "title": "ENGINE EXECUTION TRACE", "metric": "7 steps · 1.4ms", "metric_color": "emerald",
+                    "open_p": 0.46,
+                    "lines": ["→ FROM orders (load table)", "→ WHERE created_at > ... (filter rows)", "→ ...SELECT sabse aakhir me project karta hai"],
+                },
+            },
+        },
+        {
+            "role": "solution",
+            "sfx_cue": "success_chime",
+            "narration": "Engine ka asli order ye hai — FROM pehle table load karta hai, aur SELECT columns sabse aakhir me chunta hai.",
+            "visual_data": {
+                "hud_pill": "ASLI ENGINE ORDER", "headline_white": "FROM se", "headline_accent": "SELECT tak",
+                "accent_color": "cyan", "language": "sql", "file_name": "execution_order.sql", "tab_secondary": "schema.sql",
+                "code_lines": [
+                    "SELECT status, COUNT(*) AS n   -- 4. project + aggregate",
+                    "FROM orders                    -- 1. load the table",
+                    "WHERE created_at > '2026-01-01' -- 2. filter rows",
+                    "GROUP BY status                -- 3. bucket rows",
+                    "HAVING COUNT(*) > 100          -- 5. filter groups",
+                    "ORDER BY n DESC                -- 6. sort",
+                    "LIMIT 5;                       -- 7. cut to N",
+                ],
+                "focus_lines": [3, 5], "line_status": "active", "diff_marks": {},
+                "ide_steps": [{"line": 3, "p": 0.10, "click": True}, {"line": 5, "p": 0.34, "click": True}, {"target": "run_btn", "p": 0.62, "click": True}],
+                "callout": {"title": "↳ ENGINE KA ORDER", "text": "FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT", "line": 5, "color": "amber", "delay_p": 0.16},
+                "output_drawer": {
+                    "mode": "sql_table", "title": "QUERY RESULT SET", "metric": "3 rows · 1.4ms", "metric_color": "emerald", "open_p": 0.44,
+                    "table": {"headers": ["status", "n"], "rows": [["PAID", "1842"], ["PENDING", "611"], ["FAILED", "204"]]},
+                },
+            },
+        },
+        {
+            "role": "proof",
+            "sfx_cue": "whoosh",
+            "narration": "Interview me 'query kaise chalti hai' poocha jaye to yahi order bolo — FROM se shuru, SELECT sabse aakhir.",
+            "visual_data": {
+                "hud_pill": "INTERVIEW ANSWER", "headline_white": "Ye order", "headline_accent": "yaad rakho",
+                "accent_color": "emerald", "language": "sql", "file_name": "order_cheatsheet.sql", "tab_secondary": "notes.md",
+                "code_lines": [
+                    "FROM + JOIN   -- 1. row source",
+                    "WHERE         -- 2. filter rows",
+                    "GROUP BY      -- 3. make buckets",
+                    "HAVING        -- 4. filter groups",
+                    "SELECT        -- 5. pick columns",
+                    "ORDER BY      -- 6. sort rows",
+                    "LIMIT         -- 7. cut to N",
+                ],
+                "focus_lines": [1, 5], "line_status": "active", "diff_marks": {},
+                "ide_steps": [{"line": 1, "p": 0.12, "click": True}, {"line": 5, "p": 0.44, "click": True}, {"target": "run_btn", "p": 0.68, "click": True}],
+                "callout": {"title": "✅ INTERVIEW GOLD", "text": "FROM first → SELECT last. Yehi order ratlo.", "line": 5, "color": "emerald", "delay_p": 0.18},
+                "output_drawer": {
+                    "mode": "terminal", "title": "ONE-LINE RECAP", "metric": "memorize this", "metric_color": "emerald", "open_p": 0.46,
+                    "lines": ["FROM → WHERE → GROUP BY", "→ HAVING → SELECT → ORDER BY → LIMIT"],
+                },
+            },
+        },
+        {
+            "role": "cta",
+            "sfx_cue": "success_chime",
+            "narration": f"SELECT pehle likha jata hai par SABSE BAAD chalta hai — yahi SQL execution order hai. {cta_note}",
+            "visual_data": {
+                "hud_pill": "7-STEP CHECKLIST", "headline_white": "SELECT last,", "headline_accent": "FROM pehle.",
+                "accent_color": "amber", "language": "sql", "file_name": "checklist.sql", "tab_secondary": "readme.md",
+                "code_lines": [
+                    "-- SQL Execution Order (engine ka):",
+                    "1. FROM + JOIN    -- pehle table load",
+                    "2. WHERE          -- rows filter",
+                    "3. GROUP BY       -- buckets banao",
+                    "4. HAVING         -- groups filter",
+                    "5. SELECT         -- columns SABSE AAKE",
+                    "6. ORDER BY + LIMIT  -- sort & cut",
+                ],
+                "focus_lines": [5], "line_status": "active", "diff_marks": {},
+                "ide_steps": [{"line": 5, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.46, "click": True}],
+                "callout": {"title": "💾 SAVE THIS", "text": "FROM first, SELECT last — hamesha.", "line": 5, "color": "amber", "delay_p": 0.20},
+                "output_drawer": {
+                    "mode": "terminal", "title": "SAVE FOR REVISION", "metric": "1 rule", "metric_color": "amber", "open_p": 0.44,
+                    "lines": ["✓ Likhne ka order ≠ chalne ka order", "✓ Engine: FROM se SELECT tak"],
+                },
+                "footer_pill": cta_note,
+            },
+        },
+    ]
+    return {
+        "topic": topic, "v2_engine": "live_ide", "art_style": "v2_midnight_navy",
+        "header_brand": watermark,
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "live_ide", topic=topic),
+    }
+
+
+def _fallback_ide_sql_where_having(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """SQL-aware Live IDE: the classic WHERE (rows) vs HAVING (groups) interview trap."""
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this SQL tip!"
+    scenes = [
+        {
+            "role": "misconception",
+            "sfx_cue": "punch_impact",
+            "narration": "WHERE aur HAVING dekhne me same lagte hain — par interview me 99% log yahin fas jaate hain!",
+            "visual_data": {
+                "hud_pill": "THE INTERVIEW TRAP", "headline_white": "WHERE vs HAVING —",
+                "headline_accent": "same nahi hai!", "accent_color": "rose",
+                "language": "sql", "file_name": "where_vs_having.sql", "tab_secondary": "trap.sql",
+                "code_lines": [
+                    "SELECT dept, AVG(salary) AS avg_pay",
+                    "FROM employees",
+                    "WHERE AVG(salary) > 90000   -- ❌ ERROR!",
+                    "GROUP BY dept;",
+                ],
+                "focus_lines": [3], "line_status": "error", "diff_marks": {"3": "-"},
+                "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.50, "click": True}],
+                "callout": {"title": "⚠️ INTERVIEW TRAP", "text": "WHERE me aggregate (AVG / COUNT) nahi chalta!", "line": 3, "color": "rose", "delay_p": 0.22},
+                "output_drawer": {
+                    "mode": "terminal", "title": "QUERY ERROR", "metric": "ERROR 1111", "metric_color": "rose", "open_p": 0.46,
+                    "lines": ["✗ ERROR: aggregate functions not allowed in WHERE", "✗ Hint: aggregate filter ke liye HAVING use karo"],
+                },
+            },
+        },
+        {
+            "role": "solution",
+            "sfx_cue": "success_chime",
+            "narration": "Rule simple hai — WHERE ROWS ko GROUP BY se pehle filter karta hai, aur HAVING GROUPS ko GROUP BY ke baad.",
+            "visual_data": {
+                "hud_pill": "ROWS vs GROUPS", "headline_white": "WHERE = rows,", "headline_accent": "HAVING = groups.",
+                "accent_color": "cyan", "language": "sql", "file_name": "where_vs_having_fix.sql", "tab_secondary": "schema.sql",
+                "code_lines": [
+                    "SELECT dept, AVG(salary) AS avg_pay  -- 4. project",
+                    "FROM employees                       -- 1. load",
+                    "WHERE salary > 50000                 -- 2. filter ROWS",
+                    "GROUP BY dept                        -- 3. bucket",
+                    "HAVING AVG(salary) > 90000           -- 5. filter GROUPS",
+                    "ORDER BY avg_pay DESC;               -- 6. sort",
+                ],
+                "focus_lines": [3, 5], "line_status": "active", "diff_marks": {},
+                "ide_steps": [{"line": 3, "p": 0.12, "click": True}, {"line": 5, "p": 0.40, "click": True}, {"target": "run_btn", "p": 0.66, "click": True}],
+                "callout": {"title": "↳ KEY RULE", "text": "WHERE pehle (rows) · HAVING baad me (groups)", "line": 5, "color": "emerald", "delay_p": 0.16},
+                "output_drawer": {
+                    "mode": "sql_table", "title": "QUERY RESULT SET", "metric": "3 rows · 2.1ms", "metric_color": "emerald", "open_p": 0.44,
+                    "table": {"headers": ["dept", "avg_pay"], "rows": [["Engineering", "128400"], ["Finance", "104900"], ["Design", "96800"]]},
+                },
+            },
+        },
+        {
+            "role": "proof",
+            "sfx_cue": "whoosh",
+            "narration": "Dekho — 'salary > 50k' WHERE me (row filter), aur 'AVG(salary) > 90k' HAVING me (group filter).",
+            "visual_data": {
+                "hud_pill": "SAHI TARIKA", "headline_white": "Row filter WHERE,", "headline_accent": "aggregate HAVING.",
+                "accent_color": "emerald", "language": "sql", "file_name": "correct_usage.sql", "tab_secondary": "notes.md",
+                "code_lines": [
+                    "SELECT dept, AVG(salary) AS avg_pay",
+                    "FROM employees",
+                    "WHERE salary > 50000        -- row level ✅",
+                    "GROUP BY dept               -- buckets banao",
+                    "HAVING AVG(salary) > 90000  -- group level ✅",
+                ],
+                "focus_lines": [3, 5], "line_status": "active", "diff_marks": {},
+                "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"line": 5, "p": 0.46, "click": True}, {"target": "run_btn", "p": 0.70, "click": True}],
+                "callout": {"title": "✅ YAAD RAKHO", "text": "Aggregate (COUNT / AVG / SUM) filter = HAVING only!", "line": 5, "color": "emerald", "delay_p": 0.18},
+                "output_drawer": {
+                    "mode": "terminal", "title": "FILTER TRACE", "metric": "2 stages", "metric_color": "emerald", "open_p": 0.46,
+                    "lines": ["✓ WHERE: 1200 rows → 480 rows", "✓ HAVING: 12 groups → 3 groups"],
+                },
+            },
+        },
+        {
+            "role": "cta",
+            "sfx_cue": "success_chime",
+            "narration": f"Bas itna yaad rakho — WHERE rows, HAVING groups. {cta_note}",
+            "visual_data": {
+                "hud_pill": "1-LINE ANSWER", "headline_white": "WHERE rows,", "headline_accent": "HAVING groups.",
+                "accent_color": "amber", "language": "sql", "file_name": "answer.sql", "tab_secondary": "readme.md",
+                "code_lines": [
+                    "-- Rule: WHERE vs HAVING",
+                    "SELECT dept, AVG(salary) AS avg_pay",
+                    "FROM employees",
+                    "WHERE salary > 50000        -- ROWS",
+                    "GROUP BY dept",
+                    "HAVING AVG(salary) > 90000  -- GROUPS",
+                    "ORDER BY avg_pay DESC;",
+                ],
+                "focus_lines": [6], "line_status": "active", "diff_marks": {},
+                "ide_steps": [{"line": 6, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.46, "click": True}],
+                "callout": {"title": "💾 SAVE THIS", "text": "WHERE = rows · HAVING = groups. Bas yahi.", "line": 6, "color": "amber", "delay_p": 0.20},
+                "output_drawer": {
+                    "mode": "terminal", "title": "SAVE FOR REVISION", "metric": "1 rule", "metric_color": "amber", "open_p": 0.44,
+                    "lines": ["✓ WHERE = row filter (before GROUP BY)", "✓ HAVING = group filter (after GROUP BY)"],
+                },
+                "footer_pill": cta_note,
+            },
+        },
+    ]
+    return {
+        "topic": topic, "v2_engine": "live_ide", "art_style": "v2_midnight_navy",
+        "header_brand": watermark,
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "live_ide", topic=topic),
+    }
+
+
+def _fallback_ide_python_loop_control(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """Python-aware Live IDE: break vs continue vs pass (loop control ka asli farak)."""
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this Python tip!"
+    scenes = [
+        {
+            "role": "hook",
+            "sfx_cue": "punch_impact",
+            "narration": "break, continue aur pass — teeno loop ke andar dikhte hain, par kaam bilkul alag karte hain!",
+            "visual_data": {
+                "hud_pill": "LOOP CONTROL · LIVE IDE", "headline_white": "break vs continue",
+                "headline_accent": "vs pass", "accent_color": "cyan",
+                "language": "python", "file_name": "loop_control.py", "tab_secondary": "main.py",
+                "code_lines": [
+                    "for n in range(1, 6):",
+                    "    if n == 3:",
+                    "        pass        # do nothing (placeholder)",
+                    "    elif n == 4:",
+                    "        continue    # skip this iteration",
+                    "    elif n == 5:",
+                    "        break       # exit the loop now",
+                    "    print(n)        # prints 1 2 3",
+                ],
+                "focus_lines": [3, 5, 7], "line_status": "active", "diff_marks": {},
+                "ide_steps": [{"line": 3, "p": 0.08, "click": True}, {"line": 5, "p": 0.30, "click": True}, {"line": 7, "p": 0.52, "click": True}, {"target": "run_btn", "p": 0.74, "click": True}],
+                "callout": {"title": "💡 ASLI FARAK", "text": "pass = no-op · continue = skip · break = loop band", "line": 7, "color": "amber", "delay_p": 0.16},
+                "output_drawer": {
+                    "mode": "terminal", "title": "TERMINAL OUTPUT", "metric": "exit 0 · 6ms", "metric_color": "emerald", "open_p": 0.46,
+                    "lines": ["$ python loop_control.py", "1", "2", "3", "-> n=4 skip (continue) · n=5 stop (break)"],
+                },
+            },
+        },
+        {
+            "role": "solution",
+            "sfx_cue": "success_chime",
+            "narration": "Ek line me: pass kuch nahi karta, continue current iteration chhodi deta hai, aur break poora loop band kar deta hai.",
+            "visual_data": {
+                "hud_pill": "3 KEYWORDS · 1 LOOK", "headline_white": "Kya", "headline_accent": "karta hai?",
+                "accent_color": "emerald", "language": "python", "file_name": "cheatsheet.py", "tab_secondary": "notes.md",
+                "code_lines": [
+                    "for n in range(1, 6):",
+                    "    if n == 3: pass       # kuch nahi karta",
+                    "    if n == 4: continue   # ye iteration skip",
+                    "    if n == 5: break      # loop poora band",
+                    "    print(n)              # 1 2 3 print hua",
+                ],
+                "focus_lines": [2, 3, 4], "line_status": "active", "diff_marks": {},
+                "ide_steps": [{"line": 2, "p": 0.12, "click": True}, {"line": 3, "p": 0.34, "click": True}, {"line": 4, "p": 0.56, "click": True}],
+                "callout": {"title": "↳ RATLO", "text": "pass = nothing · continue = skip · break = exit", "line": 3, "color": "emerald", "delay_p": 0.18},
+                "output_drawer": {
+                    "mode": "terminal", "title": "STEP-BY-STEP OUTPUT", "metric": "n=1..5", "metric_color": "emerald", "open_p": 0.44,
+                    "lines": ["n=1 print 1", "n=2 print 2", "n=3 pass → print 3", "n=4 continue → skip", "n=5 break → loop end"],
+                },
+            },
+        },
+        {
+            "role": "edge_case",
+            "sfx_cue": "pop_snap",
+            "narration": "Sabse bada misconception: log pass ko 'skip' samajhte hain — par pass sirf ek placeholder hai, kuch skip nahi karta!",
+            "visual_data": {
+                "hud_pill": "⚠️ COMMON MYTH", "headline_white": "pass ≠ continue!",
+                "headline_accent": "pass = no-op", "accent_color": "rose",
+                "language": "python", "file_name": "myth_buster.py", "tab_secondary": "tests.py",
+                "code_lines": [
+                    "def todo():",
+                    "    pass            # placeholder: baad me likhenge",
+                    "",
+                    "# loop ke andar pass literal no-op hai:",
+                    "for x in items:",
+                    "    pass            # x ko skip NAHI karta",
+                ],
+                "focus_lines": [2, 6], "line_status": "active", "diff_marks": {},
+                "ide_steps": [{"line": 2, "p": 0.14, "click": True}, {"line": 6, "p": 0.46, "click": True}, {"target": "run_btn", "p": 0.70, "click": True}],
+                "callout": {"title": "🚨 MYTH BUSTED", "text": "skip chahiye to continue, pass nahi!", "line": 6, "color": "rose", "delay_p": 0.18},
+                "output_drawer": {
+                    "mode": "terminal", "title": "PYTHON SHELL", "metric": "valid · no-op", "metric_color": "emerald", "open_p": 0.46,
+                    "lines": ["✓ Function todo() defined", "✓ pass → valid but does NOTHING", "→ skip ke liye continue use karo"],
+                },
+            },
+        },
+        {
+            "role": "cta",
+            "sfx_cue": "success_chime",
+            "narration": f"break loop band, continue iteration skip, pass no-op — ab kabhi confuse nahi honge! {cta_note}",
+            "visual_data": {
+                "hud_pill": "1-LINE SUMMARY", "headline_white": "break · continue", "headline_accent": "· pass",
+                "accent_color": "amber", "language": "python", "file_name": "summary.py", "tab_secondary": "readme.md",
+                "code_lines": [
+                    "# Loop Control — ek nazar me:",
+                    "for n in range(1, 6):",
+                    "    if n == 3: pass      # no-op",
+                    "    if n == 4: continue  # skip",
+                    "    if n == 5: break     # exit",
+                    "    print(n)             # 1 2 3",
+                ],
+                "focus_lines": [3, 4, 5], "line_status": "active", "diff_marks": {},
+                "ide_steps": [{"line": 4, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.46, "click": True}],
+                "callout": {"title": "💾 SAVE THIS", "text": "break out · continue on · pass through", "line": 4, "color": "amber", "delay_p": 0.20},
+                "output_drawer": {
+                    "mode": "terminal", "title": "SAVE FOR REVISION", "metric": "3 rules", "metric_color": "amber", "open_p": 0.44,
+                    "lines": ["✓ break = exit loop", "✓ continue = skip iteration", "✓ pass = do nothing"],
+                },
+                "footer_pill": cta_note,
+            },
+        },
+    ]
+    return {
+        "topic": topic, "v2_engine": "live_ide", "art_style": "v2_midnight_navy",
+        "header_brand": watermark,
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "live_ide", topic=topic),
+    }
+
+
 def _fallback_live_ide(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
     clean_topic = (topic.strip() or "SQL JOIN & N+1 Query Optimization")[:54]
     low = clean_topic.lower()
     is_sql = any(k in low for k in ("sql", "join", "dense_rank", "rank", "window", "cte", "query", "select", "index", "snowflake"))
+    # Topic-accurate IDE scenes for the exact SQL / Python teaching topics.
+    if "having" in low and ("where" in low or "vs" in low):
+        return _fallback_ide_sql_where_having(topic, watermark, tone, cta_style, cta_keyword)
+    if is_sql and ("execution order" in low or "chalata" in low or "chalta" in low or "likhte" in low):
+        return _fallback_ide_sql_execution_order(topic, watermark, tone, cta_style, cta_keyword)
+    if ("break" in low and "continue" in low) or "loop control" in low:
+        return _fallback_ide_python_loop_control(topic, watermark, tone, cta_style, cta_keyword)
     cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this code pattern!"
 
     if is_sql:
@@ -1335,14 +1675,16 @@ def _fallback_live_ide(topic: str, watermark: str, tone: str, cta_style: str, ct
                     "code_lines": [
                         "SELECT u.id, u.name, o.total",
                         "FROM users u",
-                        "JOIN orders o ON LOWER(o.email) = LOWER(u.email)",
-                        "WHERE o.created_at >= '2026-01-01';",
+                        "JOIN orders o",
+                        "  ON LOWER(o.email) = LOWER(u.email)  -- ❌ breaks index",
+                        "WHERE o.created_at >= '2026-01-01'",
+                        "ORDER BY o.total DESC LIMIT 50;",
                     ],
-                    "focus_lines": [3],
+                    "focus_lines": [4],
                     "line_status": "error",
-                    "diff_marks": {"3": "-"},
-                    "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.45, "click": True}],
-                    "callout": {"title": "⚠️ INDEX BYPASS", "text": "Function LOWER() breaks B-Tree index!", "line": 3, "color": "rose", "delay_p": 0.22},
+                    "diff_marks": {"4": "-"},
+                    "ide_steps": [{"line": 4, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.45, "click": True}],
+                    "callout": {"title": "⚠️ INDEX BYPASS", "text": "Function LOWER() breaks B-Tree index!", "line": 4, "color": "rose", "delay_p": 0.22},
                     "output_drawer": {
                         "mode": "terminal",
                         "title": "EXPLAIN ANALYZE",
@@ -1407,14 +1749,17 @@ def _fallback_live_ide(topic: str, watermark: str, tone: str, cta_style: str, ct
                     "file_name": "benchmark.sql",
                     "tab_secondary": "results.csv",
                     "code_lines": [
-                        "-- Before: LOWER(email) -> Seq Scan  (1,840 ms)",
-                        "-- After : o.user_id = u.id -> Seek  (1.2 ms)",
-                        "EXPLAIN ANALYZE SELECT ... LIMIT 10;",
+                        "-- Before: LOWER() -> Seq Scan (1,840 ms)",
+                        "SELECT u.id, u.name, o.total",
+                        "FROM users u",
+                        "JOIN orders o ON o.user_id = u.id  -- ✅ index seek",
+                        "WHERE o.created_at >= '2026-01-01'",
+                        "ORDER BY o.total DESC LIMIT 50;  -- 1.2 ms",
                     ],
-                    "focus_lines": [2],
+                    "focus_lines": [4],
                     "line_status": "active",
-                    "ide_steps": [{"line": 2, "p": 0.15, "click": True}, {"target": "run_btn", "p": 0.42, "click": True}],
-                    "callout": {"title": "🚀 VERIFIED", "text": "Always inspect Index Scan vs Seq Scan!", "line": 2, "color": "cyan", "delay_p": 0.20},
+                    "ide_steps": [{"line": 4, "p": 0.15, "click": True}, {"target": "run_btn", "p": 0.42, "click": True}],
+                    "callout": {"title": "🚀 VERIFIED", "text": "Always inspect Index Scan vs Seq Scan!", "line": 4, "color": "cyan", "delay_p": 0.20},
                     "output_drawer": {
                         "mode": "terminal",
                         "title": "FINAL BENCHMARK",
@@ -1445,16 +1790,18 @@ def _fallback_live_ide(topic: str, watermark: str, tone: str, cta_style: str, ct
                     "file_name": "orders_api.py",
                     "tab_secondary": "db_profiler.log",
                     "code_lines": [
-                        "users = db.fetch_active_users()  # 1 query",
+                        "users = db.fetch_active_users()   # 1 query",
+                        "payload = []",
                         "for user in users:",
-                        "    orders = db.fetch_orders(user.id)  # +1000!",
+                        "    orders = db.fetch_orders(user.id)  # +1000 ❌",
                         "    payload.append((user, orders))",
+                        "print(f'{len(payload)} users loaded')",
                     ],
-                    "focus_lines": [2, 3],
+                    "focus_lines": [3, 4],
                     "line_status": "error",
-                    "diff_marks": {"3": "-"},
-                    "ide_steps": [{"line": 3, "p": 0.12, "click": True}, {"target": "run_btn", "p": 0.44, "click": True}],
-                    "callout": {"title": "🚨 N+1 QUERY LEAK", "text": "1,000 users = 1,001 DB roundtrips!", "line": 3, "color": "rose", "delay_p": 0.20},
+                    "diff_marks": {"4": "-"},
+                    "ide_steps": [{"line": 4, "p": 0.12, "click": True}, {"target": "run_btn", "p": 0.44, "click": True}],
+                    "callout": {"title": "🚨 N+1 QUERY LEAK", "text": "1,000 users = 1,001 DB roundtrips!", "line": 4, "color": "rose", "delay_p": 0.20},
                     "output_drawer": {
                         "mode": "terminal",
                         "title": "LIVE TRACE & PROFILER",
@@ -1482,12 +1829,14 @@ def _fallback_live_ide(topic: str, watermark: str, tone: str, cta_style: str, ct
                     "file_name": "orders_fixed.py",
                     "tab_secondary": "db_profiler.log",
                     "code_lines": [
-                        "users = db.fetch_active_users()",
+                        "users = db.fetch_active_users()   # 1 query",
                         "user_ids = [u.id for u in users]",
-                        "orders_map = db.fetch_orders_batch(user_ids)",
+                        "orders_map = db.fetch_orders_batch(user_ids)  # 1 query",
                         "payload = [(u, orders_map[u.id]) for u in users]",
+                        "assert db.query_count == 2",
+                        "print(f'{len(payload)} users · 2 queries total')",
                     ],
-                    "focus_lines": [3],
+                    "focus_lines": [3, 4],
                     "line_status": "active",
                     "diff_marks": {"3": "+"},
                     "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.40, "click": True}],
@@ -1520,13 +1869,16 @@ def _fallback_live_ide(topic: str, watermark: str, tone: str, cta_style: str, ct
                     "tab_secondary": "metrics.json",
                     "code_lines": [
                         "# Rule: NEVER query inside a loop",
-                        "assert sql_queries <= 2",
+                        "for chunk in chunked(user_ids, size=500):",
+                        "    orders_map.update(fetch_orders_batch(chunk))",
+                        "assert db.query_count <= 2",
                         "print(f'Speedup: {940 / 8.1:.0f}x faster!')",
+                        "# batch + chunk = safe & fast",
                     ],
-                    "focus_lines": [2],
+                    "focus_lines": [2, 3],
                     "line_status": "active",
-                    "ide_steps": [{"line": 2, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.38, "click": True}],
-                    "callout": {"title": "💡 PRO RULE", "text": "Always prefetch or batch JOIN!", "line": 2, "color": "amber", "delay_p": 0.20},
+                    "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.38, "click": True}],
+                    "callout": {"title": "💡 PRO RULE", "text": "Always prefetch or batch JOIN!", "line": 3, "color": "amber", "delay_p": 0.20},
                     "output_drawer": {
                         "mode": "terminal",
                         "title": "BENCHMARK SUMMARY",
@@ -1558,14 +1910,28 @@ def _fallback_live_ide(topic: str, watermark: str, tone: str, cta_style: str, ct
                 "file_name": "guard.sql" if is_sql else "guard.py",
                 "tab_secondary": "tests.py",
                 "code_lines": (
-                    ["SET statement_timeout = '500ms';", "CREATE INDEX CONCURRENTLY idx_orders_uid", "ON orders(user_id, created_at);"]
+                    [
+                        "-- Production guards:",
+                        "SET statement_timeout = '500ms';",
+                        "SET work_mem = '32MB';",
+                        "CREATE INDEX CONCURRENTLY idx_orders_uid",
+                        "  ON orders (user_id, created_at);",
+                        "ANALYZE orders;  -- refresh planner stats",
+                    ]
                     if is_sql else
-                    ["for batch in chunked(user_ids, size=500):", "    orders_map.update(db.fetch_orders_batch(batch))"]
+                    [
+                        "# Chunk to avoid huge IN-lists:",
+                        "CHUNK = 500",
+                        "for batch in chunked(user_ids, size=CHUNK):",
+                        "    rows = db.fetch_orders_batch(batch)",
+                        "    orders_map.update(rows)",
+                        "assert db.pool.healthy()  # no exhausted pool",
+                    ]
                 ),
-                "focus_lines": [1, 2],
+                "focus_lines": [3, 4],
                 "line_status": "active",
-                "ide_steps": [{"line": 1, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.42, "click": True}],
-                "callout": {"title": "🛡️ ZERO LOCKING", "text": "Prevents huge IN-lists & locks", "line": 2, "color": "amber", "delay_p": 0.22},
+                "ide_steps": [{"line": 4, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.42, "click": True}],
+                "callout": {"title": "🛡️ ZERO LOCKING", "text": "Prevents huge IN-lists & locks", "line": 4, "color": "amber", "delay_p": 0.22},
                 "output_drawer": {
                     "mode": "terminal",
                     "title": "TEST SUITE",
@@ -1587,7 +1953,251 @@ def _fallback_live_ide(topic: str, watermark: str, tone: str, cta_style: str, ct
     }
 
 
+_SQL_WB_HINTS = (
+    "sql", "where vs having", "having", "group by", "order by",
+    "execution order", "sql query", "database query", "select query",
+)
+
+
+def _is_sql_whiteboard_topic(topic: str) -> bool:
+    """True when the topic is about SQL so the whiteboard fallback draws a SQL flow
+    (query execution order / WHERE vs HAVING) instead of a generic system-design sketch."""
+    t = str(topic or "").lower()
+    return any(h in t for h in _SQL_WB_HINTS)
+
+
+def _fallback_wb_sql_execution_order(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """SQL-aware Blueprint Whiteboard: 'written order vs engine execution order' pipeline."""
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this blueprint!"
+    scenes = [
+        {
+            "role": "hook",
+            "sfx_cue": "punch_impact",
+            "narration": "Query tum upar se likhte ho, par SQL engine use neeche se chalata hai — yahi 90% logon ka confusion hai!",
+            "visual_data": {
+                "hud_pill": "SQL ORDER CONFUSION",
+                "headline_white": "Upar se likha,",
+                "headline_accent": "neeche se chala!",
+                "accent_color": "rose",
+                "diagram_nodes": [
+                    {"id": "w1", "kind": "box", "label": "SELECT", "sublabel": "likha sabse pehle", "x": 250, "y": 220, "w": 250, "h": 115, "color": "rose", "dp": 0.06},
+                    {"id": "w2", "kind": "box", "label": "FROM", "sublabel": "chalta sabse pehle!", "x": 610, "y": 220, "w": 250, "h": 115, "color": "emerald", "dp": 0.20},
+                    {"id": "w3", "kind": "diamond", "label": "WHERE", "sublabel": "chalta doosra", "x": 430, "y": 570, "w": 250, "h": 130, "color": "amber", "dp": 0.36},
+                ],
+                "diagram_edges": [
+                    {"from": "w2", "to": "w3", "label": "actual order", "color": "emerald", "dp": 0.30},
+                    {"from": "w1", "to": "w3", "label": "??", "color": "rose", "dashed": True, "dp": 0.42},
+                ],
+                "sticky_notes": [
+                    {"title": "⚠️ ORDER GOLMAAL", "text": "Likhne ka order = chalne ka order NAHI!", "color": "rose", "dp": 0.34},
+                ],
+            },
+        },
+        {
+            "role": "solution",
+            "sfx_cue": "pop_snap",
+            "narration": "Engine ka asli order ye hai — FROM pehle table load karta hai, aur SELECT columns sabse aakhir me chunta hai.",
+            "visual_data": {
+                "hud_pill": "ENGINE EXECUTION ORDER",
+                "headline_white": "Asli order:",
+                "headline_accent": "FROM se SELECT tak",
+                "accent_color": "cyan",
+                "diagram_nodes": [
+                    {"id": "f", "kind": "cylinder", "label": "FROM", "sublabel": "1 · load table", "x": 210, "y": 190, "w": 210, "h": 115, "color": "cyan", "dp": 0.05},
+                    {"id": "w", "kind": "diamond", "label": "WHERE", "sublabel": "2 · filter rows", "x": 500, "y": 190, "w": 215, "h": 130, "color": "amber", "dp": 0.14},
+                    {"id": "g", "kind": "box", "label": "GROUP BY", "sublabel": "3 · make buckets", "x": 790, "y": 190, "w": 235, "h": 115, "color": "purple", "dp": 0.24},
+                    {"id": "h", "kind": "diamond", "label": "HAVING", "sublabel": "4 · filter groups", "x": 790, "y": 500, "w": 215, "h": 130, "color": "rose", "dp": 0.34},
+                    {"id": "s", "kind": "box", "label": "SELECT", "sublabel": "5 · pick columns", "x": 500, "y": 500, "w": 225, "h": 115, "color": "emerald", "dp": 0.46},
+                    {"id": "o", "kind": "box", "label": "ORDER BY", "sublabel": "6 · sort rows", "x": 210, "y": 500, "w": 225, "h": 115, "color": "blue", "dp": 0.56},
+                    {"id": "l", "kind": "queue", "label": "LIMIT", "sublabel": "7 · cut to N", "x": 500, "y": 790, "w": 200, "h": 115, "color": "amber", "dp": 0.66},
+                ],
+                "diagram_edges": [
+                    {"from": "f", "to": "w", "label": "rows", "color": "amber", "dp": 0.20},
+                    {"from": "w", "to": "g", "label": "filtered", "color": "purple", "dp": 0.30},
+                    {"from": "g", "to": "h", "label": "groups", "color": "rose", "dp": 0.40},
+                    {"from": "h", "to": "s", "label": "keep", "color": "emerald", "dp": 0.50},
+                    {"from": "s", "to": "o", "label": "project", "color": "blue", "dp": 0.60},
+                    {"from": "o", "to": "l", "label": "top N", "color": "amber", "dp": 0.70},
+                ],
+                "sticky_notes": [
+                    {"title": "📐 YAAD RAKHO", "text": "FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT", "color": "amber", "dp": 0.50},
+                ],
+            },
+        },
+        {
+            "role": "proof",
+            "sfx_cue": "whoosh",
+            "narration": "Interview me poocha jaye 'query kaise chalti hai' — to yahi order bolo: FROM se shuru, GROUP BY ke baad HAVING, aur SELECT sabse aakhir.",
+            "visual_data": {
+                "hud_pill": "INTERVIEW ANSWER",
+                "headline_white": "Ye order",
+                "headline_accent": "yaad rakho",
+                "accent_color": "emerald",
+                "diagram_nodes": [
+                    {"id": "a", "kind": "box", "label": "FROM + JOIN", "sublabel": "row source", "x": 250, "y": 230, "w": 270, "h": 115, "color": "cyan", "dp": 0.06},
+                    {"id": "b", "kind": "diamond", "label": "WHERE", "sublabel": "row filter", "x": 630, "y": 230, "w": 230, "h": 130, "color": "amber", "dp": 0.20},
+                    {"id": "c", "kind": "box", "label": "GROUP BY · HAVING", "sublabel": "group filter", "x": 440, "y": 570, "w": 340, "h": 120, "color": "purple", "dp": 0.36},
+                ],
+                "diagram_edges": [
+                    {"from": "a", "to": "b", "label": "next", "color": "cyan", "dp": 0.16},
+                    {"from": "b", "to": "c", "label": "next", "color": "purple", "dp": 0.32},
+                ],
+                "sticky_notes": [
+                    {"title": "✅ INTERVIEW GOLD", "text": "FROM → WHERE → GROUP BY → HAVING → SELECT", "color": "emerald", "dp": 0.34},
+                ],
+            },
+        },
+        {
+            "role": "cta",
+            "sfx_cue": "success_chime",
+            "narration": f"SELECT pehle likha jata hai par SABSE BAAD chalta hai — yahi SQL execution order hai. {cta_note}",
+            "visual_data": {
+                "hud_pill": "7-STEP CHECKLIST",
+                "headline_white": "SELECT last,",
+                "headline_accent": "FROM pehle.",
+                "accent_color": "amber",
+                "diagram_nodes": [
+                    {"id": "c1", "kind": "box", "label": "1 · FROM", "sublabel": "load rows", "x": 250, "y": 230, "w": 225, "h": 115, "color": "cyan", "dp": 0.08},
+                    {"id": "c2", "kind": "diamond", "label": "GROUP BY", "sublabel": "make buckets", "x": 630, "y": 230, "w": 235, "h": 130, "color": "purple", "dp": 0.24},
+                    {"id": "c3", "kind": "box", "label": "SELECT", "sublabel": "last step!", "x": 440, "y": 570, "w": 240, "h": 115, "color": "emerald", "dp": 0.40},
+                ],
+                "diagram_edges": [
+                    {"from": "c1", "to": "c2", "label": "then", "color": "purple", "dp": 0.20},
+                    {"from": "c2", "to": "c3", "label": "finally", "color": "emerald", "dp": 0.36},
+                ],
+                "sticky_notes": [
+                    {"title": "💾 SAVE THIS", "text": "FROM first · SELECT last", "color": "amber", "dp": 0.42},
+                ],
+                "footer_pill": cta_note,
+            },
+        },
+    ]
+    return {
+        "topic": topic,
+        "v2_engine": "blueprint_whiteboard",
+        "art_style": "v2_midnight_navy",
+        "header_brand": watermark,
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "blueprint_whiteboard", topic=topic),
+    }
+
+
+def _fallback_wb_sql_where_having(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """SQL-aware Blueprint Whiteboard: the classic WHERE (rows) vs HAVING (groups) trap."""
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this blueprint!"
+    scenes = [
+        {
+            "role": "hook",
+            "sfx_cue": "punch_impact",
+            "narration": "WHERE aur HAVING dekhne me same lagte hain — par interview me 99% log yahin fas jaate hain!",
+            "visual_data": {
+                "hud_pill": "THE COMMON TRAP",
+                "headline_white": "WHERE vs HAVING —",
+                "headline_accent": "same nahi hai!",
+                "accent_color": "rose",
+                "diagram_nodes": [
+                    {"id": "h1", "kind": "box", "label": "WHERE", "sublabel": "rows pe chalta", "x": 250, "y": 230, "w": 230, "h": 115, "color": "cyan", "dp": 0.06},
+                    {"id": "h2", "kind": "box", "label": "HAVING", "sublabel": "groups pe chalta", "x": 640, "y": 230, "w": 235, "h": 115, "color": "amber", "dp": 0.20},
+                    {"id": "h3", "kind": "diamond", "label": "WHERE AVG() > ?", "sublabel": "ye ERROR deta hai!", "x": 445, "y": 570, "w": 350, "h": 135, "color": "rose", "dp": 0.36},
+                ],
+                "diagram_edges": [
+                    {"from": "h1", "to": "h3", "label": "galat jagah", "color": "rose", "dp": 0.30},
+                    {"from": "h2", "to": "h3", "label": "yahi sahi", "color": "emerald", "dashed": True, "dp": 0.42},
+                ],
+                "sticky_notes": [
+                    {"title": "⚠️ INTERVIEW TRAP", "text": "WHERE me COUNT/AVG nahi chalta!", "color": "rose", "dp": 0.34},
+                ],
+            },
+        },
+        {
+            "role": "solution",
+            "sfx_cue": "pop_snap",
+            "narration": "Rule simple hai — WHERE ROWS ko filter karta hai GROUP BY se pehle, aur HAVING GROUPS ko filter karta hai GROUP BY ke baad.",
+            "visual_data": {
+                "hud_pill": "ROW STAGE vs GROUP STAGE",
+                "headline_white": "WHERE = rows,",
+                "headline_accent": "HAVING = groups.",
+                "accent_color": "cyan",
+                "diagram_nodes": [
+                    {"id": "r", "kind": "box", "label": "Rows", "sublabel": "raw table", "x": 250, "y": 220, "w": 210, "h": 110, "color": "blue", "dp": 0.06},
+                    {"id": "w", "kind": "diamond", "label": "WHERE", "sublabel": "row filter ✅", "x": 610, "y": 220, "w": 220, "h": 130, "color": "cyan", "dp": 0.20},
+                    {"id": "g", "kind": "cylinder", "label": "GROUPS", "sublabel": "GROUP BY result", "x": 250, "y": 550, "w": 235, "h": 120, "color": "purple", "dp": 0.36},
+                    {"id": "h", "kind": "diamond", "label": "HAVING", "sublabel": "group filter ✅", "x": 610, "y": 550, "w": 220, "h": 130, "color": "amber", "dp": 0.50},
+                ],
+                "diagram_edges": [
+                    {"from": "r", "to": "w", "label": "filter rows", "color": "cyan", "dp": 0.16},
+                    {"from": "w", "to": "g", "label": "then group", "color": "purple", "dp": 0.30},
+                    {"from": "g", "to": "h", "label": "filter groups", "color": "amber", "dp": 0.44},
+                ],
+                "sticky_notes": [
+                    {"title": "📌 KEY RULE", "text": "WHERE pehle (rows) · HAVING baad me (groups)", "color": "amber", "dp": 0.46},
+                ],
+            },
+        },
+        {
+            "role": "proof",
+            "sfx_cue": "whoosh",
+            "narration": "Dekho — 'salary > 50k' WHERE me, aur 'AVG(salary) > 90k' HAVING me. Aggregate filter hamesha HAVING me jaata hai.",
+            "visual_data": {
+                "hud_pill": "SAHI TARIKA",
+                "headline_white": "Row filter WHERE,",
+                "headline_accent": "aggregate HAVING.",
+                "accent_color": "emerald",
+                "diagram_nodes": [
+                    {"id": "a", "kind": "box", "label": "WHERE salary > 50k", "sublabel": "row level", "x": 250, "y": 240, "w": 300, "h": 115, "color": "cyan", "dp": 0.06},
+                    {"id": "b", "kind": "cylinder", "label": "GROUP BY dept", "sublabel": "buckets banao", "x": 640, "y": 240, "w": 280, "h": 120, "color": "purple", "dp": 0.22},
+                    {"id": "c", "kind": "box", "label": "HAVING AVG > 90k", "sublabel": "group level", "x": 445, "y": 570, "w": 300, "h": 115, "color": "amber", "dp": 0.40},
+                ],
+                "diagram_edges": [
+                    {"from": "a", "to": "b", "label": "rows pass", "color": "cyan", "dp": 0.18},
+                    {"from": "b", "to": "c", "label": "groups filter", "color": "amber", "dp": 0.36},
+                ],
+                "sticky_notes": [
+                    {"title": "✅ YAAD RAKHO", "text": "Aggregate (COUNT / AVG / SUM) = HAVING only!", "color": "emerald", "dp": 0.38},
+                ],
+            },
+        },
+        {
+            "role": "cta",
+            "sfx_cue": "success_chime",
+            "narration": f"Bas itna yaad rakho — WHERE rows, HAVING groups. {cta_note}",
+            "visual_data": {
+                "hud_pill": "1-LINE ANSWER",
+                "headline_white": "WHERE rows,",
+                "headline_accent": "HAVING groups.",
+                "accent_color": "amber",
+                "diagram_nodes": [
+                    {"id": "c1", "kind": "box", "label": "1 · WHERE", "sublabel": "filter ROWS", "x": 250, "y": 240, "w": 240, "h": 115, "color": "cyan", "dp": 0.08},
+                    {"id": "c2", "kind": "cylinder", "label": "2 · GROUP BY", "sublabel": "make GROUPS", "x": 640, "y": 240, "w": 260, "h": 120, "color": "purple", "dp": 0.24},
+                    {"id": "c3", "kind": "box", "label": "3 · HAVING", "sublabel": "filter GROUPS", "x": 445, "y": 570, "w": 260, "h": 115, "color": "amber", "dp": 0.40},
+                ],
+                "diagram_edges": [
+                    {"from": "c1", "to": "c2", "label": "then", "color": "purple", "dp": 0.20},
+                    {"from": "c2", "to": "c3", "label": "then", "color": "amber", "dp": 0.36},
+                ],
+                "sticky_notes": [
+                    {"title": "💾 SAVE THIS", "text": "WHERE = rows · HAVING = groups", "color": "amber", "dp": 0.42},
+                ],
+                "footer_pill": cta_note,
+            },
+        },
+    ]
+    return {
+        "topic": topic,
+        "v2_engine": "blueprint_whiteboard",
+        "art_style": "v2_midnight_navy",
+        "header_brand": watermark,
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "blueprint_whiteboard", topic=topic),
+    }
+
+
 def _fallback_blueprint_whiteboard(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    # SQL topics get a topic-accurate SQL flow instead of the generic system-design sketch.
+    if _is_sql_whiteboard_topic(topic):
+        t_low = str(topic or "").lower()
+        if "having" in t_low and ("where" in t_low or "vs" in t_low):
+            return _fallback_wb_sql_where_having(topic, watermark, tone, cta_style, cta_keyword)
+        return _fallback_wb_sql_execution_order(topic, watermark, tone, cta_style, cta_keyword)
+
     clean_topic = (topic.strip() or "Rate Limiter & API Gateway System Design")[:54]
     short_title = " ".join(clean_topic.split()[:3]) or "System"
     cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this blueprint!"

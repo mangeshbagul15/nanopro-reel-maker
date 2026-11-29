@@ -171,11 +171,11 @@ def _build_ide_html(
     if is_wide:
         base_font = max(18, min(24, int(920 / max(28, max_chars) * 1.4)))
     elif max_chars <= 38:
-        base_font = 31
+        base_font = 33
     elif max_chars <= 48:
-        base_font = 27
+        base_font = 29
     else:
-        base_font = 24
+        base_font = 25
     # Fewer code lines -> larger code: fills the editor panel and reads far
     # better on a 9:16 mobile screen (no sparse, tiny code block)
     if len(code_lines) <= 4:
@@ -195,6 +195,11 @@ def _build_ide_html(
         row_pad_px = int(max(9 * sc, min(26 * sc, _pad)))
     else:
         row_pad_px = int(11 * sc)
+
+    # Cap for the flex-grown code rows: high enough that the rows genuinely fill
+    # the editor panel (no dead void above/below the code), yet bounded so a very
+    # short scene can never blow a single line up into an absurd block.
+    row_max_h = int(max(150 * sc, code_font_px * 8.5))
 
     code_rows_html: List[str] = []
     for idx_l, raw_line in enumerate(code_lines, start=1):
@@ -372,6 +377,7 @@ def _build_ide_html(
     background: linear-gradient(180deg, #0B1324 0%, #0D162B 100%);
   }}
   .code-line {{
+    flex: 1 1 auto; max-height: {row_max_h}px;
     display: flex; align-items: center; gap: {int(12*sc)}px;
     padding: {row_pad_px}px {int(14*sc)}px; border-radius: 12px;
     border-left: 5px solid transparent; white-space: pre-wrap; word-break: break-word;
