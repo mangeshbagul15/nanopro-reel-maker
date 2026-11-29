@@ -43,6 +43,34 @@ _SVG_ICONS: Dict[str, str] = {
     "brain": '<circle cx="16" cy="16" r="10" stroke="currentColor" stroke-width="2.2" fill="none"/><circle cx="12.5" cy="13.5" r="1.5" fill="currentColor"/><circle cx="19.5" cy="13.5" r="1.5" fill="currentColor"/><path d="M11.5 19.5c2 2 7 2 9 0" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>',
     "cpu": '<rect x="8" y="8" width="16" height="16" rx="2.5" stroke="currentColor" stroke-width="2.2" fill="none"/><rect x="12" y="12" width="8" height="8" rx="1" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M12 4v4M20 4v4M12 24v4M20 24v4M4 12h4M4 20h4M24 12h4M24 20h4" stroke="currentColor" stroke-width="2"/>',
     "globe": '<circle cx="16" cy="16" r="11" stroke="currentColor" stroke-width="2.1" fill="none"/><ellipse cx="16" cy="16" rx="5" ry="11" stroke="currentColor" stroke-width="1.8" fill="none"/><line x1="5" y1="16" x2="27" y2="16" stroke="currentColor" stroke-width="1.8"/>',
+    # --- Extended object / shape library (Studio V2 detailing) ---
+    "docker": '<rect x="5" y="17" width="6" height="5" rx="1" stroke="currentColor" stroke-width="1.9" fill="none"/><rect x="12" y="17" width="6" height="5" rx="1" stroke="currentColor" stroke-width="1.9" fill="none"/><rect x="19" y="17" width="6" height="5" rx="1" stroke="currentColor" stroke-width="1.9" fill="none"/><rect x="12" y="11" width="6" height="5" rx="1" stroke="currentColor" stroke-width="1.9" fill="none"/><path d="M3 24h20a7 7 0 0 0 6-4" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round"/>',
+    "kubernetes": '<circle cx="16" cy="16" r="11" stroke="currentColor" stroke-width="2.1" fill="none"/><circle cx="16" cy="16" r="3.2" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M16 5v7.8M16 19.2V27M5 16h7.8M19.2 16H27M8.2 8.2l5.5 5.5M18.3 18.3l5.5 5.5M23.8 8.2l-5.5 5.5M13.7 18.3l-5.5 5.5" stroke="currentColor" stroke-width="1.7"/>',
+    "cache": '<rect x="5" y="7" width="22" height="8" rx="2.2" stroke="currentColor" stroke-width="2.1" fill="none"/><rect x="5" y="18" width="22" height="8" rx="2.2" stroke="currentColor" stroke-width="2.1" fill="none"/><circle cx="9.5" cy="11" r="1.3" fill="currentColor"/><circle cx="9.5" cy="22" r="1.3" fill="currentColor"/><path d="M18 9.5l-3 4h4l-3 4" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linejoin="round"/>',
+    "queue": '<rect x="5" y="6" width="17" height="5" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><rect x="5" y="13.5" width="17" height="5" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><rect x="5" y="21" width="17" height="5" rx="2" stroke="currentColor" stroke-width="2" fill="none"/><path d="M26 11.5l3.5 4.5L26 20.5" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    "lock": '<rect x="7" y="14" width="18" height="13" rx="3" stroke="currentColor" stroke-width="2.1" fill="none"/><path d="M11 14v-4a5 5 0 0 1 10 0v4" stroke="currentColor" stroke-width="2.1" fill="none"/><circle cx="16" cy="20.5" r="2.1" fill="currentColor"/>',
+    "key": '<circle cx="12" cy="12" r="6" stroke="currentColor" stroke-width="2.1" fill="none"/><path d="M16.4 16.4L27 27M23 23l-3 3M26 26l1.6-1.6" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+    "folder": '<path d="M4 9.5a2 2 0 0 1 2-2h5.6l2.6 3H26a2 2 0 0 1 2 2v10.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9.5z" stroke="currentColor" stroke-width="2.1" fill="none"/>',
+    "chart": '<path d="M5 27V5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M5 27h22" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><rect x="9" y="17" width="4" height="7" rx="1" fill="currentColor"/><rect x="15.5" y="12" width="4" height="12" rx="1" fill="currentColor"/><rect x="22" y="8" width="4" height="16" rx="1" fill="currentColor"/>',
+    "bolt": '<path d="M17.5 3L7 18h6.5L11.5 29 24 13.5h-6.5L19 3z" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linejoin="round"/>',
+    "target": '<circle cx="16" cy="16" r="11" stroke="currentColor" stroke-width="2.1" fill="none"/><circle cx="16" cy="16" r="6" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="16" cy="16" r="1.8" fill="currentColor"/>',
+    "layers": '<path d="M16 4l11 6-11 6-11-6 11-6z" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linejoin="round"/><path d="M5 16l11 6 11-6M5 22l11 6 11-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/>',
+    "gear": '<circle cx="16" cy="16" r="5" stroke="currentColor" stroke-width="2.1" fill="none"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M6.8 6.8l2.9 2.9M22.3 22.3l2.9 2.9M25.2 6.8l-2.9 2.9M9.7 22.3l-2.9 2.9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    "users": '<circle cx="12" cy="11" r="4" stroke="currentColor" stroke-width="2.1" fill="none"/><path d="M4 26a8 8 0 0 1 16 0" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round"/><circle cx="23" cy="12" r="3" stroke="currentColor" stroke-width="1.9" fill="none"/><path d="M20 21a6 6 0 0 1 8 5" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linecap="round"/>',
+    "search": '<circle cx="14" cy="14" r="8" stroke="currentColor" stroke-width="2.2" fill="none"/><line x1="20" y1="20" x2="27" y2="27" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+    "link": '<path d="M13.5 18.5a5 5 0 0 1 0-7l3-3a5 5 0 0 1 7 7l-2 2" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round"/><path d="M18.5 13.5a5 5 0 0 1 0 7l-3 3a5 5 0 0 1-7-7l2-2" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round"/>',
+    "network": '<circle cx="16" cy="6" r="3" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="6" cy="24" r="3" stroke="currentColor" stroke-width="2" fill="none"/><circle cx="26" cy="24" r="3" stroke="currentColor" stroke-width="2" fill="none"/><path d="M16 9v6M16 15L7.4 21.6M16 15l8.6 6.6" stroke="currentColor" stroke-width="2"/>',
+    "terminal": '<rect x="4" y="6" width="24" height="20" rx="3" stroke="currentColor" stroke-width="2.1" fill="none"/><path d="M9 13.5l4 3-4 3M16 19.5h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    "rocket": '<path d="M16 4c5 2 8 6.5 8 12l-4 4H12l-4-4c0-5.5 3-10 8-12z" stroke="currentColor" stroke-width="2.1" fill="none"/><circle cx="16" cy="13" r="2.6" stroke="currentColor" stroke-width="1.9" fill="none"/><path d="M12 20l-3 5.5M20 20l3 5.5M14 23h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    "clock": '<circle cx="16" cy="16" r="11" stroke="currentColor" stroke-width="2.2" fill="none"/><path d="M16 9.5V16l5 3" stroke="currentColor" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+    "flag": '<path d="M7 4v24" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/><path d="M7 5.5h14.5l-3.2 4.2 3.2 4.3H7" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linejoin="round"/>',
+    "table": '<rect x="4" y="6" width="24" height="20" rx="2.5" stroke="currentColor" stroke-width="2.1" fill="none"/><line x1="4" y1="12.5" x2="28" y2="12.5" stroke="currentColor" stroke-width="1.9"/><line x1="14" y1="12.5" x2="14" y2="26" stroke="currentColor" stroke-width="1.9"/><line x1="4" y1="19" x2="28" y2="19" stroke="currentColor" stroke-width="1.9"/>',
+    "stream": '<path d="M3 11c3.2-3 6.2-3 9.4 0s6.2 3 9.4 0 5-3 7.2 0M3 21c3.2-3 6.2-3 9.4 0s6.2 3 9.4 0 5-3 7.2 0" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round"/>',
+    "branch": '<circle cx="9" cy="7" r="3" stroke="currentColor" stroke-width="2.1" fill="none"/><circle cx="9" cy="25" r="3" stroke="currentColor" stroke-width="2.1" fill="none"/><circle cx="23" cy="15" r="3" stroke="currentColor" stroke-width="2.1" fill="none"/><path d="M9 10v12" stroke="currentColor" stroke-width="2.1"/><path d="M9 13.5c8 0 8 1.5 8 1.5" stroke="currentColor" stroke-width="2.1" fill="none"/>',
+    "check": '<circle cx="16" cy="16" r="11" stroke="currentColor" stroke-width="2.1" fill="none"/><path d="M11 16.5l3.4 3.4L21.5 13" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    "close": '<circle cx="16" cy="16" r="11" stroke="currentColor" stroke-width="2.1" fill="none"/><path d="M12 12l8 8M20 12l-8 8" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+    "puzzle": '<path d="M12 5h8v3.2a2.5 2.5 0 1 1 0 5V16h-3.2a2.5 2.5 0 1 1-5 0H8v-3a2.5 2.5 0 1 1 0-5V5z" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linejoin="round"/>',
+    "wifi": '<path d="M6 13a15 15 0 0 1 20 0M9.5 17a10 10 0 0 1 13 0M13 21a4.5 4.5 0 0 1 6 0" stroke="currentColor" stroke-width="2.1" fill="none" stroke-linecap="round"/><circle cx="16" cy="25" r="1.6" fill="currentColor"/>',
 }
 
 
@@ -81,8 +109,8 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
             dp = float(m.get("delay_p", 0.08 + idx * 0.36))
             rows.append(f"""
             <div class="chat-row reveal" data-p="{dp:.2f}">
-              <div class="avatar" style="background:{col};color:#091128">{snd}</div>
-              <div class="bubble" style="border-color:{col}88">{txt}</div>
+              <div class="avatar" style="background:{col};color:#091128">{snd}<span class="av-dot" style="background:{col}"></span></div>
+              <div class="bubble" style="border-color:{col}88"><span class="bubble-bar" style="background:{col}"></span>{txt}</div>
             </div>""")
         stamp = str(vd.get("stamp") or "").strip()
         stamp_html = f'<div class="stamp-red reveal" data-p="0.72">{html.escape(stamp)}</div>' if stamp else ""
@@ -134,6 +162,7 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
             dp = 0.16 + idx * 0.20
             c_rows.append(f"""
             <div class="pcard reveal" data-p="{dp:.2f}" style="border-color:{ic_col}77">
+              <div class="pcard-num" style="background:{ic_col};color:#091128">{idx+1:02d}</div>
               {ic_svg}<span>{ctext}</span>
             </div>""")
         fpill = str(vd.get("footer_pill") or "").strip()
@@ -141,7 +170,7 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
         body_html = f"""
         <div class="pcards-wrap">
           <div class="hero-col reveal" data-p="0.02">
-            {h_icon}
+            <div class="hero-ring">{h_icon}</div>
             <div class="hero-lbl">{h_lbl}</div>
           </div>
           <div class="pcards-list">{"".join(c_rows)}</div>
@@ -168,6 +197,8 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
             paths_svg.append(
                 f'<path class="svg-draw" data-p="{dp:.2f}" d="M 155 290 C 290 290, 360 {y_end}, 530 {y_end}" '
                 f'stroke="#F43F5E" stroke-width="4.5" fill="none" stroke-linecap="round"/>'
+                f'<circle cx="157" cy="290" r="6" fill="#0b1226" stroke="#F43F5E" stroke-width="2.6"/>'
+                f'<circle cx="530" cy="{y_end}" r="7" fill="#0b1226" stroke="{col}" stroke-width="2.6"/>'
             )
             tags_html.append(
                 f'<div class="wire-pill reveal" data-p="{dp+0.08:.2f}" style="top:{int((290+y_end)/2 - 18)}px">{wtag}</div>'
@@ -217,6 +248,8 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
         <div class="hub-wrap">
           <div class="hub-canvas">
             <svg class="graph-svg" viewBox="0 0 760 490">
+              <circle cx="361" cy="245" r="140" fill="none" stroke="#22D3EE" stroke-width="1.3" stroke-dasharray="6 9" opacity="0.22"/>
+              <circle cx="361" cy="245" r="212" fill="none" stroke="#FACC15" stroke-width="1.3" stroke-dasharray="3 11" opacity="0.14"/>
               <line class="svg-draw" data-p="0.12" x1="175" y1="250" x2="295" y2="250" stroke="#22D3EE" stroke-width="4.5" stroke-dasharray="10 8"/>
               {"".join(paths_svg)}
             </svg>
@@ -252,6 +285,7 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
             paths_svg.append(
                 f'<path class="svg-draw" data-p="{dp:.2f}" d="M 380 218 C 380 295, {x_end} 275, {x_end} 355" '
                 f'stroke="{h_col}" stroke-width="4.5" fill="none" stroke-linecap="round"/>'
+                f'<circle cx="{x_end}" cy="355" r="7" fill="#0b1226" stroke="{col}" stroke-width="2.6"/>'
             )
             cards_html.append(
                 f'<div class="tree-col" style="left:{x_end - 98}px">'
@@ -283,12 +317,12 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
         <div class="split-wrap">
           <div class="split-cols">
             <div class="scol left reveal" data-p="0.08">
-              <div class="scol-title">{html.escape(str(lc.get("title") or ""))}</div>
+              <div class="scol-head">{_svg_icon("close", "#F43F5E", int(40 * scale_base))}<div class="scol-title">{html.escape(str(lc.get("title") or ""))}</div></div>
               <div class="scol-body">{html.escape(str(lc.get("body") or ""))}</div>
               <div class="scol-mark" style="color:#F43F5E">✗</div>
             </div>
             <div class="scol right reveal" data-p="0.34">
-              <div class="scol-title" style="color:#34D399">{html.escape(str(rc.get("title") or ""))}</div>
+              <div class="scol-head">{_svg_icon("check", "#34D399", int(40 * scale_base))}<div class="scol-title" style="color:#34D399">{html.escape(str(rc.get("title") or ""))}</div></div>
               <div class="scol-body">{html.escape(str(rc.get("body") or ""))}</div>
               <div class="scol-mark" style="color:#34D399">✓</div>
             </div>
@@ -307,8 +341,14 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
             f'<div class="tag-grid-item reveal" data-p="{0.05 + idx*0.10:.2f}" style="border-color:{p_cols[idx%4]}99">{html.escape(str(p))}</div>'
             for idx, p in enumerate(pills)
         )
+        chip_icons = [("cpu", "#22D3EE"), ("bolt", "#FACC15"), ("code", "#A855F7"), ("brain", "#34D399")]
+        chips_html = "".join(
+            f'<div class="cta-icon" style="border-color:{c}99">{_svg_icon(n, c, int(34 * scale_base))}</div>'
+            for n, c in chip_icons
+        )
         body_html = f"""
         <div class="cta-wrap">
+          <div class="cta-icons reveal" data-p="0.02">{chips_html}</div>
           <div class="tag-grid">{p_html}</div>
           <div class="brand-box reveal" data-p="0.45">
             {_svg_icon("cpu", "#FACC15", int(54 * scale_base))}
@@ -319,6 +359,17 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
           </div>
           <div class="cta-btn reveal" data-p="0.68">{btn}</div>
         </div>"""
+
+    hud_html = (
+        '<div class="hud-layer">'
+        '<div class="hud-grid"></div>'
+        '<span class="hud-corner tl"></span><span class="hud-corner tr"></span>'
+        '<span class="hud-corner bl"></span><span class="hud-corner br"></span>'
+        '<span class="hud-rail l"></span><span class="hud-rail r"></span>'
+        '<span class="spark s1"></span><span class="spark s2"></span>'
+        '<span class="spark s3"></span><span class="spark s4"></span>'
+        '</div>'
+    )
 
     return f"""<!DOCTYPE html>
 <html>
@@ -370,6 +421,27 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
     padding: {int(34*scale_base)}px {int(32*scale_base)}px;
     display: flex; flex-direction: column; justify-content: center; position: relative; overflow: hidden;
   }}
+  /* Ambient HUD detail layer (objects & shapes for detailing) */
+  .hud-layer {{ position: absolute; inset: 0; pointer-events: none; z-index: 0; }}
+  .hud-grid {{
+    position: absolute; inset: 0; opacity: 0.10;
+    background-image: linear-gradient(rgba(148,163,184,0.55) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.55) 1px, transparent 1px);
+    background-size: {int(56*scale_base)}px {int(56*scale_base)}px;
+  }}
+  .hud-corner {{ position: absolute; width: {int(40*scale_base)}px; height: {int(40*scale_base)}px; border: 2.5px solid {accent_hex}88; }}
+  .hud-corner.tl {{ left: {int(14*scale_base)}px; top: {int(14*scale_base)}px; border-right: 0; border-bottom: 0; border-top-left-radius: {int(14*scale_base)}px; }}
+  .hud-corner.tr {{ right: {int(14*scale_base)}px; top: {int(14*scale_base)}px; border-left: 0; border-bottom: 0; border-top-right-radius: {int(14*scale_base)}px; }}
+  .hud-corner.bl {{ left: {int(14*scale_base)}px; bottom: {int(14*scale_base)}px; border-right: 0; border-top: 0; border-bottom-left-radius: {int(14*scale_base)}px; }}
+  .hud-corner.br {{ right: {int(14*scale_base)}px; bottom: {int(14*scale_base)}px; border-left: 0; border-top: 0; border-bottom-right-radius: {int(14*scale_base)}px; }}
+  .hud-rail {{ position: absolute; top: 12%; bottom: 12%; width: 3px; border-radius: 999px; background: linear-gradient(180deg, transparent, {accent_hex}66, transparent); }}
+  .hud-rail.l {{ left: {int(8*scale_base)}px; }}
+  .hud-rail.r {{ right: {int(8*scale_base)}px; }}
+  .spark {{ position: absolute; width: 5px; height: 5px; border-radius: 50%; background: {accent_hex}; opacity: 0.65; }}
+  .spark.s1 {{ left: 12%; top: 20%; }}
+  .spark.s2 {{ right: 16%; bottom: 22%; background: #FACC15; }}
+  .spark.s3 {{ left: 22%; bottom: 14%; background: #34D399; opacity: 0.5; }}
+  .spark.s4 {{ right: 26%; top: 12%; opacity: 0.45; }}
+  .stage-body {{ position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: center; width: 100%; }}
   .reveal {{ opacity: 0; transform: translateY(16px); transition: none; }}
   .reveal.on {{ opacity: 1; transform: translateY(0); }}
 
@@ -377,13 +449,23 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
   .chat-wrap {{ display: flex; flex-direction: column; gap: {int(28*scale_base)}px; position: relative; }}
   .chat-row {{ display: flex; align-items: center; gap: {int(18*scale_base)}px; }}
   .avatar {{
+    position: relative;
     width: {int(64*scale_base)}px; height: {int(64*scale_base)}px; border-radius: 50%;
     display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: {int(22*scale_base)}px; flex-shrink: 0;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+  }}
+  .av-dot {{
+    position: absolute; right: -1px; bottom: -1px; width: {int(16*scale_base)}px; height: {int(16*scale_base)}px;
+    border-radius: 50%; border: 2.5px solid #0b1226;
   }}
   .bubble {{
+    position: relative; overflow: hidden;
     flex: 1; background: rgba(15,23,42,0.92); border: 2px solid rgba(34,211,238,0.5);
-    border-radius: {int(18*scale_base)}px; padding: {int(22*scale_base)}px {int(26*scale_base)}px;
+    border-radius: {int(18*scale_base)}px; padding: {int(22*scale_base)}px {int(26*scale_base)}px {int(22*scale_base)}px {int(34*scale_base)}px;
     font-size: {int(31*scale_base)}px; font-weight: 600; color: #F1F5F9; line-height: 1.35;
+  }}
+  .bubble-bar {{
+    position: absolute; left: 0; top: 0; bottom: 0; width: {int(6*scale_base)}px; border-radius: 0;
   }}
   .stamp-red {{
     align-self: flex-end; margin-top: {int(18*scale_base)}px; transform: rotate(-6deg);
@@ -408,12 +490,26 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
   /* Progressive Cards */
   .pcards-wrap {{ display: flex; flex-direction: column; align-items: center; gap: {int(26*scale_base)}px; }}
   .hero-col {{ display: flex; flex-direction: column; align-items: center; gap: 10px; }}
+  .hero-ring {{
+    position: relative; width: {int(132*scale_base)}px; height: {int(132*scale_base)}px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 40%, rgba(34,211,238,0.18), rgba(15,23,42,0.9) 70%);
+    border: 2px solid rgba(34,211,238,0.45); box-shadow: 0 0 42px rgba(34,211,238,0.28), inset 0 0 22px rgba(34,211,238,0.14);
+  }}
+  .hero-ring::after {{
+    content: ""; position: absolute; inset: {int(14*scale_base)}px; border-radius: 50%;
+    border: 1.5px dashed rgba(34,211,238,0.35);
+  }}
   .hero-lbl {{ font-size: {int(25*scale_base)}px; color: #94A3B8; font-weight: 700; }}
   .pcards-list {{ width: 100%; display: flex; flex-direction: column; gap: {int(18*scale_base)}px; }}
   .pcard {{
     display: flex; align-items: center; gap: {int(20*scale_base)}px;
     background: rgba(15,23,42,0.92); border: 2px solid rgba(34,211,238,0.45); border-radius: 18px;
     padding: {int(22*scale_base)}px {int(26*scale_base)}px; font-size: {int(30*scale_base)}px; font-weight: 700;
+  }}
+  .pcard-num {{
+    width: {int(52*scale_base)}px; height: {int(52*scale_base)}px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center; font-size: {int(26*scale_base)}px; font-weight: 900; flex-shrink: 0;
   }}
   .footer-pill {{
     margin-top: {int(10*scale_base)}px; align-self: center;
@@ -487,6 +583,7 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
   }}
   .scol.left {{ background: rgba(244,63,94,0.08); border: 2px solid rgba(244,63,94,0.45); }}
   .scol.right {{ background: rgba(52,211,153,0.08); border: 2px solid rgba(52,211,153,0.55); }}
+  .scol-head {{ display: flex; align-items: center; justify-content: center; gap: {int(12*scale_base)}px; }}
   .scol-title {{ font-size: {int(34*scale_base)}px; font-weight: 800; }}
   .scol-body {{ font-size: {int(27*scale_base)}px; color: #CBD5E1; line-height: 1.35; }}
   .scol-mark {{ font-size: {int(62*scale_base)}px; font-weight: 900; }}
@@ -494,6 +591,11 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
 
   /* Follow CTA */
   .cta-wrap {{ display: flex; flex-direction: column; align-items: center; gap: {int(26*scale_base)}px; width: 100%; }}
+  .cta-icons {{ display: flex; gap: {int(16*scale_base)}px; width: 100%; }}
+  .cta-icon {{
+    flex: 1; border: 2px solid; border-radius: 16px; padding: {int(16*scale_base)}px 0;
+    display: flex; align-items: center; justify-content: center; background: rgba(15,23,42,0.85);
+  }}
   .tag-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: {int(16*scale_base)}px; width: 100%; }}
   .tag-grid-item {{
     border: 2px solid #22D3EE; border-radius: 16px; padding: {int(20*scale_base)}px;
@@ -524,7 +626,7 @@ def _build_vector_html(scene: Dict[str, Any], width: int, height: int) -> str:
     <div class="top-wm-row"><div class="wm-pill">{wm_html}</div></div>
     <div class="pill-tag"><span class="pill-dot"></span>{tag_pill}</div>
     <div class="headline">{h_white}<span class="acc">{h_accent}</span></div>
-    <div class="stage-card">{body_html}</div>
+    <div class="stage-card">{hud_html}<div class="stage-body">{body_html}</div></div>
   </div>
 
   <script>
