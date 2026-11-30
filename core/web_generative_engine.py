@@ -1066,7 +1066,10 @@ def capture_studio_playwright_frames(
             kwargs["executable_path"] = exe_path
         browser = p.chromium.launch(**kwargs)
         page = browser.new_page(viewport={"width": w, "height": h}, device_scale_factor=eff_scale)
-        page.set_content(html_doc, wait_until="domcontentloaded", timeout=15000)
+        try:
+            page.set_content(html_doc, wait_until="domcontentloaded", timeout=45000)
+        except Exception:
+            page.set_content(html_doc, wait_until="commit", timeout=45000)
 
         sc_start = float(scene.get("start_time", 0.0))
         words = list(scene_words or [])
