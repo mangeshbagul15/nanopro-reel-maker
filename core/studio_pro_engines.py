@@ -1008,7 +1008,7 @@ def _build_v18_sql_xray_hub_html(scene: dict[str, Any], width: int, height: int)
 
     sql_bar = ""
     if vd.get("sql_clause"):
-        sql_bar = f'<div class="query-bar" data-reveal="0.05"><span class="terminal-dot"></span><code>{esc(vd.get("sql_clause"))}</code></div>'
+        sql_bar = f'<div class="query-bar" data-reveal="0.05"><span class="terminal-dot"></span><code class="qt">{esc(vd.get("sql_clause"))}</code></div>'
 
     if chapter == "overview":
         topics = vd.get("topics") or []
@@ -1239,6 +1239,25 @@ html,body{width:@@W@@px;height:@@H@@px;overflow:hidden;background:#040a18;color:
 @keyframes gridpan{to{background-position:38px 38px}}
 @keyframes wave{to{transform:scaleY(.35);opacity:.55}}
 @keyframes blkPulse{0%,100%{box-shadow:0 0 14px rgba(52,211,153,.3),inset 0 0 14px rgba(52,211,153,.1)}50%{box-shadow:0 0 30px rgba(52,211,153,.55),inset 0 0 22px rgba(52,211,153,.2)}}
+.arena{animation:arenaBreath 9s ease-in-out infinite}
+@keyframes arenaBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.006)}}
+.scanlines{position:absolute;inset:0;pointer-events:none;z-index:5;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
+.fx-vignette{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 52%,rgba(2,4,10,.55) 100%)}
+.fx-laser{position:absolute;left:6%;right:6%;height:3px;top:8%;background:linear-gradient(90deg,transparent,#22d3ee,#a855f7,transparent);box-shadow:0 0 18px #22d3ee,0 0 46px rgba(168,85,247,.55);animation:fxLaser 4.6s ease-in-out infinite;pointer-events:none;z-index:6;border-radius:99px}
+@keyframes fxLaser{0%,100%{top:6%;opacity:.12}50%{top:90%;opacity:.9}}
+.fx-float{position:absolute;border-radius:50%;pointer-events:none;z-index:3;animation:fxFloat linear infinite}
+@keyframes fxFloat{0%{transform:translateY(0);opacity:0}12%{opacity:.75}88%{opacity:.45}100%{transform:translateY(-52vh);opacity:0}}
+.wr-tie .wr-rk,.wr-tie .wr-dr{animation:tieGlow 1.6s ease-in-out infinite}
+@keyframes tieGlow{0%,100%{text-shadow:0 0 0 rgba(251,191,36,0)}50%{text-shadow:0 0 14px rgba(251,191,36,.85)}}
+.jt-match{animation:matchPulse 1.4s ease-in-out infinite}
+@keyframes matchPulse{0%,100%{box-shadow:0 0 0 rgba(52,211,153,0)}50%{box-shadow:0 0 18px rgba(52,211,153,.5)}}
+.blk-hit{animation:blkPulse 1.2s ease-in-out infinite,blkHitRing 1.2s ease-in-out infinite}
+@keyframes blkHitRing{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.dossier{animation:dossierFloat 7s ease-in-out infinite}
+.dossier:nth-child(2){animation-delay:1.2s}.dossier:nth-child(3){animation-delay:2.4s}
+@keyframes dossierFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.idx-card{transition:transform .3s ease,box-shadow .3s ease}
+.idx-card:hover{transform:translateY(-3px)}
 </style></head>
 <body><div class="viewport"><div class="canvas">
   <div class="frame"></div><div class="corner-label left">STATUS TELEMETRY</div><div class="corner-label right">REELS / SHORTS 9:16</div>
@@ -1256,6 +1275,31 @@ html,body{width:@@W@@px;height:@@H@@px;overflow:hidden;background:#040a18;color:
 <script>
 window.__setStudioProgress=function(wp){const p=Math.max(0,Math.min(1,Number(wp)||0));document.querySelectorAll('[data-reveal]').forEach(el=>{const d=Number(el.dataset.reveal||0);const f=Math.max(0,Math.min(1,(p-d+.08)/.12));el.style.opacity=f.toFixed(3);el.style.transform='translateY('+((1-f)*14).toFixed(1)+'px)'});};
 window.__setStudioProgress(1);
+// ---- V18 FX LAYER: ambient particles + laser sweep + scanlines + vignette + typewriter ----
+(function(){
+  const arena=document.querySelector('.arena')||document.body;
+  for(let i=0;i<14;i++){
+    const d=document.createElement('div');d.className='fx-float';
+    const sz=(3+Math.random()*5).toFixed(1);
+    d.style.cssText='left:'+(Math.random()*96).toFixed(1)+'%;bottom:-14px;width:'+sz+'px;height:'+sz+'px;background:'+(i%2?'#a855f7':'#22d3ee')+';opacity:.5;animation-duration:'+(7+Math.random()*7).toFixed(1)+'s;animation-delay:'+(Math.random()*6).toFixed(1)+'s;';
+    arena.appendChild(d);
+  }
+  const laser=document.createElement('div');laser.className='fx-laser';arena.appendChild(laser);
+  const scan=document.createElement('div');scan.className='scanlines';arena.appendChild(scan);
+  const vig=document.createElement('div');vig.className='fx-vignette';arena.appendChild(vig);
+  const qts=Array.from(document.querySelectorAll('.qt'));
+  const orig=window.__setStudioProgress;
+  window.__setStudioProgress=function(wp,lp){
+    orig(wp,lp);
+    const p=Math.max(0,Math.min(1,Number(wp)||0));
+    qts.forEach(el=>{
+      const full=el.dataset.full||(el.dataset.full=el.textContent);
+      const n=Math.max(0,Math.min(full.length,Math.floor(p*1.18*full.length)));
+      el.textContent=full.slice(0,n);
+    });
+  };
+  window.__setStudioProgress(1);
+})();
 </script></body></html>"""
     replacements = {
         "@@W@@": str(width),
