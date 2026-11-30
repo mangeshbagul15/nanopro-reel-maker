@@ -1067,6 +1067,8 @@ def _render_custom_scene(stage: StudioStage, data: Dict[str, Any], progress: flo
             break
         if isinstance(blk, str):
             blk = {"type": "question_card", "text": blk}
+        elif not isinstance(blk, dict):
+            blk = {"type": "question_card", "text": " ".join(str(x) for x in blk) if isinstance(blk, (list, tuple)) else str(blk)}
         btype = str(blk.get("type") or blk.get("block") or "question_card").lower().strip()
         g = _spring_gate(progress, idx, n, 0.24)
         a_mul = _sub_gate(g, "box")
