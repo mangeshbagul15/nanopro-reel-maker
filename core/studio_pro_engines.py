@@ -20,6 +20,7 @@ from core.tone_engine import get_tone_profile
 STUDIO_PRO_OPTIONS: List[Tuple[str, str]] = [
     ("v17_sql_simulator", "🧬 Studio V17 — SQL Joins, WHERE/HAVING, GROUP BY & Window Simulator (Row Match & Rank Highlights)"),
     ("v17_sql_groupby_xray", "🧬 Studio V17 — SQL GROUP BY & NULL X-Ray Arena (9:16 Vertical · Bucket Grouping + COUNT(*) vs COUNT(col) Race)"),
+    ("v18_sql_xray_hub", "🧬 Studio V18 — SQL X-Ray Hub (9:16 Vertical · JOIN Trap + Window Ranks + Index Seek — 3-in-1 SQL Deep Dive)"),
     ("v18_agent_loop", "🧠 Studio V18 — ReAct / LangGraph / MCP Agent Loop (Thought → MCP Tool → Observation → Answer)"),
     ("v19_storage_pruning", "🗄️ Studio V19 — DB & Parquet Storage Internals (B+ Tree, Micro-Partitions, Full Scan vs Pruning)"),
     ("v21_api_inspector", "🌐 Studio V21 — API, Webhook & MCP Inspector (Payload Diff, OAuth/JWT, Status Badges & Latency)"),
@@ -177,6 +178,73 @@ def _build_fallback_scenes(topic: str, mode_key: str, tone: str, watermark: str,
                     ],
                     "takeaway": "COUNT(*) = All Rows  |  COUNT(col) = Non-NULL Values Only",
                     "footer_note": "COUNT(col) skips every NULL — that is the real difference.",
+                },
+            },
+        ]
+
+    if mode_key == "v18_sql_xray_hub":
+        return [
+            {
+                "role": "hook",
+                "narration": "SQL ke 3 sabse bade traps ek hi reel mein — JOIN ka NULL jaal, Window Functions ka rank farak, aur Index ke bina full table scan!",
+                "visual_data": {
+                    "chapter": "overview",
+                    "hud_pill": "STUDIO V18 • SQL X-RAY HUB",
+                    "headline_white": "3 SQL Traps,", "headline_accent": "1 X-Ray View", "accent_color": "cyan",
+                    "topics": [
+                        {"tag": "01", "title": "JOIN X-RAY", "desc": "INNER JOIN rows bina match ke silently delete!", "color": "cyan"},
+                        {"tag": "02", "title": "WINDOW RANKS", "desc": "ROW_NUMBER vs RANK vs DENSE_RANK — ties alag behave!", "color": "amber"},
+                        {"tag": "03", "title": "INDEX SEEK", "desc": "B+ Tree = 1 block read, Full Scan = 8 blocks!", "color": "emerald"},
+                    ],
+                    "footer_note": "Ab teeno chapters dekhte hain — JOIN, WINDOW, INDEX!",
+                },
+            },
+            {
+                "role": "problem",
+                "narration": "Pehla trap: users aur orders JOIN karo. INNER JOIN sirf matching rows rakhta hai — Priya aur Rohan gayab! LEFT JOIN unhe NULL ke saath bachata hai.",
+                "visual_data": {
+                    "chapter": "joins",
+                    "hud_pill": "CH 01 • JOIN X-RAY",
+                    "headline_white": "INNER vs LEFT", "headline_accent": "JOIN Trap", "accent_color": "cyan",
+                    "sql_clause": "SELECT u.name, o.amount FROM users u LEFT JOIN orders o ON u.id = o.uid;",
+                    "left_title": "USERS", "right_title": "ORDERS",
+                    "left_rows": [["u1", "Aarav"], ["u2", "Priya"], ["u3", "Rohan"]],
+                    "right_rows": [["o1", "u1", "900"], ["o2", "u1", "200"]],
+                    "matched_pairs": [[0, 0], [0, 1]],
+                    "inner_keeps": 1, "left_keeps": 3, "null_rows": 2,
+                    "footer_note": "INNER JOIN = matches only · LEFT JOIN = sab rows + NULL pad",
+                },
+            },
+            {
+                "role": "solution",
+                "narration": "Doosra trap: sales tie hone par teen ranking functions teen alag jawab dete hain — ROW_NUMBER har row ko unique number deta hai, RANK gaps banata hai, DENSE_RANK gapless rehta hai!",
+                "visual_data": {
+                    "chapter": "windows",
+                    "hud_pill": "CH 02 • WINDOW RANKS",
+                    "headline_white": "ROW vs RANK vs", "headline_accent": "DENSE_RANK", "accent_color": "amber",
+                    "sql_clause": "ROW_NUMBER() | RANK() | DENSE_RANK() OVER (ORDER BY sales DESC)",
+                    "win_rows": [
+                        ["Aarav", 900, 1, 1, 1],
+                        ["Priya", 900, 2, 1, 1],
+                        ["Rohan", 500, 3, 3, 2],
+                        ["Meera", 500, 4, 3, 2],
+                        ["Dev", 300, 5, 5, 3],
+                    ],
+                    "footer_note": "Tie = same rank for RANK/DENSE · ROW_NUMBER hamesha unique!",
+                },
+            },
+            {
+                "role": "cta",
+                "narration": "Teesra trap: bina Index ke query poore 8 blocks scan karti hai — 18 second! B+ Tree Index ke saath sirf 1 block chhoo kar 0.4 millisecond mein answer!",
+                "visual_data": {
+                    "chapter": "indexes",
+                    "hud_pill": "CH 03 • INDEX SEEK",
+                    "headline_white": "Full Scan vs", "headline_accent": "B+ Tree Seek", "accent_color": "emerald",
+                    "sql_clause": "SELECT * FROM employees WHERE emp_id = 7;",
+                    "blocks": [("B01", "JAN"), ("B02", "FEB"), ("B03", "MAR"), ("B04", "APR"), ("B05", "MAY"), ("B06", "JUN"), ("B07", "JUL"), ("B08", "AUG")],
+                    "hit_index": 5,
+                    "full_metric": "8/8 BLOCKS · 18.4s", "seek_metric": "1/8 BLOCKS · 0.4ms",
+                    "footer_note": "Index = seedha block, Full Scan = har block padhna padega!",
                 },
             },
         ]
@@ -541,7 +609,7 @@ def generate_studio_pro_timeline(
     cta_keyword: str = "",
 ) -> Dict[str, Any]:
     """Generates and normalizes a complete storyboard timeline for Studio V17–V28."""
-    if mode_key == "v17_sql_groupby_xray":
+    if mode_key in ("v17_sql_groupby_xray", "v18_sql_xray_hub"):
         raw_scenes = _build_fallback_scenes(topic, mode_key, tone, watermark, cta_keyword)
     else:
         raw_scenes = _generate_pro_llm(
@@ -917,6 +985,297 @@ window.__setStudioProgress(1);
     return template
 
 
+def _build_v18_sql_xray_hub_html(scene: dict[str, Any], width: int, height: int) -> str:
+    """Builds the dedicated 9:16 cyber-arena composition for the 3-in-1 SQL X-Ray Hub (V18)."""
+    vd = dict(scene.get("visual_data") or {})
+    chapter = str(vd.get("chapter") or "overview")
+    chapter_titles = {
+        "overview": ("01", "THE 3 TRAPS"),
+        "joins": ("02", "JOIN X-RAY"),
+        "windows": ("03", "WINDOW RANKS"),
+        "indexes": ("04", "INDEX SEEK"),
+    }
+    step, section_title = chapter_titles.get(chapter, chapter_titles["overview"])
+    chapter_accents = {"overview": "#22d3ee", "joins": "#22d3ee", "windows": "#fbbf24", "indexes": "#34d399"}
+    accent = str(vd.get("accent_color") or "").lower()
+    accent = {
+        "cyan": "#22d3ee", "amber": "#fbbf24", "emerald": "#34d399",
+        "rose": "#f43f5e", "purple": "#a855f7",
+    }.get(accent, chapter_accents.get(chapter, "#22d3ee"))
+
+    def esc(value: Any) -> str:
+        return html.escape(str(value), quote=True)
+
+    sql_bar = ""
+    if vd.get("sql_clause"):
+        sql_bar = f'<div class="query-bar" data-reveal="0.05"><span class="terminal-dot"></span><code>{esc(vd.get("sql_clause"))}</code></div>'
+
+    if chapter == "overview":
+        topics = vd.get("topics") or []
+        topic_colors = {"cyan": "#22d3ee", "amber": "#fbbf24", "emerald": "#34d399", "rose": "#f43f5e", "purple": "#a855f7"}
+        cards = []
+        for i, t in enumerate(topics):
+            col = topic_colors.get(str(t.get("color") or "cyan"), "#22d3ee")
+            cards.append(
+                f'<div class="dossier" data-reveal="{0.10 + i * 0.14:.2f}" style="border-color:{col}99">'
+                f'<div class="dossier-tag" style="color:{col}">{esc(t.get("tag", ""))}</div>'
+                f'<div class="dossier-title">{esc(t.get("title", ""))}</div>'
+                f'<div class="dossier-desc">{esc(t.get("desc", ""))}</div></div>'
+            )
+        panel_html = f"""
+        <section class="panel hub-panel">
+          {sql_bar}
+          <div class="dossier-grid">{"".join(cards)}</div>
+          <div class="panel-foot"><span class="pulse-dot"></span> 3 CHAPTERS LOADED <b>JOIN • WINDOW • INDEX</b></div>
+        </section>"""
+
+    elif chapter == "joins":
+        left_rows = vd.get("left_rows") or []
+        right_rows = vd.get("right_rows") or []
+        pairs = vd.get("matched_pairs") or []
+        matched_left = {int(p[0]) for p in pairs if isinstance(p, (list, tuple)) and len(p) >= 1}
+        matched_right = {int(p[1]) for p in pairs if isinstance(p, (list, tuple)) and len(p) >= 2}
+
+        left_items = "".join(
+            f'<div class="jt-row{" jt-match" if i in matched_left else " jt-null"}" data-reveal="{0.10 + i * 0.09:.2f}">'
+            f'<b>{esc(r[0])}</b><span>{esc(r[1])}</span>'
+            f'<em>{"MATCH ✓" if i in matched_left else "NO MATCH → NULL"}</em></div>'
+            for i, r in enumerate(left_rows)
+        )
+        right_items = "".join(
+            f'<div class="jt-row{" jt-match" if i in matched_right else ""}" data-reveal="{0.16 + i * 0.09:.2f}">'
+            f'<b>{esc(r[0])}</b><span class="mono-sub">{esc(r[1])}</span><em class="jt-amt">{esc(r[2])}</em></div>'
+            for i, r in enumerate(right_rows)
+        )
+        panel_html = f"""
+        <section class="panel hub-panel">
+          {sql_bar}
+          <div class="join-stage">
+            <div class="jt-card" data-reveal="0.08">
+              <div class="jt-head" style="color:#22d3ee">◈ {esc(vd.get("left_title", "LEFT"))}</div>
+              <div class="jt-rows">{left_items}</div>
+            </div>
+            <div class="jt-arrow" data-reveal="0.30"><span>JOIN ON</span><b>u.id = o.uid</b></div>
+            <div class="jt-card" data-reveal="0.34">
+              <div class="jt-head" style="color:#a855f7">◈ {esc(vd.get("right_title", "RIGHT"))}</div>
+              <div class="jt-rows">{right_items}</div>
+            </div>
+          </div>
+          <div class="join-verdict" data-reveal="0.62">
+            <div class="jv-col jv-bad"><small>INNER JOIN</small><b>{esc(vd.get("inner_keeps", 0))} ROW</b><span>matches only — rest LOST</span></div>
+            <div class="jv-col jv-good"><small>LEFT JOIN</small><b>{esc(vd.get("left_keeps", 0))} ROWS</b><span>+ {esc(vd.get("null_rows", 0))} NULL-padded</span></div>
+          </div>
+          <div class="panel-foot"><span class="pulse-dot"></span> ROWS WITHOUT MATCH <b>SILENTLY VANISH IN INNER JOIN</b></div>
+        </section>"""
+
+    elif chapter == "windows":
+        win_rows = vd.get("win_rows") or []
+        body_rows = []
+        prev_rank = None
+        for i, r in enumerate(win_rows):
+            rank = r[3] if len(r) > 3 else None
+            tie = prev_rank is not None and rank == prev_rank
+            prev_rank = rank
+            tie_cls = " wr-tie" if tie else ""
+            rn_v = esc(r[2]) if len(r) > 2 else ""
+            rk_v = esc(rank) if rank is not None else ""
+            dr_v = esc(r[4]) if len(r) > 4 else ""
+            body_rows.append(
+                f'<div class="wr{tie_cls}" data-reveal="{0.10 + i * 0.09:.2f}">'
+                f'<span class="wr-name">{esc(r[0])}</span><b class="wr-sales">{esc(r[1])}</b>'
+                f'<b class="wr-rn">{rn_v}</b><b class="wr-rk">{rk_v}</b><b class="wr-dr">{dr_v}</b></div>'
+            )
+        panel_html = f"""
+        <section class="panel hub-panel">
+          {sql_bar}
+          <div class="win-table" data-reveal="0.08">
+            <div class="wr wr-head"><span>EMPLOYEE</span><span>SALES</span><span>RN</span><span>RANK</span><span>DENSE</span></div>
+            {"".join(body_rows)}
+          </div>
+          <div class="win-legend" data-reveal="0.62">
+            <span class="wl wl-rn">RN = unique 1,2,3…</span>
+            <span class="wl wl-rk">RANK = ties share, GAP after</span>
+            <span class="wl wl-dr">DENSE = ties share, NO gap</span>
+          </div>
+          <div class="panel-foot"><span class="pulse-dot"></span> TIED SALES <b>900 &amp; 500 → SAME RANK, RN DIFFERENT</b></div>
+        </section>"""
+
+    else:  # indexes
+        blocks = vd.get("blocks") or []
+        hit = vd.get("hit_index", -1)
+        try:
+            hit = int(hit)
+        except Exception:
+            hit = -1
+        block_items = "".join(
+            f'<div class="blk{" blk-hit" if i == hit else ""}" data-reveal="{0.08 + i * 0.05:.2f}">'
+            f'<b>{esc(b[0])}</b><span>{esc(b[1])}</span></div>'
+            for i, b in enumerate(blocks)
+        )
+        panel_html = f"""
+        <section class="panel hub-panel">
+          {sql_bar}
+          <div class="idx-label" data-reveal="0.06">TABLE BLOCKS <span>8 PARTITIONS ON DISK</span></div>
+          <div class="idx-grid" data-reveal="0.08">{block_items}</div>
+          <div class="idx-dual">
+            <div class="idx-card idx-bad" data-reveal="0.55"><small>FULL TABLE SCAN</small><b>{esc(vd.get("full_metric", ""))}</b><span>har block padho!</span></div>
+            <div class="idx-card idx-good" data-reveal="0.68"><small>B+ TREE INDEX SEEK</small><b>{esc(vd.get("seek_metric", ""))}</b><span>seedha B06 block!</span></div>
+          </div>
+          <div class="panel-foot"><span class="pulse-dot"></span> emp_id = 7 <b>INDEX = 3 HOPS, SCAN = 8 BLOCKS</b></div>
+        </section>"""
+
+    narration = esc(scene.get("narration") or "")
+    footer = esc(vd.get("footer_note") or "")
+    idx = max(0, int(vd.get("_scene_idx", int(scene.get("scene_id", 1)) - 1)))
+    total = max(1, int(vd.get("_total_scenes", 4)))
+    segments = "".join(
+        f'<i class="{"done" if i < idx else ("active" if i == idx else "")}"></i>'
+        for i in range(total)
+    )
+    scale = min(width / 1080.0, height / 1920.0)
+    title_white = esc(vd.get("headline_white") or "SQL X-RAY")
+    title_acc = esc(vd.get("headline_accent") or "HUB")
+    template = """<!doctype html>
+<html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:@@W@@px;height:@@H@@px;overflow:hidden;background:#040a18;color:#f4fbff;font-family:Inter,"Segoe UI",Arial,sans-serif}
+.viewport{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 52% 35%,#10213b 0,#071326 52%,#030915 100%)}
+.canvas{width:1080px;height:1920px;position:relative;overflow:hidden;transform:scale(@@S@@);transform-origin:center;background:radial-gradient(ellipse at 48% 37%,rgba(15,40,68,.58),transparent 60%),linear-gradient(155deg,#07162d,#050d1e 55%,#071429)}
+.canvas:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(34,211,238,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.035) 1px,transparent 1px);background-size:38px 38px;mask-image:linear-gradient(to bottom,transparent,#000 13%,#000 86%,transparent);animation:gridpan 24s linear infinite}
+.frame{position:absolute;inset:25px;border:2px solid rgba(87,190,225,.68);border-radius:25px;clip-path:polygon(0 1.7%,2.2% 0,39% 0,41% 1%,63% 1%,65% 0,98% 0,100% 1.7%,100% 98.3%,98% 100%,2% 100%,0 98.3%);box-shadow:inset 0 0 42px rgba(34,211,238,.075),0 0 28px rgba(34,211,238,.08)}
+.frame:after{content:"";position:absolute;inset:10px;border:1px solid rgba(80,176,208,.27);border-radius:18px;pointer-events:none}
+.content{position:absolute;inset:49px 53px 48px;display:grid;grid-template-rows:228px 1fr 208px;gap:18px;z-index:1}
+.top{display:flex;flex-direction:column;justify-content:space-between}
+.brand-row{display:flex;align-items:center;justify-content:space-between}
+.brand{display:inline-flex;gap:11px;align-items:center;color:#73e8fa;font:800 18px "Cascadia Code",Consolas,monospace;letter-spacing:2px}
+.brand-mark{width:13px;height:13px;border-radius:50%;background:#22d3ee;box-shadow:0 0 16px #22d3ee}
+.platform{color:#7196aa;font:700 15px "Cascadia Code",Consolas,monospace;letter-spacing:2px}
+.segments{display:flex;gap:9px;margin-top:18px}
+.segments i{height:7px;flex:1;border-radius:9px;background:rgba(125,166,188,.17)}
+.segments i.done{background:#287b95}.segments i.active{background:#22d3ee;box-shadow:0 0 15px #22d3ee}
+.main-title{text-align:center;font-size:64px;line-height:1.06;letter-spacing:-2.4px;font-weight:900;color:#eaf7ff;text-shadow:0 0 28px rgba(34,211,238,.19)}
+.main-title em{font-style:normal;color:@@ACCENT@@}
+.scene-label{display:flex;align-items:center;justify-content:center;gap:17px;color:#97b4c8;font:700 20px "Cascadia Code",Consolas,monospace;letter-spacing:2px}
+.scene-label b{color:@@ACCENT@@}.scene-label i{width:48px;height:1px;background:linear-gradient(90deg,transparent,@@ACCENT@@)}
+.arena{position:relative;min-height:0;border:2px solid rgba(93,178,207,.62);border-radius:22px;background:linear-gradient(145deg,rgba(8,23,43,.94),rgba(6,14,31,.97));box-shadow:inset 0 0 48px rgba(34,211,238,.055),0 14px 36px rgba(0,0,0,.25);overflow:hidden;padding:24px}
+.arena:before,.arena:after{content:"";position:absolute;width:88px;height:14px;border-top:2px solid rgba(94,196,225,.58);top:0}
+.arena:before{left:42%}.arena:after{right:4%;width:28px}
+.panel{height:100%;display:flex;flex-direction:column;position:relative;z-index:1}
+.panel-foot{min-height:50px;display:flex;align-items:center;gap:12px;margin-top:auto;padding:10px 7px 0;border-top:1px solid rgba(94,178,207,.23);font:700 15px "Cascadia Code",Consolas,monospace;color:#74bbd1;letter-spacing:.7px}
+.panel-foot b{margin-left:auto;color:#b8f6ff}.pulse-dot{width:10px;height:10px;border-radius:50%;background:#10b981;box-shadow:0 0 13px #10b981}
+.query-bar{display:flex;align-items:center;gap:12px;padding:15px 20px;border:1px solid rgba(34,211,238,.4);border-radius:12px;background:#071426;color:#ccebf5;font:700 20px/1.4 "Cascadia Code",Consolas,monospace;margin-bottom:20px}
+.terminal-dot{flex:none;width:9px;height:9px;border-radius:50%;background:#10b981;box-shadow:0 0 10px #10b981}
+.dossier-grid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-items:stretch}
+.dossier{display:flex;flex-direction:column;justify-content:center;gap:14px;padding:30px 24px;border:2px solid;border-radius:20px;background:linear-gradient(160deg,rgba(10,24,44,.95),rgba(6,14,30,.95));box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.dossier-tag{font:800 22px "Cascadia Code",Consolas,monospace;letter-spacing:3px}
+.dossier-title{font-size:34px;font-weight:900;color:#f0f9ff;letter-spacing:-.5px}
+.dossier-desc{font-size:21px;line-height:1.45;color:#a9c4d6;font-weight:600}
+.join-stage{flex:1;display:grid;grid-template-columns:1fr 130px 1fr;gap:14px;align-items:stretch;min-height:0}
+.jt-card{display:flex;flex-direction:column;border:2px solid rgba(93,178,207,.55);border-radius:16px;background:rgba(6,16,33,.85);overflow:hidden}
+.jt-head{padding:13px 16px;font:800 19px "Cascadia Code",Consolas,monospace;letter-spacing:2px;border-bottom:1px solid rgba(93,178,207,.3)}
+.jt-rows{flex:1;display:flex;flex-direction:column;justify-content:space-evenly;padding:12px}
+.jt-row{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:10px;background:rgba(20,32,58,.85);border:1.5px solid rgba(148,163,184,.25);font-size:22px;font-weight:800;color:#e8f4fb}
+.jt-row b{font-family:"Cascadia Code",Consolas,monospace;color:#9fdcf0;min-width:44px}
+.jt-row .mono-sub{font-family:"Cascadia Code",Consolas,monospace;color:#8fb6cc;font-size:17px}
+.jt-row em{margin-left:auto;font-style:normal;font:700 13px "Cascadia Code",Consolas,monospace;letter-spacing:.5px;color:#7d97a8}
+.jt-row.jt-match{border-color:rgba(52,211,153,.55);background:rgba(16,185,129,.1)}
+.jt-row.jt-match em{color:#34d399}
+.jt-row.jt-null{border-color:rgba(251,191,36,.5);background:rgba(251,191,36,.08)}
+.jt-row.jt-null em{color:#fbbf24}
+.jt-arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#67e8f9}
+.jt-arrow span{font:800 14px "Cascadia Code",Consolas,monospace;letter-spacing:2px;color:#5b8296}
+.jt-arrow b{font:800 15px "Cascadia Code",Consolas,monospace;color:#67e8f9;text-align:center;line-height:1.5}
+.join-verdict{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.jv-col{display:flex;flex-direction:column;align-items:center;gap:5px;padding:15px 10px;border-radius:14px;border:2px solid}
+.jv-col small{font:800 15px "Cascadia Code",Consolas,monospace;letter-spacing:2px}
+.jv-col b{font:900 30px "Cascadia Code",Consolas,monospace}
+.jv-col span{font-size:17px;font-weight:700;color:#a9c4d6}
+.jv-bad{border-color:rgba(244,63,94,.55);background:rgba(244,63,94,.1)}
+.jv-bad small,.jv-bad b{color:#fb7185}
+.jv-good{border-color:rgba(52,211,153,.55);background:rgba(16,185,129,.1)}
+.jv-good small,.jv-good b{color:#34d399}
+.win-table{flex:1;display:flex;flex-direction:column;border:2px solid rgba(93,178,207,.55);border-radius:16px;overflow:hidden;background:rgba(6,16,33,.8)}
+.wr{display:grid;grid-template-columns:1.4fr 1fr .7fr .7fr .8fr;gap:8px;align-items:center;padding:13px 18px;border-bottom:1px solid rgba(93,178,207,.18);font-size:24px;font-weight:800;color:#e8f4fb}
+.wr:last-child{border-bottom:0}
+.wr-head{background:rgba(10,24,44,.9);font:800 15px "Cascadia Code",Consolas,monospace;letter-spacing:2px;color:#7d97a8}
+.wr-name{font-family:"Cascadia Code",Consolas,monospace;color:#9fdcf0}
+.wr-sales,.wr-rn,.wr-rk,.wr-dr{text-align:center;font-family:"Cascadia Code",Consolas,monospace}
+.wr-rn{color:#67e8f9}.wr-rk{color:#fbbf24}.wr-dr{color:#c084fc}
+.wr-tie{background:rgba(251,191,36,.07)}
+.wr-tie .wr-rk,.wr-tie .wr-dr{box-shadow:inset 0 -3px 0 rgba(251,191,36,.65)}
+.win-legend{display:flex;gap:12px;margin-top:14px}
+.wl{flex:1;text-align:center;padding:11px 8px;border-radius:10px;font:800 15px "Cascadia Code",Consolas,monospace;letter-spacing:.5px}
+.wl-rn{border:1px solid rgba(103,232,249,.45);color:#67e8f9;background:rgba(34,211,238,.08)}
+.wl-rk{border:1px solid rgba(251,191,36,.45);color:#fbbf24;background:rgba(251,191,36,.08)}
+.wl-dr{border:1px solid rgba(192,132,252,.5);color:#c084fc;background:rgba(168,85,247,.08)}
+.idx-label{display:flex;justify-content:space-between;align-items:center;margin:2px 4px 12px;font:800 17px "Cascadia Code",Consolas,monospace;letter-spacing:2px;color:#8fb6cc}
+.idx-label span{color:#5b8296;font-size:14px}
+.idx-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.blk{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;aspect-ratio:1.5;border:2px solid rgba(93,178,207,.4);border-radius:14px;background:linear-gradient(160deg,rgba(10,24,44,.9),rgba(6,14,30,.9))}
+.blk b{font:900 24px "Cascadia Code",Consolas,monospace;color:#9fdcf0}
+.blk span{font:700 14px "Cascadia Code",Consolas,monospace;color:#7d97a8;letter-spacing:1px}
+.blk-hit{border-color:#34d399;box-shadow:0 0 22px rgba(52,211,153,.4),inset 0 0 18px rgba(52,211,153,.12);animation:blkPulse 1.4s ease-in-out infinite}
+.blk-hit b{color:#34d399}.blk-hit span{color:#a7f3d0}
+.idx-dual{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.idx-card{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 14px;border-radius:14px;border:2px solid}
+.idx-card small{font:800 15px "Cascadia Code",Consolas,monospace;letter-spacing:2px}
+.idx-card b{font:900 30px "Cascadia Code",Consolas,monospace}
+.idx-card span{font-size:17px;font-weight:700;color:#a9c4d6}
+.idx-bad{border-color:rgba(244,63,94,.55);background:rgba(244,63,94,.1)}
+.idx-bad small,.idx-bad b{color:#fb7185}
+.idx-good{border-color:rgba(52,211,153,.55);background:rgba(16,185,129,.1)}
+.idx-good small,.idx-good b{color:#34d399}
+.bottom{display:flex;flex-direction:column;justify-content:center;gap:12px;position:relative}
+.caption-card{min-height:101px;display:flex;align-items:center;gap:16px;padding:17px 21px;border:1px solid rgba(89,165,194,.42);border-radius:14px;background:linear-gradient(110deg,rgba(16,35,57,.93),rgba(7,17,34,.92));box-shadow:inset 0 0 22px rgba(34,211,238,.04)}
+.wave{height:32px;display:flex;align-items:center;gap:4px;flex:none}
+.wave i{width:4px;height:10px;border-radius:5px;background:#22d3ee;animation:wave .8s ease-in-out infinite alternate}
+.wave i:nth-child(2n){height:21px;animation-delay:.18s}.wave i:nth-child(3n){height:15px;animation-delay:.35s}.wave i:nth-child(4n){height:26px;animation-delay:.1s}
+.caption-copy{color:#d4e6f0;font-size:20px;line-height:1.35;font-weight:650}
+.takeaway{text-align:center;color:#83eafa;font:800 19px "Cascadia Code",Consolas,monospace;letter-spacing:.4px}
+.corner-label{position:absolute;writing-mode:vertical-rl;color:rgba(111,171,193,.56);font:700 13px "Cascadia Code",Consolas,monospace;letter-spacing:3px;top:47%;z-index:1}
+.corner-label.left{left:11px;transform:rotate(180deg)}.corner-label.right{right:11px}
+[data-reveal]{opacity:0;transform:translateY(14px);transition:opacity .01s linear,transform .01s linear}
+@keyframes gridpan{to{background-position:38px 38px}}
+@keyframes wave{to{transform:scaleY(.35);opacity:.55}}
+@keyframes blkPulse{0%,100%{box-shadow:0 0 14px rgba(52,211,153,.3),inset 0 0 14px rgba(52,211,153,.1)}50%{box-shadow:0 0 30px rgba(52,211,153,.55),inset 0 0 22px rgba(52,211,153,.2)}}
+</style></head>
+<body><div class="viewport"><div class="canvas">
+  <div class="frame"></div><div class="corner-label left">STATUS TELEMETRY</div><div class="corner-label right">REELS / SHORTS 9:16</div>
+  <div class="content">
+    <header class="top">
+      <div class="brand-row"><div class="brand"><span class="brand-mark"></span>STUDIO V18 <span>•</span> SQL X-RAY HUB</div><div class="platform">1080 × 1920&nbsp; / &nbsp;VERTICAL</div></div>
+      <div class="segments">@@SEGMENTS@@</div>
+      <h1 class="main-title">@@TITLE_WHITE@@ <em>@@TITLE_ACC@@</em></h1>
+      <div class="scene-label"><i></i><b>SCENE @@STEP@@</b><span>@@SECTION@@</span><i></i></div>
+    </header>
+    <main class="arena">@@PANEL@@</main>
+    <footer class="bottom"><div class="caption-card"><div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="caption-copy">@@NARRATION@@</div></div><div class="takeaway">@@FOOTER@@</div></footer>
+  </div>
+</div></div>
+<script>
+window.__setStudioProgress=function(wp){const p=Math.max(0,Math.min(1,Number(wp)||0));document.querySelectorAll('[data-reveal]').forEach(el=>{const d=Number(el.dataset.reveal||0);const f=Math.max(0,Math.min(1,(p-d+.08)/.12));el.style.opacity=f.toFixed(3);el.style.transform='translateY('+((1-f)*14).toFixed(1)+'px)'});};
+window.__setStudioProgress(1);
+</script></body></html>"""
+    replacements = {
+        "@@W@@": str(width),
+        "@@H@@": str(height),
+        "@@S@@": f"{scale:.6f}",
+        "@@ACCENT@@": accent,
+        "@@SEGMENTS@@": segments,
+        "@@STEP@@": step,
+        "@@SECTION@@": section_title,
+        "@@TITLE_WHITE@@": title_white,
+        "@@TITLE_ACC@@": title_acc,
+        "@@PANEL@@": panel_html,
+        "@@NARRATION@@": narration,
+        "@@FOOTER@@": footer,
+    }
+    for token, value in replacements.items():
+        template = template.replace(token, value)
+    return template
+
+
 def _build_pro_html(scene: Dict[str, Any], width: int, height: int, tone: str = "auto_2026_director") -> str:
     vd = dict(scene.get("visual_data") or {})
     mode = str(scene.get("visual_type") or vd.get("_pro_mode") or "v24_editorial_cards")
@@ -951,6 +1310,8 @@ def _build_pro_html(scene: Dict[str, Any], width: int, height: int, tone: str = 
 
     if mode == "v17_sql_groupby_xray":
         return _build_v17_sql_xray_html(scene, width, height)
+    if mode == "v18_sql_xray_hub":
+        return _build_v18_sql_xray_hub_html(scene, width, height)
 
     return f"""<!DOCTYPE html>
 <html>
