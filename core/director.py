@@ -847,7 +847,7 @@ def generate_timeline(
                         raw_text = response.text.strip() if getattr(response, "text", None) else ""
                         clean_json = _extract_json(raw_text)
                         if clean_json and "scenes" in clean_json and len(clean_json["scenes"]) > 0:
-                            clean_json = _enforce_engine_style(clean_json, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword)
+                            clean_json = _enforce_engine_style(clean_json, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword, voice=voice)
                             _save_visual_history(hist, clean_json, session_history=visual_history)
                             _apply_mood_arc(clean_json, mood_arc, allow_secret_whisper)
                             clean_json["meta_director"] = {
@@ -912,7 +912,7 @@ def generate_timeline(
                     raw_text = (g_res.choices[0].message.content or "").strip() if g_res.choices else ""
                     clean_json = _extract_json(raw_text)
                     if clean_json and "scenes" in clean_json and len(clean_json["scenes"]) > 0:
-                        clean_json = _enforce_engine_style(clean_json, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword)
+                        clean_json = _enforce_engine_style(clean_json, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword, voice=voice)
                         _save_visual_history(hist, clean_json, session_history=visual_history)
                         _apply_mood_arc(clean_json, mood_arc, allow_secret_whisper)
                         clean_json["meta_director"] = {
@@ -968,7 +968,7 @@ def generate_timeline(
                         raw_text = (msg.get("content") or msg.get("reasoning") or "").strip()
                         clean_json = _extract_json(raw_text)
                         if clean_json and "scenes" in clean_json and len(clean_json["scenes"]) > 0:
-                            clean_json = _enforce_engine_style(clean_json, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword)
+                            clean_json = _enforce_engine_style(clean_json, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword, voice=voice)
                             _save_visual_history(hist, clean_json, session_history=visual_history)
                             _apply_mood_arc(clean_json, mood_arc, allow_secret_whisper)
                             clean_json["meta_director"] = {
@@ -1000,7 +1000,7 @@ def generate_timeline(
         voice=voice,
         format_ratio=format_ratio,
     )
-    fallback_tl = _enforce_engine_style(fallback_tl, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword)
+    fallback_tl = _enforce_engine_style(fallback_tl, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword, voice=voice)
     _save_visual_history(hist, fallback_tl, session_history=visual_history)
     _apply_mood_arc(fallback_tl, mood_arc, allow_secret_whisper)
     fallback_tl["meta_director"] = {
@@ -1405,6 +1405,7 @@ def _enforce_engine_style(
     run_num: int = 1,
     cta_style: str = "save_share",
     cta_keyword: str = "",
+    voice: str = "",
 ) -> Dict[str, Any]:
     """
     Guarantees that every scene in the timeline strictly adheres to the user-selected Visual Engine & Style,
