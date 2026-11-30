@@ -21,6 +21,7 @@ STUDIO_PRO_OPTIONS: List[Tuple[str, str]] = [
     ("v17_sql_simulator", "🧬 Studio V17 — SQL Joins, WHERE/HAVING, GROUP BY & Window Simulator (Row Match & Rank Highlights)"),
     ("v17_sql_groupby_xray", "🧬 Studio V17 — SQL GROUP BY & NULL X-Ray Arena (9:16 Vertical · Bucket Grouping + COUNT(*) vs COUNT(col) Race)"),
     ("v18_sql_xray_hub", "🧬 Studio V18 — SQL X-Ray Hub (9:16 Vertical · JOIN Trap + Window Ranks + Index Seek — 3-in-1 SQL Deep Dive)"),
+    ("v19_sql_cte_subquery", "🧬 Studio V19 — SQL CTE vs SUBQUERY X-Ray Hub (9:16 Vertical · WITH Clause Power vs Nested Query Trap)"),
     ("v18_agent_loop", "🧠 Studio V18 — ReAct / LangGraph / MCP Agent Loop (Thought → MCP Tool → Observation → Answer)"),
     ("v19_storage_pruning", "🗄️ Studio V19 — DB & Parquet Storage Internals (B+ Tree, Micro-Partitions, Full Scan vs Pruning)"),
     ("v21_api_inspector", "🌐 Studio V21 — API, Webhook & MCP Inspector (Payload Diff, OAuth/JWT, Status Badges & Latency)"),
@@ -245,6 +246,76 @@ def _build_fallback_scenes(topic: str, mode_key: str, tone: str, watermark: str,
                     "hit_index": 5,
                     "full_metric": "8/8 BLOCKS · 18.4s", "seek_metric": "1/8 BLOCKS · 0.4ms",
                     "footer_note": "Index = seedha block, Full Scan = har block padhna padega!",
+                },
+            },
+        ]
+
+    if mode_key == "v19_sql_cte_subquery":
+        return [
+            {
+                "role": "hook",
+                "narration": "SQL mein same data do tarike se nikal sakte ho — WITH clause (CTE) ya andar nested SUBQUERY! Don ka farak samajhna interview mein game-changer hai!",
+                "visual_data": {
+                    "chapter": "overview", "step_label": "01", "section_label": "THE 2 WAYS",
+                    "hud_pill": "STUDIO V19 • SQL CTE vs SUBQUERY",
+                    "headline_white": "CTE vs", "headline_accent": "SUBQUERY", "accent_color": "cyan",
+                    "topics": [
+                        {"tag": "01", "title": "CTE POWER", "desc": "WITH clause — named temp tables, reusable!", "color": "emerald"},
+                        {"tag": "02", "title": "SUBQUERY TRAP", "desc": "Nested query — har row pe dubara run hoti hai!", "color": "amber"},
+                        {"tag": "03", "title": "VERDICT", "desc": "Complex multi-step → CTE · simple one-off → subquery!", "color": "purple"},
+                    ],
+                    "footer_note": "Ab dono approaches X-Ray mein dekhenge!",
+                },
+            },
+            {
+                "role": "problem",
+                "narration": "Pehle CTE dekho — WITH regional AS likho, ek baar banao, phir jitni baar chahiye naam se use karo! Query readable aur fast!",
+                "visual_data": {
+                    "chapter": "cte", "step_label": "02", "section_label": "CTE DEEP DIVE",
+                    "hud_pill": "CH 01 • CTE POWER",
+                    "headline_white": "WITH = Named", "headline_accent": "Temp Table", "accent_color": "emerald",
+                    "sql_clause": "WITH regional AS (SELECT * FROM emp WHERE region='WEST') SELECT dept, COUNT(*) FROM regional GROUP BY dept;",
+                    "steps": [
+                        ["01", "WITH regional AS (", "define once"],
+                        ["02", "SELECT * FROM emp WHERE", "filter inside"],
+                        [")", "cte_name ready", "NAMED!"],
+                    ],
+                    "result_rows": [["IT", "4 emps", "₹42k"], ["SALES", "3 emps", "₹28k"], ["HR", "2 emps", "₹15k"]],
+                    "footer_note": "CTE = execute once, reuse anywhere in query!",
+                },
+            },
+            {
+                "role": "solution",
+                "narration": "Ab SUBQUERY trap — SELECT ke andar hi SELECT! Problem: scalar subquery har row ke liye DUBARA execute hoti hai — 1000 rows = 1000 baar!",
+                "visual_data": {
+                    "chapter": "subquery", "step_label": "03", "section_label": "SUBQUERY TRAP",
+                    "hud_pill": "CH 02 • SUBQUERY TRAP",
+                    "headline_white": "Nested SELECT =", "headline_accent": "Slow", "accent_color": "amber",
+                    "sql_clause": "SELECT name, sal FROM emp WHERE sal > (SELECT AVG(sal) FROM emp);",
+                    "outer_label": "OUTER: sal > AVG",
+                    "inner_sql": "SELECT AVG(sal) FROM emp",
+                    "checks": [
+                        ["ROW 1", "Aarav > AVG?", "SUBQUERY RUN #1"],
+                        ["ROW 2", "Priya > AVG?", "SUBQUERY RUN #2"],
+                        ["ROW 1000", "Dev > AVG?", "SUBQUERY RUN #1000!"],
+                    ],
+                    "footer_note": "Scalar subquery = per-row re-execution — CTE se bahut slow!",
+                },
+            },
+            {
+                "role": "cta",
+                "narration": "Final rule yaad rakho — multi-step ya reuse wali query ke liye CTE use karo (readable + fast). Sirf ek simple one-off filter ke liye subquery theek hai!",
+                "visual_data": {
+                    "chapter": "verdict", "step_label": "04", "section_label": "WHICH ONE?",
+                    "hud_pill": "CH 03 • FINAL VERDICT",
+                    "headline_white": "CTE vs SUBQUERY", "headline_accent": "Verdict", "accent_color": "purple",
+                    "sql_clause": "WITH x AS (...) ... = CTE  |  SELECT ... WHERE x > (SELECT ...) = SUBQUERY",
+                    "compare_cols": [
+                        ["CTE (WITH)", "USE THIS", "multi-step · reusable · readable"],
+                        ["SUBQUERY", "ONE-OFF OK", "simple filter · no name needed"],
+                        ["GOLDEN RULE", "CTE > SUBQ", "complex query = CTE wins"],
+                    ],
+                    "footer_note": "CTE = professional · Subquery = quick & dirty!",
                 },
             },
         ]
@@ -609,7 +680,7 @@ def generate_studio_pro_timeline(
     cta_keyword: str = "",
 ) -> Dict[str, Any]:
     """Generates and normalizes a complete storyboard timeline for Studio V17–V28."""
-    if mode_key in ("v17_sql_groupby_xray", "v18_sql_xray_hub"):
+    if mode_key in ("v17_sql_groupby_xray", "v18_sql_xray_hub", "v19_sql_cte_subquery"):
         raw_scenes = _build_fallback_scenes(topic, mode_key, tone, watermark, cta_keyword)
     else:
         raw_scenes = _generate_pro_llm(
@@ -985,8 +1056,8 @@ window.__setStudioProgress(1);
     return template
 
 
-def _build_v18_sql_xray_hub_html(scene: dict[str, Any], width: int, height: int) -> str:
-    """Builds the dedicated 9:16 cyber-arena composition for the 3-in-1 SQL X-Ray Hub (V18)."""
+def _build_v18_sql_xray_hub_html(scene: dict[str, Any], width: int, height: int, brand_html: str = "STUDIO V18 <span>•</span> SQL X-RAY HUB") -> str:
+    """Builds the dedicated 9:16 cyber-arena composition for the 3-in-1 SQL X-Ray Hub (V18) and CTE/Subquery hub (V19)."""
     vd = dict(scene.get("visual_data") or {})
     chapter = str(vd.get("chapter") or "overview")
     chapter_titles = {
@@ -994,9 +1065,15 @@ def _build_v18_sql_xray_hub_html(scene: dict[str, Any], width: int, height: int)
         "joins": ("02", "JOIN X-RAY"),
         "windows": ("03", "WINDOW RANKS"),
         "indexes": ("04", "INDEX SEEK"),
+        "cte": ("02", "CTE DEEP DIVE"),
+        "subquery": ("03", "SUBQUERY TRAP"),
+        "verdict": ("04", "WHICH ONE?"),
     }
-    step, section_title = chapter_titles.get(chapter, chapter_titles["overview"])
-    chapter_accents = {"overview": "#22d3ee", "joins": "#22d3ee", "windows": "#fbbf24", "indexes": "#34d399"}
+    _ct = chapter_titles.get(chapter, chapter_titles["overview"])
+    step = str(vd.get("step_label") or _ct[0])
+    section_title = str(vd.get("section_label") or _ct[1])
+    chapter_accents = {"overview": "#22d3ee", "joins": "#22d3ee", "windows": "#fbbf24", "indexes": "#34d399",
+                       "cte": "#34d399", "subquery": "#fbbf24", "verdict": "#a855f7"}
     accent = str(vd.get("accent_color") or "").lower()
     accent = {
         "cyan": "#22d3ee", "amber": "#fbbf24", "emerald": "#34d399",
@@ -1100,7 +1177,7 @@ def _build_v18_sql_xray_hub_html(scene: dict[str, Any], width: int, height: int)
           <div class="panel-foot"><span class="pulse-dot"></span> TIED SALES <b>900 &amp; 500 → SAME RANK, RN DIFFERENT</b></div>
         </section>"""
 
-    else:  # indexes
+    elif chapter == "indexes":
         blocks = vd.get("blocks") or []
         hit = vd.get("hit_index", -1)
         try:
@@ -1122,6 +1199,82 @@ def _build_v18_sql_xray_hub_html(scene: dict[str, Any], width: int, height: int)
             <div class="idx-card idx-good" data-reveal="0.68"><small>B+ TREE INDEX SEEK</small><b>{esc(vd.get("seek_metric", ""))}</b><span>seedha B06 block!</span></div>
           </div>
           <div class="panel-foot"><span class="pulse-dot"></span> emp_id = 7 <b>INDEX = 3 HOPS, SCAN = 8 BLOCKS</b></div>
+        </section>"""
+
+    elif chapter == "cte":
+        steps = vd.get("steps") or []
+        step_items = "".join(
+            f'<div class="jt-row jt-match" data-reveal="{0.08 + i * 0.11:.2f}">'
+            f'<b>{esc(s[0])}</b><span class="mono-sub">{esc(s[1])}</span><em>{esc(s[2])}</em></div>'
+            for i, s in enumerate(steps))
+        result_rows = vd.get("result_rows") or []
+        row_items = "".join(
+            f'<div class="jt-row" data-reveal="{0.42 + i * 0.07:.2f}">'
+            f'<b>{esc(r[0])}</b><span class="mono-sub">{esc(r[1])}</span><em class="jt-amt">{esc(r[2])}</em></div>'
+            for i, r in enumerate(result_rows))
+        panel_html = f"""
+        <section class="panel hub-panel">
+          {sql_bar}
+          <div class="join-stage" style="grid-template-columns:1fr 110px 1fr">
+            <div class="jt-card" data-reveal="0.06">
+              <div class="jt-head" style="color:#34d399">◈ WITH cte_name AS ( ... )</div>
+              <div class="jt-rows">{step_items}</div>
+            </div>
+            <div class="jt-arrow" data-reveal="0.30"><span>EXECUTE</span><b>ONCE → NAMED</b></div>
+            <div class="jt-card" data-reveal="0.34">
+              <div class="jt-head" style="color:#22d3ee">◈ cte_name — REUSABLE</div>
+              <div class="jt-rows">{row_items}</div>
+            </div>
+          </div>
+          <div class="panel-foot"><span class="pulse-dot"></span> CTE = <b>EXECUTE ONCE, REUSE MANY TIMES</b></div>
+        </section>"""
+
+    elif chapter == "subquery":
+        inner_sql = esc(vd.get("inner_sql") or "")
+        checks = vd.get("checks") or []
+        check_items = "".join(
+            f'<div class="jt-row{" jt-null" if i == len(checks) - 1 else " jt-match"}" data-reveal="{0.10 + i * 0.13:.2f}">'
+            f'<b>{esc(c[0])}</b><span class="mono-sub">{esc(c[1])}</span><em>{esc(c[2])}</em></div>'
+            for i, c in enumerate(checks))
+        panel_html = f"""
+        <section class="panel hub-panel">
+          {sql_bar}
+          <div class="jt-card" data-reveal="0.06" style="flex:1">
+            <div class="jt-head" style="color:#fbbf24">◈ OUTER QUERY — {esc(vd.get("outer_label", "SELECT ..."))}</div>
+            <div class="jt-rows">
+              <div class="sq-inner" data-reveal="0.16">
+                <div class="sq-inner-tag">⚡ INNER SUBQUERY — RUNS AGAIN &amp; AGAIN</div>
+                <code>{inner_sql}</code>
+              </div>
+              {check_items}
+            </div>
+          </div>
+          <div class="join-verdict" data-reveal="0.62">
+            <div class="jv-col jv-bad"><small>SCALAR SUBQUERY</small><b>PER ROW ×N</b><span>har row pe dubara execute!</span></div>
+            <div class="jv-col jv-good"><small>SAME AS CTE</small><b>EXECUTE ONCE</b><span>WITH se named + fast</span></div>
+          </div>
+          <div class="panel-foot"><span class="pulse-dot"></span> <b>{esc(vd.get("outer_label", "NESTED"))} = PER-ROW RE-EXECUTION COST</b></div>
+        </section>"""
+
+    elif chapter == "verdict":
+        cols = vd.get("compare_cols") or []
+        col_items = "".join(
+            f'<div class="jv-col {"jv-good" if i == 0 else ("jv-bad" if i == 1 else "idx-good")}" data-reveal="{0.10 + i * 0.16:.2f}">'
+            f'<small>{esc(c[0])}</small><b>{esc(c[1])}</b><span>{esc(c[2])}</span></div>'
+            for i, c in enumerate(cols))
+        panel_html = f"""
+        <section class="panel hub-panel">
+          {sql_bar}
+          <div class="idx-label" data-reveal="0.05">CTE vs SUBQUERY — FINAL VERDICT</div>
+          <div class="join-verdict" style="grid-template-columns:repeat({max(1, len(cols))},1fr)">{col_items}</div>
+          <div class="panel-foot"><span class="pulse-dot"></span> RULE: <b>MULTI-STEP/REUSE → CTE · SIMPLE ONE-OFF → SUBQUERY OK</b></div>
+        </section>"""
+
+    else:
+        panel_html = f"""
+        <section class="panel hub-panel">
+          {sql_bar}
+          <div class="panel-foot"><span class="pulse-dot"></span> <b>{esc(vd.get("footer_note") or "")}</b></div>
         </section>"""
 
     narration = esc(scene.get("narration") or "")
@@ -1258,12 +1411,15 @@ html,body{width:@@W@@px;height:@@H@@px;overflow:hidden;background:#040a18;color:
 @keyframes dossierFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
 .idx-card{transition:transform .3s ease,box-shadow .3s ease}
 .idx-card:hover{transform:translateY(-3px)}
+.sq-inner{margin:6px 0 10px;padding:14px 16px;border:1.5px dashed rgba(251,191,36,.55);border-radius:12px;background:rgba(251,191,36,.07)}
+.sq-inner-tag{font:800 14px "Cascadia Code",Consolas,monospace;letter-spacing:1.5px;color:#fbbf24;margin-bottom:8px}
+.sq-inner code{display:block;font:700 18px/1.5 "Cascadia Code",Consolas,monospace;color:#fde68a}
 </style></head>
 <body><div class="viewport"><div class="canvas">
   <div class="frame"></div><div class="corner-label left">STATUS TELEMETRY</div><div class="corner-label right">REELS / SHORTS 9:16</div>
   <div class="content">
     <header class="top">
-      <div class="brand-row"><div class="brand"><span class="brand-mark"></span>STUDIO V18 <span>•</span> SQL X-RAY HUB</div><div class="platform">1080 × 1920&nbsp; / &nbsp;VERTICAL</div></div>
+      <div class="brand-row"><div class="brand"><span class="brand-mark"></span>@@BRAND@@</div><div class="platform">1080 × 1920&nbsp; / &nbsp;VERTICAL</div></div>
       <div class="segments">@@SEGMENTS@@</div>
       <h1 class="main-title">@@TITLE_WHITE@@ <em>@@TITLE_ACC@@</em></h1>
       <div class="scene-label"><i></i><b>SCENE @@STEP@@</b><span>@@SECTION@@</span><i></i></div>
@@ -1311,6 +1467,7 @@ window.__setStudioProgress(1);
         "@@SECTION@@": section_title,
         "@@TITLE_WHITE@@": title_white,
         "@@TITLE_ACC@@": title_acc,
+        "@@BRAND@@": brand_html,
         "@@PANEL@@": panel_html,
         "@@NARRATION@@": narration,
         "@@FOOTER@@": footer,
@@ -1356,6 +1513,9 @@ def _build_pro_html(scene: Dict[str, Any], width: int, height: int, tone: str = 
         return _build_v17_sql_xray_html(scene, width, height)
     if mode == "v18_sql_xray_hub":
         return _build_v18_sql_xray_hub_html(scene, width, height)
+    if mode == "v19_sql_cte_subquery":
+        return _build_v18_sql_xray_hub_html(
+            scene, width, height, brand_html="STUDIO V19 <span>•</span> SQL CTE vs SUBQUERY")
 
     return f"""<!DOCTYPE html>
 <html>

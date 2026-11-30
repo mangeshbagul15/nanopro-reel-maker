@@ -48,6 +48,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v12_radial_canvas", "🕸️ Studio V12 — Radial Agent & Pipeline Canvas (Central Hub · Dashed Orbital Rings · 6 Numbered Nodes 01–06 · Floating Mini-Cards · Word-Highlighted Captions)"),
     ("v17_sql_groupby_xray", "🧬 Studio V17 — SQL GROUP BY & NULL X-Ray Arena (9:16 Vertical · Bucket Grouping + COUNT(*) vs COUNT(col) Race)"),
     ("v18_sql_xray_hub", "🧬 Studio V18 — SQL X-Ray Hub (9:16 Vertical · JOIN Trap + Window Ranks + Index Seek — 3-in-1 SQL Deep Dive)"),
+    ("v19_sql_cte_subquery", "🧬 Studio V19 — SQL CTE vs SUBQUERY X-Ray Hub (9:16 Vertical · WITH Clause Power vs Nested Query Trap)"),
 ]
 
 
