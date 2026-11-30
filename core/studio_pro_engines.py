@@ -19,6 +19,7 @@ from core.tone_engine import get_tone_profile
 
 STUDIO_PRO_OPTIONS: List[Tuple[str, str]] = [
     ("v17_sql_simulator", "🧬 Studio V17 — SQL Joins, WHERE/HAVING, GROUP BY & Window Simulator (Row Match & Rank Highlights)"),
+    ("v17_sql_groupby_xray", "🧬 Studio V17 — SQL GROUP BY & NULL X-Ray Arena (9:16 Vertical · Bucket Grouping + COUNT(*) vs COUNT(col) Race)"),
     ("v18_agent_loop", "🧠 Studio V18 — ReAct / LangGraph / MCP Agent Loop (Thought → MCP Tool → Observation → Answer)"),
     ("v19_storage_pruning", "🗄️ Studio V19 — DB & Parquet Storage Internals (B+ Tree, Micro-Partitions, Full Scan vs Pruning)"),
     ("v21_api_inspector", "🌐 Studio V21 — API, Webhook & MCP Inspector (Payload Diff, OAuth/JWT, Status Badges & Latency)"),
@@ -93,6 +94,89 @@ def _build_fallback_scenes(topic: str, mode_key: str, tone: str, watermark: str,
                     "match_indices": [0, 1, 2], "dropped_indices": [],
                     "result_badge": "All 3 Users Preserved ✓", "metric": "100% Accurate Rank",
                     "footer_note": cta,
+                },
+            },
+        ]
+
+    if mode_key == "v17_sql_groupby_xray":
+        # Data-driven config: swap table_name / group_col / target_col / rows to reuse this engine
+        # for COUNT(DISTINCT), SUM(), AVG() walkthroughs.
+        cfg = {
+            "table_name": "employees",
+            "columns": ["emp_id", "dept", "bonus"],
+            "group_col": "dept",
+            "target_col": "bonus",
+            # (emp_id, dept, bonus)  — bonus NULL on rows 2, 4, 5
+            "rows": [
+                [1, "IT", 5000],
+                [2, "IT", None],
+                [3, "IT", 3000],
+                [4, "SALES", None],
+                [5, "SALES", None],
+                [6, "SALES", 4000],
+            ],
+            "null_indices": [1, 3, 4],
+        }
+        return [
+            {
+                "role": "hook",
+                "narration": "Is employees table mein 6 rows hain, lekin 3 jagah bonus NULL hai! Yahi sabse bada SQL trap hai.",
+                "visual_data": {
+                    "phase": "trap",
+                    "hud_pill": "STUDIO V17 • SQL X-RAY ARENA",
+                    "headline_white": "COUNT(*) vs", "headline_accent": "COUNT(bonus)", "accent_color": "cyan",
+                    "table_name": cfg["table_name"], "columns": cfg["columns"],
+                    "rows": cfg["rows"], "null_indices": cfg["null_indices"],
+                    "callout": "⚠️ NULL = Empty / Missing Value!",
+                    "footer_note": "3 bonus cells are NULL — this is the trap!",
+                },
+            },
+            {
+                "role": "problem",
+                "narration": "GROUP BY dept chalte hi SQL saari rows ko unke department buckets mein magnetically sort kar deta hai!",
+                "visual_data": {
+                    "phase": "groupby",
+                    "hud_pill": "MAGNETIC GROUP BY",
+                    "headline_white": "GROUP BY dept", "headline_accent": "Buckets", "accent_color": "cyan",
+                    "sql_clause": "SELECT dept, COUNT(*), COUNT(bonus) FROM employees GROUP BY dept;",
+                    "group_col": cfg["group_col"],
+                    "buckets": [
+                        {"name": "IT", "color": "cyan", "rows": [r for r in cfg["rows"] if r[1] == "IT"]},
+                        {"name": "SALES", "color": "purple", "rows": [r for r in cfg["rows"] if r[1] == "SALES"]},
+                    ],
+                    "footer_note": "Every row magnetically drops into its dept bucket!",
+                },
+            },
+            {
+                "role": "solution",
+                "narration": "COUNT(*) poori row ko dekhta hai. Row exist karti hai? Toh bonus NULL hone par bhi +1 count karega!",
+                "visual_data": {
+                    "phase": "count_star",
+                    "hud_pill": "ARENA A • COUNT(*)",
+                    "headline_white": "COUNT(*)", "headline_accent": "Counts Every Row", "accent_color": "emerald",
+                    "sub": "Scans Entire Row Existence (Includes NULLs)",
+                    "rows": cfg["rows"], "null_indices": cfg["null_indices"],
+                    "counts": {"IT": 3, "SALES": 3, "TOTAL": 6},
+                    "footer_note": "Row exists → +1, even when bonus is NULL!",
+                },
+            },
+            {
+                "role": "cta",
+                "narration": "Lekin COUNT(bonus) sirf bonus column check karta hai — aur NULL dekhte hi SKIP kar deta hai! Yahi hai asli farak.",
+                "visual_data": {
+                    "phase": "count_col",
+                    "hud_pill": "ARENA B • COUNT(bonus)",
+                    "headline_white": "COUNT(bonus)", "headline_accent": "Skips NULLs", "accent_color": "purple",
+                    "sub": "Inspects ONLY 'bonus' Column (Skips NULLs)",
+                    "rows": cfg["rows"], "null_indices": cfg["null_indices"], "target_col": "bonus",
+                    "counts": {"IT": 2, "SALES": 1, "TOTAL": 3},
+                    "verdict": [
+                        {"dept": "IT", "star": 3, "col": 2},
+                        {"dept": "SALES", "star": 3, "col": 1},
+                        {"dept": "TOTAL ROWS", "star": 6, "col": 3},
+                    ],
+                    "takeaway": "COUNT(*) = All Rows  |  COUNT(col) = Non-NULL Values Only",
+                    "footer_note": "COUNT(col) skips every NULL — that is the real difference.",
                 },
             },
         ]
@@ -457,10 +541,13 @@ def generate_studio_pro_timeline(
     cta_keyword: str = "",
 ) -> Dict[str, Any]:
     """Generates and normalizes a complete storyboard timeline for Studio V17–V28."""
-    raw_scenes = _generate_pro_llm(
-        topic, mode_key, tone, duration_mode, voice, watermark,
-        audience_level, hook_style, cta_style, cta_keyword,
-    )
+    if mode_key == "v17_sql_groupby_xray":
+        raw_scenes = _build_fallback_scenes(topic, mode_key, tone, watermark, cta_keyword)
+    else:
+        raw_scenes = _generate_pro_llm(
+            topic, mode_key, tone, duration_mode, voice, watermark,
+            audience_level, hook_style, cta_style, cta_keyword,
+        )
     if not raw_scenes:
         raw_scenes = _build_fallback_scenes(topic, mode_key, tone, watermark, cta_keyword)
 
@@ -510,6 +597,326 @@ def generate_studio_pro_timeline(
     }
 
 
+def _build_v17_sql_xray_html(scene: dict[str, Any], width: int, height: int) -> str:
+    """Builds the dedicated 9:16 cyber-arena composition for the SQL NULL lesson."""
+    vd = dict(scene.get("visual_data") or {})
+    phase = str(vd.get("phase") or "trap")
+    rows = vd.get("rows") or []
+    nulls = set(vd.get("null_indices") or [])
+    columns = vd.get("columns") or ["emp_id", "dept", "bonus"]
+    scene_idx = max(0, int(scene.get("scene_id", 1)) - 1)
+    phase_titles = {
+        "trap": ("01", "THE DATASET TRAP"),
+        "groupby": ("02", "VERTICAL BUCKET SORT"),
+        "count_star": ("03", "FULL-ROW SCANNER"),
+        "count_col": ("04", "COLUMN INSPECTOR"),
+    }
+    step, section_title = phase_titles.get(phase, phase_titles["trap"])
+    accent = "#a855f7" if phase == "count_col" else "#22d3ee"
+
+    def esc(value: Any) -> str:
+        return html.escape(str(value), quote=True)
+
+    def format_cell(value: Any) -> str:
+        return "NULL" if value is None else esc(value)
+
+    def table_markup(count_mode: str = "") -> str:
+        table = ['<table class="sql-table"><thead><tr>']
+        for col_idx, col in enumerate(columns):
+            target = col_idx == len(columns) - 1
+            extra = " target-head" if target and count_mode == "col" else ""
+            table.append(f'<th class="{extra.strip()}">{esc(col)}</th>')
+        if count_mode:
+            table.append('<th class="scan-head">SCAN</th>')
+        table.append("</tr></thead><tbody>")
+        for idx, row in enumerate(rows):
+            is_null = idx in nulls
+            row_class = " count-row" if count_mode == "star" else ""
+            table.append(f'<tr class="{row_class.strip()}" data-row="{idx}">')
+            for col_idx, value in enumerate(row):
+                target = col_idx == len(columns) - 1
+                classes = []
+                if target and count_mode == "col":
+                    classes.append("target-cell")
+                if target and is_null:
+                    classes.append("null-cell")
+                if count_mode == "star":
+                    classes.append("row-exists")
+                table.append(f'<td class="{" ".join(classes)}">{format_cell(value)}</td>')
+            if count_mode == "star":
+                table.append('<td class="scan-mark"><b>+1</b></td>')
+            elif count_mode == "col":
+                mark = '<b class="skip">SKIP NULL</b>' if is_null else '<b class="plus">+1</b>'
+                table.append(f'<td class="scan-mark">{mark}</td>')
+            table.append("</tr>")
+        table.append("</tbody></table>")
+        return "".join(table)
+
+    if phase == "trap":
+        panel_html = f"""
+        <section class="panel trap-panel" data-reveal="0.05">
+          <header class="panel-head"><span>TABLE / {esc(vd.get('table_name', 'employees'))}</span><span class="status">6 ROWS · 3 NULLS</span></header>
+          <div class="trap-layout">
+            <div class="table-wrap">{table_markup()}</div>
+            <aside class="null-callout">
+              <div class="xray-icon"><span></span><i></i></div>
+              <div class="callout-kicker">X-RAY ALERT</div>
+              <div class="callout-title">Missing<br/>values!</div>
+              <div class="callout-line"></div>
+              <div class="callout-note">NULL is not zero.<br/>It means unknown / empty.</div>
+              <div class="null-count"><b>03</b><span>NULL CELLS</span></div>
+            </aside>
+          </div>
+          <div class="panel-foot"><span class="pulse-dot"></span> BONUS COLUMN SCAN COMPLETE <b>3 NULL TRAPS FOUND</b></div>
+        </section>"""
+    elif phase == "groupby":
+        buckets = vd.get("buckets") or []
+        bucket_html = []
+        for bucket in buckets:
+            name = esc(bucket.get("name", "GROUP"))
+            color_class = "violet" if bucket.get("color") == "purple" else "cyan"
+            bucket_rows = bucket.get("rows") or []
+            mini_rows = "".join(
+                f'<div class="mini-row"><span>#{esc(row[0])}</span><span>{esc(row[1])}</span>'
+                f'<b class="{"null-text" if row[2] is None else ""}">{format_cell(row[2])}</b></div>'
+                for row in bucket_rows
+            )
+            bucket_html.append(
+                f'<div class="bucket {color_class}" data-reveal="0.48">'
+                f'<div class="bucket-rim"></div><div class="bucket-head">BUCKET <b>{name}</b>'
+                f'<span>{len(bucket_rows)} ROWS</span></div><div class="bucket-rows">{mini_rows}</div></div>'
+            )
+        source_data = rows or [
+            row for bucket in buckets for row in (bucket.get("rows") or [])
+        ]
+        source_rows = "".join(
+            f'<div class="source-chip" data-reveal="{0.12 + idx * 0.055:.3f}">'
+            f'<b>#{esc(row[0])}</b><span>{esc(row[1])}</span>'
+            f'<em class="{"null-text" if row[2] is None else ""}">{format_cell(row[2])}</em></div>'
+            for idx, row in enumerate(source_data)
+        )
+        panel_html = f"""
+        <section class="panel group-panel" data-reveal="0.04">
+          <div class="query-bar"><span class="terminal-dot"></span><code>SELECT dept, COUNT(*), COUNT(bonus)<br/>FROM employees <strong>GROUP BY dept</strong>;</code></div>
+          <div class="source-label">SOURCE ROWS <span>6 RECORDS</span></div>
+          <div class="source-rows">{source_rows}</div>
+          <div class="flow-area">
+            <svg viewBox="0 0 900 230" preserveAspectRatio="none" aria-hidden="true">
+              <defs><marker id="arrowC" markerWidth="12" markerHeight="12" refX="8" refY="5" orient="auto"><path d="M0,0 L0,10 L10,5 z" fill="#22d3ee"/></marker><marker id="arrowV" markerWidth="12" markerHeight="12" refX="8" refY="5" orient="auto"><path d="M0,0 L0,10 L10,5 z" fill="#a855f7"/></marker></defs>
+              <path class="flow-path cyan-path" d="M180 4 C180 92 260 80 265 218" marker-end="url(#arrowC)"/>
+              <path class="flow-path cyan-path" d="M315 4 C315 96 290 120 275 218" marker-end="url(#arrowC)"/>
+              <path class="flow-path cyan-path" d="M450 4 C450 112 350 118 285 218" marker-end="url(#arrowC)"/>
+              <path class="flow-path violet-path" d="M560 4 C560 98 640 88 650 218" marker-end="url(#arrowV)"/>
+              <path class="flow-path violet-path" d="M670 4 C670 105 680 132 660 218" marker-end="url(#arrowV)"/>
+              <path class="flow-path violet-path" d="M780 4 C780 95 715 130 675 218" marker-end="url(#arrowV)"/>
+            </svg>
+            <span class="flow-label">MAGNETIC GROUPING</span>
+          </div>
+          <div class="bucket-zone">{''.join(bucket_html)}</div>
+          <div class="panel-foot"><span class="pulse-dot"></span> SAME DEPT → SAME BUCKET <b>NULL VALUES STAY VISIBLE</b></div>
+        </section>"""
+    elif phase == "count_star":
+        counts = vd.get("counts") or {}
+        panel_html = f"""
+        <section class="panel scan-panel star-panel" data-reveal="0.04">
+          <div class="scan-title" data-reveal="0.06"><span class="scan-icon cyan-icon">✳</span><div><b>COUNT(*)</b><small>SCANS WHOLE ROW · NULLS INCLUDED</small></div><span class="live-badge">LIVE SCAN</span></div>
+          <div class="scan-table" data-reveal="0.17">{table_markup(count_mode="star")}<div class="horizontal-laser"></div></div>
+          <div class="counter-row" data-reveal="0.68">
+            <div class="counter cyan-counter"><small>IT</small><b>{esc(counts.get('IT', 3))}</b><span>ROWS</span></div>
+            <div class="counter violet-counter"><small>SALES</small><b>{esc(counts.get('SALES', 3))}</b><span>ROWS</span></div>
+            <div class="counter green-counter"><small>TOTAL</small><b>{esc(counts.get('TOTAL', 6))}</b><span>COUNTED</span></div>
+          </div>
+          <div class="panel-foot"><span class="pulse-dot"></span> SCANNING WHOLE ROWS <b>EVERY EXISTING ROW = +1</b></div>
+        </section>"""
+    else:
+        counts = vd.get("counts") or {}
+        verdict_rows = vd.get("verdict") or []
+        verdict_html = "".join(
+            f'<div class="verdict-row"><b>{esc(item.get("dept", ""))}</b>'
+            f'<span>{esc(item.get("star", ""))}</span><strong>{esc(item.get("col", ""))}</strong></div>'
+            for item in verdict_rows
+        )
+        panel_html = f"""
+        <section class="panel scan-panel col-panel" data-reveal="0.04">
+          <div class="scan-title" data-reveal="0.06"><span class="scan-icon violet-icon">⌖</span><div><b>COUNT(bonus)</b><small>INSPECTS TARGET COLUMN ONLY · SKIPS NULL</small></div><span class="live-badge violet-live">COLUMN SCAN</span></div>
+          <div class="scan-table column-scan" data-reveal="0.16">{table_markup(count_mode="col")}<div class="vertical-laser"></div></div>
+          <div class="counter-row" data-reveal="0.52">
+            <div class="counter cyan-counter"><small>IT</small><b>{esc(counts.get('IT', 2))}</b><span>VALUES</span></div>
+            <div class="counter violet-counter"><small>SALES</small><b>{esc(counts.get('SALES', 1))}</b><span>VALUES</span></div>
+            <div class="counter green-counter"><small>TOTAL</small><b>{esc(counts.get('TOTAL', 3))}</b><span>NON-NULL</span></div>
+          </div>
+          <div class="verdict" data-reveal="0.72">
+            <div class="verdict-head"><span>DEPARTMENT</span><span>COUNT(*)</span><b>COUNT(bonus)</b></div>
+            {verdict_html}
+          </div>
+        </section>"""
+
+    narration = esc(scene.get("narration") or "")
+    footer = esc(vd.get("takeaway") or vd.get("footer_note") or "")
+    idx = max(0, int(vd.get("_scene_idx", scene_idx)))
+    total = max(1, int(vd.get("_total_scenes", 4)))
+    segments = "".join(
+        f'<i class="{"done" if i < idx else ("active" if i == idx else "")}"></i>'
+        for i in range(total)
+    )
+    scale = min(width / 1080.0, height / 1920.0)
+    template = """<!doctype html>
+<html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:@@W@@px;height:@@H@@px;overflow:hidden;background:#040a18;color:#f4fbff;font-family:Inter,"Segoe UI",Arial,sans-serif}
+.viewport{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse at 52% 35%,#10213b 0,#071326 52%,#030915 100%)}
+.canvas{width:1080px;height:1920px;position:relative;overflow:hidden;transform:scale(@@S@@);transform-origin:center;background:radial-gradient(ellipse at 48% 37%,rgba(15,40,68,.58),transparent 60%),linear-gradient(155deg,#07162d,#050d1e 55%,#071429)}
+.canvas:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(34,211,238,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.035) 1px,transparent 1px);background-size:38px 38px;mask-image:linear-gradient(to bottom,transparent,#000 13%,#000 86%,transparent);animation:gridpan 24s linear infinite}
+.frame{position:absolute;inset:25px;border:2px solid rgba(87,190,225,.68);border-radius:25px;clip-path:polygon(0 1.7%,2.2% 0,39% 0,41% 1%,63% 1%,65% 0,98% 0,100% 1.7%,100% 98.3%,98% 100%,2% 100%,0 98.3%);box-shadow:inset 0 0 42px rgba(34,211,238,.075),0 0 28px rgba(34,211,238,.08)}
+.frame:after{content:"";position:absolute;inset:10px;border:1px solid rgba(80,176,208,.27);border-radius:18px;pointer-events:none}
+.content{position:absolute;inset:49px 53px 48px;display:grid;grid-template-rows:228px 1fr 208px;gap:18px;z-index:1}
+.top{display:flex;flex-direction:column;justify-content:space-between}
+.brand-row{display:flex;align-items:center;justify-content:space-between}
+.brand{display:inline-flex;gap:11px;align-items:center;color:#73e8fa;font:800 18px "Cascadia Code",Consolas,monospace;letter-spacing:2px}
+.brand-mark{width:13px;height:13px;border-radius:50%;background:#22d3ee;box-shadow:0 0 16px #22d3ee}
+.platform{color:#7196aa;font:700 15px "Cascadia Code",Consolas,monospace;letter-spacing:2px}
+.segments{display:flex;gap:9px;margin-top:18px}
+.segments i{height:7px;flex:1;border-radius:9px;background:rgba(125,166,188,.17)}
+.segments i.done{background:#287b95}.segments i.active{background:#22d3ee;box-shadow:0 0 15px #22d3ee}
+.main-title{text-align:center;font-size:69px;line-height:1.04;letter-spacing:-2.7px;font-weight:900;color:#eaf7ff;text-shadow:0 0 28px rgba(34,211,238,.19)}
+.main-title em{font-style:normal;color:#72edff}
+.scene-label{display:flex;align-items:center;justify-content:center;gap:17px;color:#97b4c8;font:700 20px "Cascadia Code",Consolas,monospace;letter-spacing:2px}
+.scene-label b{color:@@ACCENT@@}.scene-label i{width:48px;height:1px;background:linear-gradient(90deg,transparent,@@ACCENT@@)}
+.arena{position:relative;min-height:0;border:2px solid rgba(93,178,207,.62);border-radius:22px;background:linear-gradient(145deg,rgba(8,23,43,.94),rgba(6,14,31,.97));box-shadow:inset 0 0 48px rgba(34,211,238,.055),0 14px 36px rgba(0,0,0,.25);overflow:hidden;padding:27px}
+.arena:before,.arena:after{content:"";position:absolute;width:88px;height:14px;border-top:2px solid rgba(94,196,225,.58);top:0}
+.arena:before{left:42%}.arena:after{right:4%;width:28px}
+.panel{height:100%;display:flex;flex-direction:column;position:relative;z-index:1}
+.panel-head{height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 4px 15px;border-bottom:1px solid rgba(94,178,207,.28);color:#8bcbe0;font:800 22px "Cascadia Code",Consolas,monospace;letter-spacing:1.4px}
+.status{font-size:15px;color:#7fa0b4}
+.trap-layout{flex:1;min-height:0;display:grid;grid-template-columns:1.45fr .72fr;gap:22px;align-items:stretch;padding:28px 0}
+.table-wrap{display:flex;align-items:stretch;padding:17px;border:1px solid rgba(76,147,185,.48);border-radius:13px;background:rgba(5,15,31,.85);box-shadow:inset 0 0 30px rgba(34,211,238,.045)}
+.sql-table{width:100%;border-collapse:separate;border-spacing:7px 8px;table-layout:fixed;font-family:"Cascadia Code",Consolas,monospace}
+.table-wrap .sql-table{height:100%}
+.sql-table th{height:54px;color:#c9e5f2;background:linear-gradient(180deg,#203752,#14253d);border:1px solid #476786;font-size:23px;letter-spacing:.5px}
+.sql-table td{height:68px;text-align:center;color:#eef7ff;background:linear-gradient(135deg,#1a2e49,#13243b);border:1px solid rgba(99,142,180,.47);font-size:28px;font-weight:800}
+.sql-table .null-cell{color:#ffe0e5;background:linear-gradient(180deg,rgba(244,63,94,.8),rgba(148,32,53,.86));border-color:#ff7c8e;box-shadow:0 0 17px rgba(244,63,94,.28)}
+.null-callout{height:100%;min-height:500px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border:1px solid rgba(244,105,120,.4);border-radius:15px;background:linear-gradient(160deg,rgba(35,24,43,.88),rgba(11,19,38,.85));padding:20px}
+.xray-icon{position:relative;width:126px;height:126px;border:3px solid #f43f5e;border-radius:50%;box-shadow:0 0 29px rgba(244,63,94,.32);display:grid;place-items:center;margin-bottom:23px}
+.xray-icon:before{content:"";position:absolute;width:86px;height:4px;background:#22d3ee;box-shadow:0 0 16px #22d3ee;transform:rotate(-45deg)}
+.xray-icon span{width:40px;height:40px;border:3px solid #ffc2cb;border-radius:50%;box-shadow:0 0 12px #f43f5e}
+.xray-icon i{position:absolute;width:39px;height:7px;right:-26px;bottom:14px;transform:rotate(45deg);background:#f43f5e;border-radius:5px}
+.callout-kicker{font:800 16px "Cascadia Code",Consolas,monospace;color:#fb7185;letter-spacing:3px}
+.callout-title{font-size:40px;line-height:1.08;font-weight:900;color:#ff8292;margin:9px 0}
+.callout-line{width:78%;height:1px;background:linear-gradient(90deg,transparent,#f43f5e,transparent);margin:13px 0}
+.callout-note{color:#b6cbd9;font-size:21px;line-height:1.42}
+.null-count{display:flex;align-items:center;gap:12px;margin-top:26px;color:#ff9bab;font:700 15px "Cascadia Code",Consolas,monospace}
+.null-count b{font-size:36px;color:#fb7185}
+.panel-foot{min-height:54px;display:flex;align-items:center;gap:12px;margin-top:auto;padding:12px 7px 0;border-top:1px solid rgba(94,178,207,.23);font:700 16px "Cascadia Code",Consolas,monospace;color:#74bbd1;letter-spacing:.7px}
+.panel-foot b{margin-left:auto;color:#b8f6ff}.pulse-dot{width:10px;height:10px;border-radius:50%;background:#10b981;box-shadow:0 0 13px #10b981}
+.query-bar{padding:16px 20px;border:1px solid rgba(34,211,238,.4);border-radius:12px;background:#071426;color:#ccebf5;font:700 21px/1.45 "Cascadia Code",Consolas,monospace}
+.query-bar strong{color:#facc15;text-shadow:0 0 13px rgba(250,204,21,.5)}.terminal-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#10b981;margin-right:10px;box-shadow:0 0 10px #10b981}
+.source-label{display:flex;justify-content:space-between;margin:17px 4px 9px;color:#88aabd;font:800 15px "Cascadia Code",Consolas,monospace;letter-spacing:2px}
+.source-label span{color:#7896aa}
+.source-rows{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.source-chip{display:flex;align-items:center;justify-content:space-between;padding:11px 13px;border:1px solid rgba(86,141,180,.42);border-radius:8px;background:rgba(18,37,60,.84);color:#dceefa;font:700 18px "Cascadia Code",Consolas,monospace}
+.source-chip em{font-style:normal;color:#a9d8e9}.source-chip .null-text,.mini-row .null-text{color:#ff788b}
+.group-panel{justify-content:space-between}
+.flow-area{height:185px;min-height:185px;max-height:420px;flex:1;position:relative;margin:1px 0 -4px}
+.flow-area svg{width:100%;height:100%;overflow:visible}
+.flow-path{fill:none;stroke-width:4;stroke-dasharray:11 10;animation:flowdash 1.1s linear infinite;filter:drop-shadow(0 0 5px currentColor)}
+.cyan-path{stroke:#22d3ee;color:#22d3ee}.violet-path{stroke:#a855f7;color:#a855f7}
+.flow-label{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);padding:5px 12px;background:#08172a;color:#8fdced;font:800 14px "Cascadia Code",Consolas,monospace;letter-spacing:2px}
+.bucket-zone{display:grid;grid-template-columns:1fr 1fr;gap:20px;min-height:305px}
+.bucket{position:relative;border:2px solid;border-radius:18px 18px 37px 37px;padding:19px 19px 23px;overflow:hidden;background:linear-gradient(180deg,rgba(34,211,238,.14),rgba(8,22,41,.92));box-shadow:inset 0 0 33px rgba(34,211,238,.08)}
+.bucket.violet{border-color:rgba(168,85,247,.8);background:linear-gradient(180deg,rgba(168,85,247,.18),rgba(14,18,42,.95));box-shadow:inset 0 0 33px rgba(168,85,247,.09)}
+.bucket.cyan{border-color:rgba(34,211,238,.8)}
+.bucket-rim{position:absolute;left:-3px;right:-3px;top:-12px;height:34px;border:2px solid currentColor;border-radius:50%;color:#22d3ee;background:rgba(11,29,48,.82)}
+.bucket.violet .bucket-rim{color:#a855f7}
+.bucket-head{position:relative;z-index:1;display:flex;align-items:center;gap:12px;color:#84cce0;font:700 15px "Cascadia Code",Consolas,monospace;letter-spacing:1px;margin:4px 0 13px}
+.bucket-head b{font-size:25px;color:#74edff}.bucket.violet .bucket-head b{color:#d8a7ff}.bucket-head span{margin-left:auto;color:#93a9bb;font-size:14px}
+.bucket-rows{display:flex;flex-direction:column;gap:7px}
+.mini-row{display:grid;grid-template-columns:.6fr .8fr 1fr;gap:6px;padding:9px 10px;border:1px solid rgba(101,150,184,.36);border-radius:7px;background:rgba(6,16,33,.68);color:#c8e0ed;font:700 16px "Cascadia Code",Consolas,monospace}
+.mini-row b{text-align:right;color:#9ed8e9}
+.scan-title{height:90px;display:flex;align-items:center;gap:17px;border-bottom:1px solid rgba(101,173,198,.3);margin-bottom:19px}
+.scan-title>div{display:flex;flex-direction:column;gap:6px}.scan-title>div b{font-size:45px;color:#72edff}.col-panel .scan-title>div b{color:#d4a0ff}
+.scan-title small{font:700 15px "Cascadia Code",Consolas,monospace;color:#93acbd;letter-spacing:1.2px}
+.scan-icon{width:58px;height:58px;border-radius:13px;display:grid;place-items:center;font-size:38px}
+.cyan-icon{color:#22d3ee;border:1px solid #22d3ee;background:rgba(34,211,238,.12);box-shadow:0 0 18px rgba(34,211,238,.16)}
+.violet-icon{color:#c084fc;border:1px solid #a855f7;background:rgba(168,85,247,.12);box-shadow:0 0 18px rgba(168,85,247,.16)}
+.live-badge{margin-left:auto;padding:9px 12px;border:1px solid rgba(34,211,238,.55);border-radius:8px;color:#5ee7f7;font:800 13px "Cascadia Code",Consolas,monospace;letter-spacing:1px}
+.violet-live{border-color:rgba(168,85,247,.62);color:#d2a1ff}
+.scan-table{position:relative;flex:1;min-height:515px;padding:9px 13px;border:1px solid rgba(82,144,184,.42);border-radius:12px;background:rgba(4,13,28,.78);overflow:hidden}
+.scan-table .sql-table{border-spacing:6px 7px}
+.scan-table>.sql-table{height:100%}
+.scan-table .sql-table th{height:43px;font-size:17px}
+.scan-table .sql-table td{height:66px;font-size:22px}
+.scan-table .scan-head{color:#67e8f9}
+.count-row td{background:rgba(16,185,129,.17);border-color:rgba(16,185,129,.54)}
+.count-row .null-cell{background:linear-gradient(180deg,rgba(244,63,94,.78),rgba(148,32,53,.82))}
+.scan-mark{width:130px;text-align:center!important;background:transparent!important;border:0!important}
+.scan-mark b{font-size:27px;color:#4ade80;text-shadow:0 0 15px rgba(74,222,128,.5)}
+.scan-mark .skip{font-size:15px;color:#fb7185;border:1px solid #f43f5e;border-radius:6px;padding:8px 6px;background:rgba(244,63,94,.12)}
+.horizontal-laser{position:absolute;left:20px;right:138px;top:14%;height:5px;background:#5ef7ff;border-radius:9px;box-shadow:0 0 8px #22d3ee,0 0 22px #22d3ee,0 0 40px rgba(34,211,238,.8);animation:scanY 4.2s ease-in-out infinite;pointer-events:none}
+.vertical-laser{position:absolute;top:47px;bottom:13px;right:153px;width:4px;background:#d8a2ff;border-radius:8px;box-shadow:0 0 9px #a855f7,0 0 23px #a855f7;animation:scanX 3.9s ease-in-out infinite;pointer-events:none}
+.target-head,.target-cell{background-color:rgba(168,85,247,.2)!important;border-color:rgba(192,132,252,.72)!important}
+.counter-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:13px;margin:21px 0}
+.counter{height:132px;border:1px solid;border-radius:12px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1.5fr;align-items:center;padding:13px 17px;background:rgba(10,24,43,.83)}
+.counter small{font:800 16px "Cascadia Code",Consolas,monospace;color:#91adbf;letter-spacing:1.5px}
+.counter b{grid-column:2;grid-row:1/3;text-align:right;font:900 58px "Cascadia Code",Consolas,monospace}
+.counter span{font:700 13px "Cascadia Code",Consolas,monospace;color:#8ea8ba}
+.cyan-counter{border-color:rgba(34,211,238,.48)}.cyan-counter b{color:#67e8f9}
+.violet-counter{border-color:rgba(168,85,247,.48)}.violet-counter b{color:#c084fc}
+.green-counter{border-color:rgba(16,185,129,.56)}.green-counter b{color:#4ade80}
+.verdict{border:1px solid rgba(168,85,247,.48);border-radius:10px;padding:9px 12px;background:rgba(26,17,43,.55)}
+.verdict-head,.verdict-row{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:8px;align-items:center;padding:9px 8px;text-align:center;font:700 16px "Cascadia Code",Consolas,monospace}
+.verdict-head{color:#aebdca;font-size:13px;border-bottom:1px solid rgba(168,85,247,.33)}
+.verdict-head b,.verdict-row strong{color:#d2a1ff}.verdict-row{color:#cfe5f0;border-bottom:1px solid rgba(120,140,160,.13)}.verdict-row:last-child{border:0}.verdict-row span{color:#4ee8f7}
+.bottom{display:flex;flex-direction:column;justify-content:center;gap:12px;position:relative}
+.caption-card{min-height:101px;display:flex;align-items:center;gap:16px;padding:17px 21px;border:1px solid rgba(89,165,194,.42);border-radius:14px;background:linear-gradient(110deg,rgba(16,35,57,.93),rgba(7,17,34,.92));box-shadow:inset 0 0 22px rgba(34,211,238,.04)}
+.wave{height:32px;display:flex;align-items:center;gap:4px;flex:none}
+.wave i{width:4px;height:10px;border-radius:5px;background:#22d3ee;animation:wave .8s ease-in-out infinite alternate}
+.wave i:nth-child(2n){height:21px;animation-delay:.18s}.wave i:nth-child(3n){height:15px;animation-delay:.35s}.wave i:nth-child(4n){height:26px;animation-delay:.1s}
+.caption-copy{color:#d4e6f0;font-size:20px;line-height:1.35;font-weight:650}
+.takeaway{text-align:center;color:#83eafa;font:800 19px "Cascadia Code",Consolas,monospace;letter-spacing:.4px}
+.takeaway b{color:#f3f9fd}.corner-label{position:absolute;writing-mode:vertical-rl;color:rgba(111,171,193,.56);font:700 13px "Cascadia Code",Consolas,monospace;letter-spacing:3px;top:47%;z-index:1}
+.corner-label.left{left:11px;transform:rotate(180deg)}.corner-label.right{right:11px}
+[data-reveal]{opacity:0;transform:translateY(14px);transition:opacity .3s ease,transform .3s ease}
+@keyframes gridpan{to{background-position:38px 38px}}
+@keyframes flowdash{to{stroke-dashoffset:-42}}
+@keyframes scanY{0%{top:7%}100%{top:91%}}
+@keyframes scanX{0%{transform:translateY(-18px)}100%{transform:translateY(18px)}}
+@keyframes wave{to{transform:scaleY(.35);opacity:.55}}
+</style></head>
+<body><div class="viewport"><div class="canvas">
+  <div class="frame"></div><div class="corner-label left">STATUS TELEMETRY</div><div class="corner-label right">REELS / SHORTS 9:16</div>
+  <div class="content">
+    <header class="top">
+      <div class="brand-row"><div class="brand"><span class="brand-mark"></span>STUDIO V17 <span>•</span> SQL X-RAY ARENA</div><div class="platform">1080 × 1920&nbsp; / &nbsp;VERTICAL</div></div>
+      <div class="segments">@@SEGMENTS@@</div>
+      <h1 class="main-title"><em>COUNT(*)</em> vs COUNT(bonus)</h1>
+      <div class="scene-label"><i></i><b>SCENE @@STEP@@</b><span>@@SECTION@@</span><i></i></div>
+    </header>
+    <main class="arena">@@PANEL@@</main>
+    <footer class="bottom"><div class="caption-card"><div class="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="caption-copy">@@NARRATION@@</div></div><div class="takeaway">@@FOOTER@@</div></footer>
+  </div>
+</div></div>
+<script>
+window.__setStudioProgress=function(wp){const p=Math.max(0,Math.min(1,Number(wp)||0));document.querySelectorAll('[data-reveal]').forEach(el=>{const d=Number(el.dataset.reveal||0);const f=Math.max(0,Math.min(1,(p-d+.08)/.12));el.style.opacity=f.toFixed(3);el.style.transform='translateY('+((1-f)*14).toFixed(1)+'px)'});};
+window.__setStudioProgress(1);
+</script></body></html>"""
+    replacements = {
+        "@@W@@": str(width),
+        "@@H@@": str(height),
+        "@@S@@": f"{scale:.6f}",
+        "@@ACCENT@@": accent,
+        "@@SEGMENTS@@": segments,
+        "@@STEP@@": step,
+        "@@SECTION@@": section_title,
+        "@@PANEL@@": panel_html,
+        "@@NARRATION@@": narration,
+        "@@FOOTER@@": footer,
+    }
+    for token, value in replacements.items():
+        template = template.replace(token, value)
+    return template
+
+
 def _build_pro_html(scene: Dict[str, Any], width: int, height: int, tone: str = "auto_2026_director") -> str:
     vd = dict(scene.get("visual_data") or {})
     mode = str(scene.get("visual_type") or vd.get("_pro_mode") or "v24_editorial_cards")
@@ -541,6 +948,9 @@ def _build_pro_html(scene: Dict[str, Any], width: int, height: int, tone: str = 
         "acc": acc,
         "vd": vd,
     }
+
+    if mode == "v17_sql_groupby_xray":
+        return _build_v17_sql_xray_html(scene, width, height)
 
     return f"""<!DOCTYPE html>
 <html>
@@ -709,6 +1119,214 @@ def _build_pro_html(scene: Dict[str, Any], width: int, height: int, tone: str = 
       res.innerHTML = `<div style="font-size:30px;font-weight:900;color:#FFFFFF;">${{esc(vd.result_badge || 'OUTPUT')}}</div>` +
         `<div class="pill-badge" style="background:${{acc}}24;color:${{acc}};border:2px solid ${{acc}}">${{esc(vd.metric || 'SQL VERIFIED')}}</div>`;
       stage.appendChild(addReveal(res, 0.45));
+
+    }} else if (ST.mode === 'v17_sql_groupby_xray') {{
+      const phase = vd.phase || 'trap';
+      const rows = vd.rows || [];
+      const nullSet = new Set(vd.null_indices || []);
+      const cols = vd.columns || ['emp_id', 'dept', 'bonus'];
+      const CSN = '#22d3ee', CVL = '#a855f7', CGRN = '#10b981', CRED = '#f43f5e';
+
+      const kf = document.createElement('style');
+      kf.textContent = `
+        @keyframes v17drift {{ 0% {{transform:translateY(0);opacity:0}} 12% {{opacity:.85}} 100% {{transform:translateY(-420px);opacity:0}} }}
+        @keyframes v17sweepY {{ 0% {{top:2%}} 100% {{top:96%}} }}
+        @keyframes v17jitter {{ 0%,100% {{transform:translateX(0)}} 25% {{transform:translateX(-4px)}} 75% {{transform:translateX(4px)}} }}
+        @keyframes v17glowRed {{ 0%,100% {{box-shadow:0 0 0 rgba(244,63,94,0)}} 50% {{box-shadow:0 0 20px rgba(244,63,94,.9)}} }}
+        @keyframes v17squash {{ 0% {{transform:scaleY(1)}} 35% {{transform:scaleX(1.05) scaleY(.95)}} 70% {{transform:scale(1)}} 100% {{transform:scale(1)}} }}
+        @keyframes v17scanX {{ 0%,100% {{opacity:.45}} 50% {{opacity:1}} }}
+      `;
+      document.head.appendChild(kf);
+
+      const amb = document.createElement('div');
+      amb.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0;';
+      for (let i = 0; i < 22; i++) {{
+        const p = document.createElement('div');
+        const sz = (4 + Math.random() * 5).toFixed(1);
+        p.style.cssText = `position:absolute;left:${{(Math.random()*100).toFixed(1)}}%;bottom:-24px;width:${{sz}}px;height:${{sz}}px;border-radius:50%;background:${{i%3===0?CVL:CSN}};opacity:.55;animation:v17drift ${{(6+Math.random()*6).toFixed(1)}}s linear ${{(Math.random()*6).toFixed(1)}}s infinite;`;
+        amb.appendChild(p);
+      }}
+      stage.appendChild(amb);
+
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:relative;z-index:2;flex:1;display:flex;flex-direction:column;justify-content:space-evenly;gap:12px;';
+      stage.appendChild(wrap);
+
+      const cellTxt = (v) => (v === null || v === undefined || v === '') ? 'NULL' : String(v);
+      const buildTable = (tintTrap) => {{
+        const t = document.createElement('div');
+        t.className = 'card';
+        t.style.cssText = 'position:relative;overflow:hidden;padding:16px 18px;';
+        const hd = document.createElement('div');
+        hd.style.cssText = 'display:grid;grid-template-columns:0.8fr 1fr 1.3fr;gap:10px;margin-bottom:12px;';
+        cols.forEach(c => {{
+          const h = document.createElement('div');
+          h.className = 'mono';
+          h.style.cssText = 'font-size:21px;font-weight:900;color:#94A3B8;text-align:center;letter-spacing:1px;';
+          h.textContent = c;
+          hd.appendChild(h);
+        }});
+        t.appendChild(addReveal(hd, 0.04));
+        rows.forEach((r, i) => {{
+          const isNull = nullSet.has(i);
+          const row = document.createElement('div');
+          row.style.cssText = 'display:grid;grid-template-columns:0.8fr 1fr 1.3fr;gap:10px;margin-bottom:11px;align-items:center;';
+          r.forEach((v, ci) => {{
+            const isTarget = (ci === 2);
+            let bg = 'rgba(20,32,58,0.92)', bd = 'rgba(148,163,184,0.22)', fg = '#F8FAFC';
+            if (tintTrap && isTarget && isNull) {{ bg = 'rgba(244,63,94,0.22)'; bd = CRED; fg = '#FDA4AF'; }}
+            const c = document.createElement('div');
+            c.className = 'mono';
+            c.style.cssText = `text-align:center;font-size:28px;font-weight:800;padding:16px 8px;border-radius:12px;background:${{bg}};border:1.8px solid ${{bd}};color:${{fg}};`;
+            if (tintTrap && isTarget && isNull) {{
+              c.style.animation = 'v17glowRed 1.1s ease-in-out infinite';
+              const inner = document.createElement('span');
+              inner.style.cssText = 'display:inline-block;animation:v17jitter .35s ease-in-out infinite;';
+              inner.textContent = cellTxt(v);
+              c.appendChild(inner);
+            }} else {{
+              c.textContent = cellTxt(v);
+            }}
+            row.appendChild(c);
+          }});
+          t.appendChild(addReveal(row, 0.12 + i * 0.06));
+        }});
+        return t;
+      }};
+
+      if (phase === 'trap') {{
+        const lbl = document.createElement('div');
+        lbl.className = 'card';
+        lbl.style.cssText = 'text-align:center;';
+        lbl.innerHTML = `<div class="mono" style="font-size:22px;font-weight:900;color:${{CSN}};">X-RAY SCAN ▸ TABLE: ${{esc(vd.table_name || 'employees')}}</div><div style="font-size:20px;color:#94A3B8;margin-top:6px;">${{rows.length}} rows · ${{(vd.null_indices||[]).length}} NULL cells in the bonus column</div>`;
+        wrap.appendChild(addReveal(lbl, 0.02));
+        const t = buildTable(true);
+        const scan = document.createElement('div');
+        scan.style.cssText = `position:absolute;left:4%;right:4%;top:2%;height:4px;background:linear-gradient(90deg,transparent,${{CSN}},transparent);box-shadow:0 0 20px ${{CSN}};animation:v17sweepY 2.8s ease-in-out infinite;`;
+        t.appendChild(scan);
+        wrap.appendChild(t);
+        const call = document.createElement('div');
+        call.className = 'card';
+        call.style.cssText = `border-color:${{CRED}};border-left:10px solid ${{CRED}};color:#FECDD3;font-size:26px;font-weight:900;text-align:center;`;
+        call.textContent = vd.callout || '⚠️ NULL = Empty / Missing Value!';
+        wrap.appendChild(addReveal(call, 0.55));
+
+      }} else if (phase === 'groupby') {{
+        const sql = document.createElement('div');
+        sql.className = 'code-bar';
+        sql.textContent = vd.sql_clause || 'SELECT dept, COUNT(*), COUNT(bonus) FROM employees GROUP BY dept;';
+        wrap.appendChild(addReveal(sql, 0.04));
+        const rowWrap = document.createElement('div');
+        rowWrap.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;';
+        (vd.buckets || []).forEach((bk, bi) => {{
+          const col = (bk.color === 'purple') ? CVL : CSN;
+          const b = document.createElement('div');
+          b.className = 'card';
+          b.style.cssText = `border-color:${{col}};display:flex;flex-direction:column;justify-content:space-evenly;gap:8px;animation:v17squash .6s ease ${{(0.4 + bi*0.2).toFixed(2)}}s;`;
+          const head = document.createElement('div');
+          head.style.cssText = `display:flex;justify-content:space-between;align-items:center;color:${{col}};font-weight:900;font-size:23px;`;
+          head.innerHTML = `<span>BUCKET: ${{esc(bk.name)}}</span><span class="mono" style="font-size:19px;color:#94A3B8;">${{(bk.rows||[]).length}} rows</span>`;
+          b.appendChild(head);
+          (bk.rows || []).forEach((r, ri) => {{
+            const isNull = (r[2] === null || r[2] === undefined);
+            const mc = document.createElement('div');
+            mc.className = 'row-item';
+            mc.style.cssText = `font-size:21px;padding:11px 12px;margin-bottom:0;` + (isNull ? `border-color:${{CRED}}88;background:rgba(244,63,94,.12);color:#FDA4AF;` : '');
+            mc.textContent = `#${{r[0]}} | ${{esc(r[1])}} | bonus: ${{isNull ? 'NULL' : esc(r[2])}}`;
+            b.appendChild(addReveal(mc, 0.20 + bi*0.10 + ri*0.07));
+          }});
+          rowWrap.appendChild(addReveal(b, 0.12 + bi*0.10));
+        }});
+        wrap.appendChild(rowWrap);
+
+      }} else if (phase === 'count_star') {{
+        const banner = document.createElement('div');
+        banner.className = 'card';
+        banner.style.cssText = `border-color:${{CGRN}};text-align:center;`;
+        banner.innerHTML = `<div class="mono" style="font-size:30px;font-weight:900;color:${{CGRN}};">COUNT(*)</div><div style="font-size:22px;color:#E2E8F0;margin-top:6px;">${{esc(vd.sub || 'Scans Entire Row Existence (Includes NULLs)')}}</div>`;
+        wrap.appendChild(addReveal(banner, 0.04));
+
+        const t = document.createElement('div');
+        t.className = 'card';
+        t.style.cssText = 'position:relative;overflow:hidden;padding:14px 18px;';
+        const laser = document.createElement('div');
+        laser.style.cssText = `position:absolute;left:3%;right:3%;top:2%;height:5px;background:${{CSN}};box-shadow:0 0 24px ${{CSN}};animation:v17sweepY 3.6s linear infinite;`;
+        t.appendChild(laser);
+        rows.forEach((r, i) => {{
+          const isNull = nullSet.has(i);
+          const rr = document.createElement('div');
+          rr.style.cssText = `display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;margin-bottom:7px;border-radius:12px;background:rgba(16,185,129,0.16);border:1.8px solid ${{CGRN}}88;font-size:23px;font-weight:800;color:#D1FAE5;`;
+          rr.innerHTML = `<span class="mono">#${{r[0]}} · ${{esc(r[1])}} · ${{isNull ? 'NULL' : esc(r[2])}} ${{isNull ? '<span style="color:#94A3B8;font-size:19px;">row exists!</span>' : ''}}</span><span class="mono" style="color:${{CGRN}};font-weight:900;font-size:25px;">+1</span>`;
+          t.appendChild(addReveal(rr, 0.14 + i * 0.08));
+        }});
+        wrap.appendChild(t);
+
+        const cnt = document.createElement('div');
+        cnt.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;';
+        const cts = vd.counts || {{}};
+        [['IT', cts.IT, CSN], ['SALES', cts.SALES, CVL], ['TOTAL', cts.TOTAL, CGRN]].forEach((c, i) => {{
+          const cc = document.createElement('div');
+          cc.className = 'card';
+          cc.style.cssText = `border-color:${{c[2]}};text-align:center;`;
+          cc.innerHTML = `<div class="mono" style="font-size:18px;color:#94A3B8;">${{c[0]}}</div><div class="mono" style="font-size:34px;font-weight:900;color:${{c[2]}};margin-top:4px;">${{c[1]}}</div>`;
+          cnt.appendChild(addReveal(cc, 0.60 + i * 0.06));
+        }});
+        wrap.appendChild(cnt);
+
+      }} else {{
+        const banner = document.createElement('div');
+        banner.className = 'card';
+        banner.style.cssText = `border-color:${{CVL}};text-align:center;`;
+        banner.innerHTML = `<div class="mono" style="font-size:30px;font-weight:900;color:${{CVL}};">COUNT(bonus)</div><div style="font-size:22px;color:#E2E8F0;margin-top:6px;">${{esc(vd.sub || "Inspects ONLY 'bonus' Column (Skips NULLs)")}}</div>`;
+        wrap.appendChild(addReveal(banner, 0.04));
+
+        const t = document.createElement('div');
+        t.className = 'card';
+        t.style.cssText = 'padding:14px 18px;';
+        rows.forEach((r, i) => {{
+          const isNull = nullSet.has(i);
+          const rr = document.createElement('div');
+          rr.style.cssText = `display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;margin-bottom:7px;border-radius:12px;font-size:23px;font-weight:800;` +
+            (isNull ? `background:rgba(244,63,94,0.16);border:1.8px solid ${{CRED}};color:#FDA4AF;animation:v17glowRed 1.1s ease-in-out infinite;`
+                    : `background:rgba(16,185,129,0.16);border:1.8px solid ${{CGRN}}88;color:#D1FAE5;`);
+          const badge = isNull
+            ? `<span class="mono" style="color:${{CRED}};font-weight:900;font-size:22px;">🚫 SKIP (NULL)</span>`
+            : `<span class="mono" style="color:${{CGRN}};font-weight:900;font-size:25px;">+1</span>`;
+          rr.innerHTML = `<span class="mono">#${{r[0]}} · ${{esc(r[1])}} · bonus: ${{isNull ? 'NULL' : esc(r[2])}}</span>${{badge}}`;
+          t.appendChild(addReveal(rr, 0.12 + i * 0.07));
+        }});
+        wrap.appendChild(t);
+
+        const cnt = document.createElement('div');
+        cnt.style.cssText = 'display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;';
+        const cts = vd.counts || {{}};
+        [['IT', cts.IT, CSN], ['SALES', cts.SALES, CVL], ['TOTAL', cts.TOTAL, CGRN]].forEach((c, i) => {{
+          const cc = document.createElement('div');
+          cc.className = 'card';
+          cc.style.cssText = `border-color:${{c[2]}};text-align:center;`;
+          cc.innerHTML = `<div class="mono" style="font-size:18px;color:#94A3B8;">${{c[0]}}</div><div class="mono" style="font-size:34px;font-weight:900;color:${{c[2]}};margin-top:4px;">${{c[1]}}</div>`;
+          cnt.appendChild(addReveal(cc, 0.50 + i * 0.05));
+        }});
+        wrap.appendChild(cnt);
+
+        const vcard = document.createElement('div');
+        vcard.className = 'card';
+        vcard.style.cssText = 'border-color:#FBBF24;padding:14px 18px;';
+        vcard.innerHTML = '<div class="mono" style="font-size:18px;color:#FBBF24;font-weight:900;margin-bottom:8px;">FINAL VERDICT — COUNT(*) vs COUNT(bonus)</div>';
+        (vd.verdict || []).forEach((v, i) => {{
+          const vr = document.createElement('div');
+          vr.style.cssText = 'display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;padding:8px 10px;margin-bottom:6px;border-radius:10px;background:rgba(20,32,58,.7);font-size:22px;font-weight:800;text-align:center;';
+          vr.innerHTML = `<span style="color:#94A3B8;">${{esc(v.dept)}}</span><span class="mono" style="color:${{CSN}};">${{v.star}}</span><span class="mono" style="color:${{CVL}};">${{v.col}}</span>`;
+          vcard.appendChild(addReveal(vr, 0.66 + i * 0.05));
+        }});
+        wrap.appendChild(vcard);
+
+        const tk = document.createElement('div');
+        tk.className = 'footer-pill';
+        tk.style.cssText = `animation:v17scanX 1.6s ease-in-out infinite;font-size:22px;`;
+        tk.textContent = vd.takeaway || 'COUNT(*) = All Rows  |  COUNT(col) = Non-NULL Values Only';
+        wrap.appendChild(addReveal(tk, 0.86));
+      }}
 
     }} else if (ST.mode === 'v18_agent_loop' || ST.mode === 'v26_multi_agent_ops') {{
       const list = vd.steps || vd.stages || [];

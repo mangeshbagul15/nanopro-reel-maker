@@ -46,6 +46,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v10_mega_world_pro", "🚀 Studio V10 — Mega Tech World Pro (8-District 2.5D Enterprise World · In-Place Cutaway · Unified Camera Rig · Ambient Traffic, Fiber & Data Pipelines)"),
     ("v11_security_supplychain", "🛡️ Studio V11 — Supply-Chain & Cyber Incident World (5-Zone 2.5D Infra · Token Theft → SOC Containment → Data Audit · In-Place Consoles · Threat Radar)"),
     ("v12_radial_canvas", "🕸️ Studio V12 — Radial Agent & Pipeline Canvas (Central Hub · Dashed Orbital Rings · 6 Numbered Nodes 01–06 · Floating Mini-Cards · Word-Highlighted Captions)"),
+    ("v17_sql_groupby_xray", "🧬 Studio V17 — SQL GROUP BY & NULL X-Ray Arena (9:16 Vertical · Bucket Grouping + COUNT(*) vs COUNT(col) Race)"),
 ]
 
 
