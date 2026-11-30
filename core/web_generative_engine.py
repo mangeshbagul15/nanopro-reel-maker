@@ -1088,10 +1088,14 @@ def capture_studio_playwright_frames(
                     {"wp": round(word_blend, 4), "lp": round(lin_p, 4)},
                 )
             out_file = out_dir / f"frame_{f:04d}.{ext}"
-            if ext == "png":
-                page.screenshot(path=str(out_file), type="png")
-            else:
-                page.screenshot(path=str(out_file), type="jpeg", quality=96)
+            try:
+                if ext == "png":
+                    page.screenshot(path=str(out_file), type="png", timeout=90000)
+                else:
+                    page.screenshot(path=str(out_file), type="jpeg", quality=96, timeout=90000)
+            except Exception:
+                page.screenshot(path=str(out_file), type="jpeg" if ext == "jpg" else "png",
+                                quality=90, timeout=90000, animations="allow", caret="initial")
         browser.close()
         return True
     finally:
