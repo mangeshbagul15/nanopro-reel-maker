@@ -2184,7 +2184,7 @@ def _enforce_engine_style(
 
     return timeline
 
-def generate_video_titles(topic: str, channel_tag: str = "@Code_With_Mangesh") -> List[Dict[str, str]]:
+def generate_video_titles(topic: str, channel_tag: str = "MangeshDataAI") -> List[Dict[str, str]]:
     """
     Generates 6 distinct, high-CTR, viral titles categorized by marketing hooks.
     """
@@ -2528,7 +2528,7 @@ def _extract_json(text: str) -> Dict[str, Any]:
 def generate_viral_meta(
     topic: str,
     timeline: Optional[Dict[str, Any]] = None,
-    channel_tag: str = "@Code_With_Mangesh"
+    channel_tag: str = "MangeshDataAI"
 ) -> Dict[str, Any]:
     """
     Generates high-engagement YouTube Shorts & Instagram Reels titles, description, and hashtags.
