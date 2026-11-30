@@ -1392,12 +1392,10 @@ html,body{width:@@W@@px;height:@@H@@px;overflow:hidden;background:#040a18;color:
 @keyframes gridpan{to{background-position:38px 38px}}
 @keyframes wave{to{transform:scaleY(.35);opacity:.55}}
 @keyframes blkPulse{0%,100%{box-shadow:0 0 14px rgba(52,211,153,.3),inset 0 0 14px rgba(52,211,153,.1)}50%{box-shadow:0 0 30px rgba(52,211,153,.55),inset 0 0 22px rgba(52,211,153,.2)}}
-.arena{animation:arenaBreath 9s ease-in-out infinite}
-@keyframes arenaBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.006)}}
 .scanlines{position:absolute;inset:0;pointer-events:none;z-index:5;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
 .fx-vignette{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,transparent 52%,rgba(2,4,10,.55) 100%)}
-.fx-laser{position:absolute;left:6%;right:6%;height:3px;top:8%;background:linear-gradient(90deg,transparent,#22d3ee,#a855f7,transparent);box-shadow:0 0 18px #22d3ee,0 0 46px rgba(168,85,247,.55);animation:fxLaser 4.6s ease-in-out infinite;pointer-events:none;z-index:6;border-radius:99px}
-@keyframes fxLaser{0%,100%{top:6%;opacity:.12}50%{top:90%;opacity:.9}}
+.fx-laser{position:absolute;left:6%;right:6%;height:3px;top:6%;background:linear-gradient(90deg,transparent,#22d3ee,#a855f7,transparent);box-shadow:0 0 18px #22d3ee,0 0 46px rgba(168,85,247,.55);transform:translateY(0);animation:fxLaser 4.6s ease-in-out infinite;pointer-events:none;z-index:6;border-radius:99px}
+@keyframes fxLaser{0%,100%{transform:translateY(0);opacity:.12}50%{transform:translateY(1600px);opacity:.9}}
 .fx-float{position:absolute;border-radius:50%;pointer-events:none;z-index:3;animation:fxFloat linear infinite}
 @keyframes fxFloat{0%{transform:translateY(0);opacity:0}12%{opacity:.75}88%{opacity:.45}100%{transform:translateY(-52vh);opacity:0}}
 .wr-tie .wr-rk,.wr-tie .wr-dr{animation:tieGlow 1.6s ease-in-out infinite}
@@ -1434,7 +1432,7 @@ window.__setStudioProgress(1);
 // ---- V18 FX LAYER: ambient particles + laser sweep + scanlines + vignette + typewriter ----
 (function(){
   const arena=document.querySelector('.arena')||document.body;
-  for(let i=0;i<14;i++){
+  for(let i=0;i<8;i++){
     const d=document.createElement('div');d.className='fx-float';
     const sz=(3+Math.random()*5).toFixed(1);
     d.style.cssText='left:'+(Math.random()*96).toFixed(1)+'%;bottom:-14px;width:'+sz+'px;height:'+sz+'px;background:'+(i%2?'#a855f7':'#22d3ee')+';opacity:.5;animation-duration:'+(7+Math.random()*7).toFixed(1)+'s;animation-delay:'+(Math.random()*6).toFixed(1)+'s;';
