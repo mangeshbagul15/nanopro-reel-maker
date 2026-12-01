@@ -258,17 +258,26 @@ def _sql_i_scene(role: str, phase: str, narration: str, vd: Dict[str, Any]) -> D
     }
 
 
-def _fallback_sql_interview_scenes(topic: str, bp: Dict[str, Any], watermark: str, cta: str) -> List[Dict[str, Any]]:
-    """Blueprint-driven fallback storyboard — always renders even offline."""
+def _fallback_sql_interview_scenes(topic: str, bp: Dict[str, Any], watermark: str, cta: str, detail_mode: str = "standard") -> List[Dict[str, Any]]:
+    """Blueprint-driven fallback storyboard — always renders even offline.
+
+    detail_mode:
+    - "standard": 6 scenes (hook, theory, editor, result, trap, takeaway)
+    - "detailed": 10 scenes (hook, theory2, theory3, editor, editor2, result, result2, trap, trap2, takeaway)
+    """
     label = bp["label"]
     sql = bp["sample_sql"]
     beats = list(bp.get("beats") or ["hook", "theory", "editor", "result", "trap", "takeaway"])
+
+    if detail_mode == "detailed":
+        beats = ["hook", "theory", "theory", "editor", "editor", "result", "result", "trap", "trap", "takeaway"]
+
     scenes: List[Dict[str, Any]] = []
 
     def beat_phase(i: int) -> str:
         return beats[i % len(beats)]
 
-    narr = {
+    narr_map = {
         "hook": f"Ruko! {label} — interview mein 90% candidates yahi trap mein phaste hain. 30 second mein clear karte hain!",
         "theory": f"Pehle concept samjho: {bp['focus']}",
         "editor": f"Ab live query dekho — {label} ka real SQL editor mein step-by-step:",
@@ -280,6 +289,16 @@ def _fallback_sql_interview_scenes(topic: str, bp: Dict[str, Any], watermark: st
 
     for i in range(len(beats)):
         ph = beat_phase(i)
+        narr = narr_map.get(ph, "")
+        if ph == "theory" and i > 1:
+            narr = f"{label} ka asli difference detail mein dekho — {bp['focus']}"
+        if ph == "editor" and i > 3:
+            narr = f"Query ka execution flow step-by-step break karte hain — {label}"
+        if ph == "result" and i > 5:
+            narr = f"Result ka deep dive — har row ka meaning kya hai in {label}"
+        if ph == "trap" and i > 7:
+            narr = f"Edge case bhi samjho — ye pe bhi log galti karte hain: {bp['trap']}"
+
         vd: Dict[str, Any] = {
             "blueprint": bp["key"],
             "blueprint_label": label,
@@ -305,7 +324,7 @@ def _fallback_sql_interview_scenes(topic: str, bp: Dict[str, Any], watermark: st
             ],
             "footer_note": cta if ph == "takeaway" else "",
         }
-        scenes.append(_sql_i_scene(roles.get(ph, "solution"), ph, narr.get(ph, ""), vd))
+        scenes.append(_sql_i_scene(roles.get(ph, "solution"), ph, narr, vd))
     return scenes
 
 
@@ -404,6 +423,7 @@ def generate_sql_interview_timeline(
     hook_style: str = "ai_auto",
     cta_style: str = "save_share",
     cta_keyword: str = "",
+    detail_mode: str = "standard",
 ) -> Dict[str, Any]:
     """Generates the full storyboard for the SQL Interview Pack engine."""
     wm_clean = str(watermark or DEFAULT_WATERMARK).strip() or DEFAULT_WATERMARK
@@ -413,9 +433,10 @@ def generate_sql_interview_timeline(
     raw_scenes = _generate_sql_i_llm(
         topic, bp, tone, duration_mode, voice, wm_clean,
         audience_level, hook_style, cta_style, cta_keyword,
+        detail_mode=detail_mode,
     )
     if not raw_scenes:
-        raw_scenes = _fallback_sql_interview_scenes(topic, bp, wm_clean, cta)
+        raw_scenes = _fallback_sql_interview_scenes(topic, bp, wm_clean, cta, detail_mode=detail_mode)
 
     beats = list(bp.get("beats") or ["hook", "theory", "editor", "result", "trap", "takeaway"])
     norm: List[Dict[str, Any]] = []
