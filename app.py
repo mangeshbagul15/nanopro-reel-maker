@@ -79,6 +79,7 @@ from core.studio_pro_engines import (
     STUDIO_PRO_KEYS,
     render_studio_pro_scene_frames,
 )
+from core.studio_sql_interview import SQL_INTERVIEW_MODE, render_sql_interview_scene_frames
 from core.uploader import (
     upload_to_r2,
     list_r2_videos,
@@ -1234,7 +1235,7 @@ with tab_create:
                     if sc_start - 0.1 <= float(w.get("start", 0.0)) <= sc_end + 0.1
                 ]
                 v_type = str(sc_obj.get("visual_type") or "")
-                if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle", "v9_vibe_coding", "v10_mega_world_pro", "v11_security_supplychain", "v12_radial_canvas") or v_type in STUDIO_PRO_KEYS:
+                if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle", "v9_vibe_coding", "v10_mega_world_pro", "v11_security_supplychain", "v12_radial_canvas", SQL_INTERVIEW_MODE) or v_type in STUDIO_PRO_KEYS:
                     sc_obj.setdefault("visual_data", {})["watermark"] = channel_watermark
                 if v_type == "v2_vector_storyboard":
                     render_v2_vector_scene_frames(
@@ -1369,6 +1370,17 @@ with tab_create:
                         sc_obj,
                         idx_i + 1,
                         prev_scene=(aligned_scenes[idx_i - 1] if idx_i > 0 else None),
+                        format_ratio=aspect_ratio[0],
+                        scene_words=sc_words,
+                        tone=chosen_tone,
+                        fps=export_fps,
+                        res_scale=export_scale,
+                        frame_ext=export_ext,
+                    )
+                elif v_type == SQL_INTERVIEW_MODE:
+                    render_sql_interview_scene_frames(
+                        sc_obj,
+                        idx_i + 1,
                         format_ratio=aspect_ratio[0],
                         scene_words=sc_words,
                         tone=chosen_tone,
@@ -1822,6 +1834,10 @@ with tab_create:
                             )
                         elif v_type in ("v2_vector_storyboard", "v2_spatial_isometric"):
                             st.markdown(f"- **Studio Mode:** `{v_data.get('widget_type') or v_data.get('scene_mode', 'world_cam')}`")
+                        elif v_type == SQL_INTERVIEW_MODE:
+                            st.markdown(f"- **SQL Interview Pack:** `{v_data.get('blueprint_label') or v_data.get('blueprint')}` • phase `{v_data.get('phase')}`")
+                            if v_data.get("sql"):
+                                st.code(str(v_data.get("sql"))[:200], language="sql")
                         elif v_type in STUDIO_PRO_KEYS:
                             st.markdown(f"- **Pro Studio Engine:** `{sc.get('routed_engine') or v_type}` (`{v_type}`)")
                         elif v_type == "architecture_flow":

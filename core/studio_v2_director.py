@@ -49,6 +49,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v17_sql_groupby_xray", "🧬 Studio V17 — SQL GROUP BY & NULL X-Ray Arena (9:16 Vertical · Bucket Grouping + COUNT(*) vs COUNT(col) Race)"),
     ("v18_sql_xray_hub", "🧬 Studio V18 — SQL X-Ray Hub (9:16 Vertical · JOIN Trap + Window Ranks + Index Seek — 3-in-1 SQL Deep Dive)"),
     ("v19_sql_cte_subquery", "🧬 Studio V19 — SQL CTE vs SUBQUERY X-Ray Hub (9:16 Vertical · WITH Clause Power vs Nested Query Trap)"),
+    ("v29_sql_interview_pack", "🗄️ Studio SQL Interview Pack — Theory + Live Query Editor (Auto-detects 15 SQL Topics)"),
 ]
 
 
@@ -68,6 +69,7 @@ def is_studio_v2_mode(mode_key: str) -> bool:
         "v10_mega_world_pro",
         "v11_security_supplychain",
         "v12_radial_canvas",
+        "v29_sql_interview_pack",
         "v5_live_ide",
         "v7_blueprint_whiteboard",
     ) or mk in STUDIO_PRO_KEYS
@@ -102,6 +104,8 @@ def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto"
         return "security_supplychain"
     if mk == "v12_radial_canvas":
         return "radial_canvas"
+    if mk == "v29_sql_interview_pack":
+        return "sql_interview_pack"
 
     low = f" {str(topic or '').lower()} "
     radial_kw = (
@@ -5064,6 +5068,20 @@ def generate_v2_timeline(
         )
         if tl is None:
             tl = _fallback_security_supplychain(topic, wm_clean, tone, cta_style, cta_keyword)
+    elif sub == "sql_interview_pack":
+        from core.studio_sql_interview import generate_sql_interview_timeline
+        tl = generate_sql_interview_timeline(
+            topic,
+            mode_key=sub,
+            tone=tone,
+            duration_mode=duration_mode,
+            voice=voice,
+            watermark=wm_clean,
+            audience_level=audience_level,
+            hook_style=hook_style,
+            cta_style=cta_style,
+            cta_keyword=cta_keyword,
+        )
     elif sub == "radial_canvas":
         tl = _generate_v12_radial_canvas_llm(
             topic, tone, duration_mode, voice, wm_clean,
