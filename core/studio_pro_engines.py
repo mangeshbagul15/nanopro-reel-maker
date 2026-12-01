@@ -680,13 +680,10 @@ def generate_studio_pro_timeline(
     cta_keyword: str = "",
 ) -> Dict[str, Any]:
     """Generates and normalizes a complete storyboard timeline for Studio V17–V28."""
-    if mode_key in ("v17_sql_groupby_xray", "v18_sql_xray_hub", "v19_sql_cte_subquery"):
-        raw_scenes = _build_fallback_scenes(topic, mode_key, tone, watermark, cta_keyword)
-    else:
-        raw_scenes = _generate_pro_llm(
-            topic, mode_key, tone, duration_mode, voice, watermark,
-            audience_level, hook_style, cta_style, cta_keyword,
-        )
+    raw_scenes = _generate_pro_llm(
+        topic, mode_key, tone, duration_mode, voice, watermark,
+        audience_level, hook_style, cta_style, cta_keyword,
+    )
     if not raw_scenes:
         raw_scenes = _build_fallback_scenes(topic, mode_key, tone, watermark, cta_keyword)
 
@@ -1271,9 +1268,37 @@ def _build_v18_sql_xray_hub_html(scene: dict[str, Any], width: int, height: int,
         </section>"""
 
     else:
+        # LLM-driven scene without rigid chapter schema — render generic arena panel
+        items = vd.get("bullets") or vd.get("steps") or vd.get("items") or vd.get("metrics") or []
+        rows_html = ""
+        if isinstance(items, list):
+            row_bits = []
+            for i, it in enumerate(items[:6]):
+                if isinstance(it, dict):
+                    txt = it.get("text") or it.get("label") or it.get("title") or str(it)
+                elif isinstance(it, (list, tuple)):
+                    txt = " • ".join(str(x) for x in it)
+                else:
+                    txt = str(it)
+                row_bits.append(
+                    f'<div class="jt-row" data-reveal="{0.10 + i * 0.10:.2f}">'
+                    f'<b>{i + 1}</b><span class="mono-sub">{esc(txt)}</span></div>'
+                )
+            rows_html = f'<div class="jt-card" data-reveal="0.08"><div class="jt-head" style="color:#22d3ee">◈ KEY POINTS</div><div class="jt-rows">{"".join(row_bits)}</div></div>'
+        metric_html = ""
+        metrics = vd.get("metrics")
+        if isinstance(metrics, dict):
+            m_bits = "".join(
+                f'<div class="idx-card idx-good" data-reveal="{0.30 + i * 0.10:.2f}"><small>{esc(k)}</small><b>{esc(v)}</b></div>'
+                for i, (k, v) in enumerate(list(metrics.items())[:4])
+            )
+            metric_html = f'<div class="idx-dual" style="grid-template-columns:repeat({max(1, min(4, len(metrics)))},1fr)">{m_bits}</div>'
         panel_html = f"""
         <section class="panel hub-panel">
           {sql_bar}
+          <div class="idx-label" data-reveal="0.05">{esc(vd.get("headline_white") or "SCENE")} <span>{esc(vd.get("headline_accent") or "")}</span></div>
+          {metric_html}
+          {rows_html}
           <div class="panel-foot"><span class="pulse-dot"></span> <b>{esc(vd.get("footer_note") or "")}</b></div>
         </section>"""
 
@@ -1507,13 +1532,14 @@ def _build_pro_html(scene: Dict[str, Any], width: int, height: int, tone: str = 
         "vd": vd,
     }
 
-    if mode == "v17_sql_groupby_xray":
+    if mode == "v17_sql_groupby_xray" and str(vd.get("phase") or "") in ("trap", "groupby", "count_star", "count_col"):
         return _build_v17_sql_xray_html(scene, width, height)
-    if mode == "v18_sql_xray_hub":
-        return _build_v18_sql_xray_hub_html(scene, width, height)
-    if mode == "v19_sql_cte_subquery":
-        return _build_v18_sql_xray_hub_html(
-            scene, width, height, brand_html="STUDIO V19 <span>•</span> SQL CTE vs SUBQUERY")
+    if mode in ("v18_sql_xray_hub", "v19_sql_cte_subquery") and str(vd.get("chapter") or "") in (
+        "overview", "joins", "windows", "indexes", "cte", "subquery", "verdict",
+    ):
+        brand = ("STUDIO V19 <span>•</span> SQL CTE vs SUBQUERY" if mode == "v19_sql_cte_subquery"
+                 else "STUDIO V18 <span>•</span> SQL X-RAY HUB")
+        return _build_v18_sql_xray_hub_html(scene, width, height, brand_html=brand)
 
     return f"""<!DOCTYPE html>
 <html>
