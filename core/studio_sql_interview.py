@@ -472,169 +472,287 @@ def _build_sql_i_html(scene: Dict[str, Any], width: int, height: int, tone: str 
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{
     width: {width}px; height: {height}px; overflow: hidden;
-    background: radial-gradient(circle at 50% 16%, #0F2547 0%, #081426 56%, #030712 100%);
+    background:
+      radial-gradient(1200px 800px at 50% -10%, rgba(56,189,248,0.14), transparent 60%),
+      radial-gradient(900px 700px at 85% 110%, rgba(192,132,252,0.10), transparent 60%),
+      radial-gradient(circle at 50% 30%, #0E2A52 0%, #081426 55%, #030712 100%);
     color: #F8FAFC;
     font-family: "Nirmala UI", "Segoe UI", "Noto Sans Devanagari", system-ui, sans-serif;
   }}
+  .orb {{ position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.5; pointer-events: none; }}
+  .orb.a {{ width: 620px; height: 620px; left: -180px; top: -140px; background: rgba(56,189,248,0.16); animation: drift 14s ease-in-out infinite alternate; }}
+  .orb.b {{ width: 540px; height: 540px; right: -160px; bottom: -120px; background: rgba(244,63,94,0.10); animation: drift 18s ease-in-out infinite alternate-reverse; }}
+  @keyframes drift {{ from {{ transform: translate(0,0) scale(1); }} to {{ transform: translate(60px,40px) scale(1.12); }} }}
   .grid-bg {{
     position: absolute; inset: 0;
     background-image:
-      linear-gradient(rgba(56,189,248,0.055) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(56,189,248,0.055) 1px, transparent 1px);
-    background-size: 46px 46px;
+      linear-gradient(rgba(125,211,252,0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(125,211,252,0.06) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 45%, #000 30%, transparent 100%);
+            mask-image: radial-gradient(ellipse 90% 80% at 50% 45%, #000 30%, transparent 100%);
   }}
   .root {{
     position: relative; width: 100%; height: 100%; z-index: 2;
     display: flex; flex-direction: column;
-    padding: {int(30*sc)}px {pad_x}px {int(38*sc)}px;
-    gap: {int(16*sc)}px;
+    padding: {int(30*sc)}px {pad_x}px {int(36*sc)}px;
+    gap: {int(14*sc)}px;
   }}
-  .seg-bar {{ display: flex; gap: 8px; height: 6px; }}
-  .seg {{ flex: 1; border-radius: 999px; background: rgba(148,163,184,0.22); }}
-  .seg.done {{ background: rgba(56,189,248,0.65); }}
-  .seg.act {{ background: {acc}; box-shadow: 0 0 12px {acc}; }}
+  .seg-bar {{ display: flex; gap: 9px; height: 7px; }}
+  .seg {{
+    flex: 1; border-radius: 999px;
+    background: rgba(148,163,184,0.18);
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.4);
+    transition: background 0.4s ease, box-shadow 0.4s ease;
+  }}
+  .seg.done {{ background: linear-gradient(90deg, rgba(56,189,248,0.7), rgba(56,189,248,0.45)); }}
+  .seg.act {{
+    background: linear-gradient(90deg, {acc}, {acc}88);
+    box-shadow: 0 0 14px {acc}, inset 0 1px 0 rgba(255,255,255,0.35);
+  }}
   .top-row {{ display: flex; align-items: center; justify-content: space-between; }}
   .wm-pill {{
-    padding: {int(8*sc)}px {int(20*sc)}px; border-radius: 999px;
-    background: rgba(15,23,42,0.92); border: 1.8px solid rgba(148,163,184,0.34);
+    padding: {int(9*sc)}px {int(22*sc)}px; border-radius: 999px;
+    background: rgba(10,18,36,0.72); border: 1.6px solid rgba(148,163,184,0.30);
+    backdrop-filter: blur(8px);
     font-size: {int(22*sc)}px; font-weight: 800; color: #FFFFFF;
+    letter-spacing: 0.4px; box-shadow: 0 6px 20px rgba(0,0,0,0.35);
   }}
-  .wm-pill .at {{ color: #FB923C; }}
+  .wm-pill .at {{ color: #FB923C; text-shadow: 0 0 12px rgba(251,146,60,0.6); }}
   .hud-pill {{
-    padding: {int(8*sc)}px {int(20*sc)}px; border-radius: 999px;
-    background: rgba(15,23,42,0.92); border: 2px solid {acc};
-    color: {acc}; font-size: {int(19*sc)}px; font-weight: 900; letter-spacing: 1.6px;
+    padding: {int(9*sc)}px {int(22*sc)}px; border-radius: 999px;
+    background: rgba(10,18,36,0.72); border: 2px solid {acc}aa;
+    backdrop-filter: blur(8px);
+    color: {acc}; font-size: {int(18*sc)}px; font-weight: 900; letter-spacing: 2px;
+    box-shadow: 0 0 18px {acc}44, inset 0 0 14px {acc}18;
+    text-shadow: 0 0 10px {acc}88;
   }}
   .headline {{
-    text-align: center; line-height: 1.14; font-size: {hl_px}px; font-weight: 900;
-    text-shadow: 0 6px 24px rgba(0,0,0,0.65);
+    text-align: center; line-height: 1.12; font-size: {hl_px}px; font-weight: 900;
+    text-shadow: 0 8px 30px rgba(0,0,0,0.7);
+    letter-spacing: -0.5px;
   }}
-  .headline .acc {{ color: {acc}; }}
+  .headline .acc {{
+    background: linear-gradient(92deg, {acc}, #E879F9 55%, {acc});
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 14px {acc}66);
+  }}
   .stage {{
-    flex: 1; position: relative; border-radius: {int(28*sc)}px;
-    background: rgba(8, 16, 36, 0.86);
-    border: 2px solid rgba(148,163,184,0.22);
-    box-shadow: 0 24px 60px rgba(0,0,0,0.62), inset 0 0 40px rgba(56,189,248,0.06);
-    padding: {int(26*sc)}px;
+    flex: 1; position: relative; border-radius: {int(30*sc)}px;
+    background: linear-gradient(160deg, rgba(13,26,52,0.82), rgba(6,12,28,0.88));
+    border: 1.6px solid rgba(125,211,252,0.22);
+    box-shadow:
+      0 30px 70px rgba(0,0,0,0.6),
+      inset 0 1px 0 rgba(255,255,255,0.06),
+      inset 0 0 60px rgba(56,189,248,0.05);
+    backdrop-filter: blur(6px);
+    padding: {int(28*sc)}px;
     display: flex; flex-direction: column; justify-content: center; gap: {int(18*sc)}px;
     overflow: hidden;
   }}
+  .stage::before {{
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(600px 300px at 50% 0%, {acc}10, transparent 70%);
+  }}
   .panel {{
-    background: rgba(13, 24, 46, 0.95);
-    border: 2px solid rgba(148,163,184,0.24);
-    border-radius: {int(22*sc)}px;
-    padding: {int(24*sc)}px {int(26*sc)}px;
-    opacity: 0; transform: translateY(26px) scale(0.98);
-    transition: opacity 0.45s ease, transform 0.45s ease;
+    position: relative;
+    background: linear-gradient(165deg, rgba(17,32,62,0.92), rgba(10,20,40,0.94));
+    border: 1.6px solid rgba(148,163,184,0.22);
+    border-radius: {int(24*sc)}px;
+    padding: {int(26*sc)}px {int(28*sc)}px;
+    box-shadow: 0 18px 44px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.05);
+    opacity: 0; transform: translateY(34px) scale(0.965);
+    transition: opacity 0.5s cubic-bezier(.2,.9,.25,1.2), transform 0.5s cubic-bezier(.2,.9,.25,1.2);
+  }}
+  .panel::before {{
+    content: ""; position: absolute; top: 0; left: 12%; right: 12%; height: 2px;
+    background: linear-gradient(90deg, transparent, {acc}, transparent);
+    opacity: 0.85; border-radius: 2px;
   }}
   .panel.on {{ opacity: 1; transform: none; }}
   .kicker-tag {{
-    display: inline-block; padding: {int(7*sc)}px {int(18*sc)}px; border-radius: 999px;
-    background: rgba(56,189,248,0.12); border: 1.6px solid {acc}55;
-    color: {acc}; font-size: {int(20*sc)}px; font-weight: 900; letter-spacing: 1.4px;
-    margin-bottom: {int(16*sc)}px;
+    display: inline-flex; align-items: center; gap: {int(10*sc)}px;
+    padding: {int(8*sc)}px {int(20*sc)}px; border-radius: 999px;
+    background: rgba(56,189,248,0.10); border: 1.6px solid {acc}55;
+    color: {acc}; font-size: {int(19*sc)}px; font-weight: 900; letter-spacing: 1.8px;
+    margin-bottom: {int(18*sc)}px;
+    text-shadow: 0 0 10px {acc}55;
+  }}
+  .kicker-tag::before {{
+    content: ""; width: {int(10*sc)}px; height: {int(10*sc)}px; border-radius: 50%;
+    background: {acc}; box-shadow: 0 0 10px {acc};
   }}
   .card-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: {int(16*sc)}px; }}
   .tcard {{
-    background: rgba(17,30,56,0.95); border: 2px solid rgba(148,163,184,0.26);
-    border-radius: {int(18*sc)}px; padding: {int(20*sc)}px;
+    position: relative; overflow: hidden;
+    background: linear-gradient(170deg, rgba(22,40,76,0.9), rgba(12,24,48,0.95));
+    border: 1.6px solid rgba(148,163,184,0.24);
+    border-radius: {int(18*sc)}px; padding: {int(20*sc)}px {int(20*sc)}px {int(18*sc)}px;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.35);
+    transition: transform 0.3s ease;
   }}
-  .tcard .tt {{ font-size: {int(25*sc)}px; font-weight: 900; color: #fff; margin-bottom: {int(10*sc)}px; }}
-  .tcard .td {{ font-size: {int(21*sc)}px; color: #CBD5E1; line-height: 1.45; }}
+  .tcard::after {{
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg, {acc}, transparent 80%);
+  }}
+  .tcard .tt {{ font-size: {int(24*sc)}px; font-weight: 900; color: #fff; margin-bottom: {int(10*sc)}px; letter-spacing: 0.2px; }}
+  .tcard .td {{ font-size: {int(20*sc)}px; color: #B6C6DE; line-height: 1.5; }}
   .tcard .badge {{
     display: inline-block; margin-top: {int(14*sc)}px; padding: {int(6*sc)}px {int(14*sc)}px;
-    border-radius: 10px; font-size: {int(17*sc)}px; font-weight: 900; letter-spacing: 1px;
-    background: {acc}22; color: {acc}; border: 1.4px solid {acc}66;
+    border-radius: 10px; font-size: {int(16*sc)}px; font-weight: 900; letter-spacing: 1.2px;
+    background: {acc}1f; color: {acc}; border: 1.4px solid {acc}55;
+    box-shadow: 0 0 12px {acc}22;
   }}
+  /* ---------- SQL editor ---------- */
   .editor {{
-    background: #050B18; border: 2px solid {acc}55; border-radius: {int(18*sc)}px;
-    overflow: hidden; box-shadow: 0 18px 44px rgba(0,0,0,0.5);
+    background: linear-gradient(180deg, #040914, #060D1F);
+    border: 1.6px solid {acc}66; border-radius: {int(18*sc)}px;
+    overflow: hidden; box-shadow: 0 22px 50px rgba(0,0,0,0.55), 0 0 30px {acc}18;
   }}
   .editor-bar {{
     display: flex; align-items: center; gap: {int(10*sc)}px;
-    padding: {int(12*sc)}px {int(18*sc)}px; background: rgba(15,23,42,0.95);
-    border-bottom: 1.6px solid rgba(148,163,184,0.2);
+    padding: {int(13*sc)}px {int(20*sc)}px;
+    background: linear-gradient(90deg, rgba(15,23,42,0.98), rgba(10,18,36,0.98));
+    border-bottom: 1.5px solid rgba(148,163,184,0.18);
   }}
-  .dot {{ width: {int(14*sc)}px; height: {int(14*sc)}px; border-radius: 50%; }}
-  .ed-title {{ margin-left: {int(12*sc)}px; font-family: Consolas, monospace; font-size: {int(19*sc)}px; color: #94A3B8; }}
+  .dot {{ width: {int(14*sc)}px; height: {int(14*sc)}px; border-radius: 50%; box-shadow: 0 0 8px currentColor; }}
+  .ed-title {{ margin-left: {int(12*sc)}px; font-family: Consolas, monospace; font-size: {int(18*sc)}px; color: #7C8DB0; letter-spacing: 0.5px; }}
+  .run-badge {{
+    margin-left: auto; padding: {int(5*sc)}px {int(16*sc)}px; border-radius: 999px;
+    background: rgba(52,211,153,0.12); border: 1.4px solid rgba(52,211,153,0.5);
+    color: #34D399; font-size: {int(16*sc)}px; font-weight: 900; letter-spacing: 1.4px;
+  }}
   .ed-body {{
-    padding: {int(20*sc)}px {int(22*sc)}px; font-family: "Cascadia Code", Consolas, monospace;
-    font-size: {int(23*sc)}px; line-height: 1.65; color: #E2E8F0; white-space: pre-wrap; word-break: break-word;
-    min-height: {int(120*sc)}px;
+    display: flex; padding: {int(18*sc)}px {int(20*sc)}px;
+    font-family: "Cascadia Code", Consolas, monospace;
+    font-size: {int(22*sc)}px; line-height: 1.7; color: #DCE7F7;
+    min-height: {int(150*sc)}px; position: relative;
   }}
-  .tok-kw {{ color: #C084FC; font-weight: 800; }}
+  .ln {{
+    flex: 0 0 auto; text-align: right; padding-right: {int(18*sc)}px;
+    color: #33415E; user-select: none; font-size: 0.92em; line-height: 1.7;
+  }}
+  .code-col {{ flex: 1; white-space: pre-wrap; word-break: break-word; position: relative; }}
+  .scanline {{
+    position: absolute; left: 0; right: 0; height: 2px; top: 0;
+    background: linear-gradient(90deg, transparent, {acc}, transparent);
+    opacity: 0.5; animation: scan 3.2s linear infinite;
+  }}
+  @keyframes scan {{ from {{ top: 0%; opacity: 0; }} 12% {{ opacity: 0.55; }} 88% {{ opacity: 0.55; }} to {{ top: 96%; opacity: 0; }} }}
+  .tok-kw {{ color: #C084FC; font-weight: 800; text-shadow: 0 0 12px rgba(192,132,252,0.35); }}
   .tok-str {{ color: #34D399; }}
   .tok-num {{ color: #FBBF24; }}
-  .tok-com {{ color: #64748B; font-style: italic; }}
+  .tok-com {{ color: #4E5F7E; font-style: italic; }}
   .tok-fn  {{ color: #38BDF8; }}
   .caret {{
-    display: inline-block; width: {int(13*sc)}px; height: 1.15em;
-    background: {acc}; vertical-align: text-bottom; animation: blink 0.9s steps(1) infinite;
-    box-shadow: 0 0 10px {acc};
+    display: inline-block; width: {int(13*sc)}px; height: 1.1em;
+    background: {acc}; vertical-align: text-bottom; border-radius: 2px;
+    box-shadow: 0 0 14px {acc}, 0 0 4px #fff;
+    animation: blink 0.85s steps(1) infinite;
   }}
   @keyframes blink {{ 50% {{ opacity: 0; }} }}
+  /* ---------- result table ---------- */
   table.sql-out {{
-    width: 100%; border-collapse: collapse; font-family: Consolas, monospace;
-    font-size: {int(22*sc)}px; background: rgba(6,12,26,0.9);
-    border: 1.6px solid rgba(148,163,184,0.25); border-radius: {int(14*sc)}px; overflow: hidden;
+    width: 100%; border-collapse: separate; border-spacing: 0;
+    font-family: Consolas, monospace; font-size: {int(21*sc)}px;
+    background: rgba(5,11,24,0.92);
+    border: 1.6px solid rgba(148,163,184,0.28); border-radius: {int(14*sc)}px; overflow: hidden;
+    box-shadow: 0 14px 34px rgba(0,0,0,0.45);
   }}
   table.sql-out th {{
-    background: rgba(56,189,248,0.12); color: {acc}; font-weight: 900;
-    padding: {int(12*sc)}px {int(14*sc)}px; text-align: left; letter-spacing: 0.6px;
-    border-bottom: 1.6px solid rgba(148,163,184,0.25);
+    background: linear-gradient(180deg, rgba(56,189,248,0.18), rgba(56,189,248,0.07));
+    color: {acc}; font-weight: 900; letter-spacing: 0.8px;
+    padding: {int(13*sc)}px {int(14*sc)}px; text-align: left;
+    border-bottom: 1.6px solid {acc}44;
+    text-shadow: 0 0 10px {acc}55;
   }}
   table.sql-out td {{
-    padding: {int(11*sc)}px {int(14*sc)}px; color: #E2E8F0;
-    border-bottom: 1px solid rgba(148,163,184,0.12);
+    padding: {int(12*sc)}px {int(14*sc)}px; color: #DCE7F7;
+    border-bottom: 1px solid rgba(148,163,184,0.10);
   }}
-  tr.hl td {{ background: rgba(52,211,153,0.14); color: #A7F3D0; font-weight: 800; }}
-  .null-cell {{ color: #FB923C; font-weight: 800; }}
+  table.sql-out tr {{ transition: background 0.25s ease; }}
+  tr.hl td {{
+    background: linear-gradient(90deg, rgba(52,211,153,0.20), rgba(52,211,153,0.06));
+    color: #A7F3D0; font-weight: 800;
+    box-shadow: inset 3px 0 0 #34D399;
+  }}
+  .null-cell {{
+    color: #FB923C; font-weight: 800;
+    text-shadow: 0 0 10px rgba(251,146,60,0.5);
+  }}
   .metric-row {{ display: flex; gap: {int(14*sc)}px; flex-wrap: wrap; }}
   .mchip {{
-    padding: {int(12*sc)}px {int(22*sc)}px; border-radius: 14px;
-    background: rgba(17,30,56,0.95); border: 2px solid {acc}55;
+    padding: {int(13*sc)}px {int(24*sc)}px; border-radius: 14px;
+    background: linear-gradient(165deg, rgba(22,40,76,0.95), rgba(12,24,48,0.95));
+    border: 1.6px solid {acc}55;
     font-size: {int(21*sc)}px; font-weight: 800; color: #fff;
+    box-shadow: 0 8px 22px rgba(0,0,0,0.35), 0 0 16px {acc}18;
   }}
-  .mchip b {{ color: {acc}; }}
+  .mchip b {{ color: {acc}; text-shadow: 0 0 10px {acc}66; }}
+  /* ---------- trap ---------- */
   .trap-duo {{ display: grid; grid-template-columns: 1fr 1fr; gap: {int(18*sc)}px; }}
-  .trap-card {{ border-radius: {int(18*sc)}px; padding: {int(22*sc)}px; border: 2px solid; }}
-  .trap-wrong {{ border-color: rgba(244,63,94,0.55); background: rgba(244,63,94,0.08); }}
-  .trap-right {{ border-color: rgba(52,211,153,0.55); background: rgba(52,211,153,0.08); }}
-  .trap-tag {{ font-size: {int(19*sc)}px; font-weight: 900; letter-spacing: 1.4px; margin-bottom: {int(12*sc)}px; }}
-  .trap-wrong .trap-tag {{ color: #FB7185; }}
-  .trap-right .trap-tag {{ color: #34D399; }}
-  .trap-txt {{ font-size: {int(23*sc)}px; line-height: 1.5; color: #E2E8F0; }}
-  .big-trap {{
-    text-align: center; font-size: {int(34*sc)}px; font-weight: 900; line-height: 1.35;
-    color: #FCA5A5; text-shadow: 0 4px 18px rgba(244,63,94,0.35);
+  .trap-card {{
+    border-radius: {int(18*sc)}px; padding: {int(22*sc)}px {int(22*sc)}px {int(20*sc)}px;
+    border: 1.6px solid; position: relative; overflow: hidden;
   }}
-  .take-list {{ display: flex; flex-direction: column; gap: {int(14*sc)}px; }}
+  .trap-wrong {{
+    border-color: rgba(244,63,94,0.5);
+    background: linear-gradient(165deg, rgba(80,16,32,0.55), rgba(30,8,18,0.7));
+    box-shadow: 0 14px 34px rgba(244,63,94,0.12);
+  }}
+  .trap-right {{
+    border-color: rgba(52,211,153,0.5);
+    background: linear-gradient(165deg, rgba(8,60,44,0.55), rgba(6,30,24,0.7));
+    box-shadow: 0 14px 34px rgba(52,211,153,0.12);
+  }}
+  .trap-tag {{ font-size: {int(18*sc)}px; font-weight: 900; letter-spacing: 1.6px; margin-bottom: {int(12*sc)}px; }}
+  .trap-wrong .trap-tag {{ color: #FB7185; text-shadow: 0 0 10px rgba(251,113,133,0.6); }}
+  .trap-right .trap-tag {{ color: #34D399; text-shadow: 0 0 10px rgba(52,211,153,0.6); }}
+  .trap-txt {{ font-size: {int(22*sc)}px; line-height: 1.55; color: #E8EEF9; }}
+  .big-trap {{
+    text-align: center; font-size: {int(36*sc)}px; font-weight: 900; line-height: 1.32;
+    color: #FCA5A5;
+    text-shadow: 0 0 26px rgba(244,63,94,0.4), 0 6px 20px rgba(0,0,0,0.6);
+    letter-spacing: -0.3px;
+  }}
+  /* ---------- takeaway ---------- */
+  .take-list {{ display: flex; flex-direction: column; gap: {int(13*sc)}px; }}
   .titem {{
     display: flex; align-items: center; gap: {int(16*sc)}px;
-    background: rgba(17,30,56,0.95); border: 2px solid rgba(148,163,184,0.26);
-    border-radius: {int(16*sc)}px; padding: {int(16*sc)}px {int(20*sc)}px;
-    font-size: {int(24*sc)}px; font-weight: 700; color: #F1F5F9;
+    background: linear-gradient(165deg, rgba(22,40,76,0.95), rgba(12,24,48,0.95));
+    border: 1.6px solid rgba(148,163,184,0.24);
+    border-radius: {int(16*sc)}px; padding: {int(15*sc)}px {int(20*sc)}px;
+    font-size: {int(23*sc)}px; font-weight: 700; color: #F1F5F9;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.3);
   }}
   .titem .chk {{
     flex: 0 0 auto; width: {int(34*sc)}px; height: {int(34*sc)}px; border-radius: 10px;
     border: 2.4px solid {acc}; display: grid; place-items: center;
-    color: {acc}; font-weight: 900; font-size: {int(22*sc)}px;
+    color: {acc}; font-weight: 900; font-size: {int(21*sc)}px;
+    background: {acc}14; box-shadow: 0 0 12px {acc}33;
   }}
+  /* ---------- flow ---------- */
   .flow-row {{ display: flex; align-items: center; justify-content: center; gap: {int(10*sc)}px; flex-wrap: wrap; }}
   .fstep {{
-    padding: {int(12*sc)}px {int(18*sc)}px; border-radius: 12px;
-    background: rgba(56,189,248,0.1); border: 1.6px solid {acc}66;
-    font-family: Consolas, monospace; font-size: {int(20*sc)}px; font-weight: 800; color: #fff;
+    padding: {int(13*sc)}px {int(18*sc)}px; border-radius: 12px;
+    background: linear-gradient(170deg, rgba(56,189,248,0.16), rgba(56,189,248,0.05));
+    border: 1.6px solid {acc}66; color: #fff;
+    font-family: Consolas, monospace; font-size: {int(19*sc)}px; font-weight: 800;
+    box-shadow: 0 0 14px {acc}22, inset 0 1px 0 rgba(255,255,255,0.12);
   }}
-  .farrow {{ color: {acc}; font-weight: 900; font-size: {int(24*sc)}px; }}
+  .farrow {{ color: {acc}; font-weight: 900; font-size: {int(24*sc)}px; text-shadow: 0 0 10px {acc}; }}
   .footer-pill {{
-    align-self: center; padding: {int(12*sc)}px {int(30*sc)}px; border-radius: 999px;
-    background: rgba(15,23,42,0.94); border: 2px solid {acc};
+    align-self: center; padding: {int(13*sc)}px {int(32*sc)}px; border-radius: 999px;
+    background: rgba(10,18,36,0.85); border: 2px solid {acc}aa;
+    backdrop-filter: blur(8px);
     color: #FFFFFF; font-size: {int(23*sc)}px; font-weight: 800; text-align: center;
+    box-shadow: 0 0 22px {acc}33, 0 10px 26px rgba(0,0,0,0.4);
   }}
 </style>
 </head>
 <body>
+  <div class="orb a"></div>
+  <div class="orb b"></div>
   <div class="grid-bg"></div>
   <div class="root">
     <div class="seg-bar">{seg_html}</div>
@@ -657,8 +775,8 @@ def _build_sql_i_html(scene: Dict[str, Any], width: int, height: int, tone: str 
   // ---------- syntax highlight ----------
   function hlSQL(src) {{
     let s = esc(src);
-    s = s.replace(/(--[^\\n]*)/g, '<span class="tok-com">$1</span>');
-    s = s.replace(/\\b(SELECT|FROM|WHERE|GROUP BY|HAVING|ORDER BY|LIMIT|JOIN|LEFT|RIGHT|FULL|INNER|OUTER|ON|AS|AND|OR|NOT|NULL|IS|IN|BETWEEN|LIKE|CASE|WHEN|THEN|ELSE|END|WITH|UNION|ALL|DISTINCT|COUNT|SUM|AVG|MIN|MAX|ROW_NUMBER|RANK|DENSE_RANK|LAG|LEAD|OVER|PARTITION|BY|MERGE|INTO|USING|MATCHED|NOT MATCHED|THEN|UPDATE|INSERT|VALUES|SET|BEGIN|COMMIT|ROLLBACK|CREATE|INDEX|EXPLAIN|ANALYZE|COALESCE|NULLIF)\\b/gi,
+    s = s.replace(/(--[^\\n<]*)/g, '<span class="tok-com">$1</span>');
+    s = s.replace(/\\b(SELECT|FROM|WHERE|GROUP BY|HAVING|ORDER BY|LIMIT|JOIN|LEFT|RIGHT|FULL|INNER|OUTER|ON|AS|AND|OR|NOT|NULL|IS|IN|BETWEEN|LIKE|CASE|WHEN|THEN|ELSE|END|WITH|UNION|ALL|DISTINCT|COUNT|SUM|AVG|MIN|MAX|ROW_NUMBER|RANK|DENSE_RANK|LAG|LEAD|OVER|PARTITION|BY|MERGE|INTO|USING|MATCHED|THEN|UPDATE|INSERT|VALUES|SET|BEGIN|COMMIT|ROLLBACK|CREATE|INDEX|EXPLAIN|ANALYZE|COALESCE|NULLIF|DESC|ASC)\\b/gi,
       '<span class="tok-kw">$1</span>');
     s = s.replace(/('[^']*')/g, '<span class="tok-str">$1</span>');
     s = s.replace(/\\b(\\d+(?:\\.\\d+)?)\\b/g, '<span class="tok-num">$1</span>');
@@ -666,7 +784,6 @@ def _build_sql_i_html(scene: Dict[str, Any], width: int, height: int, tone: str 
     return s;
   }}
 
-  // ---------- panel builders ----------
   function el(cls, htmlStr) {{
     const d = document.createElement('div');
     d.className = cls;
@@ -676,45 +793,54 @@ def _build_sql_i_html(scene: Dict[str, Any], width: int, height: int, tone: str 
   }}
 
   function buildHook() {{
-    const trap = esc(vd.trap_line || vd.trap_right || '');
+    const trap = esc(vd.trap_line || vd.trap_right || vd.headline_accent || '');
     el('panel', `
-      <div class="kicker-tag">${{esc(vd.kicker || 'INTERVIEW TRAP')}}</div>
+      <div class="kicker-tag">${{esc(vd.kicker || 'INTERVIEW TRAP ALERT')}}</div>
       <div class="big-trap">${{trap}}</div>
       <div class="metric-row" style="justify-content:center;">
         <div class="mchip">🎯 <b>${{esc(vd.blueprint_label || 'SQL TOPIC')}}</b></div>
-        <div class="mchip">⚡ 30-SEC <b>FIX</b></div>
+        <div class="mchip">⚡ <b>30-SEC</b> FIX</div>
+        <div class="mchip">🏆 <b>INTERVIEW</b> READY</div>
       </div>`);
   }}
 
   function buildTheory() {{
     const items = vd.items || [];
-    let inner = `<div class="kicker-tag">${{esc(vd.kicker || 'CONCEPT')}}</div>`;
+    let inner = `<div class="kicker-tag">${{esc(vd.kicker || 'CONCEPT DECODED')}}</div>`;
     if (items.length) {{
       inner += '<div class="card-grid">' + items.slice(0,3).map(it => `
         <div class="tcard"><div class="tt">${{esc(it.title || '')}}</div>
         <div class="td">${{esc(it.desc || '')}}</div>
         <span class="badge">${{esc(it.badge || 'NOTE')}}</span></div>`).join('') + '</div>';
     }} else {{
-      inner += `<div class="tcard" style="grid-column:1/-1;"><div class="td" style="font-size:26px;">${{esc(vd.trap_right || vd.sql || '')}}</div></div>`;
+      inner += `<div class="tcard" style="grid-column:1/-1;"><div class="td" style="font-size:25px;">${{esc(vd.trap_right || vd.sql || '')}}</div></div>`;
     }}
     el('panel', inner);
   }}
 
   function buildEditor() {{
     const sql = String(vd.sql || '');
-    let inner = `<div class="kicker-tag">${{esc(vd.kicker || 'LIVE QUERY EDITOR')}}</div>
+    el('panel', `
+      <div class="kicker-tag">${{esc(vd.kicker || 'LIVE QUERY EDITOR')}}</div>
       <div class="editor">
         <div class="editor-bar">
-          <span class="dot" style="background:#F43F5E"></span>
-          <span class="dot" style="background:#FBBF24"></span>
-          <span class="dot" style="background:#34D399"></span>
-          <span class="ed-title">query.sql — live execution</span>
+          <span class="dot" style="background:#F43F5E;color:#F43F5E"></span>
+          <span class="dot" style="background:#FBBF24;color:#FBBF24"></span>
+          <span class="dot" style="background:#34D399;color:#34D399"></span>
+          <span class="ed-title">query.sql — nanopro-studio</span>
+          <span class="run-badge">▶ RUN</span>
         </div>
-        <div class="ed-body"><code id="sqlCode"></code><span class="caret" id="sqlCaret"></span></div>
-      </div>`;
-    const p = el('panel', inner);
-    // expose for typewriter
+        <div class="ed-body">
+          <div class="scanline"></div>
+          <div class="ln" id="lnCol"></div>
+          <div class="code-col"><code id="sqlCode"></code><span class="caret" id="sqlCaret"></span></div>
+        </div>
+      </div>`);
+    const lines = sql.split('\\n').length;
+    const lnEl = document.getElementById('lnCol');
+    if (lnEl) lnEl.innerHTML = Array.from({{length: lines}}, (_, i) => i + 1).join('<br>');
     window.__sqlFull = hlSQL(sql);
+    window.__sqlRawLen = sql.length;
     window.__sqlEl = document.getElementById('sqlCode');
     window.__caretEl = document.getElementById('sqlCaret');
     if (window.__sqlEl) window.__sqlEl.innerHTML = '';
@@ -734,19 +860,19 @@ def _build_sql_i_html(scene: Dict[str, Any], width: int, height: int, tone: str 
     }});
     tbl += '</tbody></table>';
     const chips = (vd.result_metrics || []).map(m => `<div class="mchip">${{esc(m)}}</div>`).join('');
-    el('panel', `<div class="kicker-tag">${{esc(vd.kicker || 'LIVE OUTPUT')}}</div>${{tbl}}${{chips ? '<div class="metric-row" style="margin-top:14px;">' + chips + '</div>' : ''}}`);
+    el('panel', `<div class="kicker-tag">${{esc(vd.kicker || 'LIVE OUTPUT — RESULT SET')}}</div>${{tbl}}${{chips ? '<div class="metric-row" style="margin-top:16px;">' + chips + '</div>' : ''}}`);
   }}
 
   function buildTrap() {{
     el('panel', `
-      <div class="kicker-tag" style="color:#FB7185;border-color:#F43F5E55;background:rgba(244,63,94,0.1);">⚠ INTERVIEW TRAP</div>
+      <div class="kicker-tag" style="color:#FB7185;border-color:#F43F5E55;background:rgba(244,63,94,0.10);">⚠ INTERVIEW TRAP ZONE</div>
       <div class="trap-duo">
         <div class="trap-card trap-wrong">
-          <div class="trap-tag">❌ COMMON MISTAKE</div>
+          <div class="trap-tag">✕ POPULAR MISTAKE</div>
           <div class="trap-txt">${{esc(vd.trap_wrong || 'Generic mistake')}}</div>
         </div>
         <div class="trap-card trap-right">
-          <div class="trap-tag">✅ PRO ANSWER</div>
+          <div class="trap-tag">✓ PRO ANSWER</div>
           <div class="trap-txt">${{esc(vd.trap_right || 'Correct approach')}}</div>
         </div>
       </div>`);
@@ -756,20 +882,18 @@ def _build_sql_i_html(scene: Dict[str, Any], width: int, height: int, tone: str 
     const pts = vd.takeaway_points || [];
     const list = pts.length ? pts : [vd.trap_right || 'Practice this pattern'];
     el('panel', `
-      <div class="kicker-tag">✅ TAKEAWAY</div>
+      <div class="kicker-tag">✓ TAKEAWAY — CRACKED</div>
       <div class="take-list">${{list.slice(0,4).map(p => `<div class="titem"><span class="chk">✓</span><span>${{esc(p)}}</span></div>`).join('')}}</div>`);
   }}
 
   function buildTheoryFlow() {{
-    // theory variant: ordered flow steps (execution order etc.)
     const steps = vd.flow_steps || [];
     if (!steps.length) return buildTheory();
     el('panel', `<div class="kicker-tag">${{esc(vd.kicker || 'EXECUTION FLOW')}}</div>
       <div class="flow-row">${{steps.map((s,i) => `${{i?'<span class="farrow">→</span>':''}}<span class="fstep">${{esc(s)}}</span>`).join('')}}</div>
-      <div class="tcard" style="margin-top:18px;"><div class="td">${{esc(vd.trap_right || '')}}</div></div>`);
+      <div class="tcard" style="margin-top:20px;"><div class="td">${{esc(vd.trap_right || '')}}</div></div>`);
   }}
 
-  // ---------- assemble ----------
   const builders = {{
     hook: buildHook,
     theory: buildTheoryFlow,
@@ -781,14 +905,12 @@ def _build_sql_i_html(scene: Dict[str, Any], width: int, height: int, tone: str 
   stage.innerHTML = '';
   (builders[ST.phase] || buildHook)();
 
-  // panels reveal staggered
   const panels = stage.querySelectorAll('.panel');
-  panels.forEach((p, i) => setTimeout(() => p.classList.add('on'), 120 + i * 160));
+  panels.forEach((p, i) => setTimeout(() => p.classList.add('on'), 140 + i * 180));
 
   // ---------- progress driver ----------
   let LP = 0, WP = 0;
   function applyProgress() {{
-    // typewriter on editor phase driven by word progress
     if (window.__sqlEl && window.__sqlFull !== undefined) {{
       const total = window.__sqlFull.length;
       const shown = Math.floor(Math.min(1, Math.max(WP, LP)) * total);
