@@ -339,6 +339,7 @@ def _generate_sql_i_llm(
     hook_style: str,
     cta_style: str,
     cta_keyword: str,
+    detail_mode: str = "standard",
 ) -> Optional[List[Dict[str, Any]]]:
     from core.studio_v2_director import _language_rule, _scene_count_guidance
 
