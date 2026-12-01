@@ -46,6 +46,10 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "Logical execution order: FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT. People write SELECT first but engine runs FROM first.",
         "sample_sql": "SELECT dept, COUNT(*) AS cnt\nFROM employees\nWHERE salary > 50000\nGROUP BY dept\nHAVING COUNT(*) > 2\nORDER BY cnt DESC\nLIMIT 5;",
         "trap": "SELECT clause last mein evaluate hota hai — isliye alias ko WHERE mein use nahi kar sakte!",
+        "flow_steps": ["FROM (scan table)", "WHERE (filter rows)", "GROUP BY (bucket)", "HAVING (filter groups)", "SELECT (project)", "ORDER BY (sort)", "LIMIT (truncate)"],
+        "sample_headers": ["dept", "cnt"],
+        "sample_rows": [["IT", 8], ["SALES", 5], ["HR", 3]],
+        "highlight_rows": [0],
     },
     {
         "key": "where_vs_having",
@@ -55,6 +59,10 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "WHERE row-level filter hai (GROUP BY se pehle), HAVING group-level aggregate filter hai (GROUP BY ke baad). Interview trap: aggregate function WHERE mein = error.",
         "sample_sql": "SELECT dept, AVG(salary) AS avg_sal\nFROM employees\nWHERE active = 1\nGROUP BY dept\nHAVING AVG(salary) > 80000;",
         "trap": "WHERE mein AVG() likha toh 'misuse of aggregate' error — aggregate filter HAVING mein hi jaata hai!",
+        "flow_steps": ["FROM (scan all)", "WHERE (row filter)", "GROUP BY (aggregate)", "HAVING (group filter)", "SELECT (output)"],
+        "sample_headers": ["dept", "avg_sal"],
+        "sample_rows": [["IT", 92000], ["SALES", 85000], ["HR", 67000]],
+        "highlight_rows": [0, 1],
     },
     {
         "key": "joins",
@@ -64,6 +72,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "INNER/LEFT/RIGHT/FULL JOIN semantics + row multiplication bug when joining on non-unique keys. NULL extension side behaviour.",
         "sample_sql": "SELECT c.name, o.order_id, o.amount\nFROM customers c\nLEFT JOIN orders o\n  ON c.id = o.customer_id;",
         "trap": "Duplicate key par join kiya toh row multiplication — result count explode ho jaata hai. Hamesha unique key verify karo!",
+        "sample_headers": ["customer", "order_id", "amount"],
+        "sample_rows": [["Aarav", "ORD001", 900], ["Aarav", "ORD002", 450], ["Priya", "NULL", "NULL"]],
+        "highlight_rows": [0, 1],
     },
     {
         "key": "group_by",
@@ -73,6 +84,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "GROUP BY buckets + COUNT(*) vs COUNT(col) vs COUNT(DISTINCT col) — NULL rows ka farak. Classic interview trap.",
         "sample_sql": "SELECT dept, COUNT(*) AS total_rows,\n       COUNT(bonus) AS non_null_bonus,\n       COUNT(DISTINCT emp_id) AS uniq_emps\nFROM employees\nGROUP BY dept;",
         "trap": "COUNT(*) NULL rows bhi count karta hai, COUNT(col) NULL skip karta hai — dono ka result alag aata hai!",
+        "sample_headers": ["dept", "total_rows", "non_null_bonus"],
+        "sample_rows": [["IT", 5, 4], ["SALES", 3, 2], ["HR", 2, 1]],
+        "highlight_rows": [0],
     },
     {
         "key": "null_handling",
@@ -82,6 +96,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "NULL = UNKNOWN hai, kabhi true nahi. = NULL kabhi match nahi karta — IS NULL / IS NOT NULL / COALESCE / NULLIF use karo.",
         "sample_sql": "SELECT name, COALESCE(phone, 'N/A') AS contact\nFROM users\nWHERE deleted_at IS NULL\n  AND phone IS NOT NULL;",
         "trap": "WHERE col = NULL likha? Zero rows — kyunki NULL = NULL evaluate hi nahi hota! Sirf IS NULL kaam karta hai.",
+        "sample_headers": ["name", "phone", "contact"],
+        "sample_rows": [["Aarav", "9876543210", "9876543210"], ["Priya", "NULL", "N/A"], ["Rohan", "NULL", "N/A"]],
+        "highlight_rows": [0],
     },
     {
         "key": "window_ranking",
@@ -91,6 +108,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "ROW_NUMBER vs RANK vs DENSE_RANK vs NTILE — ties kaise handle hote hain, PARTITION BY + ORDER BY ka role.",
         "sample_sql": "SELECT emp, dept, salary,\n  ROW_NUMBER() OVER (PARTITION BY dept ORDER BY salary DESC) AS rn,\n  RANK()       OVER (PARTITION BY dept ORDER BY salary DESC) AS rnk,\n  DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC) AS drnk\nFROM employees;",
         "trap": "Salary tie pe ROW_NUMBER random rank deta hai, RANK gap chhodta hai, DENSE_RANK gap nahi — teenon alag result!",
+        "sample_headers": ["emp", "salary", "ROW_NR", "RANK", "DENSE_RK"],
+        "sample_rows": [["Aarav", 80000, 1, 1, 1], ["Priya", 80000, 2, 1, 1], ["Rohan", 75000, 3, 3, 2]],
+        "highlight_rows": [0, 1],
     },
     {
         "key": "lag_lead",
@@ -100,6 +120,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "LAG/LEAD se adjacent row values — self-join ki zaroorat nahi. Growth %, MoM comparison, first/last row detection.",
         "sample_sql": "SELECT month, revenue,\n  LAG(revenue)  OVER (ORDER BY month) AS prev_rev,\n  revenue - LAG(revenue) OVER (ORDER BY month) AS growth\nFROM monthly_sales;",
         "trap": "LAG bina ORDER BY ke use kiya toh 'previous row' undefined — window ka ORDER BY zaroori hai!",
+        "sample_headers": ["month", "revenue", "prev_rev", "growth"],
+        "sample_rows": [["Jan", 100000, "NULL", "NULL"], ["Feb", 120000, 100000, 20000], ["Mar", 150000, 120000, 30000]],
+        "highlight_rows": [1, 2],
     },
     {
         "key": "cte_vs_subquery",
@@ -109,6 +132,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "WITH clause = named temporary result set — readability, reuse, recursion. vs nested subquery mess.",
         "sample_sql": "WITH dept_avg AS (\n  SELECT dept, AVG(salary) AS avg_sal\n  FROM employees GROUP BY dept\n)\nSELECT e.name, e.salary, d.avg_sal\nFROM employees e\nJOIN dept_avg d ON e.dept = d.dept\nWHERE e.salary > d.avg_sal;",
         "trap": "Deep nested subquery debug karna impossible — CTE se step-by-step read hota hai, reviewer bhi pasand karta hai!",
+        "sample_headers": ["name", "salary", "avg_sal"],
+        "sample_rows": [["Aarav", 95000, 78000], ["Priya", 88000, 78000], ["Rohan", 72000, 78000]],
+        "highlight_rows": [0, 1],
     },
     {
         "key": "self_join",
@@ -118,6 +144,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "Ek hi table ko do aliases se join — employee→manager hierarchy, duplicate detection. ON condition critical.",
         "sample_sql": "SELECT e.name AS employee, m.name AS manager\nFROM employees e\nLEFT JOIN employees m\n  ON e.manager_id = m.emp_id;",
         "trap": "Self join mein ON condition bhool gaye toh cartesian product — har employee ko har manager mil jaata hai!",
+        "sample_headers": ["employee", "manager"],
+        "sample_rows": [["Aarav", "Rahul"], ["Priya", "Rahul"], ["Rohan", "NULL"]],
+        "highlight_rows": [0, 1],
     },
     {
         "key": "case_when",
@@ -127,6 +156,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "CASE WHEN se conditional logic — bucketing, pivot-style reports, conditional aggregation (SUM(CASE WHEN...)).",
         "sample_sql": "SELECT dept,\n  SUM(CASE WHEN salary > 100000 THEN 1 ELSE 0 END) AS high_paid,\n  SUM(CASE WHEN salary BETWEEN 50000 AND 100000 THEN 1 ELSE 0 END) AS mid_paid,\n  SUM(CASE WHEN salary < 50000 THEN 1 ELSE 0 END) AS entry\nFROM employees GROUP BY dept;",
         "trap": "CASE mein ELSE bhool gaye toh unmatched rows NULL aate hain — aggregation bigad jaata hai!",
+        "sample_headers": ["dept", "high_paid", "mid_paid", "entry"],
+        "sample_rows": [["IT", 3, 2, 1], ["SALES", 2, 2, 0], ["HR", 1, 1, 1]],
+        "highlight_rows": [0],
     },
     {
         "key": "indexes",
@@ -136,6 +168,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "B-Tree index = O(log n) seek vs full table scan O(n). Composite index column order rule (leftmost prefix).",
         "sample_sql": "-- Before: 8.2s full scan\nSELECT * FROM orders WHERE customer_id = 42 AND status = 'paid';\n\n-- After: composite index\nCREATE INDEX idx_cust_status ON orders(customer_id, status);\n-- Now: 3ms index seek ✓",
         "trap": "Composite index (a,b) mein sirf b pe filter kiya toh index USE nahi hoga — leftmost column pehle aana zaroori!",
+        "sample_headers": ["query", "time", "rows"],
+        "sample_rows": [["WHERE customer_id=42", "8.2s", "850000"], ["idx + customer_id", "120ms", "420"], ["idx + (cust,status)", "3ms", "15"]],
+        "highlight_rows": [2],
     },
     {
         "key": "explain_plan",
@@ -145,6 +180,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "EXPLAIN se optimizer ka plan dekho — Seq Scan vs Index Scan, cost rows, actual time. Slow query ka first diagnostic.",
         "sample_sql": "EXPLAIN ANALYZE\nSELECT o.* FROM orders o\nJOIN customers c ON o.customer_id = c.id\nWHERE c.city = 'Pune' AND o.created_at > '2026-01-01';",
         "trap": "EXPLAIN (bina ANALYZE) sirf estimate dikhata hai — real time ke liye EXPLAIN ANALYZE chalao, par dhyan se (production pe heavy)!",
+        "sample_headers": ["operation", "cost", "rows", "time"],
+        "sample_rows": [["Seq Scan orders", "14000.0", "850000", "840ms"], ["Index Scan idx_city", "420.0", "240", "18ms"], ["Nested Loop", "18000.0", "850000", "920ms"]],
+        "highlight_rows": [1],
     },
     {
         "key": "merge_upsert",
@@ -154,6 +192,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "MERGE = INSERT+UPDATE+DELETE ek statement mein — CDC incremental loads ke liye ideal. Matched/not-matched clauses.",
         "sample_sql": "MERGE INTO target t\nUSING staging s ON t.id = s.id\nWHEN MATCHED THEN UPDATE SET t.val = s.val\nWHEN NOT MATCHED THEN INSERT (id, val) VALUES (s.id, s.val);",
         "trap": "MERGE mein duplicate source rows ho toh 'multiple matches' error — source pe dedup zaroori hai!",
+        "sample_headers": ["id", "target_before", "action", "target_after"],
+        "sample_rows": [["1", "100", "UPDATE", "105"], ["2", "NULL", "INSERT", "92"], ["3", "80", "NONE", "80"]],
+        "highlight_rows": [0, 1],
     },
     {
         "key": "union_vs_union_all",
@@ -163,6 +204,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "UNION = dedup ke saath sort (slow), UNION ALL = simple concat (fast). Duplicate zaroorat ho tabhi UNION.",
         "sample_sql": "-- SLOW: removes duplicates + sorts\nSELECT city FROM india_cities\nUNION\nSELECT city FROM global_cities;\n\n-- FAST: keeps all rows\nSELECT city FROM india_cities\nUNION ALL\nSELECT city FROM global_cities;",
         "trap": "UNION silently duplicates hata deta hai — agar duplicates chahiye (ya count matter karta hai) toh UNION ALL use karo!",
+        "sample_headers": ["city", "UNION count", "UNION ALL count"],
+        "sample_rows": [["Pune", 1, 2], ["Mumbai", 1, 2], ["Delhi", 1, 1]],
+        "highlight_rows": [0, 1],
     },
     {
         "key": "transactions_acid",
@@ -172,6 +216,9 @@ SQL_INTERVIEW_BLUEPRINTS: List[Dict[str, Any]] = [
         "focus": "ACID = Atomicity, Consistency, Isolation, Durability. Isolation levels (Read Uncommitted→Serializable), deadlock causes.",
         "sample_sql": "BEGIN;\nUPDATE accounts SET balance = balance - 500 WHERE id = 1;\nUPDATE accounts SET balance = balance + 500 WHERE id = 2;\nCOMMIT;  -- ya ROLLBACK on error",
         "trap": "Do transactions opposite order mein locks lein toh DEADLOCK — consistent lock ordering se bachao!",
+        "sample_headers": ["account", "before", "after", "status"],
+        "sample_rows": [["1", 5000, 4500, "COMMITTED"], ["2", 3000, 3500, "COMMITTED"], ["3", 8000, 8000, "UNCHANGED"]],
+        "highlight_rows": [0, 1],
     },
 ]
 
@@ -245,13 +292,10 @@ def _fallback_sql_interview_scenes(topic: str, bp: Dict[str, Any], watermark: st
                 {"title": "Live Query", "desc": "Step-by-step typed in editor", "badge": "SQL"},
                 {"title": "Trap Alert", "desc": bp["trap"][:90], "badge": "INTERVIEW"},
             ],
-            "result_headers": ["col_a", "col_b", "result"],
-            "result_rows": [
-                ["row_1", "value_1", "100"],
-                ["row_2", "value_2", "250"],
-                ["row_3", "NULL", "75"],
-            ],
-            "highlight_rows": [0],
+            "result_headers": bp.get("sample_headers", ["col_a", "col_b", "result"]),
+            "result_rows": bp.get("sample_rows", [["row_1", "value_1", "100"], ["row_2", "value_2", "250"], ["row_3", "NULL", "75"]]),
+            "highlight_rows": bp.get("highlight_rows", [0]),
+            "flow_steps": bp.get("flow_steps", []),
             "trap_wrong": "Common mistake — see trap callout",
             "trap_right": bp["trap"],
             "takeaway_points": [
@@ -940,8 +984,16 @@ def render_sql_interview_scene_frames(
     fps: int = VIDEO_FPS,
     res_scale: float = 1.0,
     frame_ext: str = "jpg",
+    fast_mode: bool = False,
 ) -> Path:
-    """Renders FPS frames for the SQL Interview Pack via shared Chromium loop."""
+    """Renders FPS frames for the SQL Interview Pack via shared Chromium loop.
+
+    Args:
+        fast_mode: If True, overrides fps=24 and res_scale=1.0 for 1080p fast rendering (~5-10x faster).
+    """
+    if fast_mode:
+        fps = 24
+        res_scale = 1.0
     spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
     w, h = spec["width"], spec["height"]
     duration = max(1.4, float(scene.get("duration", 4.5)))

@@ -1387,6 +1387,7 @@ with tab_create:
                         fps=export_fps,
                         res_scale=export_scale,
                         frame_ext=export_ext,
+                        fast_mode=(export_scale <= 1.0 and export_fps <= 30),
                     )
                 elif v_type in STUDIO_PRO_KEYS:
                     render_studio_pro_scene_frames(
