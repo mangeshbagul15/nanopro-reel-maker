@@ -1524,7 +1524,7 @@ with tab_create:
                     )
                 return idx_i + 1
 
-            _par_cap = 6 if (is_local_machine and (os.cpu_count() or 4) >= 8) else 4
+            _par_cap = (6 if (os.cpu_count() or 4) >= 8 else 4) if is_local_machine else 1
             _step3_t0 = time.perf_counter()
             _paint_eta(render_eta_box, f"Rendering 0/{total_sc} Scenes", 45, gen_start_dt, _base_est_secs * 0.62, _step3_t0 - gen_start_perf, running=True)
             with ThreadPoolExecutor(max_workers=min(_par_cap, max(1, total_sc))) as pool_ren:

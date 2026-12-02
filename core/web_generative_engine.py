@@ -27,15 +27,12 @@ def _is_streamlit_cloud() -> bool:
 
 def detect_web_engine(verify_launch: bool = False) -> Tuple[bool, Optional[str]]:
     """
-    Fast-checks whether Playwright + Chromium/Edge is installed & ready without freezing
-    UI startup for 18+ seconds launching a dummy browser process.
-    Set `verify_launch=True` only when an explicit live launch test is needed.
+    Checks whether Playwright + Chromium/Chrome/Edge is installed & runnable.
+    On Linux containers (e.g., Streamlit Cloud / Docker), probes `/usr/bin/chromium`
+    with a lightweight launch check instead of assuming Chromium is unavailable.
     """
     global _PROBE_RESULT
     if _PROBE_RESULT is not None and not verify_launch:
-        return _PROBE_RESULT
-    if _is_streamlit_cloud():
-        _PROBE_RESULT = (False, None)
         return _PROBE_RESULT
     try:
         import importlib.util
@@ -59,7 +56,8 @@ def detect_web_engine(verify_launch: bool = False) -> Tuple[bool, Optional[str]]
     try:
         from playwright.sync_api import sync_playwright
         p = sync_playwright().start()
-        kwargs: Dict[str, Any] = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync"]}
+        args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync", "--disable-gpu", "--disable-extensions"]
+        kwargs: Dict[str, Any] = {"headless": True, "args": args}
         if exe_path:
             kwargs["executable_path"] = exe_path
         browser = p.chromium.launch(**kwargs)
@@ -1059,15 +1057,22 @@ def capture_studio_playwright_frames(
     total_frames = max(18, int(round(duration * eff_fps)))
     jpg_q = 92 if eff_scale >= 1.5 else 95
 
-    p = sync_playwright().start()
     try:
+        p = sync_playwright().start()
+    except Exception:
+        return False
+    try:
+        args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync", "--disable-gpu", "--disable-extensions"]
         kwargs: Dict[str, Any] = {
             "headless": True,
-            "args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync"],
+            "args": args,
         }
         if exe_path:
             kwargs["executable_path"] = exe_path
-        browser = p.chromium.launch(**kwargs)
+        try:
+            browser = p.chromium.launch(**kwargs)
+        except Exception:
+            return False
         ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=eff_scale)
         page = ctx.new_page()
         try:
