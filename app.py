@@ -129,59 +129,142 @@ st.set_page_config(
 # 🔒 Google login gate — enforced on the Render deployment only
 enforce_login()
 
-# Custom CSS for Sleek Modern Look
+# Custom CSS for Modern Dark Cyber SaaS Studio
 st.markdown("""
 <style>
+    .stApp {
+        background: radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.08), transparent 36%),
+                    radial-gradient(circle at 88% 12%, rgba(129, 140, 248, 0.08), transparent 38%),
+                    #060B16;
+    }
+    .block-container {
+        padding-top: 1.35rem !important;
+        padding-bottom: 2.2rem !important;
+        padding-left: 2.0rem !important;
+        padding-right: 2.0rem !important;
+        max-width: 1460px;
+    }
+    section[data-testid="stSidebar"] {
+        background: linear-gradient(180deg, #091122 0%, #070D1B 100%) !important;
+        border-right: 1px solid rgba(56, 189, 248, 0.16) !important;
+    }
+    .np-hero {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.85rem;
+        padding: 0.9rem 1.25rem;
+        margin-bottom: 0.85rem;
+        border-radius: 16px;
+        background: linear-gradient(135deg, rgba(14, 27, 52, 0.92), rgba(9, 17, 34, 0.96));
+        border: 1px solid rgba(56, 189, 248, 0.24);
+        box-shadow: 0 10px 30px rgba(2, 6, 23, 0.55);
+    }
     .main-title {
-        font-size: 2.4rem;
-        font-weight: 800;
-        background: linear-gradient(90deg, #38BDF8, #818CF8, #C084FC);
+        font-size: 2.05rem;
+        font-weight: 850;
+        letter-spacing: -0.02em;
+        background: linear-gradient(90deg, #38BDF8 0%, #818CF8 55%, #C084FC 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        margin-bottom: 0.2rem;
+        line-height: 1.15;
     }
     .sub-title {
         color: #94A3B8;
-        font-size: 1.1rem;
-        margin-bottom: 1.5rem;
+        font-size: 0.92rem;
+        margin-top: 0.25rem;
     }
-    .stButton>button {
-        background: linear-gradient(90deg, #2563EB, #7C3AED);
-        color: white;
-        font-size: 1.1rem;
+    .np-pill-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.55rem;
+    }
+    .np-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.4rem;
+        padding: 0.36rem 0.78rem;
+        border-radius: 999px;
+        font-size: 0.82rem;
         font-weight: 700;
-        padding: 0.6rem 2rem;
-        border-radius: 12px;
-        border: none;
-        transition: all 0.3s ease;
+        background: rgba(15, 29, 56, 0.88);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        color: #E2E8F0;
     }
-    .stButton>button:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(37, 99, 235, 0.4);
+    .np-chip.accent {
+        background: rgba(56, 189, 248, 0.14);
+        border-color: rgba(56, 189, 248, 0.45);
+        color: #7DD3FC;
+    }
+    .stButton > button[kind="primary"] {
+        background: linear-gradient(135deg, #0284C7 0%, #4F46E5 100%) !important;
+        color: #FFFFFF !important;
+        font-size: 1.02rem !important;
+        font-weight: 800 !important;
+        padding: 0.65rem 1.25rem !important;
+        border-radius: 12px !important;
+        border: 1px solid rgba(125, 211, 252, 0.45) !important;
+        box-shadow: 0 6px 20px rgba(14, 165, 233, 0.28) !important;
+        transition: all 0.2s ease !important;
+    }
+    .stButton > button[kind="primary"]:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 10px 26px rgba(56, 189, 248, 0.42) !important;
+    }
+    .stButton > button[kind="secondary"] {
+        background: rgba(13, 24, 48, 0.85) !important;
+        color: #E2E8F0 !important;
+        font-size: 0.84rem !important;
+        font-weight: 650 !important;
+        padding: 0.42rem 0.68rem !important;
+        border-radius: 10px !important;
+        border: 1px solid rgba(148, 163, 184, 0.24) !important;
+        min-height: 2.35rem !important;
+        transition: all 0.2s ease !important;
+    }
+    .stButton > button[kind="secondary"]:hover {
+        border-color: rgba(56, 189, 248, 0.65) !important;
+        background: rgba(20, 38, 72, 0.95) !important;
+        color: #FFFFFF !important;
+        transform: translateY(-1px);
+    }
+    div[data-testid="stTextArea"] textarea, div[data-testid="stTextInput"] input {
+        background: rgba(10, 19, 38, 0.92) !important;
+        border: 1px solid rgba(56, 189, 248, 0.28) !important;
+        border-radius: 12px !important;
+        color: #F8FAFC !important;
+    }
+    div[data-testid="stExpander"] {
+        background: rgba(10, 19, 38, 0.72) !important;
+        border: 1px solid rgba(56, 189, 248, 0.18) !important;
+        border-radius: 12px !important;
     }
     .stat-badge {
-        background-color: #1E293B;
-        border: 1px solid #334155;
-        border-radius: 8px;
+        background-color: #0E1B34;
+        border: 1px solid rgba(56, 189, 248, 0.25);
+        border-radius: 12px;
         padding: 0.8rem;
         text-align: center;
     }
 </style>
 """, unsafe_allow_html=True)
 
-# Paint Right Panel Header IMMEDIATELY so user sees Studio Max before sidebar widgets stream
+_hw_pill = "⚡ Local RTX GPU · 4K Ready" if (sys.platform == "win32") else "☁️ Cloud Studio · 1080p"
 st.markdown(
-    '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0.75rem;">'
-    '<div class="main-title">🎬 NanoPro Reel Maker <span style="font-size:0.42em;vertical-align:middle;opacity:0.85;">Studio Max</span></div>'
-    '<div style="display:inline-flex;align-items:center;gap:0.55rem;padding:0.42rem 0.9rem;border-radius:999px;background:rgba(30,41,59,0.92);border:1px solid rgba(56,189,248,0.45);box-shadow:0 4px 14px rgba(15,23,42,0.45);">'
-    '<span style="color:#F8FAFC;font-weight:700;font-size:0.95rem;">Mangesh Bagul</span>'
-    '<span style="color:#64748B;">•</span>'
-    '<span style="color:#38BDF8;font-weight:600;font-size:0.92rem;font-family:monospace;">MangeshDataAI</span>'
-    '</div>'
-    '</div>',
+    f'<div class="np-hero">'
+    f'<div>'
+    f'<div class="main-title">🎬 NanoPro Reel Maker <span style="font-size:0.46em;vertical-align:middle;opacity:0.9;-webkit-text-fill-color:#7DD3FC;">Studio Max</span></div>'
+    f'<div class="sub-title">420+ Cyber Hologram Archetypes · AI Topic Lab · Whiteboard · Live IDE · Data Center · Whisper Word-Sync</div>'
+    f'</div>'
+    f'<div class="np-pill-row">'
+    f'<span class="np-chip accent">{_hw_pill}</span>'
+    f'<span class="np-chip"><span style="color:#F8FAFC;">Mangesh Bagul</span> <span style="color:#64748B;">•</span> <span style="color:#38BDF8;font-family:monospace;">MangeshDataAI</span></span>'
+    f'</div>'
+    f'</div>',
     unsafe_allow_html=True,
 )
-st.markdown('<div class="sub-title">2026 Smart Director &amp; Studio V2–V31 — Vector Storyboard, Isometric World, Live IDE, Blueprint Whiteboard, Data Center, SQL X-Ray, AI Topic Lab &amp; 2.5D Cyber Hologram Director.</div>', unsafe_allow_html=True)
 
 # Create main tabs BEFORE sidebar R2/status blocks so main interactive studio stays snappy
 tab_create, tab_storage = st.tabs(["🎬 Create New Reel", "☁️ Cloudflare R2 Media & Storage Manager"])
@@ -290,18 +373,13 @@ with st.sidebar:
         help="Microsoft Edge-TTS is 100% free & unlimited (recommended for testing). Switch to ElevenLabs AI when you want ultra-realistic studio voice."
     )
 
-    # Language & Gender filter pills (persist & cross-sync across reruns with zero warnings)
-    col_flt1, col_flt2 = st.columns([1.2, 1])
-    with col_flt1:
-        if hasattr(st, "pills"):
-            lang_filter = st.pills("Language:", ["All", "🇺🇸 English", "🇮🇳 Hindi", "🇮🇳 Marathi"], key="lang_filter_pills")
-        else:
-            lang_filter = st.radio("Language:", ["All", "🇺🇸 English", "🇮🇳 Hindi", "🇮🇳 Marathi"], horizontal=True, key="lang_filter_pills")
-    with col_flt2:
-        if hasattr(st, "pills"):
-            gender_filter = st.pills("Gender:", ["All", "🗣️ Dual Pair", "👨 Male", "👩 Female"], key="gender_filter_pills")
-        else:
-            gender_filter = st.radio("Gender:", ["All", "🗣️ Dual Pair", "👨 Male", "👩 Female"], horizontal=True, key="gender_filter_pills")
+    # Language & Gender filter pills (stacked cleanly so pill labels never clip in sidebar)
+    if hasattr(st, "pills"):
+        lang_filter = st.pills("Language", ["All", "🇺🇸 English", "🇮🇳 Hindi", "🇮🇳 Marathi"], key="lang_filter_pills")
+        gender_filter = st.pills("Voice Mode", ["All", "🗣️ Dual Pair", "👨 Male", "👩 Female"], key="gender_filter_pills")
+    else:
+        lang_filter = st.radio("Language", ["All", "🇺🇸 English", "🇮🇳 Hindi", "🇮🇳 Marathi"], horizontal=True, key="lang_filter_pills")
+        gender_filter = st.radio("Voice Mode", ["All", "🗣️ Dual Pair", "👨 Male", "👩 Female"], horizontal=True, key="gender_filter_pills")
 
     l_filter_key = "all" if (not lang_filter or lang_filter == "All") else ("marathi" if "Marathi" in lang_filter else ("hindi" if "Hindi" in lang_filter else "english"))
     g_filter_key = "all" if (not gender_filter or gender_filter == "All") else ("dual" if "Dual" in gender_filter else ("male" if "Male" in gender_filter else "female"))
@@ -356,7 +434,7 @@ with st.sidebar:
             voice_label = elevenlabs_voice_choice[1]
     else:
         elevenlabs_model_id = "eleven_flash_v2_5"
-        st.success("🆓 **Edge-TTS Active:** 100% Free & Unlimited (0 ElevenLabs Credits Used)")
+        st.caption("🆓 **Edge-TTS Active:** 100% Free & Unlimited (0 ElevenLabs credits used)")
         available_edge_voices = VOICE_CATALOG.get("edge_tts", [])
         if l_filter_key != "all":
             available_edge_voices = [v for v in available_edge_voices if v.get("lang") == l_filter_key]
@@ -833,101 +911,162 @@ with tab_create:
         end_lbl = (datetime.now() if finished else est_end_dt).strftime("%I:%M:%S %p")
         cd_lbl = "00m 00s (Done)" if finished else f"~{_fmt_mmss(rem_sec)}"
         el_lbl = _fmt_mmss(elapsed_sec)
+        tag_style = "background:rgba(56,189,248,0.14);color:#7DD3FC;padding:2px 7px;border-radius:6px;font-family:Consolas,monospace;font-size:11px;border:1px solid rgba(56,189,248,0.28);"
         box.markdown(
             f"""
-            <div style="background:linear-gradient(165deg,#0B1A33,#060F20);border:1.6px solid {badge_col}66;border-radius:16px;padding:16px 18px;margin-bottom:12px;">
+            <div style="background:linear-gradient(165deg,#0B1A33,#060F20);border:1.5px solid {badge_col}55;border-radius:16px;padding:15px 16px;margin-bottom:12px;box-shadow:0 8px 24px rgba(2,6,23,0.45);">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                <span style="font:800 13px Consolas,monospace;letter-spacing:1.4px;color:{badge_col};">⏱️ RENDER TIMER &amp; ETA</span>
+                <span style="font:800 12.5px Consolas,monospace;letter-spacing:1.2px;color:{badge_col};">⏱️ RENDER TIMER &amp; ETA</span>
                 <span style="font:800 11px Consolas,monospace;padding:3px 9px;border-radius:999px;background:{badge_col}22;color:{badge_col};border:1px solid {badge_col}55;">{badge_txt}</span>
               </div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-                <div style="background:rgba(15,29,56,.85);border:1px solid #1E3A5F;border-radius:10px;padding:9px 11px;">
-                  <div style="font-size:11px;color:#94A3B8;font-weight:700;">START TIME</div>
-                  <div style="font:800 16px Consolas,monospace;color:#F8FAFC;">{start_lbl}</div>
+                <div style="background:rgba(15,29,56,.85);border:1px solid rgba(56,189,248,.18);border-radius:10px;padding:8px 10px;">
+                  <div style="font-size:10.5px;color:#94A3B8;font-weight:700;letter-spacing:.5px;">START TIME</div>
+                  <div style="font:800 15px Consolas,monospace;color:#F8FAFC;">{start_lbl}</div>
                 </div>
-                <div style="background:rgba(15,29,56,.85);border:1px solid #1E3A5F;border-radius:10px;padding:9px 11px;">
-                  <div style="font-size:11px;color:#94A3B8;font-weight:700;">{"FINISH TIME" if finished else "EST. END TIME"}</div>
-                  <div style="font:800 16px Consolas,monospace;color:#34D399;">{end_lbl}</div>
+                <div style="background:rgba(15,29,56,.85);border:1px solid rgba(56,189,248,.18);border-radius:10px;padding:8px 10px;">
+                  <div style="font-size:10.5px;color:#94A3B8;font-weight:700;letter-spacing:.5px;">{"FINISH TIME" if finished else "EST. END TIME"}</div>
+                  <div style="font:800 15px Consolas,monospace;color:#34D399;">{end_lbl}</div>
                 </div>
-                <div style="background:rgba(15,29,56,.85);border:1px solid #1E3A5F;border-radius:10px;padding:9px 11px;">
-                  <div style="font-size:11px;color:#94A3B8;font-weight:700;">COUNTDOWN LEFT</div>
-                  <div style="font:800 16px Consolas,monospace;color:#38BDF8;">{cd_lbl}</div>
+                <div style="background:rgba(15,29,56,.85);border:1px solid rgba(56,189,248,.18);border-radius:10px;padding:8px 10px;">
+                  <div style="font-size:10.5px;color:#94A3B8;font-weight:700;letter-spacing:.5px;">COUNTDOWN LEFT</div>
+                  <div style="font:800 15px Consolas,monospace;color:#38BDF8;">{cd_lbl}</div>
                 </div>
-                <div style="background:rgba(15,29,56,.85);border:1px solid #1E3A5F;border-radius:10px;padding:9px 11px;">
-                  <div style="font-size:11px;color:#94A3B8;font-weight:700;">ELAPSED</div>
-                  <div style="font:800 16px Consolas,monospace;color:#FBBF24;">{el_lbl}</div>
+                <div style="background:rgba(15,29,56,.85);border:1px solid rgba(56,189,248,.18);border-radius:10px;padding:8px 10px;">
+                  <div style="font-size:10.5px;color:#94A3B8;font-weight:700;letter-spacing:.5px;">ELAPSED</div>
+                  <div style="font:800 15px Consolas,monospace;color:#FBBF24;">{el_lbl}</div>
                 </div>
               </div>
-              <div style="font-size:12px;color:#CBD5E1;font-weight:600;margin-bottom:4px;"><b>Stage ({pct}%):</b> {stage_lbl}</div>
-              <div style="font-size:11.5px;color:#94A3B8;">Engine: <code>{chosen_studio_arch}</code> • {export_w}×{export_h} @ {export_fps}fps • Tag: <code>{channel_watermark}</code></div>
+              <div style="font-size:12px;color:#E2E8F0;font-weight:600;margin-bottom:6px;">Stage ({pct}%): {stage_lbl}</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                <span style="{tag_style}">{chosen_studio_arch}</span>
+                <span style="{tag_style}">{export_w}×{export_h} @ {export_fps}fps</span>
+                <span style="{tag_style}">{channel_watermark}</span>
+              </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
     col_main, col_eta = st.columns([2.05, 1.0])
-    with col_eta:
-        render_eta_box = st.empty()
-        _paint_eta(render_eta_box, "Waiting for Generate", 0, datetime.now(), _base_est_secs, running=False)
-
     with col_main:
-        # Quick Prompts (8 Topic & Domain Specialist Showcase Presets)
-        st.markdown("**Quick 2026 Preset Topics (Click to Load):**")
+        # 1-Click Quick Visual Style Bar synced directly with Sidebar Engine
+        st.markdown("**🎨 Quick Visual Style (1-Click Switch):**")
+        _qs_items = [
+            ("v31_cyber_hologram", "🌌 2.5D Hologram"),
+            ("v30_topic_ai_lab", "🧪 Topic AI Lab"),
+            ("v4_blueprint_whiteboard", "✏️ Whiteboard"),
+            ("v3_live_ide", "🖥️ Live IDE"),
+            ("v2_spatial_isometric", "🌐 Spatial 2.5D"),
+        ]
+        _qscols = st.columns(len(_qs_items))
+        for _qi, (_qkey, _qlabel) in enumerate(_qs_items):
+            if _qscols[_qi].button(
+                _qlabel,
+                key=f"quick_style_btn_{_qkey}",
+                type="primary" if chosen_studio_arch == _qkey else "secondary",
+                width="stretch",
+            ):
+                st.session_state["studio_v2_arch_select"] = _qkey
+                st.rerun()
+
+        # Quick Prompts (Concise labels so zero button text truncation!)
+        st.markdown("**⚡ Quick Tech Scenarios:**")
         col1, col2, col3, col4 = st.columns(4)
-        if col1.button("☁️ AWS DMS CDC", width='stretch'):
+        if col1.button("☁️ AWS DMS", width='stretch'):
             st.session_state.user_prompt_input = "Explain AWS Database Migration Service (DMS) architecture with zero downtime"
             st.rerun()
-        if col2.button("📊 SQL JOIN & RANK", width='stretch'):
+        if col2.button("📊 SQL JOIN", width='stretch'):
             st.session_state.user_prompt_input = "Explain SQL INNER JOIN vs LEFT JOIN and DENSE_RANK with live tables"
             st.rerun()
-        if col3.button("❄️ Snowflake Pruning", width='stretch'):
+        if col3.button("❄️ Snowflake", width='stretch'):
             st.session_state.user_prompt_input = "How Snowflake micro-partitions and query pruning work under the hood"
             st.rerun()
-        if col4.button("🐍 Python Memory/GIL", width='stretch'):
+        if col4.button("🐍 Python GIL", width='stretch'):
             st.session_state.user_prompt_input = "Explain Python stack vs heap memory, GIL and asyncio event loop"
             st.rerun()
 
         col5, col6, col7, col8 = st.columns(4)
-        if col5.button("🚨 3AM DB Outage", width='stretch'):
+        if col5.button("🚨 3AM Outage", width='stretch'):
             st.session_state.user_prompt_input = "Friday 11:45 PM database deadlock outage: 502 retry storm root cause & circuit breaker fix"
             st.rerun()
-        if col6.button("🏦 Bank CBS & DR HSM", width='stretch'):
+        if col6.button("🏦 Bank CBS", width='stretch'):
             st.session_state.user_prompt_input = "How Banking Core Ledger (CBS), HSM PIN Vault & Active-Active DR failover handle UPI scale"
             st.rerun()
-        if col7.button("🧪 Line-4 N+1 Debug", width='stretch'):
+        if col7.button("🧪 N+1 Debug", width='stretch'):
             st.session_state.user_prompt_input = "Stop writing N+1 queries inside loops: catching ORM leaks in IDE with batch JOIN fix"
             st.rerun()
-        if col8.button("🤖 PyTorch & Agents", width='stretch'):
+        if col8.button("🤖 AI Agents", width='stretch'):
             st.session_state.user_prompt_input = "PyTorch tensor backprop, multi-agent workflow DAG and MCP tool execution"
             st.rerun()
 
         # Prompt Input Box bound directly to session state
         user_prompt = st.text_area(
-            "Enter Tech Topic / Scenario Prompt:",
+            "✍️ Tech Topic / Scenario Prompt:",
             key="user_prompt_input",
-            height=90,
-            placeholder="e.g. Explain SQL Window Functions LEAD and LAG with interview scenario"
+            height=96,
+            placeholder="e.g. Explain Apache Airflow ETL Pipeline with Extract, Transform, Load and Snowflake"
         )
 
-        with st.expander("✍️ Custom Script / Storyboard Override (Optional)", expanded=False):
-            st.caption("Want full control over the spoken script? Type or paste your exact scene-by-scene narration below. The AI Director will structure the visuals around your exact words.")
+        with st.expander("📝 Custom Spoken Script Override (Optional)", expanded=False):
+            st.caption("Want full control over the spoken script? Paste your scene-by-scene narration below and AI Director builds matching diagrams around it.")
             custom_script_override = st.text_area(
                 "Custom Script Narration Override:",
-                placeholder="Scene 1: At 3 AM, our production database locked up under traditional mysqldump...\nScene 2: Here's how AWS DMS replicates changes continuously using CDC without table locks...\nScene 3: The result? Sub-second replication lag and zero production downtime.",
-                height=130,
-                help="If provided, AI Director will strictly adapt the scenes and visuals to match these exact spoken narrations."
+                placeholder="Scene 1: ...\nScene 2: ...\nScene 3: ...",
+                height=120,
             )
 
-        # Action Studio Controls Bar
-        st.markdown("#### 🚀 Action Studio Controls:")
-        col_act1, col_act2 = st.columns([1.3, 1])
-        col_act3, col_act4, col_act5 = st.columns([1, 1, 1])
+        # Clean 2-Row Action Studio Controls (Hero CTA + Crisp Secondary Tools)
+        do_full_generate = st.button("🎬 Generate Full Video Reel", type="primary", width='stretch')
+        col_act2, col_act3, col_act4, col_act5 = st.columns(4)
+        do_titles = col_act2.button("🏷️ Titles", width='stretch')
+        do_thumbnail = col_act3.button("🖼️ Thumb", width='stretch')
+        do_thumb_pack = col_act4.button("✨ 4x Thumbs", width='stretch', help="Generate 4 distinct dark 2026 high-tech thumbnails side-by-side!")
+        do_meta = col_act5.button("📋 Tags & Bio", width='stretch')
 
-        do_full_generate = col_act1.button("🎬 Generate Full Video Reel", type="primary", width='stretch')
-        do_titles = col_act2.button("🏷️ Make Title for Video", type="secondary", width='stretch')
-        do_thumbnail = col_act3.button("🖼️ Generate 9:16 Thumbnail", width='stretch')
-        do_thumb_pack = col_act4.button("✨ 4x High-Tech Thumb Pack", width='stretch', help="Generate 4 distinct dark 2026 high-tech thumbnails side-by-side in 1 click!")
-        do_meta = col_act5.button("📋 Generate Description & Hashtags", width='stretch')
+    with col_eta:
+        render_eta_box = st.empty()
+        _paint_eta(render_eta_box, "Waiting for Generate", 0, datetime.now(), _base_est_secs, running=False)
+
+        # Live Topic Intelligence Preview Card (Instant Zero-API Feedback!)
+        try:
+            from core.studio_v31_domain_map import classify_topic_domain_style, allowed_archetypes_for_domain
+            from core.studio_v31_hologram import _select_top_topic_archetypes
+            _cur_dom, _cur_sty = classify_topic_domain_style(user_prompt)
+            _cur_top3 = _select_top_topic_archetypes(user_prompt, _cur_dom, allowed_archetypes_for_domain(_cur_dom, user_prompt), limit=3)[:3]
+            _arch_chips = "".join(
+                f'<span style="background:rgba(16,185,129,0.12);color:#6EE7B7;border:1px solid rgba(16,185,129,0.3);padding:2px 7px;border-radius:6px;font-family:Consolas,monospace;font-size:11px;">{a}</span>'
+                for a in _cur_top3
+            )
+            st.markdown(
+                f"""
+                <div style="background:rgba(11,22,44,0.88);border:1px solid rgba(56,189,248,0.22);border-radius:14px;padding:13px 15px;margin-bottom:10px;">
+                  <div style="font:800 12px Consolas,monospace;color:#7DD3FC;letter-spacing:1px;margin-bottom:8px;">🧠 AI TOPIC INTELLIGENCE</div>
+                  <div style="display:flex;justify-content:space-between;font-size:12.5px;color:#CBD5E1;margin-bottom:6px;">
+                    <span>Detected Pillar: <b style="color:#F8FAFC;">{_cur_dom.upper()}</b></span>
+                    <span>Arc: <b style="color:#38BDF8;">{_cur_sty.upper()}</b></span>
+                  </div>
+                  <div style="font-size:11px;color:#94A3B8;margin-bottom:5px;">Matched Visual Archetypes:</div>
+                  <div style="display:flex;flex-wrap:wrap;gap:5px;">{_arch_chips}</div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        except Exception:
+            pass
+
+        # Quick Recent Rendered Reels Card (Instant Access without leaving main studio)
+        try:
+            _recent_mp4s = sorted(OUTPUT_DIR.glob("nanopro_*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)[:3]
+            if _recent_mp4s:
+                with st.expander(f"🎞️ Recent Reels ({len(_recent_mp4s)})", expanded=False):
+                    for _rp in _recent_mp4s:
+                        _mb = round(_rp.stat().st_size / (1024 * 1024), 1)
+                        st.caption(f"🎬 `{_rp.name}` ({_mb} MB)")
+                        if st.button("▶ Watch", key=f"watch_rec_{_rp.name}", width="stretch"):
+                            st.video(str(_rp))
+        except Exception:
+            pass
 
     # 1A. STANDALONE 9:16 THUMBNAIL GENERATOR (16 layouts x 12 dark themes x 8 grids)
     if do_thumbnail:
