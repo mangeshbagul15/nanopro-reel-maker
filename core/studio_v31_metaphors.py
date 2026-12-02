@@ -687,26 +687,39 @@ def _render_de_and_cloud(arch: str, vd: Dict[str, Any], acc: str, esc: Callable[
 
 def _render_algo_security_blueprint(arch: str, vd: Dict[str, Any], acc: str, esc: Callable[[Any], str]) -> str:
     if arch == "algo_two_pointer_pincer":
-        vals = ["2", "7", "11", "15", "19", "24"]
+        rows = _safe_rows(vd, [{"k": "2"}, {"k": "7"}, {"k": "11"}, {"k": "15"}, {"k": "19"}, {"k": "24"}], 6)
+        slabs = _safe_items(vd, ["arr[L] + arr[R] == TARGET ✓"], 4)
+        vals = [str(r.get("k") or r.get("v") or i) for i, r in enumerate(rows[:6])]
+        if len(vals) < 4:
+            vals = ["2", "7", "11", "15", "19", "24"]
+        n = len(vals)
+        cw = min(118, 780 // max(1, n))
+        sx = (940 - n * (cw + 16)) // 2
+        hi_indices = [i for i, r in enumerate(rows[:n]) if str(r.get("status", "")).lower() == "pass"]
+        l_idx, r_idx = (hi_indices[0], hi_indices[-1]) if len(hi_indices) >= 2 else (1 if n > 2 else 0, max(1, n - 2))
         cells = []
         for i, v in enumerate(vals):
-            x = 70 + i * 136
-            hi = i in (1, 4)
+            x = sx + i * (cw + 16)
+            hi = i in (l_idx, r_idx)
             c = "#10B981" if hi else "#38BDF8"
+            fill = "rgba(16,185,129,0.22)" if hi else "#0B1E3D"
             cells.append(
-                f'<rect x="{x}" y="310" width="116" height="125" rx="16" fill="{"rgba(16,185,129,0.22)" if hi else "#0B1E3D"}" stroke="{c}" stroke-width="3" data-rev="{0.08+i*0.05:.2f}"/>'
-                f'<text x="{x+58}" y="384" text-anchor="middle" fill="#FFF" font-size="30" font-weight="900" font-family="Consolas,monospace">{v}</text>'
+                f'<rect x="{x}" y="310" width="{cw}" height="125" rx="16" fill="{fill}" stroke="{c}" stroke-width="3" data-rev="{0.08+i*0.05:.2f}"/>'
+                f'<text x="{x+cw//2}" y="384" text-anchor="middle" fill="#FFF" font-size="26" font-weight="900" font-family="Consolas,monospace">{esc(v[:7])}</text>'
             )
+        lx = sx + l_idx * (cw + 16) + cw // 2
+        rx = sx + r_idx * (cw + 16) + cw // 2
+        verdict = esc((vd.get("gate_label") or slabs[-1])[:38])
         return f"""
         <div class="stage-svg-box">
           <svg viewBox="0 0 940 800">
-            <text x="470" y="95" text-anchor="middle" fill="{acc}" font-size="25" font-weight="900" font-family="Consolas,monospace">TWO-POINTER PINCER — O(N) TIME, O(1) RAM</text>
+            <text x="470" y="95" text-anchor="middle" fill="{acc}" font-size="24" font-weight="900" font-family="Consolas,monospace">TWO-POINTER PINCER — O(N) CONVERGENCE</text>
             {"".join(cells)}
             <g data-rev="0.34">
-              <text x="264" y="240" text-anchor="middle" fill="#22D3EE" font-size="28" font-weight="900" font-family="Consolas,monospace">L ↓</text>
-              <text x="672" y="240" text-anchor="middle" fill="#A855F7" font-size="28" font-weight="900" font-family="Consolas,monospace">↓ R</text>
-              <rect x="210" y="550" width="520" height="84" rx="16" fill="#08241C" stroke="#10B981" stroke-width="3"/>
-              <text x="470" y="602" text-anchor="middle" fill="#A7F3D0" font-size="24" font-weight="900" font-family="Consolas,monospace">arr[L] + arr[R] == 26 -> FOUND ✓</text>
+              <text x="{lx}" y="245" text-anchor="middle" fill="#22D3EE" font-size="27" font-weight="900" font-family="Consolas,monospace">L ↓</text>
+              <text x="{rx}" y="245" text-anchor="middle" fill="#A855F7" font-size="27" font-weight="900" font-family="Consolas,monospace">↓ R</text>
+              <rect x="135" y="550" width="670" height="84" rx="16" fill="#08241C" stroke="#10B981" stroke-width="3"/>
+              <text x="470" y="602" text-anchor="middle" fill="#A7F3D0" font-size="22" font-weight="900" font-family="Consolas,monospace">{verdict}</text>
             </g>
           </svg>
         </div>"""

@@ -1,17 +1,13 @@
 """
-Studio V31 — 2.5D Cyber Hologram Director (Phase 2: 54 Morphable 3D/2.5D Metaphors).
+Studio V31 — 2.5D Cyber Hologram Director (Phase 3: 110 Morphable Metaphors across 10 Pillars).
 
-Zero-limit, topic-adaptive 2.5D isometric holographic reel engine covering:
-  * SQL & Database Internals (12 archetypes)
-  * Python & Software Internals (9 archetypes)
-  * AI, LLM, RAG & Agents (10 archetypes)
-  * Data Engineering & Cloud Pipelines (8 archetypes)
-  * Cloud, Distributed Systems & Reliability (8 archetypes)
-  * Algorithms, Security & Architecture Blueprints (7 archetypes)
+Zero-limit, domain-strict 2.5D isometric holographic reel engine covering 10 Pillars:
+  SQL/DB, Python Internals, AI/RAG/Agents, ML/MLOps, Data Engineering, Cloud/K8s,
+  System Design/Distributed, Algorithms/DSA, Cyber Security, and Universal Scenarios.
 
 Built for fast deterministic 4K 60fps capture (`capture_studio_playwright_frames`) —
-uses zero heavy CSS blur filters, crisp inline 2.5D isometric SVG geometry, single-pass
-syntax highlighting, and Whisper-word-synced motion progress (`window.__setStudioProgress`).
+zero blur CSS filters, Whisper millisecond word-sync sliding karaoke, progressive
+SVG motion/laser reveals, single-pass syntax highlighting, and domain-coherent defaults.
 """
 
 from __future__ import annotations
@@ -23,11 +19,19 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from core.config import DEFAULT_WATERMARK, FORMAT_SPECS, GEMINI_API_KEY, GROQ_API_KEY, OUTPUT_DIR, VIDEO_FPS
+from core.studio_v31_domain_map import (
+    ALL_V31_ARCHETYPES,
+    allowed_archetypes_for_domain,
+    classify_topic_domain_style,
+    domain_default_payload,
+    enforce_scene_coherence,
+)
 from core.studio_v31_metaphors import render_phase2_archetype
+from core.studio_v31_metaphors_ext import render_phase3_archetype
 from core.tone_engine import get_tone_profile
 
 HOLOGRAM_V31_MODE = "v31_cyber_hologram"
-HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (54 Morphable Metaphors · Zero Limit)"
+HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (110 Morphable Metaphors · 10 Tech Pillars · Zero Limit)"
 
 _ACCENT_HEX = {
     "cyan": "#22D3EE",
@@ -38,94 +42,11 @@ _ACCENT_HEX = {
     "blue": "#38BDF8",
 }
 
-V31_ARCHETYPES: Tuple[str, ...] = (
-    # SQL & DB Internals (12)
-    "glass_filter_gate",
-    "magnetic_buckets",
-    "hologram_stack_slabs",
-    "dual_laser_xray",
-    "sorted_trophy_board",
-    "code_telemetry_hud",
-    "join_magnet_bridge",
-    "btree_index_seek",
-    "sql_window_sliding_frame",
-    "sql_cte_temp_vault",
-    "sql_mvcc_snapshot_timeline",
-    "sql_acid_vault_commit",
-    # Python & Software Internals (9)
-    "py_stack_heap_towers",
-    "py_gil_toll_bridge",
-    "py_event_loop_orbit",
-    "py_generator_lazy_dispenser",
-    "py_decorator_onion_rings",
-    "py_dict_hash_buckets",
-    "py_gc_refcount_sweep",
-    "py_context_manager_airlock",
-    "py_async_coro_lanes",
-    # AI / LLM / RAG / Agents (10)
-    "ai_token_prism",
-    "ai_rag_funnel",
-    "ai_react_agent_orbit",
-    "ai_attention_heatmap_matrix",
-    "ai_kv_cache_sliding_shelf",
-    "ai_embedding_vector_constellation",
-    "ai_lora_adapter_ribbon",
-    "ai_moe_router_switchboard",
-    "ai_hallucination_grounded_shield",
-    "ai_multi_agent_supervisor_mesh",
-    # Data Engineering & Streaming (8)
-    "de_cdc_wal_stream",
-    "de_partition_pruning",
-    "de_medallion_tiers",
-    "de_spark_shuffle_mesh",
-    "de_delta_iceberg_time_travel",
-    "de_bloom_filter_bitarray",
-    "de_dag_orchestrator_graph",
-    "de_backpressure_buffer_tank",
-    # Cloud & Distributed Systems (8)
-    "sys_circuit_breaker",
-    "sys_rate_limiter",
-    "sys_3am_outage_radar",
-    "sys_consistent_hash_ring",
-    "sys_cdn_cache_hit_shield",
-    "sys_load_balancer_health_mesh",
-    "sys_dlq_quarantine_chute",
-    "sys_cap_theorem_triangle",
-    # Algorithms, Security & Architecture Blueprints (7)
-    "logic_before_after_race",
-    "quiz_mascot_verdict",
-    "algo_two_pointer_pincer",
-    "algo_dp_memo_grid",
-    "algo_bfs_dfs_wavefront",
-    "sec_zero_trust_jwt_gateway",
-    "arch_cheat_blueprint_board",
-)
+V31_ARCHETYPES: Tuple[str, ...] = ALL_V31_ARCHETYPES
 
 
 def _classify_v31_domain_and_style(topic: str) -> Tuple[str, str]:
-    low = f" {str(topic or '').lower()} "
-    if any(k in low for k in ("sql", "join", "where", "having", "group by", "window", "cte", "index", "postgres", "mysql", "query", "null", "database", "select ", "acid", "mvcc")):
-        dom = "sql"
-    elif any(k in low for k in ("python", "gil", "asyncio", "decorator", "generator", "stack", "heap", "memory", "thread", "pandas", "oop", "dict", "list", "with open", "file", "gc ")):
-        dom = "python"
-    elif any(k in low for k in ("rag", "llm", "agent", "mcp", "token", "embedding", "vector", "attention", "transformer", "prompt", "ai ", "langgraph", "pytorch", "lora", "moe", "kv cache")):
-        dom = "ai"
-    elif any(k in low for k in ("kafka", "cdc", "debezium", "spark", "iceberg", "snowflake", "parquet", "etl", "elt", "medallion", "warehouse", "lakehouse", "pipeline", "airflow", "delta", "bloom")):
-        dom = "de"
-    elif any(k in low for k in ("two pointer", "dynamic programming", "dp ", "bfs", "dfs", "tree", "graph", "binary search", "algorithm", "leetcode", "jwt", "oauth", "zero trust", "auth")):
-        dom = "algo"
-    else:
-        dom = "system"
-
-    if any(k in low for k in ("3am", "outage", "incident", "crash", "deadlock", "prod", "down", "debug", "502", "spike", "breach")):
-        style = "scenario"
-    elif any(k in low for k in ("code", "query", "write", "function", "script", "implement", "how to", "example")):
-        style = "practical"
-    elif any(k in low for k in ("vs", "difference", "farak", "kyun", "why", "order", "trap", "mistake")):
-        style = "logical"
-    else:
-        style = "theoretical"
-    return dom, style
+    return classify_topic_domain_style(topic)
 
 
 def _extract_json_obj(text: str) -> Optional[Dict[str, Any]]:
@@ -166,40 +87,35 @@ def _generate_v31_llm(
         else "Final CTA: Save & Follow with a crisp takeaway"
     )
 
-    arch_menu = ", ".join(V31_ARCHETYPES)
-    prompt = f"""You are the Studio V31 — 2.5D Cyber Hologram Director.
+    domain_allowed = allowed_archetypes_for_domain(domain)
+    arch_menu = ", ".join(domain_allowed)
+    prompt = f"""You are the Studio V31 — 2.5D Cyber Hologram Director (110 Metaphors across 10 Tech Pillars).
 Topic/Scenario: "{topic}"
-Detected Domain: {domain} | Teaching Style: {teaching_style} | Audience: {audience_level} | Hook: {hook_style}
+Strict Target Domain: {domain} | Teaching Style: {teaching_style} | Audience: {audience_level} | Hook: {hook_style}
 {cta_note}
-Target Pacing (NO hard scene limit — pick exact scenes needed for clarity): {sc_guide}
+Target Pacing (NO hard scene limit — choose exact scenes needed): {sc_guide}
 {lang_instr}
 
-AVAILABLE 54 MORPHABLE 2.5D ARCHETYPES (NEVER repeat the same archetype consecutively!):
+STRICT DOMAIN-COHERENT ARCHETYPES ALLOWED FOR `{domain}` (Pick ONLY from this list; NEVER repeat consecutively):
 {arch_menu}
 
-MUTATION & DEPTH RULES (Phase 2 Full 54-Metaphor Director):
-1. Decide the optimal scene count freely (zero limit) for "{topic}" based on `{sc_guide}` and teaching style (`{teaching_style}`), mixing diverse archetypes so every reel feels custom-directed:
-   - Scenario / Outage: sys_3am_outage_radar -> sys_circuit_breaker / sys_rate_limiter / sys_dlq_quarantine_chute / sys_load_balancer_health_mesh -> logic_before_after_race -> arch_cheat_blueprint_board / quiz_mascot_verdict.
-   - SQL / DB: hologram_stack_slabs, glass_filter_gate, magnetic_buckets, dual_laser_xray, join_magnet_bridge, btree_index_seek, sql_window_sliding_frame, sql_cte_temp_vault, sql_mvcc_snapshot_timeline, sql_acid_vault_commit, sorted_trophy_board, code_telemetry_hud.
-   - Python / Internals: code_telemetry_hud, py_stack_heap_towers, py_gil_toll_bridge, py_event_loop_orbit, py_generator_lazy_dispenser, py_decorator_onion_rings, py_dict_hash_buckets, py_gc_refcount_sweep, py_context_manager_airlock, py_async_coro_lanes.
-   - AI / RAG / Agents: ai_token_prism, ai_rag_funnel, ai_react_agent_orbit, ai_attention_heatmap_matrix, ai_kv_cache_sliding_shelf, ai_embedding_vector_constellation, ai_lora_adapter_ribbon, ai_moe_router_switchboard, ai_hallucination_grounded_shield, ai_multi_agent_supervisor_mesh.
-   - Data Eng / Streaming: de_cdc_wal_stream, de_partition_pruning, de_medallion_tiers, de_spark_shuffle_mesh, de_delta_iceberg_time_travel, de_bloom_filter_bitarray, de_dag_orchestrator_graph, de_backpressure_buffer_tank.
-   - Cloud / Algo / Security: sys_consistent_hash_ring, sys_cdn_cache_hit_shield, sys_cap_theorem_triangle, algo_two_pointer_pincer, algo_dp_memo_grid, algo_bfs_dfs_wavefront, sec_zero_trust_jwt_gateway, arch_cheat_blueprint_board.
-2. Customize EVERY scene's `visual_data` with concrete real entities, queries/code, row labels, numbers, and trap vs fix insights strictly about "{topic}".
-3. `visual_data` schema per scene:
-   - "archetype": one of the 54 archetype names above
+ACCURACY & SYNC RULES:
+1. EVERY visual_data field MUST belong 100% to "{topic}" (zero generic or SQL placeholder values when topic is Python/Algo/ML/Cloud/AI/Security!).
+2. Narrate concepts in the EXACT sequential order your `slabs` / `rows` / `code` appear on screen so narration & visual reveal stay 100% synchronized.
+3. Provide complete, concrete `visual_data` per scene:
+   - "archetype": exact name from the allowed list above
    - "accent_color": "cyan"|"emerald"|"amber"|"rose"|"purple"|"blue"
-   - "hud_pill": short uppercase badge (<=28 chars)
-   - "scene_kicker": short step subtitle
+   - "hud_pill": short uppercase badge (<=26 chars)
+   - "scene_kicker": concise step subtitle (<=34 chars)
    - "headline_white": <=5 words, "headline_accent": <=3 words
-   - "source_label", "gate_label", "left_label", "right_label": morphable labels for pipes/walls/buckets
-   - "slabs": 4-6 short stage labels (for hologram_stack_slabs / medallion / btree / funnel)
-   - "rows": 4-6 objects {{"id":"#1","k":"IT","v":"5000","status":"pass|drop|null","target":"left|right"}} (for filter/buckets/laser/join/board)
-   - "code": multi-line code or SQL (for code_telemetry_hud), "output_lines": 2-4 console output lines
-   - "metrics": 3 short KPI strings e.g. ["0.4ms SEEK", "92% PRUNED", "0 DROPS"]
+   - "source_label", "gate_label", "left_label", "right_label": domain-specific pipe/gate/chamber titles (<=22 chars)
+   - "slabs": 4-5 concise step labels matching narration sequence (<=26 chars each)
+   - "rows": 4-5 concrete items {{"id":"#1","k":"exact entity","v":"value/metric","status":"pass|drop|null","target":"left|right"}}
+   - "code": multi-line executable snippet for code_telemetry_hud, "output_lines": 2-4 output lines
+   - "metrics": 3 short KPI strings e.g. ["O(N) OPTIMAL", "O(1) SPACE", "ZERO BUGS"]
    - "trap_wrong", "trap_right": concise contrast strings
-   - "quiz_q", "quiz_options" (3 items), "quiz_answer_idx" (0..2), "takeaway_points" (3 short strings)
-   - "footer_note": bottom telemetry takeaway
+   - "quiz_q", "quiz_options" (3 items), "quiz_answer_idx" (0..2), "takeaway_points" (3 crisp strings)
+   - "footer_note": 1-line bottom insight (<=52 chars)
 
 Return STRICT JSON ONLY:
 {{"scenes":[{{"role":"hook|problem|mechanism|proof|trap|cta","sfx_cue":"punch_impact|pop_snap|whoosh|alert_ping|success_chime","narration":"...","visual_data":{{...}}}}]}}"""
@@ -524,6 +440,135 @@ def _fallback_v31_scenes(topic: str, domain: str, style: str, watermark: str, ct
             },
         ]
 
+    if domain == "ml":
+        return [
+            {
+                "role": "hook", "sfx_cue": "punch_impact",
+                "narration": f"Model training में {short} क्यों फेल होता है? 2.5D Loss Landscape एक्स-रे में समझो!",
+                "visual_data": {
+                    "archetype": "ml_gradient_descent_valley", "accent_color": "cyan",
+                    "hud_pill": "ML INTERNALS", "scene_kicker": "LOSS OPTIMIZATION PATH",
+                    "headline_white": f"{t0} Inside", "headline_accent": "Training Loop!",
+                    "metrics": ["CONVERGED ✓", "LOW VAL LOSS", "ZERO DIVERGENCE"],
+                    "footer_note": "Watch weights step cleanly toward global minimum!",
+                },
+            },
+            {
+                "role": "mechanism", "sfx_cue": "pop_snap",
+                "narration": "Overfitting और variance trap को regularization और balanced calibration कैसे रोकती है!",
+                "visual_data": {
+                    "archetype": "ml_bias_variance_dartboard", "accent_color": "purple",
+                    "hud_pill": "BIAS vs VARIANCE", "scene_kicker": "GENERALIZATION CHECK",
+                    "headline_white": "Generalize Not", "headline_accent": "Memorize!",
+                    "metrics": ["L2 PENALTY", "CLEAN VAL", "STABLE FIT"],
+                    "footer_note": "Sweet spot balances bias and variance!",
+                },
+            },
+            {
+                "role": "proof", "sfx_cue": "whoosh",
+                "narration": "Production में FP16 और INT4 quantization memory को कैसे compress करती है देखो!",
+                "visual_data": {
+                    "archetype": "ml_quantization_fp16_int4_press", "accent_color": "emerald",
+                    "hud_pill": "QUANTIZATION PRESS", "scene_kicker": "VRAM FOOTPRINT",
+                    "headline_white": "4x Smaller", "headline_accent": "Same Accuracy!",
+                    "metrics": ["70GB -> 18GB", "3x TOK/SEC", "PROD READY"],
+                    "footer_note": "Quantize cleanly without dropping output quality!",
+                },
+            },
+            {
+                "role": "cta", "sfx_cue": "success_chime",
+                "narration": f"यह ML blueprint save करो और comment करो! {cta}",
+                "visual_data": {
+                    "archetype": "quiz_mascot_verdict", "accent_color": "amber",
+                    "hud_pill": "ML VERDICT", "scene_kicker": "INTERVIEW CHECK",
+                    "headline_white": f"{t0} Mastered", "headline_accent": "— Ready!",
+                    "quiz_q": f"Best defense against overfitting in {t0}?",
+                    "quiz_options": ["Zero validation split", "Regularization + Early Stop", "Memorize training rows"],
+                    "quiz_answer_idx": 1,
+                    "takeaway_points": ["Track train vs val gap", "Apply L2 / Dropout", "Monitor production drift"],
+                    "footer_note": cta,
+                },
+            },
+        ]
+
+    if domain == "cloud":
+        return [
+            {
+                "role": "hook", "sfx_cue": "punch_impact",
+                "narration": f"Traffic अचानक 10x बढ़ा — {short} बिना downtime के कैसे scale होता है देखो!",
+                "visual_data": {
+                    "archetype": "cloud_k8s_pod_autoscale_hpa", "accent_color": "cyan",
+                    "hud_pill": "KUBERNETES HPA", "scene_kicker": "AUTO-SCALE CLUSTER",
+                    "headline_white": f"{t0} Auto", "headline_accent": "Scale Mesh!",
+                    "metrics": ["2 -> 8 PODS", "ZERO 502", "CPU < 65%"],
+                    "footer_note": "Healthy pods serve traffic while stale ones drain!",
+                },
+            },
+            {
+                "role": "mechanism", "sfx_cue": "pop_snap",
+                "narration": "Canary rollout से पहले सिर्फ 10% traffic जाता है — verify होने पर 100% switch!",
+                "visual_data": {
+                    "archetype": "cloud_ci_cd_pipeline_conveyor", "accent_color": "emerald",
+                    "hud_pill": "CI/CD CONVEYOR", "scene_kicker": "ZERO-DOWNTIME DEPLOY",
+                    "headline_white": "Safe Canary", "headline_accent": "Ship Flow!",
+                    "slabs": ["Build Container", "Trivy Sec Scan", "Canary 10%", "Full 100% Live ✓"],
+                    "metrics": ["AUTO ROLLBACK", "SIGNED IMAGE", "SLA 99.99%"],
+                    "footer_note": "Automated checks block broken deploys early!",
+                },
+            },
+            {
+                "role": "cta", "sfx_cue": "success_chime",
+                "narration": f"यह Cloud playbook save रखो! {cta}",
+                "visual_data": {
+                    "archetype": "arch_cheat_blueprint_board", "accent_color": "purple",
+                    "hud_pill": "CLOUD CHEAT", "scene_kicker": "PRODUCTION READY",
+                    "headline_white": f"{t0} Cloud", "headline_accent": "Blueprint!",
+                    "slabs": ["Liveness & Readiness Probes", "Graceful SIGTERM Drain", "HPA CPU/Memory Guard", "Canary + Auto Rollback"],
+                    "takeaway_points": ["Always isolate namespaces", "Use canary before 100%", cta],
+                    "footer_note": cta,
+                },
+            },
+        ]
+
+    if domain == "security":
+        return [
+            {
+                "role": "hook", "sfx_cue": "punch_impact",
+                "narration": f"{short} में सिर्फ 1 चूक और पूरा API leak हो सकता है — Zero-Trust एक्स-रे देखो!",
+                "visual_data": {
+                    "archetype": "sec_zero_trust_jwt_gateway", "accent_color": "rose",
+                    "hud_pill": "ZERO-TRUST GATEWAY", "scene_kicker": "CRYPTO VERIFICATION",
+                    "headline_white": f"{t0} Security", "headline_accent": "Shield!",
+                    "metrics": ["HMAC/RS256", "RBAC STRICT", "0 TRUST ASSUMED"],
+                    "footer_note": "Verify signature, expiry & scope at every hop!",
+                },
+            },
+            {
+                "role": "mechanism", "sfx_cue": "pop_snap",
+                "narration": "हर request encrypted TLS + mTLS handshake से verify होकर अंदर जाती है!",
+                "visual_data": {
+                    "archetype": "sec_tls_handshake_key_exchange", "accent_color": "cyan",
+                    "hud_pill": "TLS / MTLS HANDSHAKE", "scene_kicker": "MUTUAL AUTH",
+                    "headline_white": "Mutual Trust", "headline_accent": "Encrypted!",
+                    "left_label": "CLIENT CERT", "right_label": "API GATEWAY",
+                    "metrics": ["TLS 1.3", "PFS KEYS", "ZERO REPLAY"],
+                    "footer_note": "Both endpoints verify identity cryptographically!",
+                },
+            },
+            {
+                "role": "cta", "sfx_cue": "success_chime",
+                "narration": f"यह security checklist save कर लो! {cta}",
+                "visual_data": {
+                    "archetype": "arch_cheat_blueprint_board", "accent_color": "emerald",
+                    "hud_pill": "SECURITY CHECKLIST", "scene_kicker": "ZERO LEAKS",
+                    "headline_white": "Lock Down", "headline_accent": "Every Hop!",
+                    "slabs": ["Short-Lived Tokens + Rotate", "Parameterized SQL Queries", "Least-Privilege IAM Scope", "Encrypt In-Transit (mTLS)"],
+                    "takeaway_points": ["Never trust raw input", "Verify signature + scope", cta],
+                    "footer_note": cta,
+                },
+            },
+        ]
+
     # Data Engineering / System Scenario default rich arc
     first_arch = "sys_3am_outage_radar" if style == "scenario" else "de_cdc_wal_stream"
     return [
@@ -625,24 +670,16 @@ def generate_v31_hologram_timeline(
     if not raw_scenes:
         raw_scenes = _fallback_v31_scenes(topic, domain, style, wm_clean, cta)
 
+    raw_scenes = enforce_scene_coherence(raw_scenes, topic, domain, show_mascot=show_mascot, watermark=wm_clean)
     norm: List[Dict[str, Any]] = []
-    prev_arch = ""
     for i, sc in enumerate(raw_scenes):
-        if not isinstance(sc, dict):
-            continue
         nar = str(sc.get("narration") or "").strip()
         if not nar:
             continue
         role = str(sc.get("role") or ("hook" if i == 0 else ("cta" if i == len(raw_scenes) - 1 else "mechanism"))).lower().strip()
         vd = dict(sc.get("visual_data") or {})
-        arch = str(vd.get("archetype") or "").strip()
-        if arch not in V31_ARCHETYPES:
-            arch = V31_ARCHETYPES[i % len(V31_ARCHETYPES)]
-        if arch == prev_arch:
-            arch = V31_ARCHETYPES[(V31_ARCHETYPES.index(arch) + 1) % len(V31_ARCHETYPES)]
-        prev_arch = arch
-        vd["archetype"] = arch
-        vd["watermark"] = wm_clean
+        arch = str(vd.get("archetype") or "hologram_stack_slabs")
+        vd["topic"] = topic
         vd["domain"] = domain
         vd["teaching_style"] = style
         vd["show_mascot"] = show_mascot
@@ -797,22 +834,23 @@ def _mascot_svg(acc: str) -> str:
 
 def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
     arch = str(vd.get("archetype") or "hologram_stack_slabs")
-    rows = vd.get("rows") or [
-        {"id": "#1", "k": "IT", "v": "55000", "status": "pass", "target": "left"},
-        {"id": "#2", "k": "SALES", "v": "48000", "status": "pass", "target": "right"},
-        {"id": "#3", "k": "HR", "v": "NULL", "status": "drop", "target": "left"},
-        {"id": "#4", "k": "OPS", "v": "19000", "status": "drop", "target": "right"},
-    ]
-    slabs = [str(s) for s in (vd.get("slabs") or ["Stage 1", "Stage 2", "Stage 3", "Stage 4"])][:6]
-    src_lbl = str(vd.get("source_label") or "SOURCE DB")[:20]
-    gate_lbl = str(vd.get("gate_label") or "FILTER GATE")[:24]
-    l_lbl = str(vd.get("left_label") or "STREAM A")[:22]
-    r_lbl = str(vd.get("right_label") or "STREAM B")[:22]
+    dom_def = domain_default_payload(str(vd.get("domain") or "system"), str(vd.get("topic") or ""))
+    rows = vd.get("rows") or dom_def["rows"]
+    slabs = [str(s) for s in (vd.get("slabs") or dom_def["slabs"])][:6]
+    src_lbl = str(vd.get("source_label") or dom_def["source_label"])[:20]
+    gate_lbl = str(vd.get("gate_label") or dom_def["gate_label"])[:24]
+    l_lbl = str(vd.get("left_label") or dom_def["left_label"])[:22]
+    r_lbl = str(vd.get("right_label") or dom_def["right_label"])[:22]
 
     # Phase 2 Parameterized 2.5D Metaphor Families (32 specialized archetypes)
     phase2_html = render_phase2_archetype(arch, vd, acc, _esc, l_lbl, r_lbl, gate_lbl)
     if phase2_html is not None:
         return phase2_html
+
+    # Phase 3 Parameterized 2.5D Metaphor Families (56 specialized archetypes -> 110 total)
+    phase3_html = render_phase3_archetype(arch, vd, acc, _esc, l_lbl, r_lbl, gate_lbl)
+    if phase3_html is not None:
+        return phase3_html
 
     # 1. GLASS FILTER GATE (Image 7 inspired: Cylinder -> Angled Glass Wall -> Pass vs Red DISCARDED)
     if arch == "glass_filter_gate":
@@ -1014,17 +1052,25 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
           </svg>
         </div>"""
 
-    # 6. CODE + TELEMETRY HUD (Image 9 Top inspired)
+    # 6. CODE + TELEMETRY HUD (Progressive line-by-line code & console execution reveal)
     if arch == "code_telemetry_hud":
-        code_html = _hl_code_html(str(vd.get("code") or "SELECT dept, COUNT(*)\nFROM employees\nGROUP BY dept;"))
-        out_html = "<br/>".join(_esc(l) for l in (vd.get("output_lines") or [">>> Result: 3 rows returned", "✓ Query Executed (0.4ms)"])[:4])
+        raw_lines = str(vd.get("code") or "SELECT dept, COUNT(*)\nFROM employees\nGROUP BY dept;").splitlines()[:10]
+        code_lines_html = "".join(
+            f'<div data-rev="{0.06 + i * 0.06:.2f}">{_hl_code_html(ln) if ln.strip() else "&nbsp;"}</div>'
+            for i, ln in enumerate(raw_lines)
+        )
+        out_raw = (vd.get("output_lines") or [">>> Execution started...", "✓ Result verified cleanly (0.4ms)"])[:4]
+        out_html = "".join(
+            f'<div data-rev="{0.46 + i * 0.10:.2f}">{_esc(l)}</div>'
+            for i, l in enumerate(out_raw)
+        )
         return f"""
         <div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px">
-          <div class="ed" data-rev="0.06">
-            <div class="edbar"><span>● ● ●  {_esc(vd.get('filename') or 'studio_v31.py')}</span><span>▶ EXECUTING</span></div>
-            <div class="edbody">{code_html}</div>
+          <div class="ed" data-rev="0.03">
+            <div class="edbar"><span>● ● ●  {_esc(vd.get('filename') or 'studio_v31.py')}</span><span>▶ LIVE TRACE</span></div>
+            <div class="edbody">{code_lines_html}</div>
           </div>
-          <div class="outbox" data-rev="0.45">{out_html}</div>
+          <div class="outbox" data-rev="0.42">{out_html}</div>
         </div>"""
 
     # 7. ORBITAL / NETWORK / LOOP / AGENT / ASYNCIO / RADAR METAPHORS
@@ -1273,7 +1319,46 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
     return f'<div class="stage-svg-box"><svg viewBox="0 0 940 780">{"".join(flow_boxes)}</svg></div>'
 
 
-def _build_v31_html(scene: Dict[str, Any], width: int, height: int, tone: str = "auto_2026_director") -> str:
+def _build_word_timings(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """Build normalized [s, e] spoken-word intervals from Whisper timestamps or char-weighted narration."""
+    sc_start = float(scene.get("start_time", 0.0))
+    dur = max(1.4, float(scene.get("duration", 5.0)))
+    raw_words = [w for w in re.split(r"\s+", str(scene.get("narration") or "").strip()) if w]
+    if scene_words and isinstance(scene_words, list):
+        parsed: List[Dict[str, Any]] = []
+        for sw in scene_words:
+            if not isinstance(sw, dict):
+                continue
+            w_txt = str(sw.get("word") or sw.get("text") or "").strip()
+            if not w_txt:
+                continue
+            s_rel = max(0.0, min(1.0, (float(sw.get("start", sc_start)) - sc_start) / dur))
+            e_rel = max(s_rel + 0.01, min(1.0, (float(sw.get("end", sc_start + dur)) - sc_start) / dur))
+            parsed.append({"w": _esc(w_txt), "s": round(s_rel, 4), "e": round(e_rel, 4)})
+        if parsed:
+            return parsed
+    if not raw_words:
+        return []
+    weights = [max(2, len(w)) for w in raw_words]
+    tot_w = float(sum(weights))
+    acc_w = 0.0
+    out: List[Dict[str, Any]] = []
+    # Keep tiny 4% head & 4% tail breathing room matching natural speech onset
+    for w, wt in zip(raw_words, weights):
+        s_rel = 0.03 + 0.92 * (acc_w / tot_w)
+        acc_w += wt
+        e_rel = 0.03 + 0.92 * (acc_w / tot_w)
+        out.append({"w": _esc(w), "s": round(s_rel, 4), "e": round(e_rel, 4)})
+    return out
+
+
+def _build_v31_html(
+    scene: Dict[str, Any],
+    width: int,
+    height: int,
+    tone: str = "auto_2026_director",
+    scene_words: Optional[List[Dict[str, Any]]] = None,
+) -> str:
     vd = dict(scene.get("visual_data") or {})
     prof = get_tone_profile(tone, scene_tone=scene.get("scene_tone"), role=str(scene.get("role") or ""))
     acc_key = str(vd.get("accent_color") or prof.get("accent_key") or "cyan")
@@ -1300,7 +1385,7 @@ def _build_v31_html(scene: Dict[str, Any], width: int, height: int, tone: str = 
     mascot_html = _mascot_svg(acc) if want_mascot else ""
 
     stage_inner = _render_archetype_stage_html(vd, acc)
-    nar_words = [w for w in re.split(r"\s+", str(scene.get("narration") or "").strip()) if w][:20]
+    word_timings = _build_word_timings(scene, scene_words=scene_words)
     hide_subs = bool(vd.get("_hide_internal_subs", False))
     kara_block = (
         "" if hide_subs
@@ -1312,26 +1397,68 @@ def _build_v31_html(scene: Dict[str, Any], width: int, height: int, tone: str = 
 const ACC = {json.dumps(acc)};
 document.documentElement.style.setProperty('--acc', ACC);
 document.documentElement.style.setProperty('--accA', ACC + '55');
-const WORDS = {json.dumps(nar_words, ensure_ascii=False)};
+const WORD_TIMINGS = {json.dumps(word_timings, ensure_ascii=False)};
 const kar = document.getElementById('kara');
-if (kar && WORDS.length) {{
-  kar.innerHTML = WORDS.map((w,i)=>'<span data-w="'+i+'">'+w+'</span>').join(' ');
+const PAGE_SIZE = 12;
+let renderedPage = -1;
+function renderKaraPage(pageIdx) {{
+  if (!kar || !WORD_TIMINGS.length) return;
+  const start = pageIdx * PAGE_SIZE;
+  const end = Math.min(WORD_TIMINGS.length, start + PAGE_SIZE);
+  kar.innerHTML = WORD_TIMINGS.slice(start, end)
+    .map((wt, k) => '<span data-wi="' + (start + k) + '">' + wt.w + '</span>')
+    .join(' ');
+  renderedPage = pageIdx;
 }}
+if (kar && WORD_TIMINGS.length) renderKaraPage(0);
+
 window.__setStudioProgress = function(wp, lp) {{
   const W = Math.max(0, Math.min(1, Number(wp)||0));
   const L = Math.max(0, Math.min(1, Number(lp)||0));
   const p = Math.max(W, L);
+
+  // Progressive visual reveal with smooth micro-elevation
   document.querySelectorAll('[data-rev]').forEach(el => {{
     const d = Number(el.dataset.rev || 0);
     const f = Math.max(0, Math.min(1, (p - d + 0.08) / 0.14));
     el.style.opacity = f.toFixed(3);
+    if (el.tagName !== 'g' && el.tagName !== 'rect' && el.tagName !== 'line' && el.tagName !== 'circle' && el.tagName !== 'polygon' && el.tagName !== 'path') {{
+      const ty = ((1 - f) * 10).toFixed(1);
+      el.style.transform = 'translateY(' + ty + 'px)';
+    }}
   }});
-  if (kar && WORDS.length) {{
+
+  // Dynamic SVG width bars synced to audio progress
+  document.querySelectorAll('[data-bar]').forEach(el => {{
+    const targetW = Number(el.dataset.bar || 0);
+    if (targetW > 0) {{
+      const d = Number(el.closest('[data-rev]')?.dataset?.rev || 0.05);
+      const frac = Math.max(0.05, Math.min(1, (p - d + 0.04) / 0.25));
+      el.setAttribute('width', (targetW * frac).toFixed(1));
+    }}
+  }});
+
+  // Animated laser / beam dash flow synced cleanly to linear progress
+  document.querySelectorAll('[data-scan]').forEach(el => {{
+    el.style.strokeDashoffset = (-(L * 180)).toFixed(1);
+  }});
+
+  // Millisecond-synced sliding multi-page karaoke matched against Whisper timings
+  if (kar && WORD_TIMINGS.length) {{
+    const syncT = WORD_TIMINGS.some(x => x.s > 0.04 || x.e < 0.96) ? Math.max(L, W * 0.98) : W;
+    let hi = WORD_TIMINGS.findIndex(wt => syncT >= wt.s && syncT <= wt.e);
+    if (hi < 0) {{
+      hi = syncT >= WORD_TIMINGS[WORD_TIMINGS.length - 1].e
+        ? WORD_TIMINGS.length - 1
+        : Math.max(0, Math.min(WORD_TIMINGS.length - 1, Math.floor(W * WORD_TIMINGS.length)));
+    }}
+    const needPage = Math.floor(hi / PAGE_SIZE);
+    if (needPage !== renderedPage) renderKaraPage(needPage);
     const sp = kar.querySelectorAll('span');
-    const hi = Math.floor(W * sp.length);
-    sp.forEach((s,i) => {{
-      s.className = i === hi ? 'kac' : '';
-      s.style.opacity = i <= hi ? '1' : '0.45';
+    sp.forEach(s => {{
+      const wi = Number(s.dataset.wi || 0);
+      s.className = wi === hi ? 'kac' : '';
+      s.style.opacity = wi <= hi ? '1' : '0.45';
     }});
   }}
   document.querySelectorAll('.wave i').forEach((b, i) => {{
@@ -1384,7 +1511,7 @@ def render_v31_hologram_scene_frames(
         except Exception:
             pass
 
-    html_doc = _build_v31_html(scene, w, h, tone=tone)
+    html_doc = _build_v31_html(scene, w, h, tone=tone, scene_words=scene_words)
     from core.web_generative_engine import capture_studio_playwright_frames
     if capture_studio_playwright_frames(
         html_doc, out_dir, w, h, duration, scene, scene_words,
