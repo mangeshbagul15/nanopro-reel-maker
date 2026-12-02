@@ -57,6 +57,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v29_sql_interview_pack", "🗄️ Studio SQL Interview Pack — Theory + Live Query Editor (Auto-detects 15 SQL Topics)"),
     ("v30_topic_ai_lab", "🧪 Studio V30 — AI Topic Lab (Zero-Hardcode · Any Topic/Scenario · Full FX: Camera Zoom, Live Code Lab, Alerts, Quiz, Cheat-Sheet)"),
     ("v31_cyber_hologram", "🌌 Studio V31 — 2.5D Cyber Hologram Director (1,040 Archetypes · 25 Pillars · Brand/ETL/SAP/ER/IDE)"),
+    ("v32_official_console", "🌐 Studio V32 — Official Console & UI Walkthrough (AWS · Snowflake · Airflow · Oracle · Antigravity)"),
 ]
 
 
@@ -79,6 +80,7 @@ def is_studio_v2_mode(mode_key: str) -> bool:
         "v29_sql_interview_pack",
         "v30_topic_ai_lab",
         "v31_cyber_hologram",
+        "v32_official_console",
         "v5_live_ide",
         "v7_blueprint_whiteboard",
     ) or mk in STUDIO_PRO_KEYS
@@ -119,6 +121,8 @@ def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto"
         return "topic_ai_lab"
     if mk == "v31_cyber_hologram":
         return "cyber_hologram"
+    if mk == "v32_official_console":
+        return "official_console"
 
     low = f" {str(topic or '').lower()} "
     radial_kw = (
@@ -851,6 +855,7 @@ def _normalize_v2_scenes(
             "mega_world_pro": ("v10_mega_world_pro", "Studio V10 (Mega Tech World Pro)"),
             "security_supplychain": ("v11_security_supplychain", "Studio V11 (Supply-Chain & Cyber Incident World)"),
             "radial_canvas": ("v12_radial_canvas", "Studio V12 (Radial Agent & Pipeline Canvas)"),
+            "official_console": ("v32_official_console", "Studio V32 (Official Console Walkthrough)"),
         }
         v_type_out, r_eng_out = _engine_labels.get(sub_engine, (f"v2_{sub_engine}", f"Studio ({sub_engine})"))
 
@@ -6154,6 +6159,19 @@ def generate_v2_timeline(
             cta_style=cta_style,
             cta_keyword=cta_keyword,
             show_mascot=show_mascot,
+        )
+    elif sub == "official_console":
+        from core.studio_v32_console import generate_v32_console_timeline
+        tl = generate_v32_console_timeline(
+            topic,
+            tone=tone,
+            duration_mode=duration_mode,
+            voice=voice,
+            watermark=wm_clean,
+            audience_level=audience_level,
+            hook_style=hook_style,
+            cta_style=cta_style,
+            cta_keyword=cta_keyword,
         )
     elif sub == "radial_canvas":
         tl = _generate_v12_radial_canvas_llm(

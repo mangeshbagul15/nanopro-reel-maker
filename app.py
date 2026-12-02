@@ -87,6 +87,10 @@ from core.studio_v31_hologram import (
     generate_v31_hologram_timeline,
     render_v31_hologram_scene_frames,
 )
+from core.studio_v32_console import (
+    CONSOLE_V32_MODE,
+    render_v32_console_scene_frames,
+)
 import streamlit.components.v1 as _st_components
 
 
@@ -938,10 +942,10 @@ with tab_create:
         st.markdown("**Visual Style**")
         _qs_items = [
             ("v31_cyber_hologram", "🌌 Hologram"),
+            ("v32_official_console", "🌐 Official UI"),
             ("v30_topic_ai_lab", "🧪 Topic Lab"),
             ("v4_blueprint_whiteboard", "✏️ Whiteboard"),
             ("v3_live_ide", "🖥️ Live IDE"),
-            ("v2_spatial_isometric", "🌐 Spatial"),
         ]
         _qscols = st.columns(len(_qs_items))
         for _qi, (_qkey, _qlabel) in enumerate(_qs_items):
@@ -1472,6 +1476,17 @@ with tab_create:
                     )
                 elif v_type == HOLOGRAM_V31_MODE:
                     render_v31_hologram_scene_frames(
+                        sc_obj,
+                        idx_i + 1,
+                        format_ratio=aspect_ratio[0],
+                        scene_words=sc_words,
+                        tone=chosen_tone,
+                        fps=export_fps,
+                        res_scale=export_scale,
+                        frame_ext=export_ext,
+                    )
+                elif v_type == CONSOLE_V32_MODE:
+                    render_v32_console_scene_frames(
                         sc_obj,
                         idx_i + 1,
                         format_ratio=aspect_ratio[0],
