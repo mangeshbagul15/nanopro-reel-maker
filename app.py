@@ -243,6 +243,9 @@ with st.sidebar:
     st.markdown("### ⚙️ Studio Setup")
 
     # Initialize clean conflict-free defaults before preset/widget rendering
+    _pend_preset = st.session_state.pop("_pending_creator_preset", None)
+    if _pend_preset:
+        st.session_state["creator_preset_select"] = _pend_preset
     st.session_state.setdefault("creator_preset_select", "custom")
     st.session_state.setdefault("tone_option_select", UI_TONE_OPTIONS[0])
     st.session_state.setdefault("indian_boy_vibe_select", INDIAN_BOY_STYLE_OPTIONS[0])
@@ -763,7 +766,7 @@ with st.sidebar:
                 "dc_travel_mode": chosen_dc_travel,
             }
             _saved_slug = save_custom_creator_preset(_new_preset_name, _payload_settings)
-            st.session_state["creator_preset_select"] = _saved_slug
+            st.session_state["_pending_creator_preset"] = _saved_slug
             st.session_state["_prev_creator_preset"] = _saved_slug
             st.success("✅ Saved preset!")
             st.rerun()
@@ -1001,30 +1004,37 @@ with tab_create:
         ]
         _qscols = st.columns(len(_qs_items))
         for _qi, (_qkey, _qlabel) in enumerate(_qs_items):
-            if _qscols[_qi].button(
+            _qscols[_qi].button(
                 _qlabel,
                 key=f"quick_style_btn_{_qkey}",
                 type="primary" if chosen_studio_arch == _qkey else "secondary",
                 width="stretch",
-            ):
-                st.session_state["studio_v2_arch_select"] = _qkey
-                st.rerun()
+                on_click=lambda k=_qkey: st.session_state.update({"studio_v2_arch_select": k}),
+            )
 
         # Single Clean Row of Sample Prompts
         st.markdown("**Sample Topics**")
         col1, col2, col3, col4 = st.columns(4)
-        if col1.button("🥉 Medallion", width='stretch'):
-            st.session_state.user_prompt_input = "Explain Medallion Architecture (Bronze, Silver, Gold layers) in Lakehouse with live data flow"
-            st.rerun()
-        if col2.button("🤖 AI Agents", width='stretch'):
-            st.session_state.user_prompt_input = "How AI Agents think step by step: Plan, Tool Call, Observe & Self-Correct live"
-            st.rerun()
-        if col3.button("❄️ Snowflake", width='stretch'):
-            st.session_state.user_prompt_input = "How Snowflake micro-partitions and query pruning work under the hood"
-            st.rerun()
-        if col4.button("🐍 Python GIL", width='stretch'):
-            st.session_state.user_prompt_input = "Explain Python stack vs heap memory, GIL and asyncio event loop"
-            st.rerun()
+        col1.button(
+            "🥉 Medallion",
+            width='stretch',
+            on_click=lambda: st.session_state.update({"user_prompt_input": "Explain Medallion Architecture (Bronze, Silver, Gold layers) in Lakehouse with live data flow"}),
+        )
+        col2.button(
+            "🤖 AI Agents",
+            width='stretch',
+            on_click=lambda: st.session_state.update({"user_prompt_input": "How AI Agents think step by step: Plan, Tool Call, Observe & Self-Correct live"}),
+        )
+        col3.button(
+            "❄️ Snowflake",
+            width='stretch',
+            on_click=lambda: st.session_state.update({"user_prompt_input": "How Snowflake micro-partitions and query pruning work under the hood"}),
+        )
+        col4.button(
+            "🐍 Python GIL",
+            width='stretch',
+            on_click=lambda: st.session_state.update({"user_prompt_input": "Explain Python stack vs heap memory, GIL and asyncio event loop"}),
+        )
 
         user_prompt = st.text_area(
             "Topic or Scenario",
@@ -1199,9 +1209,12 @@ with tab_create:
                     with c_t1:
                         st.markdown(f"**{idx + 1}. {t_text}** `[{t_cat}]`")
                     with c_t2:
-                        if st.button("📌 Use This Title", key=f"use_title_btn_{idx}", width='stretch'):
-                            st.session_state.user_prompt_input = t_text
-                            st.rerun()
+                        st.button(
+                            "📌 Use This Title",
+                            key=f"use_title_btn_{idx}",
+                            width='stretch',
+                            on_click=lambda txt=t_text: st.session_state.update({"user_prompt_input": txt}),
+                        )
                 
                 st.markdown("---")
                 all_titles_text = "\n".join([f"{i+1}. {t.get('title', '')} [{t.get('category', '')}]" for i, t in enumerate(title_list)])
