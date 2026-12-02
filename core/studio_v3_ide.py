@@ -163,33 +163,30 @@ def _build_ide_html(
     steps = list(vd.get("ide_steps") or [])
     if not steps:
         steps = [
-            {"line": primary_ln, "p": 0.08, "click": True},
-            {"target": "run_btn", "p": 0.34, "click": True},
+            {"line": primary_ln, "p": 0.12, "click": True},
+            {"target": "run_btn", "p": 0.48, "click": True},
         ]
 
-    # Dynamic monospace size based on max line length so lines NEVER clip or look tiny
-    max_chars = max((len(ln) for ln in code_lines), default=32)
+    # Big mobile-first monospace size so code ALWAYS reads effortlessly on 9:16 & 16:9
+    max_chars = max((len(ln) for ln in code_lines), default=30)
     is_wide = width > height
     sc = min(width, height) / 1080.0
-    # Width-safe ceiling so a bumped-up font can never wrap/clip a code line
-    _pad_est = (42 if not is_wide else 88) * sc
-    _avail_w = max(240.0, float(width) - 2 * _pad_est - 96 * sc)
-    _width_cap = int(_avail_w / (max(24, max_chars) * 0.62))
+    _pad_est = (38 if not is_wide else 82) * sc
+    _avail_w = max(260.0, float(width) - 2 * _pad_est - 88 * sc)
+    _width_cap = int(_avail_w / (max(20, min(max_chars, 50)) * 0.56))
     if is_wide:
-        base_font = max(18, min(24, int(920 / max(28, max_chars) * 1.4)))
-    elif max_chars <= 38:
-        base_font = 33
-    elif max_chars <= 48:
-        base_font = 29
+        base_font = max(21, min(28, int(1020 / max(26, max_chars) * 1.38)))
+    elif max_chars <= 34:
+        base_font = 41
+    elif max_chars <= 44:
+        base_font = 36
     else:
-        base_font = 25
-    # Fewer code lines -> larger code: fills the editor panel and reads far
-    # better on a 9:16 mobile screen (no sparse, tiny code block)
+        base_font = 31
     if len(code_lines) <= 4:
-        base_font += 6
+        base_font += 4
     elif len(code_lines) <= 6:
-        base_font += 3
-    base_font = max(18, min(base_font, max(20, _width_cap)))
+        base_font += 2
+    base_font = max(21, min(base_font, max(24, _width_cap)))
     code_font_px = int(base_font * sc)
 
     # Adaptive row padding: expand the code rows to fill the editor panel neatly,
@@ -224,7 +221,7 @@ def _build_ide_html(
             ft_cls = "ft-err" if line_status in ("error", "bug", "warn") else "ft-ok"
             focus_tag = f'<span class="focus-pill {ft_cls}">{ft_lbl}</span>'
         code_rows_html.append(
-            f'<div class="{" ".join(cls)}" id="line_{idx_l}" data-ln="{idx_l}">'
+            f'<div class="{" ".join(cls)}" id="line_{idx_l}" data-ln="{idx_l}" data-focus="{1 if is_foc else 0}">'
             f'<span class="ln-num">{idx_l:02d}</span>{badge_mark}<span class="ln-txt">{hl_html}</span>{focus_tag}'
             f'</div>'
         )
@@ -416,15 +413,22 @@ def _build_ide_html(
   }}
   .tp-dot {{ color: {accent_hex}; font-size: {int(14*sc)}px; margin-top: 2px; flex-shrink: 0; }}
 
-  /* Code Editor Surface */
-  .editor-area {{
-    flex: 1 1 auto; min-height: 0;
-    padding: {int(18*sc)}px {int(18*sc)}px {int(16*sc)}px;
-    font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
-    font-size: {code_font_px}px; line-height: 1.48;
+  /* Code Editor Viewport + Smooth Camera Zoom & Focus Spotlight */
+  .editor-viewport {{
+    flex: 1 1 auto; min-height: 0; overflow: hidden;
     display: flex; flex-direction: column; justify-content: center;
-    gap: {int(8*sc)}px;
+    background: #0D1117; position: relative;
+  }}
+  .editor-area {{
+    width: 100%;
+    padding: {int(16*sc)}px {int(34*sc)}px {int(16*sc)}px;
+    font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
+    font-size: {code_font_px}px; line-height: 1.46;
+    display: flex; flex-direction: column; justify-content: center;
+    gap: {int(11*sc)}px;
     background: #0D1117;
+    transform-origin: 48% 50%;
+    will-change: transform;
   }}
   .ide-statusbar {{
     display: flex; align-items: center; justify-content: space-between;
@@ -436,8 +440,19 @@ def _build_ide_html(
   .code-line {{
     flex: 0 0 auto;
     display: flex; align-items: center; gap: {int(10*sc)}px;
-    padding: {int(10*sc)}px {int(14*sc)}px; border-radius: 10px;
-    border-left: 4px solid transparent; white-space: pre-wrap; word-break: break-word;
+    padding: {int(13*sc)}px {int(16*sc)}px; border-radius: 12px;
+    border-left: 5px solid transparent; white-space: pre-wrap; word-break: break-word;
+    transition: opacity 0.12s ease;
+  }}
+  .code-line.spot-dim {{ opacity: 0.34; filter: saturate(0.75); }}
+  .code-line.spot-soft {{ opacity: 0.78; }}
+  .code-line.spot-active.focus-err {{
+    background: rgba(244,63,94,0.26); border-left-color: #F43F5E;
+    box-shadow: 0 6px 26px rgba(244,63,94,0.25), inset 0 0 0 2px rgba(244,63,94,0.58);
+  }}
+  .code-line.spot-active.focus-ok {{
+    background: rgba(56,189,248,0.22); border-left-color: {accent_hex};
+    box-shadow: 0 6px 26px {accent_hex}2E, inset 0 0 0 2px {accent_hex}88;
   }}
   .code-line.focus-err {{
     background: rgba(244,63,94,0.20); border-left-color: #F43F5E;
@@ -579,8 +594,10 @@ def _build_ide_html(
       </div>
       {theory_html}
 
-      <div class="editor-area" id="editorArea">
-        {"".join(code_rows_html)}
+      <div class="editor-viewport" id="editorViewport">
+        <div class="editor-area" id="editorArea">
+          {"".join(code_rows_html)}
+        </div>
       </div>
 
       <div class="callout-wrap">
@@ -634,18 +651,61 @@ def _build_ide_html(
       const p = Math.max(0, Math.min(1, Number(wp) || 0));
       const t = Math.max(0, Math.min(1, Number(lp !== undefined ? lp : p) || 0));
 
+      const steps = STATE.steps || [];
+      const lineStep = steps.find(s => s.line) || {{ line: STATE.callout_line || 1, p: 0.12 }};
+      const runStep = steps.find(s => s.target === 'run_btn') || {{ target: 'run_btn', p: 0.48 }};
+      const lP = Number(lineStep.p || 0.12);
+      const rP = Number(runStep.p || 0.48);
+
+      // Smooth Camera Zoom + Pan onto focused code line synchronized with narration `p`
+      const edVp = document.getElementById('editorViewport');
+      const edArea = document.getElementById('editorArea');
+      const targetLineEl = document.getElementById('line_' + Math.max(1, Math.min(STATE.line_count, Number(lineStep.line || STATE.callout_line || 1))));
+      let zoomAmt = 0.0;
+      if (t >= lP * 0.65 && t < rP + 0.10) {{
+        const zin = Math.max(0, Math.min(1, (t - lP * 0.65) / 0.14));
+        const zout = Math.max(0, Math.min(1, (t - (rP - 0.04)) / 0.14));
+        zoomAmt = Math.max(0, zin * (1 - zout));
+      }}
+      const zScale = 1.0 + 0.068 * zoomAmt;
+      let panY = 0;
+      if (edVp && edArea && targetLineEl && zoomAmt > 0.01) {{
+        const vpRect = edVp.getBoundingClientRect();
+        const lnRect = targetLineEl.getBoundingClientRect();
+        const rawDelta = (vpRect.top + vpRect.height * 0.5) - (lnRect.top + lnRect.height * 0.5);
+        panY = Math.max(-56, Math.min(56, rawDelta * 0.55 * zoomAmt));
+      }}
+      if (edArea) {{
+        edArea.style.transform = `translateY(${{panY.toFixed(1)}}px) scale(${{zScale.toFixed(3)}})`;
+      }}
+
+      // Progressive Spotlight Highlighting: focus lines glow bright, rest dim during zoom
+      const isSpotWindow = t >= lP * 0.75;
+      const isStrongSpot = t >= lP * 0.75 && t <= rP + 0.08;
+      document.querySelectorAll('.code-line').forEach(el => {{
+        const isFoc = el.dataset.focus === '1';
+        el.classList.remove('spot-dim', 'spot-soft', 'spot-active');
+        if (isFoc && isSpotWindow) {{
+          el.classList.add('spot-active');
+        }} else if (isStrongSpot && !isFoc) {{
+          el.classList.add('spot-dim');
+        }} else if (!isFoc && isSpotWindow) {{
+          el.classList.add('spot-soft');
+        }}
+      }});
+
       const cb = document.getElementById('calloutBubble');
-      const cf = Math.max(0, Math.min(1, (p - (STATE.callout_p || 0.12) + 0.08) / 0.12));
+      const cf = Math.max(0, Math.min(1, (p - (STATE.callout_p || 0.14) + 0.08) / 0.12));
       cb.style.opacity = (0.35 + 0.65 * cf).toFixed(3);
       cb.style.transform = `translateY(${{(8 * (1 - cf)).toFixed(1)}}px) scale(${{(0.97 + 0.03 * cf).toFixed(3)}})`;
 
       const dr = document.getElementById('outputDrawer');
-      const dOpen = Math.max(0, Math.min(1, (t - (STATE.drawer_open_p || 0.28) + 0.14) / 0.18));
-      dr.style.opacity = (0.48 + 0.52 * dOpen).toFixed(3);
+      const dOpen = Math.max(0, Math.min(1, (t - (STATE.drawer_open_p || 0.34) + 0.14) / 0.18));
+      dr.style.opacity = (0.42 + 0.58 * dOpen).toFixed(3);
       dr.style.transform = `translateY(${{(16 * (1 - dOpen)).toFixed(1)}}px)`;
 
       document.querySelectorAll('.drawer-row').forEach(el => {{
-        const dp = parseFloat(el.dataset.p || '0.35');
+        const dp = parseFloat(el.dataset.p || '0.38');
         const rf = Math.max(0, Math.min(1, (p - dp + 0.08) / 0.12));
         el.style.opacity = rf.toFixed(3);
         el.style.transform = `translateY(${{(6 * (1 - rf)).toFixed(1)}}px)`;
@@ -657,7 +717,6 @@ def _build_ide_html(
         fp.style.opacity = ff.toFixed(3);
       }}
 
-      const steps = STATE.steps || [];
       if (steps.length > 0) {{
         let activeIdx = 0;
         for (let i = 0; i < steps.length; i++) {{
@@ -715,6 +774,52 @@ def _build_ide_html(
 </html>"""
 
 
+def _sync_ide_steps_with_words(
+    scene: Dict[str, Any],
+    scene_words: Optional[List[Dict[str, Any]]],
+    duration: float,
+) -> Dict[str, Any]:
+    """Aligns IDE line zoom/click and Run output reveal timing to real spoken Whisper word timestamps."""
+    if not scene_words or duration <= 0.1:
+        return scene
+    sc_copy = dict(scene)
+    vd = dict(sc_copy.get("visual_data") or {})
+    n_words = len(scene_words)
+    if n_words < 3:
+        return scene
+
+    _run_cues = {"run", "execute", "output", "result", "rows", "ms", "fast", "speedup", "boom", "error", "crash", "count", "sum", "verified", "time", "latency"}
+    focus_lines = [int(x) for x in (vd.get("focus_lines") or [1]) if isinstance(x, (int, float)) or str(x).isdigit()]
+    primary_ln = focus_lines[0] if focus_lines else 1
+    code_blob = " ".join(str(x) for x in (vd.get("code_lines") or [])).lower()
+
+    line_p = 0.12
+    run_p = 0.48
+    for wi, wobj in enumerate(scene_words):
+        wt = re.sub(r"[^a-z0-9_]+", "", str(wobj.get("word") or "").lower())
+        if not wt:
+            continue
+        wp = round(max(0.08, min(0.82, (wi + 0.5) / n_words)), 3)
+        if line_p == 0.12 and (wt in code_blob or wt in ("line", "dekho", "notice", "here", "where", "having", "yield", "loop", "index", "join")):
+            line_p = max(0.08, min(0.30, wp))
+        if wt in _run_cues and wp > line_p + 0.18:
+            run_p = max(line_p + 0.22, min(0.68, wp))
+            break
+
+    vd["ide_steps"] = [
+        {"line": primary_ln, "p": line_p, "click": True},
+        {"target": "run_btn", "p": run_p, "click": True},
+    ]
+    callout = dict(vd.get("callout") or {})
+    callout["delay_p"] = round(min(0.40, line_p + 0.05), 3)
+    vd["callout"] = callout
+    drawer = dict(vd.get("output_drawer") or {})
+    drawer["open_p"] = round(min(0.66, run_p + 0.04), 3)
+    vd["output_drawer"] = drawer
+    sc_copy["visual_data"] = vd
+    return sc_copy
+
+
 def render_v3_ide_scene_frames(
     scene: Dict[str, Any],
     scene_idx: int,
@@ -729,6 +834,7 @@ def render_v3_ide_scene_frames(
     spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
     w, h = spec["width"], spec["height"]
     duration = max(1.2, float(scene.get("duration", 4.5)))
+    synced_scene = _sync_ide_steps_with_words(scene, scene_words, duration)
     total_frames = max(18, int(round(duration * max(15, int(fps or VIDEO_FPS)))))
     out_dir = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -738,7 +844,7 @@ def render_v3_ide_scene_frames(
         except Exception:
             pass
 
-    html_doc = _build_ide_html(scene, w, h, tone=tone)
+    html_doc = _build_ide_html(synced_scene, w, h, tone=tone)
     from core.web_generative_engine import capture_studio_playwright_frames
     if capture_studio_playwright_frames(
         html_doc, out_dir, w, h, duration, scene, scene_words,

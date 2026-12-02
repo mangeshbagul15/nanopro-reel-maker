@@ -391,14 +391,25 @@ INSERT INTO employees VALUES
   (3, 'Meera', 'ML', 155000),
   (4, 'Vikram', 'ML', 155000),
   (5, 'Neha', 'Platform', 122000);
+CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, name TEXT, category TEXT, price REAL, stock INTEGER);
+INSERT INTO products VALUES
+  (1, 'GPU Node', 'Infra', 1200, 14),
+  (2, 'SSD NVMe', 'Storage', 320, 45),
+  (3, 'Cache Tier', 'Infra', 480, 22);
+CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, user_id INTEGER, event_type TEXT, latency_ms INTEGER, created_at TEXT);
+INSERT INTO events VALUES
+  (1, 104, 'checkout', 42, '2026-03-01'),
+  (2, 219, 'search', 18, '2026-03-02'),
+  (3, 308, 'checkout', 95, '2026-03-03');
 """
 
-_V3_FORBIDDEN_AST_CALLS = {"eval", "exec", "compile", "open", "__import__", "input", "breakpoint"}
+_V3_FORBIDDEN_AST_CALLS = {"eval", "exec", "compile", "open", "input", "breakpoint"}
+_V3_ALLOWED_PY_IMPORTS = {"math", "collections", "itertools", "functools", "time", "json", "re", "statistics", "heapq", "typing", "dataclasses"}
 _V3_FORBIDDEN_IMPORTS = {"os", "sys", "subprocess", "socket", "shutil", "pathlib", "http", "urllib", "requests", "ctypes"}
 
 
 def _is_safe_python_ast(code: str) -> bool:
-    """Validates snippet AST so sandbox never touches files, processes, or network."""
+    """Validates snippet AST so sandbox runs only pure-Python + allowed safe stdlib modules."""
     try:
         tree = ast.parse(code)
     except SyntaxError:
@@ -406,18 +417,34 @@ def _is_safe_python_ast(code: str) -> bool:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if str(alias.name).split(".")[0] in _V3_FORBIDDEN_IMPORTS:
+                top_mod = str(alias.name).split(".")[0]
+                if top_mod in _V3_FORBIDDEN_IMPORTS or top_mod not in _V3_ALLOWED_PY_IMPORTS:
                     return False
         elif isinstance(node, ast.ImportFrom):
-            mod = str(node.module or "").split(".")[0]
-            if mod in _V3_FORBIDDEN_IMPORTS:
+            top_mod = str(node.module or "").split(".")[0]
+            if top_mod in _V3_FORBIDDEN_IMPORTS or top_mod not in _V3_ALLOWED_PY_IMPORTS:
                 return False
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
-            if node.func.id in _V3_FORBIDDEN_AST_CALLS:
+            if node.func.id in _V3_FORBIDDEN_AST_CALLS or node.func.id == "__import__":
                 return False
         elif isinstance(node, ast.Attribute) and str(node.attr).startswith("__"):
             return False
     return True
+
+
+def _translate_sql_to_sqlite(sql_text: str) -> str:
+    """Normalizes common Postgres/Snowflake/MySQL idioms cleanly for in-memory SQLite execution."""
+    out = str(sql_text or "")
+    out = re.sub(r"\bILIKE\b", "LIKE", out, flags=re.I)
+    out = re.sub(r"\b(?:BIG)?SERIAL\b", "INTEGER", out, flags=re.I)
+    out = re.sub(r"\bVARCHAR\s*\(\d+\)", "TEXT", out, flags=re.I)
+    out = re.sub(r"\bBOOLEAN\b", "INTEGER", out, flags=re.I)
+    out = re.sub(r"::\s*(?:int|integer|bigint|float|numeric|text|varchar|date)\b", "", out, flags=re.I)
+    out = re.sub(r"\b(?:NOW|GETDATE)\s*\(\)", "'2026-03-15 12:00:00'", out, flags=re.I)
+    out = re.sub(r"\bCURRENT_DATE\b", "'2026-03-15'", out, flags=re.I)
+    out = re.sub(r"\bTRUE\b", "1", out, flags=re.I)
+    out = re.sub(r"\bFALSE\b", "0", out, flags=re.I)
+    return out
 
 
 def _execute_v3_sandbox(vd: Dict[str, Any], role: str) -> None:
@@ -433,25 +460,21 @@ def _execute_v3_sandbox(vd: Dict[str, Any], role: str) -> None:
         setup_sql = vd.get("setup_sql")
         if isinstance(setup_sql, list):
             setup_sql = "\n".join(str(s) for s in setup_sql)
-        setup_sql = str(setup_sql or "").strip()
+        setup_sql = _translate_sql_to_sqlite(str(setup_sql or "").strip())
         if not setup_sql:
-            low_sql = code_str.lower()
-            if any(tbl in low_sql for tbl in ("users", "orders", "employees")):
-                setup_sql = _V3_DEFAULT_SQL_SEED
-            else:
-                return
-        # Skip execution only on deliberately broken problem/hook scenes where EXPLAIN terminal output is desired
+            setup_sql = _V3_DEFAULT_SQL_SEED
+        else:
+            setup_sql = _V3_DEFAULT_SQL_SEED + "\n" + setup_sql
         if drawer.get("mode") == "terminal" and role in ("hook", "misconception", "problem") and not vd.get("force_sandbox_sql"):
             return
         try:
             conn = sqlite3.connect(":memory:")
             conn.executescript(setup_sql)
-            # Extract executable SELECT / WITH statements (strip non-SQLite dialect hints cleanly)
             cleaned_lines = [
                 ln for ln in code_lines
                 if not re.match(r"^\s*(SET|ANALYZE|EXPLAIN|CREATE\s+INDEX\s+CONCURRENTLY)\b", ln.strip(), re.I)
             ]
-            query_sql = "\n".join(cleaned_lines).strip()
+            query_sql = _translate_sql_to_sqlite("\n".join(cleaned_lines).strip())
             if not re.search(r"\b(SELECT|WITH)\b", query_sql, re.I):
                 conn.close()
                 return
@@ -464,7 +487,7 @@ def _execute_v3_sandbox(vd: Dict[str, Any], role: str) -> None:
                 fmt_rows: List[List[str]] = []
                 for row in rows[:4]:
                     fmt_row: List[str] = []
-                    for col_i, val in enumerate(row[:len(headers)]):
+                    for val in row[:len(headers)]:
                         if isinstance(val, float):
                             fmt_row.append(f"{val:,.2f}".rstrip("0").rstrip("."))
                         elif val is None:
@@ -478,9 +501,16 @@ def _execute_v3_sandbox(vd: Dict[str, Any], role: str) -> None:
                 drawer["metric_color"] = drawer.get("metric_color") or "emerald"
                 drawer["table"] = {"headers": headers, "rows": fmt_rows}
                 vd["output_drawer"] = drawer
+                vd["_sandbox_verified"] = True
             conn.close()
-        except Exception:
-            pass
+        except Exception as exc:
+            if role in ("hook", "misconception", "problem") and not drawer.get("lines"):
+                drawer["mode"] = "terminal"
+                drawer["title"] = "SQL ENGINE ERROR"
+                drawer["metric"] = "Execution Error ✗"
+                drawer["metric_color"] = "rose"
+                drawer["lines"] = [f"$ sqlite3 query.sql", f"✗ {type(exc).__name__}: {str(exc)[:58]}"]
+                vd["output_drawer"] = drawer
         return
 
     if lang == "python":
@@ -490,7 +520,15 @@ def _execute_v3_sandbox(vd: Dict[str, Any], role: str) -> None:
         full_src = (str(setup_py or "").strip() + "\n" + code_str).strip()
         if not full_src or not _is_safe_python_ast(full_src):
             return
+
+        def _safe_import(name, globals=None, locals=None, fromlist=(), level=0):
+            top = str(name).split(".")[0]
+            if top not in _V3_ALLOWED_PY_IMPORTS:
+                raise ImportError(f"Blocked sandbox import: {top}")
+            return __import__(name, globals, locals, fromlist, level)
+
         safe_builtins = {
+            "__import__": _safe_import,
             "abs": abs, "all": all, "any": any, "bool": bool, "chr": chr, "dict": dict,
             "divmod": divmod, "enumerate": enumerate, "filter": filter, "float": float,
             "format": format, "int": int, "isinstance": isinstance, "iter": iter,
@@ -500,6 +538,7 @@ def _execute_v3_sandbox(vd: Dict[str, Any], role: str) -> None:
             "tuple": tuple, "type": type, "zip": zip,
             "Exception": Exception, "ValueError": ValueError, "TypeError": TypeError,
             "KeyError": KeyError, "AssertionError": AssertionError, "StopIteration": StopIteration,
+            "ZeroDivisionError": ZeroDivisionError,
         }
         ns: Dict[str, Any] = {"__builtins__": safe_builtins}
         buf = io.StringIO()
@@ -515,8 +554,16 @@ def _execute_v3_sandbox(vd: Dict[str, Any], role: str) -> None:
                 if "✓" not in str(drawer.get("metric") or ""):
                     drawer["metric"] = f"exit 0 · {dt_ms:.1f}ms ✓"
                 vd["output_drawer"] = drawer
-        except Exception:
-            pass
+                vd["_sandbox_verified"] = True
+        except Exception as exc:
+            if role in ("hook", "misconception", "problem") and not drawer.get("lines"):
+                fname = str(vd.get("file_name") or "script.py")
+                drawer["mode"] = "terminal"
+                drawer["title"] = "PYTHON RUNTIME TRACE"
+                drawer["metric"] = f"{type(exc).__name__} ✗"
+                drawer["metric_color"] = "rose"
+                drawer["lines"] = [f"$ python {fname}", f"✗ {type(exc).__name__}: {str(exc)[:56]}"]
+                vd["output_drawer"] = drawer
 
 
 def _ensure_v3_theory_fields(vd: Dict[str, Any], role: str, nar: str, short_top: str) -> None:
@@ -2301,20 +2348,495 @@ def _fallback_ide_python_patterns(topic: str, watermark: str, tone: str, cta_sty
     }
 
 
+def _fallback_ide_python_cache_decorator(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """Python @lru_cache / Decorator / Mutable Default trap — executed live in sandbox."""
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this Python tip!"
+    scenes = [
+        {
+            "role": "hook",
+            "sfx_cue": "punch_impact",
+            "narration": "बिना caching के recursive function या repeated API lookup एक ही input पर सैकड़ों बार calculate होता है — live count देखो!",
+            "visual_data": {
+                "headline_white": "Uncached Call",
+                "headline_accent": "Explosion!",
+                "accent_color": "rose",
+                "language": "python",
+                "file_name": "slow_fib.py",
+                "tab_secondary": "trace.log",
+                "theory_title": "Redundant Recomputation Problem",
+                "theory_points": [
+                    "Naive recursion recomputes overlapping subtrees exponentially O(2^N)",
+                    "fib(10) executes 177 redundant calls instead of just 11",
+                ],
+                "code_lines": [
+                    "calls = 0",
+                    "def fib(n):",
+                    "    global calls; calls += 1",
+                    "    return n if n < 2 else fib(n-1)+fib(n-2)",
+                    "print('ans:', fib(10), 'calls:', calls)",
+                ],
+                "focus_lines": [4],
+                "line_status": "error",
+                "diff_marks": {"4": "-"},
+                "ide_steps": [{"line": 4, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.48, "click": True}],
+                "callout": {"title": "⚠️ 177 CALLS!", "text": "Same subproblems recalculated again!", "line": 4, "color": "rose", "delay_p": 0.20},
+                "output_drawer": {"mode": "terminal", "title": "PYTHON SANDBOX TRACE", "metric": "177 calls ✗", "metric_color": "rose", "open_p": 0.50, "lines": []},
+            },
+        },
+        {
+            "role": "solution",
+            "sfx_cue": "success_chime",
+            "narration": "सिर्फ ऊपर `@lru_cache` decorator लगाओ — Python hash map में results memoize करके 177 calls को सीधा 11 कर देता है!",
+            "visual_data": {
+                "headline_white": "One Line",
+                "headline_accent": "@lru_cache Fix!",
+                "accent_color": "emerald",
+                "language": "python",
+                "file_name": "fast_cache.py",
+                "tab_secondary": "cache_stats.log",
+                "theory_title": "Memoization via functools.lru_cache",
+                "theory_points": [
+                    "Decorator wraps function arguments in an O(1) dictionary key",
+                    "Repeated inputs hit RAM cache instantly instead of recalculating",
+                ],
+                "code_lines": [
+                    "from functools import lru_cache",
+                    "calls = 0",
+                    "@lru_cache(maxsize=None)",
+                    "def fib(n):",
+                    "    global calls; calls += 1",
+                    "    return n if n < 2 else fib(n-1)+fib(n-2)",
+                    "print('ans:', fib(10), 'calls:', calls)",
+                ],
+                "focus_lines": [3],
+                "line_status": "active",
+                "diff_marks": {"3": "+"},
+                "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.46, "click": True}],
+                "callout": {"title": "⚡ 16x FEWER CALLS", "text": "177 calls dropped to 11 O(N) calls!", "line": 3, "color": "emerald", "delay_p": 0.20},
+                "output_drawer": {"mode": "terminal", "title": "PYTHON SANDBOX TRACE", "metric": "11 calls ⚡ ✓", "metric_color": "emerald", "open_p": 0.48, "lines": []},
+            },
+        },
+        {
+            "role": "cta",
+            "sfx_cue": "success_chime",
+            "narration": f"Production में `@lru_cache(maxsize=1024)` लगाओ ताकि memory bounded रहे और latency drop हो! {cta_note}",
+            "visual_data": {
+                "headline_white": "Bound Cache",
+                "headline_accent": "In Prod!",
+                "accent_color": "cyan",
+                "language": "python",
+                "file_name": "cache_info.py",
+                "tab_secondary": "metrics.json",
+                "theory_title": "Bounded Cache Prevents Memory Leaks",
+                "theory_points": [
+                    "maxsize=128 evicts Least Recently Used keys automatically",
+                    "cache_info() exposes exact hits vs misses telemetry",
+                ],
+                "code_lines": [
+                    "from functools import lru_cache",
+                    "@lru_cache(maxsize=128)",
+                    "def sq(x): return x * x",
+                    "_ = [sq(4), sq(4), sq(5)]",
+                    "print(sq.cache_info())",
+                ],
+                "focus_lines": [2, 5],
+                "line_status": "active",
+                "ide_steps": [{"line": 2, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.46, "click": True}],
+                "callout": {"title": "💡 PRODUCTION RULE", "text": "Always set maxsize to cap RAM usage!", "line": 2, "color": "amber", "delay_p": 0.20},
+                "output_drawer": {"mode": "terminal", "title": "CACHE TELEMETRY", "metric": "hits & misses ✓", "metric_color": "emerald", "open_p": 0.48, "lines": []},
+                "footer_pill": cta_note,
+            },
+        },
+    ]
+    return {
+        "topic": topic, "v2_engine": "live_ide", "art_style": "v2_midnight_navy",
+        "header_brand": watermark,
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "live_ide", topic=topic),
+    }
+
+
+def _fallback_ide_algo_window_limiter(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """Sliding Window / HashMap Two-Sum / Token Bucket Rate Limiter executed live."""
+    low = str(topic or "").lower()
+    is_limiter = any(k in low for k in ("rate limit", "token bucket", "throttle", "gateway"))
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this pattern!"
+    if is_limiter:
+        scenes = [
+            {
+                "role": "hook",
+                "sfx_cue": "punch_impact",
+                "narration": "बिना Rate Limiter के एक burst bot तुम्हारे API में सेकंडों में 10,000 requests भेजकर backend को गिरा देता है!",
+                "visual_data": {
+                    "headline_white": "Unprotected",
+                    "headline_accent": "API Flood!",
+                    "accent_color": "rose",
+                    "language": "python",
+                    "file_name": "no_limit.py",
+                    "tab_secondary": "traffic.log",
+                    "theory_title": "Why Unbounded Requests Crash DBs",
+                    "theory_points": [
+                        "Every request opens DB connection without burst quota checks",
+                        "5 concurrent spike requests exceed budget = HTTP 503 outage",
+                    ],
+                    "code_lines": [
+                        "reqs = ['u1'] * 5",
+                        "served = [r for r in reqs]  # 0 checks!",
+                        "print('allowed:', len(served), '/ limit 3')",
+                    ],
+                    "focus_lines": [2],
+                    "line_status": "error",
+                    "diff_marks": {"2": "-"},
+                    "ide_steps": [{"line": 2, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.48, "click": True}],
+                    "callout": {"title": "🚨 OVERLOAD!", "text": "Allowed 5/3 requests — pool choked!", "line": 2, "color": "rose", "delay_p": 0.20},
+                    "output_drawer": {"mode": "terminal", "title": "GATEWAY TRACE", "metric": "Over Limit ✗", "metric_color": "rose", "open_p": 0.50, "lines": []},
+                },
+            },
+            {
+                "role": "solution",
+                "sfx_cue": "success_chime",
+                "narration": "Token Bucket में हर user के पास fixed tokens होते हैं — bucket खाली होते ही extra requests पर 429 वापस जाता है!",
+                "visual_data": {
+                    "headline_white": "Token Bucket",
+                    "headline_accent": "O(1) Guard!",
+                    "accent_color": "emerald",
+                    "language": "python",
+                    "file_name": "token_bucket.py",
+                    "tab_secondary": "gateway.py",
+                    "theory_title": "Token Bucket Burst-Safe Algorithm",
+                    "theory_points": [
+                        "Capacity caps max burst; tokens refill at fixed rate per second",
+                        "Extra requests get HTTP 429 fast without hitting primary DB",
+                    ],
+                    "code_lines": [
+                        "tokens = 3",
+                        "out = []",
+                        "for req in [1, 2, 3, 4, 5]:",
+                        "    if tokens > 0:",
+                        "        tokens -= 1; out.append('200')",
+                        "    else: out.append('429')",
+                        "print(' '.join(out))",
+                    ],
+                    "focus_lines": [4, 5],
+                    "line_status": "active",
+                    "diff_marks": {"4": "+"},
+                    "ide_steps": [{"line": 4, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.46, "click": True}],
+                    "callout": {"title": "⚡ BURST GUARD", "text": "First 3 pass (200), burst rejected (429)!", "line": 4, "color": "emerald", "delay_p": 0.20},
+                    "output_drawer": {"mode": "terminal", "title": "SANDBOX RESULT", "metric": "Protected 200/429 ✓", "metric_color": "emerald", "open_p": 0.48, "lines": []},
+                    "footer_pill": cta_note,
+                },
+            },
+        ]
+    else:
+        scenes = [
+            {
+                "role": "hook",
+                "sfx_cue": "punch_impact",
+                "narration": "Array पर nested `for` loop चलाने से हर pair बार-बार जुड़ता है — `O(N^2)` interview में TLE दे देता है!",
+                "visual_data": {
+                    "headline_white": "O(N^2) Nested",
+                    "headline_accent": "Time Limit!",
+                    "accent_color": "rose",
+                    "language": "python",
+                    "file_name": "slow_window.py",
+                    "tab_secondary": "bench.log",
+                    "theory_title": "Why Brute-Force Loops Fail Scale",
+                    "theory_points": [
+                        "Re-summing slice sum(nums[i:i+k]) repeats k-1 additions every shift",
+                        "100k items with k=10k costs 1 billion operations",
+                    ],
+                    "code_lines": [
+                        "nums, k = [2, 5, 1, 8, 2, 9], 3",
+                        "best = max(sum(nums[i:i+k])",
+                        "           for i in range(len(nums)-k+1))",
+                        "print('max_win:', best, 'ops: O(N*k)')",
+                    ],
+                    "focus_lines": [2],
+                    "line_status": "error",
+                    "diff_marks": {"2": "-"},
+                    "ide_steps": [{"line": 2, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.48, "click": True}],
+                    "callout": {"title": "⚠️ REPEATED SUM", "text": "Slice sum recalculates full window!", "line": 2, "color": "rose", "delay_p": 0.20},
+                    "output_drawer": {"mode": "terminal", "title": "SANDBOX TRACE", "metric": "O(N*k) Slow ✗", "metric_color": "rose", "open_p": 0.50, "lines": []},
+                },
+            },
+            {
+                "role": "solution",
+                "sfx_cue": "success_chime",
+                "narration": "Sliding Window में सिर्फ नया element जोड़ो और पुराना घटाओ — पूरा answer single pass `O(N)` में आता है!",
+                "visual_data": {
+                    "headline_white": "Sliding Window",
+                    "headline_accent": "Single O(N)!",
+                    "accent_color": "emerald",
+                    "language": "python",
+                    "file_name": "fast_window.py",
+                    "tab_secondary": "bench.log",
+                    "theory_title": "Incremental Sliding Window Formula",
+                    "theory_points": [
+                        "win += nums[i] - nums[i-k] updates window sum in O(1) constant steps",
+                        "Same exact answer 19 in just 1 linear pass!",
+                    ],
+                    "code_lines": [
+                        "nums, k = [2, 5, 1, 8, 2, 9], 3",
+                        "win = best = sum(nums[:k])",
+                        "for i in range(k, len(nums)):",
+                        "    win += nums[i] - nums[i - k]",
+                        "    best = max(best, win)",
+                        "print('max_win:', best, 'ops: O(N)')",
+                    ],
+                    "focus_lines": [4],
+                    "line_status": "active",
+                    "diff_marks": {"4": "+"},
+                    "ide_steps": [{"line": 4, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.46, "click": True}],
+                    "callout": {"title": "⚡ O(1) UPDATE", "text": "Add incoming right, drop leaving left!", "line": 4, "color": "emerald", "delay_p": 0.20},
+                    "output_drawer": {"mode": "terminal", "title": "PYTHON SANDBOX TRACE", "metric": "O(N) Verified ⚡ ✓", "metric_color": "emerald", "open_p": 0.48, "lines": []},
+                    "footer_pill": cta_note,
+                },
+            },
+        ]
+    # Expand cleanly to 3 scenes
+    scenes.append({
+        "role": "cta",
+        "sfx_cue": "success_chime",
+        "narration": f"ये pattern interview coding rounds और production APIs में हमेशा काम आता है — {cta_note}",
+        "visual_data": dict(scenes[-1]["visual_data"], footer_pill=cta_note),
+    })
+    return {
+        "topic": topic, "v2_engine": "live_ide", "art_style": "v2_midnight_navy",
+        "header_brand": watermark,
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "live_ide", topic=topic),
+    }
+
+
+def _fallback_ide_ai_rag_cosine(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """AI / RAG Vector Similarity / Top-K Retrieval — real math executed live in sandbox."""
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this RAG pattern!"
+    scenes = [
+        {
+            "role": "hook",
+            "sfx_cue": "punch_impact",
+            "narration": "LLM से बिना retrieval पूछे तो model confidently hallucinate करता है — पहले top-K vector search देखो!",
+            "visual_data": {
+                "headline_white": "No Context =",
+                "headline_accent": "Hallucination!",
+                "accent_color": "rose",
+                "language": "python",
+                "file_name": "raw_prompt.py",
+                "tab_secondary": "eval.log",
+                "theory_title": "Why Un-grounded Prompts Fail",
+                "theory_points": [
+                    "Parametric weights lack private company policies & latest facts",
+                    "Passing 0 retrieved chunks yields unverified guesswork",
+                ],
+                "code_lines": [
+                    "query = 'refund window days'",
+                    "docs = []  # 0 retrieved chunks!",
+                    "print('grounded:', len(docs) > 0)",
+                ],
+                "focus_lines": [2],
+                "line_status": "error",
+                "diff_marks": {"2": "-"},
+                "ide_steps": [{"line": 2, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.48, "click": True}],
+                "callout": {"title": "🚨 ZERO GROUNDING", "text": "No retrieved doc context attached!", "line": 2, "color": "rose", "delay_p": 0.20},
+                "output_drawer": {"mode": "terminal", "title": "RAG EVAL TRACE", "metric": "Grounded: False ✗", "metric_color": "rose", "open_p": 0.50, "lines": []},
+            },
+        },
+        {
+            "role": "solution",
+            "sfx_cue": "success_chime",
+            "narration": "Cosine Similarity से query vector को top matching chunks से score करो — और सबसे exact chunk LLM context में भेजो!",
+            "visual_data": {
+                "headline_white": "Cosine Top-K",
+                "headline_accent": "RAG Search!",
+                "accent_color": "emerald",
+                "language": "python",
+                "file_name": "vector_rag.py",
+                "tab_secondary": "chunks.json",
+                "theory_title": "Cosine Similarity Vector Ranking",
+                "theory_points": [
+                    "Measures angle alignment dot(q, v)/(|q|*|v|) between embeddings",
+                    "Selects highest similarity document chunk before LLM generation",
+                ],
+                "code_lines": [
+                    "import math",
+                    "def cos(a, b):",
+                    "    d = sum(x*y for x, y in zip(a, b))",
+                    "    na = math.sqrt(sum(x*x for x in a))",
+                    "    nb = math.sqrt(sum(y*y for y in b))",
+                    "    return round(d / (na * nb), 3)",
+                    "print('sim_refund:', cos([1,0.9],[0.95,0.88]))",
+                ],
+                "focus_lines": [3, 6],
+                "line_status": "active",
+                "diff_marks": {"6": "+"},
+                "ide_steps": [{"line": 6, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.48, "click": True}],
+                "callout": {"title": "⚡ VECTOR MATCH", "text": "Real dot-product similarity computed!", "line": 6, "color": "emerald", "delay_p": 0.20},
+                "output_drawer": {"mode": "terminal", "title": "SANDBOX RESULT", "metric": "Exact Match ✓", "metric_color": "emerald", "open_p": 0.50, "lines": []},
+            },
+        },
+        {
+            "role": "cta",
+            "sfx_cue": "success_chime",
+            "narration": f"Hybrid search + threshold filter से RAG hallucination near-zero होता है — {cta_note}",
+            "visual_data": {
+                "headline_white": "Filter By",
+                "headline_accent": "Min Score!",
+                "accent_color": "cyan",
+                "language": "python",
+                "file_name": "rag_guard.py",
+                "tab_secondary": "eval.log",
+                "theory_title": "Similarity Threshold Guardrail",
+                "theory_points": [
+                    "Drop irrelevant chunks with similarity < 0.75 to avoid noise",
+                    "Keeps prompt tokens compact and citations verifiable",
+                ],
+                "code_lines": [
+                    "scores = [('refund_doc', 0.99), ('faq', 0.42)]",
+                    "kept = [k for k, s in scores if s >= 0.75]",
+                    "print('cited_docs:', kept)",
+                ],
+                "focus_lines": [2],
+                "line_status": "active",
+                "ide_steps": [{"line": 2, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.46, "click": True}],
+                "callout": {"title": "🎯 RAG GUARD", "text": "Only high-similarity docs reach LLM!", "line": 2, "color": "amber", "delay_p": 0.20},
+                "output_drawer": {"mode": "terminal", "title": "SANDBOX RESULT", "metric": "100% Grounded ✓", "metric_color": "emerald", "open_p": 0.48, "lines": []},
+                "footer_pill": cta_note,
+            },
+        },
+    ]
+    return {
+        "topic": topic, "v2_engine": "live_ide", "art_style": "v2_midnight_navy",
+        "header_brand": watermark,
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "live_ide", topic=topic),
+    }
+
+
+def _fallback_ide_sql_null_join_cte(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """SQL NULL / COALESCE / CTE / LEFT JOIN traps verified on real SQLite tables."""
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this SQL tip!"
+    scenes = [
+        {
+            "role": "hook",
+            "sfx_cue": "punch_impact",
+            "narration": "SQL में NULL के साथ `= NULL` लिखने पर एक भी row match नहीं होती — 3-valued logic देखो!",
+            "visual_data": {
+                "headline_white": "= NULL Returns",
+                "headline_accent": "Zero Rows!",
+                "accent_color": "rose",
+                "language": "sql",
+                "file_name": "null_trap.sql",
+                "tab_secondary": "tickets.sql",
+                "theory_title": "SQL Three-Valued Logic (NULL != NULL)",
+                "theory_points": [
+                    "In SQL, NULL means UNKNOWN — any comparison with = returns UNKNOWN",
+                    "Use IS NULL or COALESCE(col, default) to handle missing data",
+                ],
+                "setup_sql": "CREATE TABLE tickets(id INT, owner TEXT, fee INT); INSERT INTO tickets VALUES (1,'Riya',50),(2,NULL,100),(3,NULL,75);",
+                "code_lines": [
+                    "SELECT id, owner, fee",
+                    "FROM tickets",
+                    "WHERE owner = NULL;  -- ❌ UNKNOWN!",
+                ],
+                "focus_lines": [3],
+                "line_status": "error",
+                "diff_marks": {"3": "-"},
+                "force_sandbox_sql": True,
+                "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.48, "click": True}],
+                "callout": {"title": "⚠️ 0 ROWS TRAP!", "text": "= NULL never matches; must use IS NULL!", "line": 3, "color": "rose", "delay_p": 0.20},
+                "output_drawer": {"mode": "sql_table", "title": "SQLITE SANDBOX RESULT", "metric": "0 rows ✗", "metric_color": "rose", "open_p": 0.50},
+            },
+        },
+        {
+            "role": "solution",
+            "sfx_cue": "success_chime",
+            "narration": "`IS NULL` और `COALESCE` use करते ही साफ़-सुथरा missing owner और default fallback आ जाता है!",
+            "visual_data": {
+                "headline_white": "IS NULL +",
+                "headline_accent": "COALESCE()",
+                "accent_color": "emerald",
+                "language": "sql",
+                "file_name": "null_fixed.sql",
+                "tab_secondary": "tickets.sql",
+                "theory_title": "Clean NULL Handling with COALESCE",
+                "theory_points": [
+                    "IS NULL accurately matches rows missing an assigned owner",
+                    "COALESCE(owner, 'UNASSIGNED') replaces NULL safely in output",
+                ],
+                "setup_sql": "CREATE TABLE tickets(id INT, owner TEXT, fee INT); INSERT INTO tickets VALUES (1,'Riya',50),(2,NULL,100),(3,NULL,75);",
+                "code_lines": [
+                    "SELECT id,",
+                    "  COALESCE(owner, 'UNASSIGNED') AS owner,",
+                    "  fee",
+                    "FROM tickets",
+                    "WHERE owner IS NULL;",
+                ],
+                "focus_lines": [2, 5],
+                "line_status": "active",
+                "diff_marks": {"5": "+"},
+                "ide_steps": [{"line": 2, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.48, "click": True}],
+                "callout": {"title": "⚡ EXACT MATCH", "text": "2 unassigned tickets recovered cleanly!", "line": 5, "color": "emerald", "delay_p": 0.20},
+                "output_drawer": {"mode": "sql_table", "title": "SQLITE SANDBOX RESULT", "metric": "verified", "metric_color": "emerald", "open_p": 0.50},
+            },
+        },
+        {
+            "role": "cta",
+            "sfx_cue": "success_chime",
+            "narration": f"COUNT(*) vs COUNT(col) भी NULL ignore करता है — हमेशा COALESCE से data clean रखो! {cta_note}",
+            "visual_data": {
+                "headline_white": "COUNT(*) vs",
+                "headline_accent": "COUNT(col)",
+                "accent_color": "cyan",
+                "language": "sql",
+                "file_name": "count_nulls.sql",
+                "tab_secondary": "tickets.sql",
+                "theory_title": "Why COUNT(col) Skips NULL Rows",
+                "theory_points": [
+                    "COUNT(*) counts every row regardless of NULL fields",
+                    "COUNT(owner) skips NULLs (returns 1 instead of 3 here)",
+                ],
+                "setup_sql": "CREATE TABLE tickets(id INT, owner TEXT, fee INT); INSERT INTO tickets VALUES (1,'Riya',50),(2,NULL,100),(3,NULL,75);",
+                "code_lines": [
+                    "SELECT",
+                    "  COUNT(*) AS total_rows,",
+                    "  COUNT(owner) AS assigned_rows",
+                    "FROM tickets;",
+                ],
+                "focus_lines": [2, 3],
+                "line_status": "active",
+                "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.46, "click": True}],
+                "callout": {"title": "💡 SQL INTERVIEW GEM", "text": "COUNT(*) = 3 · COUNT(owner) = 1!", "line": 3, "color": "amber", "delay_p": 0.20},
+                "output_drawer": {"mode": "sql_table", "title": "SQLITE SANDBOX RESULT", "metric": "verified", "metric_color": "emerald", "open_p": 0.48},
+                "footer_pill": cta_note,
+            },
+        },
+    ]
+    return {
+        "topic": topic, "v2_engine": "live_ide", "art_style": "v2_midnight_navy",
+        "header_brand": watermark,
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "live_ide", topic=topic),
+    }
+
+
 def _fallback_live_ide(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
     clean_topic = (topic.strip() or "SQL JOIN & N+1 Query Optimization")[:54]
     low = clean_topic.lower()
-    is_sql = any(k in low for k in ("sql", "join", "dense_rank", "rank", "window", "cte", "query", "select", "index", "snowflake", "partition"))
-    # Topic-accurate IDE scenes for the exact SQL / Python teaching topics.
+    is_sql = any(k in low for k in ("sql", "join", "dense_rank", "rank", "window", "cte", "query", "select", "index", "snowflake", "partition", "null", "coalesce"))
+    # Topic-accurate IDE scenes across SQL, Python, Algorithms, Backend & AI topics!
     if "having" in low and ("where" in low or "vs" in low):
         return _fallback_ide_sql_where_having(topic, watermark, tone, cta_style, cta_keyword)
     if is_sql and ("execution order" in low or "chalata" in low or "chalta" in low or "likhte" in low):
         return _fallback_ide_sql_execution_order(topic, watermark, tone, cta_style, cta_keyword)
     if is_sql and any(k in low for k in ("window", "rank", "dense_rank", "row_number", "partition", "top n")):
         return _fallback_ide_sql_window(topic, watermark, tone, cta_style, cta_keyword)
+    if is_sql and any(k in low for k in ("null", "coalesce", "count(*)", "left join", "cte", "dedup")):
+        return _fallback_ide_sql_null_join_cte(topic, watermark, tone, cta_style, cta_keyword)
     if ("break" in low and "continue" in low) or "loop control" in low:
         return _fallback_ide_python_loop_control(topic, watermark, tone, cta_style, cta_keyword)
-    if not is_sql and any(k in low for k in ("generator", "yield", "comprehension", "memory", "lazy", "stream", "decorator", "python")):
+    if not is_sql and any(k in low for k in ("lru", "cache", "memo", "decorator", "fib", "recursion")):
+        return _fallback_ide_python_cache_decorator(topic, watermark, tone, cta_style, cta_keyword)
+    if not is_sql and any(k in low for k in ("sliding window", "two pointer", "two sum", "hashmap", "rate limit", "token bucket", "throttle", "complexity")):
+        return _fallback_ide_algo_window_limiter(topic, watermark, tone, cta_style, cta_keyword)
+    if not is_sql and any(k in low for k in ("rag", "embedding", "vector", "cosine", "similarity", "llm", "agent")):
+        return _fallback_ide_ai_rag_cosine(topic, watermark, tone, cta_style, cta_keyword)
+    if not is_sql and any(k in low for k in ("generator", "yield", "comprehension", "memory", "lazy", "stream")):
         return _fallback_ide_python_patterns(topic, watermark, tone, cta_style, cta_keyword)
     cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this code pattern!"
 
@@ -2436,44 +2958,44 @@ def _fallback_live_ide(topic: str, watermark: str, tone: str, cta_style: str, ct
             },
         ]
     else:
+        _n1_setup = (
+            "class _U:\n  def __init__(self,i): self.id=i\n"
+            "class _DB:\n  query_count=0\n"
+            "  def fetch_users(self): self.query_count+=1; return [_U(i) for i in range(100)]\n"
+            "  def fetch_orders(self,uid): self.query_count+=1; return [uid]\n"
+            "  def fetch_batch(self,ids): self.query_count+=1; return {i:[i] for i in ids}\n"
+            "db=_DB()\n"
+        )
         scenes = [
             {
                 "role": "hook",
                 "sfx_cue": "punch_impact",
-                "narration": f"Line 2 को ध्यान से देखो — ये innocent Python loop production में DB को 1,000 queries से crash कर रहा है!",
+                "narration": f"Line 3 को ध्यान से देखो — ये Python loop {clean_topic[:28]} में DB को 101 queries से choke कर रहा है!",
                 "visual_data": {
-                    "hud_pill": "N+1 BUG CATCH",
                     "headline_white": "Look at",
-                    "headline_accent": "Line 2.",
+                    "headline_accent": "Line 3 Trap!",
                     "accent_color": "rose",
                     "language": "python",
-                    "file_name": "orders_api.py",
-                    "tab_secondary": "db_profiler.log",
-                    "code_lines": [
-                        "users = db.fetch_active_users()   # 1 query",
-                        "payload = []",
-                        "for user in users:",
-                        "    orders = db.fetch_orders(user.id)  # +1000 ❌",
-                        "    payload.append((user, orders))",
-                        "print(f'{len(payload)} users loaded')",
+                    "file_name": "n_plus_1.py",
+                    "tab_secondary": "profiler.log",
+                    "theory_title": "N+1 Query Loop Anti-Pattern",
+                    "theory_points": [
+                        "Fetching inside a for-loop fires 1 extra SQL query per user row",
+                        "100 users = 101 DB roundtrips instead of 2",
                     ],
-                    "focus_lines": [3, 4],
+                    "setup_py": _n1_setup,
+                    "code_lines": [
+                        "users = db.fetch_users()  # 1",
+                        "for u in users:",
+                        "    db.fetch_orders(u.id) # +100 ❌",
+                        "print('queries:', db.query_count)",
+                    ],
+                    "focus_lines": [2, 3],
                     "line_status": "error",
-                    "diff_marks": {"4": "-"},
-                    "ide_steps": [{"line": 4, "p": 0.12, "click": True}, {"target": "run_btn", "p": 0.44, "click": True}],
-                    "callout": {"title": "🚨 N+1 QUERY LEAK", "text": "1,000 users = 1,001 DB roundtrips!", "line": 4, "color": "rose", "delay_p": 0.20},
-                    "output_drawer": {
-                        "mode": "terminal",
-                        "title": "LIVE TRACE & PROFILER",
-                        "metric": "1,001 queries · 940ms",
-                        "metric_color": "rose",
-                        "open_p": 0.46,
-                        "lines": [
-                            "$ python orders_api.py",
-                            "✗ SQL Count: 1,001 roundtrips executed",
-                            "✗ TimeoutWarning: DB Pool exhausted (940ms)",
-                        ],
-                    },
+                    "diff_marks": {"3": "-"},
+                    "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.48, "click": True}],
+                    "callout": {"title": "🚨 N+1 QUERY LEAK", "text": "Loop fires 101 separate DB roundtrips!", "line": 3, "color": "rose", "delay_p": 0.20},
+                    "output_drawer": {"mode": "terminal", "title": "PROFILER TRACE", "metric": "101 queries ✗", "metric_color": "rose", "open_p": 0.50, "lines": []},
                 },
             },
             {
@@ -2481,75 +3003,60 @@ def _fallback_live_ide(topic: str, watermark: str, tone: str, cta_style: str, ct
                 "sfx_cue": "success_chime",
                 "narration": "Fix super clean है: loop के अंदर query चलाने की बजाय single batch IN clause या eager JOIN use करो.",
                 "visual_data": {
-                    "hud_pill": "BATCH FIX",
                     "headline_white": "Single Batch",
-                    "headline_accent": "Query Fix.",
+                    "headline_accent": "2 Queries Only!",
                     "accent_color": "emerald",
                     "language": "python",
-                    "file_name": "orders_fixed.py",
-                    "tab_secondary": "db_profiler.log",
-                    "code_lines": [
-                        "users = db.fetch_active_users()   # 1 query",
-                        "user_ids = [u.id for u in users]",
-                        "orders_map = db.fetch_orders_batch(user_ids)  # 1 query",
-                        "payload = [(u, orders_map[u.id]) for u in users]",
-                        "assert db.query_count == 2",
-                        "print(f'{len(payload)} users · 2 queries total')",
+                    "file_name": "batch_fix.py",
+                    "tab_secondary": "profiler.log",
+                    "theory_title": "Prefetch / Batch IN Optimization",
+                    "theory_points": [
+                        "Collect all user IDs first and fetch all orders in 1 batch query",
+                        "Total queries stay O(1) constant = 2 regardless of user count",
                     ],
-                    "focus_lines": [3, 4],
+                    "setup_py": _n1_setup,
+                    "code_lines": [
+                        "users = db.fetch_users()   # 1",
+                        "ids = [u.id for u in users]",
+                        "orders = db.fetch_batch(ids) # +1",
+                        "print('queries:', db.query_count)",
+                    ],
+                    "focus_lines": [3],
                     "line_status": "active",
                     "diff_marks": {"3": "+"},
-                    "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.40, "click": True}],
-                    "callout": {"title": "⚡ 2 QUERIES TOTAL", "text": "SELECT ... WHERE user_id IN (...)", "line": 3, "color": "emerald", "delay_p": 0.20},
-                    "output_drawer": {
-                        "mode": "terminal",
-                        "title": "PROFILER OUTPUT",
-                        "metric": "2 queries · 8ms ⚡",
-                        "metric_color": "emerald",
-                        "open_p": 0.44,
-                        "lines": [
-                            "$ python orders_fixed.py",
-                            "✓ SQL Count: 2 queries total (117x fewer!)",
-                            "✓ Response Time: 8.1 ms • Pool healthy",
-                        ],
-                    },
+                    "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.46, "click": True}],
+                    "callout": {"title": "⚡ 2 QUERIES TOTAL", "text": "101 queries collapsed to just 2!", "line": 3, "color": "emerald", "delay_p": 0.20},
+                    "output_drawer": {"mode": "terminal", "title": "PROFILER TRACE", "metric": "2 queries ⚡ ✓", "metric_color": "emerald", "open_p": 0.48, "lines": []},
                 },
             },
             {
                 "role": "cta",
                 "sfx_cue": "success_chime",
-                "narration": f"940ms सीधा 8ms पर! Production PR review में loop के अंदर DB call हमेशा flag करो — {cta_note}",
+                "narration": f"Production PR review में loop के अंदर DB call हमेशा flag करो — {cta_note}",
                 "visual_data": {
-                    "hud_pill": "CODE TAKEAWAY",
-                    "headline_white": "940ms →",
-                    "headline_accent": "8.1ms ⚡",
+                    "headline_white": "101 Queries →",
+                    "headline_accent": "2 Queries ⚡",
                     "accent_color": "cyan",
                     "language": "python",
-                    "file_name": "benchmark.py",
-                    "tab_secondary": "metrics.json",
-                    "code_lines": [
-                        "# Rule: NEVER query inside a loop",
-                        "for chunk in chunked(user_ids, size=500):",
-                        "    orders_map.update(fetch_orders_batch(chunk))",
-                        "assert db.query_count <= 2",
-                        "print(f'Speedup: {940 / 8.1:.0f}x faster!')",
-                        "# batch + chunk = safe & fast",
+                    "file_name": "guard.py",
+                    "tab_secondary": "assert.py",
+                    "theory_title": "PR Review Rule: Zero DB Calls in Loops",
+                    "theory_points": [
+                        "Never invoke ORM lazy-load or DB RPC inside loop bodies",
+                        "Add query_count assert guards in unit tests",
                     ],
-                    "focus_lines": [2, 3],
+                    "setup_py": _n1_setup,
+                    "code_lines": [
+                        "ids = [u.id for u in db.fetch_users()]",
+                        "batch = db.fetch_batch(ids)",
+                        "assert db.query_count <= 2",
+                        "print('verified:', db.query_count, 'OK')",
+                    ],
+                    "focus_lines": [3],
                     "line_status": "active",
-                    "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.38, "click": True}],
-                    "callout": {"title": "💡 PRO RULE", "text": "Always prefetch or batch JOIN!", "line": 3, "color": "amber", "delay_p": 0.20},
-                    "output_drawer": {
-                        "mode": "terminal",
-                        "title": "BENCHMARK SUMMARY",
-                        "metric": "116x Speedup",
-                        "metric_color": "emerald",
-                        "open_p": 0.42,
-                        "lines": [
-                            "✓ N+1 Loop : 940.0 ms (1,001 queries)",
-                            "✓ Batch IN :   8.1 ms (2 queries)",
-                        ],
-                    },
+                    "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.46, "click": True}],
+                    "callout": {"title": "💡 PRO RULE", "text": "Always assert query_count <= 2 in tests!", "line": 3, "color": "amber", "delay_p": 0.20},
+                    "output_drawer": {"mode": "terminal", "title": "TEST ASSERTION", "metric": "PASS ✓", "metric_color": "emerald", "open_p": 0.48, "lines": []},
                     "footer_pill": cta_note,
                 },
             },
@@ -3068,42 +3575,45 @@ def _generate_v3_ide_llm(
     cta_style: str,
     cta_keyword: str,
 ) -> Optional[Dict[str, Any]]:
+    from core.studio_v31_domain_map import score_topic_pillars
+
     lang_instr = _language_rule(voice, topic, tone=tone)
     sc_guide = _scene_count_guidance(duration_mode, "live_ide")
     cta_note = f"Comment '{cta_keyword.strip().upper()}'" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this code tip!"
+    primary_pillar = (score_topic_pillars(topic)[0][0] if score_topic_pillars(topic) else "python").upper()
 
     prompt = f"""You are Studio V3 Live IDE & SQL/Python Simulator Director.
-Design ONE cohesive Theory + Live Code explainer reel JSON strictly matched to topic: "{topic}"
+Design ONE cohesive Theory + Live Code explainer reel JSON strictly tailored to topic: "{topic}" (Domain: {primary_pillar})
 Audience: {audience_level} | Hook: {hook_style} | Final CTA: {cta_note}
 Target Scenes: {sc_guide}
 {lang_instr}
 
-CRITICAL ACCURACY RULES:
-1. EVERY line of code, table name, sample row, and output MUST authentically demonstrate "{topic}" — NEVER use generic unrelated snippets!
-2. Pair EVERY scene's live code with clear CONCEPT & THEORY bullets (`theory_title` + `theory_points`) so viewers learn BOTH the underlying concept AND watch real code execute!
-3. Make the code ACTUALLY RUNNABLE in our sandbox:
-   - If `language == "sql"`: include `setup_sql` with SQLite-compatible `CREATE TABLE ...` + `INSERT INTO ...` sample rows tailored to `{topic}` so our engine runs `code_lines` live against real data! Avoid Postgres-only syntax inside runnable SELECTs unless scene is an error demonstration.
-   - If `language == "python"`: include minimal `setup_py` fixtures (small list/dict/helper) if needed so `code_lines` runs standalone and `print(...)` outputs real values matching `{topic}`!
+STRICT ACCURACY & READABILITY RULES (NON-NEGOTIABLE):
+1. ZERO generic/unrelated code! Every table name, variable name, sample row, and assertion MUST directly demonstrate "{topic}".
+2. KEEP CODE BIG & READABLE ON MOBILE: 4 to 6 short crisp lines ONLY, max 38 characters per line! Break long SQL/Python clauses cleanly across multiple lines.
+3. 100% REAL EXECUTABLE SANDBOX CODE (our backend runs your code in Python 3.12 / SQLite 3!):
+   - If `language == "sql"`: ALWAYS supply SQLite-compatible `setup_sql` (`CREATE TABLE ...; INSERT INTO ...`) with 3-5 realistic rows matching "{topic}", so `code_lines` executes live and outputs REAL table rows! Never invent fake output numbers!
+   - If `language == "python"`: ALWAYS write standalone runnable pure-Python (using built-ins or `math`, `collections`, `functools`, `itertools`, `json`, `re`, `heapq`, `statistics`) OR define small realistic test fixtures inside `setup_py` so `code_lines` executes with `print(...)` and produces REAL terminal output! NEVER call undefined `db.fetch_*()` without defining a mock class/dict in `setup_py`!
+4. DIRECTOR & NARRATION SYNC: Order `narration` so the first half explains `theory_points` + the focused line (`focus_lines`), and the second half uses action/result words (`run`, `output`, `result`, `rows`, `ms`, `fast`) when the cursor clicks `run_btn` and reveals the output drawer!
 
-EVERY scene renders inside a dark VS Code / DataGrip workspace with Concept Theory panel, syntax highlighting, click ripple, callout bubble, and live output drawer.
 For EVERY scene's `visual_data`, provide:
 - `headline_white` (max 3 words), `headline_accent` (max 3 words), `accent_color` ("cyan"|"emerald"|"amber"|"rose")
 - `language`: "python" or "sql"
 - `file_name`: e.g. "query.sql" or "app.py", `tab_secondary`
-- `theory_title`: concise 4-8 word concept rule heading for this scene (e.g. "Why B-Tree Index Fails on LOWER(col)")
-- `theory_points`: exactly 2 crisp bullets (<80 chars each) explaining the core theory & mechanism behind this beat
-- `setup_sql`: (for SQL scenes) runnable SQLite DDL+INSERT statements for realistic sample rows matching "{topic}"
-- `setup_py`: (for Python scenes) optional 1-4 lines defining clean sample variables so `code_lines` executes with print()
-- `code_lines`: 4 to 8 realistic, complete, accurate lines of code/SQL (max 52 chars/line so zero horizontal clipping!)
-- `focus_lines`: [1-based line numbers] highlighted for this scene
-- `line_status`: "error" for bug/slow/misconception scenes, "active" for fix/proof scenes
+- `theory_title`: concise 4-7 word concept rule heading
+- `theory_points`: exactly 2 crisp bullets (<75 chars each) explaining WHY & HOW under the hood
+- `setup_sql`: (for SQL) runnable SQLite DDL+INSERT matching "{topic}"
+- `setup_py`: (for Python) runnable minimal test fixture setup if needed
+- `code_lines`: 4 to 6 crisp lines (<=38 chars each!)
+- `focus_lines`: [1-based line numbers] highlighted & zoomed in during narration
+- `line_status`: "error" for bug/slow/trap scenes, "active" for fix/proof scenes
 - `diff_marks`: optional {{"2": "-", "3": "+"}}
-- `ide_steps`: [{{"line": 2, "p": 0.14, "click": true}}, {{"target": "run_btn", "p": 0.42, "click": true}}]
-- `callout`: {{"title": "⚠️ BUG"|"⚡ FIX"|"💡 RULE", "text": "crisp <55 char note", "line": 2, "color": "rose"|"emerald"|"amber", "delay_p": 0.22}}
+- `ide_steps`: [{{"line": 2, "p": 0.14, "click": true}}, {{"target": "run_btn", "p": 0.48, "click": true}}]
+- `callout`: {{"title": "⚠️ BUG"|"⚡ FIX"|"💡 RULE", "text": "crisp <50 char note", "line": 2, "color": "rose"|"emerald"|"amber", "delay_p": 0.20}}
 - `output_drawer`: EITHER
-  {{"mode": "sql_table", "title": "QUERY RESULT", "metric": "4 rows · 1.2ms", "metric_color": "emerald", "open_p": 0.44, "table": {{"headers": [...], "rows": [[...],[...]]}}}}
+  {{"mode": "sql_table", "title": "SQLITE SANDBOX RESULT", "metric": "running...", "metric_color": "emerald", "open_p": 0.50, "table": {{"headers": [...], "rows": [[...]]}}}}
   OR
-  {{"mode": "terminal", "title": "EXECUTION TRACE", "metric": "exit 0 · 4ms", "metric_color": "rose"|"emerald", "open_p": 0.44, "lines": ["$ ...", "✓ ..."]}}
+  {{"mode": "terminal", "title": "PYTHON SANDBOX TRACE", "metric": "exit 0", "metric_color": "rose"|"emerald", "open_p": 0.50, "lines": ["$ ...", "✓ ..."]}}
 
 Return STRICT JSON:
 {{ "scenes": [ {{ "scene_id": 1, "role": "hook|problem|solution|edge_case|proof|cta", "sfx_cue": "punch_impact|key_tick|alert_ping|success_chime", "narration": "...", "visual_data": {{...}} }} ] }}"""
