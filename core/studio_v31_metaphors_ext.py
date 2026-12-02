@@ -389,14 +389,27 @@ def _render_security_and_systems(
     return f'<div class="stage-svg-box"><svg viewBox="0 0 940 800"><text x="470" y="65" text-anchor="middle" fill="{acc}" font-size="22" font-weight="900" font-family="Consolas,monospace">{esc(gate_lbl or arch.upper().replace("_"," "))}</text>{"".join(steps)}</svg></div>'
 
 
+_PHASE3_CLOUD_ARCHS = {
+    "cloud_k8s_pod_autoscale_hpa", "cloud_container_namespace_sandbox", "cloud_service_mesh_sidecar",
+    "cloud_blue_green_canary_switch", "cloud_ci_cd_pipeline_conveyor", "cloud_terraform_state_diff_vault",
+    "cloud_serverless_cold_warm_start", "cloud_vpc_subnet_nat_gateway", "cloud_ingress_tls_router",
+    "cloud_iam_least_privilege_matrix", "cloud_helm_manifest_layers", "cloud_observability_traces_logs_metrics",
+}
+
+
 def render_phase3_archetype(
     arch: str, vd: Dict[str, Any], acc: str, esc: Callable[[Any], str],
     l_lbl: str, r_lbl: str, gate_lbl: str,
 ) -> str | None:
-    """Dispatch all 56 new Phase 3 archetypes cleanly; returns None if handled by Phase 1 or Phase 2."""
-    if arch.startswith("ml_"):
+    """Dispatch all 56 new Phase 3 archetypes cleanly; returns None if handled by Phase 1/2/4."""
+    if arch.startswith("ml_") and arch in {
+        "ml_gradient_descent_valley", "ml_bias_variance_dartboard", "ml_overfit_regularization_damper",
+        "ml_feature_store_sync_bridge", "ml_drift_detector_radar", "ml_roc_auc_threshold_slider",
+        "ml_quantization_fp16_int4_press", "ml_rlhf_reward_loop", "ml_batch_norm_stabilizer",
+        "ml_ab_shadow_deployment_split",
+    }:
         return _render_ml_mlops(arch, vd, acc, esc, l_lbl, r_lbl, gate_lbl)
-    if arch.startswith("cloud_"):
+    if arch in _PHASE3_CLOUD_ARCHS:
         return _render_cloud_devops(arch, vd, acc, esc, l_lbl, r_lbl, gate_lbl)
     if arch in (
         "algo_sliding_window_bracket", "algo_binary_search_halving", "algo_monotonic_stack_bars",

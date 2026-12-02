@@ -1,13 +1,11 @@
 """
-Studio V31 — 110 Morphable 2.5D Cyber Hologram Archetypes across 10 Tech Pillars.
+Studio V31 — Weighted 14-Pillar Domain Classifier, Coherence Guard & Visual Enricher.
 
 Handles:
-  1. Complete 110-archetype catalog organized across 10 Engineering Pillars.
-  2. Accurate domain & teaching-style classification (`classify_topic_domain_style`).
-  3. Strict domain-affinity filtering so Algorithm/Python/AI/Cloud reels never pull
-     irrelevant SQL/off-domain visuals (`allowed_archetypes_for_domain`).
-  4. Post-LLM coherence enforcement + topic-derived visual_data synthesis so zero
-     generic placeholders ever leak across domains (`enforce_scene_coherence`).
+  1. Multi-signal weighted semantic scoring across 14 engineering domains (`score_topic_pillars`).
+  2. Hybrid-aware domain archetype filtering (`allowed_archetypes_for_domain`).
+  3. Whole-reel zero-duplicate archetype assignment, camera/transition/morph defaults,
+     and strict content coherence enforcement (`enforce_scene_coherence`).
 """
 
 from __future__ import annotations
@@ -15,236 +13,138 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Tuple
 
-PILLAR_ARCHETYPES: Dict[str, Tuple[str, ...]] = {
-    # 1. SQL & Database Internals (14)
-    "sql": (
-        "glass_filter_gate",
-        "magnetic_buckets",
-        "hologram_stack_slabs",
-        "dual_laser_xray",
-        "sorted_trophy_board",
-        "join_magnet_bridge",
-        "btree_index_seek",
-        "sql_window_sliding_frame",
-        "sql_cte_temp_vault",
-        "sql_mvcc_snapshot_timeline",
-        "sql_acid_vault_commit",
-        "sql_sharding_partition_wheel",
-        "sql_query_optimizer_cost_tree",
-        "sql_deadlock_cycle_detector",
-    ),
-    # 2. Python & Language Runtime Internals (12)
-    "python": (
-        "py_stack_heap_towers",
-        "py_gil_toll_bridge",
-        "py_event_loop_orbit",
-        "py_generator_lazy_dispenser",
-        "py_decorator_onion_rings",
-        "py_dict_hash_buckets",
-        "py_gc_refcount_sweep",
-        "py_context_manager_airlock",
-        "py_async_coro_lanes",
-        "py_mro_c3_linearizer",
-        "py_descriptor_protocol_valve",
-        "py_multiprocessing_ipc_pipes",
-    ),
-    # 3. AI, LLMs, RAG & Agentic Systems (12)
-    "ai": (
-        "ai_token_prism",
-        "ai_rag_funnel",
-        "ai_react_agent_orbit",
-        "ai_attention_heatmap_matrix",
-        "ai_kv_cache_sliding_shelf",
-        "ai_embedding_vector_constellation",
-        "ai_lora_adapter_ribbon",
-        "ai_moe_router_switchboard",
-        "ai_hallucination_grounded_shield",
-        "ai_multi_agent_supervisor_mesh",
-        "ai_mcp_tool_protocol_bus",
-        "ai_context_window_compactor",
-    ),
-    # 4. Machine Learning, Deep Learning & MLOps (10)
-    "ml": (
-        "ml_gradient_descent_valley",
-        "ml_bias_variance_dartboard",
-        "ml_overfit_regularization_damper",
-        "ml_feature_store_sync_bridge",
-        "ml_drift_detector_radar",
-        "ml_roc_auc_threshold_slider",
-        "ml_quantization_fp16_int4_press",
-        "ml_rlhf_reward_loop",
-        "ml_batch_norm_stabilizer",
-        "ml_ab_shadow_deployment_split",
-    ),
-    # 5. Data Engineering, Spark & Lakehouse (12)
-    "de": (
-        "de_cdc_wal_stream",
-        "de_partition_pruning",
-        "de_medallion_tiers",
-        "de_spark_shuffle_mesh",
-        "de_delta_iceberg_time_travel",
-        "de_bloom_filter_bitarray",
-        "de_dag_orchestrator_graph",
-        "de_backpressure_buffer_tank",
-        "de_columnar_parquet_stripes",
-        "de_schema_evolution_guard",
-        "de_watermark_late_event_gate",
-        "de_exactly_once_idempotent_sink",
-    ),
-    # 6. Cloud, Kubernetes, Containers & DevOps (12)
-    "cloud": (
-        "cloud_k8s_pod_autoscale_hpa",
-        "cloud_container_namespace_sandbox",
-        "cloud_service_mesh_sidecar",
-        "cloud_blue_green_canary_switch",
-        "cloud_ci_cd_pipeline_conveyor",
-        "cloud_terraform_state_diff_vault",
-        "cloud_serverless_cold_warm_start",
-        "cloud_vpc_subnet_nat_gateway",
-        "cloud_ingress_tls_router",
-        "cloud_iam_least_privilege_matrix",
-        "cloud_helm_manifest_layers",
-        "cloud_observability_traces_logs_metrics",
-    ),
-    # 7. System Design, Caching, Queues & Distributed Systems (12)
-    "system": (
-        "sys_circuit_breaker",
-        "sys_rate_limiter",
-        "sys_consistent_hash_ring",
-        "sys_cdn_cache_hit_shield",
-        "sys_load_balancer_health_mesh",
-        "sys_dlq_quarantine_chute",
-        "sys_cap_theorem_triangle",
-        "sys_write_through_vs_behind_cache",
-        "sys_raft_leader_election_quorum",
-        "sys_two_phase_saga_orchestrator",
-        "sys_bloom_read_repair_ring",
-        "sys_outbox_pattern_relay",
-    ),
-    # 8. Algorithms, Data Structures & Complexity (12)
-    "algo": (
-        "algo_two_pointer_pincer",
-        "algo_dp_memo_grid",
-        "algo_bfs_dfs_wavefront",
-        "algo_sliding_window_bracket",
-        "algo_binary_search_halving",
-        "algo_monotonic_stack_bars",
-        "algo_trie_prefix_cascade",
-        "algo_union_find_disjoint_islands",
-        "algo_heap_priority_sift",
-        "algo_topological_kahn_sort",
-        "algo_backtracking_pruning_tree",
-        "algo_lru_cache_dll_hashmap",
-    ),
-    # 9. Cyber Security, Zero-Trust & Networking (8)
-    "security": (
-        "sec_zero_trust_jwt_gateway",
-        "sec_tls_handshake_key_exchange",
-        "sec_sql_injection_param_shield",
-        "sec_oauth2_pkce_token_flow",
-        "sec_ddos_waf_scrubbing_wall",
-        "sec_cors_preflight_inspector",
-        "sec_mtls_cert_chain_verify",
-        "sec_secret_vault_dynamic_lease",
-    ),
-    # 10. Universal Cross-Domain Studio Archetypes (6)
-    "universal": (
-        "code_telemetry_hud",
-        "sys_3am_outage_radar",
-        "logic_before_after_race",
-        "quiz_mascot_verdict",
-        "arch_cheat_blueprint_board",
-        "scenario_incident_postmortem_timeline",
-    ),
-}
+from core.studio_v31_catalog_220 import ALL_220_ARCHETYPES, PILLAR_ARCHETYPES_220
 
-ALL_V31_ARCHETYPES: Tuple[str, ...] = tuple(
-    arch for group in PILLAR_ARCHETYPES.values() for arch in group
-)
+PILLAR_ARCHETYPES = PILLAR_ARCHETYPES_220
+ALL_V31_ARCHETYPES = ALL_220_ARCHETYPES
 
-# Visual archetypes that can morph cleanly across any technical topic
 CROSS_DOMAIN_VISUALS: Tuple[str, ...] = (
-    "glass_filter_gate",
-    "magnetic_buckets",
-    "hologram_stack_slabs",
-    "dual_laser_xray",
-    "sorted_trophy_board",
-    "code_telemetry_hud",
-    "logic_before_after_race",
-    "quiz_mascot_verdict",
-    "arch_cheat_blueprint_board",
-    "sys_3am_outage_radar",
-    "scenario_incident_postmortem_timeline",
+    "glass_filter_gate", "magnetic_buckets", "hologram_stack_slabs", "dual_laser_xray",
+    "sorted_trophy_board", "code_telemetry_hud", "logic_before_after_race",
+    "quiz_mascot_verdict", "arch_cheat_blueprint_board", "sys_3am_outage_radar",
+    "scenario_incident_postmortem_timeline", "uni_tradeoff_matrix_quadrant", "uni_decision_flowchart_router",
 )
 
-_ARCH_TO_PILLAR: Dict[str, str] = {
-    arch: pillar for pillar, group in PILLAR_ARCHETYPES.items() for arch in group
+# Weighted keywords (phrase, weight) per engineering pillar for exact classification
+_PILLAR_SIGNALS: Dict[str, Tuple[Tuple[str, int], ...]] = {
+    "security": (
+        ("sql injection", 8), ("zero trust", 8), ("oauth", 7), ("pkce", 7), ("jwt", 7),
+        ("mtls", 7), ("tls", 6), ("ssl", 6), ("xss", 7), ("csrf", 7), ("cors", 7),
+        ("passkey", 7), ("webauthn", 7), ("waf", 6), ("ddos", 6), ("kms", 6),
+        ("sbom", 6), ("rbac", 5), ("ssrf", 7), ("encryption", 5), ("security", 4), ("auth", 4),
+    ),
+    "frontend": (
+        ("react", 7), ("virtual dom", 8), ("fiber", 7), ("hydration", 8), ("ssr", 6),
+        ("core web vitals", 8), ("lcp", 6), ("cls", 6), ("service worker", 7), ("debounce", 7),
+        ("throttle", 6), ("shadow dom", 7), ("web worker", 7), ("cssom", 7), ("browser", 5),
+        ("dom ", 5), ("frontend", 6), ("next.js", 6), ("tailwind", 5),
+    ),
+    "backend_api": (
+        ("graphql", 7), ("grpc", 7), ("protobuf", 7), ("websocket", 7), ("sse", 6),
+        ("webhook", 6), ("rest api", 7), ("fastapi", 6), ("dataloader", 7), ("pagination", 6),
+        ("etag", 7), ("cqrs", 7), ("event sourcing", 7), ("bff", 6), ("bulkhead", 6),
+        ("endpoint", 5), ("api ", 4), ("microservice", 5),
+    ),
+    "sre": (
+        ("opentelemetry", 8), ("otel", 7), ("prometheus", 7), ("grafana", 6), ("ebpf", 8),
+        ("slo", 6), ("error budget", 8), ("chaos engineering", 8), ("postmortem", 6),
+        ("observability", 7), ("tracing", 6), ("golden signals", 8), ("sre", 7), ("p99", 5),
+    ),
+    "os_hw": (
+        ("l1 cache", 8), ("l2 cache", 8), ("tlb", 7), ("page table", 7), ("virtual memory", 8),
+        ("zero copy", 8), ("sendfile", 8), ("epoll", 8), ("spinlock", 7), ("rwlock", 7),
+        ("mutex", 6), ("lock-free", 8), ("compare and swap", 8), ("simd", 7), ("mmap", 7),
+        ("copy on write", 8), ("false sharing", 8), ("nvme", 7), ("kernel", 5), ("cpu", 4),
+    ),
+    "cloud": (
+        ("kubernetes", 8), ("k8s", 8), ("hpa", 7), ("docker", 7), ("container", 6),
+        ("helm", 7), ("terraform", 7), ("canary", 6), ("blue green", 7), ("serverless", 7),
+        ("lambda", 6), ("vpc", 6), ("nat gateway", 7), ("ingress", 6), ("etcd", 7),
+        ("taint", 7), ("istio", 7), ("service mesh", 7), ("ci/cd", 6), ("aws", 4), ("gcp", 4),
+    ),
+    "algo": (
+        ("two pointer", 8), ("sliding window", 8), ("binary search", 8), ("dynamic programming", 8),
+        ("dp ", 6), ("bfs", 7), ("dfs", 7), ("trie", 7), ("union find", 8), ("dijkstra", 8),
+        ("monotonic stack", 8), ("segment tree", 8), ("kmp", 8), ("floyd cycle", 8),
+        ("topological sort", 8), ("backtracking", 7), ("lru cache", 7), ("leetcode", 7),
+        ("big o", 6), ("algorithm", 5), ("merge intervals", 8),
+    ),
+    "sql": (
+        ("sql", 6), ("group by", 8), ("having", 7), ("window function", 8), ("cte", 7),
+        ("b-tree", 8), ("btree", 8), ("covering index", 8), ("composite index", 8),
+        ("mvcc", 8), ("acid", 7), ("postgres", 6), ("mysql", 6), ("vacuum", 7),
+        ("pgbouncer", 7), ("n+1", 7), ("sharding", 6), ("deadlock", 6), ("join", 5),
+        ("where ", 4), ("null", 4), ("database", 4), ("query", 4),
+    ),
+    "ml": (
+        ("gradient descent", 8), ("bias variance", 8), ("overfit", 7), ("regularization", 7),
+        ("roc", 6), ("auc", 6), ("quantization", 8), ("fp16", 7), ("int4", 7), ("rlhf", 8),
+        ("batch norm", 8), ("feature store", 7), ("model drift", 8), ("backprop", 8),
+        ("flash attention", 8), ("allreduce", 8), ("ddp", 7), ("tensorrt", 7), ("smote", 7),
+        ("neural network", 6), ("training", 4), ("fine-tuning", 6),
+    ),
+    "ai": (
+        ("rag", 8), ("llm", 7), ("agent", 6), ("mcp", 7), ("token", 5), ("embedding", 7),
+        ("vector db", 7), ("attention", 6), ("transformer", 6), ("lora", 8), ("moe", 8),
+        ("kv cache", 8), ("hallucination", 7), ("speculative decoding", 8), ("bm25", 7),
+        ("graph rag", 8), ("prompt injection", 7), ("rope", 6), ("langgraph", 7), ("ai ", 4),
+    ),
+    "de": (
+        ("kafka", 7), ("cdc", 7), ("debezium", 8), ("spark", 7), ("iceberg", 8),
+        ("snowflake", 7), ("parquet", 7), ("medallion", 8), ("lakehouse", 8), ("airflow", 7),
+        ("delta lake", 8), ("bloom filter", 7), ("backpressure", 7), ("watermark", 7),
+        ("z-order", 8), ("dbt", 7), ("shuffle", 6), ("etl", 6), ("elt", 6), ("pipeline", 5),
+    ),
+    "python": (
+        ("python", 7), ("gil", 8), ("asyncio", 8), ("decorator", 7), ("generator", 7),
+        ("yield", 7), ("__slots__", 8), ("mro", 8), ("descriptor", 8), ("pydantic", 7),
+        ("deepcopy", 7), ("weakref", 8), ("lru_cache", 7), ("bytecode", 7), ("stack vs heap", 8),
+        ("gc ", 6), ("multiprocessing", 6), ("with open", 7), ("pandas", 5), ("dict", 4),
+    ),
+    "system": (
+        ("circuit breaker", 8), ("rate limiter", 8), ("consistent hash", 8), ("cdn", 6),
+        ("load balancer", 7), ("dlq", 7), ("cap theorem", 8), ("raft", 8), ("saga", 8),
+        ("outbox pattern", 8), ("token bucket", 8), ("idempotency", 7), ("singleflight", 8),
+        ("vector clock", 8), ("snowflake id", 8), ("crdt", 8), ("gossip", 7), ("redis", 6),
+        ("cache", 5), ("system design", 6), ("distributed", 5),
+    ),
 }
 
-# Domain -> neighbor pillars permitted without breaking topic fidelity
 DOMAIN_COMPATIBLE_PILLARS: Dict[str, Tuple[str, ...]] = {
     "sql": ("sql", "de", "universal"),
-    "python": ("python", "algo", "universal"),
+    "python": ("python", "algo", "backend_api", "universal"),
     "ai": ("ai", "ml", "python", "universal"),
-    "ml": ("ml", "ai", "python", "universal"),
-    "de": ("de", "sql", "cloud", "universal"),
-    "cloud": ("cloud", "system", "security", "universal"),
-    "system": ("system", "cloud", "security", "universal"),
+    "ml": ("ml", "ai", "python", "os_hw", "universal"),
+    "de": ("de", "sql", "cloud", "system", "universal"),
+    "cloud": ("cloud", "system", "sre", "security", "universal"),
+    "system": ("system", "backend_api", "cloud", "sre", "universal"),
     "algo": ("algo", "python", "universal"),
-    "security": ("security", "cloud", "system", "universal"),
+    "security": ("security", "cloud", "backend_api", "system", "universal"),
+    "frontend": ("frontend", "backend_api", "security", "universal"),
+    "backend_api": ("backend_api", "system", "security", "python", "universal"),
+    "sre": ("sre", "cloud", "system", "os_hw", "universal"),
+    "os_hw": ("os_hw", "python", "system", "ml", "universal"),
 }
+
+
+def score_topic_pillars(topic: str) -> List[Tuple[str, int]]:
+    """Score all 14 engineering domains descending by keyword specificity."""
+    low = f" {str(topic or '').lower()} "
+    scores: Dict[str, int] = {}
+    for pillar, kws in _PILLAR_SIGNALS.items():
+        sc = sum(wt for kw, wt in kws if kw in low)
+        if sc > 0:
+            scores[pillar] = sc
+    if not scores:
+        return [("system", 1)]
+    return sorted(scores.items(), key=lambda x: x[1], reverse=True)
 
 
 def classify_topic_domain_style(topic: str) -> Tuple[str, str]:
-    """Classify user topic into 1 of 9 engineering domains + 1 of 4 teaching styles."""
+    """Classify user topic into 1 of 13 technical domains + 1 of 4 teaching styles."""
     low = f" {str(topic or '').lower()} "
-    if any(k in low for k in (
-        "jwt", "oauth", "pkce", "tls", "ssl", "mtls", "zero trust", "sql injection",
-        "xss", "csrf", "cors", "waf", "ddos", "encryption", "secret", "rbac", "cyber",
-    )):
-        dom = "security"
-    elif any(k in low for k in (
-        "kubernetes", "k8s", "docker", "pod", "helm", "terraform", "ci/cd", "cicd",
-        "serverless", "lambda", "vpc", "ingress", "canary", "blue green", "istio", "cloud", "aws", "gcp",
-    )):
-        dom = "cloud"
-    elif any(k in low for k in (
-        "two pointer", "sliding window", "binary search", "dynamic programming", "dp ",
-        "bfs", "dfs", "trie", "union find", "dijkstra", "monotonic", "lru cache",
-        "backtracking", "topological", "heap", "leetcode", "time complexity", "big o",
-    )):
-        dom = "algo"
-    elif any(k in low for k in (
-        "sql", "join", "where", "having", "group by", "window function", "cte",
-        "b-tree", "btree", "index", "postgres", "mysql", "query", "null", "database",
-        "select ", "acid", "mvcc", "sharding", "deadlock",
-    )):
-        dom = "sql"
-    elif any(k in low for k in (
-        "gradient descent", "bias variance", "overfit", "regularization", "roc", "auc",
-        "quantization", "rlhf", "batch norm", "feature store", "model drift", "xgboost",
-        "neural network", "backprop", "training", "fine-tuning",
-    )):
-        dom = "ml"
-    elif any(k in low for k in (
-        "rag", "llm", "agent", "mcp", "token", "embedding", "vector", "attention",
-        "transformer", "prompt", "ai ", "langgraph", "lora", "moe", "kv cache", "hallucination",
-    )):
-        dom = "ai"
-    elif any(k in low for k in (
-        "kafka", "cdc", "debezium", "spark", "iceberg", "snowflake", "parquet", "etl",
-        "elt", "medallion", "warehouse", "lakehouse", "pipeline", "airflow", "delta",
-        "bloom filter", "backpressure", "watermark",
-    )):
-        dom = "de"
-    elif any(k in low for k in (
-        "python", "gil", "asyncio", "decorator", "generator", "stack", "heap", "memory",
-        "thread", "pandas", "oop", "dict", "list", "with open", "file", "gc ", "mro",
-        "descriptor", "multiprocessing", "yield",
-    )):
-        dom = "python"
-    else:
-        dom = "system"
+    ranked = score_topic_pillars(topic)
+    dom = ranked[0][0]
 
     if any(k in low for k in (
         "3am", "outage", "incident", "crash", "deadlock", "prod", "down", "debug",
@@ -264,12 +164,16 @@ def classify_topic_domain_style(topic: str) -> Tuple[str, str]:
     return dom, style
 
 
-def allowed_archetypes_for_domain(domain: str) -> Tuple[str, ...]:
-    """Return strict domain-coherent archetypes so LLM never picks off-domain diagrams."""
-    pillars = DOMAIN_COMPATIBLE_PILLARS.get(domain, ("system", "cloud", "universal"))
+def allowed_archetypes_for_domain(domain: str, topic: str = "") -> Tuple[str, ...]:
+    """Return domain-coherent archetypes combining primary pillar, hybrid matches & universal cross-domain visuals."""
+    pillars = list(DOMAIN_COMPATIBLE_PILLARS.get(domain, ("system", "cloud", "universal")))
+    if topic:
+        for sec_p, sc in score_topic_pillars(topic):
+            if sc >= 6 and sec_p not in pillars:
+                pillars.insert(1, sec_p)
     seen: List[str] = []
     for p in pillars:
-        for arch in PILLAR_ARCHETYPES.get(p, ()):
+        for arch in PILLAR_ARCHETYPES_220.get(p, ()):
             if arch not in seen:
                 seen.append(arch)
     for arch in CROSS_DOMAIN_VISUALS:
@@ -284,7 +188,7 @@ def domain_default_payload(domain: str, topic: str) -> Dict[str, Any]:
     short = " ".join(words[:3]) or domain.upper()
     presets: Dict[str, Dict[str, Any]] = {
         "sql": {
-            "source_label": "orders_db", "gate_label": "WHERE filter",
+            "source_label": "orders_db", "gate_label": "QUERY FILTER",
             "left_label": "PARTITION A", "right_label": "PARTITION B",
             "rows": [
                 {"id": "#1", "k": "row_101", "v": "55000", "status": "pass", "target": "left"},
@@ -296,7 +200,7 @@ def domain_default_payload(domain: str, topic: str) -> Dict[str, Any]:
         },
         "python": {
             "source_label": "cpython_vm", "gate_label": "RUNTIME CHECK",
-            "left_label": "STACK / THREADS", "right_label": "HEAP / OUTPUT",
+            "left_label": "STACK / FRAMES", "right_label": "HEAP / OUTPUT",
             "rows": [
                 {"id": "x", "k": "frame_01", "v": "0x7F01 • ref=2", "status": "pass", "target": "left"},
                 {"id": "y", "k": "alias_ref", "v": "0x7F01 • shared", "status": "pass", "target": "left"},
@@ -306,19 +210,19 @@ def domain_default_payload(domain: str, topic: str) -> Dict[str, Any]:
             "slabs": ["Parse AST", "Bytecode Eval", "Object Allocation", "GC / Return"],
         },
         "ai": {
-            "source_label": "prompt_stream", "gate_label": "CONTEXT GUARD",
-            "left_label": "EMBEDDINGS / Q", "right_label": "GROUNDED GEN",
+            "source_label": "prompt_stream", "gate_label": "GROUNDING GUARD",
+            "left_label": "RETRIEVAL / Q", "right_label": "VERIFIED GEN",
             "rows": [
-                {"id": "#1", "k": "Doc Chunk 14", "v": "0.94 sim ✓", "status": "pass", "target": "left"},
-                {"id": "#2", "k": "Doc Chunk 08", "v": "0.89 sim ✓", "status": "pass", "target": "right"},
+                {"id": "#1", "k": "Chunk #14", "v": "0.94 sim ✓", "status": "pass", "target": "left"},
+                {"id": "#2", "k": "Chunk #08", "v": "0.89 sim ✓", "status": "pass", "target": "right"},
                 {"id": "#3", "k": "Off-Topic", "v": "0.14 PRUNED", "status": "drop", "target": "left"},
                 {"id": "#4", "k": "MCP Tool", "v": "Verified ✓", "status": "pass", "target": "right"},
             ],
             "slabs": ["Tokenize + Embed", "Hybrid Retrieval", "Cross Rerank", "Grounded Answer"],
         },
         "ml": {
-            "source_label": "feature_batch", "gate_label": "VALIDATION GATE",
-            "left_label": "TRAIN LOSS", "right_label": "VAL METRIC",
+            "source_label": "feature_batch", "gate_label": "VAL METRIC GATE",
+            "left_label": "TRAIN LOSS", "right_label": "VAL ACCURACY",
             "rows": [
                 {"id": "E1", "k": "baseline", "v": "0.71 AUC", "status": "drop", "target": "left"},
                 {"id": "E2", "k": "reg L2", "v": "0.88 AUC ✓", "status": "pass", "target": "right"},
@@ -358,11 +262,11 @@ def domain_default_payload(domain: str, topic: str) -> Dict[str, Any]:
                 {"id": "2", "k": "idx[3]=15", "v": "prune R--", "status": "drop", "target": "right"},
                 {"id": "3", "k": "idx[4]=19", "v": "MATCH ✓", "status": "pass", "target": "left"},
             ],
-            "slabs": ["Init Pointers / State", "Maintain Window", "Prune Impossible", "O(N) Optimal Answer"],
+            "slabs": ["Init Pointers", "Maintain Window", "Prune Impossible", "O(N) Optimal Answer"],
         },
         "security": {
             "source_label": "client_req", "gate_label": "ZERO-TRUST GATE",
-            "left_label": "TOKEN VERIFY", "right_label": "POLICY ALLOW",
+            "left_label": "CRYPTO VERIFY", "right_label": "POLICY ALLOW",
             "rows": [
                 {"id": "#1", "k": "valid_jwt", "v": "SIG OK ✓", "status": "pass", "target": "left"},
                 {"id": "#2", "k": "mtls_cert", "v": "CA TRUST ✓", "status": "pass", "target": "right"},
@@ -370,6 +274,50 @@ def domain_default_payload(domain: str, topic: str) -> Dict[str, Any]:
                 {"id": "#4", "k": "sqli_arg", "v": "WAF DROP", "status": "drop", "target": "right"},
             ],
             "slabs": ["TLS Handshake", "Verify Signature", "Check RBAC Scope", "Least Privilege OK"],
+        },
+        "frontend": {
+            "source_label": "browser_tab", "gate_label": "RENDER BUDGET 16ms",
+            "left_label": "MAIN THREAD", "right_label": "GPU COMPOSITOR",
+            "rows": [
+                {"id": "F1", "k": "DOM + CSSOM", "v": "Render Tree ✓", "status": "pass", "target": "left"},
+                {"id": "F2", "k": "Fiber Diff", "v": "Batched Patch ✓", "status": "pass", "target": "right"},
+                {"id": "F3", "k": "Sync Block", "v": "INP 240ms ⚠", "status": "drop", "target": "left"},
+                {"id": "F4", "k": "Worker Offload", "v": "60 FPS Smooth ✓", "status": "pass", "target": "right"},
+            ],
+            "slabs": ["Parse DOM/CSSOM", "Schedule Fiber Work", "Minimal Layout Diff", "60 FPS Composite ✓"],
+        },
+        "backend_api": {
+            "source_label": "api_client", "gate_label": "PROTOCOL CONTRACT",
+            "left_label": "API GATEWAY", "right_label": "SERVICE HANDLER",
+            "rows": [
+                {"id": "A1", "k": "gRPC HTTP/2", "v": "0.8ms Binary ✓", "status": "pass", "target": "left"},
+                {"id": "A2", "k": "DataLoader", "v": "1 Batched Call ✓", "status": "pass", "target": "right"},
+                {"id": "A3", "k": "Bad Retry", "v": "Idempotent Skip", "status": "drop", "target": "left"},
+                {"id": "A4", "k": "ETag 304", "v": "0B Body Hit ✓", "status": "pass", "target": "right"},
+            ],
+            "slabs": ["Parse Schema", "Deadline Budget", "Batched Downstream", "Clean 200 Response ✓"],
+        },
+        "sre": {
+            "source_label": "prod_telemetry", "gate_label": "SLO BURN GUARD",
+            "left_label": "TRACES & SPANS", "right_label": "ERROR BUDGET",
+            "rows": [
+                {"id": "S1", "k": "p99 latency", "v": "42ms < 100ms ✓", "status": "pass", "target": "left"},
+                {"id": "S2", "k": "trace_id=9f", "v": "Root Span OK ✓", "status": "pass", "target": "right"},
+                {"id": "S3", "k": "burn > 14x", "v": "PAGE P0 ALERT", "status": "drop", "target": "left"},
+                {"id": "S4", "k": "auto_canary", "v": "ROLLBACK ✓", "status": "pass", "target": "right"},
+            ],
+            "slabs": ["Capture OTel Span", "Correlate Trace ID", "Check SLO Budget", "Auto Mitigate ✓"],
+        },
+        "os_hw": {
+            "source_label": "cpu_core_0", "gate_label": "MMU / CACHE LINE",
+            "left_label": "L1/L2 + KERNEL", "right_label": "DMA / USER SPACE",
+            "rows": [
+                {"id": "H1", "k": "L1 Cache Hit", "v": "1 ns ⚡", "status": "pass", "target": "left"},
+                {"id": "H2", "k": "sendfile DMA", "v": "0 CPU Copies ✓", "status": "pass", "target": "right"},
+                {"id": "H3", "k": "False Sharing", "v": "Cache Bounce ⚠", "status": "drop", "target": "left"},
+                {"id": "H4", "k": "CAS Atomic", "v": "Lock-Free ✓", "status": "pass", "target": "right"},
+            ],
+            "slabs": ["Register / L1 Hit", "MMU TLB Lookup", "Zero-Copy DMA", "Cache-Aligned Sync ✓"],
         },
         "system": {
             "source_label": "api_gateway", "gate_label": "BREAKER & LIMITER",
@@ -388,6 +336,10 @@ def domain_default_payload(domain: str, topic: str) -> Dict[str, Any]:
     return base
 
 
+_CAMERA_MOTIONS = ("push_in", "pan_focus", "pull_out", "orbital_drift", "punch_zoom")
+_TRANSITIONS = ("iris_zoom", "hologram_scan", "cyber_wipe", "depth_slide")
+
+
 def enforce_scene_coherence(
     scenes: List[Dict[str, Any]],
     topic: str,
@@ -396,18 +348,19 @@ def enforce_scene_coherence(
     watermark: str = "MangeshDataAI",
 ) -> List[Dict[str, Any]]:
     """
-    Validate & harden every LLM-generated scene so:
-      1. Archetype strictly belongs to `allowed_archetypes_for_domain(domain)`.
-      2. Zero consecutive duplicate archetypes.
-      3. Missing `rows`/`slabs`/`source_label`/`gate_label`/`left_label`/`right_label`
-         are populated from domain-authentic defaults (no stale SQL leaks!).
+    Validate & enrich every Director scene so:
+      1. Archetype strictly belongs to `allowed_archetypes_for_domain(domain, topic)`.
+      2. Zero duplicate archetypes across the ENTIRE reel (until pool exhausted).
+      3. Every scene gets synchronized `camera_motion`, `transition_fx`, `morph_style`,
+         plus domain-authentic `rows`/`slabs`/`labels` when absent.
     """
-    allowed = allowed_archetypes_for_domain(domain)
+    allowed = allowed_archetypes_for_domain(domain, topic)
     allowed_set = set(allowed)
-    pillar_primary = PILLAR_ARCHETYPES.get(domain, PILLAR_ARCHETYPES["system"])
+    pillar_primary = PILLAR_ARCHETYPES_220.get(domain, PILLAR_ARCHETYPES_220["system"])
     dom_def = domain_default_payload(domain, topic)
 
     cleaned: List[Dict[str, Any]] = []
+    used_archs: List[str] = []
     prev_arch = ""
     for i, raw_sc in enumerate(scenes):
         if not isinstance(raw_sc, dict):
@@ -418,19 +371,28 @@ def enforce_scene_coherence(
         vd = dict(raw_sc.get("visual_data") or {})
         arch = str(vd.get("archetype") or "").strip()
 
-        # Domain coherence check: disallow off-domain archetypes like sql_* on an algo reel
-        if arch not in ALL_V31_ARCHETYPES or (arch not in allowed_set):
-            # Pick a domain-authentic archetype in round-robin
-            arch = pillar_primary[i % len(pillar_primary)]
+        if arch not in ALL_220_ARCHETYPES or arch not in allowed_set:
+            arch = next((c for c in pillar_primary if c not in used_archs), pillar_primary[i % len(pillar_primary)])
+        elif arch in used_archs and len(used_archs) < len(allowed):
+            # Prefer unused domain archetypes to eliminate repetition within the same reel
+            alt = next((c for c in allowed if c not in used_archs and c != prev_arch), arch)
+            if alt != arch:
+                arch = alt
         if arch == prev_arch:
             idx_cur = allowed.index(arch) if arch in allowed else 0
             arch = allowed[(idx_cur + 1) % len(allowed)]
         prev_arch = arch
+        used_archs.append(arch)
 
         vd["archetype"] = arch
+        vd["topic"] = topic
         vd["watermark"] = watermark
         vd["domain"] = domain
         vd["show_mascot"] = show_mascot
+        if str(vd.get("camera_motion") or "") not in _CAMERA_MOTIONS:
+            vd["camera_motion"] = _CAMERA_MOTIONS[i % len(_CAMERA_MOTIONS)]
+        if str(vd.get("transition_fx") or "") not in _TRANSITIONS:
+            vd["transition_fx"] = _TRANSITIONS[i % len(_TRANSITIONS)]
         for key in ("source_label", "gate_label", "left_label", "right_label"):
             if not str(vd.get(key) or "").strip():
                 vd[key] = dom_def[key]

@@ -28,10 +28,11 @@ from core.studio_v31_domain_map import (
 )
 from core.studio_v31_metaphors import render_phase2_archetype
 from core.studio_v31_metaphors_ext import render_phase3_archetype
+from core.studio_v31_topology_engines import render_topology_archetype
 from core.tone_engine import get_tone_profile
 
 HOLOGRAM_V31_MODE = "v31_cyber_hologram"
-HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (110 Morphable Metaphors · 10 Tech Pillars · Zero Limit)"
+HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (220+ Morphable Metaphors · 14 Tech Pillars · Zero Limit)"
 
 _ACCENT_HEX = {
     "cyan": "#22D3EE",
@@ -87,35 +88,35 @@ def _generate_v31_llm(
         else "Final CTA: Save & Follow with a crisp takeaway"
     )
 
-    domain_allowed = allowed_archetypes_for_domain(domain)
+    domain_allowed = allowed_archetypes_for_domain(domain, topic)
     arch_menu = ", ".join(domain_allowed)
-    prompt = f"""You are the Studio V31 — 2.5D Cyber Hologram Director (110 Metaphors across 10 Tech Pillars).
+    prompt = f"""You are the Studio V31 — 2.5D Cyber Hologram Director (220+ Metaphors across 14 Tech Pillars).
 Topic/Scenario: "{topic}"
-Strict Target Domain: {domain} | Teaching Style: {teaching_style} | Audience: {audience_level} | Hook: {hook_style}
+Primary Domain: {domain} | Teaching Style: {teaching_style} | Audience: {audience_level} | Hook: {hook_style}
 {cta_note}
-Target Pacing (NO hard scene limit — choose exact scenes needed): {sc_guide}
+Target Pacing (Zero hard scene limit — pick exact scenes needed for mastery): {sc_guide}
 {lang_instr}
 
-STRICT DOMAIN-COHERENT ARCHETYPES ALLOWED FOR `{domain}` (Pick ONLY from this list; NEVER repeat consecutively):
+STRICT DOMAIN-COHERENT ARCHETYPES ALLOWED FOR `{domain}` (NEVER repeat an archetype inside the same reel!):
 {arch_menu}
 
-ACCURACY & SYNC RULES:
-1. EVERY visual_data field MUST belong 100% to "{topic}" (zero generic or SQL placeholder values when topic is Python/Algo/ML/Cloud/AI/Security!).
-2. Narrate concepts in the EXACT sequential order your `slabs` / `rows` / `code` appear on screen so narration & visual reveal stay 100% synchronized.
-3. Provide complete, concrete `visual_data` per scene:
-   - "archetype": exact name from the allowed list above
+DIRECTOR, MOTION & SYNC RULES:
+1. Visual accuracy is #1: EVERY `slabs`, `rows`, `code`, `formula`, `source_label`, `gate_label`, `left_label`, `right_label` MUST be strictly about "{topic}". NEVER leak generic placeholders or unrelated domain entities.
+2. Synchronize visuals 1:1 to spoken narration: list `slabs` and `rows` in the EXACT sequential order your `narration` explains them.
+3. Direct motion, camera & communication effects per scene via `visual_data`:
+   - "archetype": pick best-fit unique archetype from allowed list above
+   - "camera_motion": "push_in"|"pull_out"|"pan_focus"|"orbital_drift"|"punch_zoom"
+   - "transition_fx": "iris_zoom"|"hologram_scan"|"cyber_wipe"|"depth_slide"
+   - "morph_style": optional override ("comm_mesh"|"sequence_bus"|"ring_cycle"|"matrix"|"hierarchy_tree"|"concentric"|"gate_shield"|"split_compare"|"isometric_pipe")
+   - "formula": crisp invariant/complexity takeaway line (<=44 chars)
    - "accent_color": "cyan"|"emerald"|"amber"|"rose"|"purple"|"blue"
-   - "hud_pill": short uppercase badge (<=26 chars)
-   - "scene_kicker": concise step subtitle (<=34 chars)
+   - "hud_pill": short uppercase badge (<=26 chars), "scene_kicker": (<=34 chars)
    - "headline_white": <=5 words, "headline_accent": <=3 words
-   - "source_label", "gate_label", "left_label", "right_label": domain-specific pipe/gate/chamber titles (<=22 chars)
+   - "source_label", "gate_label", "left_label", "right_label": (<=22 chars)
    - "slabs": 4-5 concise step labels matching narration sequence (<=26 chars each)
-   - "rows": 4-5 concrete items {{"id":"#1","k":"exact entity","v":"value/metric","status":"pass|drop|null","target":"left|right"}}
-   - "code": multi-line executable snippet for code_telemetry_hud, "output_lines": 2-4 output lines
-   - "metrics": 3 short KPI strings e.g. ["O(N) OPTIMAL", "O(1) SPACE", "ZERO BUGS"]
-   - "trap_wrong", "trap_right": concise contrast strings
-   - "quiz_q", "quiz_options" (3 items), "quiz_answer_idx" (0..2), "takeaway_points" (3 crisp strings)
-   - "footer_note": 1-line bottom insight (<=52 chars)
+   - "rows": 4-5 concrete items {{"id":"#1","k":"exact entity","v":"metric/result","status":"pass|drop|null","target":"left|right"}}
+   - "code": multi-line executable snippet for code_telemetry_hud, "output_lines": 2-4 console output lines
+   - "metrics": 3 short KPI strings, "quiz_q", "quiz_options" (3), "quiz_answer_idx" (0..2), "takeaway_points" (3), "footer_note": (<=52 chars)
 
 Return STRICT JSON ONLY:
 {{"scenes":[{{"role":"hook|problem|mechanism|proof|trap|cta","sfx_cue":"punch_impact|pop_snap|whoosh|alert_ping|success_chime","narration":"...","visual_data":{{...}}}}]}}"""
@@ -569,6 +570,55 @@ def _fallback_v31_scenes(topic: str, domain: str, style: str, watermark: str, ct
             },
         ]
 
+    if domain in ("frontend", "backend_api", "sre", "os_hw"):
+        dom_pack = domain_default_payload(domain, topic)
+        arch_pair = {
+            "frontend": ("fe_critical_render_path_dom_cssom", "fe_react_fiber_reconciliation_tree"),
+            "backend_api": ("api_rest_vs_graphql_vs_grpc_hub", "api_cqrs_command_query_split"),
+            "sre": ("sre_opentelemetry_trace_spans", "sre_slo_error_budget_burn_gauge"),
+            "os_hw": ("os_cpu_l1_l2_ram_cache_hierarchy", "os_zero_copy_sendfile_dma"),
+        }[domain]
+        return [
+            {
+                "role": "hook", "sfx_cue": "punch_impact",
+                "narration": f"{short} अंदर से वास्तव में कैसे काम करता है? 2.5D Hologram एक्स-रे देखो!",
+                "visual_data": {
+                    "archetype": arch_pair[0], "accent_color": "cyan",
+                    "hud_pill": f"{domain.upper()} X-RAY", "scene_kicker": "LIVE INTERNAL FLOW",
+                    "headline_white": f"{t0} Inside", "headline_accent": "The Engine!",
+                    "left_label": dom_pack["left_label"], "right_label": dom_pack["right_label"],
+                    "rows": dom_pack["rows"], "slabs": dom_pack["slabs"],
+                    "metrics": ["SUB-MS PATH", "ZERO WASTE", "PROD PROVEN"],
+                    "footer_note": f"{t0} internal architecture step-by-step!",
+                },
+            },
+            {
+                "role": "mechanism", "sfx_cue": "pop_snap",
+                "narration": f"हर packet और stage बिना bottleneck के सीधे optimal path चुनता है!",
+                "visual_data": {
+                    "archetype": arch_pair[1], "accent_color": "purple",
+                    "hud_pill": "COMM & MOTION", "scene_kicker": "ARCHITECTURE TOPOLOGY",
+                    "headline_white": "Smart Path", "headline_accent": "vs Bottleneck!",
+                    "left_label": dom_pack["left_label"], "right_label": dom_pack["right_label"],
+                    "rows": dom_pack["rows"], "slabs": dom_pack["slabs"],
+                    "metrics": ["10x FASTER", "CLEAN BOUNDARY", "ZERO LOCKS"],
+                    "footer_note": "Clean separation prevents cascading slowdowns!",
+                },
+            },
+            {
+                "role": "cta", "sfx_cue": "success_chime",
+                "narration": f"यह blueprint save रखो! {cta}",
+                "visual_data": {
+                    "archetype": "arch_cheat_blueprint_board", "accent_color": "emerald",
+                    "hud_pill": "MASTER BLUEPRINT", "scene_kicker": "SAVE & APPLY",
+                    "headline_white": f"{t0} Mastered", "headline_accent": "— Ready!",
+                    "slabs": dom_pack["slabs"],
+                    "takeaway_points": [dom_pack["slabs"][0], dom_pack["slabs"][-1], cta],
+                    "footer_note": cta,
+                },
+            },
+        ]
+
     # Data Engineering / System Scenario default rich arc
     first_arch = "sys_3am_outage_radar" if style == "scenario" else "de_cdc_wal_stream"
     return [
@@ -761,6 +811,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:linear-gradient(172d
  background:linear-gradient(160deg,rgba(8,21,44,.92),rgba(4,10,24,.96));padding:22px;
  display:flex;flex-direction:column;justify-content:space-between;gap:14px;position:relative;overflow:hidden}
 .stage-wrap{flex:1 1 0;min-height:0;position:relative;display:flex;flex-direction:column;overflow:hidden}
+#v31-cam{flex:1 1 0;min-height:0;display:flex;flex-direction:column;position:relative;transform-origin:center center;will-change:transform,opacity}
 .stage-svg-box{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
 .stage-svg-box svg{width:100%;height:100%;display:block}
 .kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;flex-shrink:0}
@@ -1302,21 +1353,8 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
           </svg>
         </div>"""
 
-    # Default Morphable 2.5D Isometric Bridge / Flow Pipeline (works cleanly for any remaining metaphor)
-    n = max(3, min(5, len(slabs)))
-    flow_boxes = []
-    for i, s in enumerate(slabs[:n]):
-        y = 75 + i * (620 // n)
-        c = acc if i % 2 == 0 else "#A855F7"
-        flow_boxes.append(
-            f'<g data-rev="{0.08 + i * 0.13:.2f}">'
-            + (f'<line x1="470" y1="{y-36}" x2="470" y2="{y}" stroke="{acc}" stroke-width="5" stroke-dasharray="8 6"/>' if i > 0 else "")
-            + f'<rect x="110" y="{y}" width="720" height="88" rx="18" fill="rgba(12,28,56,0.92)" stroke="{c}" stroke-width="3"/>'
-            f'<circle cx="170" cy="{y+44}" r="22" fill="{c}"/><text x="170" y="{y+52}" text-anchor="middle" fill="#041020" font-size="22" font-weight="900">{i+1}</text>'
-            f'<text x="220" y="{y+52}" fill="#F8FAFC" font-size="26" font-weight="800" font-family="Consolas,monospace">{_esc(s[:34])}</text>'
-            f'</g>'
-        )
-    return f'<div class="stage-svg-box"><svg viewBox="0 0 940 780">{"".join(flow_boxes)}</svg></div>'
+    # Dispatch remaining 112+ 2.5D morphable archetypes across 14 Tech Pillars via high-detail Topology Engines
+    return render_topology_archetype(arch, vd, acc, _esc, l_lbl, r_lbl, gate_lbl)
 
 
 def _build_word_timings(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
@@ -1386,6 +1424,8 @@ def _build_v31_html(
 
     stage_inner = _render_archetype_stage_html(vd, acc)
     word_timings = _build_word_timings(scene, scene_words=scene_words)
+    cam_mode = str(vd.get("camera_motion") or "push_in")
+    trans_fx = str(vd.get("transition_fx") or "iris_zoom")
     hide_subs = bool(vd.get("_hide_internal_subs", False))
     kara_block = (
         "" if hide_subs
@@ -1398,6 +1438,9 @@ const ACC = {json.dumps(acc)};
 document.documentElement.style.setProperty('--acc', ACC);
 document.documentElement.style.setProperty('--accA', ACC + '55');
 const WORD_TIMINGS = {json.dumps(word_timings, ensure_ascii=False)};
+const CAM_MODE = {json.dumps(cam_mode)};
+const TRANS_FX = {json.dumps(trans_fx)};
+const camEl = document.getElementById('v31-cam');
 const kar = document.getElementById('kara');
 const PAGE_SIZE = 12;
 let renderedPage = -1;
@@ -1412,14 +1455,41 @@ function renderKaraPage(pageIdx) {{
 }}
 if (kar && WORD_TIMINGS.length) renderKaraPage(0);
 
+// Auto-align sequential [data-rev] items to actual Whisper speech progress curve when words exist
+const revNodes = Array.from(document.querySelectorAll('[data-rev]'));
+const spanRatio = WORD_TIMINGS.length ? (WORD_TIMINGS[WORD_TIMINGS.length - 1].e - WORD_TIMINGS[0].s) : 0.85;
+
 window.__setStudioProgress = function(wp, lp) {{
   const W = Math.max(0, Math.min(1, Number(wp)||0));
   const L = Math.max(0, Math.min(1, Number(lp)||0));
   const p = Math.max(W, L);
 
-  // Progressive visual reveal with smooth micro-elevation
-  document.querySelectorAll('[data-rev]').forEach(el => {{
-    const d = Number(el.dataset.rev || 0);
+  // 1. Entry transition + continuous cinematic zoom/pan camera rig (strictly inside stage, zero HUD clipping)
+  if (camEl) {{
+    const entry = Math.max(0, Math.min(1, L / 0.14));
+    let sc = 1.0, tx = 0, ty = 0;
+    if (CAM_MODE === 'pull_out') sc = 1.05 - 0.05 * L;
+    else if (CAM_MODE === 'pan_focus') {{ sc = 1.035; tx = -12 + 24 * L; }}
+    else if (CAM_MODE === 'orbital_drift') {{ sc = 1.02 + 0.018 * Math.sin(L * Math.PI); tx = 8 * Math.sin(L * 3.14); ty = 6 * Math.cos(L * 3.14); }}
+    else if (CAM_MODE === 'punch_zoom') sc = L < 0.2 ? 1.0 + 0.05 * (L / 0.2) : 1.05 - 0.035 * ((L - 0.2) / 0.8);
+    else sc = 1.0 + 0.042 * L;
+
+    if (TRANS_FX === 'depth_slide' && entry < 1) ty += (1 - entry) * 22;
+    else if (TRANS_FX === 'iris_zoom' && entry < 1) sc *= (0.94 + 0.06 * entry);
+    if (TRANS_FX === 'cyber_wipe' && entry < 1) {{
+      const insetB = ((1 - entry) * 35).toFixed(1);
+      camEl.style.clipPath = 'inset(0 0 ' + insetB + '% 0)';
+    }} else {{
+      camEl.style.clipPath = 'none';
+    }}
+    camEl.style.opacity = entry < 1 ? (0.35 + 0.65 * entry).toFixed(3) : '1';
+    camEl.style.transform = 'translate3d(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px,0) scale(' + sc.toFixed(4) + ')';
+  }}
+
+  // 2. Whisper-paced progressive reveal with micro-elevation
+  revNodes.forEach((el, idx) => {{
+    const baseD = Number(el.dataset.rev || 0);
+    const d = WORD_TIMINGS.length ? Math.min(0.84, baseD * Math.max(0.75, spanRatio)) : baseD;
     const f = Math.max(0, Math.min(1, (p - d + 0.08) / 0.14));
     el.style.opacity = f.toFixed(3);
     if (el.tagName !== 'g' && el.tagName !== 'rect' && el.tagName !== 'line' && el.tagName !== 'circle' && el.tagName !== 'polygon' && el.tagName !== 'path') {{
@@ -1428,22 +1498,32 @@ window.__setStudioProgress = function(wp, lp) {{
     }}
   }});
 
-  // Dynamic SVG width bars synced to audio progress
+  // 3. Dynamic SVG bar growth
   document.querySelectorAll('[data-bar]').forEach(el => {{
     const targetW = Number(el.dataset.bar || 0);
     if (targetW > 0) {{
       const d = Number(el.closest('[data-rev]')?.dataset?.rev || 0.05);
-      const frac = Math.max(0.05, Math.min(1, (p - d + 0.04) / 0.25));
+      const frac = Math.max(0.05, Math.min(1, (p - d + 0.04) / 0.24));
       el.setAttribute('width', (targetW * frac).toFixed(1));
     }}
   }});
 
-  // Animated laser / beam dash flow synced cleanly to linear progress
+  // 4. Animated laser dash sweep + traveling communication packets
   document.querySelectorAll('[data-scan]').forEach(el => {{
-    el.style.strokeDashoffset = (-(L * 180)).toFixed(1);
+    el.style.strokeDashoffset = (-(L * 220)).toFixed(1);
+  }});
+  document.querySelectorAll('[data-pkt]').forEach(pkt => {{
+    const pts = String(pkt.dataset.pkt || '').split(',').map(Number);
+    if (pts.length >= 4) {{
+      const ph = pts.length >= 5 ? pts[4] : 0;
+      const t = ((L * 1.9 + ph) % 1.0);
+      pkt.setAttribute('cx', (pts[0] + (pts[2] - pts[0]) * t).toFixed(1));
+      pkt.setAttribute('cy', (pts[1] + (pts[3] - pts[1]) * t).toFixed(1));
+      pkt.setAttribute('opacity', L > 0.08 ? '0.96' : '0');
+    }}
   }});
 
-  // Millisecond-synced sliding multi-page karaoke matched against Whisper timings
+  // 5. Millisecond-synced sliding multi-page Whisper karaoke
   if (kar && WORD_TIMINGS.length) {{
     const syncT = WORD_TIMINGS.some(x => x.s > 0.04 || x.e < 0.96) ? Math.max(L, W * 0.98) : W;
     let hi = WORD_TIMINGS.findIndex(wt => syncT >= wt.s && syncT <= wt.e);
@@ -1458,7 +1538,7 @@ window.__setStudioProgress = function(wp, lp) {{
     sp.forEach(s => {{
       const wi = Number(s.dataset.wi || 0);
       s.className = wi === hi ? 'kac' : '';
-      s.style.opacity = wi <= hi ? '1' : '0.45';
+      s.style.opacity = wi <= hi ? '1' : '0.42';
     }});
   }}
   document.querySelectorAll('.wave i').forEach((b, i) => {{
@@ -1478,7 +1558,7 @@ window.__setStudioProgress(0.15, 0.15);
         f"<div class='toprow'><span class='pill acc'>{hud}</span><span class='wmpill'>{wm}</span><span class='pill'>SCENE {idx+1}/{tot}</span></div>"
         f"<div class='headblock'><div class='kicker'>{kicker}</div><div class='headline'>{hw} <em>{ha}</em></div></div>"
         "<div class='arena-frame'>"
-        f"<div class='stage-wrap'>{stage_inner}{mascot_html}</div>"
+        f"<div class='stage-wrap'><div id='v31-cam'>{stage_inner}</div>{mascot_html}</div>"
         f"<div class='kpi-row'>{kpi_html}</div>"
         f"<div class='foot-strip'><span><i class='foot-dot'></i>{foot}</span><span>2.5D HOLOGRAM</span></div>"
         "</div>"
