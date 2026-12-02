@@ -30,9 +30,9 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
             ["-c:v", "h264_nvenc", "-profile:v", "high", "-preset", "p2", "-cq", cq, "-b:v", bv, "-maxrate", max_bv, "-bufsize", buf_bv, "-pix_fmt", "yuv420p"],
             f"NVIDIA NVENC High Profile ({bv} / CQ {cq})"
         ),
-        # Candidate 2: libx264 High Profile CPU (Razor-sharp text/gradients for Cloud & PNG/4K)
+        # Candidate 2: libx264 High Profile CPU (Razor-sharp text/gradients; bounded threads & lookahead to prevent 4K ENOMEM)
         (
-            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p"],
+            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", crf, "-threads", "4", "-x264-params", "rc-lookahead=12:sync-lookahead=0:bframes=2", "-pix_fmt", "yuv420p"],
             f"libx264 High Profile (CRF {crf})"
         ),
         # Candidate 3: Windows Media Foundation Hardware Acceleration
@@ -58,7 +58,7 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
         except Exception:
             continue
 
-    _CACHED_ENCODER_MAP[cache_key] = ["-c:v", "libx264", "-profile:v", "high", "-preset", "faster", "-crf", "18", "-pix_fmt", "yuv420p"]
+    _CACHED_ENCODER_MAP[cache_key] = ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", "18", "-threads", "4", "-x264-params", "rc-lookahead=12:sync-lookahead=0:bframes=2", "-pix_fmt", "yuv420p"]
     return _CACHED_ENCODER_MAP[cache_key]
 
 BGM_TRACK_MAP = {
@@ -117,9 +117,10 @@ def render_final_reel(
 
     encoder_args = _get_encoder_args(export_spec)
 
-    # Build High-Speed Single-Pass FFmpeg Command
+    # Build High-Speed Single-Pass FFmpeg Command (bound input decode threads for 4K PNGs to prevent ENOMEM)
     inputs = [
         str(FFMPEG_EXE), "-y",
+        "-threads", "2",
         "-f", "concat",
         "-safe", "0",
         "-i", str(concat_list_file.resolve()),
@@ -173,7 +174,9 @@ def render_final_reel(
         filter_parts.pop()
         audio_map = "1:a"
 
+    # Filter-level thread cap avoids allocating 16+ simultaneous 4K image buffers on concat demuxer
     cmd = list(inputs)
+    cmd.extend(["-filter_threads", "2", "-filter_complex_threads", "2"])
     if filter_parts:
         cmd.extend(["-filter_complex", ";".join(filter_parts)])
     cmd.extend(["-map", video_map, "-map", audio_map])
@@ -183,14 +186,16 @@ def render_final_reel(
     try:
         _run_ffmpeg(cmd)
     except Exception as e:
-        print(f"[Renderer] Primary encode failed ({e}), falling back to two-pass / CPU...")
-        # Fallback without subtitles if filter failed
+        print(f"[Renderer] Primary encode failed ({e}), falling back to low-memory fast CPU...")
+        # Fallback without subtitles / multi-stream amix using low-memory ultrafast profile
         fallback_cmd = [
             str(FFMPEG_EXE), "-y",
+            "-threads", "2", "-filter_threads", "1",
             "-f", "concat", "-safe", "0",
             "-i", str(concat_list_file.resolve()),
             "-i", str(audio_path.resolve()),
-            "-c:v", "libx264", "-preset", "faster", "-crf", "22", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-threads", "2", "-pix_fmt", "yuv420p",
+            "-r", str(eff_fps),
             "-c:a", "aac", "-b:a", "192k",
             "-shortest",
             str(final_output_path.resolve())
@@ -215,5 +220,7 @@ def _run_ffmpeg(cmd: List[str]) -> None:
         text=True
     )
     if result.returncode != 0:
-        error_log = result.stderr[-600:] if result.stderr else "Unknown error"
-        raise RuntimeError(f"FFmpeg failed with code {result.returncode}:\n{error_log}")
+        stderr_txt = result.stderr or ""
+        err_lines = [ln for ln in stderr_txt.splitlines() if any(k in ln.lower() for k in ("error", "cannot", "failed", "invalid", "unable"))]
+        tail = "\n".join(err_lines[-8:]) if err_lines else (stderr_txt[-800:] if stderr_txt else "Unknown error")
+        raise RuntimeError(f"FFmpeg failed with code {result.returncode}:\n{tail}")
