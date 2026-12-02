@@ -19,7 +19,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$lnk.WorkingDirectory = '%~dp0';" ^
   "$lnk.WindowStyle = 7;" ^
   "$lnk.Description = 'NanoPro Reel Maker - Local Studio (auto-start)';" ^
-  "$lnk.Save();"
+  "$lnk.Save();" ^
+  "$act = New-ScheduledTaskAction -Execute 'wscript.exe' -Argument '\"%~dp0Start-Studio-Background.vbs\"' -WorkingDirectory '%~dp0';" ^
+  "$trg = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME;" ^
+  "$set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew;" ^
+  "Register-ScheduledTask -TaskName 'NanoProStudioServer' -Action $act -Trigger $trg -Settings $set -Force | Out-Null;" ^
+  "Start-ScheduledTask -TaskName 'NanoProStudioServer'"
 
 if exist "%SHORTCUT%" (
   echo [OK] Auto-start enabled.

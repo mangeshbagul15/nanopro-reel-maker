@@ -37,5 +37,9 @@ if errorlevel 1 (
 )
 
 echo [%date% %time%] Starting Studio on http://localhost:8501 ... >> "%LOG%"
+:run_loop
 python -m streamlit run app.py --server.port 8501 --server.headless true --server.enableCORS false >> "%LOG%" 2>&1
-exit /b 0
+echo [%date% %time%] Studio exited unexpectedly; restarting in 3s... >> "%LOG%"
+timeout /t 3 /nobreak >nul
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":8501" ^| findstr "LISTENING"') do exit /b 0
+goto :run_loop

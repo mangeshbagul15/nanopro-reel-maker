@@ -6,9 +6,13 @@ set "SHORTCUT=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\NanoPro St
 
 if exist "%SHORTCUT%" (
   del "%SHORTCUT%"
-  echo [OK] Auto-start disabled. The Local Studio will no longer start at logon.
+  echo [OK] Startup shortcut removed.
 ) else (
-  echo [i] Auto-start was not enabled.
+  echo [i] Startup shortcut was not present.
+)
+schtasks /delete /tn "NanoProStudioServer" /f >nul 2>nul
+if %errorlevel%==0 (
+  echo [OK] Scheduled Task NanoProStudioServer removed.
 )
 echo.
 echo     Note: a Studio that is running right now keeps running.
