@@ -542,7 +542,7 @@ def _apply_surgical_scene_repair(
     # Preserve isolated Studio V2–V30 architectures intact
     if str(sc.get("visual_type") or "").startswith((
         "v2_", "v3_", "v4_", "v5_", "v6_", "v7_", "v8_", "v9_", "v10_", "v11_", "v12_",
-        "v17_", "v18_", "v19_", "v21_", "v23_", "v24_", "v25_", "v26_", "v27_", "v28_", "v29_", "v30_",
+        "v17_", "v18_", "v19_", "v21_", "v23_", "v24_", "v25_", "v26_", "v27_", "v28_", "v29_", "v30_", "v31_",
     )):
         return sc, f"S{scene_idx+1}: Kept isolated Studio architecture intact"
 

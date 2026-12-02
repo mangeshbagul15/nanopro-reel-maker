@@ -23,7 +23,7 @@ _RELOAD_ORDER = [
     "core.director", "core.mood_voice_engine", "core.voice", "core.thumbnail_engine", "core.animator", "core.subtitles",
     "core.renderer", "core.quality_gate", "core.studio_v2_director",
     "core.studio_v2_vector", "core.studio_v2_isometric",
-    "core.studio_v3_ide", "core.studio_v4_whiteboard", "core.studio_v5_datacenter", "core.studio_v6_agent_loop", "core.studio_v7_cost_room", "core.studio_v8_batch_cycle", "core.studio_v9_vibe_coding", "core.studio_v10_mega_world_pro", "core.studio_security_supplychain_v11", "core.studio_v12_radial_canvas", "core.studio_pro_engines", "core.uploader",
+    "core.studio_v3_ide", "core.studio_v4_whiteboard", "core.studio_v5_datacenter", "core.studio_v6_agent_loop", "core.studio_v7_cost_room", "core.studio_v8_batch_cycle", "core.studio_v9_vibe_coding", "core.studio_v10_mega_world_pro", "core.studio_security_supplychain_v11", "core.studio_v12_radial_canvas", "core.studio_pro_engines", "core.studio_sql_interview", "core.studio_topic_ai_lab", "core.studio_v31_hologram", "core.uploader",
 ]
 _loaded_core = [m for m in _RELOAD_ORDER if m in sys.modules] + [
     k for k in list(sys.modules.keys()) if k.startswith("core.") and k not in _RELOAD_ORDER
@@ -81,6 +81,7 @@ from core.studio_pro_engines import (
 )
 from core.studio_sql_interview import SQL_INTERVIEW_MODE, render_sql_interview_scene_frames
 from core.studio_topic_ai_lab import TOPIC_LAB_MODE, render_topic_lab_scene_frames
+from core.studio_v31_hologram import HOLOGRAM_V31_MODE, render_v31_hologram_scene_frames
 from core.uploader import (
     upload_to_r2,
     list_r2_videos,
@@ -162,7 +163,7 @@ st.markdown(
     '</div>',
     unsafe_allow_html=True,
 )
-st.markdown('<div class="sub-title">2026 Smart Director &amp; Studio V2–V30 — Vector Storyboard, Isometric World, Live IDE, Blueprint Whiteboard, Data Center, Agent/Cost/Batch/Vibe/Cyber/SQL X-Ray &amp; AI Topic Lab.</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-title">2026 Smart Director &amp; Studio V2–V31 — Vector Storyboard, Isometric World, Live IDE, Blueprint Whiteboard, Data Center, SQL X-Ray, AI Topic Lab &amp; 2.5D Cyber Hologram Director.</div>', unsafe_allow_html=True)
 
 # Create main tabs BEFORE sidebar R2/status blocks so main interactive studio stays snappy
 tab_create, tab_storage = st.tabs(["🎬 Create New Reel", "☁️ Cloudflare R2 Media & Storage Manager"])
@@ -492,7 +493,9 @@ with st.sidebar:
     )
     st.session_state.setdefault("v2_clean_no_subs_chk", True)
     st.session_state.setdefault("dc_travel_mode_select", "auto")
+    st.session_state.setdefault("v31_mascot_select", "auto")
     chosen_dc_travel = st.session_state.get("dc_travel_mode_select", "auto")
+    chosen_v31_mascot = st.session_state.get("v31_mascot_select", "auto")
     v2_clean_no_subs = False
     if is_studio_v2_mode(chosen_studio_arch):
         if chosen_studio_arch == "v5_datacenter_park":
@@ -503,6 +506,19 @@ with st.sidebar:
                 format_func=lambda k: _dc_t_map.get(k, str(k)),
                 key="dc_travel_mode_select",
                 help="Choose how the intro travels across the 2.5D Enterprise Data Center into the matched Department & Engineer workstation.",
+            )
+        elif chosen_studio_arch == HOLOGRAM_V31_MODE:
+            _m_labels = {
+                "auto": "🧑‍💻 Auto (Hook & Verdict Scenes)",
+                "always": "🧑‍💻 Always Show Indian Tech Host Mascot",
+                "off": "🌌 Off (Pure 2.5D Cyber Diagrams Only)",
+            }
+            chosen_v31_mascot = st.selectbox(
+                "2.5D Tech Host Mascot",
+                list(_m_labels.keys()),
+                format_func=lambda k: _m_labels[k],
+                key="v31_mascot_select",
+                help="Toggle the animated Indian Tech Host character pointing to diagrams.",
             )
         visual_engine = (chosen_studio_arch, _v2_arch_map.get(chosen_studio_arch, chosen_studio_arch))
         omni_color_flow = "🎨 Studio Isolated Clean Navy World"
@@ -518,7 +534,7 @@ with st.sidebar:
             "• **Studio V3 — Live IDE (`Python / SQL`):** Code highlight + mouse click ripple + callout bubble + live output drawer\n"
             "• **Studio V4 — Blueprint Whiteboard (`Excalidraw`):** Dark blueprint grid + hand-drawn marker diagrams + sticky bubbles\n"
             "• **Studio V5 — Enterprise Data Center (`10 Depts · 25 Specialists`):** Fast 1-Scene Fly-In (`Camera / Drone / Fiber`) → Engineer Desk → Instant Topic Deep-Dive\n"
-            "• **Studio V6–V12 & V17–V30:** Agent Loop (`V6`), Cost Room (`V7`), BFSI Batch (`V8`), Vibe Coding (`V9`), Mega World (`V10`), Cyber Supply-Chain (`V11`), Radial Canvas (`V12`), SQL X-Ray (`V17–V19`), SQL Interview Pack (`V29`), AI Topic Lab (`V30`)",
+            "• **Studio V6–V12 & V17–V31:** Agent Loop (`V6`), Cost Room (`V7`), BFSI Batch (`V8`), Vibe Coding (`V9`), Mega World (`V10`), Cyber Supply-Chain (`V11`), Radial Canvas (`V12`), SQL X-Ray (`V17–V19`), SQL Interview Pack (`V29`), AI Topic Lab (`V30`), **2.5D Cyber Hologram Director (`V31`)**",
             icon="✨",
         )
     else:
@@ -1123,6 +1139,7 @@ with tab_create:
                     dc_travel_mode=chosen_dc_travel,
                     mood_arc=selected_mood_arc,
                     allow_secret_whisper=allow_secret_whisper,
+                    show_mascot=chosen_v31_mascot,
                 )
             else:
                 timeline = generate_timeline(
@@ -1237,8 +1254,10 @@ with tab_create:
                     if sc_start - 0.1 <= float(w.get("start", 0.0)) <= sc_end + 0.1
                 ]
                 v_type = str(sc_obj.get("visual_type") or "")
-                if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle", "v9_vibe_coding", "v10_mega_world_pro", "v11_security_supplychain", "v12_radial_canvas", SQL_INTERVIEW_MODE, TOPIC_LAB_MODE) or v_type in STUDIO_PRO_KEYS:
+                if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle", "v9_vibe_coding", "v10_mega_world_pro", "v11_security_supplychain", "v12_radial_canvas", SQL_INTERVIEW_MODE, TOPIC_LAB_MODE, HOLOGRAM_V31_MODE) or v_type in STUDIO_PRO_KEYS:
                     sc_obj.setdefault("visual_data", {})["watermark"] = channel_watermark
+                    if v_type == HOLOGRAM_V31_MODE:
+                        sc_obj["visual_data"]["_hide_internal_subs"] = bool(v2_clean_no_subs)
                 if v_type == "v2_vector_storyboard":
                     render_v2_vector_scene_frames(
                         sc_obj,
@@ -1402,6 +1421,17 @@ with tab_create:
                         res_scale=export_scale,
                         frame_ext=export_ext,
                         fast_mode=(export_scale <= 1.0 and export_fps <= 30),
+                    )
+                elif v_type == HOLOGRAM_V31_MODE:
+                    render_v31_hologram_scene_frames(
+                        sc_obj,
+                        idx_i + 1,
+                        format_ratio=aspect_ratio[0],
+                        scene_words=sc_words,
+                        tone=chosen_tone,
+                        fps=export_fps,
+                        res_scale=export_scale,
+                        frame_ext=export_ext,
                     )
                 elif v_type in STUDIO_PRO_KEYS:
                     render_studio_pro_scene_frames(
@@ -1860,6 +1890,8 @@ with tab_create:
                                 st.code(str(v_data.get("code"))[:240], language=str(v_data.get("lang") or "python"))
                             if v_data.get("cheat_rows"):
                                 st.markdown("- **Cheat Rows:** " + " · ".join(f"`{r.get('k')}`" for r in v_data.get("cheat_rows", []) if isinstance(r, dict)))
+                        elif v_type == HOLOGRAM_V31_MODE:
+                            st.markdown(f"- **2.5D Hologram Archetype:** `{v_data.get('archetype')}` • domain `{v_data.get('domain')}` • style `{v_data.get('teaching_style')}`")
                         elif v_type in STUDIO_PRO_KEYS:
                             st.markdown(f"- **Pro Studio Engine:** `{sc.get('routed_engine') or v_type}` (`{v_type}`)")
                         elif v_type == "architecture_flow":

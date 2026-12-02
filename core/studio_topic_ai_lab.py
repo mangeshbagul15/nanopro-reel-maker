@@ -86,14 +86,15 @@ Audience: {audience_level} | Hook style: {hook_style} | {cta_note}
 Target Pacing: {sc_guide}
 {lang_instr}
 
-CRITICAL ZERO-HARDCODE RULES:
-- There are NO presets. Decompose THIS exact topic yourself into its own natural beats.
-- Every headline, chip, code line, output value, quiz, trap, and cheat row MUST be real
-  content of THIS topic (real syntax, real values, real terminology). Never invent filler.
-- If the topic is code-oriented, detect the language (python/sql/bash/javascript/java/go...)
-  and write REAL runnable-looking snippets with REAL outputs. If it is conceptual
-  (architecture/career/process), skip code and lean on concept cards, flows and objects.
-- Narration: conversational, high-retention, matching the language rule above.
+CRITICAL ZERO-HARDCODE RULES & DEPTH STANDARD:
+- There are NO presets. Decompose THIS exact topic yourself into its own natural deep beats.
+- Every headline, chip, code line, output value, flow step, node, quiz, trap, metric, and cheat row MUST be rich, realistic, deep technical content of THIS topic (real syntax, real values, concrete numbers/edge cases). Never leave fields sparse!
+- On `hook`, include 3-5 rich `chips` AND 3 `items` (`title`, `desc`, `badge`) previewing what viewers will learn.
+- On `concept`, include `items` (3 detailed points), `flow_steps` (3-5), AND `nodes` (3-4 connected architectural components) + `edges` (`from`/`to`/`label`).
+- On `lab`, write 5-9 clean, readable lines of REAL code (`\\n` newlines) + 3-5 realistic `output_lines` + 2-3 `flow_steps` summarizing what each step executes.
+- On `proof`, include 2-4 `proof_bars`, 3 `proof_metrics` (e.g. `"Latency: 0.4ms"`, `"Memory: -65%"`), AND `flow_steps`.
+- On `trap`, include `trap_wrong`, `trap_right`, `tip_text` (why it fails under the hood), AND 2 `proof_metrics`.
+- Narration: conversational, crisp, high-retention, matching the language rule above.
 
 SCENE ARC (choose the best subset in this order, repeat `concept`/`lab` per key item):
 hook -> concept(s) -> lab(s) -> proof -> trap -> tip -> quiz (optional) -> cta
@@ -326,161 +327,141 @@ _CSS = """
 html,body{width:100%;height:100%;overflow:hidden;background:linear-gradient(175deg,#0B1A34 0%,#071226 55%,#030712 100%);
  color:#F8FAFC;font-family:"Nirmala UI","Segoe UI","Noto Sans Devanagari",system-ui,sans-serif}
 .orb{position:absolute;border-radius:50%;opacity:.65;pointer-events:none}
-.orb.a{width:680px;height:680px;left:-190px;top:-160px;background:radial-gradient(circle,rgba(56,189,248,.20) 0%,rgba(56,189,248,.05) 45%,transparent 72%)}
-.orb.b{width:620px;height:620px;right:-180px;bottom:-140px;background:radial-gradient(circle,rgba(96,165,250,.15) 0%,rgba(96,165,250,.03) 45%,transparent 72%)}
+.orb.a{width:680px;height:680px;left:-190px;top:-160px;background:radial-gradient(circle,rgba(56,189,248,.22) 0%,rgba(56,189,248,.05) 45%,transparent 72%)}
+.orb.b{width:620px;height:620px;right:-180px;bottom:-140px;background:radial-gradient(circle,rgba(168,85,247,.16) 0%,rgba(168,85,247,.03) 45%,transparent 72%)}
 .gridbg{position:absolute;inset:0;background-image:
  linear-gradient(rgba(125,211,252,.042) 1px,transparent 1px),
  linear-gradient(90deg,rgba(125,211,252,.042) 1px,transparent 1px);
- background-size:44px 44px}
-.pt{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--acc);opacity:.5;animation:rise linear infinite}
-@keyframes rise{from{transform:translateY(0);opacity:.5}to{transform:translateY(-90vh);opacity:0}}
-/* camera rig — covers full canvas, clips overflow */
-#cam{position:absolute;inset:0;transform-origin:50% 46%;transition:transform .12s linear;z-index:2;overflow:hidden}
-/* root column — takes the full #cam height, never overflows */
-.root{
- position:absolute;inset:0;
- display:flex;flex-direction:column;
- padding:28px 42px 130px;
- gap:12px;
- overflow:hidden}
-.segbar{display:flex;gap:9px;height:6px;flex-shrink:0}
-.seg{flex:1;border-radius:999px;background:rgba(148,163,184,.18);box-shadow:inset 0 1px 2px rgba(0,0,0,.4);transition:background .4s,box-shadow .4s}
+ background-size:44px 44px;pointer-events:none}
+.pt{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--acc);opacity:.45;animation:rise linear infinite;pointer-events:none}
+@keyframes rise{from{transform:translateY(0);opacity:.45}to{transform:translateY(-90vh);opacity:0}}
+.shell{position:absolute;inset:0;display:flex;flex-direction:column;padding:28px 42px 34px;gap:14px;z-index:2;overflow:hidden}
+.segbar{display:flex;gap:9px;height:7px;flex-shrink:0}
+.seg{flex:1;border-radius:999px;background:rgba(148,163,184,.18);box-shadow:inset 0 1px 2px rgba(0,0,0,.4)}
 .seg.done{background:linear-gradient(90deg,var(--acc),var(--acc2))}
 .seg.act{background:linear-gradient(90deg,var(--acc),var(--acc2));box-shadow:0 0 14px var(--acc)}
-.toprow{display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
-.pill{padding:8px 20px;border-radius:999px;background:rgba(10,18,36,.92);border:1.6px solid rgba(148,163,184,.30);
- font-size:21px;font-weight:800;letter-spacing:.4px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.toprow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0}
+.pill{padding:8px 18px;border-radius:999px;background:rgba(10,18,36,.92);border:1.6px solid rgba(148,163,184,.30);
+ font-size:20px;font-weight:800;letter-spacing:.4px;white-space:nowrap}
 .pill.b{color:var(--acc);border-color:var(--accA)}
-/* headline ONLY inside #stage — the #hd root div is hidden */
-#hd{display:none}
-.head{font-weight:900;line-height:1.1;letter-spacing:-.5px;flex-shrink:0}
-.head .w{color:#fff}
-.head .a{color:var(--acc)}
-.kick{display:none}/* kicker rendered inside stage by each builder */
-/* stage fills remaining height, clips any overflow */
-#stage{
- flex:1 1 0;
- min-height:0;
- display:flex;flex-direction:column;
- gap:12px;
- overflow:hidden}
-/* grow class — set by JS after layout is settled */
-.panel.grow,.ed.grow,.tipcard.grow{flex:1 1 auto;min-height:0}
-.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
-.chip{font-family:Consolas,monospace;font-size:24px;font-weight:700;padding:8px 16px;border-radius:12px;
- background:rgba(13,26,43,.9);border:1.6px solid #233d5e;box-shadow:0 4px 16px rgba(0,0,0,.35);
- opacity:0;transform:translateY(18px) scale(.9);transition:all .38s cubic-bezier(.2,.9,.3,1.4)}
-.chip.on{opacity:1;transform:translateY(0) scale(1);border-color:var(--acc);box-shadow:0 0 22px var(--accA)}
-.s-kick{display:inline-block;font-size:17px;font-weight:800;letter-spacing:2.5px;color:#93C5FD;
- border:1.5px solid rgba(147,197,253,.35);background:rgba(59,130,246,.10);padding:4px 12px;border-radius:8px;margin-bottom:8px;flex-shrink:0}
-.s-head{font-weight:900;line-height:1.1;letter-spacing:-.5px;flex-shrink:0}
+.wmpill{font-size:19px;font-weight:800;color:#F8FAFC;background:rgba(15,28,54,.94);border:1.6px solid rgba(56,189,248,.42);
+ padding:8px 18px;border-radius:999px;white-space:nowrap}
+.wmpill .at{color:#FB923C}
+#cam-wrap{flex:1 1 0;min-height:0;overflow:hidden;border-radius:26px;border:1.5px solid rgba(56,189,248,.22);
+ background:rgba(7,15,32,.68);position:relative}
+#cam{position:absolute;inset:0;padding:24px 26px;transform-origin:50% 45%;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+#stage{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:14px;overflow:hidden}
+.s-head-block{flex-shrink:0}
+.s-kick{display:inline-block;font-size:18px;font-weight:900;letter-spacing:2.4px;color:#93C5FD;
+ border:1.5px solid rgba(147,197,253,.38);background:rgba(59,130,246,.12);padding:5px 14px;border-radius:9px;margin-bottom:8px;text-transform:uppercase}
+.s-head{font-weight:900;line-height:1.1;letter-spacing:-.6px;font-size:54px}
 .s-head .w{color:#fff}.s-head .a{color:var(--acc)}
-/* panels flex-shrink so they compress rather than overflow */
-.panel{background:rgba(13,26,43,.86);border:1.6px solid #233d5e;border-radius:18px;padding:18px;
- box-shadow:0 8px 28px rgba(0,0,0,.45);opacity:0;transform:translateY(18px);
- transition:all .42s cubic-bezier(.2,.9,.3,1.3);
- flex-shrink:1;min-height:0;overflow:hidden}
+.chips{display:flex;flex-wrap:wrap;gap:10px;flex-shrink:0}
+.chip{font-family:Consolas,monospace;font-size:24px;font-weight:800;padding:9px 18px;border-radius:12px;
+ background:rgba(13,26,43,.94);border:1.8px solid #26446b;opacity:0;transform:translateY(14px) scale(.92);transition:all .32s ease}
+.chip.on{opacity:1;transform:translateY(0) scale(1);border-color:var(--acc);box-shadow:0 0 18px var(--accA)}
+.panel{background:rgba(11,23,44,.92);border:1.6px solid rgba(56,189,248,.24);border-radius:20px;padding:22px;
+ display:flex;flex-direction:column;justify-content:space-between;gap:16px;opacity:0;transform:translateY(16px);transition:all .38s ease;min-height:0}
 .panel.on{opacity:1;transform:translateY(0)}
-.panel.grow{flex:1 1 0}
-.items{display:flex;flex-direction:column;gap:10px;margin-top:4px}
-.item{display:flex;align-items:center;gap:12px;background:rgba(10,20,34,.8);border:1.4px solid #1d3457;border-radius:12px;padding:11px 14px}
-.item .bdg{min-width:46px;height:46px;border-radius:10px;display:flex;align-items:center;justify-content:center;
- font-weight:900;font-size:18px;color:var(--acc);border:1.6px solid var(--accA);background:rgba(56,189,248,.08);flex-shrink:0}
-.item .tt{font-size:22px;font-weight:800;color:#fff}
-.item .ds{font-size:17px;color:#9FB3C8;margin-top:2px}
-.flowrow{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:12px}
-.fstep{font-size:18px;font-weight:700;background:rgba(10,20,34,.85);border:1.3px solid #233d5e;border-radius:9px;padding:5px 10px}
-.farrow{color:var(--acc);font-weight:900;font-size:18px}
-/* editor: flex-column so output drawer always shows below code */
-.ed{background:#0D1A2B;border:1.6px solid #233D5E;border-radius:16px;overflow:hidden;
- box-shadow:0 8px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;flex:1 1 0;min-height:0}
-.edbar{display:flex;align-items:center;justify-content:space-between;background:#0A1422;
- border-bottom:1.4px solid #233D5E;padding:10px 14px;flex-shrink:0}
-.tabs{display:flex;gap:7px}
-.tab{font-size:16px;font-weight:700;padding:3px 12px;border-radius:7px;background:#16304E;color:#9FC3FF}
-.tab.on{background:#0D1A2B;color:var(--acc)}
-.runb{font-size:15px;font-weight:900;letter-spacing:1.5px;color:#34D399;background:rgba(52,211,153,.12);
- border:1.4px solid rgba(52,211,153,.45);border-radius:8px;padding:4px 12px;animation:runp 1.6s ease-in-out infinite}
-@keyframes runp{0%,100%{box-shadow:0 0 0 rgba(52,211,153,0)}50%{box-shadow:0 0 18px rgba(52,211,153,.6)}}
-/* edbody fills flex space — no fixed min-height */
-.edbody{position:relative;padding:14px 16px;font-family:Consolas,monospace;font-size:23px;line-height:1.6;
- color:#D8E4F5;flex:1 1 0;min-height:0;overflow:hidden}
-.scan{position:absolute;left:0;right:0;height:60px;top:-60px;
- background:linear-gradient(rgba(56,189,248,0),rgba(56,189,248,.05),rgba(56,189,248,0));animation:scan 3.2s linear infinite}
+.panel.grow{flex:1 1 0;min-height:0}
+.items{display:flex;flex-direction:column;gap:14px;flex:1 1 auto;justify-content:space-evenly}
+.item{display:flex;align-items:center;gap:16px;background:rgba(8,17,34,.92);border:1.6px solid #213a5e;border-radius:16px;padding:16px 18px}
+.item .bdg{min-width:56px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;
+ font-weight:900;font-size:22px;color:var(--acc);border:2px solid var(--accA);background:rgba(56,189,248,.12);flex-shrink:0}
+.item .tt{font-size:28px;font-weight:800;color:#fff;line-height:1.2}
+.item .ds{font-size:21px;color:#A5BDD4;margin-top:4px;line-height:1.3}
+.flowrow{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding-top:12px;border-top:1px solid rgba(148,163,184,.16);flex-shrink:0}
+.fstep{font-size:20px;font-weight:800;background:rgba(15,31,58,.95);border:1.5px solid var(--accA);color:#E2E8F0;border-radius:10px;padding:8px 14px}
+.farrow{color:var(--acc);font-weight:900;font-size:22px}
+/* SVG Node Topology Card */
+.topo-card{background:rgba(8,17,34,.92);border:1.6px solid rgba(56,189,248,.30);border-radius:18px;padding:18px 20px;flex-shrink:0}
+.topo-title{font:800 17px Consolas,monospace;letter-spacing:2px;color:var(--acc);margin-bottom:10px;text-transform:uppercase}
+/* IDE Editor */
+.ed{background:#091324;border:1.8px solid #26446b;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;flex:1.35 1 0;min-height:0}
+.edbar{display:flex;align-items:center;justify-content:space-between;background:#070f1d;border-bottom:1.5px solid #213a5e;padding:12px 18px;flex-shrink:0}
+.tabs{display:flex;gap:8px;align-items:center}
+.dot3{display:inline-flex;gap:7px;margin-right:10px}
+.dot3 i{width:11px;height:11px;border-radius:50%;display:inline-block}
+.tab{font-size:19px;font-weight:800;padding:4px 14px;border-radius:8px;background:#132846;color:#93C5FD;font-family:Consolas,monospace}
+.tab.on{background:#091324;color:var(--acc);border:1px solid var(--accA)}
+.runb{font-size:17px;font-weight:900;letter-spacing:1.4px;color:#34D399;background:rgba(52,211,153,.14);border:1.5px solid rgba(52,211,153,.5);border-radius:9px;padding:5px 14px}
+.edbody{position:relative;padding:20px 22px;font-family:Consolas,monospace;font-size:26px;line-height:1.58;color:#E2E8F0;flex:1 1 0;min-height:0;overflow:hidden}
+.scan{position:absolute;left:0;right:0;height:54px;top:-54px;background:linear-gradient(rgba(56,189,248,0),rgba(56,189,248,.07),rgba(56,189,248,0));animation:scan 3.2s linear infinite;pointer-events:none}
 @keyframes scan{to{top:110%}}
-.ln{color:#3D5378;margin-right:12px;user-select:none}
-.kw{color:#FF7BD5}.fn{color:var(--acc);font-weight:700}.st{color:#7EE787}.nu{color:#FFAB70}.cm{color:#6E7A93}
-.caret{display:inline-block;width:12px;height:23px;background:var(--acc);vertical-align:-4px;animation:bl 1s infinite}
-@keyframes bl{50%{opacity:0}}
-/* output drawer: compact, sits below editor */
-.out{background:#081018;border:1.6px solid #1D4D3A;border-radius:14px;padding:12px 16px;
- font-family:Consolas,monospace;flex-shrink:0;margin-top:10px}
-.outl{font-size:21px;color:#9FB3C8;opacity:0;transform:translateX(-12px);transition:all .3s;margin:2px 0}
+.ln{color:#47638C;margin-right:16px;user-select:none;display:inline-block;text-align:right;min-width:26px}
+.kw{color:#F472B6;font-weight:800}.fn{color:#38BDF8;font-weight:800}.st{color:#4ADE80}.nu{color:#FBBF24}.cm{color:#64748B;font-style:italic}
+.caret{display:inline-block;width:13px;height:27px;background:var(--acc);vertical-align:-5px}
+.out{background:#06111B;border:1.8px solid rgba(52,211,153,.45);border-radius:16px;padding:16px 20px;font-family:Consolas,monospace;flex:0.85 1 0;min-height:180px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.outl{font-size:24px;color:#CBD5E1;opacity:0;transform:translateX(-12px);transition:all .28s;line-height:1.35}
 .outl.in{opacity:1;transform:translateX(0)}
-.outl.inp{color:#7DD3FC}.outl.val{color:var(--acc);font-weight:800;font-size:25px}
-.mrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.mc{font-size:18px;font-weight:700;background:rgba(56,189,248,.08);border:1.3px solid var(--accA);border-radius:10px;padding:5px 11px;color:#BFE3FF}
-.bars{display:flex;flex-direction:column;gap:14px;margin-top:6px}
-.brow{display:flex;align-items:center;gap:12px}
-.blb{font-size:19px;font-weight:800;min-width:140px;color:#E6EDF3}
-.btrack{flex:1;height:28px;background:rgba(10,20,34,.9);border-radius:9px;overflow:hidden;border:1.2px solid #1d3457}
-.bfill{height:100%;width:0%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:9px;box-shadow:0 0 16px var(--accA);transition:width .2s}
-.bval{font-size:20px;font-weight:900;color:var(--acc);min-width:80px;text-align:right}
-.bfill.winner{background:linear-gradient(90deg,#34D399,#A7F3D0);box-shadow:0 0 20px rgba(52,211,153,.5)}
-.alert{display:flex;align-items:center;gap:12px;background:rgba(244,63,94,.12);border:1.6px solid rgba(244,63,94,.55);
- border-radius:12px;padding:11px 16px;font-size:20px;font-weight:900;color:#FB7185;letter-spacing:1.5px;
- animation:apulse 1.1s ease-in-out infinite;margin-bottom:12px;flex-shrink:0}
-@keyframes apulse{0%,100%{box-shadow:0 0 0 rgba(244,63,94,0)}50%{box-shadow:0 0 26px rgba(244,63,94,.55)}}
-.duo{display:flex;flex-direction:column;gap:12px}
-.tcard{border-radius:14px;padding:14px 16px;border:1.6px solid}
-.tcard.w{border-color:rgba(244,63,94,.5);background:rgba(244,63,94,.07)}
-.tcard.r{border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.07)}
-.ttag{font-size:15px;font-weight:900;letter-spacing:2px;margin-bottom:5px}
+.outl.inp{color:#7DD3FC}.outl.val{color:#34D399;font-weight:900;font-size:27px}
+/* Proof Bars & KPI Strip */
+.kpi-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;flex-shrink:0}
+.kpi-box{background:rgba(8,17,34,.92);border:1.6px solid var(--accA);border-radius:16px;padding:16px 14px;text-align:center}
+.kpi-box .kv{font-size:26px;font-weight:900;color:var(--acc);font-family:Consolas,monospace}
+.kpi-box .kl{font-size:17px;font-weight:700;color:#94A3B8;margin-top:4px}
+.bars{display:flex;flex-direction:column;gap:22px;flex:1 1 auto;justify-content:center}
+.brow{display:flex;align-items:center;gap:14px}
+.blb{font-size:24px;font-weight:800;min-width:190px;color:#F1F5F9}
+.btrack{flex:1;height:40px;background:rgba(7,15,30,.95);border-radius:12px;overflow:hidden;border:1.5px solid #213a5e}
+.bfill{height:100%;width:0%;background:linear-gradient(90deg,var(--acc),var(--acc2));border-radius:10px}
+.bfill.winner{background:linear-gradient(90deg,#10B981,#34D399)}
+.bval{font-size:26px;font-weight:900;color:var(--acc);min-width:110px;text-align:right;font-family:Consolas,monospace}
+/* Trap Cards */
+.alert{display:flex;align-items:center;gap:12px;background:rgba(244,63,94,.16);border:2px solid rgba(244,63,94,.65);
+ border-radius:14px;padding:14px 18px;font-size:22px;font-weight:900;color:#FDA4AF;letter-spacing:1.6px;flex-shrink:0}
+.duo{display:flex;flex-direction:column;gap:18px;flex:1 1 auto;justify-content:space-evenly}
+.tcard{border-radius:18px;padding:22px 24px;border:2px solid}
+.tcard.w{border-color:rgba(244,63,94,.62);background:rgba(244,63,94,.10)}
+.tcard.r{border-color:rgba(52,211,153,.62);background:rgba(52,211,153,.10)}
+.ttag{font-size:18px;font-weight:900;letter-spacing:2px;margin-bottom:8px}
 .tcard.w .ttag{color:#FB7185}.tcard.r .ttag{color:#34D399}
-.ttxt{font-size:21px;color:#E6EDF3;line-height:1.4}
-.tipcard{border:1.6px dashed var(--accA);border-radius:16px;padding:18px;background:rgba(13,26,43,.9);text-align:center}
-.tipic{font-size:40px}
-.tipt{font-size:23px;font-weight:800;color:#fff;line-height:1.4;margin-top:7px}
-.qz{display:flex;flex-direction:column;gap:11px;margin-top:7px}
-.qopt{font-size:21px;font-weight:700;background:rgba(10,20,34,.85);border:1.5px solid #233D5E;border-radius:12px;padding:12px 16px;
- color:#D8E4F5;opacity:0;transform:translateX(-16px);transition:all .35s}
+.ttxt{font-size:26px;color:#F8FAFC;line-height:1.4;font-weight:700}
+.why-box{background:rgba(15,28,54,.92);border:1.5px solid rgba(251,191,36,.45);border-radius:16px;padding:18px 20px}
+.why-box .wt{font:900 17px Consolas,monospace;color:#FBBF24;letter-spacing:1.8px;margin-bottom:6px}
+.why-box .wb{font-size:22px;color:#E2E8F0;line-height:1.38}
+/* Tip, Quiz, CTA */
+.tipcard{border:2px dashed var(--accA);border-radius:20px;padding:28px;background:rgba(11,23,44,.94);
+ display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;text-align:center;flex:1 1 0}
+.tipic{font-size:64px}
+.tipt{font-size:30px;font-weight:800;color:#fff;line-height:1.42}
+.mrow{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.mc{font-size:21px;font-weight:800;background:rgba(56,189,248,.12);border:1.5px solid var(--accA);border-radius:12px;padding:8px 16px;color:#BAE6FD}
+.qz{display:flex;flex-direction:column;gap:16px;flex:1 1 auto;justify-content:space-evenly}
+.qopt{font-size:26px;font-weight:800;background:rgba(8,17,34,.92);border:2px solid #26446b;border-radius:16px;padding:20px 22px;
+ color:#E2E8F0;opacity:0;transform:translateX(-14px);transition:all .32s}
 .qopt.in{opacity:1;transform:translateX(0)}
-.qopt.win{border-color:#34D399;box-shadow:0 0 26px rgba(52,211,153,.5);color:#A7F3D0}
-.cheat{display:flex;flex-direction:column;gap:9px}
-.crow{display:flex;justify-content:space-between;align-items:center;background:rgba(10,20,34,.85);
- border:1.3px solid #1d3457;border-radius:11px;padding:10px 13px;opacity:0;transform:translateY(10px);transition:all .3s}
+.qopt.win{border-color:#34D399;background:rgba(16,185,129,.16);color:#A7F3D0}
+.cheat{display:flex;flex-direction:column;gap:12px;flex:1 1 auto;justify-content:space-evenly}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:12px;background:rgba(8,17,34,.92);
+ border:1.5px solid #213a5e;border-radius:14px;padding:15px 18px;opacity:0;transform:translateY(10px);transition:all .28s}
 .crow.in{opacity:1;transform:translateY(0)}
-.crow .k{font-family:Consolas,monospace;color:var(--acc);font-weight:700;font-size:20px}
-.crow .v{font-family:Consolas,monospace;color:#7EE787;font-size:19px}
-.ctab{display:inline-block;background:linear-gradient(90deg,var(--acc),var(--acc2));color:#081018;
- font-size:22px;font-weight:900;padding:12px 28px;border-radius:999px;box-shadow:0 8px 28px var(--accA);animation:ctap 1.5s ease-in-out infinite}
-@keyframes ctap{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
-.cmtb{display:flex;gap:11px;align-items:flex-start;margin-top:14px;opacity:0;transition:opacity .4s}
-.cmtb.in{opacity:1}
-.avat{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));flex-shrink:0}
-.cmtx{background:rgba(10,20,34,.9);border:1.4px solid #233d5e;border-radius:4px 14px 14px 14px;padding:9px 13px;font-size:19px;color:#BFE3FF}
-.cmtx b{color:#fff}
-.take{display:flex;flex-direction:column;gap:8px;margin-top:5px}
-.tk{display:flex;gap:9px;font-size:20px;color:#D8E4F5}
+.crow .k{font-family:Consolas,monospace;color:var(--acc);font-weight:800;font-size:25px}
+.crow .v{font-family:Consolas,monospace;color:#4ADE80;font-weight:700;font-size:22px;text-align:right}
+.take{display:flex;flex-direction:column;gap:10px;padding-top:10px;border-top:1px solid rgba(148,163,184,.18)}
+.tk{display:flex;gap:12px;font-size:23px;color:#E2E8F0;font-weight:700}
 .tk .c{color:#34D399;font-weight:900}
-/* karaoke captions — absolute, above wmpill */
-#kara{position:absolute;left:34px;right:34px;bottom:36px;text-align:center;font-size:28px;font-weight:900;
- text-shadow:0 2px 14px rgba(0,0,0,.9),0 0 30px rgba(0,0,0,.6);line-height:1.3;z-index:5;pointer-events:none}
-#kara .khi{color:#fff}
-#kara .kac{color:var(--acc);text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:3px;text-decoration-color:var(--acc)}
-.wmpill{position:absolute;bottom:94px;right:34px;font-size:18px;font-weight:800;color:rgba(230,237,243,.85);
- background:rgba(10,18,36,.90);border:1.2px solid rgba(148,163,184,.25);padding:5px 12px;border-radius:999px;z-index:4}
-.nodes{position:relative;display:flex;flex-direction:column;gap:16px;margin-top:8px}
-.node{display:flex;align-items:center;gap:12px;background:rgba(10,20,34,.85);border:1.5px solid #233D5E;border-radius:12px;padding:10px 14px}
-.node .ic{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;
- background:rgba(56,189,248,.1);border:1.5px solid var(--accA);flex-shrink:0}
-.node .nl{font-size:20px;font-weight:800;color:#fff}
-.node .ns{font-size:16px;color:#8B949E}
-.pkt{position:absolute;right:16px;width:12px;height:12px;border-radius:50%;background:var(--acc);
- box-shadow:0 0 12px var(--acc);opacity:0;transition:opacity .4s}
+.ctab{display:inline-block;background:linear-gradient(90deg,var(--acc),var(--acc2));color:#071122;
+ font-size:24px;font-weight:900;padding:14px 32px;border-radius:999px}
+.cmtb{display:flex;gap:12px;align-items:center;justify-content:center;opacity:0;transition:opacity .35s;flex-shrink:0}
+.cmtb.in{opacity:1}
+.avat{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));flex-shrink:0}
+.cmtx{background:rgba(10,20,38,.94);border:1.5px solid #26446b;border-radius:14px;padding:10px 18px;font-size:21px;color:#BAE6FD}
+.cmtx b{color:#fff}
+/* Dedicated Bottom Safe-Zone Karaoke Card (Zero Watermark Collision!) */
+.kara-card{flex-shrink:0;min-height:112px;max-height:132px;display:flex;align-items:center;gap:16px;padding:16px 22px;
+ border-radius:18px;background:rgba(9,18,36,.94);border:1.6px solid rgba(56,189,248,.34);overflow:hidden}
+.wave{height:34px;display:flex;align-items:center;gap:5px;flex:none}
+.wave i{width:5px;height:12px;border-radius:5px;background:var(--acc);animation:wave .75s ease-in-out infinite alternate}
+.wave i:nth-child(2n){height:24px;animation-delay:.18s}.wave i:nth-child(3n){height:16px;animation-delay:.35s}.wave i:nth-child(4n){height:30px;animation-delay:.1s}
+@keyframes wave{to{transform:scaleY(.35);opacity:.55}}
+#kara{flex:1;font-size:27px;font-weight:800;line-height:1.32;color:#E2E8F0;text-align:left}
+#kara .khi{color:#F8FAFC}
+#kara .kac{color:var(--acc);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:3px;text-decoration-color:var(--acc)}
 """
 
 _JS = """
+(function(){
 const CFG = window.__CFG;
 const ACC = CFG.acc || '#38BDF8';
 const ACC2 = CFG.acc2 || '#60A5FA';
@@ -510,8 +491,8 @@ const kar = document.getElementById('kara');
 const WORDS = (CFG.words || []);
 if (kar && WORDS.length) {
   kar.innerHTML = WORDS.map((w, i) => '<span data-w="' + i + '">' + w + '</span>').join(' ');
-  var WSPANS = Array.from(kar.querySelectorAll('span'));
-} else if (kar) { kar.style.display = 'none'; }
+  window.WSPANS = Array.from(kar.querySelectorAll('span'));
+} else if (kar) { kar.style.display = 'none'; window.WSPANS = []; }
 
 const stage = document.getElementById('stage');
 const P = CFG.phase;
@@ -521,21 +502,49 @@ function esc(s){const d=document.createElement('div');d.textContent=s==null?'':S
 
 function chipsRow(chips){return chips && chips.length ? '<div class="chips" id="chp">' + chips.map(c=>'<span class="chip">'+esc(c)+'</span>').join('') + '</div>' : '';}
 
+function renderTopoSVG(nodes){
+  const list = (nodes && nodes.length ? nodes : []).slice(0,4);
+  if (!list.length) return '';
+  const n = list.length;
+  let sv = '<div class="topo-card"><div class="topo-title">◈ LIVE ARCHITECTURE FLOW</div><svg viewBox="0 0 920 170" width="100%" height="150">';
+  const wBox = 185, gap = (920 - n*wBox) / Math.max(1, n - 1 || 1);
+  list.forEach((nd, i) => {
+    const x = n === 1 ? 360 : i * (wBox + gap);
+    if (i > 0) {
+      const px = (i - 1) * (wBox + gap) + wBox;
+      sv += '<line x1="'+px+'" y1="82" x2="'+x+'" y2="82" stroke="'+ACC+'" stroke-width="3" stroke-dasharray="8 6"/>';
+      sv += '<polygon points="'+(x-2)+',82 '+(x-14)+',75 '+(x-14)+',89" fill="'+ACC+'"/>';
+    }
+    sv += '<rect x="'+x+'" y="22" width="'+wBox+'" height="120" rx="16" fill="#0D1E3A" stroke="'+ACC+'" stroke-width="2"/>';
+    sv += '<text x="'+(x+wBox/2)+'" y="72" text-anchor="middle" fill="#F8FAFC" font-size="22" font-weight="800" font-family="Segoe UI,sans-serif">'+esc((nd.label||'Node').slice(0,15))+'</text>';
+    sv += '<text x="'+(x+wBox/2)+'" y="108" text-anchor="middle" fill="#94A3B8" font-size="16" font-weight="600" font-family="Consolas,monospace">'+esc((nd.sub||'step '+(i+1)).slice(0,18))+'</text>';
+  });
+  sv += '</svg></div>';
+  return sv;
+}
+
 function buildHook(){
-  stage.innerHTML = '<div class="s-kick">'+esc(CFG.kicker||'EP 01')+'</div>' +
-    '<div class="s-head" style="font-size:60px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div>' +
+  const its = (CFG.items && CFG.items.length) ? CFG.items.slice(0,3)
+    : (CFG.chips||[]).slice(0,3).map((c,i)=>({title:c, desc:'Step-by-step deep dive & real use-case', badge:'0'+(i+1)}));
+  const flSteps = (CFG.flow_steps && CFG.flow_steps.length) ? CFG.flow_steps : (CFG.chips||[]).slice(0,4);
+  stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'EP 01 · DEEP DIVE')+'</div>' +
+    '<div class="s-head" style="font-size:62px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
     chipsRow(CFG.chips) +
-    '<div class="panel grow" id="pn0"><div class="items" id="itm"></div></div>';
-  const its = (CFG.chips||[]).slice(0,3);
-  document.getElementById('itm').innerHTML = its.map((c,i)=>'<div class="item"><div class="bdg">'+('0'+(i+1)).slice(-2)+'</div><div><div class="tt">'+esc(c)+'</div><div class="ds">aaj isi reel mein — step by step</div></div></div>').join('');
+    '<div class="panel grow" id="pn0"><div class="items" id="itm"></div>' +
+    (flSteps.length ? '<div class="flowrow" id="flw"></div>' : '') + '</div>';
+  document.getElementById('itm').innerHTML = its.map((it,i)=>'<div class="item"><div class="bdg">'+esc((it&&it.badge)||('0'+(i+1)))+'</div><div><div class="tt">'+esc((it&&it.title)||'')+'</div><div class="ds">'+esc((it&&it.desc)||'Practical breakdown inside this reel')+'</div></div></div>').join('');
+  const fl = document.getElementById('flw');
+  if (fl) fl.innerHTML = flSteps.map((s,i)=>(i?'<span class="farrow">→</span>':'')+'<span class="fstep">'+esc(s)+'</span>').join('');
 }
 
 function buildConcept(){
-  stage.innerHTML = '<div class="s-kick">'+esc(CFG.kicker||'CORE CONCEPT')+'</div>' +
-    '<div class="s-head" style="font-size:52px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div>' +
+  const items = (CFG.items && CFG.items.length) ? CFG.items : (CFG.chips||[]).slice(0,3).map((c,i)=>({title:c, desc:'Core layer mechanism', badge:'0'+(i+1)}));
+  const nodes = (CFG.nodes && CFG.nodes.length) ? CFG.nodes : items.map(it=>({label:it.title, sub:it.badge||'core'}));
+  stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'CORE ARCHITECTURE')+'</div>' +
+    '<div class="s-head" style="font-size:54px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
+    renderTopoSVG(nodes) +
     '<div class="panel grow" id="pn0"><div class="items" id="itm"></div>' +
     ((CFG.flow_steps&&CFG.flow_steps.length)?'<div class="flowrow" id="flw"></div>':'') + '</div>';
-  const items = CFG.items||[];
   document.getElementById('itm').innerHTML = items.map(it=>'<div class="item"><div class="bdg">'+esc((it&&it.badge)||'•')+'</div><div><div class="tt">'+esc((it&&it.title)||'')+'</div><div class="ds">'+esc((it&&it.desc)||'')+'</div></div></div>').join('');
   const fl = document.getElementById('flw');
   if (fl) fl.innerHTML = (CFG.flow_steps||[]).map((s,i)=>(i?'<span class="farrow">→</span>':'')+'<span class="fstep">'+esc(s)+'</span>').join('');
@@ -543,19 +552,22 @@ function buildConcept(){
 
 function buildLab(){
   const code = CFG.code||'';
-  /* editor fills flex:1, output sits below */
-  stage.innerHTML = '<div class="s-kick">'+esc(CFG.kicker||'LIVE CODE LAB')+'</div>' +
-    '<div class="s-head" style="font-size:48px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div>' +
-    '<div class="ed" style="flex:1 1 0;min-height:0">' +
-      '<div class="edbar"><div class="tabs"><span class="tab on">'+esc(CFG.filename||'main.'+(CFG.lang||'txt'))+'</span><span class="tab">output</span></div><span class="runb">▶ RUN</span></div>' +
-      '<div class="edbody" style="flex:1 1 0;overflow:hidden"><div class="scan"></div>' +
-      '<span style="display:inline-block;vertical-align:top;white-space:pre;"><span id="lnC" class="ln"></span><code id="codeEl"></code><span class="caret" id="crt"></span></span>' +
+  const flSteps = (CFG.flow_steps && CFG.flow_steps.length) ? CFG.flow_steps : (CFG.chips||[]).slice(0,4);
+  stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'LIVE CODE LAB')+'</div>' +
+    '<div class="s-head" style="font-size:50px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
+    '<div class="ed">' +
+      '<div class="edbar"><div class="tabs"><span class="dot3"><i style="background:#F43F5E"></i><i style="background:#FBBF24"></i><i style="background:#34D399"></i></span><span class="tab on">'+esc(CFG.filename||'main.'+(CFG.lang||'py'))+'</span><span class="tab">output</span></div><span class="runb">▶ RUN</span></div>' +
+      '<div class="edbody"><div class="scan"></div>' +
+      '<div style="display:flex;align-items:flex-start"><span id="lnC" class="ln"></span><div style="flex:1;white-space:pre-wrap;word-break:break-word"><code id="codeEl"></code><span class="caret" id="crt"></span></div></div>' +
       '</div></div>' +
-    '<div class="out" id="outD" style="opacity:0;transition:opacity .5s;flex-shrink:0">' +
-      '<div style="font-size:14px;font-weight:900;letter-spacing:2px;color:#34D399;margin-bottom:5px">▶ LIVE OUTPUT</div>' +
-      '<div id="outL"></div></div>';
+    '<div class="out" id="outD" style="opacity:0;transition:opacity .4s">' +
+      '<div style="font-size:17px;font-weight:900;letter-spacing:2px;color:#34D399;margin-bottom:4px">▶ LIVE OUTPUT CONSOLE</div>' +
+      '<div id="outL" style="display:flex;flex-direction:column;gap:5px"></div></div>' +
+    (flSteps.length ? '<div class="flowrow" id="flw" style="border-top:0;padding-top:0"></div>' : '');
   const nlines = code.split('\\n').length;
   document.getElementById('lnC').innerHTML = Array.from({length:nlines},(_,i)=>i+1).join('<br>');
+  const fl = document.getElementById('flw');
+  if (fl) fl.innerHTML = flSteps.map((s,i)=>(i?'<span class="farrow">→</span>':'')+'<span class="fstep">'+esc(s)+'</span>').join('');
   window.__codeFull = code;
   window.__codeEl = document.getElementById('codeEl');
   window.__outLines = CFG.output_lines||[];
@@ -564,10 +576,12 @@ function buildLab(){
 }
 
 function buildProof(){
-  stage.innerHTML = '<div class="s-kick">'+esc(CFG.kicker||'LIVE PROOF')+'</div>' +
-    '<div class="s-head" style="font-size:50px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div>' +
+  const pms = (CFG.proof_metrics && CFG.proof_metrics.length) ? CFG.proof_metrics.slice(0,3) : ['Verified Output', 'Production Safe', 'Zero Overhead'];
+  stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'BENCHMARK & PROOF')+'</div>' +
+    '<div class="s-head" style="font-size:52px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
+    '<div class="kpi-strip">' + pms.map((m,i)=>'<div class="kpi-box"><div class="kv">'+esc(m)+'</div><div class="kl">METRIC 0'+(i+1)+'</div></div>').join('') + '</div>' +
     '<div class="panel grow"><div class="bars" id="brs"></div>' +
-    ((CFG.flow_steps&&CFG.flow_steps.length)?'<div class="flowrow" id="flw" style="margin-top:16px"></div>':'') + '</div>';
+    ((CFG.flow_steps&&CFG.flow_steps.length)?'<div class="flowrow" id="flw"></div>':'') + '</div>';
   const bars = CFG.proof_bars||[];
   document.getElementById('brs').innerHTML = bars.map(b=>'<div class="brow"><span class="blb">'+esc(b.label)+'</span><div class="btrack"><div class="bfill'+(b.winner?' winner':'')+'" data-v="'+Number(b.value||0)+'"></div></div><span class="bval" data-u="'+esc(b.unit||'')+'">0</span></div>').join('');
   const fl = document.getElementById('flw');
@@ -575,40 +589,42 @@ function buildProof(){
 }
 
 function buildTrap(){
-  stage.innerHTML = '<div class="alert">⚠ '+esc(CFG.hud||'COMMON TRAP')+'</div>' +
-    '<div class="s-head" style="font-size:48px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div>' +
+  const whyTxt = CFG.tip_text || 'Under the hood, silent edge cases break execution flow when unchecked.';
+  stage.innerHTML = '<div class="alert">⚠ '+esc(CFG.hud||'CRITICAL WARNING')+'</div>' +
+    '<div class="s-head-block"><div class="s-head" style="font-size:50px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
     '<div class="panel grow"><div class="duo">' +
     '<div class="tcard w"><div class="ttag">✕ POPULAR MISTAKE</div><div class="ttxt">'+esc(CFG.trap_wrong||'')+'</div></div>' +
-    '<div class="tcard r"><div class="ttag">✓ PRO MOVE</div><div class="ttxt">'+esc(CFG.trap_right||'')+'</div></div>' +
+    '<div class="tcard r"><div class="ttag">✓ PRO FIX</div><div class="ttxt">'+esc(CFG.trap_right||'')+'</div></div>' +
+    '<div class="why-box"><div class="wt">🔍 UNDER THE HOOD — WHY THIS HAPPENS</div><div class="wb">'+esc(whyTxt)+'</div></div>' +
     '</div></div>';
 }
 
 function buildTip(){
-  stage.innerHTML = '<div class="s-kick">'+esc(CFG.kicker||'PRO TIP')+'</div>' +
-    '<div class="s-head" style="font-size:48px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div>' +
-    '<div class="tipcard grow" style="flex:1 1 0"><div class="tipic">💡</div><div class="tipt" id="tipt"></div>' +
-    '<div class="mrow" id="mrow" style="justify-content:center"></div></div>';
+  stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'PRO INSIGHT')+'</div>' +
+    '<div class="s-head" style="font-size:50px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
+    '<div class="tipcard"><div class="tipic">💡</div><div class="tipt" id="tipt"></div>' +
+    '<div class="mrow" id="mrow"></div></div>';
   window.__tipText = CFG.tip_text||'';
   window.__tipEl = document.getElementById('tipt');
   const mr = document.getElementById('mrow');
-  if (mr) mr.innerHTML = (CFG.chips||[]).slice(0,3).map(c=>'<span class="mc">'+esc(c)+'</span>').join('');
+  if (mr) mr.innerHTML = (CFG.chips||[]).slice(0,4).map(c=>'<span class="mc">'+esc(c)+'</span>').join('');
 }
 
 function buildQuiz(){
-  stage.innerHTML = '<div class="s-kick">'+esc(CFG.kicker||'MINI QUIZ')+'</div>' +
-    '<div class="s-head" style="font-size:48px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div>' +
-    '<div class="panel grow"><div style="font-size:24px;font-weight:800;color:#fff;margin-bottom:5px">'+esc(CFG.quiz_q||'')+'</div><div class="qz" id="qz"></div></div>';
+  stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'INTERVIEW CHALLENGE')+'</div>' +
+    '<div class="s-head" style="font-size:50px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
+    '<div class="panel grow"><div style="font-size:30px;font-weight:900;color:#fff;line-height:1.3">'+esc(CFG.quiz_q||'')+'</div><div class="qz" id="qz"></div></div>';
   window.__qopts = (CFG.quiz_options||[]).map((o,i)=>({t:o,i:i}));
   document.getElementById('qz').innerHTML = window.__qopts.map(o=>'<div class="qopt" data-i="'+o.i+'">'+String.fromCharCode(65+o.i)+') '+esc(o.t)+'</div>').join('');
 }
 
 function buildCta(){
-  stage.innerHTML = '<div class="s-kick">'+esc(CFG.kicker||'CHEAT SHEET — SAVE IT')+'</div>' +
-    '<div class="s-head" style="font-size:50px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div>' +
+  stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'CHEAT SHEET — SAVE IT')+'</div>' +
+    '<div class="s-head" style="font-size:52px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
     '<div class="panel grow"><div class="cheat" id="cheat"></div>' +
-    ((CFG.takeaway_points&&CFG.takeaway_points.length)?'<div class="take" id="take" style="margin-top:14px"></div>':'') + '</div>' +
-    '<div style="text-align:center;margin-top:16px;flex-shrink:0" id="ctawrap"><span class="ctab">💾 SAVE + FOLLOW → '+esc(CFG.wm||'')+'</span></div>' +
-    '<div class="cmtb" id="cmtb"><div class="avat"></div><div class="cmtx"><b>You:</b> <span id="cmtt"></span></div></div>';
+    ((CFG.takeaway_points&&CFG.takeaway_points.length)?'<div class="take" id="take"></div>':'') + '</div>' +
+    '<div style="text-align:center;flex-shrink:0" id="ctawrap"><span class="ctab">💾 SAVE + FOLLOW → '+esc(CFG.wm||'')+'</span></div>' +
+    '<div class="cmtb" id="cmtb"><div class="avat"></div><div class="cmtx"><b>Viewer:</b> <span id="cmtt"></span></div></div>';
   document.getElementById('cheat').innerHTML = (CFG.cheat_rows||[]).map(r=>'<div class="crow"><span class="k">'+esc(r.k)+'</span><span class="v">'+esc(r.v)+'</span></div>').join('');
   const tk = document.getElementById('take');
   if (tk) tk.innerHTML = (CFG.takeaway_points||[]).map(p=>'<div class="tk"><span class="c">✓</span><span>'+esc(p)+'</span></div>').join('');
@@ -620,42 +636,37 @@ function buildCta(){
 const builders = {hook:buildHook, concept:buildConcept, lab:buildLab, proof:buildProof, trap:buildTrap, tip:buildTip, quiz:buildQuiz, cta:buildCta};
 (builders[P] || buildHook)();
 
-// nodes / edges overlay for concept scenes (object communication)
-if ((P==='concept') && CFG.nodes && CFG.nodes.length) {
-  const wrap = document.createElement('div');
-  wrap.className = 'panel';
-  wrap.style.marginTop = '16px';
-  let nh = '<div class="nodes">';
-  CFG.nodes.forEach((n,i)=>{
-    nh += '<div class="node"><div class="ic">▣</div><div><div class="nl">'+esc(n.label||('Node '+(i+1)))+'</div><div class="ns">'+esc(n.sub||'')+'</div></div><span class="pkt" id="pkt'+i+'"></span></div>';
-  });
-  nh += '</div>';
-  wrap.innerHTML = nh;
-  stage.appendChild(wrap);
-  window.__edgeLabels = (CFG.edges||[]);
-}
+// panels reveal immediately in deterministic render
+stage.querySelectorAll('.panel').forEach(p=>p.classList.add('on'));
 
-// panels staggered on
-const pns = stage.querySelectorAll('.panel');
-pns.forEach((p,i)=>setTimeout(()=>p.classList.add('on'), 120 + i*150));
-
-// ---------- camera rig ----------
+// ---------- camera rig (zooms ONLY inner stage, never clips top HUD or captions!) ----------
 const cam = document.getElementById('cam');
 const ZRIG = {
-  hook:  [1.00, 1.10], concept: [1.00, 1.07], lab: [1.05, 1.14],
-  proof: [1.03, 1.10], trap: [1.08, 1.02], tip: [1.02, 1.09],
-  quiz:  [1.06, 1.12], cta: [1.12, 1.00],
+  hook:  [1.00, 1.035], concept: [1.00, 1.03], lab: [1.00, 1.03],
+  proof: [1.00, 1.03],  trap: [1.02, 1.00],    tip: [1.00, 1.03],
+  quiz:  [1.00, 1.03],  cta: [1.02, 1.00],
 };
-const zr = ZRIG[P] || [1,1.06];
+const zr = ZRIG[P] || [1, 1.03];
 
 // ---------- progress driver ----------
 let LP = 0, WP = 0;
 function hlCode(code){
-  return esc(code)
-    .replace(/(&quot;.*?&quot;|'[^']*')/g,'<span class="st">$1</span>')
-    .replace(/\\b(def|class|import|from|return|if|else|elif|for|while|in|not|and|or|None|True|False|print|SELECT|FROM|WHERE|GROUP|ORDER|BY|JOIN|ON|WITH|AS|echo|npm|run)\\b/g,'<span class="kw">$1</span>')
-    .replace(/\\b(\\d+\\.?\\d*)\\b/g,'<span class="nu">$1</span>')
-    .replace(/(#.*)$/gm,'<span class="cm">$1</span>');
+  // Single-pass tokenizer so emitted `<span class="...">` attributes are NEVER re-matched as keywords!
+  const tokRe = /(#[^\\n]*|"(?:\\\\.|[^"])*"|'(?:\\\\.|[^'])*'|\\b(?:def|class|import|from|return|if|else|elif|for|while|in|not|and|or|None|True|False|with|as|try|except|finally|yield|async|await|SELECT|FROM|WHERE|GROUP|ORDER|BY|JOIN|LEFT|RIGHT|INNER|HAVING|LIMIT|WITH|AS|ON|print|open)\\b|\\b\\d+(?:\\.\\d+)?\\b)/g;
+  let out = '', last = 0, m;
+  while ((m = tokRe.exec(code)) !== null) {
+    if (m.index > last) out += esc(code.slice(last, m.index));
+    const t = m[0];
+    let cls = 'kw';
+    if (t.startsWith('#')) cls = 'cm';
+    else if (t.startsWith("'") || t.startsWith('"')) cls = 'st';
+    else if (/^\\d/.test(t)) cls = 'nu';
+    else if (t === 'print' || t === 'open') cls = 'fn';
+    out += '<span class="' + cls + '">' + esc(t) + '</span>';
+    last = tokRe.lastIndex;
+  }
+  if (last < code.length) out += esc(code.slice(last));
+  return out;
 }
 function applyProgress(wp, lp){
   WP = Math.max(0, Math.min(1, Number(wp)||0));
@@ -667,9 +678,9 @@ function applyProgress(wp, lp){
     cam.style.transform = 'scale(' + z.toFixed(4) + ')';
   }
   // karaoke
-  if (window.WSPANS && WSPANS.length) {
-    const hi = Math.floor(WP * WSPANS.length);
-    WSPANS.forEach((s,i)=>{
+  if (window.WSPANS && window.WSPANS.length) {
+    const hi = Math.floor(WP * window.WSPANS.length);
+    window.WSPANS.forEach((s,i)=>{
       s.className = i < hi ? 'khi' : (i === hi ? 'kac' : 'khi');
       s.style.opacity = i <= hi ? 1 : .45;
     });
@@ -686,9 +697,9 @@ function applyProgress(wp, lp){
     if (crt) crt.style.display = (LP >= 0.98) ? 'none' : 'inline-block';
     // output drawer
     if (window.__outD) {
-      if (LP > 0.62) window.__outD.style.opacity = '1';
+      if (LP > 0.42) window.__outD.style.opacity = '1';
       if (window.__outEl && window.__outLines.length) {
-        const vis = Math.floor(window.__outLines.length * Math.max(0, (LP-0.62)/0.36));
+        const vis = Math.floor(window.__outLines.length * Math.max(0, (LP-0.42)/0.38));
         let h = '';
         for (let i=0;i<window.__outLines.length;i++){
           const l = String(window.__outLines[i]||'');
@@ -742,30 +753,9 @@ function applyProgress(wp, lp){
     });
   }
 }
-// Force grow element to fill remaining stage height — runs on every progress tick
-function stretchGrow() {
-  const stageEl = document.getElementById('stage');
-  if (!stageEl || window.__growDone) return;
-  const growEl = stageEl.querySelector('.grow');
-  if (!growEl) return;
-  const stageR = stageEl.getBoundingClientRect();
-  if (stageR.height < 200) return; // not laid out yet
-  let sibH = 0;
-  Array.from(stageEl.children).forEach(ch => {
-    if (ch !== growEl) sibH += ch.getBoundingClientRect().height + 12;
-  });
-  const avail = stageR.height - sibH - 12;
-  if (avail > 80) {
-    growEl.style.height = avail + 'px';
-    growEl.style.maxHeight = avail + 'px';
-    growEl.style.minHeight = '0';
-    growEl.style.flex = 'none';
-    growEl.style.overflow = 'hidden';
-    window.__growDone = true;
-  }
-}
-window.__setStudioProgress = function(wp, lp){ try{ stretchGrow(); applyProgress(wp, lp); }catch(e){} };
+window.__setStudioProgress = function(wp, lp){ try{ applyProgress(wp, lp); }catch(e){} };
 applyProgress(0.02, 0.05);
+})();
 """
 
 
@@ -826,13 +816,11 @@ def _build_topic_lab_html(scene: Dict[str, Any], width: int, height: int, tone: 
             f"<div class='pt' style='left:{(i * 13 + 5) % 95}%;bottom:-10px;animation-duration:{5 + (i % 4) * 2.5}s;animation-delay:{i * 0.7}s'></div>"
             for i in range(9)
         )
-        + "<div id='cam'><div class='root'>"
+        + "<div class='shell'>"
         + "<div class='segbar' id='segs'></div>"
-        + "<div class='toprow'><span class='pill' id='hud'></span><span class='pill b' id='hudb'></span></div>"
-        + "<div id='stage' style='display:flex;flex-direction:column;gap:12px;flex:1 1 0;min-height:0;overflow:hidden'></div>"
-        + "</div>"
-        + "<div class='wmpill' id='wmp'></div>"
-        + "<div id='kara'></div>"
+        + "<div class='toprow'><span class='pill b' id='hud'></span><span class='wmpill' id='wmp'></span><span class='pill' id='hudb'></span></div>"
+        + "<div id='cam-wrap'><div id='cam'><div id='stage'></div></div></div>"
+        + "<div class='kara-card'><div class='wave'><i></i><i></i><i></i><i></i><i></i><i></i></div><div id='kara'></div></div>"
         + "</div>"
         + "<script>window.__CFG=" + json.dumps(payload, ensure_ascii=False) + "</script>"
         + "<script>" + _JS + "</script>"

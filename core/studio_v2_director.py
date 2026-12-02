@@ -51,6 +51,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v19_sql_cte_subquery", "🧬 Studio V19 — SQL CTE vs SUBQUERY X-Ray Hub (9:16 Vertical · WITH Clause Power vs Nested Query Trap)"),
     ("v29_sql_interview_pack", "🗄️ Studio SQL Interview Pack — Theory + Live Query Editor (Auto-detects 15 SQL Topics)"),
     ("v30_topic_ai_lab", "🧪 Studio V30 — AI Topic Lab (Zero-Hardcode · Any Topic/Scenario · Full FX: Camera Zoom, Live Code Lab, Alerts, Quiz, Cheat-Sheet)"),
+    ("v31_cyber_hologram", "🌌 Studio V31 — 2.5D Cyber Hologram Director (22+ Morphable Metaphors · Zero Limit · SQL/Python/AI/DE)"),
 ]
 
 
@@ -72,6 +73,7 @@ def is_studio_v2_mode(mode_key: str) -> bool:
         "v12_radial_canvas",
         "v29_sql_interview_pack",
         "v30_topic_ai_lab",
+        "v31_cyber_hologram",
         "v5_live_ide",
         "v7_blueprint_whiteboard",
     ) or mk in STUDIO_PRO_KEYS
@@ -110,6 +112,8 @@ def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto"
         return "sql_interview_pack"
     if mk == "v30_topic_ai_lab":
         return "topic_ai_lab"
+    if mk == "v31_cyber_hologram":
+        return "cyber_hologram"
 
     low = f" {str(topic or '').lower()} "
     radial_kw = (
@@ -4986,6 +4990,7 @@ def generate_v2_timeline(
     dc_travel_mode: str = "auto",
     mood_arc: str = "",
     allow_secret_whisper: bool = True,
+    show_mascot: str = "auto",
 ) -> Dict[str, Any]:
     """Entry point for Studio V2 / V3 / V4 / V5 Storyboard Directors (isolated from classic NanoPro)."""
     wm_clean = str(watermark or DEFAULT_WATERMARK).strip() or DEFAULT_WATERMARK
@@ -5100,6 +5105,21 @@ def generate_v2_timeline(
             cta_style=cta_style,
             cta_keyword=cta_keyword,
             detail_mode="standard",
+        )
+    elif sub == "cyber_hologram":
+        from core.studio_v31_hologram import generate_v31_hologram_timeline
+        tl = generate_v31_hologram_timeline(
+            topic,
+            mode_key=sub,
+            tone=tone,
+            duration_mode=duration_mode,
+            voice=voice,
+            watermark=wm_clean,
+            audience_level=audience_level,
+            hook_style=hook_style,
+            cta_style=cta_style,
+            cta_keyword=cta_keyword,
+            show_mascot=show_mascot,
         )
     elif sub == "radial_canvas":
         tl = _generate_v12_radial_canvas_llm(
