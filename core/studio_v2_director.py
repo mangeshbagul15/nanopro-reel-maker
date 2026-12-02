@@ -483,9 +483,9 @@ def _execute_v3_sandbox(vd: Dict[str, Any], role: str) -> None:
             rows = cur.fetchall()
             dt_ms = max(0.15, (time.perf_counter() - t0) * 1000.0)
             if cur.description:
-                headers = [str(d[0]) for d in cur.description][:4]
+                headers = [str(d[0]) for d in cur.description][:6]
                 fmt_rows: List[List[str]] = []
-                for row in rows[:4]:
+                for row in rows[:12]:
                     fmt_row: List[str] = []
                     for val in row[:len(headers)]:
                         if isinstance(val, float):
@@ -493,7 +493,7 @@ def _execute_v3_sandbox(vd: Dict[str, Any], role: str) -> None:
                         elif val is None:
                             fmt_row.append("NULL")
                         else:
-                            fmt_row.append(str(val)[:26])
+                            fmt_row.append(str(val)[:28])
                     fmt_rows.append(fmt_row)
                 drawer["mode"] = "sql_table"
                 drawer.setdefault("title", "SQLITE SANDBOX RESULT")
@@ -550,7 +550,7 @@ def _execute_v3_sandbox(vd: Dict[str, Any], role: str) -> None:
             out_lines = [ln.strip() for ln in buf.getvalue().splitlines() if ln.strip()]
             if out_lines and drawer.get("mode", "terminal") == "terminal":
                 fname = str(vd.get("file_name") or "script.py")
-                drawer["lines"] = [f"$ python {fname}"] + [f"✓ {ln}" if not ln.startswith(("✓", "✗", "→", "$")) else ln for ln in out_lines[:4]]
+                drawer["lines"] = [f"$ python {fname}"] + [f"✓ {ln}" if not ln.startswith(("✓", "✗", "→", "$")) else ln for ln in out_lines[:10]]
                 if "✓" not in str(drawer.get("metric") or ""):
                     drawer["metric"] = f"exit 0 · {dt_ms:.1f}ms ✓"
                 vd["output_drawer"] = drawer

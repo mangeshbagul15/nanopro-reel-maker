@@ -138,7 +138,7 @@ def _build_ide_html(
     theory_points = [html.escape(p[:92]) for p in raw_tpoints]
     has_theory = bool(theory_title or theory_points)
 
-    code_lines = [str(x) for x in (vd.get("code_lines") or [])][:9]
+    code_lines = [str(x) for x in (vd.get("code_lines") or [])][:18]
     if not code_lines:
         code_lines = [
             "SELECT u.id, u.name, COUNT(*) AS total",
@@ -246,21 +246,21 @@ def _build_ide_html(
 
     if d_mode == "sql_table":
         tbl = dict(drawer.get("table") or {})
-        headers = [html.escape(str(h)) for h in (tbl.get("headers") or ["id", "status", "latency"])[:4]]
-        rows = list(tbl.get("rows") or [["101", "SYNCED", "0.8ms"], ["102", "SYNCED", "1.1ms"], ["103", "CACHED", "0.3ms"]])[:4]
+        headers = [html.escape(str(h)) for h in (tbl.get("headers") or ["id", "status", "latency"])[:6]]
+        rows = list(tbl.get("rows") or [["101", "SYNCED", "0.8ms"], ["102", "SYNCED", "1.1ms"], ["103", "CACHED", "0.3ms"]])[:12]
         th_html = "".join(f"<th>{h}</th>" for h in headers)
         tr_html_list = []
         for r_i, row in enumerate(rows):
             cells = "".join(f"<td>{html.escape(str(c))}</td>" for c in list(row)[:len(headers)])
             tr_html_list.append(
-                f'<tr class="drawer-row" data-p="{min(0.76, d_open_p + 0.06 + r_i * 0.09):.2f}">{cells}</tr>'
+                f'<tr class="drawer-row" id="drow_{r_i}" data-p="{min(0.86, d_open_p + 0.04 + r_i * 0.055):.2f}">{cells}</tr>'
             )
-        drawer_body_html = f'<table class="sql-tbl"><thead><tr>{th_html}</tr></thead><tbody>{"".join(tr_html_list)}</tbody></table>'
+        drawer_body_html = f'<div class="drawer-scroll-box" id="drawerScroll"><table class="sql-tbl"><thead><tr>{th_html}</tr></thead><tbody>{"".join(tr_html_list)}</tbody></table></div>'
     else:
         term_lines = list(drawer.get("lines") or [
             "$ python pipeline.py",
             "✓ Processed 10,000 rows in 14ms (batch JOIN)",
-        ])[:5]
+        ])[:12]
         t_rows = []
         for t_i, tl in enumerate(term_lines):
             txt_s = str(tl)
@@ -269,9 +269,9 @@ def _build_ide_html(
                 "term-ok" if any(k in low_t for k in ("✓", "pass", "ok", "fast", "saved", "fixed", "1.2 ms", "8.1 ms")) else "term-norm"
             )
             t_rows.append(
-                f'<div class="term-ln {l_cls} drawer-row" data-p="{min(0.76, d_open_p + 0.05 + t_i * 0.09):.2f}">{html.escape(txt_s)}</div>'
+                f'<div class="term-ln {l_cls} drawer-row" id="drow_{t_i}" data-p="{min(0.86, d_open_p + 0.04 + t_i * 0.055):.2f}">{html.escape(txt_s)}</div>'
             )
-        drawer_body_html = f'<div class="term-wrap">{"".join(t_rows)}</div>'
+        drawer_body_html = f'<div class="drawer-scroll-box" id="drawerScroll"><div class="term-wrap">{"".join(t_rows)}</div></div>'
 
     theory_html = ""
     if has_theory:
@@ -413,19 +413,30 @@ def _build_ide_html(
   }}
   .tp-dot {{ color: {accent_hex}; font-size: {int(14*sc)}px; margin-top: 2px; flex-shrink: 0; }}
 
-  /* Code Editor Viewport + Smooth Camera Zoom & Focus Spotlight */
+  /* Authentic VS Code / DataGrip Scrollbars for Editor & Output Drawer */
+  .ide-shell ::-webkit-scrollbar {{ width: {int(11*sc)}px; height: {int(11*sc)}px; }}
+  .ide-shell ::-webkit-scrollbar-track {{ background: #0A0F17; border-radius: 6px; }}
+  .ide-shell ::-webkit-scrollbar-thumb {{
+    background: #334155; border-radius: 6px; border: 2px solid #0A0F17;
+  }}
+  .ide-shell ::-webkit-scrollbar-corner {{ background: #0A0F17; }}
+
+  /* Code Editor Viewport + Smooth Camera Zoom, Auto-Scroll & Focus Spotlight */
   .editor-viewport {{
-    flex: 1 1 auto; min-height: 0; overflow: hidden;
-    display: flex; flex-direction: column; justify-content: center;
+    flex: 1 1 auto; min-height: 0; overflow: auto;
+    max-height: {int((740 if not is_wide else 410)*sc)}px;
+    display: flex; flex-direction: column;
+    justify-content: {"flex-start" if len(code_lines) > 8 else "center"};
     background: #0D1117; position: relative;
+    scrollbar-gutter: stable both-edges;
   }}
   .editor-area {{
-    width: 100%;
-    padding: {int(16*sc)}px {int(34*sc)}px {int(16*sc)}px;
+    width: max-content; min-width: 100%;
+    padding: {int(16*sc)}px {int(28*sc)}px {int(16*sc)}px;
     font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
     font-size: {code_font_px}px; line-height: 1.46;
     display: flex; flex-direction: column; justify-content: center;
-    gap: {int(11*sc)}px;
+    gap: {int(10*sc)}px;
     background: #0D1117;
     transform-origin: 48% 50%;
     will-change: transform;
@@ -440,8 +451,8 @@ def _build_ide_html(
   .code-line {{
     flex: 0 0 auto;
     display: flex; align-items: center; gap: {int(10*sc)}px;
-    padding: {int(13*sc)}px {int(16*sc)}px; border-radius: 12px;
-    border-left: 5px solid transparent; white-space: pre-wrap; word-break: break-word;
+    padding: {int(12*sc)}px {int(16*sc)}px; border-radius: 12px;
+    border-left: 5px solid transparent; white-space: pre;
     transition: opacity 0.12s ease;
   }}
   .code-line.spot-dim {{ opacity: 0.34; filter: saturate(0.75); }}
@@ -523,22 +534,29 @@ def _build_ide_html(
     background: {d_metric_hex}28; border: 2px solid {d_metric_hex};
     color: #FFFFFF; font-size: {int(20*sc)}px; font-weight: 900;
   }}
+  .drawer-scroll-box {{
+    width: 100%; overflow: auto;
+    max-height: {int((300 if not is_wide else 190)*sc)}px;
+    scrollbar-gutter: stable;
+  }}
   .sql-tbl {{
-    width: 100%; border-collapse: collapse;
+    width: max-content; min-width: 100%; border-collapse: collapse;
     font-family: "Cascadia Code", "Consolas", monospace; font-size: {int(24*sc)}px;
   }}
   .sql-tbl th {{
-    text-align: left; padding: {int(12*sc)}px {int(14*sc)}px; color: #38BDF8; font-weight: 900;
-    border-bottom: 2px solid rgba(56,189,248,0.45); background: rgba(15,23,42,0.92);
+    position: sticky; top: 0; z-index: 2;
+    text-align: left; padding: {int(11*sc)}px {int(14*sc)}px; color: #38BDF8; font-weight: 900;
+    border-bottom: 2px solid rgba(56,189,248,0.45); background: #0E1729;
   }}
   .sql-tbl td {{
-    padding: {int(12*sc)}px {int(14*sc)}px; color: #F8FAFC; font-weight: 700;
+    padding: {int(11*sc)}px {int(14*sc)}px; color: #F8FAFC; font-weight: 700; white-space: nowrap;
     border-bottom: 1px solid rgba(148,163,184,0.22);
   }}
   .sql-tbl tbody tr:nth-child(odd) {{ background: rgba(30,41,59,0.34); }}
   .term-wrap {{
+    width: max-content; min-width: 100%;
     font-family: "Cascadia Code", "Consolas", monospace;
-    font-size: {int(24*sc)}px; line-height: 1.55; display: flex; flex-direction: column; gap: {int(12*sc)}px;
+    font-size: {int(24*sc)}px; line-height: 1.5; display: flex; flex-direction: column; gap: {int(10*sc)}px;
   }}
   .term-ln {{
     padding: {int(10*sc)}px {int(16*sc)}px; border-radius: 10px;
@@ -564,6 +582,7 @@ def _build_ide_html(
   .mouse-cursor {{
     position: absolute; width: {int(46*sc)}px; height: {int(46*sc)}px; z-index: 30;
     pointer-events: none; filter: drop-shadow(0 8px 16px rgba(0,0,0,0.85));
+    transform: translate(-14%, -11%);
   }}
 </style>
 </head>
@@ -634,15 +653,37 @@ def _build_ide_html(
 
     function getTargetXY(step) {{
       const shell = document.getElementById('ideShell').getBoundingClientRect();
+      if (step.target === 'rest') {{
+        return [shell.left + shell.width * 0.72, shell.top + Math.min(130, shell.height * 0.14)];
+      }}
       if (step.target === 'run_btn') {{
         const rb = document.getElementById('runBtn').getBoundingClientRect();
-        return [rb.left + rb.width * 0.5, rb.top + rb.height * 0.55];
+        return [rb.left + rb.width * 0.45, rb.top + rb.height * 0.54];
+      }}
+      if (step.target === 'drawer_row') {{
+        const ds = document.getElementById('drawerScroll') || document.getElementById('outputDrawer');
+        if (ds) {{
+          const rr = ds.getBoundingClientRect();
+          return [rr.left + Math.min(rr.width * 0.36, 260), rr.top + Math.min(rr.height * 0.56, 140)];
+        }}
       }}
       const lnNum = Math.max(1, Math.min(STATE.line_count, Number(step.line || STATE.callout_line || 1)));
       const el = document.getElementById('line_' + lnNum);
       if (el) {{
+        const txtSpan = el.querySelector('.ln-txt');
+        if (txtSpan && txtSpan.firstChild) {{
+          try {{
+            const rng = document.createRange();
+            rng.selectNodeContents(txtSpan);
+            const tr = rng.getBoundingClientRect();
+            const rr = el.getBoundingClientRect();
+            const frac = Number(step.x_frac !== undefined ? step.x_frac : 0.62);
+            const tx = tr.left + Math.max(22, Math.min(tr.width - 12, tr.width * frac));
+            return [Math.max(rr.left + 44, Math.min(rr.right - 24, tx)), rr.top + rr.height * 0.52];
+          }} catch (_e) {{}}
+        }}
         const r = el.getBoundingClientRect();
-        return [r.left + Math.min(r.width * 0.52, 420), r.top + r.height * 0.55];
+        return [r.left + Math.min(r.width * 0.46, 300), r.top + r.height * 0.52];
       }}
       return [shell.left + shell.width * 0.5, shell.top + shell.height * 0.35];
     }}
@@ -651,20 +692,41 @@ def _build_ide_html(
       const p = Math.max(0, Math.min(1, Number(wp) || 0));
       const t = Math.max(0, Math.min(1, Number(lp !== undefined ? lp : p) || 0));
 
-      const steps = STATE.steps || [];
-      const lineStep = steps.find(s => s.line) || {{ line: STATE.callout_line || 1, p: 0.12 }};
-      const runStep = steps.find(s => s.target === 'run_btn') || {{ target: 'run_btn', p: 0.48 }};
-      const lP = Number(lineStep.p || 0.12);
-      const rP = Number(runStep.p || 0.48);
+      const rawSteps = (STATE.steps || []).slice().sort((a, b) => Number(a.p || 0) - Number(b.p || 0));
+      const lineSteps = rawSteps.filter(s => s.line);
+      const firstLineStep = lineSteps[0] || {{ line: STATE.callout_line || 1, p: 0.14 }};
+      const runStep = rawSteps.find(s => s.target === 'run_btn') || {{ target: 'run_btn', p: 0.50 }};
+      const lP = Number(firstLineStep.p || 0.14);
+      const rP = Number(runStep.p || 0.50);
 
-      // Smooth Camera Zoom + Pan onto focused code line synchronized with narration `p`
+      // Active line tracking for progressive vertical/horizontal editor scroll + zoom
+      let curFocusLineStep = firstLineStep;
+      for (let i = 0; i < lineSteps.length; i++) {{
+        if (t >= Number(lineSteps[i].p || 0) - 0.08) curFocusLineStep = lineSteps[i];
+      }}
       const edVp = document.getElementById('editorViewport');
       const edArea = document.getElementById('editorArea');
-      const targetLineEl = document.getElementById('line_' + Math.max(1, Math.min(STATE.line_count, Number(lineStep.line || STATE.callout_line || 1))));
+      const targetLineEl = document.getElementById('line_' + Math.max(1, Math.min(STATE.line_count, Number(curFocusLineStep.line || STATE.callout_line || 1))));
+
+      // Progressive Editor Auto-Scroll (drives visible V & H scrollbars cleanly!)
+      if (edVp && edArea) {{
+        const maxSY = Math.max(0, edVp.scrollHeight - edVp.clientHeight);
+        const maxSX = Math.max(0, edVp.scrollWidth - edVp.clientWidth);
+        if (targetLineEl && maxSY > 4) {{
+          const rawSY = targetLineEl.offsetTop - edVp.clientHeight * 0.45 + targetLineEl.offsetHeight * 0.5;
+          edVp.scrollTop = Math.max(0, Math.min(maxSY, rawSY));
+        }}
+        if (maxSX > 4) {{
+          const hx = t < rP ? Math.max(0, Math.min(1, (t - lP * 0.5) / Math.max(0.2, rP - lP * 0.5))) : 0;
+          edVp.scrollLeft = Math.round(maxSX * Math.sin(hx * Math.PI) * 0.42);
+        }}
+      }}
+
+      // Smooth Camera Zoom + Pan onto focused code line synchronized with narration `p`
       let zoomAmt = 0.0;
-      if (t >= lP * 0.65 && t < rP + 0.10) {{
+      if (t >= lP * 0.65 && t < rP + 0.08) {{
         const zin = Math.max(0, Math.min(1, (t - lP * 0.65) / 0.14));
-        const zout = Math.max(0, Math.min(1, (t - (rP - 0.04)) / 0.14));
+        const zout = Math.max(0, Math.min(1, (t - (rP - 0.06)) / 0.14));
         zoomAmt = Math.max(0, zin * (1 - zout));
       }}
       const zScale = 1.0 + 0.068 * zoomAmt;
@@ -673,15 +735,15 @@ def _build_ide_html(
         const vpRect = edVp.getBoundingClientRect();
         const lnRect = targetLineEl.getBoundingClientRect();
         const rawDelta = (vpRect.top + vpRect.height * 0.5) - (lnRect.top + lnRect.height * 0.5);
-        panY = Math.max(-56, Math.min(56, rawDelta * 0.55 * zoomAmt));
+        panY = Math.max(-52, Math.min(52, rawDelta * 0.52 * zoomAmt));
       }}
       if (edArea) {{
         edArea.style.transform = `translateY(${{panY.toFixed(1)}}px) scale(${{zScale.toFixed(3)}})`;
       }}
 
       // Progressive Spotlight Highlighting: focus lines glow bright, rest dim during zoom
-      const isSpotWindow = t >= lP * 0.75;
-      const isStrongSpot = t >= lP * 0.75 && t <= rP + 0.08;
+      const isSpotWindow = t >= lP * 0.72;
+      const isStrongSpot = t >= lP * 0.72 && t <= rP + 0.06;
       document.querySelectorAll('.code-line').forEach(el => {{
         const isFoc = el.dataset.focus === '1';
         el.classList.remove('spot-dim', 'spot-soft', 'spot-active');
@@ -700,65 +762,101 @@ def _build_ide_html(
       cb.style.transform = `translateY(${{(8 * (1 - cf)).toFixed(1)}}px) scale(${{(0.97 + 0.03 * cf).toFixed(3)}})`;
 
       const dr = document.getElementById('outputDrawer');
-      const dOpen = Math.max(0, Math.min(1, (t - (STATE.drawer_open_p || 0.34) + 0.14) / 0.18));
+      const dOpenP = Number(STATE.drawer_open_p || 0.42);
+      const dOpen = Math.max(0, Math.min(1, (t - dOpenP + 0.14) / 0.18));
       dr.style.opacity = (0.42 + 0.58 * dOpen).toFixed(3);
       dr.style.transform = `translateY(${{(16 * (1 - dOpen)).toFixed(1)}}px)`;
 
+      // Progressive Output Drawer Scroll (scrolls large SQL tables & terminal traces V + H!)
+      const dScroll = document.getElementById('drawerScroll');
+      if (dScroll) {{
+        const dMaxSY = Math.max(0, dScroll.scrollHeight - dScroll.clientHeight);
+        const dMaxSX = Math.max(0, dScroll.scrollWidth - dScroll.clientWidth);
+        const scrollProg = Math.max(0, Math.min(1, (t - (dOpenP + 0.12)) / Math.max(0.18, 0.90 - dOpenP)));
+        if (dMaxSY > 2) dScroll.scrollTop = Math.round(dMaxSY * scrollProg);
+        if (dMaxSX > 2) dScroll.scrollLeft = Math.round(dMaxSX * Math.sin(scrollProg * Math.PI) * 0.85);
+      }}
+
       document.querySelectorAll('.drawer-row').forEach(el => {{
         const dp = parseFloat(el.dataset.p || '0.38');
-        const rf = Math.max(0, Math.min(1, (p - dp + 0.08) / 0.12));
+        const rf = Math.max(0, Math.min(1, (p - dp + 0.10) / 0.12));
         el.style.opacity = rf.toFixed(3);
-        el.style.transform = `translateY(${{(6 * (1 - rf)).toFixed(1)}}px)`;
+        el.style.transform = `translateY(${{(5 * (1 - rf)).toFixed(1)}}px)`;
       }});
 
       const fp = document.getElementById('footerPill');
       if (fp) {{
-        const ff = Math.max(0, Math.min(1, (p - 0.62) / 0.14));
+        const ff = Math.max(0, Math.min(1, (p - 0.65) / 0.14));
         fp.style.opacity = ff.toFixed(3);
       }}
 
-      if (steps.length > 0) {{
-        let activeIdx = 0;
-        for (let i = 0; i < steps.length; i++) {{
-          if (t >= Number(steps[i].p || 0)) activeIdx = i;
+      // Pre-Arrival Smooth Pointer Glide (glides leading up to step.p, arrives ON target, fires ripple AT step.p!)
+      if (rawSteps.length > 0) {{
+        const glideDur = 0.11;
+        let fromStep = {{ target: 'rest' }};
+        let toStep = rawSteps[0];
+        let segP = 1.0;
+
+        let nextIdx = rawSteps.findIndex(s => t < Number(s.p || 0));
+        if (nextIdx === -1) {{
+          fromStep = rawSteps[rawSteps.length - 1];
+          toStep = rawSteps[rawSteps.length - 1];
+          segP = 1.0;
+        }} else {{
+          toStep = rawSteps[nextIdx];
+          fromStep = nextIdx > 0 ? rawSteps[nextIdx - 1] : {{ target: 'rest' }};
+          const tp = Number(toStep.p || 0);
+          const gStart = tp - glideDur;
+          if (t <= gStart) {{
+            segP = 0.0;
+          }} else {{
+            const g = Math.max(0, Math.min(1, (t - gStart) / glideDur));
+            segP = g < 0.5 ? 2 * g * g : 1 - Math.pow(-2 * g + 2, 2) / 2;
+          }}
         }}
-        const curStep = steps[activeIdx];
-        const prevStep = activeIdx > 0 ? steps[activeIdx - 1] : curStep;
-        const [x0, y0] = getTargetXY(prevStep);
-        const [x1, y1] = getTargetXY(curStep);
-        const sp = Number(curStep.p || 0);
-        const glide = Math.max(0, Math.min(1, (t - sp + 0.10) / 0.14));
-        const ease = glide < 0.5 ? 2 * glide * glide : 1 - Math.pow(-2 * glide + 2, 2) / 2;
-        const cx = x0 + (x1 - x0) * ease;
-        const cy = y0 + (y1 - y0) * ease;
+
+        const [x0, y0] = getTargetXY(fromStep);
+        const [x1, y1] = getTargetXY(toStep);
+        const cx = x0 + (x1 - x0) * segP;
+        const cy = y0 + (y1 - y0) * segP;
 
         const cursorEl = document.getElementById('mouseCursor');
         cursorEl.style.left = cx.toFixed(1) + 'px';
         cursorEl.style.top = cy.toFixed(1) + 'px';
 
         const runBtn = document.getElementById('runBtn');
-        if (curStep.target === 'run_btn' && t >= sp) {{
+        if (t >= rP) {{
           runBtn.classList.add('clicked');
         }} else {{
           runBtn.classList.remove('clicked');
         }}
 
+        // Fire click ripple strictly centered at the clicked target right when t >= step.p
         const rDur = Number(STATE.ripple_dur || 0.36);
-        const age = t - sp;
+        let activeClickStep = null;
+        for (let i = 0; i < rawSteps.length; i++) {{
+          const s = rawSteps[i];
+          const age = t - Number(s.p || 0);
+          if (s.click !== false && age >= 0 && age <= rDur) {{
+            activeClickStep = s;
+          }}
+        }}
         const r1 = document.getElementById('ripple1');
         const r2 = document.getElementById('ripple2');
-        if (curStep.click !== false && age >= 0 && age <= rDur) {{
+        if (activeClickStep) {{
+          const age = t - Number(activeClickStep.p || 0);
           const rp = age / rDur;
-          const sz1 = 22 + rp * 116;
-          const sz2 = 12 + rp * 70;
-          r1.style.left = x1.toFixed(1) + 'px';
-          r1.style.top = y1.toFixed(1) + 'px';
+          const [rx, ry] = getTargetXY(activeClickStep);
+          const sz1 = 20 + rp * 108;
+          const sz2 = 10 + rp * 64;
+          r1.style.left = rx.toFixed(1) + 'px';
+          r1.style.top = ry.toFixed(1) + 'px';
           r1.style.width = sz1.toFixed(1) + 'px';
           r1.style.height = sz1.toFixed(1) + 'px';
           r1.style.opacity = (1 - rp).toFixed(3);
 
-          r2.style.left = x1.toFixed(1) + 'px';
-          r2.style.top = y1.toFixed(1) + 'px';
+          r2.style.left = rx.toFixed(1) + 'px';
+          r2.style.top = ry.toFixed(1) + 'px';
           r2.style.width = sz2.toFixed(1) + 'px';
           r2.style.height = sz2.toFixed(1) + 'px';
           r2.style.opacity = ((1 - rp) * 0.9).toFixed(3);
@@ -779,7 +877,7 @@ def _sync_ide_steps_with_words(
     scene_words: Optional[List[Dict[str, Any]]],
     duration: float,
 ) -> Dict[str, Any]:
-    """Aligns IDE line zoom/click and Run output reveal timing to real spoken Whisper word timestamps."""
+    """Builds multi-step pointer path (focus lines -> Run -> Output Drawer) synced to real Whisper words."""
     if not scene_words or duration <= 0.1:
         return scene
     sc_copy = dict(scene)
@@ -789,32 +887,46 @@ def _sync_ide_steps_with_words(
         return scene
 
     _run_cues = {"run", "execute", "output", "result", "rows", "ms", "fast", "speedup", "boom", "error", "crash", "count", "sum", "verified", "time", "latency"}
-    focus_lines = [int(x) for x in (vd.get("focus_lines") or [1]) if isinstance(x, (int, float)) or str(x).isdigit()]
-    primary_ln = focus_lines[0] if focus_lines else 1
-    code_blob = " ".join(str(x) for x in (vd.get("code_lines") or [])).lower()
+    _result_cues = {"output", "result", "table", "rows", "calls", "trace", "verified", "score", "ms", "pass"}
+    raw_fl = [int(x) for x in (vd.get("focus_lines") or [1]) if isinstance(x, (int, float)) or str(x).isdigit()]
+    if not raw_fl:
+        raw_fl = [1]
+    code_lines = [str(x).lower() for x in (vd.get("code_lines") or [])]
 
-    line_p = 0.12
-    run_p = 0.48
+    line_1 = raw_fl[0]
+    line_2 = raw_fl[1] if len(raw_fl) > 1 and raw_fl[1] != line_1 else None
+    p1 = 0.14
+    p2 = None
+    run_p = 0.50
+    drawer_p = None
+
     for wi, wobj in enumerate(scene_words):
         wt = re.sub(r"[^a-z0-9_]+", "", str(wobj.get("word") or "").lower())
         if not wt:
             continue
-        wp = round(max(0.08, min(0.82, (wi + 0.5) / n_words)), 3)
-        if line_p == 0.12 and (wt in code_blob or wt in ("line", "dekho", "notice", "here", "where", "having", "yield", "loop", "index", "join")):
-            line_p = max(0.08, min(0.30, wp))
-        if wt in _run_cues and wp > line_p + 0.18:
-            run_p = max(line_p + 0.22, min(0.68, wp))
-            break
+        wp = round(max(0.08, min(0.88, (wi + 0.5) / n_words)), 3)
+        if p1 == 0.14 and line_1 <= len(code_lines) and len(wt) >= 3 and wt in code_lines[line_1 - 1]:
+            p1 = max(0.10, min(0.28, wp))
+        elif line_2 and p2 is None and line_2 <= len(code_lines) and len(wt) >= 3 and wt in code_lines[line_2 - 1] and wp > p1 + 0.10:
+            p2 = max(p1 + 0.12, min(0.42, wp))
+        elif wt in _run_cues and wp > (p2 or p1) + 0.16 and run_p == 0.50:
+            run_p = max((p2 or p1) + 0.18, min(0.66, wp))
+        elif wt in _result_cues and wp > run_p + 0.12 and drawer_p is None:
+            drawer_p = max(run_p + 0.14, min(0.86, wp))
 
-    vd["ide_steps"] = [
-        {"line": primary_ln, "p": line_p, "click": True},
-        {"target": "run_btn", "p": run_p, "click": True},
-    ]
+    steps_out: List[Dict[str, Any]] = [{"line": line_1, "p": p1, "x_frac": 0.58, "click": True}]
+    if line_2:
+        steps_out.append({"line": line_2, "p": p2 or round(min(run_p - 0.14, p1 + 0.16), 3), "x_frac": 0.62, "click": True})
+    steps_out.append({"target": "run_btn", "p": run_p, "click": True})
+    if drawer_p or True:
+        steps_out.append({"target": "drawer_row", "p": drawer_p or round(min(0.84, run_p + 0.18), 3), "click": False})
+
+    vd["ide_steps"] = steps_out
     callout = dict(vd.get("callout") or {})
-    callout["delay_p"] = round(min(0.40, line_p + 0.05), 3)
+    callout["delay_p"] = round(min(0.40, p1 + 0.04), 3)
     vd["callout"] = callout
     drawer = dict(vd.get("output_drawer") or {})
-    drawer["open_p"] = round(min(0.66, run_p + 0.04), 3)
+    drawer["open_p"] = round(min(0.68, run_p + 0.04), 3)
     vd["output_drawer"] = drawer
     sc_copy["visual_data"] = vd
     return sc_copy
