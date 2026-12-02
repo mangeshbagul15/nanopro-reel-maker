@@ -60,7 +60,7 @@ FORMAT_SPECS = {
 
 EXPORT_QUALITY_PROFILES: Dict[str, Dict[str, Any]] = {
     "auto_hardware": {
-        "label": "⚡ Auto (Local RTX GPU -> 4K 60 FPS | Cloud -> 1080p 60 FPS) [Recommended]",
+        "label": "⚡ Auto (Local RTX GPU -> 1080p 60 FPS Fast Crisp | Cloud -> 1080p 30 FPS) [Recommended]",
     },
     "4k_60fps_ultra": {
         "label": "🚀 4K Ultra-HD (2160×3840) · 60 FPS · High Profile (Local RTX GPU)",
@@ -124,7 +124,7 @@ def resolve_export_quality(choice_key: str = "auto_hardware", is_local: Optional
     local_flag = (sys.platform == "win32") if is_local is None else bool(is_local)
     req = str(choice_key or "auto_hardware").strip().lower()
     if req == "auto_hardware" or req not in EXPORT_QUALITY_PROFILES:
-        eff_key = "4k_60fps_ultra" if local_flag else "1080p_60fps_png"
+        eff_key = "1080p_60fps_png" if local_flag else "1080p_30fps_fast"
     else:
         eff_key = req
     prof = dict(EXPORT_QUALITY_PROFILES[eff_key])

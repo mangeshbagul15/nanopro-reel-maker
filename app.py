@@ -489,7 +489,7 @@ with st.sidebar:
         [k for k, _ in EXPORT_QUALITY_OPTIONS],
         format_func=lambda k: _exp_map.get(k, str(k)),
         key="export_quality_select",
-        help="Auto mode renders 4K UHD (2160×3840) @ 60 FPS with PNG High Profile on Local RTX 3050 GPU, and 1080p @ 60 FPS on Online Cloud Studio.",
+        help="Auto mode renders fast crisp 1080p @ 60 FPS on Local RTX 3050 GPU and 1080p @ 30 FPS on Cloud. Pick 4K Ultra-HD above anytime when needed.",
     )
     active_export = resolve_export_quality(chosen_export_key, is_local=is_local_machine)
     export_fps = int(active_export.get("fps") or VIDEO_FPS)
@@ -891,7 +891,7 @@ with tab_create:
     _dur_mult = {"short": 0.72, "auto": 1.0, "standard": 1.15, "deep_dive": 1.65}.get(duration_option[0], 1.0)
     _res_mult = (2.15 if export_scale >= 1.8 else 1.0) * (1.25 if export_fps >= 50 else 0.85)
     _qg_extra = 22 if chosen_quality_mode != "fast_draft" else 4
-    _base_est_secs = max(35, int(round((72 * _dur_mult * _res_mult) + _qg_extra)))
+    _base_est_secs = max(22, int(round((42 * _dur_mult * _res_mult) + _qg_extra)))
 
     def _fmt_mmss(sec: float) -> str:
         s = max(0, int(round(sec)))
@@ -1524,21 +1524,26 @@ with tab_create:
                     )
                 return idx_i + 1
 
+            from core.web_generative_engine import begin_studio_browser_pool, end_studio_browser_pool
             _par_cap = (6 if (os.cpu_count() or 4) >= 8 else 4) if is_local_machine else 1
             _step3_t0 = time.perf_counter()
             _paint_eta(render_eta_box, f"Rendering 0/{total_sc} Scenes", 45, gen_start_dt, _base_est_secs * 0.62, _step3_t0 - gen_start_perf, running=True)
-            with ThreadPoolExecutor(max_workers=min(_par_cap, max(1, total_sc))) as pool_ren:
-                futs = [pool_ren.submit(_render_scene_task, (i, sc)) for i, sc in enumerate(aligned_scenes)]
-                done_cnt = 0
-                for fut in as_completed(futs):
-                    fut.result()
-                    done_cnt += 1
-                    _pct_sc = 45 + int(24 * done_cnt / max(1, total_sc))
-                    progress_bar.progress(_pct_sc)
-                    _sc_el = max(0.5, time.perf_counter() - _step3_t0)
-                    _rate = _sc_el / done_cnt
-                    _rem_est = max(6.0, _rate * (total_sc - done_cnt) + (18.0 if export_scale >= 1.8 else 9.0))
-                    _paint_eta(render_eta_box, f"Rendered {done_cnt}/{total_sc} Scenes", _pct_sc, gen_start_dt, _rem_est, time.perf_counter() - gen_start_perf, running=True)
+            begin_studio_browser_pool()
+            try:
+                with ThreadPoolExecutor(max_workers=min(_par_cap, max(1, total_sc))) as pool_ren:
+                    futs = [pool_ren.submit(_render_scene_task, (i, sc)) for i, sc in enumerate(aligned_scenes)]
+                    done_cnt = 0
+                    for fut in as_completed(futs):
+                        fut.result()
+                        done_cnt += 1
+                        _pct_sc = 45 + int(24 * done_cnt / max(1, total_sc))
+                        progress_bar.progress(_pct_sc)
+                        _sc_el = max(0.5, time.perf_counter() - _step3_t0)
+                        _rate = _sc_el / done_cnt
+                        _rem_est = max(6.0, _rate * (total_sc - done_cnt) + (18.0 if export_scale >= 1.8 else 9.0))
+                        _paint_eta(render_eta_box, f"Rendered {done_cnt}/{total_sc} Scenes", _pct_sc, gen_start_dt, _rem_est, time.perf_counter() - gen_start_perf, running=True)
+            finally:
+                end_studio_browser_pool()
 
             if any(str(s.get("visual_type") or "") == "v5_datacenter_park" for s in aligned_scenes):
                 blend_datacenter_scene_transitions(aligned_scenes, all_scene_frame_dirs, transition_frames=max(12, int(round(0.40 * export_fps))))

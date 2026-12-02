@@ -2,6 +2,8 @@ import hashlib
 import json
 import os
 import re
+import sys
+import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -9,6 +11,44 @@ from core.config import DEFAULT_WATERMARK, FORMAT_SPECS, OUTPUT_DIR, VIDEO_FPS, 
 from core.palette_engine import resolve_studio_world
 
 _PROBE_RESULT: Optional[Tuple[bool, Optional[str]]] = None
+_POOL_LOCK = threading.Lock()
+_POOL_ACTIVE = False
+_POOL_BROWSERS: Dict[int, Tuple[Any, Any]] = {}
+
+
+def begin_studio_browser_pool() -> None:
+    """Enables per-thread Chromium reuse across scenes in a single video render."""
+    global _POOL_ACTIVE
+    with _POOL_LOCK:
+        _POOL_ACTIVE = True
+
+
+def end_studio_browser_pool() -> None:
+    """Closes all pooled Chromium instances concurrently when video rendering completes."""
+    global _POOL_ACTIVE
+    with _POOL_LOCK:
+        _POOL_ACTIVE = False
+        items = list(_POOL_BROWSERS.values())
+        _POOL_BROWSERS.clear()
+
+    def _close_pair(pair: Tuple[Any, Any]) -> None:
+        pw, br = pair
+        try:
+            br.close()
+        except Exception:
+            pass
+        try:
+            pw.stop()
+        except Exception:
+            pass
+
+    if len(items) > 1:
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(6, len(items))) as ex:
+            list(ex.map(_close_pair, items))
+    else:
+        for pair in items:
+            _close_pair(pair)
 
 _BROWSER_PATHS = [
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -56,7 +96,9 @@ def detect_web_engine(verify_launch: bool = False) -> Tuple[bool, Optional[str]]
     try:
         from playwright.sync_api import sync_playwright
         p = sync_playwright().start()
-        args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync", "--disable-gpu", "--disable-extensions"]
+        args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync"]
+        if sys.platform != "win32":
+            args.extend(["--disable-gpu", "--disable-extensions"])
         kwargs: Dict[str, Any] = {"headless": True, "args": args}
         if exe_path:
             kwargs["executable_path"] = exe_path
@@ -1057,12 +1099,42 @@ def capture_studio_playwright_frames(
     total_frames = max(18, int(round(duration * eff_fps)))
     jpg_q = 92 if eff_scale >= 1.5 else 95
 
-    try:
-        p = sync_playwright().start()
-    except Exception:
-        return False
-    try:
-        args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync", "--disable-gpu", "--disable-extensions"]
+    tid = threading.get_ident()
+    with _POOL_LOCK:
+        use_pool = _POOL_ACTIVE
+        pooled = _POOL_BROWSERS.get(tid) if use_pool else None
+
+    p = None
+    browser = None
+    owns_browser = True
+    if pooled is not None:
+        pw_c, br_c = pooled
+        try:
+            if br_c.is_connected():
+                p, browser = pw_c, br_c
+                owns_browser = False
+        except Exception:
+            pass
+        if owns_browser:
+            with _POOL_LOCK:
+                _POOL_BROWSERS.pop(tid, None)
+            try:
+                br_c.close()
+            except Exception:
+                pass
+            try:
+                pw_c.stop()
+            except Exception:
+                pass
+
+    if browser is None:
+        try:
+            p = sync_playwright().start()
+        except Exception:
+            return False
+        args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync"]
+        if sys.platform != "win32":
+            args.extend(["--disable-gpu", "--disable-extensions"])
         kwargs: Dict[str, Any] = {
             "headless": True,
             "args": args,
@@ -1072,7 +1144,18 @@ def capture_studio_playwright_frames(
         try:
             browser = p.chromium.launch(**kwargs)
         except Exception:
+            try:
+                p.stop()
+            except Exception:
+                pass
             return False
+        if use_pool:
+            with _POOL_LOCK:
+                if _POOL_ACTIVE:
+                    _POOL_BROWSERS[tid] = (p, browser)
+                    owns_browser = False
+
+    try:
         ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=eff_scale)
         page = ctx.new_page()
         try:
@@ -1106,14 +1189,17 @@ def capture_studio_playwright_frames(
             cur_t = sc_start + lin_p * duration
             word_blend = compute_synced_visual_progress(lin_p, cur_t, words, tone=tone)
             out_file = out_dir / f"frame_{f:04d}.{ext}"
-            # Smart 4K@60fps keyframe reuse during steady pauses / read-hold when progress is unchanged
-            if (
+            # Smart frame cadence: capture 30Hz unique frames at 60fps & reuse steady pauses via zero-copy hardlink
+            is_last = (f == total_frames - 1)
+            should_reuse = (
                 prev_out is not None
-                and eff_scale >= 1.5
-                and eff_fps >= 45
-                and abs(word_blend - last_wb) < 0.0015
-                and (lin_p >= 0.92 or (f % 2 == 1))
-            ):
+                and not is_last
+                and (
+                    (eff_fps >= 45 and (f % 2 == 1))
+                    or (abs(word_blend - last_wb) < 0.0018 and lin_p >= 0.88)
+                )
+            )
+            if should_reuse:
                 try:
                     os.link(prev_out, out_file)
                 except Exception:
@@ -1126,7 +1212,7 @@ def capture_studio_playwright_frames(
                 page.evaluate(_js_step, {"a": round(word_blend, 4), "b": round(lin_p, 4), "ms": frame_ms})
             if cdp is not None:
                 try:
-                    params: Dict[str, Any] = {"format": "png" if ext == "png" else "jpeg", "fromSurface": True}
+                    params: Dict[str, Any] = {"format": "png" if ext == "png" else "jpeg", "fromSurface": True, "optimizeForSpeed": True}
                     if eff_scale > 1.01:
                         params["clip"] = {"x": 0, "y": 0, "width": w, "height": h, "scale": eff_scale}
                     if ext != "png":
@@ -1149,10 +1235,19 @@ def capture_studio_playwright_frames(
             prev_out = out_file
             last_wb = word_blend
         ctx.close()
-        browser.close()
         return True
     finally:
-        p.stop()
+        if owns_browser:
+            try:
+                if browser is not None:
+                    browser.close()
+            except Exception:
+                pass
+            try:
+                if p is not None:
+                    p.stop()
+            except Exception:
+                pass
 
 
 def render_web_generative_frames(

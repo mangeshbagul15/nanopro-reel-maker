@@ -25,14 +25,14 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
     buf_bv = f"{max(16, int(bv_num * 2))}M"
 
     candidates = [
-        # Candidate 1: NVIDIA NVENC High Profile (Prioritized on Local RTX 3050 GPU, p4 preset for fast 4K 60fps)
+        # Candidate 1: NVIDIA NVENC High Profile (Prioritized on Local RTX 3050 GPU, p2 preset for ultra-fast encode)
         (
-            ["-c:v", "h264_nvenc", "-profile:v", "high", "-preset", "p4", "-cq", cq, "-b:v", bv, "-maxrate", max_bv, "-bufsize", buf_bv, "-pix_fmt", "yuv420p"],
+            ["-c:v", "h264_nvenc", "-profile:v", "high", "-preset", "p2", "-cq", cq, "-b:v", bv, "-maxrate", max_bv, "-bufsize", buf_bv, "-pix_fmt", "yuv420p"],
             f"NVIDIA NVENC High Profile ({bv} / CQ {cq})"
         ),
         # Candidate 2: libx264 High Profile CPU (Razor-sharp text/gradients for Cloud & PNG/4K)
         (
-            ["-c:v", "libx264", "-profile:v", "high", "-preset", "fast", "-crf", crf, "-pix_fmt", "yuv420p"],
+            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p"],
             f"libx264 High Profile (CRF {crf})"
         ),
         # Candidate 3: Windows Media Foundation Hardware Acceleration
