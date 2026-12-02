@@ -30,10 +30,11 @@ from core.studio_v31_diagrams import render_diagram_archetype
 from core.studio_v31_metaphors import render_phase2_archetype
 from core.studio_v31_metaphors_ext import render_phase3_archetype
 from core.studio_v31_topology_engines import render_topology_archetype
+from core.studio_v31_ui_panels import render_callout_overlay, render_ui_panel_archetype
 from core.tone_engine import get_tone_profile
 
 HOLOGRAM_V31_MODE = "v31_cyber_hologram"
-HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (230+ Morphable Metaphors · Arch/Flow/ER · 14 Pillars)"
+HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (238 Metaphors · Arch/Flow/ER/IDE/CLI · 14 Pillars)"
 
 _ACCENT_HEX = {
     "cyan": "#22D3EE",
@@ -118,7 +119,8 @@ DIRECTOR, MOTION & SYNC RULES:
    - "rows": 4-5 concrete items {{"id":"#1","k":"exact entity","v":"metric/result","status":"pass|drop|null","target":"left|right"}}
    - For Architecture Diagrams (`cloud_multi_region_architecture`/`arch_vpc_subnet_zones`/`arch_microservice_boundary_map`): include "boundaries": [{{"label":"Region 1"}},{{"label":"Region 2"}}], "service_nodes": [{{"label":"ALB","icon":"alb"}},...], "connectors": [{{"from":0,"to":4,"label":"TGW Peering"}}]
    - For ER Schemas (`sql_er_chen_diagram`/`sql_er_one_to_many_schema`/`de_lakehouse_entity_er_map`): include "entities": ["EMPLOYEE","DEPARTMENT","PROJECT","DEPENDENT"], "attributes": ["Emp_ID (PK)","Name","Salary",...], "relationships": [{{"label":"WORKS_FOR","left_card":"N","right_card":"1"}}]
-   - "code": multi-line executable snippet for code_telemetry_hud, "output_lines": 2-4 console output lines
+   - For Developer/Cloud UI Panels (`ui_ide_editor_focus`, `ui_terminal_cli_runner`, `ui_sql_worksheet_grid`, `ui_cloud_console_dashboard`, `ui_diff_before_after_panel`, `ui_agent_trace_inspector`, `ui_focus_callout_spotlight`): set "active_line", "callout": {{"title":"FOCUS","detail":"1-line insight","line":3}}, "trap_wrong", "trap_right", "code", "output_lines", "rows"
+   - "code": multi-line executable snippet for IDE/SQL/Agent JSON, "output_lines": 2-4 console output lines
    - "metrics": 3 short KPI strings, "quiz_q", "quiz_options" (3), "quiz_answer_idx" (0..2), "takeaway_points" (3), "footer_note": (<=52 chars)
 
 Return STRICT JSON ONLY:
@@ -814,7 +816,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:linear-gradient(172d
  background:linear-gradient(160deg,rgba(8,21,44,.92),rgba(4,10,24,.96));padding:22px;
  display:flex;flex-direction:column;justify-content:space-between;gap:14px;position:relative;overflow:hidden}
 .stage-wrap{flex:1 1 0;min-height:0;position:relative;display:flex;flex-direction:column;overflow:hidden}
-#v31-cam{flex:1 1 0;min-height:0;display:flex;flex-direction:column;position:relative;transform-origin:center center;will-change:transform,opacity}
+#v31-cam{flex:1 1 0;min-height:0;display:flex;flex-direction:column;position:relative;padding:12px 10px;transform-origin:center center;will-change:transform,opacity}
 .stage-svg-box{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
 .stage-svg-box svg{width:100%;height:100%;display:block}
 .kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;flex-shrink:0}
@@ -900,6 +902,11 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
     diag_html = render_diagram_archetype(arch, vd, acc, _esc)
     if diag_html is not None:
         return diag_html
+
+    # Interactive IDE / CLI / SQL Grid / Cloud Console / Diff / Agent Trace UI Workbench Panels
+    ui_html = render_ui_panel_archetype(arch, vd, acc, _esc, _hl_code_html)
+    if ui_html is not None:
+        return ui_html
 
     # Phase 2 Parameterized 2.5D Metaphor Families (32 specialized archetypes)
     phase2_html = render_phase2_archetype(arch, vd, acc, _esc, l_lbl, r_lbl, gate_lbl)
@@ -1432,7 +1439,9 @@ def _build_v31_html(
 
     stage_inner = _render_archetype_stage_html(vd, acc)
     word_timings = _build_word_timings(scene, scene_words=scene_words)
-    cam_mode = str(vd.get("camera_motion") or "push_in")
+    cam_mode = "orbital_drift" if str(vd.get("archetype") or "").startswith("ui_") else str(vd.get("camera_motion") or "push_in")
+    # Keep UI workbench panels subtle-scale so chrome headers & callouts never clip during zoom
+    is_ui_panel = str(vd.get("archetype") or "").startswith("ui_")
     trans_fx = str(vd.get("transition_fx") or "iris_zoom")
     hide_subs = bool(vd.get("_hide_internal_subs", False))
     kara_block = (
@@ -1447,6 +1456,7 @@ document.documentElement.style.setProperty('--acc', ACC);
 document.documentElement.style.setProperty('--accA', ACC + '55');
 const WORD_TIMINGS = {json.dumps(word_timings, ensure_ascii=False)};
 const CAM_MODE = {json.dumps(cam_mode)};
+const IS_UI = {json.dumps(is_ui_panel)};
 const TRANS_FX = {json.dumps(trans_fx)};
 const camEl = document.getElementById('v31-cam');
 const kar = document.getElementById('kara');
@@ -1476,7 +1486,8 @@ window.__setStudioProgress = function(wp, lp) {{
   if (camEl) {{
     const entry = Math.max(0, Math.min(1, L / 0.14));
     let sc = 1.0, tx = 0, ty = 0;
-    if (CAM_MODE === 'pull_out') sc = 1.05 - 0.05 * L;
+    if (IS_UI) {{ sc = 1.0 + 0.014 * L; tx = 0; ty = 0; }}
+    else if (CAM_MODE === 'pull_out') sc = 1.05 - 0.05 * L;
     else if (CAM_MODE === 'pan_focus') {{ sc = 1.035; tx = -12 + 24 * L; }}
     else if (CAM_MODE === 'orbital_drift') {{ sc = 1.02 + 0.018 * Math.sin(L * Math.PI); tx = 8 * Math.sin(L * 3.14); ty = 6 * Math.cos(L * 3.14); }}
     else if (CAM_MODE === 'punch_zoom') sc = L < 0.2 ? 1.0 + 0.05 * (L / 0.2) : 1.05 - 0.035 * ((L - 0.2) / 0.8);

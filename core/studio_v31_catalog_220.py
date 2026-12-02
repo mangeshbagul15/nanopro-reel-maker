@@ -21,9 +21,9 @@ PILLAR_ARCHETYPES_220: Dict[str, Tuple[str, ...]] = {
         "sql_deadlock_cycle_detector", "sql_covering_index_shortcut", "sql_vacuum_tombstone_sweeper",
         "sql_wal_crash_recovery_replay", "sql_read_replica_lag_monitor", "sql_n_plus_1_batch_collapse",
         "sql_composite_index_leftmost_rule", "sql_connection_pool_pgbouncer", "sql_materialized_view_refresh",
-        "sql_er_chen_diagram", "sql_er_one_to_many_schema",
+        "sql_er_chen_diagram", "sql_er_one_to_many_schema", "ui_sql_worksheet_grid",
     ),
-    # 2. Python & Language Runtime Internals (20)
+    # 2. Python & Language Runtime Internals (21)
     "python": (
         "py_stack_heap_towers", "py_gil_toll_bridge", "py_event_loop_orbit",
         "py_generator_lazy_dispenser", "py_decorator_onion_rings", "py_dict_hash_buckets",
@@ -32,8 +32,9 @@ PILLAR_ARCHETYPES_220: Dict[str, Tuple[str, ...]] = {
         "py_slots_memory_compactor", "py_closure_freevar_cell", "py_dataclass_pydantic_validator",
         "py_shallow_vs_deepcopy_tree", "py_bytecode_pvm_disassembler", "py_weakref_cache_eviction",
         "py_lru_cache_decorator_gate", "py_structural_pattern_match_router",
+        "ui_ide_editor_focus",
     ),
-    # 3. AI, LLMs, RAG & Agentic Systems (20)
+    # 3. AI, LLMs, RAG & Agentic Systems (21)
     "ai": (
         "ai_token_prism", "ai_rag_funnel", "ai_react_agent_orbit",
         "ai_attention_heatmap_matrix", "ai_kv_cache_sliding_shelf", "ai_embedding_vector_constellation",
@@ -42,6 +43,7 @@ PILLAR_ARCHETYPES_220: Dict[str, Tuple[str, ...]] = {
         "ai_speculative_decoding_draft", "ai_hybrid_bm25_vector_rrf", "ai_structured_json_constrained_fsm",
         "ai_semantic_cache_hit_gate", "ai_prompt_injection_sandbox_wall", "ai_long_context_rope_scaling",
         "ai_graph_rag_knowledge_mesh", "ai_eval_judge_rubric_scorer",
+        "ui_agent_trace_inspector",
     ),
     # 4. Machine Learning, Deep Learning & MLOps (16)
     "ml": (
@@ -70,7 +72,7 @@ PILLAR_ARCHETYPES_220: Dict[str, Tuple[str, ...]] = {
         "cloud_iam_least_privilege_matrix", "cloud_helm_manifest_layers", "cloud_observability_traces_logs_metrics",
         "cloud_k8s_scheduler_taint_toleration", "cloud_etcd_quorum_control_plane", "cloud_spot_instance_preemption_drain",
         "cloud_multi_region_active_active", "cloud_s3_presigned_direct_upload", "cloud_edge_worker_isolate_mesh",
-        "cloud_multi_region_architecture", "arch_vpc_subnet_zones",
+        "cloud_multi_region_architecture", "arch_vpc_subnet_zones", "ui_cloud_console_dashboard",
     ),
     # 7. System Design, Caching, Queues & Distributed (19)
     "system": (
@@ -135,6 +137,7 @@ PILLAR_ARCHETYPES_220: Dict[str, Tuple[str, ...]] = {
         "code_telemetry_hud", "sys_3am_outage_radar", "logic_before_after_race",
         "quiz_mascot_verdict", "arch_cheat_blueprint_board", "scenario_incident_postmortem_timeline",
         "uni_tradeoff_matrix_quadrant", "uni_decision_flowchart_router", "logic_decision_flowchart",
+        "ui_terminal_cli_runner", "ui_diff_before_after_panel", "ui_focus_callout_spotlight",
     ),
 }
 

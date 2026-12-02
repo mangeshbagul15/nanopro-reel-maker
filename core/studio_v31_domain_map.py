@@ -24,6 +24,7 @@ CROSS_DOMAIN_VISUALS: Tuple[str, ...] = (
     "quiz_mascot_verdict", "arch_cheat_blueprint_board", "sys_3am_outage_radar",
     "scenario_incident_postmortem_timeline", "uni_tradeoff_matrix_quadrant", "uni_decision_flowchart_router",
     "logic_decision_flowchart", "arch_vpc_subnet_zones", "arch_microservice_boundary_map",
+    "ui_ide_editor_focus", "ui_terminal_cli_runner", "ui_diff_before_after_panel", "ui_focus_callout_spotlight",
 )
 
 # Weighted keywords (phrase, weight) per engineering pillar for exact classification
