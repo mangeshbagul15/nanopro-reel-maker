@@ -538,25 +538,19 @@ def _build_sql_i_html(scene: Dict[str, Any], width: int, height: int, tone: str 
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{
     width: {width}px; height: {height}px; overflow: hidden;
-    background:
-      radial-gradient(1200px 800px at 50% -10%, rgba(56,189,248,0.14), transparent 60%),
-      radial-gradient(900px 700px at 85% 110%, rgba(192,132,252,0.10), transparent 60%),
-      radial-gradient(circle at 50% 30%, #0E2A52 0%, #081426 55%, #030712 100%);
+    background: linear-gradient(175deg, #0B1A34 0%, #071226 55%, #030712 100%);
     color: #F8FAFC;
     font-family: "Nirmala UI", "Segoe UI", "Noto Sans Devanagari", system-ui, sans-serif;
   }}
-  .orb {{ position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.5; pointer-events: none; }}
-  .orb.a {{ width: 620px; height: 620px; left: -180px; top: -140px; background: rgba(56,189,248,0.16); animation: drift 14s ease-in-out infinite alternate; }}
-  .orb.b {{ width: 540px; height: 540px; right: -160px; bottom: -120px; background: rgba(244,63,94,0.10); animation: drift 18s ease-in-out infinite alternate-reverse; }}
-  @keyframes drift {{ from {{ transform: translate(0,0) scale(1); }} to {{ transform: translate(60px,40px) scale(1.12); }} }}
+  .orb {{ position: absolute; border-radius: 50%; opacity: 0.65; pointer-events: none; }}
+  .orb.a {{ width: 680px; height: 680px; left: -190px; top: -160px; background: radial-gradient(circle, rgba(56,189,248,0.20) 0%, rgba(56,189,248,0.05) 45%, transparent 72%); }}
+  .orb.b {{ width: 620px; height: 620px; right: -180px; bottom: -140px; background: radial-gradient(circle, rgba(244,63,94,0.14) 0%, rgba(244,63,94,0.03) 45%, transparent 72%); }}
   .grid-bg {{
     position: absolute; inset: 0;
     background-image:
-      linear-gradient(rgba(125,211,252,0.06) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(125,211,252,0.06) 1px, transparent 1px);
+      linear-gradient(rgba(125,211,252,0.042) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(125,211,252,0.042) 1px, transparent 1px);
     background-size: 44px 44px;
-    -webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 45%, #000 30%, transparent 100%);
-            mask-image: radial-gradient(ellipse 90% 80% at 50% 45%, #000 30%, transparent 100%);
   }}
   .root {{
     position: relative; width: 100%; height: 100%; z-index: 2;
@@ -579,16 +573,14 @@ def _build_sql_i_html(scene: Dict[str, Any], width: int, height: int, tone: str 
   .top-row {{ display: flex; align-items: center; justify-content: space-between; }}
   .wm-pill {{
     padding: {int(9*sc)}px {int(22*sc)}px; border-radius: 999px;
-    background: rgba(10,18,36,0.72); border: 1.6px solid rgba(148,163,184,0.30);
-    backdrop-filter: blur(8px);
+    background: rgba(10,18,36,0.92); border: 1.6px solid rgba(148,163,184,0.30);
     font-size: {int(22*sc)}px; font-weight: 800; color: #FFFFFF;
     letter-spacing: 0.4px; box-shadow: 0 6px 20px rgba(0,0,0,0.35);
   }}
   .wm-pill .at {{ color: #FB923C; text-shadow: 0 0 12px rgba(251,146,60,0.6); }}
   .hud-pill {{
     padding: {int(9*sc)}px {int(22*sc)}px; border-radius: 999px;
-    background: rgba(10,18,36,0.72); border: 2px solid {acc}aa;
-    backdrop-filter: blur(8px);
+    background: rgba(10,18,36,0.92); border: 2px solid {acc}aa;
     color: {acc}; font-size: {int(18*sc)}px; font-weight: 900; letter-spacing: 2px;
     box-shadow: 0 0 18px {acc}44, inset 0 0 14px {acc}18;
     text-shadow: 0 0 10px {acc}88;
@@ -601,17 +593,14 @@ def _build_sql_i_html(scene: Dict[str, Any], width: int, height: int, tone: str 
   .headline .acc {{
     background: linear-gradient(92deg, {acc}, #E879F9 55%, {acc});
     -webkit-background-clip: text; background-clip: text; color: transparent;
-    filter: drop-shadow(0 0 14px {acc}66);
   }}
   .stage {{
     flex: 1; position: relative; border-radius: {int(30*sc)}px;
-    background: linear-gradient(160deg, rgba(13,26,52,0.82), rgba(6,12,28,0.88));
+    background: linear-gradient(160deg, rgba(13,26,52,0.94), rgba(6,12,28,0.96));
     border: 1.6px solid rgba(125,211,252,0.22);
     box-shadow:
-      0 30px 70px rgba(0,0,0,0.6),
-      inset 0 1px 0 rgba(255,255,255,0.06),
-      inset 0 0 60px rgba(56,189,248,0.05);
-    backdrop-filter: blur(6px);
+      0 24px 56px rgba(0,0,0,0.58),
+      inset 0 1px 0 rgba(255,255,255,0.06);
     padding: {int(28*sc)}px;
     display: flex; flex-direction: column; justify-content: center; gap: {int(18*sc)}px;
     overflow: hidden;

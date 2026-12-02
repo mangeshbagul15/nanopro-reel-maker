@@ -1048,6 +1048,8 @@ def capture_studio_playwright_frames(
     if not pw_ok:
         return False
 
+    import base64
+    import shutil
     from core.tone_engine import compute_synced_visual_progress
     from playwright.sync_api import sync_playwright
 
@@ -1055,6 +1057,7 @@ def capture_studio_playwright_frames(
     eff_scale = max(1.0, float(res_scale or 1.0))
     ext = "png" if str(frame_ext or "jpg").lower() == "png" else "jpg"
     total_frames = max(18, int(round(duration * eff_fps)))
+    jpg_q = 92 if eff_scale >= 1.5 else 95
 
     p = sync_playwright().start()
     try:
@@ -1065,37 +1068,82 @@ def capture_studio_playwright_frames(
         if exe_path:
             kwargs["executable_path"] = exe_path
         browser = p.chromium.launch(**kwargs)
-        page = browser.new_page(viewport={"width": w, "height": h}, device_scale_factor=eff_scale)
+        ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=eff_scale)
+        page = ctx.new_page()
         try:
             page.set_content(html_doc, wait_until="domcontentloaded", timeout=45000)
         except Exception:
             page.set_content(html_doc, wait_until="commit", timeout=45000)
 
+        try:
+            cdp = ctx.new_cdp_session(page)
+        except Exception:
+            cdp = None
+
         sc_start = float(scene.get("start_time", 0.0))
         words = list(scene_words or [])
+        dur_ms = max(100.0, float(duration) * 1000.0)
+        _js_step = (
+            "(args) => {"
+            "  if (window.__setStudioProgress) window.__setStudioProgress(args.a, args.b);"
+            "  try {"
+            "    for (const an of document.getAnimations()) {"
+            "      if (an.playState !== 'paused') an.pause();"
+            "      an.currentTime = args.ms;"
+            "    }"
+            "  } catch (e) {}"
+            "}"
+        )
+        prev_out: Optional[Path] = None
+        last_wb = -1.0
         for f in range(total_frames):
             lin_p = f / max(1, total_frames - 1)
             cur_t = sc_start + lin_p * duration
             word_blend = compute_synced_visual_progress(lin_p, cur_t, words, tone=tone)
-            if arg_order == "lp_wp":
-                page.evaluate(
-                    "(args) => { if (window.__setStudioProgress) window.__setStudioProgress(args.lp, args.wp); }",
-                    {"lp": round(lin_p, 4), "wp": round(word_blend, 4)},
-                )
-            else:
-                page.evaluate(
-                    "(args) => { if (window.__setStudioProgress) window.__setStudioProgress(args.wp, args.lp); }",
-                    {"wp": round(word_blend, 4), "lp": round(lin_p, 4)},
-                )
             out_file = out_dir / f"frame_{f:04d}.{ext}"
+            # Smart 4K@60fps keyframe reuse during steady pauses / read-hold when progress is unchanged
+            if (
+                prev_out is not None
+                and eff_scale >= 1.5
+                and eff_fps >= 45
+                and abs(word_blend - last_wb) < 0.0015
+                and (lin_p >= 0.92 or (f % 2 == 1))
+            ):
+                try:
+                    os.link(prev_out, out_file)
+                except Exception:
+                    shutil.copyfile(prev_out, out_file)
+                continue
+            frame_ms = round(lin_p * dur_ms, 2)
+            if arg_order == "lp_wp":
+                page.evaluate(_js_step, {"a": round(lin_p, 4), "b": round(word_blend, 4), "ms": frame_ms})
+            else:
+                page.evaluate(_js_step, {"a": round(word_blend, 4), "b": round(lin_p, 4), "ms": frame_ms})
+            if cdp is not None:
+                try:
+                    params: Dict[str, Any] = {"format": "png" if ext == "png" else "jpeg", "fromSurface": True}
+                    if eff_scale > 1.01:
+                        params["clip"] = {"x": 0, "y": 0, "width": w, "height": h, "scale": eff_scale}
+                    if ext != "png":
+                        params["quality"] = jpg_q
+                    res = cdp.send("Page.captureScreenshot", params)
+                    out_file.write_bytes(base64.b64decode(res["data"]))
+                    prev_out = out_file
+                    last_wb = word_blend
+                    continue
+                except Exception:
+                    cdp = None
             try:
                 if ext == "png":
-                    page.screenshot(path=str(out_file), type="png", timeout=90000)
+                    page.screenshot(path=str(out_file), type="png", timeout=90000, animations="disabled")
                 else:
-                    page.screenshot(path=str(out_file), type="jpeg", quality=96, timeout=90000)
+                    page.screenshot(path=str(out_file), type="jpeg", quality=jpg_q, timeout=90000, animations="disabled")
             except Exception:
                 page.screenshot(path=str(out_file), type="jpeg" if ext == "jpg" else "png",
                                 quality=90, timeout=90000, animations="allow", caret="initial")
+            prev_out = out_file
+            last_wb = word_blend
+        ctx.close()
         browser.close()
         return True
     finally:

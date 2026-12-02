@@ -50,6 +50,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v18_sql_xray_hub", "🧬 Studio V18 — SQL X-Ray Hub (9:16 Vertical · JOIN Trap + Window Ranks + Index Seek — 3-in-1 SQL Deep Dive)"),
     ("v19_sql_cte_subquery", "🧬 Studio V19 — SQL CTE vs SUBQUERY X-Ray Hub (9:16 Vertical · WITH Clause Power vs Nested Query Trap)"),
     ("v29_sql_interview_pack", "🗄️ Studio SQL Interview Pack — Theory + Live Query Editor (Auto-detects 15 SQL Topics)"),
+    ("v30_topic_ai_lab", "🧪 Studio V30 — AI Topic Lab (Zero-Hardcode · Any Topic/Scenario · Full FX: Camera Zoom, Live Code Lab, Alerts, Quiz, Cheat-Sheet)"),
 ]
 
 
@@ -70,6 +71,7 @@ def is_studio_v2_mode(mode_key: str) -> bool:
         "v11_security_supplychain",
         "v12_radial_canvas",
         "v29_sql_interview_pack",
+        "v30_topic_ai_lab",
         "v5_live_ide",
         "v7_blueprint_whiteboard",
     ) or mk in STUDIO_PRO_KEYS
@@ -106,6 +108,8 @@ def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto"
         return "radial_canvas"
     if mk == "v29_sql_interview_pack":
         return "sql_interview_pack"
+    if mk == "v30_topic_ai_lab":
+        return "topic_ai_lab"
 
     low = f" {str(topic or '').lower()} "
     radial_kw = (
@@ -5081,6 +5085,21 @@ def generate_v2_timeline(
             hook_style=hook_style,
             cta_style=cta_style,
             cta_keyword=cta_keyword,
+        )
+    elif sub == "topic_ai_lab":
+        from core.studio_topic_ai_lab import generate_topic_lab_timeline
+        tl = generate_topic_lab_timeline(
+            topic,
+            mode_key=sub,
+            tone=tone,
+            duration_mode=duration_mode,
+            voice=voice,
+            watermark=wm_clean,
+            audience_level=audience_level,
+            hook_style=hook_style,
+            cta_style=cta_style,
+            cta_keyword=cta_keyword,
+            detail_mode="standard",
         )
     elif sub == "radial_canvas":
         tl = _generate_v12_radial_canvas_llm(

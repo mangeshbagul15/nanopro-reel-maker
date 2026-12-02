@@ -80,6 +80,7 @@ from core.studio_pro_engines import (
     render_studio_pro_scene_frames,
 )
 from core.studio_sql_interview import SQL_INTERVIEW_MODE, render_sql_interview_scene_frames
+from core.studio_topic_ai_lab import TOPIC_LAB_MODE, render_topic_lab_scene_frames
 from core.uploader import (
     upload_to_r2,
     list_r2_videos,
@@ -161,7 +162,7 @@ st.markdown(
     '</div>',
     unsafe_allow_html=True,
 )
-st.markdown('<div class="sub-title">2026 Smart Director &amp; Studio V2–V5 — Vector Storyboard, Isometric World, Live IDE, Blueprint Whiteboard, Data Center &amp; 1,221 Semantic Engines.</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-title">2026 Smart Director &amp; Studio V2–V30 — Vector Storyboard, Isometric World, Live IDE, Blueprint Whiteboard, Data Center, Agent/Cost/Batch/Vibe/Cyber/SQL X-Ray &amp; AI Topic Lab.</div>', unsafe_allow_html=True)
 
 # Create main tabs BEFORE sidebar R2/status blocks so main interactive studio stays snappy
 tab_create, tab_storage = st.tabs(["🎬 Create New Reel", "☁️ Cloudflare R2 Media & Storage Manager"])
@@ -516,7 +517,8 @@ with st.sidebar:
             "• **Studio V2 — Spatial Isometric (`@thetechypenguin`):** Continuous 2.5D Architecture World + Camera Fly + Top HUD\n"
             "• **Studio V3 — Live IDE (`Python / SQL`):** Code highlight + mouse click ripple + callout bubble + live output drawer\n"
             "• **Studio V4 — Blueprint Whiteboard (`Excalidraw`):** Dark blueprint grid + hand-drawn marker diagrams + sticky bubbles\n"
-            "• **Studio V5 — Enterprise Data Center (`10 Depts · 25 Specialists`):** Fast 1-Scene Fly-In (`Camera / Drone / Fiber`) → Engineer Desk → Instant Topic Deep-Dive",
+            "• **Studio V5 — Enterprise Data Center (`10 Depts · 25 Specialists`):** Fast 1-Scene Fly-In (`Camera / Drone / Fiber`) → Engineer Desk → Instant Topic Deep-Dive\n"
+            "• **Studio V6–V12 & V17–V30:** Agent Loop (`V6`), Cost Room (`V7`), BFSI Batch (`V8`), Vibe Coding (`V9`), Mega World (`V10`), Cyber Supply-Chain (`V11`), Radial Canvas (`V12`), SQL X-Ray (`V17–V19`), SQL Interview Pack (`V29`), AI Topic Lab (`V30`)",
             icon="✨",
         )
     else:
@@ -1235,7 +1237,7 @@ with tab_create:
                     if sc_start - 0.1 <= float(w.get("start", 0.0)) <= sc_end + 0.1
                 ]
                 v_type = str(sc_obj.get("visual_type") or "")
-                if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle", "v9_vibe_coding", "v10_mega_world_pro", "v11_security_supplychain", "v12_radial_canvas", SQL_INTERVIEW_MODE) or v_type in STUDIO_PRO_KEYS:
+                if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle", "v9_vibe_coding", "v10_mega_world_pro", "v11_security_supplychain", "v12_radial_canvas", SQL_INTERVIEW_MODE, TOPIC_LAB_MODE) or v_type in STUDIO_PRO_KEYS:
                     sc_obj.setdefault("visual_data", {})["watermark"] = channel_watermark
                 if v_type == "v2_vector_storyboard":
                     render_v2_vector_scene_frames(
@@ -1389,6 +1391,18 @@ with tab_create:
                         frame_ext=export_ext,
                         fast_mode=(export_scale <= 1.0 and export_fps <= 30),
                     )
+                elif v_type == TOPIC_LAB_MODE:
+                    render_topic_lab_scene_frames(
+                        sc_obj,
+                        idx_i + 1,
+                        format_ratio=aspect_ratio[0],
+                        scene_words=sc_words,
+                        tone=chosen_tone,
+                        fps=export_fps,
+                        res_scale=export_scale,
+                        frame_ext=export_ext,
+                        fast_mode=(export_scale <= 1.0 and export_fps <= 30),
+                    )
                 elif v_type in STUDIO_PRO_KEYS:
                     render_studio_pro_scene_frames(
                         sc_obj,
@@ -1417,7 +1431,8 @@ with tab_create:
                     )
                 return idx_i + 1
 
-            with ThreadPoolExecutor(max_workers=min(4, max(1, total_sc))) as pool_ren:
+            _par_cap = 6 if (is_local_machine and (os.cpu_count() or 4) >= 8) else 4
+            with ThreadPoolExecutor(max_workers=min(_par_cap, max(1, total_sc))) as pool_ren:
                 futs = [pool_ren.submit(_render_scene_task, (i, sc)) for i, sc in enumerate(aligned_scenes)]
                 done_cnt = 0
                 for fut in as_completed(futs):
@@ -1839,6 +1854,12 @@ with tab_create:
                             st.markdown(f"- **SQL Interview Pack:** `{v_data.get('blueprint_label') or v_data.get('blueprint')}` • phase `{v_data.get('phase')}`")
                             if v_data.get("sql"):
                                 st.code(str(v_data.get("sql"))[:200], language="sql")
+                        elif v_type == TOPIC_LAB_MODE:
+                            st.markdown(f"- **AI Topic Lab:** phase `{v_data.get('phase')}` • lang `{v_data.get('lang', 'none')}`")
+                            if v_data.get("code"):
+                                st.code(str(v_data.get("code"))[:240], language=str(v_data.get("lang") or "python"))
+                            if v_data.get("cheat_rows"):
+                                st.markdown("- **Cheat Rows:** " + " · ".join(f"`{r.get('k')}`" for r in v_data.get("cheat_rows", []) if isinstance(r, dict)))
                         elif v_type in STUDIO_PRO_KEYS:
                             st.markdown(f"- **Pro Studio Engine:** `{sc.get('routed_engine') or v_type}` (`{v_type}`)")
                         elif v_type == "architecture_flow":
