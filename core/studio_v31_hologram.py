@@ -1,15 +1,13 @@
 """
-Studio V31 — 2.5D Cyber Hologram Director (Phase 1: 22 Morphable 3D/2.5D Metaphors).
+Studio V31 — 2.5D Cyber Hologram Director (Phase 2: 54 Morphable 3D/2.5D Metaphors).
 
 Zero-limit, topic-adaptive 2.5D isometric holographic reel engine covering:
-  * SQL & Database Internals (Glass Filter Gate, Magnetic 3D Buckets, Hologram Slabs,
-    Dual Laser X-Ray, JOIN Magnet Bridge, B+ Tree Seek, Order/Trophy Board)
-  * Python & Software Internals (Stack vs Heap Towers, GIL Toll Bridge, Asyncio Event Loop,
-    Live Code + Telemetry HUD)
-  * AI, LLM, RAG & Agents (Token Vector Prism, RAG Hybrid Funnel, ReAct/MCP Agent Orbit)
-  * Data Engineering & Cloud (CDC WAL Stream, Micro-Partition Pruning Cubes, Medallion Tiers)
-  * System Scenarios & Logic (3AM P0 Outage Radar, Circuit Breaker Switch, Rate Limiter Valve,
-    Before/After Race, Quiz + Optional Indian Tech Host Mascot Verdict)
+  * SQL & Database Internals (12 archetypes)
+  * Python & Software Internals (9 archetypes)
+  * AI, LLM, RAG & Agents (10 archetypes)
+  * Data Engineering & Cloud Pipelines (8 archetypes)
+  * Cloud, Distributed Systems & Reliability (8 archetypes)
+  * Algorithms, Security & Architecture Blueprints (7 archetypes)
 
 Built for fast deterministic 4K 60fps capture (`capture_studio_playwright_frames`) —
 uses zero heavy CSS blur filters, crisp inline 2.5D isometric SVG geometry, single-pass
@@ -25,10 +23,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from core.config import DEFAULT_WATERMARK, FORMAT_SPECS, GEMINI_API_KEY, GROQ_API_KEY, OUTPUT_DIR, VIDEO_FPS
+from core.studio_v31_metaphors import render_phase2_archetype
 from core.tone_engine import get_tone_profile
 
 HOLOGRAM_V31_MODE = "v31_cyber_hologram"
-HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (22+ Morphable Metaphors · Zero Limit)"
+HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (54 Morphable Metaphors · Zero Limit)"
 
 _ACCENT_HEX = {
     "cyan": "#22D3EE",
@@ -40,7 +39,7 @@ _ACCENT_HEX = {
 }
 
 V31_ARCHETYPES: Tuple[str, ...] = (
-    # SQL & DB
+    # SQL & DB Internals (12)
     "glass_filter_gate",
     "magnetic_buckets",
     "hologram_stack_slabs",
@@ -49,37 +48,72 @@ V31_ARCHETYPES: Tuple[str, ...] = (
     "code_telemetry_hud",
     "join_magnet_bridge",
     "btree_index_seek",
-    # Python & SE
+    "sql_window_sliding_frame",
+    "sql_cte_temp_vault",
+    "sql_mvcc_snapshot_timeline",
+    "sql_acid_vault_commit",
+    # Python & Software Internals (9)
     "py_stack_heap_towers",
     "py_gil_toll_bridge",
     "py_event_loop_orbit",
-    # AI / LLM / Agents
+    "py_generator_lazy_dispenser",
+    "py_decorator_onion_rings",
+    "py_dict_hash_buckets",
+    "py_gc_refcount_sweep",
+    "py_context_manager_airlock",
+    "py_async_coro_lanes",
+    # AI / LLM / RAG / Agents (10)
     "ai_token_prism",
     "ai_rag_funnel",
     "ai_react_agent_orbit",
-    # Data Engineering
+    "ai_attention_heatmap_matrix",
+    "ai_kv_cache_sliding_shelf",
+    "ai_embedding_vector_constellation",
+    "ai_lora_adapter_ribbon",
+    "ai_moe_router_switchboard",
+    "ai_hallucination_grounded_shield",
+    "ai_multi_agent_supervisor_mesh",
+    # Data Engineering & Streaming (8)
     "de_cdc_wal_stream",
     "de_partition_pruning",
     "de_medallion_tiers",
-    # Scenario / System / Logic
+    "de_spark_shuffle_mesh",
+    "de_delta_iceberg_time_travel",
+    "de_bloom_filter_bitarray",
+    "de_dag_orchestrator_graph",
+    "de_backpressure_buffer_tank",
+    # Cloud & Distributed Systems (8)
     "sys_circuit_breaker",
     "sys_rate_limiter",
     "sys_3am_outage_radar",
+    "sys_consistent_hash_ring",
+    "sys_cdn_cache_hit_shield",
+    "sys_load_balancer_health_mesh",
+    "sys_dlq_quarantine_chute",
+    "sys_cap_theorem_triangle",
+    # Algorithms, Security & Architecture Blueprints (7)
     "logic_before_after_race",
     "quiz_mascot_verdict",
+    "algo_two_pointer_pincer",
+    "algo_dp_memo_grid",
+    "algo_bfs_dfs_wavefront",
+    "sec_zero_trust_jwt_gateway",
+    "arch_cheat_blueprint_board",
 )
 
 
 def _classify_v31_domain_and_style(topic: str) -> Tuple[str, str]:
     low = f" {str(topic or '').lower()} "
-    if any(k in low for k in ("sql", "join", "where", "having", "group by", "window", "cte", "index", "postgres", "mysql", "query", "null", "database", "select ")):
+    if any(k in low for k in ("sql", "join", "where", "having", "group by", "window", "cte", "index", "postgres", "mysql", "query", "null", "database", "select ", "acid", "mvcc")):
         dom = "sql"
-    elif any(k in low for k in ("python", "gil", "asyncio", "decorator", "generator", "stack", "heap", "memory", "thread", "pandas", "oop", "dict", "list", "with open", "file")):
+    elif any(k in low for k in ("python", "gil", "asyncio", "decorator", "generator", "stack", "heap", "memory", "thread", "pandas", "oop", "dict", "list", "with open", "file", "gc ")):
         dom = "python"
-    elif any(k in low for k in ("rag", "llm", "agent", "mcp", "token", "embedding", "vector", "attention", "transformer", "prompt", "ai ", "langgraph", "pytorch")):
+    elif any(k in low for k in ("rag", "llm", "agent", "mcp", "token", "embedding", "vector", "attention", "transformer", "prompt", "ai ", "langgraph", "pytorch", "lora", "moe", "kv cache")):
         dom = "ai"
-    elif any(k in low for k in ("kafka", "cdc", "debezium", "spark", "iceberg", "snowflake", "parquet", "etl", "elt", "medallion", "warehouse", "lakehouse", "pipeline", "airflow")):
+    elif any(k in low for k in ("kafka", "cdc", "debezium", "spark", "iceberg", "snowflake", "parquet", "etl", "elt", "medallion", "warehouse", "lakehouse", "pipeline", "airflow", "delta", "bloom")):
         dom = "de"
+    elif any(k in low for k in ("two pointer", "dynamic programming", "dp ", "bfs", "dfs", "tree", "graph", "binary search", "algorithm", "leetcode", "jwt", "oauth", "zero trust", "auth")):
+        dom = "algo"
     else:
         dom = "system"
 
@@ -140,19 +174,20 @@ Detected Domain: {domain} | Teaching Style: {teaching_style} | Audience: {audien
 Target Pacing (NO hard scene limit — pick exact scenes needed for clarity): {sc_guide}
 {lang_instr}
 
-AVAILABLE 22 MORPHABLE 2.5D ARCHETYPES (NEVER repeat the same archetype consecutively!):
+AVAILABLE 54 MORPHABLE 2.5D ARCHETYPES (NEVER repeat the same archetype consecutively!):
 {arch_menu}
 
-MUTATION & DEPTH RULES:
-1. Pick the BEST-FIT archetypes from the 22 above for THIS specific topic & teaching style:
-   - Scenario / Outage: start with sys_3am_outage_radar or glass_filter_gate -> sys_circuit_breaker / sys_rate_limiter -> logic_before_after_race -> quiz_mascot_verdict.
-   - SQL: mix hologram_stack_slabs, glass_filter_gate, magnetic_buckets, dual_laser_xray, join_magnet_bridge, btree_index_seek, sorted_trophy_board, code_telemetry_hud.
-   - Python: mix code_telemetry_hud, py_stack_heap_towers, py_gil_toll_bridge, py_event_loop_orbit, dual_laser_xray, logic_before_after_race.
-   - AI / RAG / Agents: mix ai_token_prism, ai_rag_funnel, ai_react_agent_orbit, hologram_stack_slabs, logic_before_after_race, code_telemetry_hud.
-   - Data Eng / Pipelines: mix de_cdc_wal_stream, de_partition_pruning, de_medallion_tiers, glass_filter_gate, magnetic_buckets, sorted_trophy_board.
+MUTATION & DEPTH RULES (Phase 2 Full 54-Metaphor Director):
+1. Decide the optimal scene count freely (zero limit) for "{topic}" based on `{sc_guide}` and teaching style (`{teaching_style}`), mixing diverse archetypes so every reel feels custom-directed:
+   - Scenario / Outage: sys_3am_outage_radar -> sys_circuit_breaker / sys_rate_limiter / sys_dlq_quarantine_chute / sys_load_balancer_health_mesh -> logic_before_after_race -> arch_cheat_blueprint_board / quiz_mascot_verdict.
+   - SQL / DB: hologram_stack_slabs, glass_filter_gate, magnetic_buckets, dual_laser_xray, join_magnet_bridge, btree_index_seek, sql_window_sliding_frame, sql_cte_temp_vault, sql_mvcc_snapshot_timeline, sql_acid_vault_commit, sorted_trophy_board, code_telemetry_hud.
+   - Python / Internals: code_telemetry_hud, py_stack_heap_towers, py_gil_toll_bridge, py_event_loop_orbit, py_generator_lazy_dispenser, py_decorator_onion_rings, py_dict_hash_buckets, py_gc_refcount_sweep, py_context_manager_airlock, py_async_coro_lanes.
+   - AI / RAG / Agents: ai_token_prism, ai_rag_funnel, ai_react_agent_orbit, ai_attention_heatmap_matrix, ai_kv_cache_sliding_shelf, ai_embedding_vector_constellation, ai_lora_adapter_ribbon, ai_moe_router_switchboard, ai_hallucination_grounded_shield, ai_multi_agent_supervisor_mesh.
+   - Data Eng / Streaming: de_cdc_wal_stream, de_partition_pruning, de_medallion_tiers, de_spark_shuffle_mesh, de_delta_iceberg_time_travel, de_bloom_filter_bitarray, de_dag_orchestrator_graph, de_backpressure_buffer_tank.
+   - Cloud / Algo / Security: sys_consistent_hash_ring, sys_cdn_cache_hit_shield, sys_cap_theorem_triangle, algo_two_pointer_pincer, algo_dp_memo_grid, algo_bfs_dfs_wavefront, sec_zero_trust_jwt_gateway, arch_cheat_blueprint_board.
 2. Customize EVERY scene's `visual_data` with concrete real entities, queries/code, row labels, numbers, and trap vs fix insights strictly about "{topic}".
 3. `visual_data` schema per scene:
-   - "archetype": one of the 22 archetype names above
+   - "archetype": one of the 54 archetype names above
    - "accent_color": "cyan"|"emerald"|"amber"|"rose"|"purple"|"blue"
    - "hud_pill": short uppercase badge (<=28 chars)
    - "scene_kicker": short step subtitle
@@ -428,6 +463,62 @@ def _fallback_v31_scenes(topic: str, domain: str, style: str, watermark: str, ct
                     "quiz_options": ["Higher Temperature", "Hybrid Retrieval + Citations", "Skipping Guardrails"],
                     "quiz_answer_idx": 1,
                     "takeaway_points": ["Embeddings encode meaning", "Rerank before generation", "Enforce tool guardrails"],
+                    "footer_note": cta,
+                },
+            },
+        ]
+
+    # Algo / Security rich fallback arc
+    if domain == "algo":
+        is_sec = any(k in topic.lower() for k in ("jwt", "oauth", "auth", "zero trust", "security"))
+        return [
+            {
+                "role": "hook", "sfx_cue": "punch_impact",
+                "narration": f"Interview में {short} बार-बार पूछा जाता है — आज 2.5D X-Ray से logic हमेशा के लिए clear हो जाएगा!",
+                "visual_data": {
+                    "archetype": "sec_zero_trust_jwt_gateway" if is_sec else "algo_two_pointer_pincer",
+                    "accent_color": "cyan",
+                    "hud_pill": "ZERO-TRUST GATEWAY" if is_sec else "O(N) ALGO X-RAY",
+                    "scene_kicker": "STEP-BY-STEP VISUAL MECHANISM",
+                    "headline_white": f"{t0} Logic", "headline_accent": "Cracked Visually!",
+                    "metrics": ["O(N) OPTIMAL", "O(1) SPACE", "INTERVIEW FAVORITE"],
+                    "footer_note": "See pointers & checks converge in real time!",
+                },
+            },
+            {
+                "role": "mechanism", "sfx_cue": "pop_snap",
+                "narration": "अंदर हर step और memory table कैसे भरती है — बिना रट्टा मारे visualize करो!",
+                "visual_data": {
+                    "archetype": "algo_bfs_dfs_wavefront" if any(k in topic.lower() for k in ("bfs", "dfs", "tree", "graph")) else "algo_dp_memo_grid",
+                    "accent_color": "purple",
+                    "hud_pill": "STATE TRANSITION", "scene_kicker": "SUBPROBLEM & WAVEFRONT",
+                    "headline_white": "State & Path", "headline_accent": "Visualized!",
+                    "metrics": ["NO RECOMPUTE", "CLEAN GRAPH", "EDGE SAFE"],
+                    "footer_note": "Every transition builds cleanly on previous state!",
+                },
+            },
+            {
+                "role": "proof", "sfx_cue": "whoosh",
+                "narration": "Brute force बनाम optimal approach का speed फर्क खुद देखो!",
+                "visual_data": {
+                    "archetype": "logic_before_after_race", "accent_color": "emerald",
+                    "hud_pill": "COMPLEXITY RACE", "scene_kicker": "O(N²) vs OPTIMAL",
+                    "headline_white": "Brute Force", "headline_accent": "vs Optimal!",
+                    "left_label": "Naive Nested Loop", "right_label": f"Optimal {t0}",
+                    "rows": [{"id": "OLD", "k": "O(N²)", "v": "12.8s TLE", "status": "drop"}, {"id": "NEW", "k": "Optimal", "v": "0.02s AC ✓", "status": "pass"}],
+                    "metrics": ["600x FASTER", "PASSES 10^5", "ZERO TLE"],
+                    "footer_note": "Optimal invariant eliminates redundant inner scans!",
+                },
+            },
+            {
+                "role": "cta", "sfx_cue": "success_chime",
+                "narration": f"यह complete 2.5D blueprint save करो — interview से पहले 30 सेकंड में revise होगा! {cta}",
+                "visual_data": {
+                    "archetype": "arch_cheat_blueprint_board", "accent_color": "amber",
+                    "hud_pill": "CHEAT BLUEPRINT", "scene_kicker": "FINAL TAKEAWAY",
+                    "headline_white": f"{t0} Mastered", "headline_accent": "— Save It!",
+                    "slabs": [f"Core Pattern: {t0}", "Invariant Check First", "Avoid O(N²) Nested Loops", "Handle Empty/Boundary Edge"],
+                    "takeaway_points": ["Visualize invariant before coding", "Verify time & space complexity", cta],
                     "footer_note": cta,
                 },
             },
@@ -717,6 +808,11 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
     gate_lbl = str(vd.get("gate_label") or "FILTER GATE")[:24]
     l_lbl = str(vd.get("left_label") or "STREAM A")[:22]
     r_lbl = str(vd.get("right_label") or "STREAM B")[:22]
+
+    # Phase 2 Parameterized 2.5D Metaphor Families (32 specialized archetypes)
+    phase2_html = render_phase2_archetype(arch, vd, acc, _esc, l_lbl, r_lbl, gate_lbl)
+    if phase2_html is not None:
+        return phase2_html
 
     # 1. GLASS FILTER GATE (Image 7 inspired: Cylinder -> Angled Glass Wall -> Pass vs Red DISCARDED)
     if arch == "glass_filter_gate":
@@ -1212,6 +1308,7 @@ def _build_v31_html(scene: Dict[str, Any], width: int, height: int, tone: str = 
     )
 
     js = f"""
+(function(){{
 const ACC = {json.dumps(acc)};
 document.documentElement.style.setProperty('--acc', ACC);
 document.documentElement.style.setProperty('--accA', ACC + '55');
@@ -1243,6 +1340,7 @@ window.__setStudioProgress = function(wp, lp) {{
   }});
 }};
 window.__setStudioProgress(0.15, 0.15);
+}})();
 """
     return (
         f"<!DOCTYPE html><html><head><meta charset='utf-8'/><style>{_V31_CSS}</style></head>"
