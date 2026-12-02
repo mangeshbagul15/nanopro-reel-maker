@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Tuple
 
-from core.studio_v31_catalog_220 import ALL_220_ARCHETYPES, PILLAR_ARCHETYPES_220
+from core.studio_v31_catalog_220 import ALL_220_ARCHETYPES, PILLAR_ARCHETYPES_220, infer_topology_spec
 
 PILLAR_ARCHETYPES = PILLAR_ARCHETYPES_220
 ALL_V31_ARCHETYPES = ALL_220_ARCHETYPES
@@ -24,7 +24,8 @@ CROSS_DOMAIN_VISUALS: Tuple[str, ...] = (
     "quiz_mascot_verdict", "arch_cheat_blueprint_board", "sys_3am_outage_radar",
     "scenario_incident_postmortem_timeline", "uni_tradeoff_matrix_quadrant", "uni_decision_flowchart_router",
     "logic_decision_flowchart", "arch_vpc_subnet_zones", "arch_microservice_boundary_map",
-    "ui_ide_editor_focus", "ui_terminal_cli_runner", "ui_diff_before_after_panel", "ui_focus_callout_spotlight",
+    "ui_ide_editor_focus", "ui_terminal_cli_runner", "ui_diff_before_after_panel",
+    "ui_focus_callout_spotlight", "de_etl_icon_pipeline", "brand_ai_cloud_ecosystem_grid",
 )
 
 # Weighted keywords (phrase, weight) per engineering pillar for exact classification
@@ -107,6 +108,25 @@ _PILLAR_SIGNALS: Dict[str, Tuple[Tuple[str, int], ...]] = {
         ("deepcopy", 7), ("weakref", 8), ("lru_cache", 7), ("bytecode", 7), ("stack vs heap", 8),
         ("gc ", 6), ("multiprocessing", 6), ("with open", 7), ("pandas", 5), ("dict", 4),
     ),
+    "sap_erp": (
+        ("sap", 8), ("abap", 9), ("s/4hana", 9), ("s4hana", 9), ("hana", 7), ("fiori", 8),
+        ("idoc", 9), ("bapi", 9), ("odata", 7), ("netweaver", 8), ("btp", 7), ("acdoca", 9),
+        ("cds view", 8), ("erp", 6), ("clean core", 7),
+    ),
+    "brand_eco": (
+        ("claude code", 9), ("claude", 7), ("chatgpt", 8), ("gemini", 7), ("antigravity", 8),
+        ("cursor", 7), ("snowflake", 7), ("databricks", 7), ("oracle", 7), ("bigquery", 7),
+        ("trino", 8), ("ray ", 7), ("ecosystem", 6),
+    ),
+    "testing_qa": (
+        ("pytest", 8), ("playwright", 7), ("unit test", 8), ("integration test", 8),
+        ("e2e", 7), ("test pyramid", 9), ("mutation test", 8), ("contract test", 8),
+        ("flaky test", 8), ("qa ", 6), ("fuzz", 7), ("k6", 7),
+    ),
+    "mobile_edge": (
+        ("react native", 9), ("flutter", 9), ("ios", 6), ("android", 6), ("mobile", 6),
+        ("fcm", 7), ("apns", 7), ("deep link", 8), ("mqtt", 8), ("ble ", 7), ("wasm", 7),
+    ),
     "system": (
         ("circuit breaker", 8), ("rate limiter", 8), ("consistent hash", 8), ("cdn", 6),
         ("load balancer", 7), ("dlq", 7), ("cap theorem", 8), ("raft", 8), ("saga", 8),
@@ -123,13 +143,36 @@ DOMAIN_COMPATIBLE_PILLARS: Dict[str, Tuple[str, ...]] = {
     "ml": ("ml", "ai", "python", "os_hw", "universal"),
     "de": ("de", "sql", "cloud", "system", "universal"),
     "cloud": ("cloud", "system", "sre", "security", "universal"),
+    "sap_erp": (
+        ("sap", 8), ("abap", 9), ("s/4hana", 9), ("s4hana", 9), ("hana", 7), ("fiori", 8),
+        ("idoc", 9), ("bapi", 9), ("odata", 7), ("netweaver", 8), ("btp", 7), ("acdoca", 9),
+        ("cds view", 8), ("erp", 6), ("clean core", 7),
+    ),
+    "brand_eco": (
+        ("claude code", 9), ("claude", 7), ("chatgpt", 8), ("gemini", 7), ("antigravity", 8),
+        ("cursor", 7), ("snowflake", 7), ("databricks", 7), ("oracle", 7), ("bigquery", 7),
+        ("trino", 8), ("ray ", 7), ("ecosystem", 6),
+    ),
+    "testing_qa": (
+        ("pytest", 8), ("playwright", 7), ("unit test", 8), ("integration test", 8),
+        ("e2e", 7), ("test pyramid", 9), ("mutation test", 8), ("contract test", 8),
+        ("flaky test", 8), ("qa ", 6), ("fuzz", 7), ("k6", 7),
+    ),
+    "mobile_edge": (
+        ("react native", 9), ("flutter", 9), ("ios", 6), ("android", 6), ("mobile", 6),
+        ("fcm", 7), ("apns", 7), ("deep link", 8), ("mqtt", 8), ("ble ", 7), ("wasm", 7),
+    ),
     "system": ("system", "backend_api", "cloud", "sre", "universal"),
     "algo": ("algo", "python", "universal"),
     "security": ("security", "cloud", "backend_api", "system", "universal"),
-    "frontend": ("frontend", "backend_api", "security", "universal"),
-    "backend_api": ("backend_api", "system", "security", "python", "universal"),
+    "frontend": ("frontend", "backend_api", "security", "testing_qa", "universal"),
+    "backend_api": ("backend_api", "system", "security", "python", "testing_qa", "universal"),
     "sre": ("sre", "cloud", "system", "os_hw", "universal"),
     "os_hw": ("os_hw", "python", "system", "ml", "universal"),
+    "sap_erp": ("sap_erp", "sql", "de", "backend_api", "universal"),
+    "brand_eco": ("brand_eco", "ai", "de", "cloud", "universal"),
+    "testing_qa": ("testing_qa", "python", "frontend", "backend_api", "sre", "universal"),
+    "mobile_edge": ("mobile_edge", "frontend", "system", "security", "universal"),
 }
 
 
@@ -325,6 +368,50 @@ def domain_default_payload(domain: str, topic: str) -> Dict[str, Any]:
             ],
             "slabs": ["Register / L1 Hit", "MMU TLB Lookup", "Zero-Copy DMA", "Cache-Aligned Sync ✓"],
         },
+        "sap_erp": {
+            "source_label": "sap_fiori_gui", "gate_label": "ABAP DISPATCHER",
+            "left_label": "APP SERVER / BTP", "right_label": "HANA IN-MEMORY",
+            "rows": [
+                {"id": "S1", "k": "Fiori OData", "v": "UI Request ✓", "status": "pass", "target": "left"},
+                {"id": "S2", "k": "ABAP CDS Pushdown", "v": "12ms Read ✓", "status": "pass", "target": "right"},
+                {"id": "S3", "k": "IDoc Queue", "v": "Async EDI ✓", "status": "pass", "target": "left"},
+                {"id": "S4", "k": "Lock Enqueue", "v": "Dirty Blocked", "status": "drop", "target": "right"},
+            ],
+            "slabs": ["SAP Fiori Presentation", "ABAP NetWeaver App", "CDS View Pushdown", "SAP HANA Columnar ✓"],
+        },
+        "brand_eco": {
+            "source_label": "source_systems", "gate_label": "MULTI-VENDOR BUS",
+            "left_label": "EXTRACT / AI", "right_label": "TRANSFORM / SINK",
+            "rows": [
+                {"id": "B1", "k": "Claude Code / MCP", "v": "Agent Patch ✓", "status": "pass", "target": "left"},
+                {"id": "B2", "k": "AWS S3 -> Snowflake", "v": "Zero-Copy ELT ✓", "status": "pass", "target": "right"},
+                {"id": "B3", "k": "Gemini Long-Ctx", "v": "1M Tokens ✓", "status": "pass", "target": "left"},
+                {"id": "B4", "k": "Oracle CDC", "v": "Sub-Sec Sync ✓", "status": "pass", "target": "right"},
+            ],
+            "slabs": ["Source Systems", "Extract", "Transform", "Load", "Data Sink"],
+        },
+        "testing_qa": {
+            "source_label": "ci_test_runner", "gate_label": "QUALITY PYRAMID",
+            "left_label": "UNIT + CONTRACT", "right_label": "E2E / CANARY",
+            "rows": [
+                {"id": "T1", "k": "Unit Assertions", "v": "120/120 PASS ✓", "status": "pass", "target": "left"},
+                {"id": "T2", "k": "Pact Contract", "v": "Schema Match ✓", "status": "pass", "target": "right"},
+                {"id": "T3", "k": "Flaky Timeout", "v": "Quarantined", "status": "drop", "target": "left"},
+                {"id": "T4", "k": "Playwright DOM", "v": "0 Console Err ✓", "status": "pass", "target": "right"},
+            ],
+            "slabs": ["Fast Unit Suite", "API Contract Broker", "Deterministic Browser E2E", "Production Canary ✓"],
+        },
+        "mobile_edge": {
+            "source_label": "mobile_client", "gate_label": "60FPS / OFFLINE",
+            "left_label": "DEVICE / SQLITE", "right_label": "EDGE / SYNC",
+            "rows": [
+                {"id": "M1", "k": "JSI / Impeller", "v": "60 FPS Render ✓", "status": "pass", "target": "left"},
+                {"id": "M2", "k": "Local SQLite", "v": "0ms Offline ✓", "status": "pass", "target": "left"},
+                {"id": "M3", "k": "JS Bridge Jank", "v": "16ms Drop ⚠", "status": "drop", "target": "right"},
+                {"id": "M4", "k": "CRDT Delta Sync", "v": "Battery Safe ✓", "status": "pass", "target": "right"},
+            ],
+            "slabs": ["Native UI Render", "Local-First Cache", "CRDT Delta Sync", "Edge CDN Verified ✓"],
+        },
         "system": {
             "source_label": "api_gateway", "gate_label": "BREAKER & LIMITER",
             "left_label": "CACHE / FAST", "right_label": "ORIGIN / QUEUE",
@@ -442,7 +529,9 @@ def enforce_scene_coherence(
 
     cleaned: List[Dict[str, Any]] = []
     used_archs: List[str] = []
+    used_topos: List[str] = []
     prev_arch = ""
+    prev_topo = ""
     for i, raw_sc in enumerate(scenes):
         if not isinstance(raw_sc, dict):
             continue
@@ -461,8 +550,22 @@ def enforce_scene_coherence(
         if arch == prev_arch:
             idx_cur = allowed.index(arch) if arch in allowed else 0
             arch = allowed[(idx_cur + 1) % len(allowed)]
+
+        # Topology diversity guard: prevent consecutive or redundant identical topology geometry
+        cur_topo = str(vd.get("morph_style") or infer_topology_spec(arch)["topology"])
+        if cur_topo == prev_topo or (cur_topo in used_topos and len(used_topos) < 9):
+            alt_topo_arch = next(
+                (c for c in allowed if c not in used_archs and infer_topology_spec(c)["topology"] not in used_topos),
+                None,
+            )
+            if alt_topo_arch and not arch.startswith("ui_") and "diagram" not in arch and "flowchart" not in arch and "icon" not in arch:
+                arch = alt_topo_arch
+                cur_topo = infer_topology_spec(arch)["topology"]
+
         prev_arch = arch
+        prev_topo = cur_topo
         used_archs.append(arch)
+        used_topos.append(cur_topo)
 
         vd["archetype"] = arch
         vd["topic"] = topic
@@ -488,6 +591,14 @@ def enforce_scene_coherence(
             vd["rows"] = list(dom_def["rows"])
         if not isinstance(vd.get("slabs"), list) or not vd.get("slabs"):
             vd["slabs"] = list(dom_def["slabs"])
+
+        # Topic <-> Narration alignment audit: surface key spoken entity into footer/KPI if absent
+        nar_tokens = [t for t in re.findall(r"\b[A-Za-z][A-Za-z0-9_+#.-]{2,18}\b", nar) if t.lower() not in {"the", "and", "for", "with", "this", "that", "from", "into"}]
+        vis_blob = " ".join([str(vd.get("footer_note") or ""), str(vd.get("slabs") or ""), str(vd.get("rows") or "")]).lower()
+        if nar_tokens and not any(t.lower() in vis_blob for t in nar_tokens[:4]):
+            if not str(vd.get("footer_note") or "").strip():
+                vd["footer_note"] = f"Focus: {' • '.join(nar_tokens[:3])}"
+
         if not str(vd.get("code") or "").strip():
             vd["code"] = code_def["code"]
         if not str(vd.get("filename") or "").strip():

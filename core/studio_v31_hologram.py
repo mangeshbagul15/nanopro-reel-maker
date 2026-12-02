@@ -27,6 +27,7 @@ from core.studio_v31_domain_map import (
     domain_default_payload,
     enforce_scene_coherence,
 )
+from core.studio_v31_brand_icons import render_brand_and_icon_archetype
 from core.studio_v31_diagrams import render_diagram_archetype
 from core.studio_v31_metaphors import render_phase2_archetype
 from core.studio_v31_metaphors_ext import render_phase3_archetype
@@ -35,7 +36,7 @@ from core.studio_v31_ui_panels import render_callout_overlay, render_ui_panel_ar
 from core.tone_engine import get_tone_profile
 
 HOLOGRAM_V31_MODE = "v31_cyber_hologram"
-HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (238 Metaphors · Arch/Flow/ER/IDE/CLI · 14 Pillars)"
+HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (420 Metaphors · 18 Pillars · Brand/ETL/SAP/ER/IDE)"
 
 _ACCENT_HEX = {
     "cyan": "#22D3EE",
@@ -576,6 +577,55 @@ def _fallback_v31_scenes(topic: str, domain: str, style: str, watermark: str, ct
             },
         ]
 
+    if domain in ("sap_erp", "brand_eco", "testing_qa", "mobile_edge"):
+        dom_pack = domain_default_payload(domain, topic)
+        arch_pair = {
+            "sap_erp": ("sap_3tier_enterprise_stack", "sap_cds_view_pushdown_engine"),
+            "brand_eco": ("brand_ai_cloud_ecosystem_grid", "de_etl_icon_pipeline"),
+            "testing_qa": ("qa_test_pyramid_unit_int_e2e", "ui_terminal_cli_runner"),
+            "mobile_edge": ("mob_react_native_jsi_bridge", "mob_offline_sqlite_crdt_sync"),
+        }[domain]
+        return [
+            {
+                "role": "hook", "sfx_cue": "punch_impact",
+                "narration": f"{short} का असली production flow आज 2.5D Icon & Hologram X-Ray में देखो!",
+                "visual_data": {
+                    "archetype": arch_pair[0], "accent_color": "cyan",
+                    "hud_pill": f"{domain.upper()} PRO", "scene_kicker": "LIVE ECOSYSTEM ARCHITECTURE",
+                    "headline_white": f"{t0} Inside", "headline_accent": "The Stack!",
+                    "left_label": dom_pack["left_label"], "right_label": dom_pack["right_label"],
+                    "rows": dom_pack["rows"], "slabs": dom_pack["slabs"],
+                    "metrics": ["CLEAN ARCH", "PROD VERIFIED", "ZERO LOCKS"],
+                    "footer_note": f"{t0} end-to-end architecture!",
+                },
+            },
+            {
+                "role": "mechanism", "sfx_cue": "pop_snap",
+                "narration": f"हर component — Source, Extract, Transform, Load — आपस में कैसे जुड़ा है देखो!",
+                "visual_data": {
+                    "archetype": arch_pair[1], "accent_color": "emerald",
+                    "hud_pill": "CONNECTED FLOW", "scene_kicker": "COMPONENT CONNECTIONS",
+                    "headline_white": "Connected", "headline_accent": "Pipeline!",
+                    "left_label": dom_pack["left_label"], "right_label": dom_pack["right_label"],
+                    "rows": dom_pack["rows"], "slabs": dom_pack["slabs"],
+                    "metrics": ["CLEAN PIPES", "AUTO SYNC", "ZERO DATA LOSS"],
+                    "footer_note": "Clean directional flows isolate every stage!",
+                },
+            },
+            {
+                "role": "cta", "sfx_cue": "success_chime",
+                "narration": f"यह complete architecture save कर लो! {cta}",
+                "visual_data": {
+                    "archetype": "arch_cheat_blueprint_board", "accent_color": "amber",
+                    "hud_pill": "SAVE BLUEPRINT", "scene_kicker": "INTERVIEW READY",
+                    "headline_white": f"{t0} Mastered", "headline_accent": "— Save It!",
+                    "slabs": dom_pack["slabs"],
+                    "takeaway_points": [dom_pack["slabs"][0], dom_pack["slabs"][-1], cta],
+                    "footer_note": cta,
+                },
+            },
+        ]
+
     if domain in ("frontend", "backend_api", "sre", "os_hw"):
         dom_pack = domain_default_payload(domain, topic)
         arch_pair = {
@@ -917,6 +967,11 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
     diag_html = render_diagram_archetype(arch, vd, acc, _esc)
     if diag_html is not None:
         return diag_html
+
+    # Clean Icon-Connected ETL Pipelines, Brand AI/Cloud Ecosystems, SAP 3-Tier & Parquet 3D Cubes
+    brand_html = render_brand_and_icon_archetype(arch, vd, acc, _esc)
+    if brand_html is not None:
+        return brand_html
 
     # Dynamic Morph Override: allow any non-UI archetype to morph across the 9 canonical 2.5D topologies
     req_morph = str(vd.get("morph_style") or "").strip().lower()
@@ -1389,13 +1444,18 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
     return render_topology_archetype(arch, vd, acc, _esc, l_lbl, r_lbl, gate_lbl)
 
 
-def _build_word_timings(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]] = None) -> Tuple[List[Dict[str, Any]], bool]:
-    """Build normalized [s, e] spoken-word intervals from Whisper timestamps (True) or weighted fallback (False)."""
+def _build_word_timings(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]] = None) -> Tuple[List[Dict[str, Any]], bool, List[float]]:
+    """
+    Build normalized [s, e] word intervals + clause beat anchors.
+    Devanagari/Hinglish Whisper Hybrid Mapper: ALWAYS preserves original crisp narration words
+    while anchoring their timings onto Whisper's actual [start..end] speech intervals!
+    """
     sc_start = float(scene.get("start_time", 0.0))
     dur = max(1.4, float(scene.get("duration", 5.0)))
     raw_words = [w for w in re.split(r"\s+", str(scene.get("narration") or "").strip()) if w]
+
+    parsed: List[Dict[str, Any]] = []
     if scene_words and isinstance(scene_words, list):
-        parsed: List[Dict[str, Any]] = []
         for sw in scene_words:
             if not isinstance(sw, dict):
                 continue
@@ -1404,22 +1464,50 @@ def _build_word_timings(scene: Dict[str, Any], scene_words: Optional[List[Dict[s
                 continue
             s_rel = max(0.0, min(1.0, (float(sw.get("start", sc_start)) - sc_start) / dur))
             e_rel = max(s_rel + 0.01, min(1.0, (float(sw.get("end", sc_start + dur)) - sc_start) / dur))
-            parsed.append({"w": _esc(w_txt), "s": round(s_rel, 4), "e": round(e_rel, 4)})
-        if parsed:
-            return parsed, True
-    if not raw_words:
-        return [], False
-    weights = [max(2, len(w)) for w in raw_words]
-    tot_w = float(sum(weights))
-    acc_w = 0.0
+            parsed.append({"w": w_txt, "s": s_rel, "e": e_rel})
+
     out: List[Dict[str, Any]] = []
-    # Keep tiny 3% head & 5% tail breathing room matching natural speech onset
-    for w, wt in zip(raw_words, weights):
-        s_rel = 0.03 + 0.92 * (acc_w / tot_w)
-        acc_w += wt
-        e_rel = 0.03 + 0.92 * (acc_w / tot_w)
-        out.append({"w": _esc(w), "s": round(s_rel, 4), "e": round(e_rel, 4)})
-    return out, False
+    has_whisper = False
+    if parsed and raw_words:
+        has_whisper = True
+        if len(raw_words) == len(parsed):
+            # 1:1 count match -> preserve original Devanagari/Hinglish word spelling with exact Whisper timing!
+            for rw, pw in zip(raw_words, parsed):
+                out.append({"w": _esc(rw), "s": round(pw["s"], 4), "e": round(pw["e"], 4)})
+        else:
+            # Cross-script Devanagari <-> Romanized mismatch: interpolate cumulative char weights across Whisper word spans
+            weights = [max(2, len(w)) for w in raw_words]
+            tot_w = float(sum(weights))
+            acc_w = 0.0
+            n_p = len(parsed)
+            for rw, wt in zip(raw_words, weights):
+                f0 = acc_w / tot_w
+                acc_w += wt
+                f1 = acc_w / tot_w
+                p_i0 = min(n_p - 1, int(f0 * n_p))
+                p_i1 = min(n_p - 1, max(p_i0, int((f1 - 1e-6) * n_p)))
+                s_rel = parsed[p_i0]["s"]
+                e_rel = max(s_rel + 0.01, parsed[p_i1]["e"])
+                out.append({"w": _esc(rw), "s": round(s_rel, 4), "e": round(e_rel, 4)})
+    elif parsed:
+        has_whisper = True
+        out = [{"w": _esc(pw["w"]), "s": round(pw["s"], 4), "e": round(pw["e"], 4)} for pw in parsed]
+    elif raw_words:
+        weights = [max(2, len(w)) for w in raw_words]
+        tot_w = float(sum(weights))
+        acc_w = 0.0
+        for w, wt in zip(raw_words, weights):
+            s_rel = 0.03 + 0.92 * (acc_w / tot_w)
+            acc_w += wt
+            e_rel = 0.03 + 0.92 * (acc_w / tot_w)
+            out.append({"w": _esc(w), "s": round(s_rel, 4), "e": round(e_rel, 4)})
+
+    # Extract spoken clause beat anchors from punctuation boundaries for exact [data-rev] step pacing
+    clauses: List[float] = [out[0]["s"] if out else 0.04]
+    for i, item in enumerate(out):
+        if i > 0 and i < len(out) - 1 and re.search(r"[.,!?;—|-]$", raw_words[i] if i < len(raw_words) else item["w"]):
+            clauses.append(round(item["e"], 4))
+    return out, has_whisper, clauses[:6]
 
 
 def _build_v31_html(
@@ -1455,7 +1543,7 @@ def _build_v31_html(
     mascot_html = _mascot_svg(acc) if want_mascot else ""
 
     stage_inner = _render_archetype_stage_html(vd, acc)
-    word_timings, has_whisper = _build_word_timings(scene, scene_words=scene_words)
+    word_timings, has_whisper, clause_anchors = _build_word_timings(scene, scene_words=scene_words)
     cam_mode = "orbital_drift" if str(vd.get("archetype") or "").startswith("ui_") else str(vd.get("camera_motion") or "push_in")
     # Keep UI workbench panels subtle-scale so chrome headers & callouts never clip during zoom
     is_ui_panel = str(vd.get("archetype") or "").startswith("ui_")
@@ -1473,6 +1561,7 @@ document.documentElement.style.setProperty('--acc', ACC);
 document.documentElement.style.setProperty('--accA', ACC + '55');
 const WORD_TIMINGS = {json.dumps(word_timings, ensure_ascii=False)};
 const HAS_WHISPER = {json.dumps(has_whisper)};
+const CLAUSE_ANCHORS = {json.dumps(clause_anchors)};
 const CAM_MODE = {json.dumps(cam_mode)};
 const IS_UI = {json.dumps(is_ui_panel)};
 const TRANS_FX = {json.dumps(trans_fx)};
@@ -1523,10 +1612,12 @@ window.__setStudioProgress = function(wp, lp) {{
     camEl.style.transform = 'translate3d(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px,0) scale(' + sc.toFixed(4) + ')';
   }}
 
-  // 2. Whisper-paced progressive reveal with micro-elevation
+  // 2. Whisper & clause-paced progressive reveal with micro-elevation
   revNodes.forEach((el, idx) => {{
     const baseD = Number(el.dataset.rev || 0);
-    const d = WORD_TIMINGS.length ? Math.min(0.84, baseD * Math.max(0.75, spanRatio)) : baseD;
+    const clauseD = (HAS_WHISPER && CLAUSE_ANCHORS.length > 1 && idx < CLAUSE_ANCHORS.length) ? CLAUSE_ANCHORS[idx] : baseD;
+    const blended = HAS_WHISPER ? (baseD * 0.65 + clauseD * 0.35) : baseD;
+    const d = WORD_TIMINGS.length ? Math.min(0.84, blended * Math.max(0.78, spanRatio)) : blended;
     const f = Math.max(0, Math.min(1, (p - d + 0.08) / 0.14));
     el.style.opacity = f.toFixed(3);
     if (el.tagName !== 'g' && el.tagName !== 'rect' && el.tagName !== 'line' && el.tagName !== 'circle' && el.tagName !== 'polygon' && el.tagName !== 'path') {{

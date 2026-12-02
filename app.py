@@ -23,7 +23,7 @@ _RELOAD_ORDER = [
     "core.director", "core.mood_voice_engine", "core.voice", "core.thumbnail_engine", "core.animator", "core.subtitles",
     "core.renderer", "core.quality_gate", "core.studio_v2_director",
     "core.studio_v2_vector", "core.studio_v2_isometric",
-    "core.studio_v3_ide", "core.studio_v4_whiteboard", "core.studio_v5_datacenter", "core.studio_v6_agent_loop", "core.studio_v7_cost_room", "core.studio_v8_batch_cycle", "core.studio_v9_vibe_coding", "core.studio_v10_mega_world_pro", "core.studio_security_supplychain_v11", "core.studio_v12_radial_canvas", "core.studio_pro_engines", "core.studio_sql_interview", "core.studio_topic_ai_lab", "core.studio_v31_catalog_220", "core.studio_v31_domain_map", "core.studio_v31_diagrams", "core.studio_v31_ui_panels", "core.studio_v31_metaphors", "core.studio_v31_metaphors_ext", "core.studio_v31_topology_engines", "core.studio_v31_hologram", "core.uploader",
+    "core.studio_v3_ide", "core.studio_v4_whiteboard", "core.studio_v5_datacenter", "core.studio_v6_agent_loop", "core.studio_v7_cost_room", "core.studio_v8_batch_cycle", "core.studio_v9_vibe_coding", "core.studio_v10_mega_world_pro", "core.studio_security_supplychain_v11", "core.studio_v12_radial_canvas", "core.studio_pro_engines", "core.studio_sql_interview", "core.studio_topic_ai_lab", "core.studio_v31_catalog_220", "core.studio_v31_domain_map", "core.studio_v31_brand_icons", "core.studio_v31_diagrams", "core.studio_v31_ui_panels", "core.studio_v31_metaphors", "core.studio_v31_metaphors_ext", "core.studio_v31_topology_engines", "core.studio_v31_hologram", "core.uploader",
 ]
 _loaded_core = [m for m in _RELOAD_ORDER if m in sys.modules] + [
     k for k in list(sys.modules.keys()) if k.startswith("core.") and k not in _RELOAD_ORDER
@@ -81,7 +81,25 @@ from core.studio_pro_engines import (
 )
 from core.studio_sql_interview import SQL_INTERVIEW_MODE, render_sql_interview_scene_frames
 from core.studio_topic_ai_lab import TOPIC_LAB_MODE, render_topic_lab_scene_frames
-from core.studio_v31_hologram import HOLOGRAM_V31_MODE, render_v31_hologram_scene_frames
+from core.studio_v31_hologram import (
+    HOLOGRAM_V31_MODE,
+    _build_v31_html,
+    generate_v31_hologram_timeline,
+    render_v31_hologram_scene_frames,
+)
+import streamlit.components.v1 as _st_components
+
+
+def _render_v31_preview_card(scene: dict, tone: str = "auto_2026_director", scale: float = 0.22, card_height: int = 440) -> None:
+    """Render an interactive scaled 9:16 Studio V31 HTML/SVG scene preview inside Streamlit."""
+    raw_html = _build_v31_html(scene, 1080, 1920, tone=tone)
+    inject = (
+        f"<style>html,body{{overflow:hidden;margin:0;padding:0;background:#040814;width:1080px;height:1920px;"
+        f"transform:scale({scale:.3f});transform-origin:top left;}}</style>"
+        "<script>document.addEventListener('DOMContentLoaded',function(){try{if(window.__setStudioProgress)window.__setStudioProgress(0.68);}catch(e){}});</script>"
+    )
+    html_doc = raw_html.replace("</head>", inject + "</head>") if "</head>" in raw_html else (inject + raw_html)
+    _st_components.html(html_doc, width=int(1080 * scale) + 6, height=card_height, scrolling=False)
 from core.uploader import (
     upload_to_r2,
     list_r2_videos,
@@ -520,6 +538,30 @@ with st.sidebar:
                 key="v31_mascot_select",
                 help="Toggle the animated Indian Tech Host character pointing to diagrams.",
             )
+            with st.expander("👁️ Live HTML/SVG Scene Preview Strip (Inspect Before 4K Render)", expanded=False):
+                _prev_topic = st.text_input(
+                    "Preview Topic",
+                    value=st.session_state.get("v31_preview_topic", "Apache Airflow ETL Pipeline + Snowflake"),
+                    key="v31_preview_topic",
+                    help="Quickly preview Studio V31's 4-scene 2.5D archetypes, brand glyphs, and diagrams in HTML/SVG before rendering 4K video.",
+                )
+                if st.button("🔄 Generate 4-Scene Live Visual Preview", key="v31_gen_preview_btn"):
+                    with st.spinner("Planning 2.5D Hologram archetypes & SVG blueprints..."):
+                        _prev_tl = generate_v31_hologram_timeline(
+                            _prev_topic,
+                            mode_key=HOLOGRAM_V31_MODE,
+                            show_mascot=chosen_v31_mascot,
+                            num_scenes=4,
+                        )
+                        st.session_state["v31_preview_scenes"] = _prev_tl.get("scenes", []) if isinstance(_prev_tl, dict) else []
+                _prev_scenes = st.session_state.get("v31_preview_scenes") or []
+                if _prev_scenes:
+                    _cols = st.columns(min(4, len(_prev_scenes)))
+                    for _pi, _psc in enumerate(_prev_scenes[:4]):
+                        _pv = _psc.get("visual_data") if isinstance(_psc.get("visual_data"), dict) else {}
+                        with _cols[_pi]:
+                            st.caption(f"S{_pi + 1}: `{_pv.get('archetype', 'auto')}`")
+                            _render_v31_preview_card(_psc, tone="auto_2026_director", scale=0.18, card_height=360)
         visual_engine = (chosen_studio_arch, _v2_arch_map.get(chosen_studio_arch, chosen_studio_arch))
         omni_color_flow = "🎨 Studio Isolated Clean Navy World"
         v2_clean_no_subs = st.checkbox(
@@ -1892,6 +1934,8 @@ with tab_create:
                                 st.markdown("- **Cheat Rows:** " + " · ".join(f"`{r.get('k')}`" for r in v_data.get("cheat_rows", []) if isinstance(r, dict)))
                         elif v_type == HOLOGRAM_V31_MODE:
                             st.markdown(f"- **2.5D Hologram Archetype:** `{v_data.get('archetype')}` • domain `{v_data.get('domain')}` • style `{v_data.get('teaching_style')}`")
+                            if st.checkbox("👁️ Live HTML/SVG Scene Preview", key=f"v31_sb_prev_{idx}_{v_data.get('archetype', '')}"):
+                                _render_v31_preview_card(sc, tone=chosen_tone, scale=0.30, card_height=590)
                         elif v_type in STUDIO_PRO_KEYS:
                             st.markdown(f"- **Pro Studio Engine:** `{sc.get('routed_engine') or v_type}` (`{v_type}`)")
                         elif v_type == "architecture_flow":

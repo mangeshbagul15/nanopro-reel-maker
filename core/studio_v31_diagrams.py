@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from typing import Any, Callable, Dict, List, Optional
 
+from core.studio_v31_brand_icons import brand_glyph_svg, svg_fit_text
+
 
 def _pkt(x1: int, y1: int, x2: int, y2: int, col: str, phase: float = 0.0) -> str:
     return (
@@ -165,11 +167,18 @@ def _render_architecture_diagram(arch: str, vd: Dict[str, Any], acc: str, esc: C
         pkt_svg.append(_pkt(sx + 135, sy, tx - 135, ty, col, idx * 0.24))
 
     for i, (nm, kind, cx, cy, col) in enumerate(n_defs):
+        kl = str(kind or "").lower()
+        ic_svg = (
+            brand_glyph_svg(kl, cx - 100, cy, scale=0.68)
+            if any(b in kl for b in ("claude", "chatgpt", "gemini", "aws", "gcp", "sap", "snowflake", "oracle", "python", "airflow"))
+            else _service_icon(kind, cx - 102, cy, col)
+        )
         node_svg.append(
             f'<g data-rev="{0.10 + i * 0.07:.2f}">'
+            f'<polygon points="{cx-125},{cy+44} {cx+135},{cy+44} {cx+123},{cy+54} {cx-135},{cy+54}" fill="#040D1E" stroke="{col}" stroke-width="1.6"/>'
             f'<rect x="{cx-135}" y="{cy-44}" width="270" height="88" rx="14" fill="rgba(10,23,46,0.96)" stroke="{col}" stroke-width="2.5"/>'
-            f'{_service_icon(kind, cx - 102, cy, col)}'
-            f'<text x="{cx+20}" y="{cy+6}" text-anchor="middle" fill="#F8FAFC" font-size="16" font-weight="900" font-family="Consolas,monospace">{esc(nm[:19])}</text>'
+            f'{ic_svg}'
+            f'{svg_fit_text(cx + 22, cy + 6, nm, max_w=192, base_fs=17, min_fs=12, fill="#F8FAFC", max_lines=2)}'
             f'</g>'
         )
 
@@ -189,10 +198,10 @@ def _render_architecture_diagram(arch: str, vd: Dict[str, Any], acc: str, esc: C
         <text x="244" y="36" text-anchor="middle" fill="#67E8F9" font-size="16" font-weight="900" font-family="Consolas,monospace">{esc(outer_lbl[:34])}</text>
         <!-- Left Region / VPC Dashed Boundary (Green) -->
         <rect x="54" y="92" width="342" height="625" rx="22" fill="rgba(16,185,129,0.06)" stroke="#10B981" stroke-width="3" stroke-dasharray="12 8" data-rev="0.06"/>
-        <text x="225" y="132" text-anchor="middle" fill="#6EE7B7" font-size="17" font-weight="900" font-family="Consolas,monospace">{esc(b1_lbl[:29])}</text>
+        {svg_fit_text(225, 132, b1_lbl, max_w=310, base_fs=18, min_fs=13, fill="#6EE7B7", max_lines=1)}
         <!-- Right Region / VPC Dashed Boundary (Blue/Cyan) -->
         <rect x="544" y="92" width="342" height="625" rx="22" fill="rgba(56,189,248,0.06)" stroke="#38BDF8" stroke-width="3" stroke-dasharray="12 8" data-rev="0.08"/>
-        <text x="715" y="132" text-anchor="middle" fill="#BAE6FD" font-size="17" font-weight="900" font-family="Consolas,monospace">{esc(b2_lbl[:29])}</text>
+        {svg_fit_text(715, 132, b2_lbl, max_w=310, base_fs=18, min_fs=13, fill="#BAE6FD", max_lines=1)}
         {"".join(conn_svg)}{"".join(pkt_svg)}{"".join(node_svg)}{tgw_badge}
       </svg>
     </div>"""
@@ -241,7 +250,7 @@ def _render_flowchart_diagram(arch: str, vd: Dict[str, Any], acc: str, esc: Call
           <rect x="148" y="388" width="76" height="32" rx="8" fill="#06261B" stroke="#10B981" stroke-width="2"/>
           <text x="186" y="410" text-anchor="middle" fill="#6EE7B7" font-size="17" font-weight="900">YES ✓</text>
           <rect x="44" y="568" width="335" height="94" rx="14" fill="rgba(16,185,129,0.18)" stroke="#10B981" stroke-width="3"/>
-          <text x="211" y="623" text-anchor="middle" fill="#A7F3D0" font-size="20" font-weight="900" font-family="Consolas,monospace">{esc(yes_act[:24])}</text>
+          {svg_fit_text(211, 620, yes_act, max_w=305, base_fs=20, min_fs=13, fill="#A7F3D0", max_lines=2)}
         </g>
         {_pkt(280, 410, 185, 560, "#10B981", 0.45)}
         <!-- Right NO Arrow + Process Box -->
@@ -251,7 +260,7 @@ def _render_flowchart_diagram(arch: str, vd: Dict[str, Any], acc: str, esc: Call
           <rect x="717" y="388" width="76" height="32" rx="8" fill="#3B0B1A" stroke="#F43F5E" stroke-width="2"/>
           <text x="755" y="410" text-anchor="middle" fill="#FDA4AF" font-size="17" font-weight="900">NO ✕</text>
           <rect x="560" y="568" width="335" height="94" rx="14" fill="rgba(244,63,94,0.16)" stroke="#F43F5E" stroke-width="3"/>
-          <text x="727" y="623" text-anchor="middle" fill="#FDA4AF" font-size="20" font-weight="900" font-family="Consolas,monospace">{esc(no_act[:24])}</text>
+          {svg_fit_text(727, 620, no_act, max_w=305, base_fs=20, min_fs=13, fill="#FDA4AF", max_lines=2)}
         </g>
         {_pkt(660, 410, 755, 560, "#F43F5E", 0.55)}
         <!-- End Output Bar -->
@@ -268,9 +277,21 @@ def _render_flowchart_diagram(arch: str, vd: Dict[str, Any], acc: str, esc: Call
 # ---------------------------------------------------------------------------
 
 def _render_er_diagram(arch: str, vd: Dict[str, Any], acc: str, esc: Callable[[Any], str]) -> str:
-    ents = [str(e) for e in (vd.get("entities") or []) if str(e).strip()]
-    if len(ents) < 3:
+    raw_ents = [str(e) for e in (vd.get("entities") or []) if str(e).strip()]
+    if len(raw_ents) < 2:
         ents = ["EMPLOYEE", "DEPARTMENT", "PROJECT", "DEPENDENT"]
+    elif len(raw_ents) == 2:
+        ents = [raw_ents[0], raw_ents[1], "AUDIT_LOG", "METADATA"]
+    elif len(raw_ents) == 3:
+        ents = [raw_ents[0], raw_ents[1], raw_ents[2], "DETAIL_LINE"]
+    else:
+        ents = raw_ents[:6]
+    extra_ents = "".join(
+        f'<g data-rev="0.54"><line x1="712" y1="298" x2="712" y2="395" stroke="#22D3EE" stroke-width="3" data-scan="line"/>'
+        f'<rect x="615" y="395" width="194" height="58" rx="10" fill="#0B1E3D" stroke="#22D3EE" stroke-width="2.5"/>'
+        f'{svg_fit_text(712, 430, ex_nm, max_w=174, base_fs=17, min_fs=12, fill="#67E8F9", max_lines=1)}</g>'
+        for ex_nm in ents[4:5]
+    )
     rels = [r for r in (vd.get("relationships") or []) if isinstance(r, dict)]
     if len(rels) < 2:
         rels = [
@@ -341,26 +362,27 @@ def _render_er_diagram(arch: str, vd: Dict[str, Any], acc: str, esc: Callable[[A
           <circle cx="578" cy="596" r="16" fill="#F43F5E"/><text x="578" y="602" text-anchor="middle" fill="#FFF" font-size="17" font-weight="900">{esc(r3.get("right_card","N"))}</text>
         </g>
 
-        <!-- Entity Rectangles (EMPLOYEE, DEPARTMENT, PROJECT, DEPENDENT) -->
+        <!-- Entity Rectangles (EMPLOYEE, DEPARTMENT, PROJECT, DEPENDENT + optional 5th Entity) -->
         <g data-rev="0.08">
           <rect x="115" y="212" width="225" height="86" rx="10" fill="#0E274D" stroke="#22D3EE" stroke-width="3.5"/>
-          <text x="227" y="263" text-anchor="middle" fill="#FFF" font-size="22" font-weight="900" font-family="Consolas,monospace">{esc(ents[0][:14])}</text>
+          {svg_fit_text(227, 263, ents[0], max_w=204, base_fs=22, min_fs=13, fill="#FFF", max_lines=1)}
         </g>
         <g data-rev="0.12">
           <rect x="600" y="212" width="225" height="86" rx="10" fill="#092B24" stroke="#10B981" stroke-width="3.5"/>
-          <text x="712" y="263" text-anchor="middle" fill="#A7F3D0" font-size="22" font-weight="900" font-family="Consolas,monospace">{esc(ents[1][:14])}</text>
+          {svg_fit_text(712, 263, ents[1], max_w=204, base_fs=22, min_fs=13, fill="#A7F3D0", max_lines=1)}
         </g>
         <g data-rev="0.32">
           <rect x="115" y="576" width="225" height="86" rx="10" fill="#171038" stroke="#A855F7" stroke-width="3.5"/>
-          <text x="227" y="627" text-anchor="middle" fill="#E9D5FF" font-size="22" font-weight="900" font-family="Consolas,monospace">{esc(ents[2][:14])}</text>
+          {svg_fit_text(227, 627, ents[2], max_w=204, base_fs=22, min_fs=13, fill="#E9D5FF", max_lines=1)}
         </g>
         <g data-rev="0.40">
           <rect x="600" y="576" width="225" height="86" rx="10" fill="#2A1220" stroke="#F43F5E" stroke-width="3.5"/>
-          <text x="712" y="627" text-anchor="middle" fill="#FDA4AF" font-size="22" font-weight="900" font-family="Consolas,monospace">{esc(ents[3][:14])}</text>
+          {svg_fit_text(712, 627, ents[3], max_w=204, base_fs=22, min_fs=13, fill="#FDA4AF", max_lines=1)}
           <line x1="712" y1="662" x2="780" y2="715" stroke="#F43F5E" stroke-width="2.5"/>
           <ellipse cx="780" cy="732" rx="82" ry="26" fill="#2A1220" stroke="#F43F5E" stroke-width="2"/>
-          <text x="780" y="738" text-anchor="middle" fill="#FECDD3" font-size="15" font-weight="800">{esc(attrs[3][:14])}</text>
+          {svg_fit_text(780, 738, attrs[3], max_w=140, base_fs=15, min_fs=11, fill="#FECDD3", max_lines=1)}
         </g>
+        {extra_ents}
       </svg>
     </div>"""
 

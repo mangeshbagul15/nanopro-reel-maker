@@ -21,6 +21,7 @@ from __future__ import annotations
 import math
 from typing import Any, Callable, Dict, List
 
+from core.studio_v31_brand_icons import svg_fit_text
 from core.studio_v31_catalog_220 import infer_topology_spec
 
 
@@ -64,16 +65,16 @@ def render_topology_archetype(
             r = rows[i % len(rows)]
             bad = str(r.get("status", "")).lower() in ("drop", "fail")
             c = "#F43F5E" if bad else ("#22D3EE" if i % 2 == 0 else "#10B981")
-            k_txt = esc(str(r.get("k") or slabs[i % len(slabs)])[:18])
-            v_txt = esc(str(r.get("v") or "SYNC ✓")[:18])
+            k_txt = str(r.get("k") or slabs[i % len(slabs)])
+            v_txt = str(r.get("v") or "SYNC ✓")
             lines.append(f'<line x1="470" y1="385" x2="{cx}" y2="{cy}" stroke="{c}" stroke-width="4" stroke-dasharray="10 6" data-scan="line" data-rev="{0.10+i*0.10:.2f}"/>')
             pkts.append(_pkt(470, 385, cx, cy, c, i * 0.22))
             cards.append(
                 f'<g data-rev="{0.12 + i * 0.12:.2f}">'
                 f'<polygon points="{cx-140},{cy+56} {cx+150},{cy+56} {cx+138},{cy+68} {cx-152},{cy+68}" fill="#040D1E" stroke="{c}" stroke-width="1.8"/>'
                 f'<rect x="{cx-150}" y="{cy-56}" width="300" height="112" rx="18" fill="#0B1E3D" stroke="{c}" stroke-width="3"/>'
-                f'<text x="{cx}" y="{cy-6}" text-anchor="middle" fill="#F8FAFC" font-size="20" font-weight="900" font-family="Consolas,monospace">{k_txt}</text>'
-                f'<text x="{cx}" y="{cy+32}" text-anchor="middle" fill="{c}" font-size="18" font-weight="800" font-family="Consolas,monospace">{v_txt}</text>'
+                f'{svg_fit_text(cx, cy - 10, k_txt, max_w=272, base_fs=20, min_fs=13, fill="#F8FAFC", max_lines=2)}'
+                f'{svg_fit_text(cx, cy + 36, v_txt, max_w=270, base_fs=17, min_fs=13, fill=c, max_lines=1)}'
                 f'</g>'
             )
         return f"""
@@ -136,7 +137,7 @@ def render_topology_archetype(
                 f'<g data-rev="{0.10 + i * 0.12:.2f}">'
                 f'<line x1="{cx}" y1="{cy}" x2="{nx}" y2="{ny}" stroke="{c}" stroke-width="3.5" stroke-dasharray="10 6" data-scan="line"/>'
                 f'<rect x="{cx-125}" y="{cy-40}" width="250" height="80" rx="16" fill="#0B1D3B" stroke="{c}" stroke-width="3"/>'
-                f'<text x="{cx}" y="{cy+7}" text-anchor="middle" fill="#FFF" font-size="19" font-weight="900" font-family="Consolas,monospace">{esc(slabs[i % len(slabs)][:20])}</text>'
+                f'{svg_fit_text(cx, cy + 7, slabs[i % len(slabs)], max_w=228, base_fs=19, min_fs=13, fill="#FFF", max_lines=2)}'
                 f'</g>'
             )
             pkts.append(_pkt(cx, cy, nx, ny, c, i * 0.2))
@@ -167,8 +168,8 @@ def render_topology_archetype(
                 f'<g data-rev="{0.08 + idx * 0.06:.2f}">'
                 f'<polygon points="{x+10},{y+145} {x+235},{y+145} {x+223},{y+157} {x-2},{y+157}" fill="#040D1E" stroke="{col}" stroke-width="1.6"/>'
                 f'<rect x="{x}" y="{y}" width="235" height="145" rx="16" fill="{fill}" stroke="{col}" stroke-width="3"/>'
-                f'<text x="{x+117}" y="{y+64}" text-anchor="middle" fill="#FFF" font-size="20" font-weight="900" font-family="Consolas,monospace">{esc(str(row.get("k","CELL"))[:16])}</text>'
-                f'<text x="{x+117}" y="{y+105}" text-anchor="middle" fill="{col}" font-size="18" font-weight="800" font-family="Consolas,monospace">{esc(str(row.get("v","OK"))[:16])}</text>'
+                f'{svg_fit_text(x+117, y+60, str(row.get("k","CELL")), max_w=212, base_fs=20, min_fs=13, fill="#FFF", max_lines=2)}'
+                f'{svg_fit_text(x+117, y+110, str(row.get("v","OK")), max_w=212, base_fs=17, min_fs=13, fill=col, max_lines=1)}'
                 f'</g>'
             )
         return f"""
@@ -280,7 +281,7 @@ def render_topology_archetype(
             f'<polygon points="88,{y+74} 842,{y+74} 828,{y+88} 74,{y+88}" fill="#050F22" stroke="{c}" stroke-width="2"/>'
             f'<rect x="74" y="{y}" width="768" height="74" rx="16" fill="rgba(11,24,48,0.95)" stroke="{c}" stroke-width="3"/>'
             f'<circle cx="122" cy="{y+37}" r="20" fill="{c}"/><text x="122" y="{y+44}" text-anchor="middle" fill="#041020" font-size="19" font-weight="900">{i+1}</text>'
-            f'<text x="160" y="{y+45}" fill="#F8FAFC" font-size="22" font-weight="900" font-family="Consolas,monospace">{esc(s[:28])}</text>'
+            f'{svg_fit_text(160, y + 45, s, max_w=465, base_fs=22, min_fs=14, fill="#F8FAFC", anchor="start", max_lines=1)}'
             f'<rect x="645" y="{y+16}" width="178" height="42" rx="10" fill="#071329" stroke="{c}" stroke-width="2"/>'
             f'<text x="734" y="{y+43}" text-anchor="middle" fill="{c}" font-size="17" font-weight="900" font-family="Consolas,monospace">{meta}</text>'
             f'</g>'
