@@ -70,6 +70,38 @@ def _extract_json_obj(text: str) -> Optional[Dict[str, Any]]:
             return None
 
 
+def _select_top_topic_archetypes(topic: str, domain: str, allowed: Tuple[str, ...], limit: int = 24) -> List[str]:
+    """Curate top ~24 topic-matched archetypes across visual categories so LLM never gets overwhelmed."""
+    low = str(topic or "").lower()
+    toks = {t for t in re.split(r"[^a-z0-9]+", low) if len(t) >= 3}
+    scored: List[Tuple[int, int, str]] = []
+    for idx, arch in enumerate(allowed):
+        parts = set(arch.lower().split("_"))
+        sc = len(parts & toks) * 12
+        if arch.startswith(("de_etl", "brand_", "sap_", "arch_", "flow_", "er_", "sql_er", "ui_")):
+            sc += 5
+        if any(k in low for k in ("etl", "elt", "pipeline", "airflow", "extract", "load")) and "etl" in arch:
+            sc += 18
+        if any(k in low for k in ("code", "bug", "debug", "ide", "script", "python", "sql")) and arch.startswith("ui_"):
+            sc += 14
+        if any(k in low for k in ("sap", "abap", "hana", "erp")) and "sap" in arch:
+            sc += 20
+        if any(k in low for k in ("parquet", "column", "snowflake", "storage")) and ("parquet" in arch or "column" in arch):
+            sc += 18
+        if any(k in low for k in ("er ", "entity", "schema", "relationship", "table")) and ("er_" in arch or "_er_" in arch):
+            sc += 18
+        if any(k in low for k in ("aws", "vpc", "cloud", "region", "alb", "architecture")) and ("arch_" in arch or "cloud_" in arch):
+            sc += 15
+        scored.append((sc, -idx, arch))
+    scored.sort(reverse=True)
+    picked = [a for _, _, a in scored[:limit]]
+    # Ensure at least one CTA/summary board is always available
+    for c in ("arch_cheat_blueprint_board", "quiz_mascot_verdict", "sorted_trophy_board"):
+        if c in allowed and c not in picked:
+            picked.append(c)
+    return picked[: limit + 2]
+
+
 def _generate_v31_llm(
     topic: str,
     domain: str,
@@ -89,19 +121,31 @@ def _generate_v31_llm(
     cta_note = (
         f"Final CTA must ask viewers to Comment '{cta_keyword.strip().upper()}'"
         if cta_style == "comment_keyword" and cta_keyword.strip()
-        else "Final CTA: Save & Follow with a crisp takeaway"
+        else ("Final CTA: Keep clean educational takeaway (no pushy CTA)" if cta_style == "clean_zero_cta" else "Final CTA: Crisp Save & Follow takeaway")
+    )
+    hook_note = (
+        "Let the opening hook emerge naturally from the user's exact topic or scenario (do NOT invent unrelated 3AM outages unless the topic itself is an outage)."
+        if hook_style in ("ai_auto", "", None)
+        else f"Opening hook style requested: {hook_style}"
     )
 
     domain_allowed = allowed_archetypes_for_domain(domain, topic)
-    arch_menu = ", ".join(domain_allowed)
-    prompt = f"""You are the Studio V31 — 2.5D Cyber Hologram Director (220+ Metaphors across 14 Tech Pillars).
+    focused = _select_top_topic_archetypes(topic, domain, domain_allowed, limit=24)
+    arch_menu = ", ".join(focused)
+    prompt = f"""You are the Studio V31 — 2.5D Cyber Hologram Director (420+ Archetypes across 18 Pillars).
 Topic/Scenario: "{topic}"
-Primary Domain: {domain} | Teaching Style: {teaching_style} | Audience: {audience_level} | Hook: {hook_style}
+Primary Domain: {domain} | Teaching Style: {teaching_style} | Audience: {audience_level}
+{hook_note}
 {cta_note}
 Target Pacing (Zero hard scene limit — pick exact scenes needed for mastery): {sc_guide}
 {lang_instr}
 
-STRICT DOMAIN-COHERENT ARCHETYPES ALLOWED FOR `{domain}` (NEVER repeat an archetype inside the same reel!):
+STAGE 0 — DEEPLY UNDERSTAND THE TOPIC & SCENARIO FIRST:
+- Identify the EXACT technical concept, production scenario, bug, or architecture inside "{topic}".
+- Build a tight, logical scene-by-scene teaching flow strictly focused on that topic — ZERO fluff, ZERO off-topic drama, ZERO generic templates.
+- Every scene MUST advance the explanation step-by-step like @thetechypenguin / ByteByteGo.
+
+CURATED TOPIC-MATCHED ARCHETYPES FOR THIS TOPIC (pick a DIFFERENT best-fit archetype for every scene — NEVER repeat!):
 {arch_menu}
 
 DIRECTOR, MOTION & SYNC RULES:
@@ -848,47 +892,29 @@ html,body{width:100%;height:100%;overflow:hidden;background:linear-gradient(172d
  linear-gradient(rgba(56,189,248,.045) 1px,transparent 1px),
  linear-gradient(90deg,rgba(56,189,248,.045) 1px,transparent 1px);
  background-size:42px 42px;pointer-events:none}
-.shell{position:absolute;inset:0;display:flex;flex-direction:column;padding:28px 40px 34px;gap:14px;z-index:2;overflow:hidden}
-.segbar{display:flex;gap:8px;height:7px;flex-shrink:0}
-.seg{flex:1;border-radius:999px;background:rgba(148,163,184,.18)}
-.seg.done{background:linear-gradient(90deg,var(--acc),#60A5FA)}
-.seg.act{background:linear-gradient(90deg,var(--acc),#A855F7);box-shadow:0 0 12px var(--acc)}
-.toprow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-shrink:0}
-.pill{padding:8px 18px;border-radius:999px;background:rgba(9,18,38,.94);border:1.8px solid rgba(148,163,184,.30);
- font-size:19px;font-weight:900;letter-spacing:.9px;white-space:nowrap}
-.pill.acc{color:var(--acc);border-color:var(--acc)}
-.wmpill{font-size:19px;font-weight:800;color:#F8FAFC;background:rgba(12,24,48,.94);border:1.8px solid rgba(56,189,248,.45);
- padding:8px 18px;border-radius:999px;white-space:nowrap}
+.shell{position:absolute;inset:0;display:flex;flex-direction:column;padding:24px 36px 26px;gap:12px;z-index:2;overflow:hidden}
+.toprow{display:flex;align-items:center;justify-content:center;gap:10px;flex-shrink:0}
+.wmpill{font-size:20px;font-weight:800;letter-spacing:.4px;color:#F8FAFC;background:rgba(12,24,48,.88);border:1.6px solid rgba(56,189,248,.42);
+ padding:7px 22px;border-radius:999px;white-space:nowrap}
 .headblock{text-align:center;flex-shrink:0}
-.kicker{font:800 18px Consolas,monospace;letter-spacing:2.4px;color:var(--acc);text-transform:uppercase;margin-bottom:4px}
 .headline{font-size:56px;font-weight:900;line-height:1.08;letter-spacing:-1px;color:#F8FAFC}
 .headline em{font-style:normal;color:var(--acc)}
-.arena-frame{flex:1 1 0;min-height:0;border-radius:26px;border:2px solid rgba(56,189,248,.42);
- background:linear-gradient(160deg,rgba(8,21,44,.92),rgba(4,10,24,.96));padding:22px;
- display:flex;flex-direction:column;justify-content:space-between;gap:14px;position:relative;overflow:hidden}
+.arena-frame{flex:1 1 0;min-height:0;border-radius:26px;border:1.8px solid rgba(56,189,248,.34);
+ background:linear-gradient(160deg,rgba(8,21,44,.90),rgba(4,10,24,.95));padding:18px;
+ display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
 .stage-wrap{flex:1 1 0;min-height:0;position:relative;display:flex;flex-direction:column;overflow:hidden}
-#v31-cam{flex:1 1 0;min-height:0;display:flex;flex-direction:column;position:relative;padding:12px 10px;transform-origin:center center;will-change:transform,opacity}
+#v31-cam{flex:1 1 0;min-height:0;display:flex;flex-direction:column;position:relative;padding:8px;transform-origin:center center;will-change:transform,opacity}
 .stage-svg-box{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
 .stage-svg-box svg{width:100%;height:100%;display:block}
-.kpi-row{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;flex-shrink:0}
-.kpi{background:rgba(10,22,46,.95);border:1.6px solid rgba(56,189,248,.34);border-radius:14px;padding:12px 10px;text-align:center}
-.kpi b{display:block;font:900 24px Consolas,monospace;color:var(--acc)}
-.kpi span{font-size:15px;font-weight:700;color:#94A3B8;letter-spacing:1px}
-.foot-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:12px;
- border-top:1px solid rgba(56,189,248,.24);font:800 19px Consolas,monospace;color:#BAE6FD;flex-shrink:0}
-.foot-dot{width:11px;height:11px;border-radius:50%;background:#10B981;display:inline-block;margin-right:8px}
 /* Code HUD specifics */
 .ed{flex:1 1 0;min-height:0;background:#081222;border:1.8px solid #234066;border-radius:18px;display:flex;flex-direction:column;overflow:hidden}
 .edbar{display:flex;justify-content:space-between;align-items:center;padding:11px 16px;background:#060D1A;border-bottom:1.5px solid #1E3556;font:800 18px Consolas,monospace;color:var(--acc)}
 .edbody{flex:1 1 0;padding:18px 20px;font:600 24px/1.55 Consolas,monospace;color:#E2E8F0;white-space:pre-wrap;overflow:hidden}
 .kw{color:#F472B6;font-weight:800}.fn{color:#38BDF8;font-weight:800}.st{color:#4ADE80}.nu{color:#FBBF24}.cm{color:#64748B}
 .outbox{background:#05111A;border:1.8px solid rgba(16,185,129,.5);border-radius:16px;padding:14px 18px;font:700 22px/1.4 Consolas,monospace;color:#6EE7B7;flex-shrink:0}
-/* Bottom Neon Caption Card */
-.kara-card{flex-shrink:0;min-height:110px;max-height:132px;display:flex;align-items:center;gap:16px;padding:15px 20px;
- border-radius:18px;background:rgba(8,16,34,.95);border:1.8px solid rgba(56,189,248,.38);overflow:hidden}
-.wave{height:34px;display:flex;align-items:center;gap:5px;flex:none}
-.wave i{width:5px;height:14px;border-radius:5px;background:var(--acc)}
-#kara{flex:1;font-size:26px;font-weight:800;line-height:1.32;color:#E2E8F0}
+/* Minimal Borderless Bottom Subtitle Line */
+.kara-lite{flex-shrink:0;padding:8px 18px;text-align:center;min-height:54px;display:flex;align-items:center;justify-content:center}
+#kara{font-size:26px;font-weight:800;line-height:1.3;color:#CBD5E1;text-shadow:0 2px 8px rgba(0,0,0,.85)}
 #kara .kac{color:var(--acc);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:3px}
 .mascot-badge{position:absolute;right:8px;bottom:6px;width:124px;height:138px;pointer-events:none;z-index:4}
 [data-scan]{stroke-dasharray:14 8;stroke-linecap:round}
@@ -1549,10 +1575,7 @@ def _build_v31_html(
     is_ui_panel = str(vd.get("archetype") or "").startswith("ui_")
     trans_fx = str(vd.get("transition_fx") or "iris_zoom")
     hide_subs = bool(vd.get("_hide_internal_subs", False))
-    kara_block = (
-        "" if hide_subs
-        else "<div class='kara-card'><div class='wave'><i></i><i></i><i></i><i></i><i></i><i></i></div><div id='kara'></div></div>"
-    )
+    kara_block = "" if hide_subs else "<div class='kara-lite'><div id='kara'></div></div>"
 
     js = f"""
 (function(){{
@@ -1682,13 +1705,10 @@ window.__setStudioProgress(0.15, 0.15);
         f"<body style='width:{width}px;height:{height}px'>"
         "<div class='orb a'></div><div class='orb b'></div><div class='gridbg'></div>"
         "<div class='shell'>"
-        f"<div class='segbar'>{segs}</div>"
-        f"<div class='toprow'><span class='pill acc'>{hud}</span><span class='wmpill'>{wm}</span><span class='pill'>SCENE {idx+1}/{tot}</span></div>"
-        f"<div class='headblock'><div class='kicker'>{kicker}</div><div class='headline'>{hw} <em>{ha}</em></div></div>"
+        f"<div class='toprow'><span class='wmpill'>{wm}</span></div>"
+        f"<div class='headblock'><div class='headline'>{hw} <em>{ha}</em></div></div>"
         "<div class='arena-frame'>"
         f"<div class='stage-wrap'><div id='v31-cam'>{stage_inner}</div>{mascot_html}</div>"
-        f"<div class='kpi-row'>{kpi_html}</div>"
-        f"<div class='foot-strip'><span><i class='foot-dot'></i>{foot}</span><span>2.5D HOLOGRAM</span></div>"
         "</div>"
         f"{kara_block}"
         "</div>"

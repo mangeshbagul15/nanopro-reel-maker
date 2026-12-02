@@ -188,25 +188,31 @@ tab_create, tab_storage = st.tabs(["🎬 Create New Reel", "☁️ Cloudflare R2
 
 # Sidebar
 with st.sidebar:
-    st.markdown("### ⚙️ Video Settings")
-    channel_watermark = st.text_input(
-        "🏷️ Channel Watermark (Video Corner)",
-        value=DEFAULT_WATERMARK,
-        help="Channel watermark displayed in the corner of every video frame and thumbnail."
-    )
+    st.markdown("### 🎬 Creator Studio (Simple 3-Step)")
+    st.caption("Popular Creator Autopilot: Pick a topic, choose look & voice — leave Pro settings on **Auto** so the AI Director stays 100% focused on your topic.")
+
+    # Initialize clean conflict-free defaults before preset/widget rendering
+    st.session_state.setdefault("creator_preset_select", "custom")
+    st.session_state.setdefault("tone_option_select", UI_TONE_OPTIONS[0])
+    st.session_state.setdefault("indian_boy_vibe_select", INDIAN_BOY_STYLE_OPTIONS[0])
+    st.session_state.setdefault("mood_arc_select", DEFAULT_MOOD_PRESET)
+    st.session_state.setdefault("allow_secret_whisper_chk", False)
+    st.session_state.setdefault("voice_provider_radio", "Microsoft Edge-TTS (Free & Fast)")
+    st.session_state.setdefault("lang_filter_pills", "All")
+    st.session_state.setdefault("gender_filter_pills", "All")
+    st.session_state.setdefault("watermark_input", DEFAULT_WATERMARK)
 
     # ---------------------------------------------------------------------
-    # 1-Click Creator Brand Presets (loads & applies cleanly BEFORE widgets)
+    # 1. Popular Creator Profile Preset + Visual Style Engine
     # ---------------------------------------------------------------------
     _all_presets = load_creator_presets()
     _preset_keys = list(_all_presets.keys())
-    st.session_state.setdefault("creator_preset_select", "custom")
     _chosen_preset_key = st.selectbox(
-        "💾 Quick Creator Profile Preset",
+        "1️⃣ Popular Creator Profile",
         _preset_keys,
         format_func=lambda k: _all_presets.get(k, {}).get("label", k),
         key="creator_preset_select",
-        help="Apply a complete 1-click creator setup (Tone, Voice, Format, BGM, Caption Style, Platform Safe-Zone, Audience & CTA), or configure manually and save below."
+        help="1-click popular creator setup (Hinglish Viral, ByteByteGo Architecture, 3AM Outage, Tech Interview), or keep Custom."
     )
     _prev_preset_key = st.session_state.get("_prev_creator_preset", "custom")
     if _chosen_preset_key != _prev_preset_key and _chosen_preset_key != "custom":
@@ -268,73 +274,15 @@ with st.sidebar:
                 st.session_state[_wk] = _ps[_sk]
     st.session_state["_prev_creator_preset"] = _chosen_preset_key
 
-    st.markdown("---")
-    st.markdown("### 🎭 Script Tone & Emotion (2026 Viral Audio-Visual Sync)")
-    tone_option = st.selectbox(
-        "Script Tone & 2026 Format",
-        UI_TONE_OPTIONS,
-        format_func=lambda x: x[1],
-        key="tone_option_select",
-        help="Controls 2026 script narrative archetype, Hook-to-Climax clause voice speed curves, Action-Synced Micro-SFX, 2s Pattern Interrupts, and semantic visual routing."
-    )
-    chosen_tone = tone_option[0]
-
-    st.session_state.setdefault("indian_boy_vibe_select", INDIAN_BOY_STYLE_OPTIONS[0])
-    indian_boy_choice = st.selectbox(
-        "🇮🇳👦 Indian Boy Vibe & Hindi Sync Pace",
-        INDIAN_BOY_STYLE_OPTIONS,
-        format_func=lambda x: x[1],
-        key="indian_boy_vibe_select",
-        help="Pick an authentic Indian Hindi boy personality (Cute/Sweet/Smart Chapal, Village Freshness, City Charm, Calm Classic, or Chai-Tapri Dual) with crisp breath pauses and steady concept visuals.",
-    )
-    if indian_boy_choice and indian_boy_choice[0] != "follow_tone":
-        chosen_tone = indian_boy_choice[0]
-
-    # Bidirectional Auto-Sync: Tone <-> Language <-> Voice Persona (Indian Boy Hindi / Dual Pair)
-    _prev_tone = st.session_state.get("_prev_tone_option")
-    _dual_by_lang = {
-        "All": ("dual:hi-IN-SwaraNeural+hi-IN-MadhurNeural", "🗣️🇮🇳 Dual Hinglish: Swara (Curious Q) + Madhur (Mentor A) [Recommended Dual]"),
-        "🇮🇳 Hindi": ("dual:hi-IN-SwaraNeural+hi-IN-MadhurNeural", "🗣️🇮🇳 Dual Hinglish: Swara (Curious Q) + Madhur (Mentor A) [Recommended Dual]"),
-        "🇮🇳 Marathi": ("dual:mr-IN-AarohiNeural+mr-IN-ManoharNeural", "🗣️🇮🇳 Dual Marathi: Aarohi (Curious Q) + Manohar (Mentor A)"),
-        "🇺🇸 English": ("dual:en-US-JennyNeural+en-US-ChristopherNeural", "🗣️🇺🇸 Dual Tech English: Jenny (Curious Q) + Christopher (Mentor A)"),
-    }
-    if is_dual_tone(chosen_tone) and not is_dual_tone(_prev_tone):
-        st.session_state["voice_provider_radio"] = "Microsoft Edge-TTS (Free & Fast)"
-        st.session_state["gender_filter_pills"] = "🗣️ Dual Pair"
-        _cur_lf = st.session_state.get("lang_filter_pills") or "All"
-        st.session_state["edge_voice_select"] = _dual_by_lang.get(_cur_lf, _dual_by_lang["All"])
-    elif str(chosen_tone).startswith("indian_boy_") and not str(_prev_tone or "").startswith("indian_boy_"):
-        st.session_state["voice_provider_radio"] = "Microsoft Edge-TTS (Free & Fast)"
-        if st.session_state.get("lang_filter_pills") not in ("All", "🇮🇳 Hindi"):
-            st.session_state["lang_filter_pills"] = "🇮🇳 Hindi"
-        if st.session_state.get("gender_filter_pills") in ("🗣️ Dual Pair", "👩 Female"):
-            st.session_state["gender_filter_pills"] = "All"
-        st.session_state["edge_voice_select"] = ("hi-IN-MadhurNeural", "🇮🇳 Madhur — Native Hindi / Hinglish Tech (Male)")
-    elif is_dual_tone(_prev_tone) and not is_dual_tone(chosen_tone):
-        if st.session_state.get("gender_filter_pills") == "🗣️ Dual Pair":
-            st.session_state["gender_filter_pills"] = "All"
-    st.session_state["_prev_tone_option"] = chosen_tone
-
-    st.session_state.setdefault("mood_arc_select", DEFAULT_MOOD_PRESET)
-    selected_mood_arc = st.selectbox(
-        "Dynamic Mood & Secret Arc (AI Auto-Tagging)",
-        options=MOOD_ARC_OPTIONS,
-        index=0,
-        key="mood_arc_select",
-        help="AI script प्रमाणे curiosity, tension, secret whisper, happy relief आणि fun/smile ओळी आपोआप tag करेल.",
-    )
-    allow_secret_whisper = st.checkbox(
-        "Allow Secret Whisper Segments",
-        value=True,
-        key="allow_secret_whisper_chk",
-        help="मध्येच कानात लपून सांगतोय असा soft/insider whisper segment अनुमत ठेवायचा की नाही.",
-    )
-
-    st.markdown("---")
-    st.markdown("### 🎙️ Voice & TTS Engine")
-    st.session_state.setdefault("voice_provider_radio", "Microsoft Edge-TTS (Free & Fast)")
-    st.session_state.setdefault("lang_filter_pills", "All")
-    st.session_state.setdefault("gender_filter_pills", "All")
+    # Resolve tone cleanly without duplicate conflicting dropdowns on the main sidebar
+    _t_opt = st.session_state.get("tone_option_select", UI_TONE_OPTIONS[0])
+    chosen_tone = _t_opt[0] if isinstance(_t_opt, (list, tuple)) else str(_t_opt or "auto_2026_director")
+    _ib_opt = st.session_state.get("indian_boy_vibe_select", INDIAN_BOY_STYLE_OPTIONS[0])
+    if isinstance(_ib_opt, (list, tuple)) and _ib_opt[0] != "follow_tone":
+        chosen_tone = _ib_opt[0]
+    selected_mood_arc = st.session_state.get("mood_arc_select", DEFAULT_MOOD_PRESET)
+    allow_secret_whisper = bool(st.session_state.get("allow_secret_whisper_chk", False))
+    channel_watermark = str(st.session_state.get("watermark_input", DEFAULT_WATERMARK) or DEFAULT_WATERMARK)
     voice_provider = st.radio(
         "Select Voice Engine Provider:",
         ["ElevenLabs AI (Ultra-Realistic)", "Microsoft Edge-TTS (Free & Fast)"],
@@ -496,18 +444,18 @@ with st.sidebar:
     )
     
     st.markdown("---")
-    st.markdown("### 🎨 Visual Engine & Style")
-    st.session_state.setdefault("studio_v2_arch_select", "classic_nanopro")
+    st.markdown("### 2️⃣ Visual Style Engine")
+    st.session_state.setdefault("studio_v2_arch_select", "v31_cyber_hologram")
     _valid_arch_keys = {k for k, _ in STUDIO_V2_MODE_OPTIONS}
     if st.session_state.get("studio_v2_arch_select") not in _valid_arch_keys:
-        st.session_state["studio_v2_arch_select"] = "classic_nanopro"
+        st.session_state["studio_v2_arch_select"] = "v31_cyber_hologram"
     _v2_arch_map = dict(STUDIO_V2_MODE_OPTIONS)
     chosen_studio_arch = st.selectbox(
-        "Studio Generation Architecture",
+        "Visual Style (Pick 1 — Zero Conflict)",
         [k for k, _ in STUDIO_V2_MODE_OPTIONS],
         format_func=lambda k: _v2_arch_map.get(k, str(k)),
         key="studio_v2_arch_select",
-        help="Keep Classic NanoPro Studio untouched, OR pick Studio V2 (Vector / Isometric), Studio V3 (Live IDE Python/SQL), Studio V4 (Blueprint Whiteboard), Studio V5 (Enterprise Data Center & IT Park), or Studio V6 (LLM vs AI Agent Cognitive Loop).",
+        help="Popular Creator Default: Studio V31 (2.5D Cyber Hologram with clean MangeshDataAI-only top bar), or switch to V30 AI Topic Lab, V4 Whiteboard, V3 Live IDE, or Classic NanoPro.",
     )
     st.session_state.setdefault("v2_clean_no_subs_chk", True)
     st.session_state.setdefault("dc_travel_mode_select", "auto")
@@ -523,7 +471,6 @@ with st.sidebar:
                 [k for k, _ in DC_TRAVEL_MODES],
                 format_func=lambda k: _dc_t_map.get(k, str(k)),
                 key="dc_travel_mode_select",
-                help="Choose how the intro travels across the 2.5D Enterprise Data Center into the matched Department & Engineer workstation.",
             )
         elif chosen_studio_arch == HOLOGRAM_V31_MODE:
             _m_labels = {
@@ -536,22 +483,21 @@ with st.sidebar:
                 list(_m_labels.keys()),
                 format_func=lambda k: _m_labels[k],
                 key="v31_mascot_select",
-                help="Toggle the animated Indian Tech Host character pointing to diagrams.",
             )
-            with st.expander("👁️ Live HTML/SVG Scene Preview Strip (Inspect Before 4K Render)", expanded=False):
+            with st.expander("👁️ Live HTML/SVG Scene Preview Strip (Before 4K Render)", expanded=False):
                 _prev_topic = st.text_input(
                     "Preview Topic",
                     value=st.session_state.get("v31_preview_topic", "Apache Airflow ETL Pipeline + Snowflake"),
                     key="v31_preview_topic",
-                    help="Quickly preview Studio V31's 4-scene 2.5D archetypes, brand glyphs, and diagrams in HTML/SVG before rendering 4K video.",
                 )
                 if st.button("🔄 Generate 4-Scene Live Visual Preview", key="v31_gen_preview_btn"):
                     with st.spinner("Planning 2.5D Hologram archetypes & SVG blueprints..."):
                         _prev_tl = generate_v31_hologram_timeline(
                             _prev_topic,
                             mode_key=HOLOGRAM_V31_MODE,
+                            duration_mode="short",
+                            watermark=channel_watermark,
                             show_mascot=chosen_v31_mascot,
-                            num_scenes=4,
                         )
                         st.session_state["v31_preview_scenes"] = _prev_tl.get("scenes", []) if isinstance(_prev_tl, dict) else []
                 _prev_scenes = st.session_state.get("v31_preview_scenes") or []
@@ -565,47 +511,30 @@ with st.sidebar:
         visual_engine = (chosen_studio_arch, _v2_arch_map.get(chosen_studio_arch, chosen_studio_arch))
         omni_color_flow = "🎨 Studio Isolated Clean Navy World"
         v2_clean_no_subs = st.checkbox(
-            "🧼 Clean Diagram Mode (No Bottom Karaoke Captions — Like Reference Reels)",
+            "🧼 Clean Bottom Mode (Hide Subtitles — Only MangeshDataAI Top Tag)",
             key="v2_clean_no_subs_chk",
-            help="Hides overlapping bottom subtitles so Studio V2/V3/V4/V5 visuals stay 100% readable.",
-        )
-        st.info(
-            "**Isolated Studio Generation Active (Classic NanoPro Untouched):**\n"
-            "• **Studio V2 — Vector Storyboard (`GyanaHut`):** 10-segment story bar + progressive SVG widgets + Paired Analogy\n"
-            "• **Studio V2 — Spatial Isometric (`@thetechypenguin`):** Continuous 2.5D Architecture World + Camera Fly + Top HUD\n"
-            "• **Studio V3 — Live IDE (`Python / SQL`):** Code highlight + mouse click ripple + callout bubble + live output drawer\n"
-            "• **Studio V4 — Blueprint Whiteboard (`Excalidraw`):** Dark blueprint grid + hand-drawn marker diagrams + sticky bubbles\n"
-            "• **Studio V5 — Enterprise Data Center (`10 Depts · 25 Specialists`):** Fast 1-Scene Fly-In (`Camera / Drone / Fiber`) → Engineer Desk → Instant Topic Deep-Dive\n"
-            "• **Studio V6–V12 & V17–V31:** Agent Loop (`V6`), Cost Room (`V7`), BFSI Batch (`V8`), Vibe Coding (`V9`), Mega World (`V10`), Cyber Supply-Chain (`V11`), Radial Canvas (`V12`), SQL X-Ray (`V17–V19`), SQL Interview Pack (`V29`), AI Topic Lab (`V30`), **2.5D Cyber Hologram Director (`V31`)**",
-            icon="✨",
+            help="Hides bottom subtitles/captions so visuals look 100% pure like clean reference reels.",
         )
     else:
         visual_engine_mode = st.radio(
-            "Engine Mode",
+            "Classic Engine Mode",
             [
                 "🧠 Auto Omni Smart Director (All Engines Unified) [Recommended]",
                 "🎛️ Pin Single Specialist Engine (24 Modes)",
             ],
             index=0,
             key="visual_engine_mode_radio",
-            help="Auto Omni blends Hook/Q&A, Streaming/Consensus/RAG Topologies, SQL/Terminal Proof, Benchmarks, WebGL/SVG & Interactive FX per scene inside 1 consistent color world. Or switch to Pin Single Specialist Engine to force one specific visual style.",
         )
         if visual_engine_mode.startswith("🧠"):
             visual_engine = ("omni_smart_director", "🧠 Omni Smart Director (All 1,221 Semantic Engines • AI Validator)")
             omni_color_flow = st.radio(
                 "Omni Scene Color Cadence",
                 [
-                    "🌈 Dynamic Multi-World Contrast (Shift Dark/Light Mood Per Scene) [Recommended]",
-                    "🎨 Locked Single Color World (1 Harmonious Palette Across Video)",
+                    "🌈 Dynamic Multi-World Contrast [Recommended]",
+                    "🎨 Locked Single Color World",
                 ],
                 index=0,
                 key="omni_color_flow_radio",
-            )
-            st.info(
-                "**Zero-Hardcode 2026 Semantic Routing (1,221 Total Engines):**\n"
-                "• 30 IT Domain & 2026 UI Specialists (Snowflake, SQL JOIN, AWS/Azure, Bank CBS/DR, AI IDE, Excalidraw, SRE)\n"
-                "• 12-Verb Action Overlays + Virtual Camera Zoom + Error Shake • Topic-Adaptive Duration",
-                icon="🧠",
             )
         else:
             omni_color_flow = "🎨 Locked Single Color World"
@@ -613,217 +542,147 @@ with st.sidebar:
                 "Specialist Visual Engine (24 Modes)",
                 [
                     ("studio_300_domain", "🎨 Both Combined: 1,041 Domain/Grammar + 168 Option 1 WebGL/SVG"),
-                    ("multi_topology_mix", "🌐 Multi-Topology Mix (46+ Dual-Plane System Topologies + Interactive FX Per Scene)"),
-                    ("interactive_storyboard", "✨ Interactive Motion Max (Cursor Glide, Ripples, Thought/Tip/Quiz Bubbles & Word Sync)"),
-                    ("data_streaming_pipelines", "🌊 Data & Event Streaming Topologies (Kafka, CDC Debezium, Flink, Lakehouse, Spark)"),
-                    ("distributed_consensus_labs", "🛰️ Distributed Systems & Consensus (Raft, Quorum, Hash Rings, Circuit Breakers, Sagas)"),
-                    ("ai_rag_agents_studio", "🤖 AI, LLM & RAG Pipelines (Hybrid Search, MCP Tools, KV Cache, Guardrails, Agents)"),
-                    ("pure_zero_template", "♾️ Option 1: 168 Zero-Template AI WebGL / SVG / Spatial Code Scenes (∞)"),
-                    ("studio_domain_library", "📚 Option 2: 1,041 Studio/Domain & Composable Grammar Layouts"),
-                    ("dual_generative", "⚡ Dual Generative Studio (Playwright WebGL/Three.js + Cloud 3D Mesh/Shader)"),
-                    ("cinematic_studio", "🎬 Cinematic 2.5D/3D Studio Max (Contrast-Locked Worlds, 1,041 Layouts, 145 Shapes)"),
-                    ("auto_dynamic", "⚡ Dynamic / Auto (Unique Layout/Transition/World History Every Click + Voice Sync)"),
-                    ("all_in_one_tech_canvas", "🔮 All-in-One Tech Canvas (DB Cylinders, Python, AWS, AI Robot, K8s, Pipeline & 2D Motion)"),
-                    ("hybrid_modern", "🚀 Multi-Layer Hybrid Engine (Fireship + ByteByteGo + Terminal)"),
-                    ("terminal_screencast", "💻 Real Terminal & Hacker CLI Screencast (Bash / Python / Shell / Logs)"),
-                    ("bytebytego_dsl", "📊 ByteByteGo Architecture & Cloud Topology (Pipelines / Microservices)"),
-                    ("sql_deepdive", "🗄️ SQL Table, Query & Dataset Execution (Schemas / DENSE_RANK / Window Functions)"),
-                    ("split_comparison", "⚖️ Architectural Split Comparison (Legacy vs Modern / Trade-offs)"),
-                    ("benchmark_speed", "⚡ Performance Benchmark Bars & Latency (Throughput / Speedup 15x)"),
-                    ("memory_internals", "🧩 Memory Buffer, CDC WAL & Partition Slots (Low-level Bytes / Offsets)"),
-                    ("network_mesh", "🌐 Circular Hub & Spoke Event Mesh (Message Broker / Radar Nodes)"),
-                    ("telemetry_hud", "⏱️ Speedometer & Live Telemetry HUD (99.999% SLA / CPU / Event Counters)"),
-                    ("alert_troubleshoot", "🚨 Production Incident Alert & Post-Mortem (Radar Alert / Bottlenecks)"),
-                    ("concept_keynote", "💡 Kinetic Concept Keynote (Punchy Principles & Bullet Cards)"),
-                    ("custom_user_style", "✍️ Custom Visual Style... (Type your own custom visual aesthetic)")
+                    ("multi_topology_mix", "🌐 Multi-Topology Mix (46+ Dual-Plane System Topologies)"),
+                    ("interactive_storyboard", "✨ Interactive Motion Max (Cursor, Ripples & Word Sync)"),
+                    ("data_streaming_pipelines", "🌊 Data & Event Streaming (Kafka, CDC, Flink, Spark)"),
+                    ("distributed_consensus_labs", "🛰️ Distributed Systems (Raft, Quorum, Hash Rings)"),
+                    ("ai_rag_agents_studio", "🤖 AI, LLM & RAG Pipelines (Hybrid Search, MCP, Agents)"),
+                    ("pure_zero_template", "♾️ Option 1: 168 Zero-Template AI WebGL/SVG Scenes"),
+                    ("studio_domain_library", "📚 Option 2: 1,041 Studio/Domain & Grammar Layouts"),
+                    ("dual_generative", "⚡ Dual Generative Studio (Playwright WebGL + 3D Mesh)"),
+                    ("cinematic_studio", "🎬 Cinematic 2.5D/3D Studio Max"),
+                    ("auto_dynamic", "⚡ Dynamic / Auto (Anti-Repeat History + Voice Sync)"),
+                    ("all_in_one_tech_canvas", "🔮 All-in-One Tech Canvas"),
+                    ("hybrid_modern", "🚀 Multi-Layer Hybrid Engine"),
+                    ("terminal_screencast", "💻 Real Terminal & Hacker CLI Screencast"),
+                    ("bytebytego_dsl", "📊 ByteByteGo Architecture & Cloud Topology"),
+                    ("sql_deepdive", "🗄️ SQL Table, Query & Dataset Execution"),
+                    ("split_comparison", "⚖️ Architectural Split Comparison"),
+                    ("benchmark_speed", "⚡ Performance Benchmark Bars & Latency"),
+                    ("memory_internals", "🧩 Memory Buffer, CDC WAL & Partition Slots"),
+                    ("network_mesh", "🌐 Circular Hub & Spoke Event Mesh"),
+                    ("telemetry_hud", "⏱️ Speedometer & Live Telemetry HUD"),
+                    ("alert_troubleshoot", "🚨 Production Incident Alert & Post-Mortem"),
+                    ("concept_keynote", "💡 Kinetic Concept Keynote"),
+                    ("custom_user_style", "✍️ Custom Visual Style..."),
                 ],
                 format_func=lambda x: x[1],
                 key="visual_engine_select",
-                help="Force any single specialist visual engine across the entire video."
             )
 
     # ---------------------------------------------------------------------
-    # 3 Clean Compact Expanders (Audio/Captions · Audience/Hook/CTA · Overrides)
+    # 3. Unified Pro Fine-Tuning & AI Overrides (Collapsed by Default — Zero Conflicts!)
     # ---------------------------------------------------------------------
     st.session_state.setdefault("bgm_style_select", "lofi_cyber")
     st.session_state.setdefault("bgm_volume_slider", 18)
     st.session_state.setdefault("caption_style_select", "karaoke_pop")
     st.session_state.setdefault("platform_safe_zone_select", "instagram_reels")
-    with st.expander("🎵 BGM & Caption Style Studio", expanded=False):
-        _bgm_labels = {
-            "lofi_cyber": "🎹 Chill Lo-Fi Coding (Balanced)",
-            "dark_cyber_suspense": "🚨 Dark Cyber Suspense (War Story)",
-            "upbeat_electro_pulse": "⚡ Upbeat Synth Pulse (Myth / Cage Match)",
-            "none": "🔇 Mute / No BGM (Pure Voice + Micro-SFX)",
-        }
-        chosen_bgm_style = st.selectbox(
-            "Background Music (BGM) Track",
-            list(_bgm_labels.keys()),
-            format_func=lambda k: _bgm_labels[k],
-            key="bgm_style_select",
-        )
-        bgm_volume_pct = st.slider(
-            "BGM Ducking Volume (%)",
-            min_value=0, max_value=32, step=2,
-            key="bgm_volume_slider",
-            disabled=(chosen_bgm_style == "none"),
-            help="0% mutes BGM cleanly; 14-18% is balanced under voiceover."
-        )
-        _cap_labels = {
-            "karaoke_pop": "⚡ Bold Karaoke Highlight (Reels / Shorts Pop)",
-            "clean_minimal": "🧼 Clean Minimal Pill (ByteByteGo / LinkedIn)",
-            "static_bottom": "🅰️ Calm Static Bar (No Bounce)",
-            "off": "🚫 Off (Clean Visuals Only — No Subtitles)",
-        }
-        chosen_caption_style = st.selectbox(
-            "Subtitle / Caption Style",
-            list(_cap_labels.keys()),
-            format_func=lambda k: _cap_labels[k],
-            key="caption_style_select",
-        )
-        _plat_labels = {
-            "instagram_reels": "📱 Instagram Reels Safe-Zone (Clears Right Icons & Caption)",
-            "youtube_shorts": "▶️ YouTube Shorts Safe-Zone (Clears Bottom Channel Bar)",
-            "linkedin_clean": "💼 LinkedIn Clean Frame (Low Minimal Margin)",
-        }
-        chosen_platform_zone = st.selectbox(
-            "Platform UI Safe-Zone",
-            list(_plat_labels.keys()),
-            format_func=lambda k: _plat_labels[k],
-            key="platform_safe_zone_select",
-        )
-
     st.session_state.setdefault("audience_level_select", "working_dev")
     st.session_state.setdefault("hook_style_select", "ai_auto")
     st.session_state.setdefault("cta_style_select", "save_share")
     st.session_state.setdefault("cta_keyword_input", "NOTES")
-    with st.expander("🎯 Audience, Hook & Viral CTA", expanded=False):
-        _aud_labels = {
-            "beginner_interview": "🎓 Beginner / College Interview (Analogies & Traps)",
-            "working_dev": "🛠️ Working Developer (Code, SQL & Practical Patterns)",
-            "staff_architect": "🏛️ Staff / Principal Architect (Scale, SLA & Cost Trade-Offs)",
-        }
-        chosen_audience = st.selectbox(
-            "Target Audience Depth",
-            list(_aud_labels.keys()),
-            format_func=lambda k: _aud_labels[k],
-            key="audience_level_select",
-        )
-        _hook_labels = {
-            "ai_auto": "🤖 AI Auto-Select (Matched to Scene 1 Tone)",
-            "contrarian_stop": "💥 Contrarian Myth ('Stop Doing X At Scale!')",
-            "outage_3am": "🚨 3AM Outage Story ('Friday 11:45 PM DB Locked...')",
-            "interview_question": "💼 FAANG Interview Challenge ('Asked at Google/Uber...')",
-            "shocking_stat": "🔢 Shocking Metric ('90% Teams Waste 4x Budget...')",
-        }
-        chosen_hook_style = st.selectbox(
-            "Opening 2s Hook Strategy",
-            list(_hook_labels.keys()),
-            format_func=lambda k: _hook_labels[k],
-            key="hook_style_select",
-        )
-        _cta_labels = {
-            "save_share": "📌 Save & Share Architecture Checklist",
-            "comment_keyword": "💬 Comment Keyword Trigger (ManyChat / Auto-DM Growth)",
-            "debate_poll": "⚔️ A vs B Opinion Poll Debate",
-            "clean_zero_cta": "🧼 Clean Zero-CTA (Pure Educational Takeaway)",
-        }
-        chosen_cta_style = st.selectbox(
-            "Ending CTA Strategy",
-            list(_cta_labels.keys()),
-            format_func=lambda k: _cta_labels[k],
-            key="cta_style_select",
-        )
-        chosen_cta_keyword = ""
-        if chosen_cta_style == "comment_keyword":
-            chosen_cta_keyword = st.text_input(
-                "Comment Keyword Trigger (e.g. SYSTEM, SQL, NOTES):",
-                key="cta_keyword_input",
-                help="AI weaves 'Comment <KEYWORD> below...' into final scene narration & end badge."
-            )
-
+    st.session_state.setdefault("enable_cam_actions_chk", True)
+    st.session_state.setdefault("enable_micro_sfx_chk", True)
+    st.session_state.setdefault("quality_gate_select", DEFAULT_QUALITY_MODE)
     manual_layout_choice = "auto"
     manual_world_choice = "auto"
     manual_backdrop_choice = "auto"
     manual_transition_choice = "auto"
     manual_text_fx_choice = "auto"
-    st.session_state.setdefault("enable_cam_actions_chk", True)
-    st.session_state.setdefault("enable_micro_sfx_chk", True)
-    st.session_state.setdefault("quality_gate_select", DEFAULT_QUALITY_MODE)
-    _qg_labels = dict(QUALITY_MODES)
-    with st.expander("🎛️ Manual Studio & Motion Overrides", expanded=False):
-        chosen_quality_mode = st.selectbox(
-            "🧠 AI Quality Gate & Surgical Self-Repair",
-            [k for k, _ in QUALITY_MODES],
-            format_func=lambda k: _qg_labels[k],
-            key="quality_gate_select",
-            help="3-Layer Human-Brain Critic (Pixel CV + Audio/NLP Sync + Multimodal Vision LLM) auto-heals failing scenes and always delivers Best-So-Far without blocking.",
+
+    with st.expander("🎛️ Pro Fine-Tuning & Overrides (Optional — Leave on Auto)", expanded=False):
+        st.caption("⚡ Tip: Leave Tone, Hook & Audience on **AI Auto** so nothing conflicts with your Topic prompt.")
+        channel_watermark = st.text_input(
+            "🏷️ Top Watermark Name",
+            key="watermark_input",
+            help="Shown cleanly at top of every video frame.",
         )
-        enable_camera_actions = st.checkbox(
-            "🎥 Virtual Camera Zoom + 12-Verb Action Overlays",
-            key="enable_cam_actions_chk",
-            help="Follows speaking cards with smooth zoom/pan, 2s Hook Pattern Interrupt punch, Iconify SVG packet flight, and error screen-shake."
+        tone_option = st.selectbox(
+            "Script Tone (Default: AI Auto-Mix)",
+            UI_TONE_OPTIONS,
+            format_func=lambda x: x[1],
+            key="tone_option_select",
         )
-        enable_micro_sfx = st.checkbox(
-            "🔊 Action-Synced Micro-SFX + 2s Hook Punch Audio",
-            key="enable_micro_sfx_chk",
-            help="Mixes tactile pop_snap, alert_ping, key_tick, success_chime & whoosh SFX timed to Whisper words & scene cuts."
+        chosen_tone = tone_option[0]
+        indian_boy_choice = st.selectbox(
+            "🇮🇳 Hindi Voice Vibe (Optional)",
+            INDIAN_BOY_STYLE_OPTIONS,
+            format_func=lambda x: x[1],
+            key="indian_boy_vibe_select",
         )
-        if visual_engine[0] in ("omni_smart_director", "studio_300_domain", "multi_topology_mix", "interactive_storyboard", "data_streaming_pipelines", "distributed_consensus_labs", "ai_rag_agents_studio", "pure_zero_template", "studio_domain_library", "dual_generative", "cinematic_studio", "auto_dynamic", "hybrid_modern"):
-            from core.cinematic_engine import (
-                ALL_BACKDROPS,
-                ALL_STUDIO_LAYOUTS,
-                ALL_TEXT_FX,
-                ALL_TRANSITIONS,
-                STUDIO_WORLDS,
-            )
-            layout_opts = ["auto", "web_scene", "svg_scene", "spatial_canvas", "grammar:flow:5", "grammar:grid:3x2", "grammar:ring:6"] + list(ALL_STUDIO_LAYOUTS)
-            layout_opts = list(dict.fromkeys(layout_opts))
-            manual_layout_choice = st.selectbox(
-                f"Manual Scene Layout ({len(ALL_STUDIO_LAYOUTS)} Named + Grammar + ∞ Web/SVG)",
-                layout_opts,
-                format_func=lambda v: "🤖 AI Auto-Select (Recommended)" if v == "auto" else v,
-                key="manual_layout_override",
-            )
-            world_opts = ["auto", "custom_hex"] + list(STUDIO_WORLDS.keys())
-            manual_world_choice = st.selectbox(
-                f"Color World ({len(STUDIO_WORLDS)} Curated + Custom #HEX)",
-                world_opts,
-                format_func=lambda v: "🤖 AI Auto-Select" if v == "auto" else ("🎨 Custom #HEX Color..." if v == "custom_hex" else v),
-                key="manual_world_override",
-            )
+        if indian_boy_choice and indian_boy_choice[0] != "follow_tone":
+            chosen_tone = indian_boy_choice[0]
+        selected_mood_arc = st.selectbox(
+            "Mood Curve",
+            options=MOOD_ARC_OPTIONS,
+            key="mood_arc_select",
+        )
+        allow_secret_whisper = st.checkbox(
+            "Allow Secret Whisper Segments",
+            key="allow_secret_whisper_chk",
+        )
+        _aud_labels = {
+            "beginner_interview": "🎓 Beginner / Interview",
+            "working_dev": "🛠️ Working Developer",
+            "staff_architect": "🏛️ Staff / Principal Architect",
+        }
+        chosen_audience = st.selectbox("Audience Depth", list(_aud_labels.keys()), format_func=lambda k: _aud_labels[k], key="audience_level_select")
+        _hook_labels = {
+            "ai_auto": "🤖 AI Auto-Select (Best for Topic)",
+            "contrarian_stop": "💥 Contrarian Myth",
+            "outage_3am": "🚨 3AM Outage Story",
+            "interview_question": "💼 Interview Challenge",
+            "shocking_stat": "🔢 Shocking Metric",
+        }
+        chosen_hook_style = st.selectbox("Opening 2s Hook", list(_hook_labels.keys()), format_func=lambda k: _hook_labels[k], key="hook_style_select")
+        _cta_labels = {
+            "save_share": "📌 Save & Share",
+            "comment_keyword": "💬 Comment Keyword",
+            "debate_poll": "⚔️ Opinion Poll",
+            "clean_zero_cta": "🧼 Clean Educational Ending (No CTA)",
+        }
+        chosen_cta_style = st.selectbox("Ending CTA", list(_cta_labels.keys()), format_func=lambda k: _cta_labels[k], key="cta_style_select")
+        chosen_cta_keyword = st.text_input("Comment Keyword:", key="cta_keyword_input") if chosen_cta_style == "comment_keyword" else ""
+
+        _bgm_labels = {
+            "lofi_cyber": "🎹 Chill Lo-Fi Coding",
+            "dark_cyber_suspense": "🚨 Dark Cyber Suspense",
+            "upbeat_electro_pulse": "⚡ Upbeat Synth Pulse",
+            "none": "🔇 No BGM",
+        }
+        chosen_bgm_style = st.selectbox("BGM Track", list(_bgm_labels.keys()), format_func=lambda k: _bgm_labels[k], key="bgm_style_select")
+        bgm_volume_pct = st.slider("BGM Volume (%)", min_value=0, max_value=32, step=2, key="bgm_volume_slider", disabled=(chosen_bgm_style == "none"))
+        _cap_labels = {
+            "karaoke_pop": "⚡ Minimal Highlight Subtitles",
+            "clean_minimal": "🧼 Clean Minimal Pill",
+            "static_bottom": "🅰️ Calm Static Bar",
+            "off": "🚫 Off (No Subtitles)",
+        }
+        chosen_caption_style = st.selectbox("Subtitle Style", list(_cap_labels.keys()), format_func=lambda k: _cap_labels[k], key="caption_style_select")
+        _plat_labels = {
+            "instagram_reels": "📱 Instagram Reels Safe-Zone",
+            "youtube_shorts": "▶️ YouTube Shorts Safe-Zone",
+            "linkedin_clean": "💼 LinkedIn Clean Frame",
+        }
+        chosen_platform_zone = st.selectbox("Platform Safe-Zone", list(_plat_labels.keys()), format_func=lambda k: _plat_labels[k], key="platform_safe_zone_select")
+
+        _qg_labels = dict(QUALITY_MODES)
+        chosen_quality_mode = st.selectbox("🧠 AI Quality Gate", [k for k, _ in QUALITY_MODES], format_func=lambda k: _qg_labels[k], key="quality_gate_select")
+        enable_camera_actions = st.checkbox("🎥 Camera Zoom & Motion FX", key="enable_cam_actions_chk")
+        enable_micro_sfx = st.checkbox("🔊 Micro-SFX Cues", key="enable_micro_sfx_chk")
+
+        if not is_studio_v2_mode(chosen_studio_arch) and visual_engine[0] in ("omni_smart_director", "studio_300_domain", "multi_topology_mix", "interactive_storyboard", "data_streaming_pipelines", "distributed_consensus_labs", "ai_rag_agents_studio", "pure_zero_template", "studio_domain_library", "dual_generative", "cinematic_studio", "auto_dynamic", "hybrid_modern"):
+            from core.cinematic_engine import ALL_BACKDROPS, ALL_STUDIO_LAYOUTS, ALL_TEXT_FX, ALL_TRANSITIONS, STUDIO_WORLDS
+            layout_opts = list(dict.fromkeys(["auto", "web_scene", "svg_scene", "spatial_canvas", "grammar:flow:5", "grammar:grid:3x2", "grammar:ring:6"] + list(ALL_STUDIO_LAYOUTS)))
+            manual_layout_choice = st.selectbox(f"Manual Scene Layout ({len(ALL_STUDIO_LAYOUTS)})", layout_opts, format_func=lambda v: "🤖 AI Auto" if v == "auto" else v, key="manual_layout_override")
+            manual_world_choice = st.selectbox(f"Color World ({len(STUDIO_WORLDS)})", ["auto", "custom_hex"] + list(STUDIO_WORLDS.keys()), format_func=lambda v: "🤖 AI Auto" if v == "auto" else v, key="manual_world_override")
             if manual_world_choice == "custom_hex":
                 manual_world_choice = st.text_input("Custom #HEX Seed", value="#38BDF8", key="manual_hex_input")
-            manual_backdrop_choice = st.selectbox(
-                f"Backdrop Shader ({len(ALL_BACKDROPS)} Styles, No Floor Jali)",
-                ["auto"] + list(ALL_BACKDROPS),
-                format_func=lambda v: "🤖 AI Auto-Select" if v == "auto" else v,
-                key="manual_backdrop_override",
-            )
-            manual_transition_choice = st.selectbox(
-                f"Scene Transition ({len(ALL_TRANSITIONS)} FX)",
-                ["auto"] + list(ALL_TRANSITIONS),
-                format_func=lambda v: "🤖 AI Auto-Select" if v == "auto" else v,
-                key="manual_transition_override",
-            )
-            manual_text_fx_choice = st.selectbox(
-                f"Kinetic Text FX ({len(ALL_TEXT_FX)} Styles)",
-                ["auto"] + list(ALL_TEXT_FX),
-                format_func=lambda v: "🤖 AI Auto-Select" if v == "auto" else v,
-                key="manual_textfx_override",
-            )
-            if "visual_gen_history" not in st.session_state:
-                st.session_state["visual_gen_history"] = load_visual_history()
-            _vh_cnt = int(st.session_state["visual_gen_history"].get("run_count", 0))
-            _vh_c1, _vh_c2 = st.columns([2, 1])
-            _vh_c1.caption(f"🎨 **Anti-Repeat History:** `{_vh_cnt}` runs tracked")
-            if _vh_c2.button("🔄 Reset", key="reset_vis_hist_btn", help="Clear saved layout/style history"):
-                reset_visual_history(st.session_state["visual_gen_history"])
-                st.rerun()
+            manual_backdrop_choice = st.selectbox("Backdrop Shader", ["auto"] + list(ALL_BACKDROPS), format_func=lambda v: "🤖 AI Auto" if v == "auto" else v, key="manual_backdrop_override")
+            manual_transition_choice = st.selectbox("Scene Transition", ["auto"] + list(ALL_TRANSITIONS), format_func=lambda v: "🤖 AI Auto" if v == "auto" else v, key="manual_transition_override")
+            manual_text_fx_choice = st.selectbox("Kinetic Text FX", ["auto"] + list(ALL_TEXT_FX), format_func=lambda v: "🤖 AI Auto" if v == "auto" else v, key="manual_textfx_override")
 
-    # Save Current Setup as Custom 1-Click Creator Preset
-    with st.expander("💾 Save Current Settings as My Preset", expanded=False):
-        _new_preset_name = st.text_input("Preset Name:", placeholder="e.g. My Marathi SQL Reels", key="save_preset_name_input")
+        _new_preset_name = st.text_input("Save Setup As Preset:", placeholder="e.g. My Marathi Clean Reels", key="save_preset_name_input")
         if st.button("💾 Save Creator Preset", key="save_preset_btn", width='stretch'):
             _payload_settings = {
                 "tone_key": chosen_tone,
@@ -853,7 +712,7 @@ with st.sidebar:
             _saved_slug = save_custom_creator_preset(_new_preset_name, _payload_settings)
             st.session_state["creator_preset_select"] = _saved_slug
             st.session_state["_prev_creator_preset"] = _saved_slug
-            st.success(f"✅ Saved preset! Selectable anytime above.")
+            st.success("✅ Saved preset!")
             st.rerun()
 
     custom_style_prompt = ""
@@ -953,67 +812,122 @@ with st.sidebar:
         st.success("🟢 FFmpeg Hardware Encoder + AI Quality Gate: Ready")
 
 with tab_create:
-    # Initialize session state for user prompt
+    from datetime import datetime, timedelta
     if "user_prompt_input" not in st.session_state:
         st.session_state.user_prompt_input = "Explain AWS Database Migration Service (DMS) architecture with zero downtime"
 
-    # Quick Prompts (8 Topic & Domain Specialist Showcase Presets)
-    st.markdown("**Quick 2026 Preset Topics (Click to Load):**")
-    col1, col2, col3, col4 = st.columns(4)
-    if col1.button("☁️ AWS DMS CDC", width='stretch'):
-        st.session_state.user_prompt_input = "Explain AWS Database Migration Service (DMS) architecture with zero downtime"
-        st.rerun()
-    if col2.button("📊 SQL JOIN & RANK", width='stretch'):
-        st.session_state.user_prompt_input = "Explain SQL INNER JOIN vs LEFT JOIN and DENSE_RANK with live tables"
-        st.rerun()
-    if col3.button("❄️ Snowflake Pruning", width='stretch'):
-        st.session_state.user_prompt_input = "How Snowflake micro-partitions and query pruning work under the hood"
-        st.rerun()
-    if col4.button("🐍 Python Memory/GIL", width='stretch'):
-        st.session_state.user_prompt_input = "Explain Python stack vs heap memory, GIL and asyncio event loop"
-        st.rerun()
+    _dur_mult = {"short": 0.72, "auto": 1.0, "standard": 1.15, "deep_dive": 1.65}.get(duration_option[0], 1.0)
+    _res_mult = (2.15 if export_scale >= 1.8 else 1.0) * (1.25 if export_fps >= 50 else 0.85)
+    _qg_extra = 22 if chosen_quality_mode != "fast_draft" else 4
+    _base_est_secs = max(35, int(round((72 * _dur_mult * _res_mult) + _qg_extra)))
 
-    col5, col6, col7, col8 = st.columns(4)
-    if col5.button("🚨 3AM DB Outage", width='stretch'):
-        st.session_state.user_prompt_input = "Friday 11:45 PM database deadlock outage: 502 retry storm root cause & circuit breaker fix"
-        st.rerun()
-    if col6.button("🏦 Bank CBS & DR HSM", width='stretch'):
-        st.session_state.user_prompt_input = "How Banking Core Ledger (CBS), HSM PIN Vault & Active-Active DR failover handle UPI scale"
-        st.rerun()
-    if col7.button("🧪 Line-4 N+1 Debug", width='stretch'):
-        st.session_state.user_prompt_input = "Stop writing N+1 queries inside loops: catching ORM leaks in IDE with batch JOIN fix"
-        st.rerun()
-    if col8.button("🤖 PyTorch & Agents", width='stretch'):
-        st.session_state.user_prompt_input = "PyTorch tensor backprop, multi-agent workflow DAG and MCP tool execution"
-        st.rerun()
+    def _fmt_mmss(sec: float) -> str:
+        s = max(0, int(round(sec)))
+        return f"{s // 60:02d}m {s % 60:02d}s"
 
-    # Prompt Input Box bound directly to session state
-    user_prompt = st.text_area(
-        "Enter Tech Topic / Scenario Prompt:",
-        key="user_prompt_input",
-        height=90,
-        placeholder="e.g. Explain SQL Window Functions LEAD and LAG with interview scenario"
-    )
-
-    with st.expander("✍️ Custom Script / Storyboard Override (Optional)", expanded=False):
-        st.caption("Want full control over the spoken script? Type or paste your exact scene-by-scene narration below. The AI Director will structure the visuals around your exact words.")
-        custom_script_override = st.text_area(
-            "Custom Script Narration Override:",
-            placeholder="Scene 1: At 3 AM, our production database locked up under traditional mysqldump...\nScene 2: Here's how AWS DMS replicates changes continuously using CDC without table locks...\nScene 3: The result? Sub-second replication lag and zero production downtime.",
-            height=130,
-            help="If provided, AI Director will strictly adapt the scenes and visuals to match these exact spoken narrations."
+    def _paint_eta(box, stage_lbl: str, pct: int, start_dt: datetime, rem_sec: float, elapsed_sec: float = 0.0, running: bool = False, finished: bool = False):
+        est_end_dt = datetime.now() + timedelta(seconds=max(0.0, rem_sec))
+        badge_col = "#10B981" if finished else ("#38BDF8" if running else "#94A3B8")
+        badge_txt = "COMPLETED ✓" if finished else ("RENDERING LIVE ●" if running else "READY • ESTIMATE")
+        start_lbl = start_dt.strftime("%I:%M:%S %p")
+        end_lbl = (datetime.now() if finished else est_end_dt).strftime("%I:%M:%S %p")
+        cd_lbl = "00m 00s (Done)" if finished else f"~{_fmt_mmss(rem_sec)}"
+        el_lbl = _fmt_mmss(elapsed_sec)
+        box.markdown(
+            f"""
+            <div style="background:linear-gradient(165deg,#0B1A33,#060F20);border:1.6px solid {badge_col}66;border-radius:16px;padding:16px 18px;margin-bottom:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                <span style="font:800 13px Consolas,monospace;letter-spacing:1.4px;color:{badge_col};">⏱️ RENDER TIMER &amp; ETA</span>
+                <span style="font:800 11px Consolas,monospace;padding:3px 9px;border-radius:999px;background:{badge_col}22;color:{badge_col};border:1px solid {badge_col}55;">{badge_txt}</span>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+                <div style="background:rgba(15,29,56,.85);border:1px solid #1E3A5F;border-radius:10px;padding:9px 11px;">
+                  <div style="font-size:11px;color:#94A3B8;font-weight:700;">START TIME</div>
+                  <div style="font:800 16px Consolas,monospace;color:#F8FAFC;">{start_lbl}</div>
+                </div>
+                <div style="background:rgba(15,29,56,.85);border:1px solid #1E3A5F;border-radius:10px;padding:9px 11px;">
+                  <div style="font-size:11px;color:#94A3B8;font-weight:700;">{"FINISH TIME" if finished else "EST. END TIME"}</div>
+                  <div style="font:800 16px Consolas,monospace;color:#34D399;">{end_lbl}</div>
+                </div>
+                <div style="background:rgba(15,29,56,.85);border:1px solid #1E3A5F;border-radius:10px;padding:9px 11px;">
+                  <div style="font-size:11px;color:#94A3B8;font-weight:700;">COUNTDOWN LEFT</div>
+                  <div style="font:800 16px Consolas,monospace;color:#38BDF8;">{cd_lbl}</div>
+                </div>
+                <div style="background:rgba(15,29,56,.85);border:1px solid #1E3A5F;border-radius:10px;padding:9px 11px;">
+                  <div style="font-size:11px;color:#94A3B8;font-weight:700;">ELAPSED</div>
+                  <div style="font:800 16px Consolas,monospace;color:#FBBF24;">{el_lbl}</div>
+                </div>
+              </div>
+              <div style="font-size:12px;color:#CBD5E1;font-weight:600;margin-bottom:4px;"><b>Stage ({pct}%):</b> {stage_lbl}</div>
+              <div style="font-size:11.5px;color:#94A3B8;">Engine: <code>{chosen_studio_arch}</code> • {export_w}×{export_h} @ {export_fps}fps • Tag: <code>{channel_watermark}</code></div>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 
-    # Action Studio Controls Bar
-    st.markdown("#### 🚀 Action Studio Controls:")
-    col_act1, col_act2 = st.columns([1.3, 1])
-    col_act3, col_act4, col_act5 = st.columns([1, 1, 1])
+    col_main, col_eta = st.columns([2.05, 1.0])
+    with col_eta:
+        render_eta_box = st.empty()
+        _paint_eta(render_eta_box, "Waiting for Generate", 0, datetime.now(), _base_est_secs, running=False)
 
-    do_full_generate = col_act1.button("🎬 Generate Full Video Reel", type="primary", width='stretch')
-    do_titles = col_act2.button("🏷️ Make Title for Video", type="secondary", width='stretch')
-    do_thumbnail = col_act3.button("🖼️ Generate 9:16 Thumbnail", width='stretch')
-    do_thumb_pack = col_act4.button("✨ 4x High-Tech Thumb Pack", width='stretch', help="Generate 4 distinct dark 2026 high-tech thumbnails side-by-side in 1 click!")
-    do_meta = col_act5.button("📋 Generate Description & Hashtags", width='stretch')
+    with col_main:
+        # Quick Prompts (8 Topic & Domain Specialist Showcase Presets)
+        st.markdown("**Quick 2026 Preset Topics (Click to Load):**")
+        col1, col2, col3, col4 = st.columns(4)
+        if col1.button("☁️ AWS DMS CDC", width='stretch'):
+            st.session_state.user_prompt_input = "Explain AWS Database Migration Service (DMS) architecture with zero downtime"
+            st.rerun()
+        if col2.button("📊 SQL JOIN & RANK", width='stretch'):
+            st.session_state.user_prompt_input = "Explain SQL INNER JOIN vs LEFT JOIN and DENSE_RANK with live tables"
+            st.rerun()
+        if col3.button("❄️ Snowflake Pruning", width='stretch'):
+            st.session_state.user_prompt_input = "How Snowflake micro-partitions and query pruning work under the hood"
+            st.rerun()
+        if col4.button("🐍 Python Memory/GIL", width='stretch'):
+            st.session_state.user_prompt_input = "Explain Python stack vs heap memory, GIL and asyncio event loop"
+            st.rerun()
+
+        col5, col6, col7, col8 = st.columns(4)
+        if col5.button("🚨 3AM DB Outage", width='stretch'):
+            st.session_state.user_prompt_input = "Friday 11:45 PM database deadlock outage: 502 retry storm root cause & circuit breaker fix"
+            st.rerun()
+        if col6.button("🏦 Bank CBS & DR HSM", width='stretch'):
+            st.session_state.user_prompt_input = "How Banking Core Ledger (CBS), HSM PIN Vault & Active-Active DR failover handle UPI scale"
+            st.rerun()
+        if col7.button("🧪 Line-4 N+1 Debug", width='stretch'):
+            st.session_state.user_prompt_input = "Stop writing N+1 queries inside loops: catching ORM leaks in IDE with batch JOIN fix"
+            st.rerun()
+        if col8.button("🤖 PyTorch & Agents", width='stretch'):
+            st.session_state.user_prompt_input = "PyTorch tensor backprop, multi-agent workflow DAG and MCP tool execution"
+            st.rerun()
+
+        # Prompt Input Box bound directly to session state
+        user_prompt = st.text_area(
+            "Enter Tech Topic / Scenario Prompt:",
+            key="user_prompt_input",
+            height=90,
+            placeholder="e.g. Explain SQL Window Functions LEAD and LAG with interview scenario"
+        )
+
+        with st.expander("✍️ Custom Script / Storyboard Override (Optional)", expanded=False):
+            st.caption("Want full control over the spoken script? Type or paste your exact scene-by-scene narration below. The AI Director will structure the visuals around your exact words.")
+            custom_script_override = st.text_area(
+                "Custom Script Narration Override:",
+                placeholder="Scene 1: At 3 AM, our production database locked up under traditional mysqldump...\nScene 2: Here's how AWS DMS replicates changes continuously using CDC without table locks...\nScene 3: The result? Sub-second replication lag and zero production downtime.",
+                height=130,
+                help="If provided, AI Director will strictly adapt the scenes and visuals to match these exact spoken narrations."
+            )
+
+        # Action Studio Controls Bar
+        st.markdown("#### 🚀 Action Studio Controls:")
+        col_act1, col_act2 = st.columns([1.3, 1])
+        col_act3, col_act4, col_act5 = st.columns([1, 1, 1])
+
+        do_full_generate = col_act1.button("🎬 Generate Full Video Reel", type="primary", width='stretch')
+        do_titles = col_act2.button("🏷️ Make Title for Video", type="secondary", width='stretch')
+        do_thumbnail = col_act3.button("🖼️ Generate 9:16 Thumbnail", width='stretch')
+        do_thumb_pack = col_act4.button("✨ 4x High-Tech Thumb Pack", width='stretch', help="Generate 4 distinct dark 2026 high-tech thumbnails side-by-side in 1 click!")
+        do_meta = col_act5.button("📋 Generate Description & Hashtags", width='stretch')
 
     # 1A. STANDALONE 9:16 THUMBNAIL GENERATOR (16 layouts x 12 dark themes x 8 grids)
     if do_thumbnail:
@@ -1154,11 +1068,14 @@ with tab_create:
 
         progress_bar = st.progress(0)
         status_box = st.empty()
+        gen_start_dt = datetime.now()
+        gen_start_perf = time.perf_counter()
 
         try:
             # STEP 1: AI Director Timeline Generation
             status_box.info("🧠 AI Director is designing the technical storyboard & script...")
             progress_bar.progress(15)
+            _paint_eta(render_eta_box, "AI Director Storyboard", 15, gen_start_dt, _base_est_secs * 0.90, time.perf_counter() - gen_start_perf, running=True)
             full_prompt = user_prompt.strip()
             if custom_script_override.strip():
                 full_prompt += f"\n\nEXPLICIT USER SCRIPT OVERRIDE (MANDATORY: Follow these exact scene narrations):\n{custom_script_override.strip()}"
@@ -1252,6 +1169,7 @@ with tab_create:
             # STEP 2: Voiceover & Whisper Alignment
             status_box.info("🎙️ Synthesizing conversational voiceover & microsecond word timestamps...")
             progress_bar.progress(35)
+            _paint_eta(render_eta_box, "Voiceover & Whisper Sync", 35, gen_start_dt, _base_est_secs * 0.72, time.perf_counter() - gen_start_perf, running=True)
             scenes = timeline.get("scenes", [])
             audio_path, word_timestamps, aligned_scenes = generate_voiceover(
                 scenes,
@@ -1298,8 +1216,8 @@ with tab_create:
                 v_type = str(sc_obj.get("visual_type") or "")
                 if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle", "v9_vibe_coding", "v10_mega_world_pro", "v11_security_supplychain", "v12_radial_canvas", SQL_INTERVIEW_MODE, TOPIC_LAB_MODE, HOLOGRAM_V31_MODE) or v_type in STUDIO_PRO_KEYS:
                     sc_obj.setdefault("visual_data", {})["watermark"] = channel_watermark
-                    if v_type == HOLOGRAM_V31_MODE:
-                        sc_obj["visual_data"]["_hide_internal_subs"] = bool(v2_clean_no_subs)
+                    if v_type in (HOLOGRAM_V31_MODE, TOPIC_LAB_MODE):
+                        sc_obj["visual_data"]["_hide_internal_subs"] = bool(v2_clean_no_subs or chosen_caption_style == "off")
                 if v_type == "v2_vector_storyboard":
                     render_v2_vector_scene_frames(
                         sc_obj,
@@ -1504,13 +1422,20 @@ with tab_create:
                 return idx_i + 1
 
             _par_cap = 6 if (is_local_machine and (os.cpu_count() or 4) >= 8) else 4
+            _step3_t0 = time.perf_counter()
+            _paint_eta(render_eta_box, f"Rendering 0/{total_sc} Scenes", 45, gen_start_dt, _base_est_secs * 0.62, _step3_t0 - gen_start_perf, running=True)
             with ThreadPoolExecutor(max_workers=min(_par_cap, max(1, total_sc))) as pool_ren:
                 futs = [pool_ren.submit(_render_scene_task, (i, sc)) for i, sc in enumerate(aligned_scenes)]
                 done_cnt = 0
                 for fut in as_completed(futs):
                     fut.result()
                     done_cnt += 1
-                    progress_bar.progress(45 + int(24 * done_cnt / max(1, total_sc)))
+                    _pct_sc = 45 + int(24 * done_cnt / max(1, total_sc))
+                    progress_bar.progress(_pct_sc)
+                    _sc_el = max(0.5, time.perf_counter() - _step3_t0)
+                    _rate = _sc_el / done_cnt
+                    _rem_est = max(6.0, _rate * (total_sc - done_cnt) + (18.0 if export_scale >= 1.8 else 9.0))
+                    _paint_eta(render_eta_box, f"Rendered {done_cnt}/{total_sc} Scenes", _pct_sc, gen_start_dt, _rem_est, time.perf_counter() - gen_start_perf, running=True)
 
             if any(str(s.get("visual_type") or "") == "v5_datacenter_park" for s in aligned_scenes):
                 blend_datacenter_scene_transitions(aligned_scenes, all_scene_frame_dirs, transition_frames=max(12, int(round(0.40 * export_fps))))
@@ -1561,6 +1486,7 @@ with tab_create:
             # STEP 4: Video Stitching via Local Hardware / Cloud
             status_box.info(f"⚡ Assembling {aspect_ratio[0]} MP4 ({effective_caption_style}, {chosen_bgm_style} BGM, Micro-SFX)...")
             progress_bar.progress(80)
+            _paint_eta(render_eta_box, "FFmpeg Video & Audio Encode", 80, gen_start_dt, 14.0 if export_scale >= 1.8 else 7.0, time.perf_counter() - gen_start_perf, running=True)
             art_style_val = timeline.get("art_style", "editorial_dark") if isinstance(timeline, dict) else "editorial_dark"
             subtitles_path = generate_ass_subtitles(
                 word_timestamps,
@@ -1612,6 +1538,7 @@ with tab_create:
                 r2_url = upload_to_r2(final_video_path)
 
             progress_bar.progress(100)
+            _paint_eta(render_eta_box, "Video Ready!", 100, gen_start_dt, 0.0, time.perf_counter() - gen_start_perf, running=False, finished=True)
             if is_local_machine:
                 status_box.success("🎉 Full Reel generated and saved locally on your laptop!")
             else:

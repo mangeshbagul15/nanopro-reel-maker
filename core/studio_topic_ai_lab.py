@@ -78,13 +78,22 @@ def _generate_topic_lab_llm(
     cta_note = (
         f"Final CTA must ask viewers to Comment '{cta_keyword.strip().upper()}'"
         if cta_style == "comment_keyword" and cta_keyword.strip()
-        else "Final CTA: Save & Follow with a strong one-liner"
+        else ("Final CTA: Keep clean takeaway without pushy CTA" if cta_style == "clean_zero_cta" else "Final CTA: Save & Follow with a strong one-liner")
+    )
+    hook_note = (
+        "Let the hook match the topic naturally (do NOT invent unrelated fake outages unless topic itself is an outage)."
+        if hook_style in ("ai_auto", "", None)
+        else f"Hook style: {hook_style}"
     )
     prompt = f"""You are the Studio V30 AI Topic Lab Visual Director — a ZERO-HARDCODE engine.
 Topic/Scenario typed by the user: "{topic}"
-Audience: {audience_level} | Hook style: {hook_style} | {cta_note}
+Audience: {audience_level} | {hook_note} | {cta_note}
 Target Pacing: {sc_guide}
 {lang_instr}
+
+STAGE 0 — TOPIC & SCENARIO ACCURACY FIRST:
+- Deeply understand WHAT "{topic}" actually asks for (concept, architecture, code workflow, interview question, or production bug).
+- Do NOT drift off-topic or force artificial theatrics. Keep every scene's spoken words, diagram nodes, code lines, and comparisons 100% faithful to "{topic}".
 
 CRITICAL ZERO-HARDCODE RULES & DEPTH STANDARD:
 - There are NO presets. Decompose THIS exact topic yourself into its own natural deep beats.
@@ -516,14 +525,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:linear-gradient(175d
 .avat{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2));flex-shrink:0}
 .cmtx{background:rgba(10,20,38,.94);border:1.5px solid #26446b;border-radius:14px;padding:10px 18px;font-size:21px;color:#BAE6FD}
 .cmtx b{color:#fff}
-/* Dedicated Bottom Safe-Zone Karaoke Card (Zero Watermark Collision!) */
-.kara-card{flex-shrink:0;min-height:112px;max-height:132px;display:flex;align-items:center;gap:16px;padding:16px 22px;
- border-radius:18px;background:rgba(9,18,36,.94);border:1.6px solid rgba(56,189,248,.34);overflow:hidden}
-.wave{height:34px;display:flex;align-items:center;gap:5px;flex:none}
-.wave i{width:5px;height:12px;border-radius:5px;background:var(--acc);animation:wave .75s ease-in-out infinite alternate}
-.wave i:nth-child(2n){height:24px;animation-delay:.18s}.wave i:nth-child(3n){height:16px;animation-delay:.35s}.wave i:nth-child(4n){height:30px;animation-delay:.1s}
-@keyframes wave{to{transform:scaleY(.35);opacity:.55}}
-#kara{flex:1;font-size:27px;font-weight:800;line-height:1.32;color:#E2E8F0;text-align:left}
+/* Minimal Clean HUD & Subtitle Line (Zero Top/Bottom Clutter!) */
+.s-kick,.flowrow{display:none!important}
+.kara-lite{flex-shrink:0;min-height:48px;display:flex;align-items:center;justify-content:center;padding:6px 16px;text-align:center}
+#kara{flex:1;font-size:26px;font-weight:800;line-height:1.3;color:#CBD5E1;text-align:center;text-shadow:0 2px 8px rgba(0,0,0,.85)}
 #kara .khi{color:#F8FAFC}
 #kara .kac{color:var(--acc);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:3px;text-decoration-color:var(--acc)}
 """
@@ -548,8 +553,8 @@ if (seg) {
     s += '<div class="seg ' + (i < CFG.idx ? 'done' : (i === CFG.idx ? 'act' : '')) + '"></div>';
   seg.innerHTML = s;
 }
-document.getElementById('hud').textContent = CFG.hud || 'AI TOPIC LAB';
-document.getElementById('hudb').textContent = 'SCENE ' + (CFG.idx + 1) + '/' + CFG.tot;
+const _h1 = document.getElementById('hud'); if (_h1) _h1.textContent = CFG.hud || 'AI TOPIC LAB';
+const _h2 = document.getElementById('hudb'); if (_h2) _h2.textContent = 'SCENE ' + (CFG.idx + 1) + '/' + CFG.tot;
 const wmEl = document.getElementById('wmp');
 if (wmEl) wmEl.textContent = CFG.wm || '';
 document.documentElement.style.setProperty('--acc', ACC);
@@ -988,10 +993,9 @@ def _build_topic_lab_html(
             for i in range(9)
         )
         + "<div class='shell'>"
-        + "<div class='segbar' id='segs'></div>"
-        + "<div class='toprow'><span class='pill b' id='hud'></span><span class='wmpill' id='wmp'></span><span class='pill' id='hudb'></span></div>"
+        + "<div class='toprow' style='justify-content:center'><span class='wmpill' id='wmp'></span></div>"
         + "<div id='cam-wrap'><div id='cam'><div id='stage'></div></div></div>"
-        + "<div class='kara-card'><div class='wave'><i></i><i></i><i></i><i></i><i></i><i></i></div><div id='kara'></div></div>"
+        + ("" if bool(vd.get("_hide_internal_subs", False)) else "<div class='kara-lite'><div id='kara'></div></div>")
         + "</div>"
         + "<script>window.__CFG=" + json.dumps(payload, ensure_ascii=False) + ";window.__WTIMED=" + json.dumps(timed_words, ensure_ascii=False) + ";</script>"
         + "<script>" + _JS + "</script>"
