@@ -129,150 +129,118 @@ st.set_page_config(
 # 🔒 Google login gate — enforced on the Render deployment only
 enforce_login()
 
-# Custom CSS for Modern Dark Cyber SaaS Studio
+# Custom CSS — Calm Soft Dark Studio (Zero Harsh Neon / Zero Eye Strain)
 st.markdown("""
 <style>
     .stApp {
-        background: radial-gradient(circle at 12% 8%, rgba(56, 189, 248, 0.08), transparent 36%),
-                    radial-gradient(circle at 88% 12%, rgba(129, 140, 248, 0.08), transparent 38%),
-                    #060B16;
+        background-color: #111318;
+        color: #F3F4F6;
+        font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     .block-container {
-        padding-top: 2.85rem !important;
-        padding-bottom: 2.2rem !important;
+        padding-top: 2.4rem !important;
+        padding-bottom: 2.0rem !important;
         padding-left: 2.0rem !important;
         padding-right: 2.0rem !important;
-        max-width: 1460px;
+        max-width: 1440px;
     }
     section[data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #091122 0%, #070D1B 100%) !important;
-        border-right: 1px solid rgba(56, 189, 248, 0.16) !important;
+        background-color: #161820 !important;
+        border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
     }
     .np-hero {
         display: flex;
-        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 0.85rem;
-        padding: 0.9rem 1.25rem;
-        margin-bottom: 0.85rem;
-        border-radius: 16px;
-        background: linear-gradient(135deg, rgba(14, 27, 52, 0.92), rgba(9, 17, 34, 0.96));
-        border: 1px solid rgba(56, 189, 248, 0.24);
-        box-shadow: 0 10px 30px rgba(2, 6, 23, 0.55);
+        padding: 0.75rem 1.1rem;
+        margin-bottom: 0.75rem;
+        border-radius: 12px;
+        background-color: #181B22;
+        border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .main-title {
-        font-size: 2.05rem;
-        font-weight: 850;
+        font-size: 1.55rem;
+        font-weight: 750;
+        color: #F9FAFB;
         letter-spacing: -0.02em;
-        background: linear-gradient(90deg, #38BDF8 0%, #818CF8 55%, #C084FC 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        line-height: 1.15;
     }
-    .sub-title {
-        color: #94A3B8;
-        font-size: 0.92rem;
-        margin-top: 0.25rem;
-    }
-    .np-pill-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.55rem;
-    }
-    .np-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        padding: 0.36rem 0.78rem;
+    .np-brand-pill {
+        padding: 0.32rem 0.85rem;
         border-radius: 999px;
-        font-size: 0.82rem;
-        font-weight: 700;
-        background: rgba(15, 29, 56, 0.88);
-        border: 1px solid rgba(56, 189, 248, 0.28);
-        color: #E2E8F0;
-    }
-    .np-chip.accent {
-        background: rgba(56, 189, 248, 0.14);
-        border-color: rgba(56, 189, 248, 0.45);
-        color: #7DD3FC;
+        font-size: 0.85rem;
+        font-weight: 600;
+        background-color: #20242F;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #E5E7EB;
     }
     .stButton > button[kind="primary"] {
-        background: linear-gradient(135deg, #0284C7 0%, #4F46E5 100%) !important;
+        background: linear-gradient(135deg, #3B82F6 0%, #6366F1 100%) !important;
         color: #FFFFFF !important;
-        font-size: 0.92rem !important;
-        font-weight: 800 !important;
-        padding: 0.50rem 0.72rem !important;
-        border-radius: 11px !important;
-        border: 1px solid rgba(125, 211, 252, 0.45) !important;
-        box-shadow: 0 6px 20px rgba(14, 165, 233, 0.28) !important;
-        transition: all 0.2s ease !important;
+        font-size: 0.94rem !important;
+        font-weight: 650 !important;
+        padding: 0.48rem 0.75rem !important;
+        border-radius: 10px !important;
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        box-shadow: 0 2px 10px rgba(59, 130, 246, 0.22) !important;
+        transition: transform 0.18s ease, box-shadow 0.18s ease !important;
     }
     .stButton > button[kind="primary"]:hover {
         transform: translateY(-1px);
-        box-shadow: 0 10px 26px rgba(56, 189, 248, 0.42) !important;
+        box-shadow: 0 6px 18px rgba(59, 130, 246, 0.34) !important;
     }
     .stButton > button[kind="secondary"] {
-        background: rgba(13, 24, 48, 0.85) !important;
-        color: #E2E8F0 !important;
-        font-size: 0.84rem !important;
-        font-weight: 650 !important;
-        padding: 0.42rem 0.68rem !important;
+        background-color: #1C2029 !important;
+        color: #E5E7EB !important;
+        font-size: 0.86rem !important;
+        font-weight: 550 !important;
+        padding: 0.44rem 0.65rem !important;
         border-radius: 10px !important;
-        border: 1px solid rgba(148, 163, 184, 0.24) !important;
-        min-height: 2.35rem !important;
-        transition: all 0.2s ease !important;
+        border: 1px solid rgba(255, 255, 255, 0.09) !important;
+        min-height: 2.3rem !important;
+        transition: all 0.18s ease !important;
     }
     .stButton > button[kind="secondary"]:hover {
-        border-color: rgba(56, 189, 248, 0.65) !important;
-        background: rgba(20, 38, 72, 0.95) !important;
+        background-color: #252A36 !important;
+        border-color: rgba(96, 165, 250, 0.45) !important;
         color: #FFFFFF !important;
-        transform: translateY(-1px);
     }
     div[data-testid="stTextArea"] textarea, div[data-testid="stTextInput"] input {
-        background: rgba(10, 19, 38, 0.92) !important;
-        border: 1px solid rgba(56, 189, 248, 0.28) !important;
-        border-radius: 12px !important;
-        color: #F8FAFC !important;
+        background-color: #181B22 !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        border-radius: 10px !important;
+        color: #F3F4F6 !important;
+        font-size: 0.96rem !important;
+        line-height: 1.5 !important;
     }
     div[data-testid="stExpander"] {
-        background: rgba(10, 19, 38, 0.72) !important;
-        border: 1px solid rgba(56, 189, 248, 0.18) !important;
-        border-radius: 12px !important;
+        background-color: #181B22 !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border-radius: 10px !important;
     }
     .stat-badge {
-        background-color: #0E1B34;
-        border: 1px solid rgba(56, 189, 248, 0.25);
-        border-radius: 12px;
+        background-color: #181B22;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
         padding: 0.8rem;
         text-align: center;
     }
 </style>
 """, unsafe_allow_html=True)
 
-_hw_pill = "⚡ Local RTX GPU · 4K Ready" if (sys.platform == "win32") else "☁️ Cloud Studio · 1080p"
 st.markdown(
-    f'<div class="np-hero">'
-    f'<div>'
-    f'<div class="main-title">🎬 NanoPro Reel Maker <span style="font-size:0.46em;vertical-align:middle;opacity:0.9;-webkit-text-fill-color:#7DD3FC;">Studio Max</span></div>'
-    f'<div class="sub-title">420+ Cyber Hologram Archetypes · AI Topic Lab · Whiteboard · Live IDE · Data Center · Whisper Word-Sync</div>'
-    f'</div>'
-    f'<div class="np-pill-row">'
-    f'<span class="np-chip accent">{_hw_pill}</span>'
-    f'<span class="np-chip"><span style="color:#F8FAFC;">Mangesh Bagul</span> <span style="color:#64748B;">•</span> <span style="color:#38BDF8;font-family:monospace;">MangeshDataAI</span></span>'
-    f'</div>'
-    f'</div>',
+    '<div class="np-hero">'
+    '<div class="main-title">🎬 NanoPro Studio</div>'
+    '<div class="np-brand-pill">MangeshDataAI</div>'
+    '</div>',
     unsafe_allow_html=True,
 )
 
 # Create main tabs BEFORE sidebar R2/status blocks so main interactive studio stays snappy
-tab_create, tab_storage = st.tabs(["🎬 Create New Reel", "☁️ Cloudflare R2 Media & Storage Manager"])
+tab_create, tab_storage = st.tabs(["Create Video", "Cloud Storage"])
 
 # Sidebar
 with st.sidebar:
-    st.markdown("### 🎬 Creator Studio (Simple 3-Step)")
-    st.caption("Popular Creator Autopilot: Pick a topic, choose look & voice — leave Pro settings on **Auto** so the AI Director stays 100% focused on your topic.")
+    st.markdown("### ⚙️ Studio Setup")
 
     # Initialize clean conflict-free defaults before preset/widget rendering
     st.session_state.setdefault("creator_preset_select", "custom")
@@ -366,12 +334,20 @@ with st.sidebar:
     selected_mood_arc = st.session_state.get("mood_arc_select", DEFAULT_MOOD_PRESET)
     allow_secret_whisper = bool(st.session_state.get("allow_secret_whisper_chk", False))
     channel_watermark = str(st.session_state.get("watermark_input", DEFAULT_WATERMARK) or DEFAULT_WATERMARK)
+    _vp_cur = st.session_state.get("voice_provider_radio", "Edge-TTS (Free)")
+    if "ElevenLabs" in str(_vp_cur):
+        st.session_state["voice_provider_radio"] = "ElevenLabs AI"
+    elif "Edge-TTS" in str(_vp_cur):
+        st.session_state["voice_provider_radio"] = "Edge-TTS (Free)"
     voice_provider = st.radio(
-        "Select Voice Engine Provider:",
-        ["ElevenLabs AI (Ultra-Realistic)", "Microsoft Edge-TTS (Free & Fast)"],
+        "Voice Engine",
+        ["Edge-TTS (Free)", "ElevenLabs AI"],
         key="voice_provider_radio",
-        help="Microsoft Edge-TTS is 100% free & unlimited (recommended for testing). Switch to ElevenLabs AI when you want ultra-realistic studio voice."
     )
+    if voice_provider == "ElevenLabs AI":
+        voice_provider = "ElevenLabs AI (Ultra-Realistic)"
+    else:
+        voice_provider = "Microsoft Edge-TTS (Free & Fast)"
 
     # Language & Gender filter pills (stacked cleanly so pill labels never clip in sidebar)
     if hasattr(st, "pills"):
@@ -434,7 +410,6 @@ with st.sidebar:
             voice_label = elevenlabs_voice_choice[1]
     else:
         elevenlabs_model_id = "eleven_flash_v2_5"
-        st.caption("🆓 **Edge-TTS Active:** 100% Free & Unlimited (0 ElevenLabs credits used)")
         available_edge_voices = VOICE_CATALOG.get("edge_tts", [])
         if l_filter_key != "all":
             available_edge_voices = [v for v in available_edge_voices if v.get("lang") == l_filter_key]
@@ -905,59 +880,124 @@ with tab_create:
 
     def _paint_eta(box, stage_lbl: str, pct: int, start_dt: datetime, rem_sec: float, elapsed_sec: float = 0.0, running: bool = False, finished: bool = False):
         est_end_dt = datetime.now() + timedelta(seconds=max(0.0, rem_sec))
-        badge_col = "#10B981" if finished else ("#38BDF8" if running else "#94A3B8")
-        badge_txt = "COMPLETED ✓" if finished else ("RENDERING LIVE ●" if running else "READY • ESTIMATE")
-        start_lbl = start_dt.strftime("%I:%M:%S %p")
-        end_lbl = (datetime.now() if finished else est_end_dt).strftime("%I:%M:%S %p")
-        cd_lbl = "00m 00s (Done)" if finished else f"~{_fmt_mmss(rem_sec)}"
+        badge_col = "#34D399" if finished else ("#60A5FA" if running else "#9CA3AF")
+        badge_txt = "Done" if finished else ("Running" if running else "Estimate")
+        start_lbl = start_dt.strftime("%I:%M %p")
+        end_lbl = (datetime.now() if finished else est_end_dt).strftime("%I:%M %p")
+        cd_lbl = "00m 00s" if finished else f"~{_fmt_mmss(rem_sec)}"
         el_lbl = _fmt_mmss(elapsed_sec)
-        tag_style = "background:rgba(56,189,248,0.14);color:#7DD3FC;padding:2px 7px;border-radius:6px;font-family:Consolas,monospace;font-size:11px;border:1px solid rgba(56,189,248,0.28);"
         box.markdown(
             f"""
-            <div style="background:linear-gradient(165deg,#0B1A33,#060F20);border:1.5px solid {badge_col}55;border-radius:16px;padding:15px 16px;margin-bottom:12px;box-shadow:0 8px 24px rgba(2,6,23,0.45);">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-                <span style="font:800 12.5px Consolas,monospace;letter-spacing:1.2px;color:{badge_col};">⏱️ RENDER TIMER &amp; ETA</span>
-                <span style="font:800 11px Consolas,monospace;padding:3px 9px;border-radius:999px;background:{badge_col}22;color:{badge_col};border:1px solid {badge_col}55;">{badge_txt}</span>
+            <div style="background:#181B22;border:1px solid rgba(255,255,255,0.09);border-radius:12px;padding:15px 16px;margin-bottom:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                <span style="font-size:14px;font-weight:700;color:#F3F4F6;">⏱️ Render Timer</span>
+                <span style="font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;background:rgba(255,255,255,0.07);color:{badge_col};">{badge_txt}</span>
               </div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
-                <div style="background:rgba(15,29,56,.85);border:1px solid rgba(56,189,248,.18);border-radius:10px;padding:8px 10px;">
-                  <div style="font-size:10.5px;color:#94A3B8;font-weight:700;letter-spacing:.5px;">START TIME</div>
-                  <div style="font:800 15px Consolas,monospace;color:#F8FAFC;">{start_lbl}</div>
+                <div style="background:#20242F;border-radius:8px;padding:9px 11px;">
+                  <div style="font-size:12px;color:#9CA3AF;">Start</div>
+                  <div style="font-size:15px;font-weight:700;color:#F9FAFB;">{start_lbl}</div>
                 </div>
-                <div style="background:rgba(15,29,56,.85);border:1px solid rgba(56,189,248,.18);border-radius:10px;padding:8px 10px;">
-                  <div style="font-size:10.5px;color:#94A3B8;font-weight:700;letter-spacing:.5px;">{"FINISH TIME" if finished else "EST. END TIME"}</div>
-                  <div style="font:800 15px Consolas,monospace;color:#34D399;">{end_lbl}</div>
+                <div style="background:#20242F;border-radius:8px;padding:9px 11px;">
+                  <div style="font-size:12px;color:#9CA3AF;">{"Finished" if finished else "Est. End"}</div>
+                  <div style="font-size:15px;font-weight:700;color:#34D399;">{end_lbl}</div>
                 </div>
-                <div style="background:rgba(15,29,56,.85);border:1px solid rgba(56,189,248,.18);border-radius:10px;padding:8px 10px;">
-                  <div style="font-size:10.5px;color:#94A3B8;font-weight:700;letter-spacing:.5px;">COUNTDOWN LEFT</div>
-                  <div style="font:800 15px Consolas,monospace;color:#38BDF8;">{cd_lbl}</div>
+                <div style="background:#20242F;border-radius:8px;padding:9px 11px;">
+                  <div style="font-size:12px;color:#9CA3AF;">Countdown</div>
+                  <div style="font-size:15px;font-weight:700;color:#60A5FA;">{cd_lbl}</div>
                 </div>
-                <div style="background:rgba(15,29,56,.85);border:1px solid rgba(56,189,248,.18);border-radius:10px;padding:8px 10px;">
-                  <div style="font-size:10.5px;color:#94A3B8;font-weight:700;letter-spacing:.5px;">ELAPSED</div>
-                  <div style="font:800 15px Consolas,monospace;color:#FBBF24;">{el_lbl}</div>
+                <div style="background:#20242F;border-radius:8px;padding:9px 11px;">
+                  <div style="font-size:12px;color:#9CA3AF;">Elapsed</div>
+                  <div style="font-size:15px;font-weight:700;color:#E5E7EB;">{el_lbl}</div>
                 </div>
               </div>
-              <div style="font-size:12px;color:#E2E8F0;font-weight:600;margin-bottom:6px;">Stage ({pct}%): {stage_lbl}</div>
-              <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-                <span style="{tag_style}">{chosen_studio_arch}</span>
-                <span style="{tag_style}">{export_w}×{export_h} @ {export_fps}fps</span>
-                <span style="{tag_style}">{channel_watermark}</span>
-              </div>
+              <div style="font-size:13px;color:#D1D5DB;">{stage_lbl} · {pct}% · {export_w}×{export_h}</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-    col_main, col_eta = st.columns([2.05, 1.0])
+    def _render_live_motion_diagram(kind: str):
+        """Render a calm, easy-to-read animated SVG diagram showing live data flow & transitions."""
+        if kind == "agents":
+            title = "AI Agent Live Loop"
+            svg_inner = """
+              <rect class="nd n1" x="14" y="22" width="110" height="54" rx="10"/><text x="69" y="47" class="lb">1. Plan</text><text x="69" y="64" class="sb">Goal Analysis</text>
+              <path d="M124 49 H154" class="edge"/><polygon points="154,49 146,44 146,54" fill="#60A5FA"/>
+              <rect class="nd n2" x="154" y="22" width="110" height="54" rx="10"/><text x="209" y="47" class="lb">2. Tool Call</text><text x="209" y="64" class="sb">SQL / Code API</text>
+              <path d="M264 49 H294" class="edge"/><polygon points="294,49 286,44 286,54" fill="#34D399"/>
+              <rect class="nd n3" x="294" y="22" width="110" height="54" rx="10"/><text x="349" y="47" class="lb">3. Observe</text><text x="349" y="64" class="sb">Verify Result ✓</text>
+              <path d="M349 76 C349 115, 69 115, 69 78" class="edge back"/>
+              <circle r="5" fill="#60A5FA"><animateMotion dur="2.6s" repeatCount="indefinite" path="M69,49 L209,49 L349,49 C349,112 69,112 69,49"/></circle>
+              <text x="209" y="128" class="note">Thought ➔ Tool Action ➔ Self-Verification Loop</text>
+            """
+        elif kind == "etl":
+            title = "ETL Data Flow Pipeline"
+            svg_inner = """
+              <rect class="nd n1" x="10" y="34" width="88" height="56" rx="10"/><text x="54" y="59" class="lb">Source</text><text x="54" y="76" class="sb">DB / API</text>
+              <path d="M98 62 H116" class="edge"/>
+              <rect class="nd n2" x="116" y="34" width="88" height="56" rx="10"/><text x="160" y="59" class="lb">Extract</text><text x="160" y="76" class="sb">Incremental</text>
+              <path d="M204 62 H222" class="edge"/>
+              <rect class="nd n3" x="222" y="34" width="88" height="56" rx="10"/><text x="266" y="59" class="lb">Transform</text><text x="266" y="76" class="sb">Clean &amp; Join</text>
+              <path d="M310 62 H328" class="edge"/>
+              <rect class="nd n4" x="328" y="34" width="82" height="56" rx="10"/><text x="369" y="59" class="lb">Load</text><text x="369" y="76" class="sb">Warehouse ✓</text>
+              <circle r="5" fill="#34D399"><animateMotion dur="2.4s" repeatCount="indefinite" path="M54,62 L369,62"/></circle>
+              <text x="209" y="124" class="note">Smooth Stream Extract ➔ Transform ➔ Load</text>
+            """
+        elif kind == "cloud":
+            title = "Cloud Auto-Scaling Flow"
+            svg_inner = """
+              <rect class="nd n1" x="14" y="32" width="110" height="56" rx="10"/><text x="69" y="57" class="lb">Gateway</text><text x="69" y="74" class="sb">Traffic Load</text>
+              <path d="M124 60 H154" class="edge"/>
+              <rect class="nd n2" x="154" y="32" width="110" height="56" rx="10"/><text x="209" y="57" class="lb">Router</text><text x="209" y="74" class="sb">Balance Queue</text>
+              <path d="M264 60 H294" class="edge"/>
+              <rect class="nd n3" x="294" y="32" width="110" height="56" rx="10"/><text x="349" y="57" class="lb">Auto-Scale</text><text x="349" y="74" class="sb">Pods Ready ✓</text>
+              <circle r="5" fill="#818CF8"><animateMotion dur="2.2s" repeatCount="indefinite" path="M69,60 L349,60"/></circle>
+              <text x="209" y="124" class="note">Zero-Downtime Traffic Routing &amp; Scaling</text>
+            """
+        else:
+            title = "Medallion Architecture"
+            svg_inner = """
+              <rect class="nd bronze" x="14" y="32" width="112" height="58" rx="11"/><text x="70" y="58" class="lb">🥉 Bronze</text><text x="70" y="76" class="sb">Raw Ingestion</text>
+              <path d="M126 61 H154" class="edge"/><polygon points="154,61 146,56 146,66" fill="#60A5FA"/>
+              <rect class="nd silver" x="154" y="32" width="112" height="58" rx="11"/><text x="210" y="58" class="lb">🥈 Silver</text><text x="210" y="76" class="sb">Clean &amp; Dedupe</text>
+              <path d="M266 61 H294" class="edge"/><polygon points="294,61 286,56 286,66" fill="#34D399"/>
+              <rect class="nd gold" x="294" y="32" width="112" height="58" rx="11"/><text x="350" y="58" class="lb">🥇 Gold</text><text x="350" y="76" class="sb">Analytics BI ✓</text>
+              <circle r="5.5" fill="#FBBF24"><animateMotion dur="2.5s" repeatCount="indefinite" path="M70,61 L210,61 L350,61"/></circle>
+              <text x="210" y="125" class="note">Progressive Quality: Raw ➔ Validated ➔ Business Ready</text>
+            """
+        html_doc = f"""<!DOCTYPE html><html><head><meta charset='utf-8'/><style>
+          body{{margin:0;padding:0;background:transparent;font-family:Inter,-apple-system,sans-serif;overflow:hidden;}}
+          .card{{background:#181B22;border:1px solid rgba(255,255,255,0.09);border-radius:12px;padding:12px 14px;animation:fadeIn .35s ease;}}
+          .hdr{{font-size:13.5px;font-weight:700;color:#F3F4F6;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;}}
+          .dot{{font-size:11.5px;color:#34D399;font-weight:600;}}
+          svg{{width:100%;height:142px;display:block;}}
+          .nd{{fill:#20242F;stroke:#374151;stroke-width:1.4;transition:all .3s ease;}}
+          .bronze{{stroke:#D97706;animation:pulse1 3s infinite;}} .silver{{stroke:#9CA3AF;animation:pulse2 3s infinite;}} .gold{{stroke:#FBBF24;animation:pulse3 3s infinite;}}
+          .n1{{stroke:#60A5FA;animation:pulse1 3s infinite;}} .n2{{stroke:#818CF8;animation:pulse2 3s infinite;}} .n3,.n4{{stroke:#34D399;animation:pulse3 3s infinite;}}
+          .edge{{fill:none;stroke:#4B5563;stroke-width:2.2;stroke-dasharray:6 5;animation:flow 1.4s linear infinite;}}
+          .edge.back{{stroke:#3B82F6;opacity:.65;}}
+          .lb{{fill:#F9FAFB;font-size:13px;font-weight:700;text-anchor:middle;}}
+          .sb{{fill:#9CA3AF;font-size:10.5px;font-weight:500;text-anchor:middle;}}
+          .note{{fill:#9CA3AF;font-size:11.5px;font-weight:500;text-anchor:middle;}}
+          @keyframes flow{{to{{stroke-dashoffset:-22;}}}}
+          @keyframes fadeIn{{from{{opacity:0;transform:translateY(4px)}}to{{opacity:1;transform:none}}}}
+          @keyframes pulse1{{0%,100%{{fill:#20242F}}25%{{fill:#262E3F}}}}
+          @keyframes pulse2{{0%,100%{{fill:#20242F}}55%{{fill:#262E3F}}}}
+          @keyframes pulse3{{0%,100%{{fill:#20242F}}85%{{fill:#23322E}}}}
+        </style></head><body><div class="card"><div class="hdr"><span>{title}</span><span class="dot">● Live Motion</span></div><svg viewBox="0 0 420 140">{svg_inner}</svg></div></body></html>"""
+        _st_components.html(html_doc, height=205, scrolling=False)
+
+    col_main, col_eta = st.columns([1.95, 1.05])
     with col_main:
-        # 1-Click Quick Visual Style Bar synced directly with Sidebar Engine
-        st.markdown("**🎨 Quick Visual Style (1-Click Switch):**")
+        # 1-Click Visual Style Selector (Short crisp labels — zero text truncation!)
+        st.markdown("**Visual Style**")
         _qs_items = [
-            ("v31_cyber_hologram", "🌌 Hologram V31"),
-            ("v30_topic_ai_lab", "🧪 Topic Lab V30"),
+            ("v31_cyber_hologram", "🌌 Hologram"),
+            ("v30_topic_ai_lab", "🧪 Topic Lab"),
             ("v4_blueprint_whiteboard", "✏️ Whiteboard"),
             ("v3_live_ide", "🖥️ Live IDE"),
-            ("v2_spatial_isometric", "🌐 Spatial 2.5D"),
+            ("v2_spatial_isometric", "🌐 Spatial"),
         ]
         _qscols = st.columns(len(_qs_items))
         for _qi, (_qkey, _qlabel) in enumerate(_qs_items):
@@ -970,14 +1010,14 @@ with tab_create:
                 st.session_state["studio_v2_arch_select"] = _qkey
                 st.rerun()
 
-        # Quick Prompts (Concise labels so zero button text truncation!)
-        st.markdown("**⚡ Quick Tech Scenarios:**")
+        # Single Clean Row of Sample Prompts
+        st.markdown("**Sample Topics**")
         col1, col2, col3, col4 = st.columns(4)
-        if col1.button("☁️ AWS DMS", width='stretch'):
-            st.session_state.user_prompt_input = "Explain AWS Database Migration Service (DMS) architecture with zero downtime"
+        if col1.button("🥉 Medallion", width='stretch'):
+            st.session_state.user_prompt_input = "Explain Medallion Architecture (Bronze, Silver, Gold layers) in Lakehouse with live data flow"
             st.rerun()
-        if col2.button("📊 SQL JOIN", width='stretch'):
-            st.session_state.user_prompt_input = "Explain SQL INNER JOIN vs LEFT JOIN and DENSE_RANK with live tables"
+        if col2.button("🤖 AI Agents", width='stretch'):
+            st.session_state.user_prompt_input = "How AI Agents think step by step: Plan, Tool Call, Observe & Self-Correct live"
             st.rerun()
         if col3.button("❄️ Snowflake", width='stretch'):
             st.session_state.user_prompt_input = "How Snowflake micro-partitions and query pruning work under the hood"
@@ -986,84 +1026,55 @@ with tab_create:
             st.session_state.user_prompt_input = "Explain Python stack vs heap memory, GIL and asyncio event loop"
             st.rerun()
 
-        col5, col6, col7, col8 = st.columns(4)
-        if col5.button("🚨 3AM Outage", width='stretch'):
-            st.session_state.user_prompt_input = "Friday 11:45 PM database deadlock outage: 502 retry storm root cause & circuit breaker fix"
-            st.rerun()
-        if col6.button("🏦 Bank CBS", width='stretch'):
-            st.session_state.user_prompt_input = "How Banking Core Ledger (CBS), HSM PIN Vault & Active-Active DR failover handle UPI scale"
-            st.rerun()
-        if col7.button("🧪 N+1 Debug", width='stretch'):
-            st.session_state.user_prompt_input = "Stop writing N+1 queries inside loops: catching ORM leaks in IDE with batch JOIN fix"
-            st.rerun()
-        if col8.button("🤖 AI Agents", width='stretch'):
-            st.session_state.user_prompt_input = "PyTorch tensor backprop, multi-agent workflow DAG and MCP tool execution"
-            st.rerun()
-
-        # Prompt Input Box bound directly to session state
         user_prompt = st.text_area(
-            "✍️ Tech Topic / Scenario Prompt:",
+            "Topic or Scenario",
             key="user_prompt_input",
             height=96,
-            placeholder="e.g. Explain Apache Airflow ETL Pipeline with Extract, Transform, Load and Snowflake"
+            placeholder="Type any tech topic or real scenario..."
         )
 
-        with st.expander("📝 Custom Spoken Script Override (Optional)", expanded=False):
-            st.caption("Want full control over the spoken script? Paste your scene-by-scene narration below and AI Director builds matching diagrams around it.")
+        with st.expander("Custom Script (Optional)", expanded=False):
             custom_script_override = st.text_area(
-                "Custom Script Narration Override:",
-                placeholder="Scene 1: ...\nScene 2: ...\nScene 3: ...",
-                height=120,
+                "Custom Narration:",
+                placeholder="Scene 1: ...\nScene 2: ...",
+                height=110,
             )
 
-        # Clean 2-Row Action Studio Controls (Hero CTA + Crisp Secondary Tools)
         do_full_generate = st.button("🎬 Generate Full Video Reel", type="primary", width='stretch')
         col_act2, col_act3, col_act4, col_act5 = st.columns(4)
         do_titles = col_act2.button("🏷️ Titles", width='stretch')
         do_thumbnail = col_act3.button("🖼️ Thumb", width='stretch')
-        do_thumb_pack = col_act4.button("✨ 4x Thumbs", width='stretch', help="Generate 4 distinct dark 2026 high-tech thumbnails side-by-side!")
-        do_meta = col_act5.button("📋 Tags & Bio", width='stretch')
+        do_thumb_pack = col_act4.button("✨ 4x Thumbs", width='stretch')
+        do_meta = col_act5.button("📋 Tags", width='stretch')
 
     with col_eta:
         render_eta_box = st.empty()
-        _paint_eta(render_eta_box, "Waiting for Generate", 0, datetime.now(), _base_est_secs, running=False)
+        _paint_eta(render_eta_box, "Ready", 0, datetime.now(), _base_est_secs, running=False)
 
-        # Live Topic Intelligence Preview Card (Instant Zero-API Feedback!)
-        try:
-            from core.studio_v31_domain_map import classify_topic_domain_style, allowed_archetypes_for_domain
-            from core.studio_v31_hologram import _select_top_topic_archetypes
-            _cur_dom, _cur_sty = classify_topic_domain_style(user_prompt)
-            _cur_top3 = _select_top_topic_archetypes(user_prompt, _cur_dom, allowed_archetypes_for_domain(_cur_dom, user_prompt), limit=3)[:3]
-            _arch_chips = "".join(
-                f'<span style="background:rgba(16,185,129,0.12);color:#6EE7B7;border:1px solid rgba(16,185,129,0.3);padding:2px 7px;border-radius:6px;font-family:Consolas,monospace;font-size:11px;">{a}</span>'
-                for a in _cur_top3
-            )
-            st.markdown(
-                f"""
-                <div style="background:rgba(11,22,44,0.88);border:1px solid rgba(56,189,248,0.22);border-radius:14px;padding:13px 15px;margin-bottom:10px;">
-                  <div style="font:800 12px Consolas,monospace;color:#7DD3FC;letter-spacing:1px;margin-bottom:8px;">🧠 AI TOPIC INTELLIGENCE</div>
-                  <div style="display:flex;justify-content:space-between;font-size:12.5px;color:#CBD5E1;margin-bottom:6px;">
-                    <span>Detected Pillar: <b style="color:#F8FAFC;">{_cur_dom.upper()}</b></span>
-                    <span>Arc: <b style="color:#38BDF8;">{_cur_sty.upper()}</b></span>
-                  </div>
-                  <div style="font-size:11px;color:#94A3B8;margin-bottom:5px;">Matched Visual Archetypes:</div>
-                  <div style="display:flex;flex-wrap:wrap;gap:5px;">{_arch_chips}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        except Exception:
-            pass
+        # Animated Live Visual Preview (Medallion / AI Agents / ETL / Cloud)
+        _low_p = user_prompt.lower()
+        _auto_diag = (
+            "medallion" if any(k in _low_p for k in ("medallion", "bronze", "silver", "gold", "lakehouse"))
+            else ("agents" if any(k in _low_p for k in ("agent", "llm", "mcp", "rag", "pytorch"))
+            else ("cloud" if any(k in _low_p for k in ("aws", "cloud", "k8s", "scale", "dms", "cdc")) else "etl"))
+        )
+        _diag_choice = st.pills(
+            "Animated Preview",
+            ["🥉 Medallion", "🤖 AI Agents", "⚡ ETL", "☁️ Cloud"],
+            default={"medallion": "🥉 Medallion", "agents": "🤖 AI Agents", "etl": "⚡ ETL", "cloud": "☁️ Cloud"}[_auto_diag],
+            key="live_diag_pills",
+        ) if hasattr(st, "pills") else "🥉 Medallion"
+        _dk = {"🥉 Medallion": "medallion", "🤖 AI Agents": "agents", "⚡ ETL": "etl", "☁️ Cloud": "cloud"}.get(str(_diag_choice or ""), _auto_diag)
+        _render_live_motion_diagram(_dk)
 
-        # Quick Recent Rendered Reels Card (Instant Access without leaving main studio)
         try:
             _recent_mp4s = sorted(OUTPUT_DIR.glob("nanopro_*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)[:3]
             if _recent_mp4s:
-                with st.expander(f"🎞️ Recent Reels ({len(_recent_mp4s)})", expanded=False):
+                with st.expander(f"Recent Videos ({len(_recent_mp4s)})", expanded=False):
                     for _rp in _recent_mp4s:
                         _mb = round(_rp.stat().st_size / (1024 * 1024), 1)
-                        st.caption(f"🎬 `{_rp.name}` ({_mb} MB)")
-                        if st.button("▶ Watch", key=f"watch_rec_{_rp.name}", width="stretch"):
+                        st.caption(f"{_rp.name} ({_mb} MB)")
+                        if st.button("▶ Play", key=f"watch_rec_{_rp.name}", width="stretch"):
                             st.video(str(_rp))
         except Exception:
             pass
