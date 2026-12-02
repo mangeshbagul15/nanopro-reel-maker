@@ -138,7 +138,7 @@ st.markdown("""
                     #060B16;
     }
     .block-container {
-        padding-top: 1.35rem !important;
+        padding-top: 2.85rem !important;
         padding-bottom: 2.2rem !important;
         padding-left: 2.0rem !important;
         padding-right: 2.0rem !important;
@@ -201,10 +201,10 @@ st.markdown("""
     .stButton > button[kind="primary"] {
         background: linear-gradient(135deg, #0284C7 0%, #4F46E5 100%) !important;
         color: #FFFFFF !important;
-        font-size: 1.02rem !important;
+        font-size: 0.92rem !important;
         font-weight: 800 !important;
-        padding: 0.65rem 1.25rem !important;
-        border-radius: 12px !important;
+        padding: 0.50rem 0.72rem !important;
+        border-radius: 11px !important;
         border: 1px solid rgba(125, 211, 252, 0.45) !important;
         box-shadow: 0 6px 20px rgba(14, 165, 233, 0.28) !important;
         transition: all 0.2s ease !important;
@@ -953,8 +953,8 @@ with tab_create:
         # 1-Click Quick Visual Style Bar synced directly with Sidebar Engine
         st.markdown("**🎨 Quick Visual Style (1-Click Switch):**")
         _qs_items = [
-            ("v31_cyber_hologram", "🌌 2.5D Hologram"),
-            ("v30_topic_ai_lab", "🧪 Topic AI Lab"),
+            ("v31_cyber_hologram", "🌌 Hologram V31"),
+            ("v30_topic_ai_lab", "🧪 Topic Lab V30"),
             ("v4_blueprint_whiteboard", "✏️ Whiteboard"),
             ("v3_live_ide", "🖥️ Live IDE"),
             ("v2_spatial_isometric", "🌐 Spatial 2.5D"),
