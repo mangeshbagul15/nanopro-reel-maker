@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import io
 import math
@@ -114,6 +115,49 @@ def _resolve_iconify_id(query_or_id: str) -> str:
     except Exception:
         pass
     return f"lucide:{re.sub(r'[^a-z0-9-]+', '-', q).strip('-')}"
+
+
+def fetch_iconify_svg_data_uri(
+    icon_name_or_query: str,
+    tint_hex: str = "#38BDF8",
+    timeout_s: float = 2.0,
+) -> str:
+    """Fetches a free SVG vector icon from Iconify (cached locally) and returns a safe base64 data URI for HTML <img>/<image>."""
+    if not icon_name_or_query:
+        return ""
+    icon_id = _resolve_iconify_id(icon_name_or_query)
+    if ":" not in icon_id:
+        return ""
+    prefix, name = icon_id.split(":", 1)
+    is_monochrome = not prefix.startswith(("logos", "fluent-emoji", "twemoji", "noto", "circle-flags", "skill-icons", "devicon"))
+    svg_file = ICONS_CACHE_DIR / f"{_safe_cache_name(prefix)}_{_safe_cache_name(name)}.svg"
+    svg_text = ""
+    if svg_file.exists():
+        try:
+            svg_text = svg_file.read_text(encoding="utf-8")
+        except Exception:
+            svg_text = ""
+    if not svg_text:
+        url = f"https://api.iconify.design/{prefix}/{name}.svg"
+        try:
+            res = requests.get(url, timeout=timeout_s)
+            if res.status_code == 200 and "<svg" in res.text:
+                svg_text = res.text
+                try:
+                    svg_file.write_text(svg_text, encoding="utf-8")
+                except Exception:
+                    pass
+        except Exception:
+            svg_text = ""
+    if not svg_text or "<svg" not in svg_text:
+        return ""
+    render_svg = svg_text
+    if is_monochrome and tint_hex:
+        render_svg = render_svg.replace("currentColor", tint_hex)
+        if "fill=" not in render_svg and "stroke=" not in render_svg:
+            render_svg = render_svg.replace("<svg ", f'<svg stroke="{tint_hex}" ', 1)
+    b64 = base64.b64encode(render_svg.encode("utf-8")).decode("ascii")
+    return f"data:image/svg+xml;base64,{b64}"
 
 
 def fetch_iconify_svg(icon_name_or_query: str, size_px: int = 96, tint_hex: str = "#38BDF8") -> Optional[Image.Image]:

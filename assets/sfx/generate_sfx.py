@@ -214,6 +214,44 @@ def generate_upbeat_electro_pulse(output_path: Path, duration_sec: float = 70.0)
     print("Generated Upbeat Electro Pulse BGM:", output_path)
 
 
+def generate_marker_scribble(output_path: Path):
+    """Generates subtle felt-tip whiteboard marker scribble friction bursts."""
+    duration = 0.28
+    t = np.linspace(0, duration, int(SAMPLE_RATE * duration), endpoint=False)
+    rng = np.random.default_rng(42)
+    noise = rng.uniform(-1.0, 1.0, len(t))
+    # Two quick rhythmic marker stroke sweeps smoothed via moving average band-limit
+    b1 = np.exp(-((t - 0.065) / 0.032) ** 2)
+    b2 = np.exp(-((t - 0.175) / 0.042) ** 2)
+    env = (b1 + 0.85 * b2) * np.minimum(1.0, t / 0.006)
+    carrier = (
+        noise * 0.55
+        + np.sin(2 * np.pi * (1450 + 480 * np.sin(2 * np.pi * 18 * t)) * t) * 0.25
+        + np.sin(2 * np.pi * 2350 * t) * 0.20
+    )
+    # Soft difference filter to accentuate crisp high-mid marker texture
+    diff = np.diff(carrier, prepend=carrier[0]) * 0.6 + carrier * 0.4
+    sig = diff * env
+    int_audio = np.int16(sig / (np.max(np.abs(sig)) + 1e-6) * 32767 * 0.36)
+    wavfile.write(str(output_path), SAMPLE_RATE, int_audio)
+    print("Generated Marker Scribble SFX:", output_path)
+
+
+def generate_sticky_pop(output_path: Path):
+    """Generates soft paper-tap + bubble pop SFX for sticky notes & callout clouds."""
+    duration = 0.14
+    t = np.linspace(0, duration, int(SAMPLE_RATE * duration), endpoint=False)
+    freq = 640.0 * np.exp(-18.0 * t) + 290.0
+    env = np.exp(-26.0 * t) * np.minimum(1.0, t / 0.004)
+    pop = (np.sin(2 * np.pi * freq * t) * 0.72 + np.sin(2 * np.pi * freq * 1.95 * t) * 0.28) * env
+    rng = np.random.default_rng(7)
+    paper = rng.uniform(-1.0, 1.0, len(t)) * np.exp(-55.0 * t) * 0.18
+    sig = pop + paper
+    int_audio = np.int16(sig / (np.max(np.abs(sig)) + 1e-6) * 32767 * 0.50)
+    wavfile.write(str(output_path), SAMPLE_RATE, int_audio)
+    print("Generated Sticky Pop SFX:", output_path)
+
+
 if __name__ == "__main__":
     # Auto-detect: write into this script's own folder (no hardcoded path)
     out_dir = Path(__file__).resolve().parent
@@ -223,6 +261,8 @@ if __name__ == "__main__":
     generate_alert_ping(out_dir / "alert_ping.wav")
     generate_key_tick(out_dir / "key_tick.wav")
     generate_success_chime(out_dir / "success_chime.wav")
+    generate_marker_scribble(out_dir / "marker_scribble.wav")
+    generate_sticky_pop(out_dir / "sticky_pop.wav")
     generate_lofi_tech_bgm(out_dir / "lofi_cyber_bgm.wav", duration_sec=70.0)
     generate_dark_cyber_suspense(out_dir / "dark_cyber_suspense.wav", duration_sec=70.0)
     generate_upbeat_electro_pulse(out_dir / "upbeat_electro_pulse.wav", duration_sec=70.0)

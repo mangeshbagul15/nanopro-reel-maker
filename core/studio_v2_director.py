@@ -21,7 +21,7 @@ import json
 import re
 import sqlite3
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from core.config import DEFAULT_WATERMARK, GEMINI_API_KEY, GROQ_API_KEY
 from core.studio_pro_engines import (
@@ -42,7 +42,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v2_vector_storyboard", "📐 Studio V2 — Clean Vector Storyboard (GyanaHut Style · Progressive SVG + Paired Analogy)"),
     ("v2_spatial_isometric", "🌐 Studio V2 — Spatial Isometric World (@thetechypenguin Style · 2.5D Map + Camera Fly + Top HUD)"),
     ("v3_live_ide", "🖥️ Studio V3 — Live IDE & SQL/Python Simulator (Code Highlight · Click Ripple · Callout · Live Output Drawer)"),
-    ("v4_blueprint_whiteboard", "✏️ Studio V4 — Blueprint Whiteboard Studio (ByteByteGo / Excalidraw · Dark Grid · Marker Diagrams · Sticky Bubbles)"),
+    ("v4_blueprint_whiteboard", "✏️ Studio V4 — Blueprint Whiteboard Studio (25 Pillars · 1,040 Archetypes · Live Pen · Icons · Marker SFX)"),
     ("v5_datacenter_park", "🏢 Studio V5 — Enterprise Data Center & IT Park (Campus → Dept → Engineer Fly-In)"),
     ("v6_agent_loop", "🔄 Studio V6 — LLM vs AI Agent Loop (Failure → Reflection → Recovery · Live Memory & Cost Meter)"),
     ("v7_cost_room", "💰 Studio V7 — Agent Cost & Latency Control Room (Live Cost Meter · Token Stack · Call Ledger · Latency Waterfall)"),
@@ -613,11 +613,20 @@ def _normalize_v2_scenes(
             vd["diagram_nodes"] = _sanitize_whiteboard_nodes(list(vd.get("diagram_nodes") or []))
             if not vd["diagram_nodes"]:
                 vd["diagram_nodes"] = [
-                    {"id": "n1", "kind": "box", "label": "Client", "sublabel": "Request", "x": 230, "y": 460, "color": "cyan"},
-                    {"id": "n2", "kind": "cylinder", "label": short_top[:18], "sublabel": "Core Layer", "x": 760, "y": 460, "color": "emerald"},
+                    {"id": "n1", "kind": "cloud", "icon": "network", "step": 1, "label": "Client", "sublabel": "Request", "x": 230, "y": 460, "color": "cyan"},
+                    {"id": "n2", "kind": "cylinder", "icon": "sql", "step": 2, "label": short_top[:18], "sublabel": "Core Layer", "x": 760, "y": 460, "color": "emerald"},
                 ]
                 vd["diagram_edges"] = [{"from": "n1", "to": "n2", "label": "flow", "color": "amber"}]
             vd["diagram_edges"] = [e for e in (vd.get("diagram_edges") or []) if isinstance(e, dict)]
+            # Preserve & clean optional top_board (code/formula blueprint card + highlighter + speech cloud)
+            if isinstance(vd.get("top_board"), dict):
+                tb = dict(vd["top_board"])
+                tb["title"] = str(tb.get("title") or short_top).strip()[:52]
+                tb["lines"] = [str(l).strip()[:64] for l in (tb.get("lines") or []) if str(l).strip()][:5]
+                tb["highlights"] = [str(h).strip()[:24] for h in (tb.get("highlights") or []) if str(h).strip()][:6]
+                if tb.get("cloud_note"):
+                    tb["cloud_note"] = str(tb["cloud_note"]).strip()[:48]
+                vd["top_board"] = tb
             raw_st = vd.get("sticky_notes")
             clean_st: List[Dict[str, Any]] = []
             if isinstance(raw_st, dict):
@@ -632,6 +641,12 @@ def _normalize_v2_scenes(
                 clean_st.append({"title": "KEY INSIGHT", "text": raw_st.strip()[:72], "color": "amber"})
             vd["sticky_notes"] = clean_st
             vd["blueprint_zones"] = []
+            # Ensure authentic V4 whiteboard SFX cues when AI didn't pin one
+            if not str(sc.get("sfx_cue") or "").strip():
+                vd["_v4_sfx_hint"] = (
+                    "punch_impact" if role == "hook"
+                    else ("success_chime" if role == "cta" else ("sticky_pop" if clean_st and i % 2 == 1 else "marker_scribble"))
+                )
         elif sub_engine == "agent_loop":
             sm = str(vd.get("scene_mode") or "agent_loop").strip()
             if sm not in ("split_intro", "llm_only", "agent_loop", "verdict", "cta"):
@@ -796,7 +811,7 @@ def _normalize_v2_scenes(
             "scene_id": i + 1,
             "role": role,
             "scene_tone": sc_tone,
-            "sfx_cue": str(sc.get("sfx_cue") or ("punch_impact" if i == 0 else ("alert_ping" if "error" in role or "problem" in role else "pop_snap"))),
+            "sfx_cue": str(sc.get("sfx_cue") or vd.pop("_v4_sfx_hint", "") or ("punch_impact" if i == 0 else ("alert_ping" if "error" in role or "problem" in role else "pop_snap"))),
             "narration": nar,
             "visual_type": v_type_out,
             "routed_engine": r_eng_out,
@@ -2640,32 +2655,39 @@ def _fallback_wb_sql_execution_order(topic: str, watermark: str, tone: str, cta_
         },
         {
             "role": "solution",
-            "sfx_cue": "pop_snap",
+            "sfx_cue": "marker_scribble",
             "narration": "Engine ka asli order ye hai — FROM pehle table load karta hai, aur SELECT columns sabse aakhir me chunta hai.",
             "visual_data": {
-                "hud_pill": "ENGINE EXECUTION ORDER",
                 "headline_white": "Asli order:",
                 "headline_accent": "FROM se SELECT tak",
                 "accent_color": "cyan",
+                "top_board": {
+                    "title": "SQL EXECUTION ORDER — KAISE RUN HOTA HAI?",
+                    "lines": [
+                        "SELECT dept, SUM(total)",
+                        "FROM orders  WHERE status = 'paid'",
+                        "GROUP BY dept  ORDER BY 2 DESC LIMIT 2;",
+                    ],
+                    "highlights": ["SELECT", "SUM", "WHERE"],
+                    "cloud_note": "1. LIKHTE KAISE HAIN",
+                },
                 "diagram_nodes": [
-                    {"id": "f", "kind": "cylinder", "label": "FROM", "sublabel": "1 · load table", "x": 210, "y": 190, "w": 210, "h": 115, "color": "cyan", "dp": 0.05},
-                    {"id": "w", "kind": "diamond", "label": "WHERE", "sublabel": "2 · filter rows", "x": 500, "y": 190, "w": 215, "h": 130, "color": "amber", "dp": 0.14},
-                    {"id": "g", "kind": "box", "label": "GROUP BY", "sublabel": "3 · make buckets", "x": 790, "y": 190, "w": 235, "h": 115, "color": "purple", "dp": 0.24},
-                    {"id": "h", "kind": "diamond", "label": "HAVING", "sublabel": "4 · filter groups", "x": 790, "y": 500, "w": 215, "h": 130, "color": "rose", "dp": 0.34},
-                    {"id": "s", "kind": "box", "label": "SELECT", "sublabel": "5 · pick columns", "x": 500, "y": 500, "w": 225, "h": 115, "color": "emerald", "dp": 0.46},
-                    {"id": "o", "kind": "box", "label": "ORDER BY", "sublabel": "6 · sort rows", "x": 210, "y": 500, "w": 225, "h": 115, "color": "blue", "dp": 0.56},
-                    {"id": "l", "kind": "queue", "label": "LIMIT", "sublabel": "7 · cut to N", "x": 500, "y": 790, "w": 200, "h": 115, "color": "amber", "dp": 0.66},
+                    {"id": "f", "kind": "cylinder", "icon": "postgres", "step": 1, "label": "FROM", "sublabel": "orders Table", "x": 200, "y": 190, "color": "cyan", "dp": 0.05},
+                    {"id": "w", "kind": "trash", "icon": "filter", "step": 2, "label": "WHERE", "sublabel": "Drop pending rows", "x": 500, "y": 190, "color": "amber", "dp": 0.14},
+                    {"id": "g", "kind": "bucket", "step": 3, "label": "GROUP BY", "sublabel": "IT | SALES buckets", "x": 800, "y": 190, "color": "purple", "dp": 0.24},
+                    {"id": "h", "kind": "diamond", "step": 4, "label": "HAVING", "sublabel": "SUM(total) filter", "x": 780, "y": 530, "color": "rose", "dp": 0.34},
+                    {"id": "s", "kind": "box", "step": 5, "label": "SELECT", "sublabel": "Runs near LAST!", "x": 490, "y": 530, "color": "emerald", "dp": 0.46},
+                    {"id": "o", "kind": "box", "step": 6, "label": "ORDER + LIMIT", "sublabel": "Top 2 Winner 🏆", "x": 200, "y": 530, "color": "amber", "dp": 0.56},
                 ],
                 "diagram_edges": [
-                    {"from": "f", "to": "w", "label": "rows", "color": "amber", "dp": 0.20},
-                    {"from": "w", "to": "g", "label": "filtered", "color": "purple", "dp": 0.30},
-                    {"from": "g", "to": "h", "label": "groups", "color": "rose", "dp": 0.40},
-                    {"from": "h", "to": "s", "label": "keep", "color": "emerald", "dp": 0.50},
-                    {"from": "s", "to": "o", "label": "project", "color": "blue", "dp": 0.60},
-                    {"from": "o", "to": "l", "label": "top N", "color": "amber", "dp": 0.70},
+                    {"from": "f", "to": "w", "label": "1. Load", "color": "cyan", "dp": 0.12},
+                    {"from": "w", "to": "g", "label": "2. Paid only", "color": "amber", "dashed": True, "dp": 0.22},
+                    {"from": "g", "to": "h", "label": "3. Group", "color": "purple", "dp": 0.32},
+                    {"from": "h", "to": "s", "label": "4. Pick", "color": "emerald", "dp": 0.42},
+                    {"from": "s", "to": "o", "label": "5. Sort", "color": "amber", "dp": 0.52},
                 ],
                 "sticky_notes": [
-                    {"title": "📐 YAAD RAKHO", "text": "FROM → WHERE → GROUP BY → HAVING → SELECT → ORDER BY → LIMIT", "color": "amber", "dp": 0.50},
+                    {"title": "⚠️ INTERVIEW TRAP", "text": "SELECT hum upar likhte hain par engine use aakhir mein chalata hai!", "color": "amber", "dp": 0.48},
                 ],
             },
         },
@@ -2835,117 +2857,196 @@ def _fallback_wb_sql_where_having(topic: str, watermark: str, tone: str, cta_sty
     }
 
 
+def _wb_topology_nodes_and_edges(
+    arch: str,
+    domain: str,
+    topic: str,
+    role: str,
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Any]]:
+    """Builds topic-unique sketchy nodes, edges, icons & top_board tailored to any of the 25 Pillars & 1,040 Archetypes."""
+    from core.studio_v31_catalog_220 import infer_topology_spec
+    from core.studio_v31_domain_map import domain_default_payload
+
+    spec = infer_topology_spec(arch)
+    topo = spec.get("topology", "flow")
+    dom_def = domain_default_payload(domain, topic)
+    slabs = list(dom_def.get("slabs") or [])
+    short_top = " ".join(str(topic or "Architecture").strip().split()[:4])
+
+    _DOMAIN_ICONS = {
+        "sql": ("postgres", "sql", "parquet", "redis"),
+        "python": ("python", "fastapi", "redis", "pytest"),
+        "ai": ("openai", "rag", "llm", "python"),
+        "ml": ("pytorch", "ml", "cpu", "prometheus"),
+        "de": ("kafka", "spark", "snowflake", "airflow"),
+        "cloud": ("aws", "kubernetes", "docker", "terraform"),
+        "system": ("nginx", "redis", "kafka", "postgres"),
+        "algo": ("python", "cpu", "search", "emoji_trophy"),
+        "security": ("shield", "lock", "aws_iam", "prometheus"),
+        "frontend": ("react", "nextjs", "cloudflare", "playwright"),
+        "backend_api": ("fastapi", "graphql", "redis", "postgres"),
+        "sre": ("prometheus", "grafana", "docker", "kubernetes"),
+        "os_hw": ("linux", "cpu", "hard_drive", "network"),
+        "sap_erp": ("sap", "postgres", "api", "cloud"),
+        "brand_eco": ("claude", "openai", "gemini", "snowflake"),
+        "testing_qa": ("playwright", "pytest", "selenium", "grafana"),
+        "mobile_edge": ("android", "apple", "cloud", "lock"),
+        "devops_cicd": ("git", "docker", "kubernetes", "argocd"),
+        "blockchain_web3": ("lock", "shield", "network", "sql"),
+        "fintech_bfsi": ("bank", "lock", "kafka", "postgres"),
+        "streaming_rt": ("kafka", "flink", "clickhouse", "redis"),
+        "data_gov_mesh": ("snowflake", "dbt", "shield", "bigquery"),
+        "networking": ("router", "nginx", "shield", "cloud"),
+        "robotics_iot": ("cpu", "network", "cloud", "robot"),
+    }
+    ic0, ic1, ic2, ic3 = _DOMAIN_ICONS.get(domain, ("cloud", "server", "workflow", "sql"))
+
+    def _slab_name(idx_s: int, fallback_s: str) -> Tuple[str, str]:
+        if idx_s < len(slabs) and isinstance(slabs[idx_s], dict):
+            return str(slabs[idx_s].get("name") or fallback_s)[:20], str(slabs[idx_s].get("sub") or "")[:24]
+        return fallback_s[:20], ""
+
+    l0, s0 = _slab_name(0, dom_def.get("source_label", "Ingress"))
+    l1, s1 = _slab_name(1, dom_def.get("gate_label", "Core Engine"))
+    l2, s2 = _slab_name(2, dom_def.get("left_label", "State Store"))
+    l3, s3 = _slab_name(3, dom_def.get("right_label", "Verified Output"))
+
+    arch_nice = arch.replace("_", " ").title()[:46]
+    if any(k in topo for k in ("hub", "mesh", "ring", "star", "bus", "sequence")):
+        nodes = [
+            {"id": "n1", "kind": "cloud", "icon": ic0, "step": 1, "label": l0, "sublabel": s0 or "Ingress", "x": 220, "y": 195, "color": "cyan", "dp": 0.06},
+            {"id": "n2", "kind": "shield" if domain in ("security", "fintech_bfsi", "cloud") else "diamond", "icon": ic1, "step": 2, "label": l1, "sublabel": s1 or "Verify Hub", "x": 760, "y": 240, "color": "amber", "dp": 0.20},
+            {"id": "n3", "kind": "server", "icon": ic2, "step": 3, "label": l2, "sublabel": s2 or "Worker", "x": 240, "y": 545, "color": "purple", "dp": 0.34},
+            {"id": "n4", "kind": "cylinder", "icon": ic3, "step": 4, "label": l3, "sublabel": s3 or "Committed", "x": 770, "y": 650, "color": "emerald", "dp": 0.48},
+        ]
+        edges = [
+            {"from": "n1", "to": "n2", "label": "verify", "color": "cyan", "dp": 0.14},
+            {"from": "n2", "to": "n3", "label": "dispatch", "color": "purple", "dashed": True, "dp": 0.28},
+            {"from": "n2", "to": "n4", "label": "commit ✓", "color": "emerald", "dp": 0.42},
+        ]
+    elif any(k in topo for k in ("split", "race", "scale")):
+        nodes = [
+            {"id": "n1", "kind": "cloud", "icon": ic0, "step": 1, "label": short_top[:18], "sublabel": "Incoming Load", "x": 490, "y": 175, "color": "white", "dp": 0.06},
+            {"id": "n2", "kind": "trash", "step": 2, "label": dom_def.get("left_label", "Naive Path")[:18], "sublabel": "High Latency ✗", "x": 240, "y": 590, "color": "rose", "dp": 0.22},
+            {"id": "n3", "kind": "lock", "icon": ic2, "step": 3, "label": dom_def.get("right_label", "Fast Path")[:18], "sublabel": "Zero Lock ✓", "x": 760, "y": 590, "color": "emerald", "dp": 0.38},
+        ]
+        edges = [
+            {"from": "n1", "to": "n2", "label": "slow path", "color": "rose", "dashed": True, "dp": 0.16},
+            {"from": "n1", "to": "n3", "label": "fast path ✓", "color": "emerald", "dp": 0.32},
+        ]
+    elif any(k in topo for k in ("stack", "tree", "grid", "pipe", "pyramid", "layers")):
+        nodes = [
+            {"id": "n1", "kind": "bucket", "icon": ic0, "step": 1, "label": l0, "sublabel": s0 or "Stage 1 · Ingest", "x": 220, "y": 185, "color": "amber", "dp": 0.05},
+            {"id": "n2", "kind": "queue", "icon": ic1, "step": 2, "label": l1, "sublabel": s1 or "Stage 2 · Process", "x": 750, "y": 250, "color": "cyan", "dp": 0.20},
+            {"id": "n3", "kind": "server", "icon": ic2, "step": 3, "label": l2, "sublabel": s2 or "Stage 3 · Compute", "x": 240, "y": 560, "color": "purple", "dp": 0.35},
+            {"id": "n4", "kind": "cylinder", "icon": ic3, "step": 4, "label": l3, "sublabel": s3 or "Stage 4 · Sink", "x": 770, "y": 650, "color": "emerald", "dp": 0.50},
+        ]
+        edges = [
+            {"from": "n1", "to": "n2", "label": "stream", "color": "cyan", "dp": 0.15},
+            {"from": "n2", "to": "n3", "label": "transform", "color": "purple", "dp": 0.30},
+            {"from": "n3", "to": "n4", "label": "materialize", "color": "emerald", "dp": 0.44},
+        ]
+    elif any(k in topo for k in ("loop", "funnel", "orbit", "cycle")):
+        nodes = [
+            {"id": "n1", "kind": "box", "icon": ic0, "step": 1, "label": l0, "sublabel": s0 or "Plan & Embed", "x": 240, "y": 195, "color": "cyan", "dp": 0.06},
+            {"id": "n2", "kind": "diamond", "icon": ic1, "step": 2, "label": l1, "sublabel": s1 or "Rerank / Eval", "x": 760, "y": 250, "color": "amber", "dp": 0.22},
+            {"id": "n3", "kind": "shield", "icon": ic2, "step": 3, "label": l2, "sublabel": s2 or "Guard Output", "x": 500, "y": 620, "color": "emerald", "dp": 0.38},
+        ]
+        edges = [
+            {"from": "n1", "to": "n2", "label": "retrieve", "color": "cyan", "dp": 0.16},
+            {"from": "n2", "to": "n3", "label": "verify", "color": "emerald", "dp": 0.30},
+            {"from": "n3", "to": "n1", "label": "reflect loop", "color": "amber", "dashed": True, "dp": 0.44},
+        ]
+    else:
+        nodes = [
+            {"id": "n1", "kind": "cloud", "icon": ic0, "step": 1, "label": l0, "sublabel": s0 or "Source", "x": 220, "y": 195, "color": "cyan", "dp": 0.05},
+            {"id": "n2", "kind": "queue", "icon": ic1, "step": 2, "label": l1, "sublabel": s1 or "Buffer", "x": 520, "y": 410, "color": "amber", "dp": 0.20},
+            {"id": "n3", "kind": "cylinder", "icon": ic3, "step": 3, "label": l2, "sublabel": s2 or "Store", "x": 790, "y": 640, "color": "emerald", "dp": 0.36},
+        ]
+        edges = [
+            {"from": "n1", "to": "n2", "label": "ingest", "color": "cyan", "dp": 0.14},
+            {"from": "n2", "to": "n3", "label": "commit ✓", "color": "emerald", "dp": 0.30},
+        ]
+
+    top_board = {
+        "title": f"{short_top.upper()} · {domain.upper()}",
+        "lines": [
+            f"Archetype : {arch_nice}",
+            f"Pipeline  : {l0} -> {l1}",
+            f"Verified  : {l2} | {l3}",
+        ],
+        "highlights": [l0.split()[0], l1.split()[0], domain.upper()],
+        "cloud_note": f"{topo.upper()} TOPOLOGY",
+    }
+    return nodes, edges, top_board
+
+
 def _fallback_blueprint_whiteboard(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
-    # SQL topics get a topic-accurate SQL flow instead of the generic system-design sketch.
+    # SQL topics get a topic-accurate SQL flow instead of generic boxes.
     if _is_sql_whiteboard_topic(topic):
         t_low = str(topic or "").lower()
         if "having" in t_low and ("where" in t_low or "vs" in t_low):
             return _fallback_wb_sql_where_having(topic, watermark, tone, cta_style, cta_keyword)
         return _fallback_wb_sql_execution_order(topic, watermark, tone, cta_style, cta_keyword)
 
-    clean_topic = (topic.strip() or "Rate Limiter & API Gateway System Design")[:54]
-    short_title = " ".join(clean_topic.split()[:3]) or "System"
+    from core.studio_v31_domain_map import allowed_archetypes_for_domain, score_topic_pillars
+
+    clean_topic = (topic.strip() or "Distributed Rate Limiter & Kafka Streaming")[:64]
+    short_title = " ".join(clean_topic.split()[:4]) or "System"
     cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this blueprint!"
 
-    scenes = [
-        {
-            "role": "hook",
-            "sfx_cue": "punch_impact",
-            "narration": f"अगर अचानक 100k requests/sec आए, तो बिना {short_title} blueprint के तुम्हारा backend 5 सेकंड में crash हो जाएगा!",
-            "visual_data": {
-                "hud_pill": "SYSTEM DILEMMA",
-                "headline_white": "100k RPS Spike?",
-                "headline_accent": "Backend Crashes!",
-                "accent_color": "rose",
-                "diagram_nodes": [
-                    {"id": "cli", "kind": "box", "label": "100k Users", "sublabel": "Traffic Spike", "x": 220, "y": 210, "w": 240, "h": 115, "color": "amber", "dp": 0.05},
-                    {"id": "api", "kind": "box", "label": "Single API", "sublabel": "Overloaded!", "x": 500, "y": 405, "w": 240, "h": 115, "color": "rose", "dp": 0.20},
-                    {"id": "db", "kind": "cylinder", "label": "Primary DB", "sublabel": "CPU 100% ✗", "x": 770, "y": 600, "w": 235, "h": 125, "color": "rose", "dp": 0.35},
-                ],
-                "diagram_edges": [
-                    {"from": "cli", "to": "api", "label": "flood", "color": "rose", "dp": 0.15},
-                    {"from": "api", "to": "db", "label": "locks", "color": "rose", "dp": 0.30},
-                ],
-                "sticky_notes": [
-                    {"title": "⚠️ NAIVE FLUSH", "text": "No queue or guard = instant 502 outage!", "color": "rose", "x_pct": 6, "y_pct": 72, "dp": 0.30},
-                ],
-            },
-        },
-        {
-            "role": "solution",
-            "sfx_cue": "pop_snap",
-            "narration": f"इसलिए ByteByteGo style blueprint में सबसे आगे Gateway + {short_title} guard रखा जाता है, जो extra load filter करता है.",
-            "visual_data": {
-                "hud_pill": "BLUEPRINT LAYER 1",
-                "headline_white": "Clean Edge",
-                "headline_accent": "Architecture.",
-                "accent_color": "cyan",
-                "diagram_nodes": [
-                    {"id": "u", "kind": "box", "label": "Clients", "sublabel": "Mobile / Web", "x": 145, "y": 325, "w": 185, "h": 110, "color": "white", "dp": 0.05},
-                    {"id": "gw", "kind": "diamond", "label": "Gateway", "sublabel": "Auth + Limit", "x": 500, "y": 325, "w": 210, "h": 140, "color": "cyan", "dp": 0.18},
-                    {"id": "rd", "kind": "cylinder", "label": "Redis State", "sublabel": "O(1) Counter", "x": 500, "y": 640, "w": 235, "h": 118, "color": "amber", "dp": 0.34},
-                    {"id": "svc", "kind": "box", "label": "Core Service", "sublabel": "Protected", "x": 855, "y": 325, "w": 195, "h": 112, "color": "emerald", "dp": 0.48},
-                ],
-                "diagram_edges": [
-                    {"from": "u", "to": "gw", "label": "HTTPS", "color": "cyan", "dp": 0.14},
-                    {"from": "gw", "to": "rd", "label": "check", "color": "amber", "dashed": True, "dp": 0.30},
-                    {"from": "gw", "to": "svc", "label": "allow ✓", "color": "emerald", "dp": 0.44},
-                ],
-                "sticky_notes": [
-                    {"title": "✏️ MARKER TIP", "text": "In-memory Redis keeps latency < 1ms", "color": "amber", "x_pct": 6, "y_pct": 74, "dp": 0.48},
-                ],
-            },
-        },
-        {
-            "role": "analogy",
-            "sfx_cue": "whoosh",
-            "narration": "भारी traffic को async Queue में buffer करके Workers आराम से process करते हैं — ताकि database कभी choke न हो.",
-            "visual_data": {
-                "hud_pill": "ASYNC BUFFERING",
-                "headline_white": "Queue Absorbs",
-                "headline_accent": "Traffic Burst.",
-                "accent_color": "emerald",
-                "diagram_nodes": [
-                    {"id": "svc", "kind": "box", "label": "API Tier", "sublabel": "Fast Ack 202", "x": 195, "y": 240, "w": 225, "h": 112, "color": "cyan", "dp": 0.06},
-                    {"id": "q", "kind": "queue", "label": "Event Queue", "sublabel": "Kafka / SQS", "x": 520, "y": 280, "w": 245, "h": 112, "color": "amber", "dp": 0.22},
-                    {"id": "w", "kind": "box", "label": "Workers", "sublabel": "Steady Rate", "x": 815, "y": 405, "w": 220, "h": 112, "color": "emerald", "dp": 0.38},
-                    {"id": "db", "kind": "cylinder", "label": "Storage DB", "sublabel": "Safe Writes", "x": 775, "y": 645, "w": 225, "h": 118, "color": "purple", "dp": 0.52},
-                ],
-                "diagram_edges": [
-                    {"from": "svc", "to": "q", "label": "push", "color": "cyan", "dp": 0.16},
-                    {"from": "q", "to": "w", "label": "pull", "color": "amber", "dp": 0.32},
-                    {"from": "w", "to": "db", "label": "batch", "color": "emerald", "dp": 0.48},
-                ],
-                "sticky_notes": [
-                    {"title": "📌 WHY QUEUES WIN", "text": "Decouples peak burst from DB writes!", "color": "emerald", "x_pct": 6, "y_pct": 70, "dp": 0.46},
-                ],
-            },
-        },
-        {
-            "role": "cta",
-            "sfx_cue": "success_chime",
-            "narration": f"बस यही 3 whiteboard boxes हर scalable system interview में काम आते हैं — {cta_note}",
-            "visual_data": {
-                "hud_pill": "WHITEBOARD CHECKLIST",
-                "headline_white": "3-Layer",
-                "headline_accent": "Scale Pattern.",
-                "accent_color": "amber",
-                "diagram_nodes": [
-                    {"id": "l1", "kind": "box", "label": "1. Edge Guard", "sublabel": "Gateway + Cache", "x": 225, "y": 215, "w": 245, "h": 115, "color": "cyan", "dp": 0.08},
-                    {"id": "l2", "kind": "queue", "label": "2. Buffer", "sublabel": "Async Queue", "x": 515, "y": 405, "w": 235, "h": 115, "color": "amber", "dp": 0.26},
-                    {"id": "l3", "kind": "cylinder", "label": "3. Durable DB", "sublabel": "Partitioned", "x": 780, "y": 595, "w": 240, "h": 120, "color": "emerald", "dp": 0.44},
-                ],
-                "diagram_edges": [
-                    {"from": "l1", "to": "l2", "label": "filter", "color": "cyan", "dp": 0.20},
-                    {"from": "l2", "to": "l3", "label": "flush", "color": "emerald", "dp": 0.38},
-                ],
-                "sticky_notes": [
-                    {"title": "✅ INTERVIEW GOLD", "text": "Always draw Cache -> Queue -> DB!", "color": "amber", "x_pct": 6, "y_pct": 72, "dp": 0.48},
-                ],
-                "footer_pill": cta_note,
-            },
-        },
+    ranked_pillars = score_topic_pillars(clean_topic)
+    primary_domain = ranked_pillars[0][0] if ranked_pillars else "system"
+    candidate_archs = allowed_archetypes_for_domain(primary_domain, clean_topic)
+    picked_archs: List[str] = []
+    for cand in candidate_archs:
+        if cand not in picked_archs:
+            picked_archs.append(cand)
+        if len(picked_archs) >= 4:
+            break
+    while len(picked_archs) < 4:
+        picked_archs.append(f"arch_stage_{len(picked_archs) + 1}")
+
+    _short_hw = " ".join(clean_topic.split()[:2]) or primary_domain.upper()
+    _arch_hl = " ".join(picked_archs[1].replace("_", " ").title().split()[:3])
+    scene_specs = [
+        ("hook", "punch_impact", "rose", f"बिना सही {short_title} architecture के load आने पर system bottleneck हो जाता है — देखो क्यों!", f"{_short_hw}:", "Naive Bottleneck!"),
+        ("solution", "marker_scribble", "cyan", f"{primary_domain.upper()} blueprint में {picked_archs[1].replace('_', ' ')} pattern traffic और state को cleanly isolate करता है.", f"{_short_hw} ·", _arch_hl),
+        ("analogy", "sticky_pop", "emerald", "हर layer अपने boundary व queue buffer के अंदर scale होती है — zero cascading failure!", "Isolated Layers,", "Zero Lock!"),
+        ("cta", "success_chime", "amber", f"यही {short_title} blueprint interviews और production reviews में सबसे ज्यादा काम आता है — {cta_note}", "Master Blueprint:", "Production Ready!"),
     ]
+    scenes: List[Dict[str, Any]] = []
+    for idx_s, (role_s, sfx_s, acc_col, nar_s, hw, ha) in enumerate(scene_specs):
+        arch_s = picked_archs[idx_s]
+        nodes_s, edges_s, tb_s = _wb_topology_nodes_and_edges(arch_s, primary_domain, clean_topic, role_s)
+        _st_note_text = (
+            f"Isolate {short_title[:24]} tiers to stop cascading lockups!"
+            if idx_s == 0 else
+            (f"Uses {arch_s.replace('_', ' ')} inside {primary_domain.upper()} pillar!"
+             if idx_s == 1 else
+             f"Keep {nodes_s[-1]['label']} decoupled via async buffer.")
+        )
+        vd_s: Dict[str, Any] = {
+            "archetype": arch_s,
+            "pillar": primary_domain,
+            "headline_white": hw,
+            "headline_accent": ha,
+            "accent_color": acc_col,
+            "top_board": tb_s,
+            "diagram_nodes": nodes_s,
+            "diagram_edges": edges_s,
+            "sticky_notes": [
+                {
+                    "title": f"📌 {primary_domain.upper()} RULE",
+                    "text": _st_note_text[:72],
+                    "color": "rose" if idx_s == 0 else ("mint" if idx_s == 2 else "amber"),
+                    "dp": 0.42,
+                }
+            ],
+        }
+        if role_s == "cta":
+            vd_s["footer_pill"] = cta_note
+        scenes.append({"role": role_s, "sfx_cue": sfx_s, "narration": nar_s, "visual_data": vd_s})
 
     return {
         "topic": topic,
@@ -3063,26 +3164,43 @@ def _generate_v4_whiteboard_llm(
     cta_style: str,
     cta_keyword: str,
 ) -> Optional[Dict[str, Any]]:
+    from core.studio_v31_domain_map import allowed_archetypes_for_domain, score_topic_pillars
+
     lang_instr = _language_rule(voice, topic, tone=tone)
     sc_guide = _scene_count_guidance(duration_mode, "blueprint_whiteboard")
     cta_note = f"Comment '{cta_keyword.strip().upper()}'" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this blueprint!"
 
-    prompt = f"""You are Studio V4 Blueprint Whiteboard Director (ByteByteGo / Excalidraw dark blueprint grid style).
-Design ONE clean whiteboard diagram reel JSON for topic: "{topic}"
+    ranked_pillars = score_topic_pillars(topic)
+    primary_domain = ranked_pillars[0][0] if ranked_pillars else "system"
+    candidate_archs = allowed_archetypes_for_domain(primary_domain, topic)[:28]
+
+    prompt = f"""You are Studio V4 Blueprint Whiteboard Director (ByteByteGo / Excalidraw Dark Blueprint Paper Studio with ALL 25 Engineering Pillars & 1,040 Unique Archetypes).
+Design ONE visually distinct, hand-drawn marker whiteboard reel JSON strictly matched to topic: "{topic}"
+Detected Primary Pillar (out of 25): {primary_domain}
+Recommended Unique Archetypes (from our 1,040 catalog — pick a DIFFERENT archetype per scene so visuals NEVER repeat identically!): {", ".join(candidate_archs)}
 Audience: {audience_level} | Hook: {hook_style} | Final CTA: {cta_note}
 Target Scenes: {sc_guide}
 {lang_instr}
 
-Each scene draws hand-drawn marker shapes on a 1000x1000 virtual blueprint canvas (place nodes inside x:200..800, y:140..660 spaced >=280 units apart so ZERO shapes or labels collide; keep sticky_notes inside the bottom dock!).
+VISUAL DIVERSITY & BYTEBYTEGO WHITEBOARD RULES:
+1. NEVER reuse the same 3 generic boxes across scenes or topics! Vary node `kind`, layout positions (x: 180..820, y: 170..640 spaced >=240 units apart), real internet `icon` queries (Iconify automatically fetches free SVG logos from the web — e.g. `"postgres"`, `"kafka"`, `"redis"`, `"kubernetes"`, `"docker"`, `"pytorch"`, `"openai"`, `"aws_s3"`, `"python"`, `"shield"`, `"lock"`, `"snowflake"`, `"spark"`, `"nginx"`, `"graphql"`), and `top_board` content!
+2. Use all 10 Sketchy Shapes across `diagram_nodes.kind`: `"box"`, `"cylinder"`, `"bucket"`, `"cloud"`, `"server"`, `"lock"`, `"shield"`, `"trash"`, `"diamond"`, `"queue"`.
+3. Include a crisp `top_board` on key explanation/code/architecture scenes:
+   `{{"title": "short spec/query heading", "lines": ["2-3 clean lines of SQL/code/formula for {topic}"], "highlights": ["KEYWORD1", "KEYWORD2"], "cloud_note": "short speech-cloud bubble note"}}`
+4. Use tactile whiteboard SFX cues on `sfx_cue`: `"marker_scribble"` (marker drawing box/arrow), `"sticky_pop"` (sticky note / cloud pop), `"punch_impact"`, `"alert_ping"`, `"success_chime"`.
+
 For EVERY scene's `visual_data`, provide:
-- `hud_pill`, `headline_white` (max 3 words), `headline_accent` (max 3 words), `accent_color` ("cyan"|"emerald"|"amber"|"rose"|"purple")
-- `diagram_nodes`: 2 to 4 clean nodes: {{"id":"n1","kind":"box"|"cylinder"|"diamond"|"queue","label":"short name (max 18 chars)","sublabel":"concise detail (max 22 chars)","x":240,"y":240,"w":240,"h":115,"color":"cyan"|"emerald"|"amber"|"rose"|"purple","dp":0.06..0.5}}
-- `diagram_edges`: 1 to 4 arrows: {{"from":"n1","to":"n2","label":"short tag (max 14 chars)","color":"cyan"|"amber"|"emerald"|"rose","dashed":false,"dp":0.16..0.6}}
-- `sticky_notes`: 1 concise sticky callout bubble: {{"title":"📌 KEY RULE","text":"short 5-8 word insight","color":"amber"|"emerald"|"rose","dp":0.45..0.7}} (Do NOT emit `blueprint_zones` wrapper boxes!)
+- `archetype`: distinct archetype name from the catalog above
+- `pillar`: "{primary_domain}"
+- `headline_white` (max 3 words), `headline_accent` (max 3 words), `accent_color` ("cyan"|"emerald"|"amber"|"rose"|"purple")
+- Optional `top_board` (for SQL, code, formula, or system spec with highlighter keywords + `cloud_note`)
+- `diagram_nodes`: 3 to 6 sketchy nodes: {{"id":"n1","kind":"cloud|server|cylinder|bucket|lock|shield|trash|diamond|queue|box","icon":"free-iconify-name","step":1,"label":"short name (max 18 chars)","sublabel":"concise detail (max 22 chars)","x":220,"y":220,"color":"cyan|emerald|amber|rose|purple","dp":0.06..0.55}}
+- `diagram_edges`: 2 to 5 animated arrows: {{"from":"n1","to":"n2","label":"short tag (max 14 chars)","color":"cyan|amber|emerald|rose","dashed":false,"dp":0.16..0.65}}
+- `sticky_notes`: 1 tilted red-pinned sticky callout bubble: {{"title":"📌 KEY RULE","text":"short 5-9 word insight","color":"amber|rose|mint","dp":0.42..0.7}}
 - Optional `footer_pill` on the CTA scene.
 
 Return STRICT JSON:
-{{ "scenes": [ {{ "scene_id": 1, "role": "hook|problem|solution|analogy|proof|cta", "sfx_cue": "punch_impact|pop_snap|whoosh|success_chime", "narration": "...", "visual_data": {{...}} }} ] }}"""
+{{ "scenes": [ {{ "scene_id": 1, "role": "hook|problem|solution|analogy|proof|cta", "sfx_cue": "punch_impact|marker_scribble|sticky_pop|alert_ping|success_chime", "narration": "...", "visual_data": {{...}} }} ] }}"""
 
     raw_text = ""
     if GEMINI_API_KEY:
