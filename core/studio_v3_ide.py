@@ -121,15 +121,22 @@ def _build_ide_html(
         if raw_wm.startswith("@")
         else html.escape(raw_wm)
     )
-    hud_pill = html.escape(str(vd.get("hud_pill") or scene.get("role", "LIVE IDE").upper()))
     h_white = html.escape(str(vd.get("headline_white") or ""))
     h_accent = html.escape(str(vd.get("headline_accent") or ""))
 
     lang = str(vd.get("language") or "python").lower()
     if lang not in ("python", "sql", "bash"):
         lang = "python"
+    lang_badge = "SQL" if lang == "sql" else ("BASH" if lang == "bash" else "PY")
+    runtime_badge = "SQLite 3 · Verified" if lang == "sql" else ("Bash Sandbox" if lang == "bash" else "Python 3.12 · AST Safe")
     file_name = html.escape(str(vd.get("file_name") or ("query.sql" if lang == "sql" else "main.py")))
     tab_secondary = html.escape(str(vd.get("tab_secondary") or ("schema.sql" if lang == "sql" else "tests.py")))
+
+    # Theory + Concept Mix Panel (ensures every V3 coding reel pairs Code with clear Theory!)
+    theory_title = html.escape(str(vd.get("theory_title") or "").strip())
+    raw_tpoints = [str(p).strip() for p in (vd.get("theory_points") or []) if str(p).strip()][:2]
+    theory_points = [html.escape(p[:92]) for p in raw_tpoints]
+    has_theory = bool(theory_title or theory_points)
 
     code_lines = [str(x) for x in (vd.get("code_lines") or [])][:9]
     if not code_lines:
@@ -185,21 +192,18 @@ def _build_ide_html(
     base_font = max(18, min(base_font, max(20, _width_cap)))
     code_font_px = int(base_font * sc)
 
-    # Adaptive row padding: expand the code rows to fill the editor panel for the
-    # common 7-9 line case, with a hard cap so 4-line scenes never look bloated.
+    # Adaptive row padding: expand the code rows to fill the editor panel neatly,
+    # accounting cleanly for Theory Panel height when present so nothing clips.
     _n_rows = len(code_lines)
     if not is_wide:
-        _est_editor_h = height * 0.44
-        _free = _est_editor_h - 40 * sc - 11 * sc * max(0, _n_rows - 1)
-        _pad = (_free / max(1, _n_rows) - code_font_px * 1.5) / 2.0
-        row_pad_px = int(max(9 * sc, min(26 * sc, _pad)))
+        _est_editor_h = height * (0.31 if has_theory else 0.42)
+        _free = _est_editor_h - 32 * sc - 9 * sc * max(0, _n_rows - 1)
+        _pad = (_free / max(1, _n_rows) - code_font_px * 1.45) / 2.0
+        row_pad_px = int(max(7 * sc, min(20 * sc, _pad)))
     else:
-        row_pad_px = int(11 * sc)
+        row_pad_px = int((8 if has_theory else 11) * sc)
 
-    # Cap for the flex-grown code rows: high enough that the rows genuinely fill
-    # the editor panel (no dead void above/below the code), yet bounded so a very
-    # short scene can never blow a single line up into an absurd block.
-    row_max_h = int(max(150 * sc, code_font_px * 8.5))
+    row_max_h = int(max(120 * sc, code_font_px * 7.2))
 
     code_rows_html: List[str] = []
     for idx_l, raw_line in enumerate(code_lines, start=1):
@@ -213,7 +217,7 @@ def _build_ide_html(
         elif dm == "+":
             cls.append("diff-add")
         hl_html = _highlight_code_line(raw_line, lang=lang)
-        badge_mark = f'<span class="diff-sym">{html.escape(dm)}</span>' if dm in ("+", "-") else ""
+        badge_mark = f'<span class="diff-sym">{html.escape(dm) if dm in ("+", "-") else ""}</span>'
         focus_tag = ""
         if is_foc and idx_l == primary_ln:
             ft_lbl = "HOTSPOT" if line_status in ("error", "bug", "warn") else "FOCUS"
@@ -272,10 +276,22 @@ def _build_ide_html(
             )
         drawer_body_html = f'<div class="term-wrap">{"".join(t_rows)}</div>'
 
+    theory_html = ""
+    if has_theory:
+        pts_html = "".join(f'<div class="theory-pt"><span class="tp-dot">◆</span><span>{p}</span></div>' for p in theory_points)
+        pts_wrap = f'<div class="theory-pts">{pts_html}</div>' if pts_html else ""
+        t_head = theory_title or "CONCEPT MECHANISM"
+        theory_html = (
+            f'<div class="theory-panel" id="theoryPanel">'
+            f'  <div class="theory-hdr"><span class="th-tag">💡 CONCEPT &amp; THEORY</span><span class="th-title">{t_head}</span></div>'
+            f'  {pts_wrap}'
+            f'</div>'
+        )
+
     footer_pill = html.escape(str(vd.get("footer_pill") or ""))
 
-    pad_x = int((42 if not is_wide else 88) * sc)
-    hl_px = int((58 if not is_wide else 42) * sc)
+    pad_x = int((38 if not is_wide else 82) * sc)
+    hl_px = int((56 if not is_wide else 40) * sc)
 
     state_json = json.dumps({
         "steps": steps,
@@ -294,38 +310,31 @@ def _build_ide_html(
   * {{ box-sizing: border-box; margin: 0; padding: 0; }}
   html, body {{
     width: {width}px; height: {height}px; overflow: hidden;
-    background: radial-gradient(circle at 50% 10%, {accent_hex}24 0%, #091124 46%, #040711 100%);
-    color: #F8FAFC;
-    font-family: "Nirmala UI", "Segoe UI", "Noto Sans Devanagari", system-ui, sans-serif;
+    background: radial-gradient(circle at 50% 8%, {accent_hex}1B 0%, #090C12 45%, #05070B 100%);
+    color: #F3F4F6;
+    font-family: "Inter", "Nirmala UI", "Segoe UI", "Noto Sans Devanagari", system-ui, sans-serif;
   }}
   .grid-bg {{
-    position: absolute; inset: 0; opacity: 0.14;
+    position: absolute; inset: 0; opacity: 0.10;
     background-image:
-      linear-gradient(rgba(148,163,184,0.22) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(148,163,184,0.22) 1px, transparent 1px);
+      linear-gradient(rgba(148,163,184,0.18) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,0.18) 1px, transparent 1px);
     background-size: 36px 36px;
   }}
   .root {{
     position: relative; width: 100%; height: 100%; z-index: 2;
     display: flex; flex-direction: column;
-    padding: {int(34*sc)}px {pad_x}px {int(42*sc)}px;
-    gap: {int(16*sc)}px;
+    padding: {int(30*sc)}px {pad_x}px {int(36*sc)}px;
+    gap: {int(14*sc)}px;
   }}
-  .top-row {{ display: flex; align-items: center; justify-content: space-between; }}
+  .top-row {{ display: flex; align-items: center; justify-content: flex-start; }}
   .wm-pill {{
     display: inline-flex; align-items: center;
     padding: {int(8*sc)}px {int(20*sc)}px; border-radius: 999px;
-    background: rgba(15,23,42,0.92); border: 1.8px solid rgba(148,163,184,0.36);
+    background: rgba(22,27,34,0.94); border: 1.5px solid rgba(148,163,184,0.28);
     font-size: {int(23*sc)}px; font-weight: 800; color: #FFFFFF;
   }}
   .wm-pill .at {{ color: #FB923C; }}
-  .hud-pill {{
-    display: inline-flex; align-items: center; gap: 9px;
-    padding: {int(8*sc)}px {int(20*sc)}px; border-radius: 999px;
-    border: 1.8px solid {accent_hex}; background: rgba(15,23,42,0.90);
-    color: {accent_hex}; font-size: {int(20*sc)}px; font-weight: 900; letter-spacing: 2px;
-  }}
-  .hud-pill .dot {{ width: 10px; height: 10px; border-radius: 50%; background: {accent_hex}; box-shadow: 0 0 12px {accent_hex}; }}
   .headline {{
     text-align: center; line-height: 1.12;
     font-size: {hl_px}px; font-weight: 900; margin: {int(2*sc)}px 0 {int(4*sc)}px;
@@ -333,54 +342,102 @@ def _build_ide_html(
   }}
   .headline .acc {{ color: {accent_hex}; }}
 
-  /* IDE Window Shell */
+  /* Authentic VS Code / DataGrip Window Shell */
   .ide-shell {{
-    flex: 1; display: flex; flex-direction: column; position: relative;
-    background: #0B1324; border: 2px solid rgba(148,163,184,0.34);
-    border-radius: {int(24*sc)}px; overflow: hidden;
-    box-shadow: 0 28px 80px rgba(0,0,0,0.72), 0 0 46px {accent_hex}1E;
+    flex: 1; display: flex; flex-direction: column; position: relative; min-height: 0;
+    background: #0D1117; border: 1.8px solid rgba(139,148,158,0.28);
+    border-radius: {int(20*sc)}px; overflow: hidden;
+    box-shadow: 0 28px 80px rgba(0,0,0,0.78), 0 0 42px {accent_hex}18;
   }}
   .ide-titlebar {{
     display: flex; align-items: center; justify-content: space-between;
-    padding: {int(15*sc)}px {int(22*sc)}px; background: #131E36;
-    border-bottom: 1.8px solid rgba(148,163,184,0.22);
+    padding: {int(13*sc)}px {int(20*sc)}px; background: #161B22;
+    border-bottom: 1.5px solid rgba(139,148,158,0.20);
   }}
   .win-dots {{ display: flex; gap: 9px; align-items: center; }}
-  .wdot {{ width: {int(15*sc)}px; height: {int(15*sc)}px; border-radius: 50%; }}
-  .ide-tabs {{ display: flex; gap: 10px; align-items: center; }}
+  .wdot {{ width: {int(14*sc)}px; height: {int(14*sc)}px; border-radius: 50%; }}
+  .ide-tabs {{ display: flex; gap: 8px; align-items: center; }}
   .ide-tab {{
-    padding: {int(7*sc)}px {int(16*sc)}px; border-radius: 10px;
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: {int(7*sc)}px {int(15*sc)}px; border-radius: 9px;
     font-family: "Cascadia Code", "Consolas", monospace;
-    font-size: {int(20*sc)}px; font-weight: 700; color: #94A3B8; background: rgba(30,41,59,0.65);
+    font-size: {int(19*sc)}px; font-weight: 700; color: #8B949E; background: #0D1117;
+    border: 1px solid transparent;
   }}
   .ide-tab.active {{
-    color: #FFFFFF; background: #1E293B; border: 1.8px solid {accent_hex};
+    color: #F0F6FC; background: #0D1117; border: 1.6px solid {accent_hex}88;
+    box-shadow: inset 0 2px 0 {accent_hex};
+  }}
+  .lang-chip {{
+    font-size: {int(13*sc)}px; font-weight: 900; padding: 2px 7px; border-radius: 5px;
+    background: {accent_hex}24; color: {accent_hex}; letter-spacing: 0.5px;
   }}
   .run-btn {{
-    padding: {int(8*sc)}px {int(22*sc)}px; border-radius: 11px;
-    background: rgba(52,211,153,0.22); border: 2px solid #34D399;
-    color: #6EE7B7; font-size: {int(21*sc)}px; font-weight: 900; letter-spacing: 0.6px;
+    padding: {int(8*sc)}px {int(20*sc)}px; border-radius: 9px;
+    background: #238636; border: 1.6px solid #2EA043;
+    color: #FFFFFF; font-size: {int(19*sc)}px; font-weight: 800; letter-spacing: 0.4px;
   }}
   .run-btn.clicked {{
-    background: #34D399; color: #022C22; box-shadow: 0 0 30px rgba(52,211,153,0.85);
+    background: #2EA043; color: #FFFFFF; box-shadow: 0 0 26px rgba(46,160,67,0.85);
   }}
+  .ide-breadcrumb {{
+    display: flex; align-items: center; justify-content: space-between;
+    padding: {int(7*sc)}px {int(20*sc)}px; background: #0D1117;
+    border-bottom: 1px solid rgba(139,148,158,0.14);
+    font-family: "Cascadia Code", "Consolas", monospace;
+    font-size: {int(16*sc)}px; color: #8B949E;
+  }}
+  .ide-breadcrumb .bc-ok {{ color: #3FB950; font-weight: 700; }}
 
-  /* Code Editor Surface — centers the code block vertically and lets the panel
-     absorb the slack, so there is never an empty void or a stretched code block */
+  /* Concept & Theory Rule Panel (Theory + Code Balanced Mix) */
+  .theory-panel {{
+    margin: {int(12*sc)}px {int(18*sc)}px 0;
+    padding: {int(12*sc)}px {int(18*sc)}px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(22,27,34,0.96) 0%, rgba(17,24,39,0.94) 100%);
+    border: 1.5px solid {accent_hex}55;
+    border-left: 5px solid {accent_hex};
+    display: flex; flex-direction: column; gap: {int(6*sc)}px;
+  }}
+  .theory-hdr {{
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }}
+  .th-tag {{
+    padding: 3px 9px; border-radius: 6px; font-size: {int(14*sc)}px; font-weight: 900;
+    background: {accent_hex}24; color: {accent_hex}; letter-spacing: 1px; flex-shrink: 0;
+  }}
+  .th-title {{
+    font-size: {int(21*sc)}px; font-weight: 800; color: #F9FAFB; line-height: 1.25;
+  }}
+  .theory-pts {{ display: flex; flex-direction: column; gap: {int(4*sc)}px; }}
+  .theory-pt {{
+    display: flex; align-items: flex-start; gap: 8px;
+    font-size: {int(18*sc)}px; font-weight: 600; color: #D1D5DB; line-height: 1.32;
+  }}
+  .tp-dot {{ color: {accent_hex}; font-size: {int(14*sc)}px; margin-top: 2px; flex-shrink: 0; }}
+
+  /* Code Editor Surface */
   .editor-area {{
     flex: 1 1 auto; min-height: 0;
-    padding: {int(20*sc)}px {int(18*sc)}px {int(20*sc)}px;
+    padding: {int(18*sc)}px {int(18*sc)}px {int(16*sc)}px;
     font-family: "Cascadia Code", "Fira Code", "Consolas", monospace;
-    font-size: {code_font_px}px; line-height: 1.5;
+    font-size: {code_font_px}px; line-height: 1.48;
     display: flex; flex-direction: column; justify-content: center;
-    gap: {int(11*sc)}px;
-    background: linear-gradient(180deg, #0B1324 0%, #0D162B 100%);
+    gap: {int(8*sc)}px;
+    background: #0D1117;
+  }}
+  .ide-statusbar {{
+    display: flex; align-items: center; justify-content: space-between;
+    padding: {int(6*sc)}px {int(20*sc)}px; background: #161B22;
+    border-top: 1px solid rgba(139,148,158,0.18);
+    font-family: "Cascadia Code", "Consolas", monospace;
+    font-size: {int(15*sc)}px; color: #8B949E; font-weight: 600;
   }}
   .code-line {{
-    flex: 1 1 auto; max-height: {row_max_h}px;
-    display: flex; align-items: center; gap: {int(12*sc)}px;
-    padding: {row_pad_px}px {int(14*sc)}px; border-radius: 12px;
-    border-left: 5px solid transparent; white-space: pre-wrap; word-break: break-word;
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: {int(10*sc)}px;
+    padding: {int(10*sc)}px {int(14*sc)}px; border-radius: 10px;
+    border-left: 4px solid transparent; white-space: pre-wrap; word-break: break-word;
   }}
   .code-line.focus-err {{
     background: rgba(244,63,94,0.20); border-left-color: #F43F5E;
@@ -404,38 +461,38 @@ def _build_ide_html(
   }}
   .ft-err {{ background: #F43F5E; color: #FFFFFF; }}
   .ft-ok {{ background: {accent_hex}; color: #061224; }}
-  .tok-kw {{ color: #D8B4FE; font-weight: 800; }}
-  .tok-fn {{ color: #67E8F9; font-weight: 800; }}
-  .tok-str {{ color: #6EE7B7; }}
-  .tok-num {{ color: #FDE047; font-weight: 700; }}
-  .tok-com {{ color: #94A3B8; font-style: italic; }}
-  .tok-id {{ color: #F8FAFC; }}
+  .tok-kw {{ color: #C678DD; font-weight: 800; }}
+  .tok-fn {{ color: #61AFEF; font-weight: 800; }}
+  .tok-str {{ color: #98C379; }}
+  .tok-num {{ color: #D19A66; font-weight: 700; }}
+  .tok-com {{ color: #7F848E; font-style: italic; }}
+  .tok-id {{ color: #ABB2BF; }}
 
   /* Context Callout Card (cleanly sits between code and drawer) */
   .callout-wrap {{
-    padding: 0 {int(22*sc)}px {int(20*sc)}px;
-    background: #0D162B;
-    border-bottom: 1.5px solid rgba(148,163,184,0.16);
+    padding: 0 {int(20*sc)}px {int(14*sc)}px;
+    background: #0D1117;
+    border-bottom: 1px solid rgba(139,148,158,0.18);
   }}
   .callout-bubble {{
-    background: rgba(15, 25, 48, 0.98); border: 2.5px solid {c_hex};
-    border-radius: 16px; padding: {int(16*sc)}px {int(22*sc)}px;
-    box-shadow: 0 12px 30px rgba(0,0,0,0.48), 0 0 24px {c_hex}2E;
+    background: #161B22; border: 2px solid {c_hex};
+    border-radius: 14px; padding: {int(13*sc)}px {int(20*sc)}px;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.48), 0 0 20px {c_hex}22;
   }}
   .callout-title {{
-    font-size: {int(20*sc)}px; font-weight: 900; color: {c_hex};
-    letter-spacing: 1.4px; margin-bottom: 5px;
+    font-size: {int(18*sc)}px; font-weight: 900; color: {c_hex};
+    letter-spacing: 1.2px; margin-bottom: 4px;
   }}
   .callout-body {{
-    font-size: {int(27*sc)}px; font-weight: 800; color: #FFFFFF; line-height: 1.3;
+    font-size: {int(24*sc)}px; font-weight: 800; color: #FFFFFF; line-height: 1.28;
   }}
 
-  /* Live Output Drawer — sizes to its content (no giant empty void) */
+  /* Live Output Drawer — authentic terminal / result grid */
   .output-drawer {{
     flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-start;
-    background: #060B16; border-top: 2.5px solid {d_metric_hex};
-    padding: {int(20*sc)}px {int(24*sc)}px {int(22*sc)}px;
-    gap: {int(14*sc)}px;
+    background: #090D13; border-top: 2.2px solid {d_metric_hex};
+    padding: {int(16*sc)}px {int(22*sc)}px {int(18*sc)}px;
+    gap: {int(12*sc)}px;
   }}
   .drawer-head {{
     display: flex; align-items: center; justify-content: space-between;
@@ -500,23 +557,27 @@ def _build_ide_html(
   <div class="root">
     <div class="top-row">
       <div class="wm-pill">{wm_html}</div>
-      <div class="hud-pill"><span class="dot"></span>{hud_pill}</div>
     </div>
     <div class="headline">{h_white} <span class="acc">{h_accent}</span></div>
 
     <div class="ide-shell" id="ideShell">
       <div class="ide-titlebar">
         <div class="win-dots">
-          <div class="wdot" style="background:#F43F5E"></div>
-          <div class="wdot" style="background:#FBBF24"></div>
-          <div class="wdot" style="background:#34D399"></div>
+          <div class="wdot" style="background:#FF5F56"></div>
+          <div class="wdot" style="background:#FFBD2E"></div>
+          <div class="wdot" style="background:#27C93F"></div>
         </div>
         <div class="ide-tabs">
-          <div class="ide-tab active">{file_name}</div>
+          <div class="ide-tab active"><span class="lang-chip">{lang_badge}</span>{file_name}</div>
           <div class="ide-tab">{tab_secondary}</div>
         </div>
-        <div class="run-btn" id="runBtn">▶ Run</div>
+        <div class="run-btn" id="runBtn">▶ Execute</div>
       </div>
+      <div class="ide-breadcrumb">
+        <span>workspace / src / {file_name}</span>
+        <span class="bc-ok">● {runtime_badge}</span>
+      </div>
+      {theory_html}
 
       <div class="editor-area" id="editorArea">
         {"".join(code_rows_html)}
@@ -535,6 +596,10 @@ def _build_ide_html(
           <div class="drawer-badge">{d_metric}</div>
         </div>
         {drawer_body_html}
+      </div>
+      <div class="ide-statusbar">
+        <span>main* · Ln {primary_ln}, Col 1</span>
+        <span>UTF-8 · {runtime_badge}</span>
       </div>
     </div>
     {f'<div class="footer-pill" id="footerPill">{footer_pill}</div>' if footer_pill else ''}

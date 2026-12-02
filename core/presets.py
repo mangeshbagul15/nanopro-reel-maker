@@ -143,8 +143,6 @@ def load_creator_presets() -> Dict[str, Dict[str, Any]]:
 
 def save_custom_creator_preset(name: str, settings: Dict[str, Any]) -> str:
     """Saves a named custom Creator Preset to `output/creator_presets.json` and returns its key."""
-    clean_name = re.sub(r"\s+", " ", str(name or "").strip())[:36] or "My Creator Preset"
-    slug = "user_" + (re.sub(r"[^a-z0-9]+", "_", clean_name.lower()).strip("_") or "preset")
     saved: Dict[str, Any] = {}
     if CREATOR_PRESETS_PATH.exists():
         try:
@@ -153,6 +151,13 @@ def save_custom_creator_preset(name: str, settings: Dict[str, Any]) -> str:
                 saved = raw
         except Exception:
             saved = {}
+    clean_name = re.sub(r"\s+", " ", str(name or "").strip())[:36]
+    if not clean_name:
+        idx = 1
+        while f"user_my_custom_preset_{idx}" in saved:
+            idx += 1
+        clean_name = f"My Custom Preset {idx}"
+    slug = "user_" + (re.sub(r"[^a-z0-9]+", "_", clean_name.lower()).strip("_") or "preset")
     saved[slug] = {
         "label": f"⭐ {clean_name}",
         "readonly": False,

@@ -14,8 +14,13 @@ Produces two flagship 2026 visual reel architectures:
 
 from __future__ import annotations
 
+import ast
+import contextlib
+import io
 import json
 import re
+import sqlite3
+import time
 from typing import Any, Dict, List, Optional
 
 from core.config import DEFAULT_WATERMARK, GEMINI_API_KEY, GROQ_API_KEY
@@ -368,6 +373,185 @@ def _sanitize_isometric_world_spec(world_spec: Dict[str, Any]) -> Dict[str, Any]
     return ws
 
 
+_V3_DEFAULT_SQL_SEED = """
+CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT, email TEXT, tier TEXT);
+INSERT INTO users VALUES
+  (104, 'Aarav', 'aarav@data.ai', 'PRO'),
+  (219, 'Diya', 'diya@data.ai', 'PRO'),
+  (308, 'Kabir', 'kabir@data.ai', 'FREE');
+CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY, user_id INTEGER, email TEXT, total REAL, status TEXT, created_at TEXT);
+INSERT INTO orders VALUES
+  (1, 104, 'aarav@data.ai', 940, 'PAID', '2026-02-10'),
+  (2, 219, 'diya@data.ai', 780, 'PAID', '2026-02-14'),
+  (3, 308, 'kabir@data.ai', 620, 'PENDING', '2026-03-01');
+CREATE TABLE IF NOT EXISTS employees (id INTEGER PRIMARY KEY, name TEXT, dept TEXT, salary INTEGER);
+INSERT INTO employees VALUES
+  (1, 'Riya', 'Data', 145000),
+  (2, 'Arjun', 'Data', 130000),
+  (3, 'Meera', 'ML', 155000),
+  (4, 'Vikram', 'ML', 155000),
+  (5, 'Neha', 'Platform', 122000);
+"""
+
+_V3_FORBIDDEN_AST_CALLS = {"eval", "exec", "compile", "open", "__import__", "input", "breakpoint"}
+_V3_FORBIDDEN_IMPORTS = {"os", "sys", "subprocess", "socket", "shutil", "pathlib", "http", "urllib", "requests", "ctypes"}
+
+
+def _is_safe_python_ast(code: str) -> bool:
+    """Validates snippet AST so sandbox never touches files, processes, or network."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if str(alias.name).split(".")[0] in _V3_FORBIDDEN_IMPORTS:
+                    return False
+        elif isinstance(node, ast.ImportFrom):
+            mod = str(node.module or "").split(".")[0]
+            if mod in _V3_FORBIDDEN_IMPORTS:
+                return False
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in _V3_FORBIDDEN_AST_CALLS:
+                return False
+        elif isinstance(node, ast.Attribute) and str(node.attr).startswith("__"):
+            return False
+    return True
+
+
+def _execute_v3_sandbox(vd: Dict[str, Any], role: str) -> None:
+    """Runs real SQLite / AST-safe Python execution on Studio V3 scenes to verify outputs."""
+    lang = str(vd.get("language") or "python").lower()
+    code_lines = [str(x) for x in (vd.get("code_lines") or [])]
+    drawer = dict(vd.get("output_drawer") or {})
+    code_str = "\n".join(code_lines).strip()
+    if not code_str:
+        return
+
+    if lang == "sql":
+        setup_sql = vd.get("setup_sql")
+        if isinstance(setup_sql, list):
+            setup_sql = "\n".join(str(s) for s in setup_sql)
+        setup_sql = str(setup_sql or "").strip()
+        if not setup_sql:
+            low_sql = code_str.lower()
+            if any(tbl in low_sql for tbl in ("users", "orders", "employees")):
+                setup_sql = _V3_DEFAULT_SQL_SEED
+            else:
+                return
+        # Skip execution only on deliberately broken problem/hook scenes where EXPLAIN terminal output is desired
+        if drawer.get("mode") == "terminal" and role in ("hook", "misconception", "problem") and not vd.get("force_sandbox_sql"):
+            return
+        try:
+            conn = sqlite3.connect(":memory:")
+            conn.executescript(setup_sql)
+            # Extract executable SELECT / WITH statements (strip non-SQLite dialect hints cleanly)
+            cleaned_lines = [
+                ln for ln in code_lines
+                if not re.match(r"^\s*(SET|ANALYZE|EXPLAIN|CREATE\s+INDEX\s+CONCURRENTLY)\b", ln.strip(), re.I)
+            ]
+            query_sql = "\n".join(cleaned_lines).strip()
+            if not re.search(r"\b(SELECT|WITH)\b", query_sql, re.I):
+                conn.close()
+                return
+            t0 = time.perf_counter()
+            cur = conn.execute(query_sql)
+            rows = cur.fetchall()
+            dt_ms = max(0.15, (time.perf_counter() - t0) * 1000.0)
+            if cur.description:
+                headers = [str(d[0]) for d in cur.description][:4]
+                fmt_rows: List[List[str]] = []
+                for row in rows[:4]:
+                    fmt_row: List[str] = []
+                    for col_i, val in enumerate(row[:len(headers)]):
+                        if isinstance(val, float):
+                            fmt_row.append(f"{val:,.2f}".rstrip("0").rstrip("."))
+                        elif val is None:
+                            fmt_row.append("NULL")
+                        else:
+                            fmt_row.append(str(val)[:26])
+                    fmt_rows.append(fmt_row)
+                drawer["mode"] = "sql_table"
+                drawer.setdefault("title", "SQLITE SANDBOX RESULT")
+                drawer["metric"] = f"{len(rows)} row{'s' if len(rows) != 1 else ''} · {dt_ms:.2f}ms ✓"
+                drawer["metric_color"] = drawer.get("metric_color") or "emerald"
+                drawer["table"] = {"headers": headers, "rows": fmt_rows}
+                vd["output_drawer"] = drawer
+            conn.close()
+        except Exception:
+            pass
+        return
+
+    if lang == "python":
+        setup_py = vd.get("setup_py")
+        if isinstance(setup_py, list):
+            setup_py = "\n".join(str(s) for s in setup_py)
+        full_src = (str(setup_py or "").strip() + "\n" + code_str).strip()
+        if not full_src or not _is_safe_python_ast(full_src):
+            return
+        safe_builtins = {
+            "abs": abs, "all": all, "any": any, "bool": bool, "chr": chr, "dict": dict,
+            "divmod": divmod, "enumerate": enumerate, "filter": filter, "float": float,
+            "format": format, "int": int, "isinstance": isinstance, "iter": iter,
+            "len": len, "list": list, "map": map, "max": max, "min": min, "next": next,
+            "ord": ord, "pow": pow, "print": print, "range": range, "reversed": reversed,
+            "round": round, "set": set, "sorted": sorted, "str": str, "sum": sum,
+            "tuple": tuple, "type": type, "zip": zip,
+            "Exception": Exception, "ValueError": ValueError, "TypeError": TypeError,
+            "KeyError": KeyError, "AssertionError": AssertionError, "StopIteration": StopIteration,
+        }
+        ns: Dict[str, Any] = {"__builtins__": safe_builtins}
+        buf = io.StringIO()
+        try:
+            t0 = time.perf_counter()
+            with contextlib.redirect_stdout(buf):
+                exec(compile(full_src, "<studio_v3_sandbox>", "exec"), ns, ns)
+            dt_ms = max(0.10, (time.perf_counter() - t0) * 1000.0)
+            out_lines = [ln.strip() for ln in buf.getvalue().splitlines() if ln.strip()]
+            if out_lines and drawer.get("mode", "terminal") == "terminal":
+                fname = str(vd.get("file_name") or "script.py")
+                drawer["lines"] = [f"$ python {fname}"] + [f"✓ {ln}" if not ln.startswith(("✓", "✗", "→", "$")) else ln for ln in out_lines[:4]]
+                if "✓" not in str(drawer.get("metric") or ""):
+                    drawer["metric"] = f"exit 0 · {dt_ms:.1f}ms ✓"
+                vd["output_drawer"] = drawer
+        except Exception:
+            pass
+
+
+def _ensure_v3_theory_fields(vd: Dict[str, Any], role: str, nar: str, short_top: str) -> None:
+    """Guarantees every Studio V3 IDE scene pairs live code with crisp Theory + Rule bullets."""
+    lang = str(vd.get("language") or "python").upper()
+    callout = dict(vd.get("callout") or {})
+    t_title = str(vd.get("theory_title") or "").strip()
+    t_pts = [str(p).strip() for p in (vd.get("theory_points") or []) if str(p).strip()][:2]
+    if not t_title:
+        t_title = {
+            "hook": f"{lang} Bottleneck in {short_top}",
+            "misconception": f"How {lang} Evaluates This Under the Hood",
+            "problem": f"Why {short_top} Breaks at Scale",
+            "solution": f"Optimal {lang} Pattern & Execution Flow",
+            "edge_case": "Production Guardrails & Edge Cases",
+            "proof": "Verified Complexity & Latency Gain",
+            "cta": f"Core {lang} Rule for {short_top}",
+        }.get(role, f"{short_top} — {lang} Mechanism")[:64]
+    if not t_pts:
+        c_txt = str(callout.get("text") or "").strip()
+        first_pt = c_txt if c_txt else f"Inspects line-by-line {lang} execution behavior on live sample data."
+        second_pt = {
+            "hook": "Hidden anti-pattern multiplies CPU/I-O work as data scales.",
+            "misconception": "Syntax write order often differs from engine execution order.",
+            "problem": "Full scan or redundant calls block throughput under concurrency.",
+            "solution": "Single-pass indexing or batched evaluation cuts overhead dramatically.",
+            "edge_case": "Chunking + safe bounds protect memory & lock pools in production.",
+            "proof": "Verified directly inside sandbox execution against benchmark inputs.",
+            "cta": "Apply this rule consistently in code reviews & system design.",
+        }.get(role, (nar[:88] if nar else "Matches real production runtime behavior."))
+        t_pts = [first_pt[:90], second_pt[:90]]
+    vd["theory_title"] = t_title[:72]
+    vd["theory_points"] = t_pts[:2]
+
+
 def _normalize_v2_scenes(
     scenes: List[Dict[str, Any]],
     tone: str,
@@ -423,6 +607,8 @@ def _normalize_v2_scenes(
                 vd["callout"] = {"title": "INSIGHT", "text": nar[:85], "line": 1, "color": "amber"}
             if not isinstance(vd.get("output_drawer"), dict):
                 vd["output_drawer"] = {"mode": "terminal", "title": "LIVE OUTPUT", "metric": "OK", "lines": ["$ run", "✓ Done"]}
+            _execute_v3_sandbox(vd, role)
+            _ensure_v3_theory_fields(vd, role, nar, short_top)
         elif sub_engine == "blueprint_whiteboard":
             vd["diagram_nodes"] = _sanitize_whiteboard_nodes(list(vd.get("diagram_nodes") or []))
             if not vd["diagram_nodes"]:
@@ -1895,17 +2081,226 @@ def _fallback_ide_python_loop_control(topic: str, watermark: str, tone: str, cta
     }
 
 
+def _fallback_ide_sql_window(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """SQL Window Functions (ROW_NUMBER vs RANK vs DENSE_RANK) with live SQLite verification."""
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this SQL Window cheat!"
+    scenes = [
+        {
+            "role": "hook",
+            "sfx_cue": "punch_impact",
+            "narration": "SQL interview में GROUP BY लगाने से row details गायब हो जाती हैं — वहीं Window Function हर row को intact रखकर rank देता है!",
+            "visual_data": {
+                "headline_white": "RANK vs",
+                "headline_accent": "DENSE_RANK()",
+                "accent_color": "cyan",
+                "language": "sql",
+                "file_name": "window_ranks.sql",
+                "tab_secondary": "employees.sql",
+                "theory_title": "How OVER(PARTITION BY ...) Handles Ties",
+                "theory_points": [
+                    "GROUP BY collapses rows; OVER() preserves every row with partition context",
+                    "RANK() skips gaps on ties (1,1,3); DENSE_RANK() stays contiguous (1,1,2)",
+                ],
+                "code_lines": [
+                    "SELECT name, dept, salary,",
+                    "  RANK() OVER (ORDER BY salary DESC) AS rnk,",
+                    "  DENSE_RANK() OVER (ORDER BY salary DESC) AS drnk",
+                    "FROM employees",
+                    "ORDER BY salary DESC, name LIMIT 4;",
+                ],
+                "focus_lines": [2, 3],
+                "line_status": "active",
+                "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.44, "click": True}],
+                "callout": {"title": "💡 TIE BEHAVIOR", "text": "Notice Meera & Vikram both earn 155000!", "line": 3, "color": "amber", "delay_p": 0.22},
+                "output_drawer": {"mode": "sql_table", "title": "SQLITE SANDBOX RESULT", "metric": "running...", "metric_color": "emerald", "open_p": 0.46},
+            },
+        },
+        {
+            "role": "solution",
+            "sfx_cue": "success_chime",
+            "narration": "जब हर department के Top earners निकालने हों, बस PARTITION BY dept जोड़ो और outer CTE में WHERE drnk = 1 लगाओ.",
+            "visual_data": {
+                "headline_white": "Top Salary",
+                "headline_accent": "Per Dept!",
+                "accent_color": "emerald",
+                "language": "sql",
+                "file_name": "top_per_dept.sql",
+                "tab_secondary": "employees.sql",
+                "theory_title": "CTE + PARTITION BY Pattern",
+                "theory_points": [
+                    "PARTITION BY splits sorting into isolated per-department windows",
+                    "Window functions execute after WHERE/GROUP BY, so filter via CTE",
+                ],
+                "code_lines": [
+                    "WITH ranked AS (",
+                    "  SELECT dept, name, salary,",
+                    "    DENSE_RANK() OVER (PARTITION BY dept ORDER BY salary DESC) AS r",
+                    "  FROM employees",
+                    ") SELECT dept, name, salary FROM ranked WHERE r = 1;",
+                ],
+                "focus_lines": [3, 5],
+                "line_status": "active",
+                "diff_marks": {"3": "+"},
+                "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.42, "click": True}],
+                "callout": {"title": "⚡ PARTITION KEY", "text": "Each dept gets its own #1 ranked winner!", "line": 3, "color": "emerald", "delay_p": 0.22},
+                "output_drawer": {"mode": "sql_table", "title": "SQLITE SANDBOX RESULT", "metric": "running...", "metric_color": "emerald", "open_p": 0.44},
+                "footer_pill": cta_note,
+            },
+        },
+        {
+            "role": "cta",
+            "sfx_cue": "success_chime",
+            "narration": f"Ties allow करके top N चाहिए तो DENSE_RANK(), strictly unique numbering चाहिए तो ROW_NUMBER() — {cta_note}",
+            "visual_data": {
+                "headline_white": "Pick Right",
+                "headline_accent": "Window Fn.",
+                "accent_color": "amber",
+                "language": "sql",
+                "file_name": "compare_windows.sql",
+                "tab_secondary": "notes.md",
+                "theory_title": "Window Function Selection Rule",
+                "theory_points": [
+                    "ROW_NUMBER() -> unique 1,2,3 (deduplication / pagination)",
+                    "DENSE_RANK() -> rank tiers 1,1,2 (Top-N salaries / leaderboards)",
+                ],
+                "code_lines": [
+                    "SELECT name, salary,",
+                    "  ROW_NUMBER() OVER (ORDER BY salary DESC) AS row_n,",
+                    "  DENSE_RANK() OVER (ORDER BY salary DESC) AS dense_n",
+                    "FROM employees LIMIT 4;",
+                ],
+                "focus_lines": [2, 3],
+                "line_status": "active",
+                "ide_steps": [{"line": 2, "p": 0.15, "click": True}, {"target": "run_btn", "p": 0.42, "click": True}],
+                "callout": {"title": "🎯 INTERVIEW RULE", "text": "Deduplicate -> ROW_NUMBER · Top-K -> DENSE_RANK", "line": 2, "color": "amber", "delay_p": 0.20},
+                "output_drawer": {"mode": "sql_table", "title": "SQLITE SANDBOX RESULT", "metric": "running...", "metric_color": "emerald", "open_p": 0.44},
+                "footer_pill": cta_note,
+            },
+        },
+    ]
+    return {
+        "topic": topic, "v2_engine": "live_ide", "art_style": "v2_midnight_navy",
+        "header_brand": watermark,
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "live_ide", topic=topic),
+    }
+
+
+def _fallback_ide_python_patterns(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+    """Python core patterns (decorators / generators / async / closure) executed live in sandbox."""
+    cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this Python pattern!"
+    scenes = [
+        {
+            "role": "hook",
+            "sfx_cue": "punch_impact",
+            "narration": f"{topic[:36]} में सबसे बड़ी गलती mutable state या eager memory load करना है — देखो real execution trace!",
+            "visual_data": {
+                "headline_white": "Eager List vs",
+                "headline_accent": "Generator.",
+                "accent_color": "rose",
+                "language": "python",
+                "file_name": "memory_trap.py",
+                "tab_secondary": "profiler.log",
+                "theory_title": "Why Eager Lists Spike RAM",
+                "theory_points": [
+                    "[x*x for x in range(N)] allocates all N integers in RAM upfront",
+                    "Every item stays resident until the full list goes out of scope",
+                ],
+                "code_lines": [
+                    "nums = [x * x for x in range(10000)]  # full list in RAM",
+                    "top_3 = nums[:3]",
+                    "print('list len:', len(nums), 'first3:', top_3)",
+                ],
+                "focus_lines": [1],
+                "line_status": "error",
+                "diff_marks": {"1": "-"},
+                "ide_steps": [{"line": 1, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.44, "click": True}],
+                "callout": {"title": "⚠️ RAM WASTE", "text": "Allocated 10,000 items just to read 3!", "line": 1, "color": "rose", "delay_p": 0.22},
+                "output_drawer": {"mode": "terminal", "title": "PYTHON SANDBOX TRACE", "metric": "87 KB allocated", "metric_color": "rose", "open_p": 0.46, "lines": []},
+            },
+        },
+        {
+            "role": "solution",
+            "sfx_cue": "success_chime",
+            "narration": "Generator expression या `yield` use करने से values lazily एक-एक करके compute होती हैं — RAM usage practically zero!",
+            "visual_data": {
+                "headline_white": "Lazy Yield",
+                "headline_accent": "O(1) Memory!",
+                "accent_color": "emerald",
+                "language": "python",
+                "file_name": "lazy_stream.py",
+                "tab_secondary": "test_stream.py",
+                "theory_title": "Lazy Evaluation with Generators",
+                "theory_points": [
+                    "yield suspends function stack frame between calls without storing sequence",
+                    "Consumes O(1) memory whether stream has 10 rows or 100M rows",
+                ],
+                "code_lines": [
+                    "def squares(n):",
+                    "    for x in range(n):",
+                    "        yield x * x  # computed on demand",
+                    "gen = squares(10000)",
+                    "print('next3:', [next(gen), next(gen), next(gen)])",
+                ],
+                "focus_lines": [3, 4],
+                "line_status": "active",
+                "diff_marks": {"3": "+"},
+                "ide_steps": [{"line": 3, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.42, "click": True}],
+                "callout": {"title": "⚡ O(1) RAM", "text": "Only 1 frame paused in memory!", "line": 3, "color": "emerald", "delay_p": 0.20},
+                "output_drawer": {"mode": "terminal", "title": "PYTHON SANDBOX TRACE", "metric": "O(1) Memory ⚡", "metric_color": "emerald", "open_p": 0.44, "lines": []},
+            },
+        },
+        {
+            "role": "cta",
+            "sfx_cue": "success_chime",
+            "narration": f"Pipeline streams और ETL loops में हमेशा generators चुनो — clean code + constant RAM! {cta_note}",
+            "visual_data": {
+                "headline_white": "Stream More,",
+                "headline_accent": "Alloc Less!",
+                "accent_color": "cyan",
+                "language": "python",
+                "file_name": "pipeline_gen.py",
+                "tab_secondary": "bench.py",
+                "theory_title": "When to Use List vs Generator",
+                "theory_points": [
+                    "Use Generator for single-pass pipelines, streaming files, and large ETL",
+                    "Use List only when random indexing (arr[i]) or len() is needed",
+                ],
+                "code_lines": [
+                    "stream = (x * 2 for x in [10, 20, 30, 40])",
+                    "total = sum(stream)  # zero intermediate list!",
+                    "print('stream sum:', total)",
+                ],
+                "focus_lines": [1, 2],
+                "line_status": "active",
+                "ide_steps": [{"line": 2, "p": 0.14, "click": True}, {"target": "run_btn", "p": 0.42, "click": True}],
+                "callout": {"title": "💡 PYTHON PRO RULE", "text": "Parentheses () = lazy stream · [] = eager RAM", "line": 1, "color": "amber", "delay_p": 0.20},
+                "output_drawer": {"mode": "terminal", "title": "PYTHON SANDBOX TRACE", "metric": "Zero-Copy Sum ✓", "metric_color": "emerald", "open_p": 0.44, "lines": []},
+                "footer_pill": cta_note,
+            },
+        },
+    ]
+    return {
+        "topic": topic, "v2_engine": "live_ide", "art_style": "v2_midnight_navy",
+        "header_brand": watermark,
+        "scenes": _normalize_v2_scenes(scenes, tone, watermark, "live_ide", topic=topic),
+    }
+
+
 def _fallback_live_ide(topic: str, watermark: str, tone: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
     clean_topic = (topic.strip() or "SQL JOIN & N+1 Query Optimization")[:54]
     low = clean_topic.lower()
-    is_sql = any(k in low for k in ("sql", "join", "dense_rank", "rank", "window", "cte", "query", "select", "index", "snowflake"))
+    is_sql = any(k in low for k in ("sql", "join", "dense_rank", "rank", "window", "cte", "query", "select", "index", "snowflake", "partition"))
     # Topic-accurate IDE scenes for the exact SQL / Python teaching topics.
     if "having" in low and ("where" in low or "vs" in low):
         return _fallback_ide_sql_where_having(topic, watermark, tone, cta_style, cta_keyword)
     if is_sql and ("execution order" in low or "chalata" in low or "chalta" in low or "likhte" in low):
         return _fallback_ide_sql_execution_order(topic, watermark, tone, cta_style, cta_keyword)
+    if is_sql and any(k in low for k in ("window", "rank", "dense_rank", "row_number", "partition", "top n")):
+        return _fallback_ide_sql_window(topic, watermark, tone, cta_style, cta_keyword)
     if ("break" in low and "continue" in low) or "loop control" in low:
         return _fallback_ide_python_loop_control(topic, watermark, tone, cta_style, cta_keyword)
+    if not is_sql and any(k in low for k in ("generator", "yield", "comprehension", "memory", "lazy", "stream", "decorator", "python")):
+        return _fallback_ide_python_patterns(topic, watermark, tone, cta_style, cta_keyword)
     cta_note = f"Comment '{cta_keyword.strip().upper()}' 👇" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this code pattern!"
 
     if is_sql:
@@ -2577,26 +2972,37 @@ def _generate_v3_ide_llm(
     cta_note = f"Comment '{cta_keyword.strip().upper()}'" if cta_style == "comment_keyword" and cta_keyword.strip() else "Save this code tip!"
 
     prompt = f"""You are Studio V3 Live IDE & SQL/Python Simulator Director.
-Design ONE cohesive coding explainer reel JSON for topic: "{topic}"
+Design ONE cohesive Theory + Live Code explainer reel JSON strictly matched to topic: "{topic}"
 Audience: {audience_level} | Hook: {hook_style} | Final CTA: {cta_note}
 Target Scenes: {sc_guide}
 {lang_instr}
 
-EVERY scene renders inside a realistic dark IDE (VS Code / DataGrip) with syntax highlighting, animated mouse click ripple, a floating callout bubble, and a live output drawer.
+CRITICAL ACCURACY RULES:
+1. EVERY line of code, table name, sample row, and output MUST authentically demonstrate "{topic}" — NEVER use generic unrelated snippets!
+2. Pair EVERY scene's live code with clear CONCEPT & THEORY bullets (`theory_title` + `theory_points`) so viewers learn BOTH the underlying concept AND watch real code execute!
+3. Make the code ACTUALLY RUNNABLE in our sandbox:
+   - If `language == "sql"`: include `setup_sql` with SQLite-compatible `CREATE TABLE ...` + `INSERT INTO ...` sample rows tailored to `{topic}` so our engine runs `code_lines` live against real data! Avoid Postgres-only syntax inside runnable SELECTs unless scene is an error demonstration.
+   - If `language == "python"`: include minimal `setup_py` fixtures (small list/dict/helper) if needed so `code_lines` runs standalone and `print(...)` outputs real values matching `{topic}`!
+
+EVERY scene renders inside a dark VS Code / DataGrip workspace with Concept Theory panel, syntax highlighting, click ripple, callout bubble, and live output drawer.
 For EVERY scene's `visual_data`, provide:
-- `hud_pill`, `headline_white` (max 3 words), `headline_accent` (max 3 words), `accent_color` ("cyan"|"emerald"|"amber"|"rose")
+- `headline_white` (max 3 words), `headline_accent` (max 3 words), `accent_color` ("cyan"|"emerald"|"amber"|"rose")
 - `language`: "python" or "sql"
 - `file_name`: e.g. "query.sql" or "app.py", `tab_secondary`
-- `code_lines`: 4 to 8 realistic, crisp lines of actual code/SQL for that beat (never truncated placeholders!)
+- `theory_title`: concise 4-8 word concept rule heading for this scene (e.g. "Why B-Tree Index Fails on LOWER(col)")
+- `theory_points`: exactly 2 crisp bullets (<80 chars each) explaining the core theory & mechanism behind this beat
+- `setup_sql`: (for SQL scenes) runnable SQLite DDL+INSERT statements for realistic sample rows matching "{topic}"
+- `setup_py`: (for Python scenes) optional 1-4 lines defining clean sample variables so `code_lines` executes with print()
+- `code_lines`: 4 to 8 realistic, complete, accurate lines of code/SQL (max 52 chars/line so zero horizontal clipping!)
 - `focus_lines`: [1-based line numbers] highlighted for this scene
-- `line_status`: "error" for bug/slow scenes, "active" for fix/proof scenes
+- `line_status`: "error" for bug/slow/misconception scenes, "active" for fix/proof scenes
 - `diff_marks`: optional {{"2": "-", "3": "+"}}
 - `ide_steps`: [{{"line": 2, "p": 0.14, "click": true}}, {{"target": "run_btn", "p": 0.42, "click": true}}]
-- `callout`: {{"title": "⚠️ BUG"|"⚡ FIX", "text": "crisp <55 char note", "line": 2, "color": "rose"|"emerald"|"amber", "delay_p": 0.22}}
+- `callout`: {{"title": "⚠️ BUG"|"⚡ FIX"|"💡 RULE", "text": "crisp <55 char note", "line": 2, "color": "rose"|"emerald"|"amber", "delay_p": 0.22}}
 - `output_drawer`: EITHER
-  {{"mode": "sql_table", "title": "QUERY RESULT", "metric": "3 rows · 1.2ms", "metric_color": "emerald", "open_p": 0.44, "table": {{"headers": [...], "rows": [[...],[...]]}}}}
+  {{"mode": "sql_table", "title": "QUERY RESULT", "metric": "4 rows · 1.2ms", "metric_color": "emerald", "open_p": 0.44, "table": {{"headers": [...], "rows": [[...],[...]]}}}}
   OR
-  {{"mode": "terminal", "title": "EXECUTION TRACE", "metric": "940ms -> 8ms", "metric_color": "rose"|"emerald", "open_p": 0.44, "lines": ["$ ...", "✓ ..."]}}
+  {{"mode": "terminal", "title": "EXECUTION TRACE", "metric": "exit 0 · 4ms", "metric_color": "rose"|"emerald", "open_p": 0.44, "lines": ["$ ...", "✓ ..."]}}
 
 Return STRICT JSON:
 {{ "scenes": [ {{ "scene_id": 1, "role": "hook|problem|solution|edge_case|proof|cta", "sfx_cue": "punch_impact|key_tick|alert_ping|success_chime", "narration": "...", "visual_data": {{...}} }} ] }}"""

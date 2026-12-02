@@ -266,8 +266,18 @@ with st.sidebar:
         _preset_keys,
         format_func=lambda k: _all_presets.get(k, {}).get("label", k),
         key="creator_preset_select",
-        help="1-click popular creator setup (Hinglish Viral, ByteByteGo Architecture, 3AM Outage, Tech Interview), or keep Custom."
+        help="1-click popular creator setup (Hinglish Viral, ByteByteGo Architecture, 3AM Outage, Tech Interview) or your ⭐ Saved Presets."
     )
+    _flash_preset = st.session_state.pop("_preset_flash_msg", None)
+    if _flash_preset:
+        st.success(_flash_preset)
+        try:
+            st.toast(_flash_preset)
+        except Exception:
+            pass
+    _user_preset_cnt = sum(1 for k in _preset_keys if str(k).startswith("user_"))
+    if _user_preset_cnt:
+        st.caption(f"⭐ {_user_preset_cnt} saved preset(s) available above.")
     _prev_preset_key = st.session_state.get("_prev_creator_preset", "custom")
     if _chosen_preset_key != _prev_preset_key and _chosen_preset_key != "custom":
         _ps = dict(_all_presets.get(_chosen_preset_key, {}).get("settings") or {})
@@ -766,10 +776,12 @@ with st.sidebar:
                 "dc_travel_mode": chosen_dc_travel,
             }
             _saved_slug = save_custom_creator_preset(_new_preset_name, _payload_settings)
+            _saved_lbl = load_creator_presets().get(_saved_slug, {}).get("label", _saved_slug)
             st.session_state["_pending_creator_preset"] = _saved_slug
             st.session_state["_prev_creator_preset"] = _saved_slug
-            st.success("✅ Saved preset!")
+            st.session_state["_preset_flash_msg"] = f"Saved '{_saved_lbl}'! Re-select anytime from '1️⃣ Popular Creator Profile' above."
             st.rerun()
+        st.caption("Saved presets (⭐) appear in '1️⃣ Popular Creator Profile' at the top of the sidebar.")
 
     custom_style_prompt = ""
     if visual_engine[0] == "custom_user_style":
@@ -920,77 +932,6 @@ with tab_create:
             unsafe_allow_html=True,
         )
 
-    def _render_live_motion_diagram(kind: str):
-        """Render a calm, easy-to-read animated SVG diagram showing live data flow & transitions."""
-        if kind == "agents":
-            title = "AI Agent Live Loop"
-            svg_inner = """
-              <rect class="nd n1" x="14" y="22" width="110" height="54" rx="10"/><text x="69" y="47" class="lb">1. Plan</text><text x="69" y="64" class="sb">Goal Analysis</text>
-              <path d="M124 49 H154" class="edge"/><polygon points="154,49 146,44 146,54" fill="#60A5FA"/>
-              <rect class="nd n2" x="154" y="22" width="110" height="54" rx="10"/><text x="209" y="47" class="lb">2. Tool Call</text><text x="209" y="64" class="sb">SQL / Code API</text>
-              <path d="M264 49 H294" class="edge"/><polygon points="294,49 286,44 286,54" fill="#34D399"/>
-              <rect class="nd n3" x="294" y="22" width="110" height="54" rx="10"/><text x="349" y="47" class="lb">3. Observe</text><text x="349" y="64" class="sb">Verify Result ✓</text>
-              <path d="M349 76 C349 115, 69 115, 69 78" class="edge back"/>
-              <circle r="5" fill="#60A5FA"><animateMotion dur="2.6s" repeatCount="indefinite" path="M69,49 L209,49 L349,49 C349,112 69,112 69,49"/></circle>
-              <text x="209" y="128" class="note">Thought ➔ Tool Action ➔ Self-Verification Loop</text>
-            """
-        elif kind == "etl":
-            title = "ETL Data Flow Pipeline"
-            svg_inner = """
-              <rect class="nd n1" x="10" y="34" width="88" height="56" rx="10"/><text x="54" y="59" class="lb">Source</text><text x="54" y="76" class="sb">DB / API</text>
-              <path d="M98 62 H116" class="edge"/>
-              <rect class="nd n2" x="116" y="34" width="88" height="56" rx="10"/><text x="160" y="59" class="lb">Extract</text><text x="160" y="76" class="sb">Incremental</text>
-              <path d="M204 62 H222" class="edge"/>
-              <rect class="nd n3" x="222" y="34" width="88" height="56" rx="10"/><text x="266" y="59" class="lb">Transform</text><text x="266" y="76" class="sb">Clean &amp; Join</text>
-              <path d="M310 62 H328" class="edge"/>
-              <rect class="nd n4" x="328" y="34" width="82" height="56" rx="10"/><text x="369" y="59" class="lb">Load</text><text x="369" y="76" class="sb">Warehouse ✓</text>
-              <circle r="5" fill="#34D399"><animateMotion dur="2.4s" repeatCount="indefinite" path="M54,62 L369,62"/></circle>
-              <text x="209" y="124" class="note">Smooth Stream Extract ➔ Transform ➔ Load</text>
-            """
-        elif kind == "cloud":
-            title = "Cloud Auto-Scaling Flow"
-            svg_inner = """
-              <rect class="nd n1" x="14" y="32" width="110" height="56" rx="10"/><text x="69" y="57" class="lb">Gateway</text><text x="69" y="74" class="sb">Traffic Load</text>
-              <path d="M124 60 H154" class="edge"/>
-              <rect class="nd n2" x="154" y="32" width="110" height="56" rx="10"/><text x="209" y="57" class="lb">Router</text><text x="209" y="74" class="sb">Balance Queue</text>
-              <path d="M264 60 H294" class="edge"/>
-              <rect class="nd n3" x="294" y="32" width="110" height="56" rx="10"/><text x="349" y="57" class="lb">Auto-Scale</text><text x="349" y="74" class="sb">Pods Ready ✓</text>
-              <circle r="5" fill="#818CF8"><animateMotion dur="2.2s" repeatCount="indefinite" path="M69,60 L349,60"/></circle>
-              <text x="209" y="124" class="note">Zero-Downtime Traffic Routing &amp; Scaling</text>
-            """
-        else:
-            title = "Medallion Architecture"
-            svg_inner = """
-              <rect class="nd bronze" x="14" y="32" width="112" height="58" rx="11"/><text x="70" y="58" class="lb">🥉 Bronze</text><text x="70" y="76" class="sb">Raw Ingestion</text>
-              <path d="M126 61 H154" class="edge"/><polygon points="154,61 146,56 146,66" fill="#60A5FA"/>
-              <rect class="nd silver" x="154" y="32" width="112" height="58" rx="11"/><text x="210" y="58" class="lb">🥈 Silver</text><text x="210" y="76" class="sb">Clean &amp; Dedupe</text>
-              <path d="M266 61 H294" class="edge"/><polygon points="294,61 286,56 286,66" fill="#34D399"/>
-              <rect class="nd gold" x="294" y="32" width="112" height="58" rx="11"/><text x="350" y="58" class="lb">🥇 Gold</text><text x="350" y="76" class="sb">Analytics BI ✓</text>
-              <circle r="5.5" fill="#FBBF24"><animateMotion dur="2.5s" repeatCount="indefinite" path="M70,61 L210,61 L350,61"/></circle>
-              <text x="210" y="125" class="note">Progressive Quality: Raw ➔ Validated ➔ Business Ready</text>
-            """
-        html_doc = f"""<!DOCTYPE html><html><head><meta charset='utf-8'/><style>
-          body{{margin:0;padding:0;background:transparent;font-family:Inter,-apple-system,sans-serif;overflow:hidden;}}
-          .card{{background:#181B22;border:1px solid rgba(255,255,255,0.09);border-radius:12px;padding:12px 14px;animation:fadeIn .35s ease;}}
-          .hdr{{font-size:13.5px;font-weight:700;color:#F3F4F6;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;}}
-          .dot{{font-size:11.5px;color:#34D399;font-weight:600;}}
-          svg{{width:100%;height:142px;display:block;}}
-          .nd{{fill:#20242F;stroke:#374151;stroke-width:1.4;transition:all .3s ease;}}
-          .bronze{{stroke:#D97706;animation:pulse1 3s infinite;}} .silver{{stroke:#9CA3AF;animation:pulse2 3s infinite;}} .gold{{stroke:#FBBF24;animation:pulse3 3s infinite;}}
-          .n1{{stroke:#60A5FA;animation:pulse1 3s infinite;}} .n2{{stroke:#818CF8;animation:pulse2 3s infinite;}} .n3,.n4{{stroke:#34D399;animation:pulse3 3s infinite;}}
-          .edge{{fill:none;stroke:#4B5563;stroke-width:2.2;stroke-dasharray:6 5;animation:flow 1.4s linear infinite;}}
-          .edge.back{{stroke:#3B82F6;opacity:.65;}}
-          .lb{{fill:#F9FAFB;font-size:13px;font-weight:700;text-anchor:middle;}}
-          .sb{{fill:#9CA3AF;font-size:10.5px;font-weight:500;text-anchor:middle;}}
-          .note{{fill:#9CA3AF;font-size:11.5px;font-weight:500;text-anchor:middle;}}
-          @keyframes flow{{to{{stroke-dashoffset:-22;}}}}
-          @keyframes fadeIn{{from{{opacity:0;transform:translateY(4px)}}to{{opacity:1;transform:none}}}}
-          @keyframes pulse1{{0%,100%{{fill:#20242F}}25%{{fill:#262E3F}}}}
-          @keyframes pulse2{{0%,100%{{fill:#20242F}}55%{{fill:#262E3F}}}}
-          @keyframes pulse3{{0%,100%{{fill:#20242F}}85%{{fill:#23322E}}}}
-        </style></head><body><div class="card"><div class="hdr"><span>{title}</span><span class="dot">● Live Motion</span></div><svg viewBox="0 0 420 140">{svg_inner}</svg></div></body></html>"""
-        _st_components.html(html_doc, height=205, scrolling=False)
-
     col_main, col_eta = st.columns([1.95, 1.05])
     with col_main:
         # 1-Click Visual Style Selector (Short crisp labels — zero text truncation!)
@@ -1060,22 +1001,6 @@ with tab_create:
     with col_eta:
         render_eta_box = st.empty()
         _paint_eta(render_eta_box, "Ready", 0, datetime.now(), _base_est_secs, running=False)
-
-        # Animated Live Visual Preview (Medallion / AI Agents / ETL / Cloud)
-        _low_p = user_prompt.lower()
-        _auto_diag = (
-            "medallion" if any(k in _low_p for k in ("medallion", "bronze", "silver", "gold", "lakehouse"))
-            else ("agents" if any(k in _low_p for k in ("agent", "llm", "mcp", "rag", "pytorch"))
-            else ("cloud" if any(k in _low_p for k in ("aws", "cloud", "k8s", "scale", "dms", "cdc")) else "etl"))
-        )
-        _diag_choice = st.pills(
-            "Animated Preview",
-            ["Medallion", "AI Agents", "ETL Flow", "Cloud"],
-            default={"medallion": "Medallion", "agents": "AI Agents", "etl": "ETL Flow", "cloud": "Cloud"}[_auto_diag],
-            key="live_diag_pills",
-        ) if hasattr(st, "pills") else "Medallion"
-        _dk = {"Medallion": "medallion", "AI Agents": "agents", "ETL Flow": "etl", "Cloud": "cloud"}.get(str(_diag_choice or ""), _auto_diag)
-        _render_live_motion_diagram(_dk)
 
         try:
             _recent_mp4s = sorted(OUTPUT_DIR.glob("nanopro_*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)[:3]
