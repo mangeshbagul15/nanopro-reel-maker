@@ -1060,11 +1060,11 @@ with tab_create:
         )
         _diag_choice = st.pills(
             "Animated Preview",
-            ["🥉 Medallion", "🤖 AI Agents", "⚡ ETL", "☁️ Cloud"],
-            default={"medallion": "🥉 Medallion", "agents": "🤖 AI Agents", "etl": "⚡ ETL", "cloud": "☁️ Cloud"}[_auto_diag],
+            ["Medallion", "AI Agents", "ETL Flow", "Cloud"],
+            default={"medallion": "Medallion", "agents": "AI Agents", "etl": "ETL Flow", "cloud": "Cloud"}[_auto_diag],
             key="live_diag_pills",
-        ) if hasattr(st, "pills") else "🥉 Medallion"
-        _dk = {"🥉 Medallion": "medallion", "🤖 AI Agents": "agents", "⚡ ETL": "etl", "☁️ Cloud": "cloud"}.get(str(_diag_choice or ""), _auto_diag)
+        ) if hasattr(st, "pills") else "Medallion"
+        _dk = {"Medallion": "medallion", "AI Agents": "agents", "ETL Flow": "etl", "Cloud": "cloud"}.get(str(_diag_choice or ""), _auto_diag)
         _render_live_motion_diagram(_dk)
 
         try:
