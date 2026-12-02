@@ -21,6 +21,7 @@ PILLAR_ARCHETYPES_220: Dict[str, Tuple[str, ...]] = {
         "sql_deadlock_cycle_detector", "sql_covering_index_shortcut", "sql_vacuum_tombstone_sweeper",
         "sql_wal_crash_recovery_replay", "sql_read_replica_lag_monitor", "sql_n_plus_1_batch_collapse",
         "sql_composite_index_leftmost_rule", "sql_connection_pool_pgbouncer", "sql_materialized_view_refresh",
+        "sql_er_chen_diagram", "sql_er_one_to_many_schema",
     ),
     # 2. Python & Language Runtime Internals (20)
     "python": (
@@ -59,8 +60,9 @@ PILLAR_ARCHETYPES_220: Dict[str, Tuple[str, ...]] = {
         "de_schema_evolution_guard", "de_watermark_late_event_gate", "de_exactly_once_idempotent_sink",
         "de_kafka_consumer_group_rebalance", "de_zorder_clustering_cube", "de_broadcast_vs_sortmerge_join",
         "de_small_files_compactor_binpack", "de_dbt_lineage_contract_mesh", "de_snowpipe_microbatch_ingest",
+        "de_lakehouse_entity_er_map",
     ),
-    # 6. Cloud, Kubernetes, Serverless & Infra (18)
+    # 6. Cloud, Kubernetes, Serverless & Infra (20)
     "cloud": (
         "cloud_k8s_pod_autoscale_hpa", "cloud_container_namespace_sandbox", "cloud_service_mesh_sidecar",
         "cloud_blue_green_canary_switch", "cloud_ci_cd_pipeline_conveyor", "cloud_terraform_state_diff_vault",
@@ -68,8 +70,9 @@ PILLAR_ARCHETYPES_220: Dict[str, Tuple[str, ...]] = {
         "cloud_iam_least_privilege_matrix", "cloud_helm_manifest_layers", "cloud_observability_traces_logs_metrics",
         "cloud_k8s_scheduler_taint_toleration", "cloud_etcd_quorum_control_plane", "cloud_spot_instance_preemption_drain",
         "cloud_multi_region_active_active", "cloud_s3_presigned_direct_upload", "cloud_edge_worker_isolate_mesh",
+        "cloud_multi_region_architecture", "arch_vpc_subnet_zones",
     ),
-    # 7. System Design, Caching, Queues & Distributed (18)
+    # 7. System Design, Caching, Queues & Distributed (19)
     "system": (
         "sys_circuit_breaker", "sys_rate_limiter", "sys_consistent_hash_ring",
         "sys_cdn_cache_hit_shield", "sys_load_balancer_health_mesh", "sys_dlq_quarantine_chute",
@@ -77,8 +80,9 @@ PILLAR_ARCHETYPES_220: Dict[str, Tuple[str, ...]] = {
         "sys_two_phase_saga_orchestrator", "sys_bloom_read_repair_ring", "sys_outbox_pattern_relay",
         "sys_token_bucket_leaky_valve", "sys_idempotency_key_vault", "sys_cache_stampede_singleflight",
         "sys_vector_clock_conflict_merge", "sys_snowflake_64bit_id_forge", "sys_crdt_gossip_convergence",
+        "arch_microservice_boundary_map",
     ),
-    # 8. Algorithms, Data Structures & Complexity (18)
+    # 8. Algorithms, Data Structures & Complexity (19)
     "algo": (
         "algo_two_pointer_pincer", "algo_dp_memo_grid", "algo_bfs_dfs_wavefront",
         "algo_sliding_window_bracket", "algo_binary_search_halving", "algo_monotonic_stack_bars",
@@ -86,6 +90,7 @@ PILLAR_ARCHETYPES_220: Dict[str, Tuple[str, ...]] = {
         "algo_topological_kahn_sort", "algo_backtracking_pruning_tree", "algo_lru_cache_dll_hashmap",
         "algo_dijkstra_shortest_relax", "algo_segment_tree_range_query", "algo_fast_slow_cycle_floyd",
         "algo_kmp_lps_prefix_jump", "algo_bitmask_subset_xor", "algo_merge_intervals_sweep_line",
+        "algo_branch_flowchart",
     ),
     # 9. Cyber Security, Zero-Trust & Auth (14)
     "security": (
@@ -116,7 +121,7 @@ PILLAR_ARCHETYPES_220: Dict[str, Tuple[str, ...]] = {
         "sre_opentelemetry_trace_spans", "sre_slo_error_budget_burn_gauge", "sre_prometheus_pull_scrape_ring",
         "sre_ebpf_kernel_uprobe_xray", "sre_chaos_fault_injection_sandbox", "sre_canary_automated_rollback",
         "sre_log_structured_correlation_id", "sre_red_golden_signals_hud", "sre_alert_fatigue_dedup_funnel",
-        "sre_blameless_postmortem_timeline",
+        "sre_blameless_postmortem_timeline", "sre_incident_triage_flowchart",
     ),
     # 13. OS, Hardware, Memory & Concurrency (12)
     "os_hw": (
@@ -125,11 +130,11 @@ PILLAR_ARCHETYPES_220: Dict[str, Tuple[str, ...]] = {
         "os_thread_vs_green_fiber_switch", "os_nvme_ssd_io_queue_depth", "os_mmap_shared_memory_region",
         "os_simd_vectorized_avx_lanes", "os_fork_cow_copy_on_write", "os_false_sharing_cacheline_pad",
     ),
-    # 14. Universal Cross-Domain Studio Modes (8)
+    # 14. Universal Cross-Domain Studio Modes (9)
     "universal": (
         "code_telemetry_hud", "sys_3am_outage_radar", "logic_before_after_race",
         "quiz_mascot_verdict", "arch_cheat_blueprint_board", "scenario_incident_postmortem_timeline",
-        "uni_tradeoff_matrix_quadrant", "uni_decision_flowchart_router",
+        "uni_tradeoff_matrix_quadrant", "uni_decision_flowchart_router", "logic_decision_flowchart",
     ),
 }
 

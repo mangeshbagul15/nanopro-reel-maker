@@ -26,13 +26,14 @@ from core.studio_v31_domain_map import (
     domain_default_payload,
     enforce_scene_coherence,
 )
+from core.studio_v31_diagrams import render_diagram_archetype
 from core.studio_v31_metaphors import render_phase2_archetype
 from core.studio_v31_metaphors_ext import render_phase3_archetype
 from core.studio_v31_topology_engines import render_topology_archetype
 from core.tone_engine import get_tone_profile
 
 HOLOGRAM_V31_MODE = "v31_cyber_hologram"
-HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (220+ Morphable Metaphors · 14 Tech Pillars · Zero Limit)"
+HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (230+ Morphable Metaphors · Arch/Flow/ER · 14 Pillars)"
 
 _ACCENT_HEX = {
     "cyan": "#22D3EE",
@@ -113,8 +114,10 @@ DIRECTOR, MOTION & SYNC RULES:
    - "hud_pill": short uppercase badge (<=26 chars), "scene_kicker": (<=34 chars)
    - "headline_white": <=5 words, "headline_accent": <=3 words
    - "source_label", "gate_label", "left_label", "right_label": (<=22 chars)
-   - "slabs": 4-5 concise step labels matching narration sequence (<=26 chars each)
+   - "slabs": 4-5 concise step labels matching narration sequence (<=26 chars each); for Flowcharts: [InputStep, DecisionCondition, YesPath, NoPath]
    - "rows": 4-5 concrete items {{"id":"#1","k":"exact entity","v":"metric/result","status":"pass|drop|null","target":"left|right"}}
+   - For Architecture Diagrams (`cloud_multi_region_architecture`/`arch_vpc_subnet_zones`/`arch_microservice_boundary_map`): include "boundaries": [{{"label":"Region 1"}},{{"label":"Region 2"}}], "service_nodes": [{{"label":"ALB","icon":"alb"}},...], "connectors": [{{"from":0,"to":4,"label":"TGW Peering"}}]
+   - For ER Schemas (`sql_er_chen_diagram`/`sql_er_one_to_many_schema`/`de_lakehouse_entity_er_map`): include "entities": ["EMPLOYEE","DEPARTMENT","PROJECT","DEPENDENT"], "attributes": ["Emp_ID (PK)","Name","Salary",...], "relationships": [{{"label":"WORKS_FOR","left_card":"N","right_card":"1"}}]
    - "code": multi-line executable snippet for code_telemetry_hud, "output_lines": 2-4 console output lines
    - "metrics": 3 short KPI strings, "quiz_q", "quiz_options" (3), "quiz_answer_idx" (0..2), "takeaway_points" (3), "footer_note": (<=52 chars)
 
@@ -892,6 +895,11 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
     gate_lbl = str(vd.get("gate_label") or dom_def["gate_label"])[:24]
     l_lbl = str(vd.get("left_label") or dom_def["left_label"])[:22]
     r_lbl = str(vd.get("right_label") or dom_def["right_label"])[:22]
+
+    # Canonical Architecture / Flowchart / ER Schema Diagram Engines
+    diag_html = render_diagram_archetype(arch, vd, acc, _esc)
+    if diag_html is not None:
+        return diag_html
 
     # Phase 2 Parameterized 2.5D Metaphor Families (32 specialized archetypes)
     phase2_html = render_phase2_archetype(arch, vd, acc, _esc, l_lbl, r_lbl, gate_lbl)

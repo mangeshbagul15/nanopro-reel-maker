@@ -23,7 +23,7 @@ _RELOAD_ORDER = [
     "core.director", "core.mood_voice_engine", "core.voice", "core.thumbnail_engine", "core.animator", "core.subtitles",
     "core.renderer", "core.quality_gate", "core.studio_v2_director",
     "core.studio_v2_vector", "core.studio_v2_isometric",
-    "core.studio_v3_ide", "core.studio_v4_whiteboard", "core.studio_v5_datacenter", "core.studio_v6_agent_loop", "core.studio_v7_cost_room", "core.studio_v8_batch_cycle", "core.studio_v9_vibe_coding", "core.studio_v10_mega_world_pro", "core.studio_security_supplychain_v11", "core.studio_v12_radial_canvas", "core.studio_pro_engines", "core.studio_sql_interview", "core.studio_topic_ai_lab", "core.studio_v31_catalog_220", "core.studio_v31_domain_map", "core.studio_v31_metaphors", "core.studio_v31_metaphors_ext", "core.studio_v31_topology_engines", "core.studio_v31_hologram", "core.uploader",
+    "core.studio_v3_ide", "core.studio_v4_whiteboard", "core.studio_v5_datacenter", "core.studio_v6_agent_loop", "core.studio_v7_cost_room", "core.studio_v8_batch_cycle", "core.studio_v9_vibe_coding", "core.studio_v10_mega_world_pro", "core.studio_security_supplychain_v11", "core.studio_v12_radial_canvas", "core.studio_pro_engines", "core.studio_sql_interview", "core.studio_topic_ai_lab", "core.studio_v31_catalog_220", "core.studio_v31_domain_map", "core.studio_v31_diagrams", "core.studio_v31_metaphors", "core.studio_v31_metaphors_ext", "core.studio_v31_topology_engines", "core.studio_v31_hologram", "core.uploader",
 ]
 _loaded_core = [m for m in _RELOAD_ORDER if m in sys.modules] + [
     k for k in list(sys.modules.keys()) if k.startswith("core.") and k not in _RELOAD_ORDER

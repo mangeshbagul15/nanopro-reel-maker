@@ -51,7 +51,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v19_sql_cte_subquery", "🧬 Studio V19 — SQL CTE vs SUBQUERY X-Ray Hub (9:16 Vertical · WITH Clause Power vs Nested Query Trap)"),
     ("v29_sql_interview_pack", "🗄️ Studio SQL Interview Pack — Theory + Live Query Editor (Auto-detects 15 SQL Topics)"),
     ("v30_topic_ai_lab", "🧪 Studio V30 — AI Topic Lab (Zero-Hardcode · Any Topic/Scenario · Full FX: Camera Zoom, Live Code Lab, Alerts, Quiz, Cheat-Sheet)"),
-    ("v31_cyber_hologram", "🌌 Studio V31 — 2.5D Cyber Hologram Director (220+ Morphable Metaphors · 14 Tech Pillars · Zero Limit)"),
+    ("v31_cyber_hologram", "🌌 Studio V31 — 2.5D Cyber Hologram Director (230+ Morphable Metaphors · Arch/Flow/ER · 14 Pillars)"),
 ]
 
 

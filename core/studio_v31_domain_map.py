@@ -23,6 +23,7 @@ CROSS_DOMAIN_VISUALS: Tuple[str, ...] = (
     "sorted_trophy_board", "code_telemetry_hud", "logic_before_after_race",
     "quiz_mascot_verdict", "arch_cheat_blueprint_board", "sys_3am_outage_radar",
     "scenario_incident_postmortem_timeline", "uni_tradeoff_matrix_quadrant", "uni_decision_flowchart_router",
+    "logic_decision_flowchart", "arch_vpc_subnet_zones", "arch_microservice_boundary_map",
 )
 
 # Weighted keywords (phrase, weight) per engineering pillar for exact classification
@@ -59,8 +60,10 @@ _PILLAR_SIGNALS: Dict[str, Tuple[Tuple[str, int], ...]] = {
     "cloud": (
         ("kubernetes", 8), ("k8s", 8), ("hpa", 7), ("docker", 7), ("container", 6),
         ("helm", 7), ("terraform", 7), ("canary", 6), ("blue green", 7), ("serverless", 7),
-        ("lambda", 6), ("vpc", 6), ("nat gateway", 7), ("ingress", 6), ("etcd", 7),
-        ("taint", 7), ("istio", 7), ("service mesh", 7), ("ci/cd", 6), ("aws", 4), ("gcp", 4),
+        ("lambda", 6), ("vpc", 8), ("subnet", 7), ("transit gateway", 9), ("s3 bucket", 8),
+        ("s3 crr", 9), ("secrets manager", 8), ("region 1", 7), ("region 2", 7), ("nat gateway", 7),
+        ("ingress", 6), ("etcd", 7), ("taint", 7), ("istio", 7), ("service mesh", 7),
+        ("ci/cd", 6), ("aws", 5), ("gcp", 5), ("architecture diagram", 7),
     ),
     "algo": (
         ("two pointer", 8), ("sliding window", 8), ("binary search", 8), ("dynamic programming", 8),
@@ -70,11 +73,13 @@ _PILLAR_SIGNALS: Dict[str, Tuple[Tuple[str, int], ...]] = {
         ("big o", 6), ("algorithm", 5), ("merge intervals", 8),
     ),
     "sql": (
-        ("sql", 6), ("group by", 8), ("having", 7), ("window function", 8), ("cte", 7),
+        ("sql", 6), ("er diagram", 9), ("entity relationship", 9), ("schema diagram", 8),
+        ("cardinality", 8), ("1:n", 7), ("m:n", 7), ("foreign key", 7), ("primary key", 7),
+        ("group by", 8), ("having", 7), ("window function", 8), ("cte", 7),
         ("b-tree", 8), ("btree", 8), ("covering index", 8), ("composite index", 8),
         ("mvcc", 8), ("acid", 7), ("postgres", 6), ("mysql", 6), ("vacuum", 7),
         ("pgbouncer", 7), ("n+1", 7), ("sharding", 6), ("deadlock", 6), ("join", 5),
-        ("where ", 4), ("null", 4), ("database", 4), ("query", 4),
+        ("where ", 4), ("null", 4), ("database", 5), ("query", 4),
     ),
     "ml": (
         ("gradient descent", 8), ("bias variance", 8), ("overfit", 7), ("regularization", 7),
