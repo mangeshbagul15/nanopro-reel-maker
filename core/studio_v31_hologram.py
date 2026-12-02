@@ -36,7 +36,7 @@ from core.studio_v31_ui_panels import render_callout_overlay, render_ui_panel_ar
 from core.tone_engine import get_tone_profile
 
 HOLOGRAM_V31_MODE = "v31_cyber_hologram"
-HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (420 Metaphors · 18 Pillars · Brand/ETL/SAP/ER/IDE)"
+HOLOGRAM_V31_LABEL = "🌌 Studio V31 — 2.5D Cyber Hologram Director (1,040 Archetypes · 25 Pillars · Brand/ETL/SAP/ER/IDE)"
 
 _ACCENT_HEX = {
     "cyan": "#22D3EE",
@@ -132,7 +132,7 @@ def _generate_v31_llm(
     domain_allowed = allowed_archetypes_for_domain(domain, topic)
     focused = _select_top_topic_archetypes(topic, domain, domain_allowed, limit=24)
     arch_menu = ", ".join(focused)
-    prompt = f"""You are the Studio V31 — 2.5D Cyber Hologram Director (420+ Archetypes across 18 Pillars).
+    prompt = f"""You are the Studio V31 — 2.5D Cyber Hologram Director (1,040+ Archetypes across 25 Pillars).
 Topic/Scenario: "{topic}"
 Primary Domain: {domain} | Teaching Style: {teaching_style} | Audience: {audience_level}
 {hook_note}
