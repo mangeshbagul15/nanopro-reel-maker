@@ -175,7 +175,7 @@ def allowed_archetypes_for_domain(domain: str, topic: str = "") -> Tuple[str, ..
     pillars = list(DOMAIN_COMPATIBLE_PILLARS.get(domain, ("system", "cloud", "universal")))
     if topic:
         for sec_p, sc in score_topic_pillars(topic):
-            if sc >= 6 and sec_p not in pillars:
+            if sc >= 5 and sec_p not in pillars:
                 pillars.insert(1, sec_p)
     seen: List[str] = []
     for p in pillars:
@@ -342,8 +342,80 @@ def domain_default_payload(domain: str, topic: str) -> Dict[str, Any]:
     return base
 
 
+def domain_code_defaults(domain: str, topic: str) -> Dict[str, Any]:
+    """Provide domain-authentic code, CLI commands, and diffs so Python/SQL leaks never cross domains."""
+    short = domain_default_payload(domain, topic).get("short_topic", domain.upper())
+    table: Dict[str, Dict[str, Any]] = {
+        "sql": {
+            "filename": "query_xray.sql",
+            "code": "SELECT dept, COUNT(*) AS total_rows,\n       COUNT(bonus) AS paid_rows\nFROM orders\nGROUP BY dept ORDER BY total_rows DESC;",
+            "output_lines": [">>> Scanning 6 rows -> 2 buckets", "IT: total=3, paid=2 | SALES: total=3, paid=1", "✓ Executed in 0.4ms (Index Seek)"],
+            "trap_wrong": "SELECT * FROM users WHERE name = '' + u\nHAVING col > 0  -- row filter too late",
+            "trap_right": "SELECT id, name FROM users WHERE name = %s\nWHERE col > 0   -- filter BEFORE grouping",
+            "cmd": "$ psql -d prod -c \"EXPLAIN ANALYZE SELECT ...\"",
+        },
+        "python": {
+            "filename": "worker.py",
+            "code": f"async def run_batch(items: list):\n    # {short} non-blocking execution\n    res = [await process(x) for x in items]\n    return res",
+            "output_lines": [">>> EventLoop active (1 thread)", "Processed 1,024 items concurrently", "✓ Zero blocking I/O • 0.12s"],
+            "trap_wrong": "f = open('data.txt', 'w')  # leaks handle on error\nnums = [x*x for x in range(10_000_000)]",
+            "trap_right": "with open('data.txt', 'a') as f:  # auto-closes\n    gen = (x*x for x in range(10_000_000))  # O(1) RAM",
+            "cmd": "$ python -m pytest -q && python worker.py",
+        },
+        "algo": {
+            "filename": "solution.py",
+            "code": "def two_sum_sorted(nums, target):\n    l, r = 0, len(nums) - 1\n    while l < r:\n        s = nums[l] + nums[r]\n        if s == target: return [l, r]\n        if s < target: l += 1\n        else: r -= 1",
+            "output_lines": [">>> two_sum_sorted([2, 7, 11, 15], 9)", "Result: [0, 1] -> O(N) Time, O(1) Space ✓"],
+            "trap_wrong": "for i in range(n):\n  for j in range(i+1, n):  # O(N^2) TLE",
+            "trap_right": "l, r = 0, n - 1  # shrink bounds in O(N)\nwhile l < r: step_pointers()",
+            "cmd": "$ python -m doctest solution.py -v",
+        },
+        "frontend": {
+            "filename": "DashboardCard.tsx",
+            "code": "const DashboardCard = React.memo(({ rows }) => {\n  const total = useMemo(() => rows.length, [rows]);\n  return <VirtualList height={420} count={total} />;\n});",
+            "output_lines": [">>> React Fiber commit: 1.8ms", "LCP: 0.9s | INP: 24ms | CLS: 0.00 ✓"],
+            "trap_wrong": "useEffect(() => setState(rows.map(...)))  // extra render\n<div style={{top: y + 'px'}} />  // triggers layout",
+            "trap_right": "const rows = useMemo(() => derive(), [src]);\n<div style={{transform: `translateY(${y}px)`}} />  // GPU ✓",
+            "cmd": "$ npx next build && npx lighthouse --view",
+        },
+        "cloud": {
+            "filename": "hpa-rollout.yaml",
+            "code": "apiVersion: autoscaling/v2\nkind: HorizontalPodAutoscaler\nspec:\n  minReplicas: 2\n  maxReplicas: 12\n  metrics: [{type: Resource, resource: {name: cpu}}]",
+            "output_lines": [">>> kubectl apply -f hpa-rollout.yaml", "Scaled pods: 2 -> 6 | 0 dropped requests ✓"],
+            "trap_wrong": "replicas: 1  # single point of failure\npublicAccess: true  # exposed S3 bucket",
+            "trap_right": "minReplicas: 3  # Multi-AZ HA quorum\nblockPublicAcls: true  # Zero-Trust S3 ✓",
+            "cmd": "$ kubectl rollout status deploy/api-svc -n prod",
+        },
+        "security": {
+            "filename": "auth_guard.py",
+            "code": "payload = jwt.decode(\n    token, PUB_KEY, algorithms=['RS256'],\n    audience='api.prod', options={'require': ['exp']}\n)",
+            "output_lines": [">>> Signature RS256 verified ✓", "Scope check: read:orders ALLOW (1.1ms)"],
+            "trap_wrong": "jwt.decode(token, verify=False)  # alg=none bypass!\ncur.execute(f'SELECT * FROM t WHERE id={uid}')",
+            "trap_right": "jwt.decode(token, KEY, algorithms=['RS256'])\ncur.execute('SELECT * FROM t WHERE id=%s', (uid,))",
+            "cmd": "$ trivy fs . --severity HIGH,CRITICAL",
+        },
+        "ai": {
+            "filename": "rag_pipeline.py",
+            "code": "docs = hybrid_search(query, top_k=20)\nreranked = cross_encoder.rerank(query, docs)[:4]\nans = llm.generate(query, context=reranked)",
+            "output_lines": [">>> Retrieved 20 -> Reranked Top-4 (0.94 sim)", "Groundedness: 100% cited • 0 hallucinations ✓"],
+            "trap_wrong": "llm.generate(query)  # zero retrieval, hallucinates!",
+            "trap_right": "ctx = rerank(bm25 + vector_search(query))\nllm.generate(query, context=ctx, cite=True)",
+            "cmd": "$ python eval_rag.py --dataset golden_50.json",
+        },
+    }
+    return dict(table.get(domain, {
+        "filename": f"{domain}_engine.py",
+        "code": f"# {short} production architecture\nres = execute_verified_pipeline(batch)\nassert res.p99_ms < 50",
+        "output_lines": [f">>> Running {short} trace...", "Latency p99: 12ms | Errors: 0 ✓"],
+        "trap_wrong": "timeout=None  # unbounded wait causes cascade",
+        "trap_right": "timeout=1.5, breaker=CircuitBreaker()  # fail fast ✓",
+        "cmd": f"$ run-check --target {domain} --verify",
+    }))
+
+
 _CAMERA_MOTIONS = ("push_in", "pan_focus", "pull_out", "orbital_drift", "punch_zoom")
 _TRANSITIONS = ("iris_zoom", "hologram_scan", "cyber_wipe", "depth_slide")
+_SQL_PLACEHOLDER_PAT = re.compile(r"\b(?:employees\s+db|dept\s+55000|sales\s+48000|select\s+dept)\b", re.IGNORECASE)
 
 
 def enforce_scene_coherence(
@@ -357,13 +429,16 @@ def enforce_scene_coherence(
     Validate & enrich every Director scene so:
       1. Archetype strictly belongs to `allowed_archetypes_for_domain(domain, topic)`.
       2. Zero duplicate archetypes across the ENTIRE reel (until pool exhausted).
-      3. Every scene gets synchronized `camera_motion`, `transition_fx`, `morph_style`,
-         plus domain-authentic `rows`/`slabs`/`labels` when absent.
+      3. Off-domain text leaks (e.g. SQL `employees DB` in non-SQL topics) are scrubbed.
+      4. Domain-authentic `code`, `rows`, `slabs`, `camera_motion`, and `transition_fx`
+         are populated consistently.
     """
     allowed = allowed_archetypes_for_domain(domain, topic)
     allowed_set = set(allowed)
     pillar_primary = PILLAR_ARCHETYPES_220.get(domain, PILLAR_ARCHETYPES_220["system"])
     dom_def = domain_default_payload(domain, topic)
+    code_def = domain_code_defaults(domain, topic)
+    topic_mentions_sql = "sql" in topic.lower() or "employee" in topic.lower()
 
     cleaned: List[Dict[str, Any]] = []
     used_archs: List[str] = []
@@ -380,7 +455,6 @@ def enforce_scene_coherence(
         if arch not in ALL_220_ARCHETYPES or arch not in allowed_set:
             arch = next((c for c in pillar_primary if c not in used_archs), pillar_primary[i % len(pillar_primary)])
         elif arch in used_archs and len(used_archs) < len(allowed):
-            # Prefer unused domain archetypes to eliminate repetition within the same reel
             alt = next((c for c in allowed if c not in used_archs and c != prev_arch), arch)
             if alt != arch:
                 arch = alt
@@ -399,6 +473,14 @@ def enforce_scene_coherence(
             vd["camera_motion"] = _CAMERA_MOTIONS[i % len(_CAMERA_MOTIONS)]
         if str(vd.get("transition_fx") or "") not in _TRANSITIONS:
             vd["transition_fx"] = _TRANSITIONS[i % len(_TRANSITIONS)]
+
+        # Scrub accidental off-domain SQL leaks from non-SQL scenes
+        if domain != "sql" and not topic_mentions_sql:
+            for k_str in ("source_label", "gate_label", "left_label", "right_label", "code"):
+                val = str(vd.get(k_str) or "")
+                if _SQL_PLACEHOLDER_PAT.search(val):
+                    vd[k_str] = ""
+
         for key in ("source_label", "gate_label", "left_label", "right_label"):
             if not str(vd.get(key) or "").strip():
                 vd[key] = dom_def[key]
@@ -406,6 +488,16 @@ def enforce_scene_coherence(
             vd["rows"] = list(dom_def["rows"])
         if not isinstance(vd.get("slabs"), list) or not vd.get("slabs"):
             vd["slabs"] = list(dom_def["slabs"])
+        if not str(vd.get("code") or "").strip():
+            vd["code"] = code_def["code"]
+        if not str(vd.get("filename") or "").strip():
+            vd["filename"] = code_def["filename"]
+        if not isinstance(vd.get("output_lines"), list) or not vd.get("output_lines"):
+            vd["output_lines"] = list(code_def["output_lines"])
+        if not str(vd.get("trap_wrong") or "").strip():
+            vd["trap_wrong"] = code_def["trap_wrong"]
+        if not str(vd.get("trap_right") or "").strip():
+            vd["trap_right"] = code_def["trap_right"]
 
         sc_out = dict(raw_sc)
         sc_out["visual_data"] = vd

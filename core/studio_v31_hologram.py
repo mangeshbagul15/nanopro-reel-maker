@@ -23,6 +23,7 @@ from core.studio_v31_domain_map import (
     ALL_V31_ARCHETYPES,
     allowed_archetypes_for_domain,
     classify_topic_domain_style,
+    domain_code_defaults,
     domain_default_payload,
     enforce_scene_coherence,
 )
@@ -840,6 +841,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:linear-gradient(172d
 #kara{flex:1;font-size:26px;font-weight:800;line-height:1.32;color:#E2E8F0}
 #kara .kac{color:var(--acc);text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:3px}
 .mascot-badge{position:absolute;right:8px;bottom:6px;width:124px;height:138px;pointer-events:none;z-index:4}
+[data-scan]{stroke-dasharray:14 8;stroke-linecap:round}
 """
 
 
@@ -888,9 +890,17 @@ def _mascot_svg(acc: str) -> str:
     )
 
 
+_MORPH_TOPOLOGIES = frozenset({
+    "comm_mesh", "sequence_bus", "ring_cycle", "matrix", "hierarchy_tree",
+    "concentric", "gate_shield", "split_compare", "isometric_pipe",
+})
+
+
 def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
     arch = str(vd.get("archetype") or "hologram_stack_slabs")
-    dom_def = domain_default_payload(str(vd.get("domain") or "system"), str(vd.get("topic") or ""))
+    dom_str = str(vd.get("domain") or "system")
+    topic_str = str(vd.get("topic") or "")
+    dom_def = domain_default_payload(dom_str, topic_str)
     rows = vd.get("rows") or dom_def["rows"]
     slabs = [str(s) for s in (vd.get("slabs") or dom_def["slabs"])][:6]
     src_lbl = str(vd.get("source_label") or dom_def["source_label"])[:20]
@@ -898,15 +908,20 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
     l_lbl = str(vd.get("left_label") or dom_def["left_label"])[:22]
     r_lbl = str(vd.get("right_label") or dom_def["right_label"])[:22]
 
+    # Interactive IDE / CLI / SQL Grid / Cloud Console / Diff / Agent Trace UI Workbench Panels
+    ui_html = render_ui_panel_archetype(arch, vd, acc, _esc, _hl_code_html)
+    if ui_html is not None:
+        return ui_html
+
     # Canonical Architecture / Flowchart / ER Schema Diagram Engines
     diag_html = render_diagram_archetype(arch, vd, acc, _esc)
     if diag_html is not None:
         return diag_html
 
-    # Interactive IDE / CLI / SQL Grid / Cloud Console / Diff / Agent Trace UI Workbench Panels
-    ui_html = render_ui_panel_archetype(arch, vd, acc, _esc, _hl_code_html)
-    if ui_html is not None:
-        return ui_html
+    # Dynamic Morph Override: allow any non-UI archetype to morph across the 9 canonical 2.5D topologies
+    req_morph = str(vd.get("morph_style") or "").strip().lower()
+    if req_morph in _MORPH_TOPOLOGIES:
+        return render_topology_archetype(arch, vd, acc, _esc, l_lbl, r_lbl, gate_lbl)
 
     # Phase 2 Parameterized 2.5D Metaphor Families (32 specialized archetypes)
     phase2_html = render_phase2_archetype(arch, vd, acc, _esc, l_lbl, r_lbl, gate_lbl)
@@ -939,7 +954,8 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
             else:
                 beams.append(
                     f'<g data-rev="{rev}">'
-                    f'<line x1="255" y1="{y}" x2="615" y2="{y}" stroke="{col}" stroke-width="6"/>'
+                    f'<line x1="255" y1="{y}" x2="615" y2="{y}" stroke="{col}" stroke-width="6" data-scan="line"/>'
+                    f'<circle cx="255" cy="{y}" r="7.5" fill="{col}" stroke="#FFF" stroke-width="1.6" data-pkt="255,{y},615,{y},{i*0.16:.2f}"/>'
                     f'<rect x="615" y="{y-24}" width="250" height="46" rx="11" fill="rgba(16,185,129,0.2)" stroke="#10B981" stroke-width="2"/>'
                     f'<text x="740" y="{y+6}" text-anchor="middle" fill="#A7F3D0" font-size="21" font-weight="800" font-family="Consolas,monospace">✓ {lbl}</text>'
                     f'</g>'
@@ -1120,12 +1136,13 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
 
     # 6. CODE + TELEMETRY HUD (Progressive line-by-line code & console execution reveal)
     if arch == "code_telemetry_hud":
-        raw_lines = str(vd.get("code") or "SELECT dept, COUNT(*)\nFROM employees\nGROUP BY dept;").splitlines()[:10]
+        dom_c = domain_code_defaults(dom_str, topic_str)
+        raw_lines = str(vd.get("code") or dom_c["code"]).splitlines()[:10]
         code_lines_html = "".join(
             f'<div data-rev="{0.06 + i * 0.06:.2f}">{_hl_code_html(ln) if ln.strip() else "&nbsp;"}</div>'
             for i, ln in enumerate(raw_lines)
         )
-        out_raw = (vd.get("output_lines") or [">>> Execution started...", "✓ Result verified cleanly (0.4ms)"])[:4]
+        out_raw = (vd.get("output_lines") or dom_c["output_lines"])[:4]
         out_html = "".join(
             f'<div data-rev="{0.46 + i * 0.10:.2f}">{_esc(l)}</div>'
             for i, l in enumerate(out_raw)
@@ -1133,7 +1150,7 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
         return f"""
         <div style="flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px">
           <div class="ed" data-rev="0.03">
-            <div class="edbar"><span>● ● ●  {_esc(vd.get('filename') or 'studio_v31.py')}</span><span>▶ LIVE TRACE</span></div>
+            <div class="edbar"><span>● ● ●  {_esc(vd.get('filename') or dom_c['filename'])}</span><span>▶ LIVE TRACE</span></div>
             <div class="edbody">{code_lines_html}</div>
           </div>
           <div class="outbox" data-rev="0.42">{out_html}</div>
@@ -1372,8 +1389,8 @@ def _render_archetype_stage_html(vd: Dict[str, Any], acc: str) -> str:
     return render_topology_archetype(arch, vd, acc, _esc, l_lbl, r_lbl, gate_lbl)
 
 
-def _build_word_timings(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
-    """Build normalized [s, e] spoken-word intervals from Whisper timestamps or char-weighted narration."""
+def _build_word_timings(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]] = None) -> Tuple[List[Dict[str, Any]], bool]:
+    """Build normalized [s, e] spoken-word intervals from Whisper timestamps (True) or weighted fallback (False)."""
     sc_start = float(scene.get("start_time", 0.0))
     dur = max(1.4, float(scene.get("duration", 5.0)))
     raw_words = [w for w in re.split(r"\s+", str(scene.get("narration") or "").strip()) if w]
@@ -1389,20 +1406,20 @@ def _build_word_timings(scene: Dict[str, Any], scene_words: Optional[List[Dict[s
             e_rel = max(s_rel + 0.01, min(1.0, (float(sw.get("end", sc_start + dur)) - sc_start) / dur))
             parsed.append({"w": _esc(w_txt), "s": round(s_rel, 4), "e": round(e_rel, 4)})
         if parsed:
-            return parsed
+            return parsed, True
     if not raw_words:
-        return []
+        return [], False
     weights = [max(2, len(w)) for w in raw_words]
     tot_w = float(sum(weights))
     acc_w = 0.0
     out: List[Dict[str, Any]] = []
-    # Keep tiny 4% head & 4% tail breathing room matching natural speech onset
+    # Keep tiny 3% head & 5% tail breathing room matching natural speech onset
     for w, wt in zip(raw_words, weights):
         s_rel = 0.03 + 0.92 * (acc_w / tot_w)
         acc_w += wt
         e_rel = 0.03 + 0.92 * (acc_w / tot_w)
         out.append({"w": _esc(w), "s": round(s_rel, 4), "e": round(e_rel, 4)})
-    return out
+    return out, False
 
 
 def _build_v31_html(
@@ -1438,7 +1455,7 @@ def _build_v31_html(
     mascot_html = _mascot_svg(acc) if want_mascot else ""
 
     stage_inner = _render_archetype_stage_html(vd, acc)
-    word_timings = _build_word_timings(scene, scene_words=scene_words)
+    word_timings, has_whisper = _build_word_timings(scene, scene_words=scene_words)
     cam_mode = "orbital_drift" if str(vd.get("archetype") or "").startswith("ui_") else str(vd.get("camera_motion") or "push_in")
     # Keep UI workbench panels subtle-scale so chrome headers & callouts never clip during zoom
     is_ui_panel = str(vd.get("archetype") or "").startswith("ui_")
@@ -1455,6 +1472,7 @@ const ACC = {json.dumps(acc)};
 document.documentElement.style.setProperty('--acc', ACC);
 document.documentElement.style.setProperty('--accA', ACC + '55');
 const WORD_TIMINGS = {json.dumps(word_timings, ensure_ascii=False)};
+const HAS_WHISPER = {json.dumps(has_whisper)};
 const CAM_MODE = {json.dumps(cam_mode)};
 const IS_UI = {json.dumps(is_ui_panel)};
 const TRANS_FX = {json.dumps(trans_fx)};
@@ -1480,7 +1498,7 @@ const spanRatio = WORD_TIMINGS.length ? (WORD_TIMINGS[WORD_TIMINGS.length - 1].e
 window.__setStudioProgress = function(wp, lp) {{
   const W = Math.max(0, Math.min(1, Number(wp)||0));
   const L = Math.max(0, Math.min(1, Number(lp)||0));
-  const p = Math.max(W, L);
+  const p = HAS_WHISPER ? (L >= 0.92 ? Math.max(W, L) : Math.max(W, L * 0.25)) : Math.max(W, L);
 
   // 1. Entry transition + continuous cinematic zoom/pan camera rig (strictly inside stage, zero HUD clipping)
   if (camEl) {{
@@ -1544,7 +1562,7 @@ window.__setStudioProgress = function(wp, lp) {{
 
   // 5. Millisecond-synced sliding multi-page Whisper karaoke
   if (kar && WORD_TIMINGS.length) {{
-    const syncT = WORD_TIMINGS.some(x => x.s > 0.04 || x.e < 0.96) ? Math.max(L, W * 0.98) : W;
+    const syncT = HAS_WHISPER ? L : W;
     let hi = WORD_TIMINGS.findIndex(wt => syncT >= wt.s && syncT <= wt.e);
     if (hi < 0) {{
       hi = syncT >= WORD_TIMINGS[WORD_TIMINGS.length - 1].e

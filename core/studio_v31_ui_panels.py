@@ -17,6 +17,8 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Dict, List, Optional
 
+from core.studio_v31_domain_map import domain_code_defaults
+
 
 def render_callout_overlay(vd: Dict[str, Any], acc: str, esc: Callable[[Any], str], force_default: str = "") -> str:
     """Floating neon Callout Bubble + Pointer Arrow drawing viewer focus to a critical line or button."""
@@ -45,13 +47,9 @@ def render_callout_overlay(vd: Dict[str, Any], acc: str, esc: Callable[[Any], st
 def _ide_editor_panel(
     vd: Dict[str, Any], acc: str, esc: Callable[[Any], str], hl_fn: Callable[[str], str],
 ) -> str:
-    fname = str(vd.get("filename") or "pipeline_worker.py")
-    code = str(vd.get("code") or (
-        "def process_orders(rows):\n"
-        "    valid = [r for r in rows if r.amount > 0]\n"
-        "    cache.set_batch(valid, ttl=300)  # ← CRITICAL FIX\n"
-        "    return len(valid)"
-    ))
+    dom_code = domain_code_defaults(str(vd.get("domain") or "python"), str(vd.get("topic") or ""))
+    fname = str(vd.get("filename") or dom_code["filename"])
+    code = str(vd.get("code") or dom_code["code"])
     lines = code.splitlines()[:9]
     co = vd.get("callout") if isinstance(vd.get("callout"), dict) else {}
     active_line = int(co.get("line") or vd.get("active_line") or min(3, len(lines)))
@@ -86,15 +84,11 @@ def _ide_editor_panel(
 
 
 def _terminal_cli_panel(vd: Dict[str, Any], acc: str, esc: Callable[[Any], str]) -> str:
-    cmd = str(vd.get("gate_label") or vd.get("code") or "$ python benchmark_pipeline.py --workers 6").splitlines()[0]
+    dom_code = domain_code_defaults(str(vd.get("domain") or "python"), str(vd.get("topic") or ""))
+    cmd = str(vd.get("gate_label") or dom_code["cmd"]).splitlines()[0]
     if not cmd.startswith(("$", ">", "#")):
         cmd = "$ " + cmd
-    out_lines = [str(l) for l in (vd.get("output_lines") or [
-        "[INFO] Initializing worker pool (threads=6)...",
-        "[EXEC] Processing 50,000 rows in vectorized batch...",
-        "[WARN] Skipped 2 NULL records cleanly",
-        "[OK ✓] Completed in 0.42s • Exit Code: 0",
-    ])][:6]
+    out_lines = [str(l) for l in (vd.get("output_lines") or dom_code["output_lines"])][:6]
 
     logs_html = []
     for i, line in enumerate(out_lines):
@@ -223,8 +217,9 @@ def _cloud_console_panel(vd: Dict[str, Any], acc: str, esc: Callable[[Any], str]
 
 
 def _diff_viewer_panel(vd: Dict[str, Any], acc: str, esc: Callable[[Any], str]) -> str:
-    wrong = [ln for ln in str(vd.get("trap_wrong") or "cur.execute(f\"SELECT * FROM users WHERE id={uid}\")\nopen('data.txt', 'w')").splitlines() if ln.strip()][:4]
-    right = [ln for ln in str(vd.get("trap_right") or "cur.execute(\"SELECT * FROM users WHERE id=%s\", (uid,))\nwith open('data.txt', 'a') as f:").splitlines() if ln.strip()][:4]
+    dom_code = domain_code_defaults(str(vd.get("domain") or "python"), str(vd.get("topic") or ""))
+    wrong = [ln for ln in str(vd.get("trap_wrong") or dom_code["trap_wrong"]).splitlines() if ln.strip()][:4]
+    right = [ln for ln in str(vd.get("trap_right") or dom_code["trap_right"]).splitlines() if ln.strip()][:4]
 
     rem_html = "".join(
         f'<div data-rev="{0.10 + i * 0.08:.2f}" style="display:flex;gap:12px;padding:10px 14px;background:rgba(244,63,94,0.18);border-left:5px solid #F43F5E;border-radius:8px;font:700 20px Consolas,monospace;color:#FECDD3">'

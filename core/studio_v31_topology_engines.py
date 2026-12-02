@@ -70,6 +70,7 @@ def render_topology_archetype(
             pkts.append(_pkt(470, 385, cx, cy, c, i * 0.22))
             cards.append(
                 f'<g data-rev="{0.12 + i * 0.12:.2f}">'
+                f'<polygon points="{cx-140},{cy+56} {cx+150},{cy+56} {cx+138},{cy+68} {cx-152},{cy+68}" fill="#040D1E" stroke="{c}" stroke-width="1.8"/>'
                 f'<rect x="{cx-150}" y="{cy-56}" width="300" height="112" rx="18" fill="#0B1E3D" stroke="{c}" stroke-width="3"/>'
                 f'<text x="{cx}" y="{cy-6}" text-anchor="middle" fill="#F8FAFC" font-size="20" font-weight="900" font-family="Consolas,monospace">{k_txt}</text>'
                 f'<text x="{cx}" y="{cy+32}" text-anchor="middle" fill="{c}" font-size="18" font-weight="800" font-family="Consolas,monospace">{v_txt}</text>'
@@ -144,7 +145,7 @@ def render_topology_archetype(
           <svg viewBox="0 0 940 800">
             <text x="470" y="56" text-anchor="middle" fill="{acc}" font-size="22" font-weight="900" font-family="Consolas,monospace">{title}</text>
             <circle cx="470" cy="385" r="235" fill="none" stroke="rgba(56,189,248,0.22)" stroke-width="3"/>
-            {"".join(nodes)}{"".join(pkts)}
+            {"".join(pkts)}{"".join(nodes)}
             <circle cx="470" cy="385" r="82" fill="#071329" stroke="{acc}" stroke-width="4" data-rev="0.05"/>
             <text x="470" y="392" text-anchor="middle" fill="{acc}" font-size="19" font-weight="900" font-family="Consolas,monospace">{esc(spec["packet_label"])}</text>
             <rect x="135" y="712" width="670" height="50" rx="12" fill="#071329" stroke="#38BDF8" stroke-width="2" data-rev="0.60"/>
@@ -164,6 +165,7 @@ def render_topology_archetype(
             fill = "rgba(244,63,94,0.18)" if bad else ("rgba(16,185,129,0.20)" if idx in (0, 4, 8) else "rgba(11,26,52,0.92)")
             cells.append(
                 f'<g data-rev="{0.08 + idx * 0.06:.2f}">'
+                f'<polygon points="{x+10},{y+145} {x+235},{y+145} {x+223},{y+157} {x-2},{y+157}" fill="#040D1E" stroke="{col}" stroke-width="1.6"/>'
                 f'<rect x="{x}" y="{y}" width="235" height="145" rx="16" fill="{fill}" stroke="{col}" stroke-width="3"/>'
                 f'<text x="{x+117}" y="{y+64}" text-anchor="middle" fill="#FFF" font-size="20" font-weight="900" font-family="Consolas,monospace">{esc(str(row.get("k","CELL"))[:16])}</text>'
                 f'<text x="{x+117}" y="{y+105}" text-anchor="middle" fill="{col}" font-size="18" font-weight="800" font-family="Consolas,monospace">{esc(str(row.get("v","OK"))[:16])}</text>'
@@ -190,6 +192,7 @@ def render_topology_archetype(
         )
         n_svg = "".join(
             f'<g data-rev="{0.08+i*0.09:.2f}">'
+            f'<polygon points="{x-95},{y+42} {x+105},{y+42} {x+95},{y+53} {x-105},{y+53}" fill="#040D1E" stroke="{"#F43F5E" if i==4 else acc}" stroke-width="1.6"/>'
             f'<rect x="{x-105}" y="{y-42}" width="210" height="84" rx="16" fill="#0B1E3D" stroke="{"#F43F5E" if i==4 else acc}" stroke-width="3"/>'
             f'<text x="{x}" y="{y+7}" text-anchor="middle" fill="#FFF" font-size="18" font-weight="900" font-family="Consolas,monospace">{esc(slabs[i % len(slabs)][:16])}</text>'
             f'</g>'
