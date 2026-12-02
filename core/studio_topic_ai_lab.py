@@ -178,9 +178,65 @@ def _topic_words(topic: str, n: int) -> List[str]:
     stop = {
         "the", "a", "an", "in", "of", "and", "or", "to", "for", "with", "on", "by",
         "ek", "reel", "mein", "me", "ka", "ki", "ke", "kya", "how", "what", "why",
+        "it", "its", "is", "are", "this", "that", "you", "your", "ko", "se", "hai",
     }
-    words = [w for w in re.split(r"[^A-Za-z0-9_.+#-]+", str(topic or "")) if w and w.lower() not in stop]
+    cleaned = re.sub(r"['’`]", "", str(topic or ""))
+    words = [w for w in re.split(r"[^A-Za-z0-9_.+#-]+", cleaned) if len(w) >= 2 and w.lower() not in stop]
     return words[:n] if words else ["Topic"]
+
+
+def _enrich_v30_scene(vd: Dict[str, Any], topic: str, nar: str = "") -> Dict[str, Any]:
+    """Guarantee deep multi-zone visual richness across every V30 phase (zero sparse frames)."""
+    out = dict(vd or {})
+    tw = _topic_words(topic or str(out.get("headline_white") or "") or nar, 5)
+    t0 = tw[0] if tw else "Engine"
+    phase = str(out.get("phase") or "hook").lower().strip()
+
+    if not out.get("chips"):
+        out["chips"] = tw[:5] if len(tw) >= 2 else [t0, "Pipeline", "Memory Safe", "Best Practice"]
+    if not out.get("flow_steps"):
+        out["flow_steps"] = [f"1. Input ({t0})", "2. Validate & Process", "3. Safe Cleanup ✓"]
+    if not out.get("nodes"):
+        pbars = [b for b in (out.get("proof_bars") or []) if isinstance(b, dict)]
+        if phase == "proof" and pbars:
+            out["nodes"] = [
+                {"label": str(b.get("label") or "Metric")[:14], "sub": f"{b.get('value', 0)}{b.get('unit', '')}"[:18]}
+                for b in pbars[:3]
+            ] + ([{"label": "Verdict ✓", "sub": "winner selected"}] if len(pbars) == 2 else [])
+        else:
+            ch = list(out.get("chips") or tw)
+            out["nodes"] = [
+                {"label": str(ch[0] if len(ch) > 0 else t0)[:14], "sub": "stage 1"},
+                {"label": str(ch[1] if len(ch) > 1 else "Runtime")[:14], "sub": "core check"},
+                {"label": str(ch[2] if len(ch) > 2 else "Output")[:14], "sub": "verified"},
+            ]
+    if not out.get("items"):
+        ch = list(out.get("chips") or tw)
+        out["items"] = [
+            {"title": f"{ch[0] if ch else t0} Core Rule", "desc": "Deterministic execution path with clean scope isolation", "badge": "01"},
+            {"title": "Edge-Case Guard", "desc": "Handles exceptions & prevents resource leaks automatically", "badge": "02"},
+            {"title": "Production Pattern", "desc": "Zero boilerplate, safer state, predictable performance", "badge": "03"},
+        ]
+    if phase == "lab" and out.get("code") and not out.get("output_lines"):
+        out["output_lines"] = [
+            f">>> # Executing {out.get('filename', 'script.py')}",
+            ">>> status = run_verified_pipeline()",
+            f"OK: {t0} completed cleanly (exit_code=0)",
+        ]
+    if phase == "proof" and not out.get("proof_metrics"):
+        out["proof_metrics"] = ["0% Leak Risk ✓", "Clean Execution", "Prod Standard"]
+    if phase in ("trap", "tip", "quiz", "cta") and not out.get("proof_metrics"):
+        out["proof_metrics"] = ["Safe Scope ✓", "Zero Leaks", "Interview Ready"]
+    if phase == "trap" and not out.get("tip_text"):
+        out["tip_text"] = "Manual cleanup skips execution on runtime exceptions; deterministic wrappers trigger __exit__() automatically."
+    if phase == "cta" and not out.get("cheat_rows"):
+        out["cheat_rows"] = [
+            {"k": str(tw[0] if tw else "core"), "v": "Primary construct"},
+            {"k": "safety", "v": "Auto-cleanup guard"},
+            {"k": "perf", "v": "Zero leak overhead"},
+            {"k": "rule", "v": "Production best practice"},
+        ]
+    return out
 
 
 def _fallback_topic_lab_scenes(topic: str, watermark: str, cta: str) -> List[Dict[str, Any]]:
@@ -280,6 +336,7 @@ def generate_topic_lab_timeline(
         acc_key = str(vd.get("accent_color") or "cyan")
         if acc_key not in _ACCENT_HEX:
             vd["accent_color"] = "cyan"
+        vd = _enrich_v30_scene(vd, topic, nar)
         out_item: Dict[str, Any] = {
             "scene_id": len(norm) + 1,
             "role": role,
@@ -373,9 +430,20 @@ html,body{width:100%;height:100%;overflow:hidden;background:linear-gradient(175d
 .flowrow{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding-top:12px;border-top:1px solid rgba(148,163,184,.16);flex-shrink:0}
 .fstep{font-size:20px;font-weight:800;background:rgba(15,31,58,.95);border:1.5px solid var(--accA);color:#E2E8F0;border-radius:10px;padding:8px 14px}
 .farrow{color:var(--acc);font-weight:900;font-size:22px}
-/* SVG Node Topology Card */
-.topo-card{background:rgba(8,17,34,.92);border:1.6px solid rgba(56,189,248,.30);border-radius:18px;padding:18px 20px;flex-shrink:0}
-.topo-title{font:800 17px Consolas,monospace;letter-spacing:2px;color:var(--acc);margin-bottom:10px;text-transform:uppercase}
+/* SVG Node Topology Card & Deep Multi-Zone Widgets */
+.topo-card{background:rgba(8,17,34,.94);border:1.6px solid rgba(56,189,248,.34);border-radius:18px;padding:14px 18px;flex-shrink:0}
+.topo-title{font:800 17px Consolas,monospace;letter-spacing:2px;color:var(--acc);margin-bottom:8px;text-transform:uppercase;display:flex;justify-content:space-between;align-items:center}
+.topo-sub{font:700 14px Consolas,monospace;color:#64748B;letter-spacing:1px}
+.callout-tip{display:flex;align-items:center;gap:12px;background:rgba(56,189,248,.10);border:1.5px solid var(--accA);border-radius:14px;padding:12px 16px;font-size:20px;font-weight:700;color:#E2E8F0;flex-shrink:0}
+.callout-tip .cb{background:var(--acc);color:#061224;font:900 14px Consolas,monospace;padding:4px 10px;border-radius:8px;letter-spacing:1px;flex-shrink:0}
+.var-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;flex-shrink:0}
+.var-cell{background:rgba(8,17,34,.92);border:1.4px solid #213a5e;border-radius:12px;padding:10px 12px;font-family:Consolas,monospace}
+.var-cell .vk{font-size:14px;color:#94A3B8;font-weight:700}
+.var-cell .vv{font-size:19px;color:var(--acc);font-weight:900;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exec-line-hi{background:rgba(56,189,248,.14);border-left:4px solid var(--acc);padding:2px 8px;margin-left:-8px;border-radius:4px;display:inline-block;width:100%}
+.diff-badge{display:inline-block;font:900 14px Consolas,monospace;padding:3px 9px;border-radius:6px;margin-left:8px}
+.diff-badge.ok{background:rgba(52,211,153,.20);color:#34D399;border:1px solid rgba(52,211,153,.45)}
+.diff-badge.bad{background:rgba(244,63,94,.20);color:#FDA4AF;border:1px solid rgba(244,63,94,.45)}
 /* IDE Editor */
 .ed{background:#091324;border:1.8px solid #26446b;border-radius:18px;overflow:hidden;display:flex;flex-direction:column;flex:1.35 1 0;min-height:0}
 .edbar{display:flex;align-items:center;justify-content:space-between;background:#070f1d;border-bottom:1.5px solid #213a5e;padding:12px 18px;flex-shrink:0}
@@ -502,34 +570,71 @@ function esc(s){const d=document.createElement('div');d.textContent=s==null?'':S
 
 function chipsRow(chips){return chips && chips.length ? '<div class="chips" id="chp">' + chips.map(c=>'<span class="chip">'+esc(c)+'</span>').join('') + '</div>' : '';}
 
-function renderTopoSVG(nodes){
-  const list = (nodes && nodes.length ? nodes : []).slice(0,4);
-  if (!list.length) return '';
+function renderTopoSVG(nodes, subtitle, kind){
+  const list = (nodes && nodes.length ? nodes : [{label:'Input',sub:'step 1'},{label:'Process',sub:'step 2'},{label:'Output',sub:'verified'}]).slice(0,4);
   const n = list.length;
-  let sv = '<div class="topo-card"><div class="topo-title">◈ LIVE ARCHITECTURE FLOW</div><svg viewBox="0 0 920 170" width="100%" height="150">';
-  const wBox = 185, gap = (920 - n*wBox) / Math.max(1, n - 1 || 1);
+  const tag = subtitle || 'LIVE ARCHITECTURE FLOW';
+  const badgeRight = kind || '2.5D X-RAY';
+  let sv = '<div class="topo-card"><div class="topo-title"><span>◈ '+esc(tag)+'</span><span class="topo-sub">'+esc(badgeRight)+'</span></div><svg viewBox="0 0 920 205" width="100%" height="190">';
+  sv += '<defs><linearGradient id="tg0" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#112548"/><stop offset="100%" stop-color="#081326"/></linearGradient></defs>';
+  const wBox = n === 4 ? 190 : (n === 3 ? 235 : 290);
+  const gap = n > 1 ? (920 - n*wBox) / (n - 1) : 0;
   list.forEach((nd, i) => {
-    const x = n === 1 ? 360 : i * (wBox + gap);
+    const x = n === 1 ? (920 - wBox)/2 : i * (wBox + gap);
     if (i > 0) {
       const px = (i - 1) * (wBox + gap) + wBox;
-      sv += '<line x1="'+px+'" y1="82" x2="'+x+'" y2="82" stroke="'+ACC+'" stroke-width="3" stroke-dasharray="8 6"/>';
-      sv += '<polygon points="'+(x-2)+',82 '+(x-14)+',75 '+(x-14)+',89" fill="'+ACC+'"/>';
+      const mx = (px + x) / 2;
+      sv += '<path d="M '+px+' 98 C '+mx+' 98, '+mx+' 98, '+x+' 98" fill="none" stroke="'+ACC+'" stroke-width="3.5" stroke-dasharray="8 6"/>';
+      sv += '<circle class="pktdot" cx="'+mx+'" cy="98" r="6" fill="'+ACC2+'"/>';
+      sv += '<polygon points="'+(x-2)+',98 '+(x-15)+',90 '+(x-15)+',106" fill="'+ACC+'"/>';
     }
-    sv += '<rect x="'+x+'" y="22" width="'+wBox+'" height="120" rx="16" fill="#0D1E3A" stroke="'+ACC+'" stroke-width="2"/>';
-    sv += '<text x="'+(x+wBox/2)+'" y="72" text-anchor="middle" fill="#F8FAFC" font-size="22" font-weight="800" font-family="Segoe UI,sans-serif">'+esc((nd.label||'Node').slice(0,15))+'</text>';
-    sv += '<text x="'+(x+wBox/2)+'" y="108" text-anchor="middle" fill="#94A3B8" font-size="16" font-weight="600" font-family="Consolas,monospace">'+esc((nd.sub||'step '+(i+1)).slice(0,18))+'</text>';
+    sv += '<rect x="'+(x+6)+'" y="26" width="'+wBox+'" height="150" rx="18" fill="#040B1A" stroke="rgba(56,189,248,0.22)" stroke-width="1.5"/>';
+    sv += '<rect x="'+x+'" y="20" width="'+wBox+'" height="150" rx="18" fill="url(#tg0)" stroke="'+ACC+'" stroke-width="2.2"/>';
+    sv += '<rect x="'+(x+14)+'" y="32" width="44" height="22" rx="7" fill="rgba(56,189,248,0.16)" stroke="'+ACC+'" stroke-width="1"/>';
+    sv += '<text x="'+(x+36)+'" y="48" text-anchor="middle" fill="'+ACC+'" font-size="14" font-weight="900" font-family="Consolas,monospace">0'+(i+1)+'</text>';
+    sv += '<text x="'+(x+wBox/2)+'" y="95" text-anchor="middle" fill="#F8FAFC" font-size="23" font-weight="900" font-family="Segoe UI,sans-serif">'+esc((nd.label||'Node').slice(0,16))+'</text>';
+    sv += '<text x="'+(x+wBox/2)+'" y="132" text-anchor="middle" fill="#93C5FD" font-size="16" font-weight="700" font-family="Consolas,monospace">'+esc((nd.sub||'active ✓').slice(0,20))+'</text>';
   });
   sv += '</svg></div>';
   return sv;
 }
 
+function renderTrapXRaySVG(wrongTxt, rightTxt){
+  return '<div class="topo-card"><div class="topo-title"><span>⚡ EXECUTION TRACE X-RAY</span><span class="topo-sub">BEFORE vs AFTER</span></div>' +
+    '<svg viewBox="0 0 920 200" width="100%" height="186">' +
+    '<rect x="12" y="18" width="420" height="164" rx="16" fill="rgba(244,63,94,0.10)" stroke="#F43F5E" stroke-width="2.2"/>' +
+    '<text x="34" y="48" fill="#FDA4AF" font-size="17" font-weight="900" font-family="Consolas,monospace">✕ MANUAL / UNGUARDED</text>' +
+    '<rect x="34" y="68" width="145" height="44" rx="10" fill="#1E1024" stroke="#FB7185" stroke-width="1.5"/>' +
+    '<text x="106" y="96" text-anchor="middle" fill="#FECDD3" font-size="17" font-weight="800" font-family="Consolas,monospace">Open Handle</text>' +
+    '<line x1="179" y1="90" x2="245" y2="90" stroke="#F43F5E" stroke-width="3" stroke-dasharray="6 4"/>' +
+    '<rect x="245" y="68" width="165" height="44" rx="10" fill="#2A0F1D" stroke="#F43F5E" stroke-width="1.5"/>' +
+    '<text x="327" y="96" text-anchor="middle" fill="#FB7185" font-size="17" font-weight="900" font-family="Consolas,monospace">LEAK / CRASH!</text>' +
+    '<text x="34" y="152" fill="#FDA4AF" font-size="16" font-weight="700" font-family="Segoe UI,sans-serif">'+esc((wrongTxt||'Skips cleanup on error').slice(0,44))+'</text>' +
+    '<rect x="488" y="18" width="420" height="164" rx="16" fill="rgba(16,185,129,0.10)" stroke="#34D399" stroke-width="2.2"/>' +
+    '<text x="510" y="48" fill="#6EE7B7" font-size="17" font-weight="900" font-family="Consolas,monospace">✓ AUTO-MANAGED SCOPE</text>' +
+    '<rect x="510" y="68" width="145" height="44" rx="10" fill="#0B2724" stroke="#34D399" stroke-width="1.5"/>' +
+    '<text x="582" y="96" text-anchor="middle" fill="#A7F3D0" font-size="17" font-weight="800" font-family="Consolas,monospace">__enter__()</text>' +
+    '<line x1="655" y1="90" x2="721" y2="90" stroke="#34D399" stroke-width="3"/>' +
+    '<rect x="721" y="68" width="165" height="44" rx="10" fill="#0B2E26" stroke="#10B981" stroke-width="1.5"/>' +
+    '<text x="803" y="96" text-anchor="middle" fill="#34D399" font-size="17" font-weight="900" font-family="Consolas,monospace">__exit__() ✓</text>' +
+    '<text x="510" y="152" fill="#A7F3D0" font-size="16" font-weight="700" font-family="Segoe UI,sans-serif">'+esc((rightTxt||'Deterministic auto-cleanup').slice(0,44))+'</text>' +
+    '</svg></div>';
+}
+
+function renderKpiStrip(metrics){
+  const pms = (metrics && metrics.length) ? metrics.slice(0,3) : ['Zero Leaks ✓', 'Prod Ready', 'High Speed'];
+  return '<div class="kpi-strip">' + pms.map((m,i)=>'<div class="kpi-box"><div class="kv">'+esc(m)+'</div><div class="kl">TELEMETRY 0'+(i+1)+'</div></div>').join('') + '</div>';
+}
+
 function buildHook(){
   const its = (CFG.items && CFG.items.length) ? CFG.items.slice(0,3)
-    : (CFG.chips||[]).slice(0,3).map((c,i)=>({title:c, desc:'Step-by-step deep dive & real use-case', badge:'0'+(i+1)}));
+    : (CFG.chips||[]).slice(0,3).map((c,i)=>({title:c, desc:'Step-by-step deep dive & real production pattern', badge:'0'+(i+1)}));
   const flSteps = (CFG.flow_steps && CFG.flow_steps.length) ? CFG.flow_steps : (CFG.chips||[]).slice(0,4);
+  const nodes = (CFG.nodes && CFG.nodes.length) ? CFG.nodes : its.map(it=>({label:it.title, sub:it.badge||'step'}));
   stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'EP 01 · DEEP DIVE')+'</div>' +
-    '<div class="s-head" style="font-size:62px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
+    '<div class="s-head" style="font-size:60px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
     chipsRow(CFG.chips) +
+    renderTopoSVG(nodes, 'SYSTEM BLUEPRINT OVERVIEW', 'LIVE FLOW') +
     '<div class="panel grow" id="pn0"><div class="items" id="itm"></div>' +
     (flSteps.length ? '<div class="flowrow" id="flw"></div>' : '') + '</div>';
   document.getElementById('itm').innerHTML = its.map((it,i)=>'<div class="item"><div class="bdg">'+esc((it&&it.badge)||('0'+(i+1)))+'</div><div><div class="tt">'+esc((it&&it.title)||'')+'</div><div class="ds">'+esc((it&&it.desc)||'Practical breakdown inside this reel')+'</div></div></div>').join('');
@@ -542,7 +647,8 @@ function buildConcept(){
   const nodes = (CFG.nodes && CFG.nodes.length) ? CFG.nodes : items.map(it=>({label:it.title, sub:it.badge||'core'}));
   stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'CORE ARCHITECTURE')+'</div>' +
     '<div class="s-head" style="font-size:54px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
-    renderTopoSVG(nodes) +
+    renderTopoSVG(nodes, 'COMPONENT CONNECTION FLOW', 'DIRECTED PIPELINE') +
+    renderKpiStrip(CFG.proof_metrics || ['Isolated Scope', 'Clean Handoff', 'Zero Bottleneck']) +
     '<div class="panel grow" id="pn0"><div class="items" id="itm"></div>' +
     ((CFG.flow_steps&&CFG.flow_steps.length)?'<div class="flowrow" id="flw"></div>':'') + '</div>';
   document.getElementById('itm').innerHTML = items.map(it=>'<div class="item"><div class="bdg">'+esc((it&&it.badge)||'•')+'</div><div><div class="tt">'+esc((it&&it.title)||'')+'</div><div class="ds">'+esc((it&&it.desc)||'')+'</div></div></div>').join('');
@@ -553,14 +659,22 @@ function buildConcept(){
 function buildLab(){
   const code = CFG.code||'';
   const flSteps = (CFG.flow_steps && CFG.flow_steps.length) ? CFG.flow_steps : (CFG.chips||[]).slice(0,4);
+  const tipNote = CFG.tip_text || ('Active execution checks scope safety & deterministic state inside ' + (CFG.filename||'script'));
+  const stVars = [
+    {k:'FILE / UNIT', v: CFG.filename || 'main.py'},
+    {k:'ENGINE LANG', v: (CFG.lang || 'python').toUpperCase()},
+    {k:'EXEC STATE', v: 'CLEAN ✓'},
+  ];
   stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'LIVE CODE LAB')+'</div>' +
     '<div class="s-head" style="font-size:50px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
     '<div class="ed">' +
-      '<div class="edbar"><div class="tabs"><span class="dot3"><i style="background:#F43F5E"></i><i style="background:#FBBF24"></i><i style="background:#34D399"></i></span><span class="tab on">'+esc(CFG.filename||'main.'+(CFG.lang||'py'))+'</span><span class="tab">output</span></div><span class="runb">▶ RUN</span></div>' +
+      '<div class="edbar"><div class="tabs"><span class="dot3"><i style="background:#F43F5E"></i><i style="background:#FBBF24"></i><i style="background:#34D399"></i></span><span class="tab on">'+esc(CFG.filename||'main.'+(CFG.lang||'py'))+'</span><span class="tab">output</span></div><span class="runb">▶ LIVE TRACE</span></div>' +
       '<div class="edbody"><div class="scan"></div>' +
       '<div style="display:flex;align-items:flex-start"><span id="lnC" class="ln"></span><div style="flex:1;white-space:pre-wrap;word-break:break-word"><code id="codeEl"></code><span class="caret" id="crt"></span></div></div>' +
       '</div></div>' +
-    '<div class="out" id="outD" style="opacity:0;transition:opacity .4s">' +
+    '<div class="callout-tip"><span class="cb">FOCUS</span><span>'+esc(tipNote)+'</span></div>' +
+    '<div class="var-strip">' + stVars.map(v=>'<div class="var-cell"><div class="vk">'+esc(v.k)+'</div><div class="vv">'+esc(v.v)+'</div></div>').join('') + '</div>' +
+    '<div class="out" id="outD" style="opacity:0.35;transition:opacity .4s">' +
       '<div style="font-size:17px;font-weight:900;letter-spacing:2px;color:#34D399;margin-bottom:4px">▶ LIVE OUTPUT CONSOLE</div>' +
       '<div id="outL" style="display:flex;flex-direction:column;gap:5px"></div></div>' +
     (flSteps.length ? '<div class="flowrow" id="flw" style="border-top:0;padding-top:0"></div>' : '');
@@ -570,31 +684,39 @@ function buildLab(){
   if (fl) fl.innerHTML = flSteps.map((s,i)=>(i?'<span class="farrow">→</span>':'')+'<span class="fstep">'+esc(s)+'</span>').join('');
   window.__codeFull = code;
   window.__codeEl = document.getElementById('codeEl');
-  window.__outLines = CFG.output_lines||[];
+  window.__outLines = (CFG.output_lines && CFG.output_lines.length) ? CFG.output_lines : ['>>> run_verified()', 'OK: Exit code 0 (Clean Resource Release)'];
   window.__outEl = document.getElementById('outL');
   window.__outD = document.getElementById('outD');
 }
 
 function buildProof(){
   const pms = (CFG.proof_metrics && CFG.proof_metrics.length) ? CFG.proof_metrics.slice(0,3) : ['Verified Output', 'Production Safe', 'Zero Overhead'];
+  const bars = CFG.proof_bars||[];
+  const maxVal = Math.max(1, ...bars.map(b => Number(b.value || 0)));
   stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'BENCHMARK & PROOF')+'</div>' +
     '<div class="s-head" style="font-size:52px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
-    '<div class="kpi-strip">' + pms.map((m,i)=>'<div class="kpi-box"><div class="kv">'+esc(m)+'</div><div class="kl">METRIC 0'+(i+1)+'</div></div>').join('') + '</div>' +
+    renderKpiStrip(pms) +
+    renderTopoSVG(CFG.nodes || bars.map((b,i)=>({label:b.label, sub:String(b.value)+(b.unit||'')+(b.winner?' ✓':'')})), 'COMPARATIVE EXECUTION TRACE', 'BENCHMARK') +
     '<div class="panel grow"><div class="bars" id="brs"></div>' +
     ((CFG.flow_steps&&CFG.flow_steps.length)?'<div class="flowrow" id="flw"></div>':'') + '</div>';
-  const bars = CFG.proof_bars||[];
-  document.getElementById('brs').innerHTML = bars.map(b=>'<div class="brow"><span class="blb">'+esc(b.label)+'</span><div class="btrack"><div class="bfill'+(b.winner?' winner':'')+'" data-v="'+Number(b.value||0)+'"></div></div><span class="bval" data-u="'+esc(b.unit||'')+'">0</span></div>').join('');
+  document.getElementById('brs').innerHTML = bars.map(b=>{
+    const val = Number(b.value||0);
+    const pct = val <= 0 ? 8 : Math.round((val / maxVal) * 100);
+    const badge = b.winner ? '<span class="diff-badge ok">OPTIMAL ✓</span>' : '';
+    return '<div class="brow"><span class="blb">'+esc(b.label)+badge+'</span><div class="btrack"><div class="bfill'+(b.winner?' winner':'')+'" data-v="'+val+'" data-pct="'+pct+'"></div></div><span class="bval" data-u="'+esc(b.unit||'')+'">0</span></div>';
+  }).join('');
   const fl = document.getElementById('flw');
   if (fl) fl.innerHTML = CFG.flow_steps.map((s,i)=>(i?'<span class="farrow">→</span>':'')+'<span class="fstep">'+esc(s)+'</span>').join('');
 }
 
 function buildTrap(){
-  const whyTxt = CFG.tip_text || 'Under the hood, silent edge cases break execution flow when unchecked.';
+  const whyTxt = CFG.tip_text || 'Under the hood, silent edge cases break execution flow when exceptions skip manual cleanup.';
   stage.innerHTML = '<div class="alert">⚠ '+esc(CFG.hud||'CRITICAL WARNING')+'</div>' +
-    '<div class="s-head-block"><div class="s-head" style="font-size:50px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
+    '<div class="s-head-block"><div class="s-head" style="font-size:48px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
+    renderTrapXRaySVG(CFG.trap_wrong, CFG.trap_right) +
     '<div class="panel grow"><div class="duo">' +
-    '<div class="tcard w"><div class="ttag">✕ POPULAR MISTAKE</div><div class="ttxt">'+esc(CFG.trap_wrong||'')+'</div></div>' +
-    '<div class="tcard r"><div class="ttag">✓ PRO FIX</div><div class="ttxt">'+esc(CFG.trap_right||'')+'</div></div>' +
+    '<div class="tcard w"><div class="ttag">✕ POPULAR MISTAKE <span class="diff-badge bad">FAILS ON ERROR</span></div><div class="ttxt">- '+esc(CFG.trap_wrong||'')+'</div></div>' +
+    '<div class="tcard r"><div class="ttag">✓ PRO FIX (DIFF +) <span class="diff-badge ok">DETERMINISTIC</span></div><div class="ttxt">+ '+esc(CFG.trap_right||'')+'</div></div>' +
     '<div class="why-box"><div class="wt">🔍 UNDER THE HOOD — WHY THIS HAPPENS</div><div class="wb">'+esc(whyTxt)+'</div></div>' +
     '</div></div>';
 }
@@ -602,6 +724,7 @@ function buildTrap(){
 function buildTip(){
   stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'PRO INSIGHT')+'</div>' +
     '<div class="s-head" style="font-size:50px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
+    renderTopoSVG(CFG.nodes, 'DESIGN PATTERN ARCHITECTURE', 'PRO WORKFLOW') +
     '<div class="tipcard"><div class="tipic">💡</div><div class="tipt" id="tipt"></div>' +
     '<div class="mrow" id="mrow"></div></div>';
   window.__tipText = CFG.tip_text||'';
@@ -611,16 +734,21 @@ function buildTip(){
 }
 
 function buildQuiz(){
+  const ansIdx = Number(CFG.quiz_answer_idx || 0);
+  const ansTxt = (CFG.quiz_options || [])[ansIdx] || 'Verified Answer';
   stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'INTERVIEW CHALLENGE')+'</div>' +
     '<div class="s-head" style="font-size:50px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
-    '<div class="panel grow"><div style="font-size:30px;font-weight:900;color:#fff;line-height:1.3">'+esc(CFG.quiz_q||'')+'</div><div class="qz" id="qz"></div></div>';
+    renderKpiStrip(CFG.proof_metrics || ['Check Scope', 'Predict Output', 'Interview QA']) +
+    '<div class="panel grow"><div style="font-size:30px;font-weight:900;color:#fff;line-height:1.3">'+esc(CFG.quiz_q||'')+'</div><div class="qz" id="qz"></div>' +
+    '<div class="callout-tip" id="qexp" style="opacity:0;transition:opacity .35s"><span class="cb">ANSWER</span><span>'+esc(String.fromCharCode(65+ansIdx)+') '+ansTxt)+'</span></div></div>';
   window.__qopts = (CFG.quiz_options||[]).map((o,i)=>({t:o,i:i}));
   document.getElementById('qz').innerHTML = window.__qopts.map(o=>'<div class="qopt" data-i="'+o.i+'">'+String.fromCharCode(65+o.i)+') '+esc(o.t)+'</div>').join('');
 }
 
 function buildCta(){
   stage.innerHTML = '<div class="s-head-block"><div class="s-kick">'+esc(CFG.kicker||'CHEAT SHEET — SAVE IT')+'</div>' +
-    '<div class="s-head" style="font-size:52px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
+    '<div class="s-head" style="font-size:50px"><span class="w">'+esc(CFG.hw)+'</span> <span class="a">'+esc(CFG.ha)+'</span></div></div>' +
+    renderTopoSVG(CFG.nodes, 'COMPLETE RECAP BLUEPRINT', 'CHEAT SHEET') +
     '<div class="panel grow"><div class="cheat" id="cheat"></div>' +
     ((CFG.takeaway_points&&CFG.takeaway_points.length)?'<div class="take" id="take"></div>':'') + '</div>' +
     '<div style="text-align:center;flex-shrink:0" id="ctawrap"><span class="ctab">💾 SAVE + FOLLOW → '+esc(CFG.wm||'')+'</span></div>' +
@@ -677,50 +805,67 @@ function applyProgress(wp, lp){
     const z = zr[0] + (zr[1]-zr[0]) * LP;
     cam.style.transform = 'scale(' + z.toFixed(4) + ')';
   }
-  // karaoke
-  if (window.WSPANS && window.WSPANS.length) {
+  // karaoke with sliding window (supports long Hinglish/Marathi narrations cleanly)
+  const karBox = document.getElementById('kara');
+  if (karBox && window.__WTIMED && window.__WTIMED.length) {
+    let cur = 0;
+    for (let i=0;i<window.__WTIMED.length;i++){ if (WP >= window.__WTIMED[i].s) cur = i; }
+    const winStart = Math.max(0, cur - 4);
+    const slice = window.__WTIMED.slice(winStart, winStart + 10);
+    karBox.innerHTML = slice.map((wt,idx)=>{
+      const g = winStart + idx;
+      const cls = g === cur ? 'kac' : 'khi';
+      const op = g <= cur ? 1 : 0.45;
+      return '<span class="'+cls+'" style="opacity:'+op+'">'+esc(wt.w)+'</span>';
+    }).join(' ');
+  } else if (window.WSPANS && window.WSPANS.length) {
     const hi = Math.floor(WP * window.WSPANS.length);
     window.WSPANS.forEach((s,i)=>{
       s.className = i < hi ? 'khi' : (i === hi ? 'kac' : 'khi');
       s.style.opacity = i <= hi ? 1 : .45;
     });
   }
+  // SVG animated packet dot glide
+  document.querySelectorAll('.pktdot').forEach((d,i)=>{
+    d.style.opacity = (0.35 + 0.65 * Math.abs(Math.sin(LP * 6.2 + i))).toFixed(2);
+  });
   // chips
   const chp = document.getElementById('chp');
   if (chp) Array.from(chp.children).forEach((c,i)=>{ if (LP > 0.08 + i*0.1) c.classList.add('on'); });
-  // typing
+  // typing + active line highlight
   if (window.__codeEl && window.__codeFull !== undefined) {
-    const n = Math.floor(window.__codeFull.length * Math.min(1, LP/0.78));
+    const n = Math.floor(window.__codeFull.length * Math.min(1, LP/0.74));
     const sub = window.__codeFull.slice(0, n);
-    window.__codeEl.innerHTML = hlCode(sub).replace(/\\n/g,'<br>');
+    const rawLines = hlCode(sub).split('\\n');
+    const lastIdx = rawLines.length - 1;
+    window.__codeEl.innerHTML = rawLines.map((ln, idx) => idx === lastIdx && ln ? '<span class="exec-line-hi">' + ln + '</span>' : ln).join('<br>');
     const crt = document.getElementById('crt');
     if (crt) crt.style.display = (LP >= 0.98) ? 'none' : 'inline-block';
     // output drawer
     if (window.__outD) {
-      if (LP > 0.42) window.__outD.style.opacity = '1';
+      if (LP > 0.36) window.__outD.style.opacity = '1';
       if (window.__outEl && window.__outLines.length) {
-        const vis = Math.floor(window.__outLines.length * Math.max(0, (LP-0.42)/0.38));
+        const vis = Math.max(1, Math.floor(window.__outLines.length * Math.max(0.15, (LP-0.30)/0.45)));
         let h = '';
         for (let i=0;i<window.__outLines.length;i++){
           const l = String(window.__outLines[i]||'');
-          const isVal = !/^>>>/.test(l.trim()) && /[\\d\\w]/.test(l) && i>0 && /^>>>/.test(String(window.__outLines[i-1]||''));
+          const isVal = !/^>>>/.test(l.trim()) && /[\\d\\w]/.test(l);
           h += '<div class="outl '+(i<vis?'in':'')+' '+(isVal?'val':(/^>>>/.test(l.trim())?'inp':''))+'">'+esc(l)+'</div>';
         }
         window.__outEl.innerHTML = h;
       }
     }
   }
-  // bars
+  // bars (normalized data-pct!)
   const brs = document.querySelectorAll('.bfill');
   brs.forEach(b=>{
-    const v = Number(b.dataset.v||0);
-    const mx = Math.max(v, 100);
-    b.style.width = (v * Math.min(1, LP/0.7) / mx * 100) + '%';
+    const pct = Number(b.dataset.pct||50);
+    b.style.width = (pct * Math.min(1, LP/0.68)) + '%';
   });
   document.querySelectorAll('.bval').forEach(s=>{
     const p = s.parentElement.querySelector('.bfill');
     const v = p ? Number(p.dataset.v||0) : 0;
-    s.textContent = Math.round(v * Math.min(1, LP/0.7)) + (s.dataset.u||'');
+    s.textContent = Math.round(v * Math.min(1, LP/0.68)) + (s.dataset.u||'');
   });
   // quiz
   if (window.__qopts) {
@@ -728,6 +873,8 @@ function applyProgress(wp, lp){
       if (LP > 0.1 + i*0.12) o.classList.add('in');
       if (LP > 0.66 && i === Number(CFG.quiz_answer_idx)) o.classList.add('win');
     });
+    const qe = document.getElementById('qexp');
+    if (qe && LP > 0.68) qe.style.opacity = '1';
   }
   // cheat rows
   const crs = document.querySelectorAll('.crow');
@@ -759,19 +906,43 @@ applyProgress(0.02, 0.05);
 """
 
 
-def _scene_words(scene: Dict[str, Any]) -> List[str]:
+def _scene_words(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]] = None) -> Tuple[List[str], List[Dict[str, Any]]]:
     nar = str(scene.get("narration") or "").strip()
-    return [w for w in re.split(r"\s+", nar) if w][:18]
+    raw = [w for w in re.split(r"\s+", nar) if w]
+    st_t = float(scene.get("start_time", 0.0) or 0.0)
+    dur = max(1.0, float(scene.get("duration", 5.0) or 5.0))
+    timed: List[Dict[str, Any]] = []
+    if scene_words and len(scene_words) >= 2 and raw:
+        n_raw, n_wh = len(raw), len(scene_words)
+        for i, tok in enumerate(raw):
+            wh = scene_words[min(n_wh - 1, int(i * n_wh / max(1, n_raw)))]
+            ws = max(0.0, min(1.0, (float(wh.get("start", st_t)) - st_t) / dur))
+            timed.append({"w": tok, "s": round(ws, 4)})
+    elif raw:
+        for i, tok in enumerate(raw):
+            timed.append({"w": tok, "s": round(i / max(1, len(raw)), 4)})
+    return raw[:18], timed
 
 
-def _build_topic_lab_html(scene: Dict[str, Any], width: int, height: int, tone: str = "auto_2026_director") -> str:
-    vd = dict(scene.get("visual_data") or {})
+def _build_topic_lab_html(
+    scene: Dict[str, Any],
+    width: int,
+    height: int,
+    tone: str = "auto_2026_director",
+    scene_words: Optional[List[Dict[str, Any]]] = None,
+) -> str:
+    vd = _enrich_v30_scene(
+        dict(scene.get("visual_data") or {}),
+        str(scene.get("visual_data", {}).get("headline_white") or scene.get("narration") or "Tech"),
+        str(scene.get("narration") or ""),
+    )
     prof = get_tone_profile(tone, scene_tone=scene.get("scene_tone"), role=str(scene.get("role") or ""))
     acc_key = str(vd.get("accent_color") or prof.get("accent_key") or "cyan")
     acc = _ACCENT_HEX.get(acc_key, "#38BDF8")
     acc2 = {"cyan": "#60A5FA", "emerald": "#5EEAD4", "amber": "#FDE68A", "rose": "#FB7185", "purple": "#A78BFA", "blue": "#93C5FD"}.get(acc_key, "#60A5FA")
 
     raw_wm = str(vd.get("watermark") or DEFAULT_WATERMARK).strip() or DEFAULT_WATERMARK
+    short_words, timed_words = _scene_words(scene, scene_words)
     payload = {
         "phase": str(vd.get("phase") or "hook"),
         "acc": acc,
@@ -805,7 +976,7 @@ def _build_topic_lab_html(scene: Dict[str, Any], width: int, height: int, tone: 
         "takeaway_points": [str(p) for p in (vd.get("takeaway_points") or [])][:4],
         "cheat_rows": [r if isinstance(r, dict) else {"k": str(r), "v": ""} for r in (vd.get("cheat_rows") or [])][:6],
         "comment_text": str(vd.get("comment_text") or ""),
-        "words": _scene_words(scene),
+        "words": short_words,
     }
 
     return (
@@ -822,7 +993,7 @@ def _build_topic_lab_html(scene: Dict[str, Any], width: int, height: int, tone: 
         + "<div id='cam-wrap'><div id='cam'><div id='stage'></div></div></div>"
         + "<div class='kara-card'><div class='wave'><i></i><i></i><i></i><i></i><i></i><i></i></div><div id='kara'></div></div>"
         + "</div>"
-        + "<script>window.__CFG=" + json.dumps(payload, ensure_ascii=False) + "</script>"
+        + "<script>window.__CFG=" + json.dumps(payload, ensure_ascii=False) + ";window.__WTIMED=" + json.dumps(timed_words, ensure_ascii=False) + ";</script>"
         + "<script>" + _JS + "</script>"
         + "</body></html>"
     )
@@ -855,7 +1026,7 @@ def render_topic_lab_scene_frames(
         except Exception:
             pass
 
-    html_doc = _build_topic_lab_html(scene, w, h, tone=tone)
+    html_doc = _build_topic_lab_html(scene, w, h, tone=tone, scene_words=scene_words)
     from core.web_generative_engine import capture_studio_playwright_frames
     if capture_studio_playwright_frames(
         html_doc, out_dir, w, h, duration, scene, scene_words,

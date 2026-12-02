@@ -1525,8 +1525,12 @@ with tab_create:
                 status_box.info(msg)
                 progress_bar.progress(min(79, 69 + int(10 * max(0.0, min(1.0, frac)))))
 
+            _builtin_karaoke_mode = chosen_studio_arch in (TOPIC_LAB_MODE, HOLOGRAM_V31_MODE) or all(
+                str(s.get("visual_type") or "") in (TOPIC_LAB_MODE, HOLOGRAM_V31_MODE)
+                for s in (aligned_scenes or [])
+            )
             effective_caption_style = (
-                "off" if (is_studio_v2_mode(chosen_studio_arch) and v2_clean_no_subs) else chosen_caption_style
+                "off" if (_builtin_karaoke_mode or (is_studio_v2_mode(chosen_studio_arch) and v2_clean_no_subs)) else chosen_caption_style
             )
 
             aligned_scenes, all_scene_frame_dirs, qg_report = run_quality_gate_and_self_heal(

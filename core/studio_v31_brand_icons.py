@@ -236,24 +236,35 @@ def _render_icon_etl_pipeline(arch: str, vd: Dict[str, Any], acc: str, esc: Call
             )
             pkts_svg.append(f'<circle cx="{x1}" cy="{y1+92}" r="7.5" fill="{c}" stroke="#FFF" stroke-width="1.6" data-pkt="{x1},{y1+92},{x2},{y2-92},{idx*0.2:.2f}"/>')
 
+    sub_badges = ("CDC / REST", "STREAM EXTRACT", "DBT / SPARK", "BULK UPSERT", "OLAP / BI")
     for i, lbl in enumerate(nodes_5):
         cx, cy = coords[i]
         c = cols[i % len(cols)]
         ic = str(icon_keys[i]) if i < len(icon_keys) else default_icons[i % len(default_icons)]
+        sb = sub_badges[i % len(sub_badges)]
         cards_svg.append(
             f'<g data-rev="{0.08 + i * 0.12:.2f}">'
-            f'<polygon points="{cx-76},{cy+84} {cx+86},{cy+84} {cx+76},{cy+96} {cx-86},{cy+96}" fill="#040D1E" stroke="{c}" stroke-width="1.6"/>'
-            f'<rect x="{cx-86}" y="{cy-84}" width="172" height="168" rx="22" fill="rgba(11,24,48,0.96)" stroke="{c}" stroke-width="3"/>'
-            f'{brand_glyph_svg(ic, cx, cy - 12, scale=1.45)}'
-            f'{svg_fit_text(cx, cy + 56, lbl, max_w=154, base_fs=19, min_fs=13, fill="#F8FAFC")}'
+            f'<polygon points="{cx-78},{cy+98} {cx+88},{cy+98} {cx+78},{cy+110} {cx-88},{cy+110}" fill="#040D1E" stroke="{c}" stroke-width="1.6"/>'
+            f'<rect x="{cx-88}" y="{cy-90}" width="176" height="188" rx="22" fill="rgba(11,24,48,0.96)" stroke="{c}" stroke-width="3"/>'
+            f'{brand_glyph_svg(ic, cx, cy - 26, scale=1.4)}'
+            f'{svg_fit_text(cx, cy + 36, lbl, max_w=156, base_fs=18, min_fs=13, fill="#F8FAFC")}'
+            f'<rect x="{cx-66}" y="{cy+68}" width="132" height="22" rx="7" fill="#071329" stroke="{c}" stroke-width="1.2"/>'
+            f'<text x="{cx}" y="{cy+83}" text-anchor="middle" fill="{c}" font-size="12" font-weight="900" font-family="Consolas,monospace">{sb}</text>'
             f'</g>'
         )
 
+    footer_bar = (
+        f'<g data-rev="0.58">'
+        f'<rect x="75" y="704" width="790" height="58" rx="14" fill="rgba(8,20,44,0.94)" stroke="{acc}" stroke-width="2"/>'
+        f'<text x="470" y="739" text-anchor="middle" fill="#BAE6FD" font-size="18" font-weight="900" font-family="Consolas,monospace">'
+        f'END-TO-END SYNC • SLA 99.99% • ZERO DATA LOSS ✓</text>'
+        f'</g>'
+    )
     return f"""
     <div class="stage-svg-box">
       <svg viewBox="0 0 940 800">
-        <text x="470" y="68" text-anchor="middle" fill="{acc}" font-size="23" font-weight="900" font-family="Consolas,monospace">{_esc(str(vd.get("gate_label") or "CLEAN ICON PIPELINE FLOW")[:36])}</text>
-        {"".join(lines_svg)}{"".join(pkts_svg)}{"".join(cards_svg)}
+        <text x="470" y="64" text-anchor="middle" fill="{acc}" font-size="23" font-weight="900" font-family="Consolas,monospace">{_esc(str(vd.get("gate_label") or "CLEAN ICON PIPELINE FLOW")[:36])}</text>
+        {"".join(lines_svg)}{"".join(pkts_svg)}{"".join(cards_svg)}{footer_bar}
       </svg>
     </div>"""
 
@@ -272,11 +283,14 @@ def _render_brand_ecosystem_and_sap(arch: str, vd: Dict[str, Any], acc: str, esc
         custom = [str(s) for s in (vd.get("slabs") or []) if str(s).strip()]
         cards = []
         for i, (t_title, t_sub, col, ic) in enumerate(tiers):
-            y = 105 + i * 205
+            y = 100 + i * 195
             lbl_sub = custom[i] if i < len(custom) else t_sub
+            proto = "OData / HTTPS" if i == 0 else "RFC / ADBC"
             conn = (
-                f'<line x1="305" y1="{y+138}" x2="305" y2="{y+200}" stroke="{col}" stroke-width="4.5" data-scan="line"/>'
-                f'<circle cx="305" cy="{y+138}" r="7" fill="{col}" stroke="#FFF" stroke-width="1.5" data-pkt="305,{y+138},305,{y+200},{i*0.25:.2f}"/>'
+                f'<line x1="305" y1="{y+138}" x2="305" y2="{y+192}" stroke="{col}" stroke-width="4.5" data-scan="line"/>'
+                f'<rect x="318" y="{y+150}" width="136" height="24" rx="8" fill="#071329" stroke="{col}" stroke-width="1.3"/>'
+                f'<text x="386" y="{y+166}" text-anchor="middle" fill="{col}" font-size="13" font-weight="900" font-family="Consolas,monospace">{proto}</text>'
+                f'<circle cx="305" cy="{y+138}" r="7" fill="{col}" stroke="#FFF" stroke-width="1.5" data-pkt="305,{y+138},305,{y+192},{i*0.25:.2f}"/>'
                 if i < 2 else ""
             )
             cards.append(
@@ -292,60 +306,69 @@ def _render_brand_ecosystem_and_sap(arch: str, vd: Dict[str, Any], acc: str, esc
                 f'<text x="742" y="{y+68}" text-anchor="middle" fill="#BAE6FD" font-size="18" font-weight="900" font-family="Consolas,monospace">TIER 0{i+1} ACTIVE ✓</text>'
                 f'</g>'
             )
-        return f'<div class="stage-svg-box"><svg viewBox="0 0 940 800"><text x="470" y="64" text-anchor="middle" fill="{acc}" font-size="23" font-weight="900" font-family="Consolas,monospace">SAP 3-TIER ENTERPRISE ARCHITECTURE</text>{"".join(cards)}</svg></div>'
+        sap_footer = '<rect x="55" y="704" width="835" height="54" rx="14" fill="rgba(8,20,44,0.94)" stroke="#22D3EE" stroke-width="2"/><text x="472" y="737" text-anchor="middle" fill="#BAE6FD" font-size="18" font-weight="900" font-family="Consolas,monospace">CODE-TO-DATA PUSHDOWN • CDS + HANA IN-MEMORY ✓</text>'
+        return f'<div class="stage-svg-box"><svg viewBox="0 0 940 800"><text x="470" y="60" text-anchor="middle" fill="{acc}" font-size="23" font-weight="900" font-family="Consolas,monospace">SAP 3-TIER ENTERPRISE ARCHITECTURE</text>{"".join(cards)}{sap_footer}</svg></div>'
 
     if arch == "de_parquet_columnar_cubes":
+        rg_box = '<rect x="85" y="135" width="490" height="535" rx="22" fill="rgba(8,19,40,0.45)" stroke="#38BDF8" stroke-width="2" stroke-dasharray="10 7"/><text x="115" y="162" fill="#38BDF8" font-size="16" font-weight="900" font-family="Consolas,monospace">PARQUET ROW GROUP 01</text>'
         cubes = []
         for idx in range(9):
             r_i, c_i = divmod(idx, 3)
-            x, y = 115 + c_i * 155, 195 + r_i * 155
+            x, y = 115 + c_i * 155, 205 + r_i * 155
             skip = c_i == 2
-            col = "#334155" if skip else ("#22D3EE" if c_i == 0 else "#10B981")
+            col = "#475569" if skip else ("#22D3EE" if c_i == 0 else "#10B981")
             fill = "rgba(30,41,59,0.55)" if skip else ("rgba(34,211,238,0.22)" if c_i == 0 else "rgba(16,185,129,0.22)")
             cubes.append(
                 f'<g data-rev="{0.08 + idx * 0.05:.2f}">'
                 f'<polygon points="{x},{y} {x+115},{y} {x+135},{y-20} {x+20},{y-20}" fill="#0D2244" stroke="{col}" stroke-width="2"/>'
                 f'<polygon points="{x+115},{y} {x+135},{y-20} {x+135},{y+85} {x+115},{y+105}" fill="#071329" stroke="{col}" stroke-width="2"/>'
                 f'<rect x="{x}" y="{y}" width="115" height="105" rx="8" fill="{fill}" stroke="{col}" stroke-width="2.5"/>'
-                f'<text x="{x+57}" y="{y+58}" text-anchor="middle" fill="{"#64748B" if skip else "#FFF"}" font-size="19" font-weight="900" font-family="Consolas,monospace">{"PRUNED" if skip else f"COL_{c_i+1}"}</text>'
+                f'<text x="{x+57}" y="{y+58}" text-anchor="middle" fill="{"#94A3B8" if skip else "#FFF"}" font-size="19" font-weight="900" font-family="Consolas,monospace">{"PRUNED" if skip else f"COL_{c_i+1}"}</text>'
                 f'</g>'
             )
         notes = [
-            ("Micro-Partitions", "#22D3EE", 250),
-            ("Column Chunks", "#10B981", 405),
-            ("Pruning Skipped Blocks", "#F43F5E", 560),
+            ("Micro-Partitions", "#22D3EE", 258),
+            ("Column Chunks", "#10B981", 412),
+            ("Pruning Skipped Blocks", "#F43F5E", 566),
         ]
         n_svg = "".join(
             f'<g data-rev="{0.36 + i * 0.10:.2f}">'
-            f'<line x1="580" y1="{y}" x2="645" y2="{y}" stroke="{c}" stroke-width="3.5" data-scan="line"/>'
-            f'<rect x="645" y="{y-30}" width="255" height="60" rx="12" fill="#0B1B38" stroke="{c}" stroke-width="2.5"/>'
-            f'<text x="772" y="{y+7}" text-anchor="middle" fill="{c}" font-size="18" font-weight="900" font-family="Consolas,monospace">{lbl}</text>'
+            f'<line x1="575" y1="{y}" x2="640" y2="{y}" stroke="{c}" stroke-width="3.5" data-scan="line"/>'
+            f'<rect x="640" y="{y-30}" width="262" height="60" rx="12" fill="#0B1B38" stroke="{c}" stroke-width="2.5"/>'
+            f'<text x="771" y="{y+7}" text-anchor="middle" fill="{c}" font-size="18" font-weight="900" font-family="Consolas,monospace">{lbl}</text>'
             f'</g>'
             for i, (lbl, c, y) in enumerate(notes)
         )
-        return f'<div class="stage-svg-box"><svg viewBox="0 0 940 800"><text x="470" y="72" text-anchor="middle" fill="{acc}" font-size="24" font-weight="900" font-family="Consolas,monospace">PARQUET COLUMNAR STORAGE CUBES</text>{"".join(cubes)}{n_svg}</svg></div>'
+        pq_footer = '<rect x="85" y="704" width="817" height="54" rx="14" fill="rgba(8,20,44,0.94)" stroke="#10B981" stroke-width="2"/><text x="493" y="737" text-anchor="middle" fill="#A7F3D0" font-size="18" font-weight="900" font-family="Consolas,monospace">PREDICATE PUSHDOWN • -78% SCAN I/O • ZSTD + RLE ✓</text>'
+        return f'<div class="stage-svg-box"><svg viewBox="0 0 940 800"><text x="470" y="68" text-anchor="middle" fill="{acc}" font-size="24" font-weight="900" font-family="Consolas,monospace">PARQUET COLUMNAR STORAGE CUBES</text>{rg_box}{"".join(cubes)}{n_svg}{pq_footer}</svg></div>'
 
     # Brand Ecosystems Showcase / Connected Stack Map (Claude, ChatGPT, Gemini, AWS, GCP, Snowflake, Oracle, Python, SAP)
     brands = [
-        ("Claude", "claude", "#FB923C"), ("Claude Code", "claude_code", "#F97316"), ("ChatGPT", "chatgpt", "#34D399"),
-        ("Gemini", "gemini", "#38BDF8"), ("AWS Cloud", "aws", "#FBBF24"), ("GCP Cloud", "gcp", "#60A5FA"),
-        ("SAP ERP", "sap", "#0EA5E9"), ("Snowflake", "snowflake", "#38BDF8"), ("Python", "python", "#FACC15"),
+        ("Claude", "claude", "#FB923C", "LLM AGENT"), ("Claude Code", "claude_code", "#F97316", "CLI DEV"), ("ChatGPT", "chatgpt", "#34D399", "REASONING"),
+        ("Gemini", "gemini", "#38BDF8", "MULTIMODAL"), ("AWS Cloud", "aws", "#FBBF24", "INFRA / S3"), ("GCP Cloud", "gcp", "#60A5FA", "BIGQUERY"),
+        ("SAP ERP", "sap", "#0EA5E9", "ENTERPRISE"), ("Snowflake", "snowflake", "#38BDF8", "DATA CLOUD"), ("Python", "python", "#FACC15", "RUNTIME"),
     ]
     custom_labels = [str(s) for s in (vd.get("slabs") or []) if str(s).strip()]
+    bus_lines = "".join(
+        f'<line x1="120" y1="{210 + r * 185}" x2="820" y2="{210 + r * 185}" stroke="#1E3A5F" stroke-width="3" stroke-dasharray="10 6"/>'
+        for r in range(3)
+    ) + '<line x1="470" y1="210" x2="470" y2="580" stroke="#1E3A5F" stroke-width="3" stroke-dasharray="10 6"/>'
     cells = []
-    for i, (bname, bicon, col) in enumerate(brands):
+    for i, (bname, bicon, col, role_tag) in enumerate(brands):
         r_i, c_i = divmod(i, 3)
-        cx, cy = 190 + c_i * 280, 215 + r_i * 200
+        cx, cy = 190 + c_i * 280, 210 + r_i * 185
         disp = custom_labels[i] if i < len(custom_labels) else bname
         cells.append(
             f'<g data-rev="{0.06 + i * 0.06:.2f}">'
             f'<polygon points="{cx-108},{cy+72} {cx+118},{cy+72} {cx+108},{cy+84} {cx-118},{cy+84}" fill="#040D1E" stroke="{col}" stroke-width="1.6"/>'
-            f'<rect x="{cx-118}" y="{cy-72}" width="236" height="144" rx="18" fill="rgba(11,24,48,0.95)" stroke="{col}" stroke-width="2.5"/>'
-            f'{brand_glyph_svg(bicon, cx, cy - 16, scale=1.25)}'
+            f'<rect x="{cx-118}" y="{cy-74}" width="236" height="148" rx="18" fill="rgba(11,24,48,0.96)" stroke="{col}" stroke-width="2.5"/>'
+            f'<text x="{cx+104}" y="{cy-52}" text-anchor="end" fill="{col}" font-size="11" font-weight="900" font-family="Consolas,monospace">{role_tag}</text>'
+            f'{brand_glyph_svg(bicon, cx, cy - 14, scale=1.25)}'
             f'{svg_fit_text(cx, cy + 48, disp, max_w=210, base_fs=19, min_fs=13, fill="#F8FAFC")}'
             f'</g>'
         )
-    return f'<div class="stage-svg-box"><svg viewBox="0 0 940 800"><text x="470" y="70" text-anchor="middle" fill="{acc}" font-size="24" font-weight="900" font-family="Consolas,monospace">CONNECTED TECH ECOSYSTEM STACK</text>{"".join(cells)}</svg></div>'
+    eco_footer = '<rect x="72" y="704" width="796" height="54" rx="14" fill="rgba(8,20,44,0.94)" stroke="#38BDF8" stroke-width="2"/><text x="470" y="737" text-anchor="middle" fill="#BAE6FD" font-size="18" font-weight="900" font-family="Consolas,monospace">UNIFIED AI AGENTS • MULTI-CLOUD • ENTERPRISE DATA STACK</text>'
+    return f'<div class="stage-svg-box"><svg viewBox="0 0 940 800"><text x="470" y="64" text-anchor="middle" fill="{acc}" font-size="24" font-weight="900" font-family="Consolas,monospace">CONNECTED TECH ECOSYSTEM STACK</text>{bus_lines}{"".join(cells)}{eco_footer}</svg></div>'
 
 
 def render_brand_and_icon_archetype(
