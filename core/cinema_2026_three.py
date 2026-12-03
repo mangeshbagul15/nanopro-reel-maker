@@ -257,97 +257,211 @@ if(S.style === 'v33_spline_3d_world'){
         });
       }
     });
-  } else if(kind === 'snapshot_rollback' || kind === 'parallel_victory'){
-    addPtLight(-2.2, 2.4, 1.5, 0xa855f7, 4.0, 16);
-    addPtLight(2.0, 2.5, 2.0, 0x10b981, 4.5, 20);
+  } else if(kind === 'decision_matrix'){
+    // SCENE 3: SRE DECISION MATRIX — 3 Illuminated 3D Pedestals (1. RESTART | 2. CHECKPOINT | 3. ROLLBACK)
+    addPtLight(-2.6, 3.2, 2.2, 0x38bdf8, 3.2, 14);
+    addPtLight(0.0, 3.8, 2.5, 0x10b981, 4.4, 16);
+    addPtLight(2.6, 3.2, 2.2, 0xa855f7, 3.2, 14);
 
-    // Lower Emerald v418 CLEAN 3D Ring Disc
+    const pillars = [
+      { x: -2.65, h: 1.55, col: 0x38bdf8, em: 0x0284c7, title: S.left || '1. RESTART', sub: 'LATE FILE · ~3m' },
+      { x: 0.0, h: 2.35, col: 0x34d399, em: 0x059669, title: S.mid || '2. CHECKPOINT', sub: 'OFFSET #03 · 0 DUPES' },
+      { x: 2.65, h: 1.75, col: 0xc084fc, em: 0x7e22ce, title: S.right || '3. ROLLBACK', sub: 'CORRUPT -> v418' },
+    ];
+    const pMeshes = pillars.map((pl, idx) => {
+      const grp = new THREE.Group();
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(1.55, pl.h, 1.35),
+        new THREE.MeshStandardMaterial({color: 0x0f1c33, emissive: pl.em, emissiveIntensity: idx===1?0.75:0.45, metalness:0.55, roughness:0.25})
+      );
+      box.position.y = pl.h*0.5; box.castShadow = true; grp.add(box);
+      const topTrim = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.12, 1.42), new THREE.MeshBasicMaterial({color: pl.col}));
+      topTrim.position.y = pl.h + 0.05; grp.add(topTrim);
+      const gem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.36, 0),
+        new THREE.MeshStandardMaterial({color: pl.col, emissive: pl.em, emissiveIntensity:1.4, roughness:0.15})
+      );
+      gem.position.y = pl.h + 0.72; grp.add(gem);
+      grp.position.set(pl.x, 0, idx===1 ? 0.45 : -0.35);
+      scene.add(grp);
+      return { grp, gem, pl };
+    });
+    const selRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.07, 16, 48), new THREE.MeshBasicMaterial({color:0x6ee7b7}));
+    selRing.rotation.x = Math.PI/2; selRing.position.set(0, 0.12, 0.45);
+    scene.add(selRing);
+
+    dynamicHooks.push((P) => {
+      const fly = easeOut(segP(P, 0, 0.42));
+      cam.position.set(lerp(-1.0, 0.0, fly), lerp(6.2, 4.9, fly), lerp(12.2*zMul, 10.4*zMul, fly));
+      cam.lookAt(0, 1.35, 0);
+
+      labelSpecs = [];
+      pMeshes.forEach((it, idx) => {
+        const rise = easeOut(segP(P, idx*0.20, idx*0.20 + 0.35));
+        it.grp.scale.set(1, Math.max(0.08, rise), 1);
+        it.gem.rotation.y = P*2.4 + idx;
+        it.gem.position.y = it.pl.h + 0.72 + 0.12*Math.sin(P*8 + idx);
+        const topP = proj(new THREE.Vector3(it.pl.x, it.pl.h + 1.35, idx===1?0.45:-0.35));
+        const subP = proj(new THREE.Vector3(it.pl.x, 0.45, idx===1?0.95:0.25));
+        labelSpecs.push({ x: topP.x, y: topP.y, txt: it.pl.title, bg:'rgba(8,18,38,0.94)', bd:'#'+it.pl.col.toString(16).padStart(6,'0'), fg:'#FFFFFF', sc: rise });
+        labelSpecs.push({ x: subP.x, y: subP.y, txt: it.pl.sub, bg:'rgba(5,12,24,0.88)', bd:'#475569', fg:'#CBD5E1', sc: rise });
+      });
+      const ringFocus = segP(P, 0.45, 0.85);
+      selRing.scale.setScalar(1.0 + 0.15*Math.sin(P*10));
+      selRing.position.x = lerp(-2.65, 0.0, easeOut(ringFocus));
+    });
+  } else if(kind === 'checkpoint_lab'){
+    // SCENE 4: CHECKPOINT RECOVERY — PART 1..3 Safe -> Skip Broken -> Glowing Green Control-M Bypass -> MERGE ZERO DUPES -> 100%
+    addPtLight(-2.8, 3.0, 1.5, 0x38bdf8, 3.5, 16);
+    addPtLight(0.2, 2.8, 1.8, 0x10b981, 4.5, 18);
+
+    const oraCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 1.9, 32), new THREE.MeshStandardMaterial({color:0x1d4ed8, metalness:0.6, roughness:0.25}));
+    oraCyl.position.set(-3.2, 0.95, -1.0); oraCyl.castShadow = true; scene.add(oraCyl);
+
+    // Floating Angled 3D Control-M Glass Console Slab
+    const conBox = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.85, 0.18), new THREE.MeshStandardMaterial({color:0x0c243a, emissive:0x047857, emissiveIntensity:0.6, metalness:0.4, roughness:0.2}));
+    conBox.position.set(-0.2, 2.25, -0.4); conBox.rotation.y = 0.18; conBox.castShadow = true; scene.add(conBox);
+    const conTrim = new THREE.LineSegments(new THREE.EdgesGeometry(conBox.geometry), new THREE.LineBasicMaterial({color:0x6ee7b7}));
+    conTrim.position.copy(conBox.position); conTrim.rotation.copy(conBox.rotation); scene.add(conTrim);
+
+    // Bridge Highway + Emerald Checkpoint Cubes Streaming Into Target Snowflake
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.24, 1.25), new THREE.MeshStandardMaterial({color:0x162b3a, metalness:0.55, roughness:0.35}));
+    deck.position.set(0.1, 0.55, 0.45); deck.rotation.y = -0.24; scene.add(deck);
+
+    const targetBox = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.0, 1.15), new THREE.MeshStandardMaterial({color:0x064e3b, emissive:0x10b981, emissiveIntensity:0.7, metalness:0.5, roughness:0.3}));
+    targetBox.position.set(3.2, 1.0, 1.25); targetBox.castShadow = true; scene.add(targetBox);
+
+    const cubes = [];
+    for(let k=0;k<4;k++){
+      const cb = new THREE.Mesh(new THREE.BoxGeometry(0.45,0.45,0.45), new THREE.MeshStandardMaterial({color:0x34d399, emissive:0x10b981, emissiveIntensity:1.25}));
+      cb.castShadow = true; scene.add(cb); cubes.push(cb);
+    }
+
+    dynamicHooks.push((P) => {
+      const fly = easeOut(segP(P, 0, 0.42));
+      cam.position.set(lerp(-0.9, 0.0, fly), lerp(6.2, 4.9, fly), lerp(12.4*zMul, 10.4*zMul, fly));
+      cam.lookAt(0, 1.25, 0.2);
+
+      const flow = easeOut(segP(P, 0.18, 0.92));
+      cubes.forEach((cb, k) => {
+        const u = clamp(0.15 + ((flow*0.85 + k*0.22) % 0.85), 0.1, 0.96);
+        cb.position.set(lerp(-3.0, 3.0, u), 0.92, lerp(-0.4, 1.1, u));
+        cb.rotation.y = P*2.6 + k;
+      });
+      const pct = Math.round(lerp(S.p_from, S.p_to, easeOut(segP(P, 0.25, 0.86))));
+      const cP = proj(conBox.position.clone().add(new THREE.Vector3(0, 0.15, 0.2)));
+      const pP = proj(oraCyl.position.clone().add(new THREE.Vector3(0, 1.65, 0)));
+      const tP = proj(targetBox.position.clone().add(new THREE.Vector3(0, 1.45, 0)));
+      const gP = proj(new THREE.Vector3(1.1, 0.2, 1.4));
+      labelSpecs = [
+        { x: pP.x, y: pP.y, txt: S.left || 'PART 1..3 ✓', bg:'rgba(10,30,65,0.94)', bd:'#38BDF8', fg:'#FFFFFF', sc: 1 },
+        { x: cP.x, y: cP.y, txt: 'CKPT #03  ·  ' + S.p_from + '% → ' + pct + '%', bg:'rgba(6,44,32,0.95)', bd:'#6EE7B7', fg:'#FFFFFF', sc: 1 },
+        { x: tP.x, y: tP.y, txt: S.right || 'PART 4..5 ✓', bg:'rgba(6,78,59,0.95)', bd:'#34D399', fg:'#FFFFFF', sc: 1 },
+        { x: gP.x, y: gP.y, txt: 'MERGE  ·  ZERO DUPES ✓', bg:'rgba(6,44,32,0.95)', bd:'#34D399', fg:'#A7F3D0', sc: easeOut(segP(P, 0.50, 0.85)) },
+      ];
+    });
+  } else if(kind === 'snapshot_rollback'){
+    // SCENE 5: ATOMIC ROLLBACK — Corrupt v419 BAD Ring Rewound to v418 CLEAN + Golden BOD Gate Lock Pod
+    addPtLight(-1.8, 2.6, 1.5, 0xa855f7, 4.2, 16);
+    addPtLight(2.1, 2.2, 1.8, 0xfbbf24, 3.6, 14);
+
     const cleanDisc = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.45, 1.45, 0.32, 48),
-      new THREE.MeshStandardMaterial({color:0x10b981, emissive:0x059669, emissiveIntensity:1.1, metalness:0.35, roughness:0.25})
+      new THREE.CylinderGeometry(1.42, 1.42, 0.32, 48),
+      new THREE.MeshStandardMaterial({color:0x10b981, emissive:0x059669, emissiveIntensity:1.15, metalness:0.35, roughness:0.22})
     );
-    cleanDisc.position.set(-2.2, 0.55, 0.2); cleanDisc.castShadow = true;
-    scene.add(cleanDisc);
-    addGlowSprite(-2.2, 0.7, 0.2, 4.2, '#10B981', 0.55);
+    cleanDisc.position.set(-1.35, 0.55, 0.2); cleanDisc.castShadow = true; scene.add(cleanDisc);
+    addGlowSprite(-1.35, 0.65, 0.2, 4.0, '#10B981', 0.55);
 
-    // Upper Crimson Shattered v419 Disc (3 separated arcs hovering!)
     const badGrp = new THREE.Group();
     for(let a=0;a<3;a++){
       const seg = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.38, 1.38, 0.28, 18, 1, false, a*2.1, 1.75),
-        new THREE.MeshStandardMaterial({color:0xef4444, emissive:0x991b1b, emissiveIntensity:1.2, roughness:0.3})
+        new THREE.CylinderGeometry(1.36, 1.36, 0.28, 18, 1, false, a*2.1, 1.72),
+        new THREE.MeshStandardMaterial({color:0xef4444, emissive:0x991b1b, emissiveIntensity:1.25, roughness:0.3})
       );
-      seg.position.set(Math.cos(a*2.1)*0.12, 0, Math.sin(a*2.1)*0.12);
+      seg.position.set(Math.cos(a*2.1)*0.14, 0, Math.sin(a*2.1)*0.14);
       badGrp.add(seg);
     }
-    badGrp.position.set(-2.2, 2.65, 0.2);
-    scene.add(badGrp);
+    badGrp.position.set(-1.35, 2.75, 0.2); scene.add(badGrp);
 
-    // Vertical Neon Purple Rewind Laser Beam
-    const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.12, 0.12, 2.2, 16),
-      new THREE.MeshBasicMaterial({color:0xd8b4fe, transparent:true, opacity:0.92})
-    );
-    beam.position.set(-2.2, 1.60, 0.2);
-    scene.add(beam);
-    addGlowSprite(-2.2, 1.6, 0.2, 2.8, '#A855F7', 0.75);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 2.2, 16), new THREE.MeshBasicMaterial({color:0xd8b4fe, transparent:true, opacity:0.92}));
+    beam.position.set(-1.35, 1.65, 0.2); scene.add(beam);
+    addGlowSprite(-1.35, 1.65, 0.2, 2.9, '#A855F7', 0.78);
 
-    // 4-Lane Diagonal Emerald Laser Speed Beams + Glowing Cubes
+    // Golden 3D BOD HOLD Guard Vault on Right
+    const bodPod = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.35, 1.35), new THREE.MeshStandardMaterial({color:0x291a05, emissive:0xb45309, emissiveIntensity:0.7, metalness:0.6, roughness:0.3}));
+    bodPod.position.set(2.25, 0.72, 0.35); bodPod.castShadow = true; scene.add(bodPod);
+    const bodRim = new THREE.LineSegments(new THREE.EdgesGeometry(bodPod.geometry), new THREE.LineBasicMaterial({color:0xfbbf24}));
+    bodRim.position.copy(bodPod.position); scene.add(bodRim);
+
+    dynamicHooks.push((P) => {
+      const fly = easeOut(segP(P, 0, 0.45));
+      cam.position.set(lerp(0.9, 0.0, fly), lerp(6.1, 4.9, fly), lerp(12.2*zMul, 10.2*zMul, fly));
+      cam.lookAt(0.1, 1.25, 0.1);
+      badGrp.position.y = 2.75 + 0.42*easeOut(segP(P, 0.18, 0.75));
+      badGrp.rotation.y = P * 0.9;
+      cleanDisc.rotation.y = -P * 1.1;
+      const beamVis = easeOut(segP(P, 0.22, 0.55));
+      beam.scale.set(beamVis, 1, beamVis);
+
+      const bP = proj(badGrp.position.clone().add(new THREE.Vector3(0, 0.72, 0)));
+      const cP = proj(cleanDisc.position.clone().add(new THREE.Vector3(0, 0.38, 1.35)));
+      const gP = proj(bodPod.position.clone().add(new THREE.Vector3(0, 1.15, 0)));
+      labelSpecs = [
+        { x: bP.x, y: bP.y, txt: S.left || 'v419 BAD -$4.2M', bg:'rgba(127,29,29,0.95)', bd:'#FCA5A5', fg:'#FFFFFF', sc: 1 },
+        { x: cP.x, y: cP.y, txt: S.right || 'v418 CLEAN ✓', bg:'rgba(6,78,59,0.95)', bd:'#6EE7B7', fg:'#FFFFFF', sc: easeOut(segP(P, 0.35, 0.72)) },
+        { x: gP.x, y: gP.y, txt: '🔒 ' + (S.fault || 'BOD HELD'), bg:'rgba(36,22,4,0.95)', bd:'#FBBF24', fg:'#FEF3C7', sc: easeOut(segP(P, 0.45, 0.85)) },
+      ];
+    });
+  } else if(kind === 'parallel_victory'){
+    // SCENE 6: 05:54 AM SLA SAVED — 4x Parallel Speed Lanes Overtaking Slow Serial -> Finish Arch -> BOD OPEN ✓
+    addPtLight(0.0, 3.0, 1.5, 0x10b981, 4.8, 22);
+    addPtLight(-2.6, 2.0, 2.0, 0xf43f5e, 2.2, 12);
+
+    // Slow Red Serial Track Left (stalled behind)
+    const serTrack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 9.2), new THREE.MeshBasicMaterial({color:0xef4444}));
+    serTrack.position.set(-2.55, 0.08, 0.2); scene.add(serTrack);
+    const serCube = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), new THREE.MeshStandardMaterial({color:0xef4444, emissive:0x991b1b, emissiveIntensity:1.1}));
+    scene.add(serCube);
+
+    // 4 Glowing Emerald Parallel Speed Lanes
     const cubes = [];
     for(let l=0;l<4;l++){
-      const track = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 0.06, 10.5),
-        new THREE.MeshBasicMaterial({color:0x34d399})
-      );
-      track.position.set(0.45 + l*0.64, 0.08, 0.2);
-      scene.add(track);
-      const cb = new THREE.Mesh(
-        new THREE.BoxGeometry(0.46, 0.46, 0.46),
-        new THREE.MeshStandardMaterial({color:0x34d399, emissive:0x10b981, emissiveIntensity:1.4, metalness:0.2, roughness:0.15})
-      );
-      cb.castShadow = true;
-      scene.add(cb);
-      cubes.push({ mesh: cb, lane: l });
+      const track = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 10.5), new THREE.MeshBasicMaterial({color:0x34d399}));
+      track.position.set(-0.65 + l*0.88, 0.08, 0.2); scene.add(track);
+      const cb = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), new THREE.MeshStandardMaterial({color:0x34d399, emissive:0x10b981, emissiveIntensity:1.4, metalness:0.2, roughness:0.15}));
+      cb.castShadow = true; scene.add(cb); cubes.push({ mesh: cb, lane: l });
     }
-    // 3D Finish Gantry Arch ("05:54 AM · SLA SAVED ✓")
-    const archMat = new THREE.MeshStandardMaterial({color:0xa7f3d0, emissive:0x10b981, emissiveIntensity:1.3});
-    const pL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.65, 0.12), archMat); pL.position.set(0.2, 0.8, -1.6);
-    const pR = pL.clone(); pR.position.set(2.65, 0.8, -1.6);
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.55, 0.14), archMat); topBar.position.set(1.42, 1.55, -1.6);
+    const archMat = new THREE.MeshStandardMaterial({color:0xa7f3d0, emissive:0x10b981, emissiveIntensity:1.35});
+    const pL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.8, 0.14), archMat); pL.position.set(-1.05, 0.9, -1.7);
+    const pR = pL.clone(); pR.position.set(2.45, 0.9, -1.7);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.62, 0.16), archMat); topBar.position.set(0.70, 1.72, -1.7);
     scene.add(pL, pR, topBar);
 
     dynamicHooks.push((P) => {
-      const fly = easeOut(segP(P, 0, 0.5));
-      cam.position.set(lerp(1.0, 0.1, fly), lerp(6.2, 4.8, fly), lerp(12.2*zMul, 10.2*zMul, fly));
+      const fly = easeOut(segP(P, 0, 0.45));
+      cam.position.set(lerp(0.8, 0.0, fly), lerp(6.2, 4.9, fly), lerp(12.2*zMul, 10.2*zMul, fly));
       cam.lookAt(0.0, 1.15, -0.2);
-      badGrp.position.y = 2.65 + 0.35*easeOut(segP(P, 0.2, 0.7));
-      badGrp.rotation.y = P * 0.9;
-      cleanDisc.rotation.y = -P * 1.1;
-      const beamVis = easeOut(segP(P, 0.25, 0.55));
-      beam.scale.set(beamVis, 1, beamVis);
-
+      serCube.position.set(-2.55, 0.34, lerp(3.4, 1.4, P));
       cubes.forEach((c) => {
-        const u = ((P*1.6 + c.lane*0.21) % 1);
-        c.mesh.position.set(0.45 + c.lane*0.64, 0.36, lerp(4.2, -4.4, u));
+        const u = ((P*1.75 + c.lane*0.20) % 1);
+        c.mesh.position.set(-0.65 + c.lane*0.88, 0.36, lerp(4.2, -4.4, u));
         c.mesh.rotation.y = P * 2.5 + c.lane;
       });
 
-      const bP = proj(badGrp.position.clone().add(new THREE.Vector3(0, 0.72, 0)));
-      const cP = proj(cleanDisc.position.clone().add(new THREE.Vector3(0, 0.35, 1.45)));
+      const serP = proj(serCube.position.clone().add(new THREE.Vector3(0, 0.65, 0)));
       const aP = proj(topBar.position);
+      const bP = proj(new THREE.Vector3(0.7, 0.3, 2.2));
       labelSpecs = [
-        { x: bP.x, y: bP.y, txt: S.left || 'v419 BAD', bg:'rgba(127,29,29,0.94)', bd:'#FCA5A5', fg:'#FFFFFF', sc: 1 },
-        { x: cP.x, y: cP.y, txt: S.right || 'v418 CLEAN ✓', bg:'rgba(6,78,59,0.94)', bd:'#6EE7B7', fg:'#FFFFFF', sc: 1 },
-        { x: aP.x, y: aP.y, txt: '05:54 AM · SLA SAVED ✓', bg:'rgba(6,44,32,0.95)', bd:'#34D399', fg:'#FFFFFF', sc: easeOut(segP(P, 0.45, 0.85)) },
+        { x: serP.x, y: serP.y, txt: S.left || 'SERIAL: 06:42 ✕', bg:'rgba(127,29,29,0.94)', bd:'#FCA5A5', fg:'#FFFFFF', sc: 1 },
+        { x: aP.x, y: aP.y, txt: '05:54 AM · SLA SAVED ✓', bg:'rgba(6,44,32,0.96)', bd:'#34D399', fg:'#FFFFFF', sc: easeOut(segP(P, 0.25, 0.65)) },
+        { x: bP.x, y: bP.y, txt: '4x SHARDS · +6m BUFFER · BOD OPEN ✓', bg:'rgba(6,78,59,0.95)', bd:'#6EE7B7', fg:'#A7F3D0', sc: easeOut(segP(P, 0.55, 0.88)) },
       ];
     });
   } else {
-    // 3D Isometric Bridge Pipeline: Oracle Cylinder -> Moving Data Cubes -> Laser Shield -> Snowflake & AWS
+    // SCENE 2 (pipeline_trap): Oracle Cylinder -> Moving Data Cubes -> Laser Shield + Sparks -> Snowflake & AWS w/ Golden Padlocks
     addPtLight(-3.2, 3.2, 1.5, 0x38bdf8, 3.8, 18);
-    const isFix = (kind === 'checkpoint_lab');
-    addPtLight(0.5, 2.5, 1.0, isFix ? 0x10b981 : 0xf43f5e, 4.2, 16);
+    addPtLight(0.5, 2.5, 1.0, 0xf43f5e, 4.2, 16);
 
-    // 3D ORACLE Cylinder
     const oraGrp = new THREE.Group();
     const cyl = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 2.2, 36), new THREE.MeshStandardMaterial({color:0x1d4ed8, metalness:0.65, roughness:0.25}));
     cyl.position.y = 1.1; cyl.castShadow = true; oraGrp.add(cyl);
@@ -355,40 +469,33 @@ if(S.style === 'v33_spline_3d_world'){
       const ring = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.05, 12, 36), new THREE.MeshBasicMaterial({color:0x38bdf8}));
       ring.rotation.x = Math.PI/2; ring.position.y = 0.45 + r*0.65; oraGrp.add(ring);
     }
-    oraGrp.position.set(-3.4, 0, -1.6);
-    scene.add(oraGrp);
+    oraGrp.position.set(-3.4, 0, -1.6); scene.add(oraGrp);
 
-    // Elevated 3D Conveyor Bridge Deck + Columns
     const bridgeDeck = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.24, 1.25), new THREE.MeshStandardMaterial({color:0x1e293b, metalness:0.6, roughness:0.35}));
-    bridgeDeck.position.set(0.2, 0.72, 0.1); bridgeDeck.rotation.y = -0.35; bridgeDeck.castShadow = true;
-    scene.add(bridgeDeck);
+    bridgeDeck.position.set(0.2, 0.72, 0.1); bridgeDeck.rotation.y = -0.35; bridgeDeck.castShadow = true; scene.add(bridgeDeck);
     for(let p=-2;p<=2;p++){
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.72, 12), new THREE.MeshStandardMaterial({color:0x334155}));
-      col.position.set(0.2 + p*1.65*Math.cos(-0.35), 0.35, 0.1 - p*1.65*Math.sin(-0.35));
-      scene.add(col);
+      col.position.set(0.2 + p*1.65*Math.cos(-0.35), 0.35, 0.1 - p*1.65*Math.sin(-0.35)); scene.add(col);
     }
 
-    // Moving Translucent Glowing 3D Data Cubes
     const cubes = [];
     for(let k=0;k<5;k++){
-      const cb = new THREE.Mesh(
-        new THREE.BoxGeometry(0.46, 0.46, 0.46),
-        new THREE.MeshStandardMaterial({color: isFix ? 0x34d399 : 0x22d3ee, emissive: isFix ? 0x10b981 : 0x0ea5e9, emissiveIntensity:1.1, transparent:true, opacity:0.9, roughness:0.15})
-      );
+      const cb = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), new THREE.MeshStandardMaterial({color:0x22d3ee, emissive:0x0ea5e9, emissiveIntensity:1.15, transparent:true, opacity:0.9, roughness:0.15}));
       cb.castShadow = true; scene.add(cb); cubes.push(cb);
     }
 
-    // Red Laser Shield ("MISSING FILE") OR Emerald Checkpoint Console ("60% -> 100%")
-    let shield = null;
-    if(!isFix){
-      shield = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.85, 2.2), new THREE.MeshBasicMaterial({color:0xef4444, transparent:true, opacity:0.62}));
-      shield.position.set(0.45, 1.55, 0.25); shield.rotation.y = -0.35;
-      scene.add(shield);
-      addGlowSprite(0.45, 1.55, 0.25, 3.8, '#EF4444', 0.65);
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.85, 2.2), new THREE.MeshBasicMaterial({color:0xef4444, transparent:true, opacity:0.65}));
+    shield.position.set(0.45, 1.55, 0.25); shield.rotation.y = -0.35; scene.add(shield);
+    addGlowSprite(0.45, 1.55, 0.25, 3.8, '#EF4444', 0.65);
+
+    // 3D Flying Orange Collision Sparks
+    const sparks = [];
+    for(let s=0;s<8;s++){
+      const sp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), new THREE.MeshBasicMaterial({color:0xfdba74}));
+      scene.add(sp); sparks.push(sp);
     }
 
-    // Snowflake Towers & AWS Pod
-    const snf = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.1, 1.15), new THREE.MeshStandardMaterial({color:0x172554, emissive: isFix?0x065f46:0x0c4a6e, emissiveIntensity:0.6, metalness:0.6, roughness:0.3}));
+    const snf = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.1, 1.15), new THREE.MeshStandardMaterial({color:0x172554, emissive:0x0c4a6e, emissiveIntensity:0.6, metalness:0.6, roughness:0.3}));
     snf.position.set(3.4, 1.05, 1.45); snf.castShadow = true; scene.add(snf);
     const aws = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 1.0), new THREE.MeshStandardMaterial({color:0x1f2937, metalness:0.5, roughness:0.35}));
     aws.position.set(2.9, 1.4, -2.0); aws.castShadow = true; scene.add(aws);
@@ -398,34 +505,30 @@ if(S.style === 'v33_spline_3d_world'){
       cam.position.set(lerp(-0.8, 0.0, fly), lerp(6.6, 5.2, fly), lerp(12.8*zMul, 10.6*zMul, fly));
       cam.lookAt(0.1, 1.15, 0.0);
 
-      const maxU = isFix ? 0.96 : 0.48;
       cubes.forEach((cb, k) => {
-        const u = ((P*1.3 + k*0.20) % 1) * maxU;
-        const t = lerp(-3.2, 3.4, u);
-        cb.position.set(t, 1.12, lerp(-1.2, 1.4, u));
+        const u = ((P*1.3 + k*0.20) % 1) * 0.48;
+        cb.position.set(lerp(-3.2, 3.4, u), 1.12, lerp(-1.2, 1.4, u));
         cb.rotation.y = P*2.4 + k;
       });
-      if(shield){
-        const shPop = easeOut(segP(P, 0.22, 0.52));
-        shield.scale.set(1, shPop, 1);
-      }
+      const shPop = easeOut(segP(P, 0.22, 0.52));
+      shield.scale.set(1, shPop, 1);
+      sparks.forEach((sp, s) => {
+        const ang = s*0.78 + P*10;
+        const rad = ((P*1.8 + s*0.12)%1) * 1.1;
+        sp.position.set(0.25 - Math.abs(Math.cos(ang))*rad*0.7, 1.2 + Math.sin(ang)*rad*0.6, 0.2 + Math.sin(ang*1.5)*0.5);
+        sp.visible = P > 0.25;
+      });
 
       const oP = proj(oraGrp.position.clone().add(new THREE.Vector3(0, 2.6, 0)));
       const sP = proj(snf.position.clone().add(new THREE.Vector3(0, 1.4, 0)));
       const aP = proj(aws.position.clone().add(new THREE.Vector3(0, 0.9, 0)));
+      const shP = proj(shield.position);
       labelSpecs = [
         { x: oP.x, y: oP.y, txt: S.left || 'ORACLE', bg:'rgba(10,25,60,0.92)', bd:'#38BDF8', fg:'#FFFFFF', sc: 1 },
-        { x: sP.x, y: sP.y, txt: (isFix ? '✓ ' : '🔒 ') + (S.right || 'SNOWFLAKE'), bg: isFix?'rgba(6,78,59,0.92)':'rgba(15,23,42,0.92)', bd: isFix?'#34D399':'#F59E0B', fg:'#FFFFFF', sc: 1 },
-        { x: aP.x, y: aP.y, txt: (isFix ? '✓ ' : '🔒 ') + (S.mid || 'AWS GLUE'), bg:'rgba(15,23,42,0.92)', bd: isFix?'#34D399':'#F59E0B', fg:'#FDE68A', sc: 1 },
+        { x: shP.x, y: shP.y, txt: S.fault || 'FILE MISSING!', bg:'rgba(127,29,29,0.95)', bd:'#FCA5A5', fg:'#FFFFFF', sc: shPop },
+        { x: sP.x, y: sP.y, txt: '🔒 ' + (S.right || 'SNOWFLAKE'), bg:'rgba(15,23,42,0.92)', bd:'#F59E0B', fg:'#FFFFFF', sc: 1 },
+        { x: aP.x, y: aP.y, txt: '🔒 ' + (S.mid || 'AWS GLUE'), bg:'rgba(15,23,42,0.92)', bd:'#F59E0B', fg:'#FDE68A', sc: 1 },
       ];
-      if(!isFix){
-        const shP = proj(shield.position);
-        labelSpecs.push({ x: shP.x, y: shP.y, txt: S.fault || 'MISSING FILE', bg:'rgba(127,29,29,0.95)', bd:'#FCA5A5', fg:'#FFFFFF', sc: easeOut(segP(P, 0.25, 0.55)) });
-      } else {
-        const pct = Math.round(lerp(S.p_from, S.p_to, easeOut(segP(P, 0.25, 0.90))));
-        const mP = proj(new THREE.Vector3(0.1, 2.35, 0));
-        labelSpecs.push({ x: mP.x, y: mP.y, txt: 'CHECKPOINT ' + S.p_from + '% → ' + pct + '%  ·  MERGE ZERO DUPES ✓', bg:'rgba(6,44,32,0.94)', bd:'#34D399', fg:'#FFFFFF', sc: 1 });
-      }
     });
   }
 }
@@ -784,6 +887,24 @@ function drawHud(P, Wp){
     hctx.restore();
   });
 
+  // Sleek Floating Production Runbook / SQL Command Strip (Right Above Subtitles)
+  if(S.code_line && S.style === 'v33_spline_3d_world'){
+    const cmdA = easeOut(segP(P, 0.18, 0.48));
+    if(cmdA > 0.05){
+      hctx.save();
+      hctx.globalAlpha = cmdA;
+      const boxW = Math.min(W*0.86, 860), boxY = H*0.795;
+      hctx.beginPath(); hctx.roundRect((W-boxW)*0.5, boxY, boxW, 56, 16);
+      hctx.fillStyle = 'rgba(5, 11, 24, 0.86)'; hctx.fill();
+      hctx.strokeStyle = S.acc + 'AA'; hctx.lineWidth = 1.8; hctx.stroke();
+      hctx.fillStyle = '#E2E8F0';
+      hctx.font = '700 ' + Math.round(W*0.019) + 'px Consolas, monospace';
+      hctx.textAlign = 'center';
+      hctx.fillText(S.code_line, W*0.5, boxY + 35, boxW - 44);
+      hctx.restore();
+    }
+  }
+
   // Update Microstep Indicator Badge
   if(stepPill){
     const stepIdx = P < 0.34 ? 1 : (P < 0.68 ? 2 : 3);
@@ -861,6 +982,7 @@ def build_three_cinema_html(
         "p_from": float(vd.get("progress_from", 60)),
         "p_to": float(vd.get("progress_to", 100)),
         "action": str(vd.get("action_label") or "MERGE"),
+        "code_line": "  |  ".join(str(x) for x in (vd.get("code_lines") or [])[:2])[:104],
         "steps": microsteps,
         "nar": str(scene.get("narration") or ""),
     }, ensure_ascii=False)

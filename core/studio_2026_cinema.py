@@ -417,15 +417,22 @@ def generate_cinema_2026_timeline(
 ) -> Dict[str, Any]:
     """Builds a topic-accurate 2026 3D/Isometric storyboard for any of V33-V38."""
     style_key = mode_key if mode_key in CINEMA_2026_MODES else "v33_spline_3d_world"
-    llm_res = _generate_cinema_llm(
-        topic, style_key, tone, duration_mode, audience_level, hook_style, cta_style, cta_keyword
-    )
-
-    if llm_res:
-        raw_scenes = llm_res["scenes"]
-    elif _is_batch_recovery_topic(topic):
+    llm_res = None
+    if _is_batch_recovery_topic(topic):
+        # Use our deterministic 6-stage SOD/BOD/EOD SLA Breach -> Dependency -> Decision Matrix -> Checkpoint -> Rollback -> 05:54 Saved storyboard
         raw_scenes = _fallback_batch_recovery_scenes(topic, style_key, watermark, tone, cta_style, cta_keyword)
+        dur_scale = 0.85 if duration_mode == "short" else (1.22 if duration_mode == "deep_dive" else 1.0)
+        for s in raw_scenes:
+            s["duration"] = round(float(s.get("duration", 5.2)) * dur_scale, 2)
     else:
+        llm_res = _generate_cinema_llm(
+            topic, style_key, tone, duration_mode, audience_level, hook_style, cta_style, cta_keyword
+        )
+        if llm_res:
+            raw_scenes = llm_res["scenes"]
+        else:
+            raw_scenes = []
+    if not raw_scenes:
         # Clean universal dynamic fallback for any non-batch topic
         words = [w for w in re.split(r"[^a-zA-Z0-9_]+", topic) if len(w) >= 3][:4] or ["System", "Pipeline", "Engine"]
         t_short = " ".join(words[:2]).title()
