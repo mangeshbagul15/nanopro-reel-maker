@@ -91,6 +91,10 @@ from core.studio_v32_console import (
     CONSOLE_V32_MODE,
     render_v32_console_scene_frames,
 )
+from core.studio_2026_cinema import (
+    CINEMA_2026_MODES,
+    render_cinema_2026_scene_frames,
+)
 import streamlit.components.v1 as _st_components
 
 
@@ -1306,9 +1310,9 @@ with tab_create:
                     if sc_start - 0.1 <= float(w.get("start", 0.0)) <= sc_end + 0.1
                 ]
                 v_type = str(sc_obj.get("visual_type") or "")
-                if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle", "v9_vibe_coding", "v10_mega_world_pro", "v11_security_supplychain", "v12_radial_canvas", SQL_INTERVIEW_MODE, TOPIC_LAB_MODE, HOLOGRAM_V31_MODE, CONSOLE_V32_MODE) or v_type in STUDIO_PRO_KEYS:
+                if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle", "v9_vibe_coding", "v10_mega_world_pro", "v11_security_supplychain", "v12_radial_canvas", SQL_INTERVIEW_MODE, TOPIC_LAB_MODE, HOLOGRAM_V31_MODE, CONSOLE_V32_MODE) or v_type in STUDIO_PRO_KEYS or v_type in CINEMA_2026_MODES:
                     sc_obj.setdefault("visual_data", {})["watermark"] = channel_watermark
-                    if v_type in (HOLOGRAM_V31_MODE, TOPIC_LAB_MODE, CONSOLE_V32_MODE):
+                    if v_type in (HOLOGRAM_V31_MODE, TOPIC_LAB_MODE, CONSOLE_V32_MODE) or v_type in CINEMA_2026_MODES:
                         sc_obj["visual_data"]["_hide_internal_subs"] = bool(v2_clean_no_subs or chosen_caption_style == "off")
                 if v_type == "v2_vector_storyboard":
                     render_v2_vector_scene_frames(
@@ -1496,6 +1500,17 @@ with tab_create:
                         res_scale=export_scale,
                         frame_ext=export_ext,
                     )
+                elif v_type in CINEMA_2026_MODES:
+                    render_cinema_2026_scene_frames(
+                        sc_obj,
+                        idx_i + 1,
+                        format_ratio=aspect_ratio[0],
+                        scene_words=sc_words,
+                        tone=chosen_tone,
+                        fps=export_fps,
+                        res_scale=export_scale,
+                        frame_ext=export_ext,
+                    )
                 elif v_type in STUDIO_PRO_KEYS:
                     render_studio_pro_scene_frames(
                         sc_obj,
@@ -1558,8 +1573,8 @@ with tab_create:
                 status_box.info(msg)
                 progress_bar.progress(min(79, 69 + int(10 * max(0.0, min(1.0, frac)))))
 
-            _builtin_karaoke_mode = chosen_studio_arch in (TOPIC_LAB_MODE, HOLOGRAM_V31_MODE) or all(
-                str(s.get("visual_type") or "") in (TOPIC_LAB_MODE, HOLOGRAM_V31_MODE)
+            _builtin_karaoke_mode = chosen_studio_arch in (TOPIC_LAB_MODE, HOLOGRAM_V31_MODE) or chosen_studio_arch in CINEMA_2026_MODES or all(
+                str(s.get("visual_type") or "") in (TOPIC_LAB_MODE, HOLOGRAM_V31_MODE) or str(s.get("visual_type") or "") in CINEMA_2026_MODES
                 for s in (aligned_scenes or [])
             )
             effective_caption_style = (
@@ -1977,6 +1992,8 @@ with tab_create:
                                 _render_v31_preview_card(sc, tone=chosen_tone, scale=0.30, card_height=590)
                         elif v_type == CONSOLE_V32_MODE:
                             st.markdown(f"- **Official Portal Console:** `{v_data.get('platform', 'aws')}` • **{v_data.get('panel_title', 'Live Configuration')}** (`{v_data.get('action_label', 'Apply')}`)")
+                        elif v_type in CINEMA_2026_MODES:
+                            st.markdown(f"- **2026 3D Cinema Style:** `{v_type}` • Stage `{v_data.get('stage_kind')}` • Action `{v_data.get('action_label', '')}`")
                         elif v_type in STUDIO_PRO_KEYS:
                             st.markdown(f"- **Pro Studio Engine:** `{sc.get('routed_engine') or v_type}` (`{v_type}`)")
                         elif v_type == "architecture_flow":

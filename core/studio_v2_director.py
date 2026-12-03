@@ -28,6 +28,11 @@ from core.studio_pro_engines import (
     STUDIO_PRO_KEYS,
     generate_studio_pro_timeline,
 )
+from core.studio_2026_cinema import (
+    CINEMA_2026_MODE_OPTIONS,
+    CINEMA_2026_MODES,
+    generate_cinema_2026_timeline,
+)
 from core.tone_engine import (
     ensure_dual_dialogue_for_scene,
     get_tone_directive,
@@ -58,6 +63,7 @@ STUDIO_V2_MODE_OPTIONS = [
     ("v30_topic_ai_lab", "🧪 Studio V30 — AI Topic Lab (Zero-Hardcode · Any Topic/Scenario · Full FX: Camera Zoom, Live Code Lab, Alerts, Quiz, Cheat-Sheet)"),
     ("v31_cyber_hologram", "🌌 Studio V31 — 2.5D Cyber Hologram Director (1,040 Archetypes · 25 Pillars · Brand/ETL/SAP/ER/IDE)"),
     ("v32_official_console", "🌐 Studio V32 — Official Console & UI Walkthrough (AWS · Snowflake · Airflow · Oracle · Antigravity)"),
+    *CINEMA_2026_MODE_OPTIONS,
 ]
 
 
@@ -83,7 +89,7 @@ def is_studio_v2_mode(mode_key: str) -> bool:
         "v32_official_console",
         "v5_live_ide",
         "v7_blueprint_whiteboard",
-    ) or mk in STUDIO_PRO_KEYS
+    ) or mk in STUDIO_PRO_KEYS or mk in CINEMA_2026_MODES
 
 
 def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto") -> str:
@@ -123,6 +129,8 @@ def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto"
         return "cyber_hologram"
     if mk == "v32_official_console":
         return "official_console"
+    if mk in CINEMA_2026_MODES:
+        return mk
 
     low = f" {str(topic or '').lower()} "
     radial_kw = (
@@ -6164,6 +6172,19 @@ def generate_v2_timeline(
         from core.studio_v32_console import generate_v32_console_timeline
         tl = generate_v32_console_timeline(
             topic,
+            tone=tone,
+            duration_mode=duration_mode,
+            voice=voice,
+            watermark=wm_clean,
+            audience_level=audience_level,
+            hook_style=hook_style,
+            cta_style=cta_style,
+            cta_keyword=cta_keyword,
+        )
+    elif sub in CINEMA_2026_MODES:
+        tl = generate_cinema_2026_timeline(
+            topic,
+            mode_key=sub,
             tone=tone,
             duration_mode=duration_mode,
             voice=voice,
