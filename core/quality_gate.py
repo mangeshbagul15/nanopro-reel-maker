@@ -539,10 +539,11 @@ def _apply_surgical_scene_repair(
     sc["visual_data"] = vd
     itype = str(defect.get("issue_type") or "layout_mismatch")
 
-    # Preserve isolated Studio V2–V30 architectures intact
+    # Preserve isolated Studio V2–V39 architectures intact
     if str(sc.get("visual_type") or "").startswith((
         "v2_", "v3_", "v4_", "v5_", "v6_", "v7_", "v8_", "v9_", "v10_", "v11_", "v12_",
-        "v17_", "v18_", "v19_", "v21_", "v23_", "v24_", "v25_", "v26_", "v27_", "v28_", "v29_", "v30_", "v31_",
+        "v17_", "v18_", "v19_", "v21_", "v23_", "v24_", "v25_", "v26_", "v27_", "v28_",
+        "v29_", "v30_", "v31_", "v32_", "v33_", "v34_", "v35_", "v36_", "v37_", "v38_", "v39_",
     )):
         return sc, f"S{scene_idx+1}: Kept isolated Studio architecture intact"
 
