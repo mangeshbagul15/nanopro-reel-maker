@@ -622,7 +622,7 @@ def _build_sql_poster_4k_html(
 <html><head><meta charset="utf-8"/>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
-html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Inter',-apple-system,sans-serif;background:radial-gradient(circle at 50% 18%,#1D439E 0%,#0D2056 46%,#050D29 100%);color:#0F172A}}
+html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Inter',-apple-system,sans-serif;background:radial-gradient(circle at 50% 14%,#131C33 0%,#091021 36%,#10131A 68%,#040508 100%);color:#0F172A}}
 .poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:12px}}
 .header{{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:3px solid #FACC15;flex-shrink:0}}
 .brand-left{{display:flex;align-items:center;gap:14px}}
@@ -635,7 +635,7 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Inte
 .track-sub{{font-size:18px;font-weight:600;color:#E2E8F0;margin-top:3px}}
 .pill-row{{display:flex;align-items:center;gap:12px;margin-top:10px;flex-shrink:0}}
 .pill-scen{{background:#FACC15;color:#0F172A;font-size:20px;font-weight:900;padding:7px 22px;border-radius:999px;letter-spacing:.4px}}
-.pill-domain{{background:rgba(30,58,138,.78);border:1.5px solid rgba(147,197,253,.30);color:#FFF;font-size:20px;font-weight:700;padding:7px 20px;border-radius:999px;display:flex;align-items:center;gap:8px}}
+.pill-domain{{background:rgba(17,24,39,.86);border:1.5px solid rgba(148,163,184,.34);color:#FFF;font-size:20px;font-weight:700;padding:7px 20px;border-radius:999px;display:flex;align-items:center;gap:8px}}
 .cards-area{{{poster_grid_css}}}
 .card{{border-radius:18px;overflow:hidden;background:#FFF;box-shadow:0 14px 34px rgba(2,6,23,.48);border:1px solid rgba(255,255,255,.16);display:flex;flex-direction:column;min-height:0}}
 .card-flex{{flex:1 1 auto;min-height:0}}
@@ -679,7 +679,7 @@ table.cmp-tbl tr:nth-child(even) td{{background:#FAF5FF}}
 table.cmp-tbl tr:last-child td{{border-bottom:none}}
 .fu-tip{{background:#F5F3FF;border:1.5px solid #DDD6FE;border-radius:10px;padding:9px 12px;font-size:18px;font-weight:800;color:#4C1D95;line-height:1.3}}
 .karaoke-zone{{display:flex;justify-content:center;align-items:center;min-height:102px;flex-shrink:0}}
-.karaoke-pill{{max-width:98%;padding:14px 26px;border-radius:18px;background:rgba(6,15,44,.92);border:2px solid rgba(250,204,21,.48);box-shadow:0 12px 30px rgba(0,0,0,.55);text-align:center;font-size:30px;line-height:1.34;font-weight:800;color:#E2E8F0}}
+.karaoke-pill{{max-width:98%;padding:14px 26px;border-radius:18px;background:rgba(6,8,14,.94);border:2px solid rgba(250,204,21,.48);box-shadow:0 12px 30px rgba(0,0,0,.65);text-align:center;font-size:30px;line-height:1.34;font-weight:800;color:#E2E8F0}}
 .karaoke-pill:empty{{display:none}}
 .k-hi{{color:#0F172A;background:#FACC15;padding:1px 10px;border-radius:8px;font-weight:900;box-shadow:0 0 16px rgba(250,204,21,.5)}}
 </style></head>
@@ -871,7 +871,7 @@ def render_sql_poster_4k_scene_frames(
 
     # Graceful headless Pillow fallback
     from PIL import Image, ImageDraw
-    img = Image.new("RGB", (int(w * eff_scale), int(h * eff_scale)), (7, 16, 48))
+    img = Image.new("RGB", (int(w * eff_scale), int(h * eff_scale)), (6, 8, 14))
     dr = ImageDraw.Draw(img)
     dr.text((120, 220), f"{poster.get('scenario_label', 'SCENARIO 01')}\n{poster.get('question_hinglish', '')}", fill=(250, 204, 21))
     for f in range(total_frames):
