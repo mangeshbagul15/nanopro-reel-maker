@@ -546,7 +546,7 @@ def _build_sql_poster_4k_html(
     out_cols = [str(c) for c in (poster.get("output_columns") or ["Result"])[:4]]
     chips_html = "".join(f'<div class="q-chip"><span class="dot-r"></span>{_esc(c)}</div>' for c in out_cols)
 
-    # Render 1 or 2 sample input tables cleanly
+    # Render 1 or 2 sample input tables cleanly (supports up to 12 rows w/ auto-scroll if oversized)
     tables = list(poster.get("input_tables") or [])[:2]
     is_dual = len(tables) >= 2
     t_title = (
@@ -554,12 +554,15 @@ def _build_sql_poster_4k_html(
         if is_dual
         else f"Sample Input - {_esc((tables[0] if tables else {}).get('title') or 'TABLE')}"
     )
+    max_tbl_rows = 0
     tbl_blocks = []
     for tbl in tables:
         ths = "".join(f"<th>{_esc(hd)}</th>" for hd in (tbl.get("headers") or [])[:6])
         hi_set = set(int(x) for x in (tbl.get("highlight_rows") or []) if isinstance(x, int) or str(x).isdigit())
+        t_rows = list(tbl.get("rows") or [])[:12]
+        max_tbl_rows = max(max_tbl_rows, len(t_rows))
         rows_html = []
-        for r_idx, row in enumerate((tbl.get("rows") or [])[:7]):
+        for r_idx, row in enumerate(t_rows):
             cls = ' class="c-teal"' if r_idx in hi_set else ""
             tds = "".join(
                 f"<td{cls}>{_esc(val)}</td>"
@@ -572,14 +575,17 @@ def _build_sql_poster_4k_html(
     sql_title = _esc(poster.get("sql_title") or "SQL Solution")
     sql_raw = str(poster.get("sql_code") or "SELECT * FROM TRANSACTIONS;")
     sql_lines = sql_raw.splitlines()
-    sql_fs = 19 if len(sql_lines) <= 8 else (17 if len(sql_lines) <= 10 else 15)
+    sql_fs = 24 if len(sql_lines) <= 7 else (22 if len(sql_lines) <= 10 else 19)
     sql_html = _highlight_sql(sql_raw)
 
     exp = dict(poster.get("expected_output") or {})
-    exp_ths = "".join(f"<th>{_esc(hd)}</th>" for hd in (exp.get("headers") or ["RESULT"])[:4])
+    exp_headers = list(exp.get("headers") or ["RESULT"])[:5]
+    exp_ths = "".join(f"<th>{_esc(hd)}</th>" for hd in exp_headers)
+    exp_row_list = list(exp.get("rows") or [["OK"]])[:8]
+    exp_fs = 23 if len(exp_row_list) <= 2 and len(exp_headers) <= 2 else 20
     exp_rows = []
-    for row in (exp.get("rows") or [["OK"]])[:4]:
-        tds = "".join(f'<td class="c-teal">{_esc(v)}</td>' for v in list(row)[:4])
+    for row in exp_row_list:
+        tds = "".join(f'<td class="c-teal">{_esc(v)}</td>' for v in list(row)[:5])
         exp_rows.append(f"<tr>{tds}</tr>")
     badge_txt = _esc(exp.get("badge_text") or "Result Found!")
 
@@ -588,7 +594,7 @@ def _build_sql_poster_4k_html(
         fu_title = f"Interview Follow-up: {fu_title}"
     fu_ths = "".join(f"<th>{_esc(hd)}</th>" for hd in (poster.get("followup_headers") or ["Option A", "Option B"])[:3])
     fu_rows = []
-    for row in (poster.get("followup_rows") or [])[:3]:
+    for row in (poster.get("followup_rows") or [])[:5]:
         tds = "".join(f"<td>{_esc(v)}</td>" for v in list(row)[:3])
         fu_rows.append(f"<tr>{tds}</tr>")
     fu_tip = _esc(poster.get("followup_tip") or "")
@@ -600,73 +606,80 @@ def _build_sql_poster_4k_html(
     )
     is_wide = w > h
     pad_css = (
-        "38px 54px 72px"
+        "32px 48px 64px"
         if is_wide
-        else ("48px 50px 110px" if w == h else ("108px 72px 248px 66px" if not hide_subs else "92px 68px 110px"))
+        else ("40px 44px 100px" if w == h else ("94px 56px 226px 48px" if not hide_subs else "84px 52px 92px"))
     )
     poster_grid_css = (
-        "display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:stretch;"
+        "display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch;flex:1;min-height:0;"
         if is_wide
-        else "display:flex;flex-direction:column;gap:14px;flex:1;min-height:0;justify-content:space-between;"
+        else "display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;"
     )
+    split_cols = "0.42fr 0.58fr" if len(exp_headers) >= 3 else "0.38fr 0.62fr"
+    tbl_fs = "18.5px" if is_dual else ("21px" if max_tbl_rows <= 6 else "18.5px")
 
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
 html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Inter',-apple-system,sans-serif;background:radial-gradient(circle at 50% 18%,#1D439E 0%,#0D2056 46%,#050D29 100%);color:#0F172A}}
-.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:14px;justify-content:space-between}}
-.header{{display:flex;justify-content:space-between;align-items:center;padding-bottom:13px;border-bottom:3px solid #FACC15;flex-shrink:0}}
+.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:12px}}
+.header{{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:3px solid #FACC15;flex-shrink:0}}
 .brand-left{{display:flex;align-items:center;gap:14px}}
 .ig-icon{{width:56px;height:56px;border-radius:15px;background:linear-gradient(135deg,#F58529 0%,#DD2A7B 50%,#515BD4 100%);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(221,42,123,.35)}}
-.brand-title{{font-size:36px;font-weight:900;letter-spacing:-.5px;line-height:1.05;color:#FFF}}
+.brand-title{{font-size:38px;font-weight:900;letter-spacing:-.5px;line-height:1.05;color:#FFF}}
 .brand-title span{{color:#FACC15}}
-.brand-sub{{font-size:17px;font-weight:600;color:#BFDBFE;margin-top:2px}}
+.brand-sub{{font-size:18px;font-weight:600;color:#BFDBFE;margin-top:2px}}
 .header-right{{text-align:right}}
-.track-title{{font-size:40px;font-weight:900;color:#FACC15;line-height:1.05}}
-.track-sub{{font-size:17px;font-weight:600;color:#E2E8F0;margin-top:3px}}
-.pill-row{{display:flex;align-items:center;gap:12px;margin-top:12px;flex-shrink:0}}
-.pill-scen{{background:#FACC15;color:#0F172A;font-size:19px;font-weight:900;padding:7px 20px;border-radius:999px;letter-spacing:.4px}}
-.pill-domain{{background:rgba(30,58,138,.78);border:1.5px solid rgba(147,197,253,.30);color:#FFF;font-size:19px;font-weight:700;padding:7px 18px;border-radius:999px;display:flex;align-items:center;gap:8px}}
+.track-title{{font-size:42px;font-weight:900;color:#FACC15;line-height:1.05}}
+.track-sub{{font-size:18px;font-weight:600;color:#E2E8F0;margin-top:3px}}
+.pill-row{{display:flex;align-items:center;gap:12px;margin-top:10px;flex-shrink:0}}
+.pill-scen{{background:#FACC15;color:#0F172A;font-size:20px;font-weight:900;padding:7px 22px;border-radius:999px;letter-spacing:.4px}}
+.pill-domain{{background:rgba(30,58,138,.78);border:1.5px solid rgba(147,197,253,.30);color:#FFF;font-size:20px;font-weight:700;padding:7px 20px;border-radius:999px;display:flex;align-items:center;gap:8px}}
 .cards-area{{{poster_grid_css}}}
-.card{{border-radius:16px;overflow:hidden;background:#FFF;box-shadow:0 14px 34px rgba(2,6,23,.48);border:1px solid rgba(255,255,255,.14);display:flex;flex-direction:column}}
-.card-head{{padding:10px 20px;font-size:21px;font-weight:800;color:#FFF;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}}
+.card{{border-radius:18px;overflow:hidden;background:#FFF;box-shadow:0 14px 34px rgba(2,6,23,.48);border:1px solid rgba(255,255,255,.16);display:flex;flex-direction:column;min-height:0}}
+.card-flex{{flex:1 1 auto;min-height:0}}
+.card-head{{padding:11px 22px;font-size:25px;font-weight:900;color:#FFF;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}}
 .head-crimson{{background:linear-gradient(90deg,#C81E42,#A21332)}}
 .head-blue{{background:linear-gradient(90deg,#2563EB,#1D4ED8)}}
 .head-green{{background:linear-gradient(90deg,#16A34A,#15803D)}}
 .head-purple{{background:linear-gradient(90deg,#7C3AED,#5B21B6)}}
-.q-body{{background:#FFF6F7;padding:14px 20px}}
-.q-text{{font-size:20px;line-height:1.38;font-weight:600;color:#1E293B}}
-.q-ask{{margin-top:8px;font-size:19px;font-weight:800;color:#B91C1C}}
-.q-bullets{{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}}
-.q-chip{{background:#FFF;border:1.5px solid #FECDD3;border-radius:9px;padding:6px 14px;font-size:17px;font-weight:700;color:#1E293B;display:flex;align-items:center;gap:8px}}
-.dot-r{{width:8px;height:8px;border-radius:50%;background:#E11D48;display:inline-block}}
-.tbl-wrap{{padding:4px 0 6px;background:#FFF;display:grid;grid-template-columns:{"1fr 1.25fr" if is_dual else "1fr"};gap:12px}}
-.sub-tname{{font-size:15px;font-weight:800;color:#1E40AF;padding:6px 16px 4px;letter-spacing:.3px}}
-table.data-tbl{{width:100%;border-collapse:collapse;font-size:{"16px" if is_dual else "17.5px"}}}
-table.data-tbl th{{background:#EFF6FF;color:#1E40AF;font-weight:800;text-align:left;padding:8px 16px;font-size:15px;border-bottom:2px solid #DBEAFE}}
+.scroll-box{{overflow-y:auto;min-height:0;scrollbar-width:thin;scrollbar-color:rgba(100,116,139,.45) transparent}}
+.scroll-box::-webkit-scrollbar{{width:7px}}
+.scroll-box::-webkit-scrollbar-thumb{{background:rgba(100,116,139,.45);border-radius:99px}}
+.q-body{{background:#FFF6F7;padding:16px 22px;flex:1}}
+.q-text{{font-size:24px;line-height:1.36;font-weight:700;color:#1E293B}}
+.q-ask{{margin-top:9px;font-size:22px;font-weight:800;color:#B91C1C}}
+.q-bullets{{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}}
+.q-chip{{background:#FFF;border:1.5px solid #FECDD3;border-radius:10px;padding:7px 16px;font-size:20px;font-weight:800;color:#1E293B;display:flex;align-items:center;gap:9px}}
+.dot-r{{width:9px;height:9px;border-radius:50%;background:#E11D48;display:inline-block}}
+.tbl-wrap{{padding:6px 0 8px;background:#FFF;display:grid;grid-template-columns:{"1fr 1.25fr" if is_dual else "1fr"};gap:12px;flex:1}}
+.sub-tname{{font-size:17px;font-weight:900;color:#1E40AF;padding:6px 16px 4px;letter-spacing:.3px}}
+table.data-tbl{{width:100%;border-collapse:collapse;font-size:{tbl_fs}}}
+table.data-tbl th{{background:#EFF6FF;color:#1E40AF;font-weight:900;text-align:left;padding:9px 14px;font-size:17.5px;border-bottom:2px solid #DBEAFE;position:sticky;top:0;z-index:2}}
 table.data-tbl th:last-child,table.data-tbl td:last-child{{text-align:right}}
-table.data-tbl td{{padding:6.5px 16px;border-bottom:1px solid #F1F5F9;font-weight:600;color:#1E293B}}
+table.data-tbl td{{padding:7.5px 14px;border-bottom:1px solid #F1F5F9;font-weight:700;color:#1E293B}}
 table.data-tbl tr:nth-child(even) td{{background:#F8FAFC}}
 table.data-tbl tr:last-child td{{border-bottom:none}}
 .c-teal{{color:#047857 !important;font-weight:800 !important}}
-.mac-dots{{display:flex;gap:7px}}
-.mdot{{width:12px;height:12px;border-radius:50%;display:inline-block}}
-.sql-body{{background:#0D1526;padding:15px 22px;font-family:'Cascadia Code','Consolas',monospace;font-size:{sql_fs}px;line-height:1.42;color:#E2E8F0;white-space:pre-wrap;word-break:break-word}}
+.mac-dots{{display:flex;gap:8px}}
+.mdot{{width:13px;height:13px;border-radius:50%;display:inline-block}}
+.sql-body{{background:#0D1526;padding:16px 22px;font-family:'Cascadia Code','Consolas',monospace;font-size:{sql_fs}px;line-height:1.42;color:#E2E8F0;white-space:pre-wrap;word-break:break-word;flex:1}}
 .kw{{color:#60A5FA;font-weight:700}}.fn{{color:#C084FC;font-weight:700}}.nm{{color:#FBBF24;font-weight:700}}.st{{color:#34D399}}.cm{{color:#94A3B8;font-style:italic}}
-.split-row{{display:grid;grid-template-columns:0.38fr 0.62fr;gap:16px}}
+.split-row{{display:grid;grid-template-columns:{split_cols};gap:14px;min-height:0;flex:1 1 auto}}
 .out-body{{padding:6px 0 12px;background:#FFF;display:flex;flex-direction:column;justify-content:space-between;flex:1}}
-.res-badge{{margin:10px 14px 0;background:#ECFDF5;border:1.5px solid #A7F3D0;border-radius:10px;padding:8px 12px;color:#065F46;font-size:17px;font-weight:800;display:flex;align-items:center;gap:8px}}
-.chk-circle{{width:22px;height:22px;border-radius:50%;background:#10B981;color:#FFF;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;flex-shrink:0}}
-.fu-body{{padding:8px 16px 12px;background:#FFF;display:flex;flex-direction:column;justify-content:space-between;gap:8px;flex:1}}
-table.cmp-tbl{{width:100%;border-collapse:collapse;font-size:16.5px}}
-table.cmp-tbl th{{text-align:left;padding:6px 6px;color:#5B21B6;font-weight:900;font-size:16.5px;border-bottom:2px solid #EDE9FE}}
-table.cmp-tbl td{{padding:6px 6px;color:#1E293B;font-weight:600;border-bottom:1px solid #F1F5F9;line-height:1.25}}
+.out-body table.data-tbl{{font-size:{exp_fs}px}}
+.res-badge{{margin:10px 14px 0;background:#ECFDF5;border:1.5px solid #A7F3D0;border-radius:10px;padding:9px 14px;color:#065F46;font-size:20px;font-weight:800;display:flex;align-items:center;gap:8px}}
+.chk-circle{{width:24px;height:24px;border-radius:50%;background:#10B981;color:#FFF;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;flex-shrink:0}}
+.fu-body{{padding:10px 16px 12px;background:#FFF;display:flex;flex-direction:column;justify-content:space-between;gap:8px;flex:1}}
+table.cmp-tbl{{width:100%;border-collapse:collapse;font-size:19px}}
+table.cmp-tbl th{{text-align:left;padding:7px 7px;color:#5B21B6;font-weight:900;font-size:19.5px;border-bottom:2px solid #EDE9FE;background:#FFF;position:sticky;top:0;z-index:2}}
+table.cmp-tbl td{{padding:7px 7px;color:#1E293B;font-weight:700;border-bottom:1px solid #F1F5F9;line-height:1.28}}
 table.cmp-tbl tr:nth-child(even) td{{background:#FAF5FF}}
 table.cmp-tbl tr:last-child td{{border-bottom:none}}
-.fu-tip{{background:#F5F3FF;border:1.5px solid #DDD6FE;border-radius:9px;padding:8px 11px;font-size:15.5px;font-weight:700;color:#4C1D95;line-height:1.3}}
-.karaoke-zone{{display:flex;justify-content:center;align-items:center;min-height:106px;flex-shrink:0}}
-.karaoke-pill{{max-width:98%;padding:14px 26px;border-radius:18px;background:rgba(6,15,44,.90);border:2px solid rgba(250,204,21,.45);box-shadow:0 12px 30px rgba(0,0,0,.55);text-align:center;font-size:27px;line-height:1.34;font-weight:800;color:#E2E8F0}}
+.fu-tip{{background:#F5F3FF;border:1.5px solid #DDD6FE;border-radius:10px;padding:9px 12px;font-size:18px;font-weight:800;color:#4C1D95;line-height:1.3}}
+.karaoke-zone{{display:flex;justify-content:center;align-items:center;min-height:102px;flex-shrink:0}}
+.karaoke-pill{{max-width:98%;padding:14px 26px;border-radius:18px;background:rgba(6,15,44,.92);border:2px solid rgba(250,204,21,.48);box-shadow:0 12px 30px rgba(0,0,0,.55);text-align:center;font-size:30px;line-height:1.34;font-weight:800;color:#E2E8F0}}
 .karaoke-pill:empty{{display:none}}
 .k-hi{{color:#0F172A;background:#FACC15;padding:1px 10px;border-radius:8px;font-weight:900;box-shadow:0 0 16px rgba(250,204,21,.5)}}
 </style></head>
@@ -689,24 +702,24 @@ table.cmp-tbl tr:last-child td{{border-bottom:none}}
   <div class="cards-area">
     <div class="card">
       <div class="card-head head-crimson">Interview Question</div>
-      <div class="q-body"><div class="q-text">{q_text}</div><div class="q-ask">{ask_line}</div><div class="q-bullets">{chips_html}</div></div>
+      <div class="q-body scroll-box"><div class="q-text">{q_text}</div><div class="q-ask">{ask_line}</div><div class="q-bullets">{chips_html}</div></div>
     </div>
-    <div class="card">
+    <div class="card card-flex">
       <div class="card-head head-blue">{t_title}</div>
-      <div class="tbl-wrap">{"".join(tbl_blocks)}</div>
+      <div class="tbl-wrap scroll-box">{"".join(tbl_blocks)}</div>
     </div>
-    <div class="card">
+    <div class="card card-flex">
       <div class="card-head head-green"><span>{sql_title}</span><span class="mac-dots"><span class="mdot" style="background:#FF5F56"></span><span class="mdot" style="background:#FFBD2E"></span><span class="mdot" style="background:#27C93F"></span></span></div>
-      <div class="sql-body">{sql_html}</div>
+      <div class="sql-body scroll-box">{sql_html}</div>
     </div>
     <div class="split-row">
       <div class="card">
         <div class="card-head head-green">Expected Output</div>
-        <div class="out-body"><table class="data-tbl"><thead><tr>{exp_ths}</tr></thead><tbody>{"".join(exp_rows)}</tbody></table><div class="res-badge"><span class="chk-circle">&#10003;</span>{badge_txt}</div></div>
+        <div class="out-body scroll-box"><table class="data-tbl"><thead><tr>{exp_ths}</tr></thead><tbody>{"".join(exp_rows)}</tbody></table><div class="res-badge"><span class="chk-circle">&#10003;</span>{badge_txt}</div></div>
       </div>
       <div class="card">
         <div class="card-head head-purple">{fu_title}</div>
-        <div class="fu-body"><table class="cmp-tbl"><thead><tr>{fu_ths}</tr></thead><tbody>{"".join(fu_rows)}</tbody></table>{f'<div class="fu-tip">{fu_tip}</div>' if fu_tip else ""}</div>
+        <div class="fu-body scroll-box"><table class="cmp-tbl"><thead><tr>{fu_ths}</tr></thead><tbody>{"".join(fu_rows)}</tbody></table>{f'<div class="fu-tip">{fu_tip}</div>' if fu_tip else ""}</div>
       </div>
     </div>
   </div>
@@ -715,9 +728,22 @@ table.cmp-tbl tr:last-child td{{border-bottom:none}}
 </div>
 <script>
 (function(){{
-  window.__setKaraoke = function(htmlStr){{
+  window.__hasOverflow = function(){{
+    var boxes = document.querySelectorAll('.scroll-box');
+    for(var i=0;i<boxes.length;i++){{ if(boxes[i].scrollHeight > boxes[i].clientHeight + 4) return true; }}
+    return false;
+  }};
+  window.__setKaraoke = function(htmlStr, lp){{
     var el = document.getElementById('kara');
     if(el) el.innerHTML = htmlStr || '';
+    if(typeof lp === 'number'){{
+      var t = Math.max(0, Math.min(1, (lp - 0.18) / 0.68));
+      var boxes = document.querySelectorAll('.scroll-box');
+      for(var i=0;i<boxes.length;i++){{
+        var maxS = boxes[i].scrollHeight - boxes[i].clientHeight;
+        if(maxS > 4) boxes[i].scrollTop = Math.round(maxS * t);
+      }}
+    }}
   }};
 }})();
 </script>
@@ -791,11 +817,7 @@ def render_sql_poster_4k_scene_frames(
                     pg.screenshot(path=str(LATEST_4K_POSTER_PNG), type="png")
 
                 pg.set_content(html_doc, wait_until="domcontentloaded", timeout=45000)
-                cdp = None
-                try:
-                    cdp = ctx.new_cdp_session(pg)
-                except Exception:
-                    cdp = None
+                has_overflow = bool(pg.evaluate("() => window.__hasOverflow && window.__hasOverflow()"))
 
                 sc_start = float(scene.get("start_time", 0.0))
                 words_ts = list(scene_words or [])
@@ -808,17 +830,19 @@ def render_sql_poster_4k_scene_frames(
                     out_file = out_dir / f"frame_{f:04d}.{ext}"
 
                     if hide_subs or not nar_words:
-                        state_key = "STATIC"
                         kara_html = ""
+                        word_key = "STATIC"
                     else:
                         hi = min(len(nar_words) - 1, max(0, int(wb * len(nar_words))))
                         start_i = (hi // 8) * 8
                         chunk = nar_words[start_i : start_i + 8]
-                        state_key = f"{start_i}:{hi}"
+                        word_key = f"{start_i}:{hi}"
                         kara_html = " ".join(
                             (f'<span class="k-hi">{_esc(wd)}</span>' if start_i + k == hi else _esc(wd))
                             for k, wd in enumerate(chunk)
                         )
+                    scroll_step = int(round(lin_p * 24)) if has_overflow else 0
+                    state_key = f"{word_key}:{scroll_step}"
 
                     if state_key in cache_frames and cache_frames[state_key].exists():
                         try:
@@ -827,10 +851,10 @@ def render_sql_poster_4k_scene_frames(
                             shutil.copyfile(cache_frames[state_key], out_file)
                         continue
 
-                    if not hide_subs:
+                    if (not hide_subs) or has_overflow:
                         pg.evaluate(
-                            "(h) => new Promise((res) => { if (window.__setKaraoke) window.__setKaraoke(h); requestAnimationFrame(() => requestAnimationFrame(res)); })",
-                            kara_html,
+                            "(args) => new Promise((res) => { if (window.__setKaraoke) window.__setKaraoke(args.h, args.p); requestAnimationFrame(() => requestAnimationFrame(res)); })",
+                            {"h": kara_html, "p": lin_p if has_overflow else None},
                         )
 
                     if ext == "png":
