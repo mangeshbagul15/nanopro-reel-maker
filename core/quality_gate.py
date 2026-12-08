@@ -89,23 +89,29 @@ def _audit_scene_pixels_cv(
 
     probe_path = frames[int(len(frames) * 0.78)]
     try:
-        arr = np.asarray(Image.open(probe_path).convert("RGB"), dtype=np.int16)
+        with Image.open(probe_path) as im_src:
+            im_rgb = im_src.convert("RGB")
+            # Downsample 4K frames to <=960px for fast CV audit without 190+ MiB float64 allocations
+            if max(im_rgb.size) > 960:
+                im_rgb.thumbnail((960, 960), Image.Resampling.BILINEAR)
+            arr = np.asarray(im_rgb, dtype=np.int16)
     except Exception:
         return {"scene_idx": scene_idx, "cv_score": 55.0, "issues": ["corrupt_frame"], "fg_ratio": 0.0}
 
     h, w, _ = arr.shape
+    c_sz = max(8, min(24, int(min(h, w) * 0.025)))
     # Sample perimeter corner bands to approximate canvas background brightness/color dynamically
     corners = np.concatenate([
-        arr[:24, :24].reshape(-1, 3),
-        arr[:24, w - 24:].reshape(-1, 3),
-        arr[h - 24:, :24].reshape(-1, 3),
-        arr[h - 24:, w - 24:].reshape(-1, 3),
+        arr[:c_sz, :c_sz].reshape(-1, 3),
+        arr[:c_sz, w - c_sz:].reshape(-1, 3),
+        arr[h - c_sz:, :c_sz].reshape(-1, 3),
+        arr[h - c_sz:, w - c_sz:].reshape(-1, 3),
     ], axis=0)
-    bg_med = np.median(corners, axis=0)
+    bg_med = np.median(corners, axis=0).astype(np.int16)
     diff = np.abs(arr - bg_med).max(axis=2)
     fg_mask = diff > 26
 
-    # Body region excluding top 105px chrome bar & bottom 80px edge
+    # Body region excluding top 6% chrome bar & bottom 6% edge
     body_h0 = int(h * 0.06)
     body_h1 = int(h * 0.94)
     body_mask = fg_mask[body_h0:body_h1, :]
@@ -118,8 +124,8 @@ def _audit_scene_pixels_cv(
         issues.append("overcrowded_frame")
         penalties += 10.0
 
-    # Left/right outer bleed edge check (20px gutter outside x0=64..x1=1016)
-    gutter_w = max(8, int(w * 0.018))
+    # Left/right outer bleed edge check
+    gutter_w = max(6, int(w * 0.018))
     left_edge_ink = float(fg_mask[int(h * 0.16):int(h * 0.78), :gutter_w].mean())
     right_edge_ink = float(fg_mask[int(h * 0.16):int(h * 0.78), w - gutter_w:].mean())
     if left_edge_ink > 0.08 or right_edge_ink > 0.08:
@@ -129,7 +135,7 @@ def _audit_scene_pixels_cv(
     # Check bottom caption safe-zone congestion when subtitles are ON on 9:16
     if format_ratio == "9:16" and caption_style != "off":
         sub_y0 = int(h * (0.765 if platform_safe_zone == "instagram_reels" else 0.80))
-        sub_y1 = min(h - 40, sub_y0 + 180)
+        sub_y1 = min(h - max(16, int(h * 0.02)), sub_y0 + max(60, int(h * 0.095)))
         sub_ink = float(fg_mask[sub_y0:sub_y1, int(w * 0.12):int(w * 0.88)].mean())
         if sub_ink > 0.56:
             issues.append("subtitle_safezone_overlap")
