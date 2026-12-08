@@ -98,6 +98,7 @@ from core.studio_2026_cinema import (
 from core.studio_sql_poster_4k import (
     LATEST_4K_POSTER_PNG,
     SQL_POSTER_4K_MODE,
+    generate_sql_poster_portrait_thumbnail,
     render_sql_poster_4k_scene_frames,
 )
 import streamlit.components.v1 as _st_components
@@ -1015,6 +1016,48 @@ with tab_create:
         render_eta_box = st.empty()
         _paint_eta(render_eta_box, "Ready", 0, datetime.now(), _base_est_secs, running=False)
 
+        _cur_var = int(st.session_state.get("v39_thumb_variant", 0))
+        _next_num = (_cur_var % 4) + 1
+        if st.button(
+            f"🎨 Scene-1 Portrait Thumbnail (Style {_next_num}/4)",
+            key="right_panel_portrait_thumb_btn",
+            width="stretch",
+            help="Creates an Instagram Reels crop-safe 9:16 portrait cover from Scene 1. Click again for a different visual variation!",
+        ):
+            _t_src = str(st.session_state.get("user_prompt_input") or st.session_state.get("v39_latest_topic") or "").strip()
+            _cached_poster = st.session_state.get("v39_latest_poster")
+            if not _t_src and not _cached_poster:
+                st.warning("Topic or Scenario box madhe topic taka kiwa video generate kara.")
+            else:
+                with st.spinner(f"🎨 Creating Scene-1 IG-Safe Portrait Thumbnail (Style {_next_num}/4)..."):
+                    try:
+                        _p_thumb, _p_style = generate_sql_poster_portrait_thumbnail(
+                            topic=_t_src or "SQL Interview Scenario",
+                            poster=_cached_poster if _t_src == str(st.session_state.get("v39_latest_topic") or "").strip() else None,
+                            watermark=channel_watermark,
+                            variant_idx=_cur_var,
+                            tone=chosen_tone,
+                        )
+                        st.session_state["v39_thumb_variant"] = _cur_var + 1
+                        st.session_state["v39_portrait_thumb_path"] = str(_p_thumb)
+                        st.session_state["v39_portrait_thumb_style"] = f"Style {_next_num}/4: {_p_style}"
+                    except Exception as _th_ex:
+                        st.error(f"Thumbnail error: {_th_ex}")
+
+        _saved_pthumb = st.session_state.get("v39_portrait_thumb_path")
+        if _saved_pthumb and Path(_saved_pthumb).exists():
+            _st_lbl = st.session_state.get("v39_portrait_thumb_style") or "Portrait IG-Safe Cover"
+            st.image(str(_saved_pthumb), caption=_st_lbl, width="stretch")
+            with open(_saved_pthumb, "rb") as _ptf:
+                st.download_button(
+                    label="⬇️ Download Portrait Thumbnail (PNG)",
+                    data=_ptf.read(),
+                    file_name=Path(_saved_pthumb).name,
+                    mime="image/png",
+                    key="right_panel_dl_portrait_thumb",
+                    width="stretch",
+                )
+
         try:
             _recent_mp4s = sorted(OUTPUT_DIR.glob("nanopro_*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)[:3]
             if _recent_mp4s:
@@ -1201,6 +1244,11 @@ with tab_create:
                     allow_secret_whisper=allow_secret_whisper,
                     show_mascot=chosen_v31_mascot,
                 )
+                if chosen_studio_arch == SQL_POSTER_4K_MODE and isinstance(timeline, dict) and timeline.get("scenes"):
+                    _s0_poster = (timeline["scenes"][0].get("visual_data") or {}).get("poster")
+                    if isinstance(_s0_poster, dict):
+                        st.session_state["v39_latest_poster"] = _s0_poster
+                        st.session_state["v39_latest_topic"] = user_prompt.strip()
             else:
                 timeline = generate_timeline(
                     full_prompt,
@@ -1639,15 +1687,27 @@ with tab_create:
             sfx_events = collect_sfx_timeline(aligned_scenes, word_timestamps=word_timestamps, tone=chosen_tone) if enable_micro_sfx else []
 
             # Run Cover Thumbnail & Viral Metadata in parallel while FFmpeg stitches MP4!
-            with ThreadPoolExecutor(max_workers=2) as pool_meta:
-                fut_thumb = pool_meta.submit(
-                    generate_thumbnail_9_16,
+            def _build_cover_thumb():
+                if chosen_studio_arch == SQL_POSTER_4K_MODE:
+                    _s0_p = ((aligned_scenes[0].get("visual_data") or {}).get("poster") if aligned_scenes else None) or st.session_state.get("v39_latest_poster")
+                    _tp, _ = generate_sql_poster_portrait_thumbnail(
+                        user_prompt.strip(),
+                        poster=_s0_p,
+                        watermark=channel_watermark,
+                        variant_idx=0,
+                        tone=chosen_tone,
+                    )
+                    return _tp
+                return generate_thumbnail_9_16(
                     user_prompt.strip(),
                     timeline=timeline,
                     watermark=channel_watermark,
                     visual_engine=visual_engine[0],
                     tone=chosen_tone,
                 )
+
+            with ThreadPoolExecutor(max_workers=2) as pool_meta:
+                fut_thumb = pool_meta.submit(_build_cover_thumb)
                 fut_viral = pool_meta.submit(
                     generate_viral_meta,
                     user_prompt.strip(),

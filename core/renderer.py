@@ -30,10 +30,10 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
             ["-c:v", "h264_nvenc", "-profile:v", "high", "-preset", "p2", "-cq", cq, "-b:v", bv, "-maxrate", max_bv, "-bufsize", buf_bv, "-pix_fmt", "yuv420p"],
             f"NVIDIA NVENC High Profile ({bv} / CQ {cq})"
         ),
-        # Candidate 2: libx264 High Profile CPU (Razor-sharp text/gradients; bounded threads & lookahead to prevent 4K ENOMEM)
+        # Candidate 2: libx264 High Profile CPU (Razor-sharp static/UI text via stillimage tune; bounded RAM for 4K PNGs)
         (
-            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", crf, "-threads", "4", "-x264-params", "rc-lookahead=12:sync-lookahead=0:bframes=2", "-pix_fmt", "yuv420p"],
-            f"libx264 High Profile (CRF {crf})"
+            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", crf, "-g", "60", "-threads", "2", "-x264-params", "rc-lookahead=6:sync-lookahead=0:bframes=2:aq-mode=2", "-pix_fmt", "yuv420p"],
+            f"libx264 High Profile StillImage (CRF {crf})"
         ),
         # Candidate 3: Windows Media Foundation Hardware Acceleration
         (
@@ -58,7 +58,7 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
         except Exception:
             continue
 
-    _CACHED_ENCODER_MAP[cache_key] = ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", "18", "-threads", "4", "-x264-params", "rc-lookahead=12:sync-lookahead=0:bframes=2", "-pix_fmt", "yuv420p"]
+    _CACHED_ENCODER_MAP[cache_key] = ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", "16", "-g", "60", "-threads", "2", "-x264-params", "rc-lookahead=6:sync-lookahead=0:bframes=2:aq-mode=2", "-pix_fmt", "yuv420p"]
     return _CACHED_ENCODER_MAP[cache_key]
 
 BGM_TRACK_MAP = {
@@ -186,17 +186,18 @@ def render_final_reel(
     try:
         _run_ffmpeg(cmd)
     except Exception as e:
-        print(f"[Renderer] Primary encode failed ({e}), falling back to low-memory fast CPU...")
-        # Fallback without subtitles / multi-stream amix using low-memory ultrafast profile
+        print(f"[Renderer] Primary encode failed ({e}), falling back to low-memory High-Profile CPU...")
+        # Fallback without subtitles / multi-stream amix while preserving High Profile + stillimage sharpness (never Constrained Baseline!)
         fallback_cmd = [
             str(FFMPEG_EXE), "-y",
             "-threads", "2", "-filter_threads", "1",
             "-f", "concat", "-safe", "0",
             "-i", str(concat_list_file.resolve()),
             "-i", str(audio_path.resolve()),
-            "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-threads", "2", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-profile:v", "high", "-preset", "superfast", "-tune", "stillimage", "-crf", "16", "-g", "60", "-threads", "2", "-pix_fmt", "yuv420p",
             "-r", str(eff_fps),
             "-c:a", "aac", "-b:a", "192k",
+            "-movflags", "+faststart",
             "-shortest",
             str(final_output_path.resolve())
         ]
