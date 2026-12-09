@@ -1644,6 +1644,7 @@ with tab_create:
                         res_scale=export_scale,
                         frame_ext=export_ext,
                         platform_safe_zone=chosen_platform_zone,
+                        caption_style=chosen_caption_style,
                     )
                 elif v_type in STUDIO_PRO_KEYS:
                     render_studio_pro_scene_frames(

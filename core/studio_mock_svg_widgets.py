@@ -66,7 +66,7 @@ def highlight_code_html(code_text: str, max_lines: int = 6) -> str:
 
 def _normalize_svg_root(attrs: str) -> str:
     cleaned = re.sub(r'\b(width|height)\s*=\s*"[^"]*"', "", attrs, flags=re.IGNORECASE).strip()
-    return f'<svg {cleaned} width="100%" height="auto" style="display:block;max-height:310px;font-family:\'Segoe UI\',Arial,sans-serif;">'
+    return f'<svg {cleaned} width="100%" height="auto" style="display:block;max-height:310px;font-family:\'Arial\',\'Roboto\',\'Segoe UI\',sans-serif;">'
 
 
 def sanitize_custom_svg(svg_raw: str) -> str:
@@ -102,10 +102,10 @@ def sanitize_custom_svg(svg_raw: str) -> str:
         svg = re.sub(r"<svg\b", '<svg viewBox="0 0 860 220"', svg, count=1, flags=re.IGNORECASE)
     svg = re.sub(r"<svg\b([^>]*)>", lambda mm: _normalize_svg_root(mm.group(1)), svg, count=1, flags=re.IGNORECASE)
 
-    # Enforce readable SVG font sizes >= 19px and clean normal/medium stroke weights
+    # Enforce readable SVG font sizes >= 21px and clean medium stroke weights
     svg = re.sub(
         r'font-size\s*=\s*"(\d+(?:\.\d+)?)"',
-        lambda fm: f'font-size="{max(19, int(float(fm.group(1))))}"',
+        lambda fm: f'font-size="{max(21, int(float(fm.group(1))))}"',
         svg,
         flags=re.IGNORECASE,
     )
@@ -134,15 +134,15 @@ def _build_3box_crystal_svg(nodes: List[Dict[str, str]]) -> str:
         s1 = _esc((n.get("sub1") or "")[:20])
         s2 = _esc((n.get("sub2") or "")[:20])
         return (
-            f'<rect x="{x}" y="18" width="{w_b}" height="176" rx="20" fill="rgba(255,255,255,0.045)" stroke="{st}" stroke-width="2.2"/>'
-            f'<text x="{cx}" y="70" text-anchor="middle" fill="{fg}" font-size="23" font-weight="600">{t}</text>'
-            f'<text x="{cx}" y="112" text-anchor="middle" fill="#F8FAFC" font-size="19" font-weight="400">{s1}</text>'
-            f'<text x="{cx}" y="148" text-anchor="middle" fill="#CBD5E1" font-size="18" font-weight="400">{s2}</text>'
+            f'<rect x="{x}" y="14" width="{w_b}" height="184" rx="20" fill="#0B0F17" stroke="{st}" stroke-width="2.4"/>'
+            f'<text x="{cx}" y="68" text-anchor="middle" fill="{fg}" font-size="25" font-weight="600">{t}</text>'
+            f'<text x="{cx}" y="114" text-anchor="middle" fill="#FFFFFF" font-size="22" font-weight="500">{s1}</text>'
+            f'<text x="{cx}" y="154" text-anchor="middle" fill="#F1F5F9" font-size="21" font-weight="500">{s2}</text>'
         )
 
     return (
         '<svg viewBox="0 0 860 212" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
-        'style="display:block;max-height:290px;font-family:\'Segoe UI\',Arial,sans-serif;">'
+        'style="display:block;max-height:290px;font-family:\'Arial\',\'Roboto\',\'Segoe UI\',sans-serif;">'
         + _box(12, 236, n0)
         + '<line x1="254" y1="106" x2="294" y2="106" stroke="rgba(56,189,248,0.65)" stroke-width="3"/>'
         + '<polygon points="294,97 310,106 294,115" fill="#38BDF8"/>'
@@ -344,35 +344,35 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
 
 
 WIDGET_CSS = """
-.svg-stage{background:rgba(255,255,255,0.035);border:1.5px solid rgba(255,255,255,0.22);border-radius:16px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,0.22)}
-.svg-hdr{background:rgba(255,255,255,0.05);padding:9px 16px;display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:600;color:#BAE6FD;border-bottom:1px solid rgba(255,255,255,0.14)}
+.svg-stage{background:#090C12;border:1.5px solid rgba(255,255,255,0.24);border-radius:16px;overflow:hidden}
+.svg-hdr{background:#111622;padding:10px 18px;display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:600;color:#E0F2FE;border-bottom:1px solid rgba(255,255,255,0.16)}
 .svg-wrap{padding:10px;display:flex;justify-content:center;align-items:center}
 .chip-bar{display:flex;flex-wrap:wrap;gap:9px}
-.mchip{background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.45);border-radius:10px;padding:8px 13px;font-size:19.5px;font-weight:400;color:#ECFDF5;overflow-wrap:anywhere}
+.mchip{background:#0C1D18;border:1px solid rgba(52,211,153,0.5);border-radius:10px;padding:8px 14px;font-size:20.5px;font-weight:500;color:#FFFFFF;overflow-wrap:anywhere}
 .mchip b{color:#6EE7B7;font-weight:600}
-.tbl-card{background:rgba(255,255,255,0.04);border:1.5px solid rgba(255,255,255,0.22);border-radius:14px;overflow:hidden}
-table.v-tbl{width:100%;border-collapse:collapse;font-size:21.5px;table-layout:fixed}
-table.v-tbl th{background:rgba(56,189,248,0.12);color:#7DD3FC;font-weight:600;text-align:left;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,0.16);word-break:break-word}
-table.v-tbl td{padding:10px 14px;color:#F8FAFC;font-weight:400;border-bottom:1px solid rgba(255,255,255,0.08);line-height:1.34;word-break:break-word}
-table.v-tbl td.c-key{font-weight:600;color:#BAE6FD;background:rgba(255,255,255,0.03)}
+.tbl-card{background:#0B0F17;border:1.5px solid rgba(255,255,255,0.24);border-radius:14px;overflow:hidden}
+table.v-tbl{width:100%;border-collapse:collapse;font-size:22px;table-layout:fixed}
+table.v-tbl th{background:#111C2D;color:#BAE6FD;font-weight:600;text-align:left;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,0.18);word-break:break-word}
+table.v-tbl td{padding:10px 14px;color:#FFFFFF;font-weight:500;border-bottom:1px solid rgba(255,255,255,0.10);line-height:1.34;word-break:break-word}
+table.v-tbl td.c-key{font-weight:600;color:#E0F2FE;background:#101521}
 table.v-tbl tr:last-child td{border-bottom:none}
-.win-note{background:rgba(16,185,129,0.12);border-left:4px solid #34D399;border-radius:10px;padding:10px 15px;font-size:21px;font-weight:400;color:#ECFDF5;line-height:1.35;overflow-wrap:break-word}
+.win-note{background:#0B1F19;border-left:4px solid #34D399;border-radius:10px;padding:10px 15px;font-size:21.5px;font-weight:500;color:#FFFFFF;line-height:1.35;overflow-wrap:break-word}
 .win-note b{color:#6EE7B7;font-weight:600}
 .diff-wrap{display:flex;flex-direction:column;gap:10px}
-.diff-box{border-radius:14px;overflow:hidden;border:1.5px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.035)}
-.diff-box.bad{border-color:rgba(251,113,133,0.58)}.diff-box.good{border-color:rgba(52,211,153,0.65)}
-.d-bar{padding:8px 15px;font-size:18px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
-.diff-box.bad .d-bar{background:rgba(244,63,94,0.14);color:#FECDD3}.diff-box.good .d-bar{background:rgba(16,185,129,0.14);color:#A7F3D0}
-.sp-pill{background:rgba(52,211,153,0.22);border:1px solid #34D399;color:#ECFDF5;padding:3px 12px;border-radius:999px;font-size:17px;font-weight:600}
+.diff-box{border-radius:14px;overflow:hidden;border:1.5px solid rgba(255,255,255,0.24);background:#0B0E14}
+.diff-box.bad{border-color:rgba(251,113,133,0.65)}.diff-box.good{border-color:rgba(52,211,153,0.70)}
+.d-bar{padding:9px 16px;font-size:19.5px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.diff-box.bad .d-bar{background:#231016;color:#FFE4E6}.diff-box.good .d-bar{background:#09231B;color:#D1FAE5}
+.sp-pill{background:#10B981;color:#FFFFFF;padding:3px 12px;border-radius:999px;font-size:18px;font-weight:600}
 .dt-grid{display:flex;flex-direction:column;gap:10px}
-.out-bar{background:rgba(16,185,129,0.12);color:#A7F3D0;font-family:'Consolas',monospace;font-size:19.5px;font-weight:400;padding:9px 15px;border-top:1px solid rgba(52,211,153,0.3);overflow-wrap:anywhere}
-.mbar-box{background:rgba(255,255,255,0.04);border:1.5px solid rgba(255,255,255,0.2);border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:13px}
+.out-bar{background:#09231B;color:#ECFDF5;font-family:'Consolas',monospace;font-size:20.5px;font-weight:500;padding:9px 15px;border-top:1px solid rgba(52,211,153,0.35);overflow-wrap:anywhere}
+.mbar-box{background:#0B0E14;border:1.5px solid rgba(255,255,255,0.22);border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:13px}
 .mbar-row{display:flex;flex-direction:column;gap:6px}
-.mbar-top{display:flex;justify-content:space-between;font-size:21px;font-weight:400;color:#F8FAFC;gap:10px}
-.mbar-top b{color:#FDE68A;font-weight:600;flex-shrink:0}
-.mbar-tr{height:15px;background:rgba(255,255,255,0.08);border-radius:999px;overflow:hidden}
+.mbar-top{display:flex;justify-content:space-between;font-size:21.5px;font-weight:500;color:#FFFFFF;gap:10px}
+.mbar-top b{color:#FEF08A;font-weight:600;flex-shrink:0}
+.mbar-tr{height:15px;background:#1A202C;border-radius:999px;overflow:hidden}
 .mbar-fl{height:100%;border-radius:999px}.mbar-fl.warn{background:#FB7185}.mbar-fl.ok{background:#34D399}
-.inc-box{background:rgba(244,63,94,0.07);border:1.5px solid rgba(251,113,133,0.58);border-radius:14px;overflow:hidden}
-.inc-hdr{background:rgba(244,63,94,0.2);color:#FFE4E6;padding:9px 15px;font-size:18.5px;font-weight:600}
-.inc-logs{padding:12px 15px;font-family:'Consolas',monospace;font-size:20px;font-weight:400;color:#F8FAFC;display:flex;flex-direction:column;gap:7px;overflow-wrap:anywhere}
+.inc-box{background:#170B0E;border:1.5px solid rgba(251,113,133,0.62);border-radius:14px;overflow:hidden}
+.inc-hdr{background:#311119;color:#FFFFFF;padding:10px 16px;font-size:19.5px;font-weight:600}
+.inc-logs{padding:12px 16px;font-family:'Consolas',monospace;font-size:21px;font-weight:500;color:#FFFFFF;display:flex;flex-direction:column;gap:7px;overflow-wrap:anywhere}
 """

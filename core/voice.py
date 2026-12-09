@@ -795,6 +795,36 @@ _HINGLISH_TO_DEVANAGARI_TECH: List[Tuple[str, str]] = [
     (r"\bsirf\b", "सिर्फ़"),
     (r"\bacha\b", "अच्छा"),
     (r"\bachha\b", "अच्छा"),
+    (r"\bsocho\b", "सोचो"),
+    (r"\bruko\b", "रुको"),
+    (r"\bwaise\b", "वैसे"),
+    (r"\bchalo\b", "चलो"),
+    (r"\bpakda\b", "पकड़ा"),
+    (r"\bsawaal\b", "सवाल"),
+    (r"\bsawal\b", "सवाल"),
+    (r"\bjawab\b", "जवाब"),
+    (r"\bjawaab\b", "जवाब"),
+    (r"\bmaan\s+lo\b", "मान लो"),
+    (r"\bpipeline\b", "पाइपलाइन"),
+    (r"\bpipelines\b", "पाइपलाइन्स"),
+    (r"\bdeploy\b", "डिप्लॉय"),
+    (r"\bdeployment\b", "डिप्लॉयमेंट"),
+    (r"\bproduction\b", "प्रोडक्शन"),
+    (r"\bprod\b", "प्रॉड"),
+    (r"\bstaging\b", "स्टेजिंग"),
+    (r"\baudit\b", "ऑडिट"),
+    (r"\bcompliance\b", "कम्प्लायंस"),
+    (r"\bhotfix\b", "हॉटफिक्स"),
+    (r"\bscenario\b", "सिनेरियो"),
+    (r"\bscenarios\b", "सिनेरियोज़"),
+    (r"\binterview\b", "इंटरव्यू"),
+    (r"\bengineering\b", "इंजीनियरिंग"),
+    (r"\bpriority\b", "प्रायोरिटी"),
+    (r"\baccuracy\b", "एक्यूरेसी"),
+    (r"\bfollow\b", "फॉलो"),
+    (r"\btips\b", "टिप्स"),
+    (r"\bma'am\b", "मैम"),
+    (r"\bmaam\b", "मैम"),
 ]
 
 
@@ -1125,30 +1155,36 @@ async def _synthesize_dual_dialogue_scene(
             flags=re.IGNORECASE,
         )
         v_id_guess = clean_fem if spk == "female" else clean_male
-        txt = _clean_tts_text(raw_t, preserve_pauses=False, voice=v_id_guess)
-        if txt:
-            turns.append((spk, txt))
+        # Preserve `...` and conversational cues (`Accha`, `Dekho`, `Ruko`, `Socho`) as real breath pauses!
+        txt_with_pauses = _clean_tts_text(raw_t, preserve_pauses=True, voice=v_id_guess)
+        sub_clauses = _split_pause_beats(txt_with_pauses, max_beats=3) if txt_with_pauses else []
+        for sub_c in sub_clauses:
+            clean_c = _clean_tts_text(sub_c, preserve_pauses=False, voice=v_id_guess)
+            if clean_c:
+                turns.append((spk, clean_c))
 
     if not turns:
         return False, []
 
     turn_files: List[Path] = []
-    turn_metas: List[Tuple[str, str, float]] = []
-    gap_sec = 0.38
+    turn_metas: List[Tuple[str, str, float, str]] = []
+    gap_between_speakers = 0.42
+    gap_same_speaker_breath = 0.28
 
     try:
         async def _run_turn(t_idx: int, spk: str, txt: str):
             tp = OUTPUT_DIR / f"dual_turn_{t_idx}_{uuid.uuid4().hex[:6]}.mp3"
             v_id = clean_fem if spk == "female" else clean_male
-            t_rate = "+0%" if spk == "female" else "-2%"
-            t_pitch = "+1Hz" if spk == "female" else "-1Hz"
+            is_q = "?" in txt
+            t_rate = ("+1%" if is_q else "-1%") if spk == "female" else "-4%"
+            t_pitch = ("+2Hz" if is_q else "+0Hz") if spk == "female" else "-1Hz"
             ok_turn = False
             for attempt in range(3):
                 try:
                     comm = edge_tts.Communicate(txt, v_id, rate=t_rate, pitch=t_pitch)
                     await comm.save(str(tp))
                     if tp.exists() and tp.stat().st_size > 800:
-                        _trim_tts_edge_silence(tp, keep_start_sec=0.04, keep_tail_sec=0.20)
+                        _trim_tts_edge_silence(tp, keep_start_sec=0.04, keep_tail_sec=0.18)
                         ok_turn = True
                         break
                 except Exception as e:
@@ -1162,25 +1198,28 @@ async def _synthesize_dual_dialogue_scene(
                 return False, []
             turn_files.append(tp)
             dur = max(0.35, float(get_audio_duration(tp) or 0.8))
-            turn_metas.append((spk, txt, dur))
+            turn_metas.append((spk, txt, dur, spk))
 
         if len(turn_files) == 1:
             import shutil
             shutil.copy2(turn_files[0], output_path)
-            spk0, txt0, dur0 = turn_metas[0]
+            spk0, txt0, dur0, _ = turn_metas[0]
             return True, [{"speaker": spk0, "text": txt0, "start": 0.0, "end": round(dur0, 3)}]
 
         cmd = [str(FFMPEG_EXE), "-y"]
         for tp in turn_files:
             cmd.extend(["-i", str(tp.resolve())])
-        cmd.extend(["-f", "lavfi", "-t", f"{gap_sec:.2f}", "-i", "anullsrc=r=44100:cl=stereo"])
+        cmd.extend(["-f", "lavfi", "-t", f"{max(gap_between_speakers, gap_same_speaker_breath):.2f}", "-i", "anullsrc=r=44100:cl=stereo"])
         sil_idx = len(turn_files)
         parts, seq = [], []
+        gap_durs: List[float] = []
         for idx in range(len(turn_files)):
             parts.append(f"[{idx}:a]aformat=sample_rates=44100:channel_layouts=stereo[t{idx}]")
             seq.append(f"[t{idx}]")
             if idx < len(turn_files) - 1:
-                parts.append(f"[{sil_idx}:a]atrim=0:{gap_sec:.2f}[g{idx}]")
+                g_d = gap_same_speaker_breath if turn_metas[idx][0] == turn_metas[idx + 1][0] else gap_between_speakers
+                gap_durs.append(g_d)
+                parts.append(f"[{sil_idx}:a]atrim=0:{g_d:.2f}[g{idx}]")
                 seq.append(f"[g{idx}]")
         filt = ";".join(parts) + ";" + "".join(seq) + f"concat=n={len(seq)}:v=0:a=1[outa]"
         cmd.extend(["-filter_complex", filt, "-map", "[outa]", "-c:a", "libmp3lame", "-b:a", "192k", str(output_path.resolve())])
@@ -1190,11 +1229,11 @@ async def _synthesize_dual_dialogue_scene(
 
         spans: List[Dict[str, Any]] = []
         cursor_t = 0.0
-        for idx, (spk, txt, dur) in enumerate(turn_metas):
+        for idx, (spk, txt, dur, _) in enumerate(turn_metas):
             s_t = cursor_t
             e_t = cursor_t + dur
             spans.append({"speaker": spk, "text": txt, "start": round(s_t, 3), "end": round(e_t, 3)})
-            cursor_t = e_t + (gap_sec if idx < len(turn_metas) - 1 else 0.0)
+            cursor_t = e_t + (gap_durs[idx] if idx < len(gap_durs) else 0.0)
         return True, spans
     except Exception as e:
         print(f"[Voice Dual] Dialogue stitch warning: {e}")
