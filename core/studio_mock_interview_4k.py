@@ -39,6 +39,13 @@ from core.config import (
 )
 from core.tone_engine import compute_synced_visual_progress, is_dual_tone
 from core.safe_zone_layout import SAFE_FIT_JS, get_platform_poster_geometry
+from core.studio_mock_svg_widgets import (
+    WIDGET_CSS,
+    build_domain_svg_fallback,
+    highlight_code_html,
+    render_center_widget_html,
+    sanitize_custom_svg,
+)
 
 MOCK_INTERVIEW_4K_MODE = "v41_mock_interview_4k"
 MOCK_INTERVIEW_4K_OPTION: Tuple[str, str] = (
@@ -213,10 +220,20 @@ def _infer_answer_mode(topic: str) -> str:
     low = f" {str(topic or '').lower()} "
     if any(k in low for k in ("mcq", "quiz", "option", "a/b/c", "choose", "which of", "order of execution", "execution order")):
         return "mcq"
+    if any(k in low for k in (" vs ", "versus", "difference", "compare", "comparison", "better than")):
+        return "versus_matrix"
+    if any(k in low for k in ("oom", "skew", "slow", "optimize", "bug", "broken", "fix", "before after", "anti-pattern")):
+        return "code_diff"
+    if any(k in low for k in ("issue", "error", "outage", "fail", "crash", "deadlock", "troubleshoot", "sla breach", "alert")):
+        return "incident_trace"
+    if any(k in low for k in ("benchmark", "speedup", "latency vs", "cost comparison", "metrics")):
+        return "metric_bars"
+    if any(k in low for k in ("table", "rows", "expected output", "sample input", "analyst", "window function")) and "sql" in low:
+        return "data_table"
     if any(k in low for k in ("code", "query", "sql", "python", "pyspark", "write a", "script", "likh", "sensor", "decorator")):
         return "code"
-    if any(k in low for k in ("process", "flow", "pipeline", "eod", "bod", "sod", "sla", "restart", "rollback", "recovery", "architecture", "step by step", "how it works")):
-        return "process_flow"
+    if any(k in low for k in ("aws", "s3", "ec2", "glue", "athena", "redshift", "snowflake", "airflow", "dag", "orchestr", "datalake", "data lake", "warehouse", "ingestion", "pipeline", "dataflow", "architecture", "kafka", "etl", "medallion")):
+        return "custom_svg"
     return "theory"
 
 
@@ -251,6 +268,167 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
                 "Correct option hai B, FROM ya JOIN! Kyunki bina table load kiye WHERE filter ya SELECT run hi nahi ho sakta.",
                 "Follow-up: Isi reason se SELECT ka column alias WHERE clause mein kyun nahi chalta?",
                 f"Kyunki WHERE, SELECT se pehle chalta hai tab alias exist nahi karta, par ORDER BY mein chalta hai! {cta_tail}",
+            ],
+        }
+    elif mode == "versus_matrix":
+        card = {
+            "round_label": round_lbl,
+            "domain_label": theme["domain"],
+            "answer_mode": "versus_matrix",
+            "layout_mode": "stage_spotlight",
+            "header_subtitle": "Trade-off & Architecture Comparison",
+            "dialogue_labels": ["1. CONFUSION", "2. A vs B BREAKDOWN", "3. SCALE TRAP", "4. DECISION RULE"],
+            "mode_badge": "VS MATRIX",
+            "q_text": f"Topic ({topic.strip()[:62]}): Production mein dono options mein se kaunsa kab choose karna chahiye?",
+            "answer_intro": "Har workload ke hisaab se storage aur compute semantics alag hote hain — yeh comparison dekho:",
+            "versus_headers": ["Criteria", "Warehouse / Structured", "Data Lake / Raw"],
+            "versus_rows": [
+                ["Schema", "Schema-on-Write (Strict)", "Schema-on-Read (Flexible)"],
+                ["Data Type", "Cleaned SQL / BI Tables", "Logs, Parquet, JSON, Video"],
+                ["Best For", "Executive Dashboards & SLA", "ML, Ingestion & Low Cost"],
+            ],
+            "versus_winner": "Lakehouse (Bronze -> Gold) combines low-cost S3 Lake + ACID SQL Warehouse!",
+            "followup_q": "Agar sirf low cost ke liye sab raw format mein daal dein toh kya problem aayegi?",
+            "followup_a": "Small-files problem aur missing ACID locks se BI queries 10x slow aur inconsistent ho jati hain!",
+            "verdict_hook": "Raw Ingestion -> Lake | Governed BI & SLA -> Warehouse",
+            "beat_spoken": [
+                f"Interview mein aksar poochha jata hai — {topic.strip()[:68]} mein sahi option kab aur kaise choose karein?",
+                "Seedhi comparison dekho... structured BI aur strict schema ke liye Warehouse fast hota hai, jabki raw streaming aur ML workloads ke liye S3 Data Lake sasta aur flexible hai.",
+                "Follow-up trap: Par agar cost bachane ke liye sab kuch raw files mein hi rakhein toh kya fail hoga?",
+                f"Small-files explosion aur ACID transactions na hone se queries slow aur data inconsistent ho jata hai! Isliye Medallion Lakehouse best hai. {cta_tail}",
+            ],
+        }
+    elif mode == "code_diff":
+        card = {
+            "round_label": round_lbl,
+            "domain_label": theme["domain"],
+            "answer_mode": "code_diff",
+            "layout_mode": "stage_spotlight",
+            "header_subtitle": "Performance & Bug Fix Diff",
+            "dialogue_labels": ["1. SLOW BUG", "2. BEFORE vs AFTER", "3. MEMORY CHECK", "4. OPTIMIZATION RULE"],
+            "mode_badge": "CODE FIX",
+            "q_text": f"Topic ({topic.strip()[:64]}): Production job OOM crash ya high latency de raha hai — root cause aur optimized fix kya hai?",
+            "answer_intro": "Full shuffle / unpruned collect hatakar broadcast ya streaming fix lagane se OOM zero ho jata hai:",
+            "bad_code": "# Broken: Massive shuffle + skew OOM\ndf_big.join(df_dim, 'cust_id').collect()",
+            "good_code": "# Fixed: Broadcast small table (No Shuffle)\nfrom pyspark.sql.functions import broadcast\ndf_big.join(broadcast(df_dim), 'cust_id').write.parquet(out)",
+            "speedup_badge": "18s -> 1.4s | ZERO OOM",
+            "followup_q": "Par agar lookup table 500MB se badi ho jaye toh kya broadcast join safe rahega?",
+            "followup_a": "Nahi! Tab broadcast driver OOM dega — tab Sort-Merge Join + Salting ya AQE skewJoin ON karte hain.",
+            "verdict_hook": "Small Dim (<50MB) -> Broadcast | Large -> AQE + Salting",
+            "beat_spoken": [
+                f"Production issue dekho — {topic.strip()[:68]} mein pipeline slow ya out-of-memory kyun hoti hai?",
+                "Broken code mein full shuffle aur collect driver par saara data la deta hai... jabki Broadcast join ya streaming lagane se zero shuffle mein execution 10x fast ho jata hai.",
+                "Follow-up check: Agar dimension table khud 1GB ki ho toh kya tab bhi broadcast use karoge?",
+                f"Bilkul nahi! Tab driver crash hoga, isliye AQE skewJoin aur key salting se Sort-Merge join use karte hain. {cta_tail}",
+            ],
+        }
+    elif mode == "incident_trace":
+        card = {
+            "round_label": round_lbl,
+            "domain_label": theme["domain"],
+            "answer_mode": "incident_trace",
+            "layout_mode": "stage_spotlight",
+            "header_subtitle": "Production Incident War Room",
+            "dialogue_labels": ["1. P1 ALERT", "2. ROOT CAUSE & FIX", "3. VERIFICATION", "4. GUARDRAIL"],
+            "mode_badge": "INCIDENT FIX",
+            "q_text": f"Topic ({topic.strip()[:64]}): Pipeline mid-run fail hui ya SLA breach ho raha hai — recovery kaise karoge?",
+            "answer_intro": "Blind rerun se duplicate rows aate hain — logs inspect karke Run-ID atomic rollback chalate hain:",
+            "alert_title": "P1 SLA BREACH: Partial Write / Missing Upstream",
+            "trace_lines": [
+                "WARN: Upstream partition dt=2025-11-25 missing",
+                "SAFE: Quarantine bad run_id + Hold BOD publish",
+                "FIX:  Delete partial run_id slice -> Resume checkpoint",
+            ],
+            "theory_points": [
+                {"title": "Idempotent Replay", "desc": "Sirf failed run_id slice DELETE ya MERGE karke zero duplicates maintain karo."},
+                {"title": "BOD Circuit Breaker", "desc": "Corrupt load aage BI dashboards mein jaane se pehle publish gate par roko."},
+            ],
+            "followup_q": "Agar target table mein 50% rows pehle hi append ho chuki thin toh TRUNCATE karoge?",
+            "followup_a": "Nahi! Run-ID partition swap ya MERGE upsert lagate hain taaki clean committed data untouched rahe.",
+            "verdict_hook": "Quarantine Bad Run-ID -> Atomic Rollback -> Safe Resume",
+            "beat_spoken": [
+                f"Socho raat 2 baje {topic.strip()[:64]} par P1 alert aaya — pipeline aadhe mein atak gayi, kya step loge?",
+                "Hum blind rerun kabhi nahi karte... pehle downstream BOD publish hold karke failed run ID ko isolate karte hain aur clean checkpoint se idempotent replay chalate hain.",
+                "Follow-up trap: Agar 50 percent rows pehle hi append ho chuki hon toh kya poori table truncate kar doge?",
+                f"Nahi! Har batch par run ID tag rehta hai, isliye sirf corrupted slice rollback ya atomic partition swap karte hain. {cta_tail}",
+            ],
+        }
+    elif mode == "data_table":
+        card = {
+            "round_label": round_lbl,
+            "domain_label": theme["domain"],
+            "answer_mode": "data_table",
+            "layout_mode": "stage_spotlight",
+            "header_subtitle": "Live Query & Output Walkthrough",
+            "dialogue_labels": ["1. DATA PROBLEM", "2. TABLE + QUERY", "3. EDGE CASE", "4. TAKEAWAY"],
+            "mode_badge": "QUERY LAB",
+            "q_text": f"Topic ({topic.strip()[:64]}): Har customer ka top transaction nikaalne ke liye best query pattern kya hoga?",
+            "answer_intro": "Sample table par ROW_NUMBER() window function bina GROUP BY ke exact row preserve karta hai:",
+            "table_headers": ["CUST_ID", "TXN_DT", "AMOUNT"],
+            "table_rows": [["1001", "Nov 20", "5000"], ["1001", "Nov 22", "3000"], ["1002", "Nov 24", "4200"]],
+            "code_snippet": "SELECT cust_id, amount FROM (\n  SELECT *, ROW_NUMBER() OVER(\n    PARTITION BY cust_id ORDER BY amount DESC) rn\n  FROM txns\n) t WHERE rn = 1;",
+            "code_output": "-> Output: (1001, 5000) | (1002, 4200)",
+            "followup_q": "Agar do transactions ka amount exact same (tie) ho toh ROW_NUMBER vs DENSE_RANK mein kya farak aayega?",
+            "followup_a": "ROW_NUMBER random 1 row dega, jabki DENSE_RANK dono tied top transactions return karega!",
+            "verdict_hook": "Strictly 1 row -> ROW_NUMBER | Keep ties -> RANK / DENSE_RANK",
+            "beat_spoken": [
+                f"{topic.strip()[:68]} solve karte waqt har customer ki top single record kaise nikaaloge?",
+                "Table mein dekho... hum customer ID par PARTITION BY aur amount DESC par ROW_NUMBER lagate hain, phir bahar rn equal 1 filter kar lete hain.",
+                "Follow-up: Agar do transactions ka amount bilkul equal ho jaye toh kya behavior badlega?",
+                f"ROW_NUMBER sirf ek row chunta hai, jabki ties rakhne ke liye DENSE_RANK use karna zaroori hai! {cta_tail}",
+            ],
+        }
+    elif mode == "metric_bars":
+        card = {
+            "round_label": round_lbl,
+            "domain_label": theme["domain"],
+            "answer_mode": "metric_bars",
+            "layout_mode": "stage_spotlight",
+            "header_subtitle": "Benchmark & Cost Optimization",
+            "dialogue_labels": ["1. BOTTLENECK", "2. BENCHMARK PROOF", "3. COST TRADE-OFF", "4. RULE OF THUMB"],
+            "mode_badge": "BENCHMARK",
+            "q_text": f"Topic ({topic.strip()[:64]}): Query speed aur cloud compute cost dono 80% tak kaise kam karein?",
+            "answer_intro": "Row-based CSV scan aur columnar Parquet + Partition Pruning mein massive gap aata hai:",
+            "metric_bars": [
+                {"label": "Unpartitioned CSV Full Scan", "value_text": "18.4 sec · 4.2 TB Scanned", "pct": 95, "tone": "warn"},
+                {"label": "Partitioned Parquet + Pruning", "value_text": "1.1 sec · 140 GB Scanned", "pct": 18, "tone": "ok"},
+            ],
+            "followup_q": "Par har chhote column par partition banane se ulta nuksan kab hota hai?",
+            "followup_a": "High-cardinality key (jaise user_id) par partition karne se lakho tiny files banti hain jo metadata load explode kar deti hain!",
+            "verdict_hook": "Columnar Parquet + Coarse Date Partition = 15x Faster & Cheaper",
+            "beat_spoken": [
+                f"{topic.strip()[:68]} mein cloud bill aur query latency dono ko 10x kaise reduce kar sakte hain?",
+                "Benchmark dekho... unpartitioned raw files par poora 4 terabyte scan hota hai, jabki columnar Parquet aur date partition pruning se sirf 140 GB scan hokar result 1 second mein aa jata hai.",
+                "Follow-up trap: Kya har column par partition banana hamesha achha hota hai?",
+                f"Bilkul nahi! High cardinality ID par partition banane se small-files problem aa jati hai, isliye hamesha coarse date ya region chuno. {cta_tail}",
+            ],
+        }
+    elif mode == "custom_svg":
+        card = {
+            "round_label": round_lbl,
+            "domain_label": theme["domain"],
+            "answer_mode": "custom_svg",
+            "layout_mode": "stage_spotlight",
+            "header_subtitle": "Live Architecture & Dataflow",
+            "dialogue_labels": ["1. SCENARIO", "2. SYSTEM DIAGRAM", "3. PRODUCTION CHECK", "4. ARCHITECT RULE"],
+            "mode_badge": "ARCHITECTURE",
+            "svg_title": f"{theme['domain'].upper()} BLUEPRINT",
+            "custom_svg": build_domain_svg_fallback(topic),
+            "q_text": f"Topic ({topic.strip()[:65]}): Is system ka end-to-end dataflow aur scaling architecture kaise design karoge?",
+            "answer_intro": "Decoupled storage, schema validation aur pruned compute layers ek saath high throughput dete hain:",
+            "memory_keywords": [
+                {"key": "Decoupled", "note": "Storage vs Compute"},
+                {"key": "Pruned Scan", "note": "Skip cold partitions"},
+                {"key": "Atomic", "note": "Zero partial writes"},
+            ],
+            "followup_q": "Traffic 10x badhne ya upstream schema change hone par pipeline break na ho iske liye kya guard lagayenge?",
+            "followup_a": "Schema evolution + dead-letter queue aur auto-scaling warehouses lagate hain taaki zero downtime rahe.",
+            "verdict_hook": "Decoupled Storage + Partition Pruning + Schema Guard = Scale Ready",
+            "beat_spoken": [
+                f"Interview question: {topic.strip()[:70]} ko end-to-end production scale ke liye kaise architect karoge?",
+                "Diagram dekho... pehle clean ingestion aur metadata layer unwanted data prune karti hai, phir parallel compute bina storage lock ke atomic writes commit karta hai.",
+                "Follow-up: Agar achanak traffic 10x ho jaye ya source schema badal jaye toh kya pipeline crash hogi?",
+                f"Nahi! Schema registry checks, dead-letter queue aur decoupled compute scaling zero downtime guarantee karte hain. {cta_tail}",
             ],
         }
     elif mode == "process_flow":
@@ -393,19 +571,31 @@ def _generate_mock_interview_llm(topic: str, watermark: str, tone: str, audience
     else:
         depth_rule = "NATURAL HUMAN PACE (~55-75s total — NEVER rush!): Beat 0 ~20-28 words asking clearly, Beat 1 ~38-55 words explaining intuition, mechanism & a quick real example calmly (use ' ... ' breath cues), Beat 2 ~20-26 words, Beat 3 ~32-45 words + CTA."
 
-    prompt = f"""You are an expert Senior Data Engineering Tech Interviewer creating a cohesive 4-beat 1-on-1 Mock Interview reel on ONE unified screen.
+    prompt = f"""You are a Creative Director & Principal Data Engineering Tech Interviewer designing a UNIQUE, non-repetitive 4-beat 4K visual reel on ONE unified 9:16 screen.
 User Topic / Scenario: "{topic}"
 Round Hint: "{round_hint}" | Audience: "{audience_level}" | Video Depth: {depth_rule} | {cta_tail}
 
-CRITICAL RULES:
-1. Classify the best `answer_mode` strictly from the user's topic/scenario:
-   - `"mcq"` if user asked for MCQ / quiz / options / choose / A-B-C-D / execution order riddle.
-   - `"code"` if user asked to write/fix SQL, Python, PySpark, Airflow DAG, or CLI code.
-   - `"process_flow"` if user asked about pipeline, architecture flow, SLA, restart, recovery, ETL, or how something works step-by-step.
-   - `"theory"` for conceptual, comparison, internals, AWS/Snowflake/DWH/Analytics theory questions.
-2. ALL TEXT MUST BE IN ENGLISH ROMAN ALPHABET ONLY (NO Devanagari script anywhere!). Conversational Hinglish spoken style.
-3. Keep ON-SCREEN card text concise (`<= 145 chars` per bubble) so the 9:16 screen stays razor-sharp, while putting full calm human conversation & examples into `beat_spoken` matching the Video Depth target!
-4. Provide EXACTLY 4 `beat_spoken` lines matching the 4 beats (`Interviewer Q` -> `Candidate natural human Answer` -> `Interviewer Follow-up Q` -> `Candidate Follow-up A + CTA`). Include natural `, ... ` breath cues so the voice never rushes back-to-back.
+CREATIVE DIRECTOR RULES (NEVER make every video look identical!):
+1. Choose BOTH `layout_mode` and `answer_mode` intentionally to fit the topic (avoid repeating one template!):
+   - `layout_mode`:
+     * `"stage_spotlight"` when a big center visual diagram/table/matrix/diff/code deserves hero space (compact Question header + large visual centerpiece + Follow-up + Verdict). Ideal for Architecture SVGs, Versus Matrices, Code Diffs, Query Result Tables, Metric Benchmarks, Incident Traces, Live Code.
+     * `"dialogue_bubbles"` when conversational ping-pong, MCQ A/B/C/D options, or quick theory Q&A feels strongest.
+   - `answer_mode` (pick the richest, sharpest match — do NOT default to `process_flow` unless it is literally a sequential lifecycle/restart pipeline!):
+     * `"custom_svg"`: Cloud/Snowflake/AWS/Airflow/Lakehouse/Ingestion/EC2/Glue/S3 architecture, micro-partition pruning, dataflow, DAGs, orchestration! Generate a crisp custom `<svg viewBox='0 0 860 300'>` (rect/circle/path/line/polygon/text ONLY, dark node fills `#0F2744`/`#064E3B`/`#1E293B`, neon strokes `#38BDF8`/`#22C55E`/`#FACC15`, bold readable SVG labels `font-size >= 15`, directional arrows, NO overlapping boxes).
+     * `"versus_matrix"`: Comparisons / trade-offs (e.g., Data Warehouse vs Data Lake, Snowpipe vs COPY INTO, Redshift vs Snowflake, RDD vs DataFrame, Batch vs Streaming). Populate `versus_headers`, `versus_rows` (3 rows), `versus_winner`.
+     * `"code_diff"`: Optimization / bug fix / PySpark skew / Python or SQL refactoring / anti-pattern vs best-practice. Populate `bad_code`, `good_code`, `speedup_badge`, `code_lang`.
+     * `"data_table"`: SQL query output, window function ranking (`ROW_NUMBER`/`RANK`/`DENSE_RANK`), joins, deduplication, ETL schema mapping. Populate `table_headers`, `table_rows` (2-4 compact rows), `code_snippet`.
+     * `"metric_bars"`: SLA / cost / latency / throughput / warehouse sizing benchmarks. Populate `metric_bars` (2-4 bars with `label`, `value_text`, `pct` 10..98, `tone` `warn|info|ok`).
+     * `"incident_trace"`: Production outage, OOM, S3 access denied, Glue bookmark fail, DAG SLA breach, job rollback. Populate `alert_title`, `trace_lines`, `memory_keywords`.
+     * `"code"`: Pure Python / SQL / PySpark write-from-scratch coding problem. Populate `code_filename`, `code_lang`, `code_snippet`, `code_output`.
+     * `"mcq"`: Quiz, A/B/C/D riddle, execution order puzzle. Populate `mcq_options` (4 short choices), `mcq_correct_idx`, `why_selected`.
+     * `"theory"`: Pure conceptual principles + `memory_keywords` (ACID, CAP, normalization, Slowly Changing Dimensions).
+     * `"process_flow"`: Only for linear multi-stage checkpoint/restart pipelines.
+2. Contextual Headers & Labels: NEVER repeat generic headings! Craft `header_subtitle` (e.g., `"S3 -> Glue -> Athena Blueprint"`) and `dialogue_labels` (e.g., `["INTERVIEW HOOK", "BEFORE VS AFTER FIX", "SCALE TRAP", "PRO RULE"]`) matching the exact topic.
+3. Choose `voice_mood_style`: `"steady_interview"`, `"incident_focused"` (urgent prod issue), `"analytical_debate"` (trade-offs/comparison), or `"quiz_playful"` (MCQ).
+4. ALL TEXT MUST BE IN ENGLISH ROMAN ALPHABET ONLY (NO Devanagari script anywhere!). Conversational, natural human Hinglish spoken style (never robotic!).
+5. Keep ON-SCREEN card text concise (`<= 140 chars` per bubble/intro) so 9:16 4K text is huge & razor-sharp, while putting full calm human conversation & examples into `beat_spoken` matching Video Depth!
+6. Provide EXACTLY 4 `beat_spoken` lines (`Interviewer Q` -> `Candidate natural Answer describing the exact visual widget on screen` -> `Interviewer Follow-up Q` -> `Candidate Follow-up A + CTA`). Include natural `, ... ` breath cues so the voice pauses organically.
 
 Return ONLY valid JSON matching:
 {{
@@ -413,23 +603,41 @@ Return ONLY valid JSON matching:
   "card": {{
     "round_label": "{round_hint}",
     "domain_label": "{theme['domain']}",
-    "answer_mode": "mcq|theory|process_flow|code",
-    "mode_badge": "MCQ|THEORY|PROCESS FLOW|LIVE CODE",
-    "q_text": "Short Interviewer Hinglish question (<=145 chars)",
+    "layout_mode": "stage_spotlight|dialogue_bubbles",
+    "answer_mode": "custom_svg|versus_matrix|code_diff|data_table|metric_bars|incident_trace|code|mcq|theory|process_flow",
+    "mode_badge": "ARCHITECTURE|VS MATRIX|CODE FIX|QUERY LAB|BENCHMARK|INCIDENT|LIVE CODE|MCQ|THEORY",
+    "header_subtitle": "Contextual 3-5 word subtitle",
+    "dialogue_labels": ["1. HOOK LABEL", "2. VISUAL ANSWER LABEL", "3. TRAP / FOLLOW-UP", "4. FINAL RULE"],
+    "voice_mood_style": "steady_interview|incident_focused|analytical_debate|quiz_playful",
+    "q_text": "Short Interviewer Hinglish question (<=140 chars)",
+    "answer_intro": "1-line Candidate transition comment (<=105 chars)",
+    "svg_title": "For custom_svg: crisp diagram title",
+    "custom_svg": "For custom_svg: clean <svg viewBox='0 0 860 300'>...</svg> using dark fills (#0F2744, #064E3B, #1E293B), bright strokes (#38BDF8, #22C55E, #FACC15), readable text font-size >= 15, arrows, NO overlap",
+    "versus_headers": ["Criteria", "Option A", "Option B"],
+    "versus_rows": [["Row1", "ValA", "ValB"], ["Row2", "ValA", "ValB"]],
+    "versus_winner": "1-line crisp winner summary",
+    "bad_code": "For code_diff: 2-4 lines broken/slow code",
+    "good_code": "For code_diff: 2-4 lines optimized code",
+    "speedup_badge": "e.g. 12s -> 0.8s",
+    "table_headers": ["COL1", "COL2", "COL3"],
+    "table_rows": [["v1", "v2", "v3"], ["v4", "v5", "v6"]],
+    "metric_bars": [{{"label": "Before", "value_text": "18s", "pct": 92, "tone": "warn"}}, {{"label": "After", "value_text": "1.2s", "pct": 20, "tone": "ok"}}],
+    "alert_title": "For incident_trace",
+    "trace_lines": ["ERR line 1", "FIX line 2"],
     "mcq_options": ["Option A", "Option B", "Option C", "Option D"],
     "mcq_correct_idx": 1,
-    "why_selected": "Concise 1-2 line reason why chosen (<=140 chars)",
+    "why_selected": "Concise 1-2 line reason why chosen (<=135 chars)",
     "theory_points": [{{"title": "Point 1", "desc": "Short point"}}, {{"title": "Point 2", "desc": "Short point"}}],
-    "answer_intro": "1-line Candidate comment (<=110 chars)",
-    "flow_steps": [{{"title": "1. Step", "desc": "Short desc", "state": "warn|info|ok"}}, {{"title": "2. Step", "desc": "Short desc", "state": "info"}}, {{"title": "3. Step", "desc": "Short desc", "state": "ok"}}],
+    "flow_steps": [{{"title": "1. Step", "desc": "Short desc", "state": "warn|info|ok"}}],
     "memory_keywords": [{{"key": "Keyword1", "note": "3-word hook"}}, {{"key": "Keyword2", "note": "3-word hook"}}, {{"key": "Keyword3", "note": "3-word hook"}}],
     "code_filename": "solution.py",
     "code_lang": "Python|SQL",
     "code_snippet": "4 to 6 short lines max (<=44 chars/line)",
+    "code_output": "1-line expected output (optional)",
     "followup_q": "Short Interviewer follow-up trap question (<=125 chars)",
-    "followup_a": "Short Candidate crisp follow-up answer (<=155 chars)",
+    "followup_a": "Short Candidate crisp follow-up answer (<=150 chars)",
     "verdict_hook": "1-line ultra-short memory hook formula (<=58 chars)",
-    "beat_spoken": ["Interviewer Q spoken", "Candidate A spoken", "Interviewer Follow-up Q spoken", "Candidate Follow-up A + CTA spoken"]
+    "beat_spoken": ["Interviewer Q spoken", "Candidate natural Answer walking through the exact visual shown", "Interviewer Follow-up Q spoken", "Candidate Follow-up A + CTA spoken"]
   }}
 }}"""
 
@@ -454,7 +662,7 @@ Return ONLY valid JSON matching:
             gcl = Groq(api_key=GROQ_API_KEY)
             for gm in ("openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"):
                 try:
-                    r = gcl.chat.completions.create(model=gm, messages=[{"role": "user", "content": prompt}], temperature=0.35, max_tokens=1900)
+                    r = gcl.chat.completions.create(model=gm, messages=[{"role": "user", "content": prompt}], temperature=0.45, max_tokens=3000)
                     cand = r.choices[0].message.content or ""
                     if _extract_json_obj(cand):
                         raw_txt = cand
@@ -516,6 +724,12 @@ def generate_mock_interview_4k_timeline(
 
     scenes: List[Dict[str, Any]] = []
     ans_mode_est = str(card.get("answer_mode") or "theory").lower()
+    v_mood = str(card.get("voice_mood_style") or "steady_interview").lower()
+    beat_moods = (
+        ["urgent", "steady", "curious", "confident"]
+        if v_mood == "incident_focused"
+        else (["curious", "energetic", "curious", "confident"] if v_mood == "quiz_playful" else ["curious", "steady", "analytical", "confident"])
+    )
     for idx, nar in enumerate(spoken):
         wc = max(8, len(nar.split()))
         extra_s = 2.0 if (idx == 0 and ans_mode_est == "mcq") else 0.6
@@ -524,10 +738,11 @@ def generate_mock_interview_4k_timeline(
         sc_obj: Dict[str, Any] = {
             "scene_id": idx + 1,
             "role": roles[idx],
+            "mood": beat_moods[idx],
             "duration": dur,
             "narration": nar,
             "sfx_cue": sfx_map[idx],
-            "routed_engine": "4K Dual-Character Mock Interview",
+            "routed_engine": f"4K AI Director ({card.get('mode_badge', 'INTERVIEW')})",
             "visual_type": MOCK_INTERVIEW_4K_MODE,
             "visual_data": {
                 "style_key": MOCK_INTERVIEW_4K_MODE,
@@ -599,46 +814,24 @@ def _build_mock_interview_4k_html(
     fq_txt = _esc(card.get("followup_q") or "")
     fa_txt = _esc(card.get("followup_a") or "")
     verdict = _esc(card.get("verdict_hook") or "Clear, Production-Ready Answer")
+    hdr_sub = _esc(card.get("header_subtitle") or "Q &rarr; Visual &rarr; Trap &rarr; Verdict")
+
+    d_lbls = [str(x) for x in (card.get("dialogue_labels") or []) if str(x).strip()]
+    while len(d_lbls) < 4:
+        d_lbls.extend(["1. Question", "2. Candidate Answer", "3. Follow-up Trap", "4. Final Takeaway"][len(d_lbls) : 4])
+    lbl_q, lbl_a, lbl_fq, lbl_fa = (_esc(d_lbls[0]), _esc(d_lbls[1]), _esc(d_lbls[2]), _esc(d_lbls[3]))
+
+    layout_mode = str(card.get("layout_mode") or "").lower().strip()
+    if not layout_mode:
+        layout_mode = "stage_spotlight" if ans_mode in ("custom_svg", "versus_matrix", "code_diff", "data_table", "metric_bars", "incident_trace") else "dialogue_bubbles"
 
     is_b0, is_b1, is_b2, is_b3 = beat_idx == 0, beat_idx == 1, beat_idx == 2, beat_idx >= 3
     dim_cls = lambda cur: "" if cur else " row-dim"
     int_g = str(card.get("int_gender") or "male").lower()
     cand_g = str(card.get("cand_gender") or "male").lower()
 
-    # --- BEAT 1: QUESTION BUBBLE (Condenses MCQ choices smoothly once Beat 3/4 arrive) ---
-    q_extra = ""
-    if ans_mode == "mcq" and beat_idx == 0:
-        opts = list(card.get("mcq_options") or ["Option A", "Option B", "Option C", "Option D"])[:4]
-        letters = ["A", "B", "C", "D"]
-        opt_divs = "".join(
-            f'<div class="opt"><div class="opt-l"><span class="key">{letters[i]}</span><span>{_esc(o)}</span></div></div>'
-            for i, o in enumerate(opts)
-        )
-        cd_html = ""
-        if mcq_countdown_step >= 0:
-            cd_labels = ["3s", "2s", "1s", "ANSWER!"]
-            cd_pcts = [100, 68, 35, 10]
-            ci = min(3, max(0, mcq_countdown_step))
-            cd_html = (
-                f'<div class="cd-box">'
-                f'<div class="cd-top"><span>&#9201; PAUSE &amp; COMMENT A / B / C / D</span><span class="cd-num">{cd_labels[ci]}</span></div>'
-                f'<div class="cd-track"><div class="cd-fill" style="width:{cd_pcts[ci]}%"></div></div>'
-                f'</div>'
-            )
-        q_extra = f'<div class="mcq">{opt_divs}</div>{cd_html}'
-    q_msg_cls = "msg big" if beat_idx == 0 else "msg"
-    q_sub_hdr = "PAUSE &amp; GUESS!" if (ans_mode == "mcq" and beat_idx == 0) else "Interviewer"
-    row_q = (
-        f'<div class="row-l{dim_cls(is_b0)}"{_anim_style(is_b0, anim_eased)}>'
-        f'{_avatar_html("interviewer", is_b0, "Interviewer", gender=int_g)}'
-        f'<div class="bbl b-int"><div class="b-head bh-i"><span>1. Question</span><span>{q_sub_hdr}</span></div>'
-        f'<div class="{q_msg_cls}">{q_txt}</div>{q_extra}</div></div>'
-    )
-
-    # --- BEAT 2: ADAPTIVE CANDIDATE ANSWER (MCQ / Theory / Process Flow / Code) ---
-    row_a = ""
-    if beat_idx >= 1:
-        think_tag = '<span class="think-pill"><span class="tdots"><span></span><span></span><span></span></span>Thinking...</span>' if (is_b1 and show_thinking) else ('<span>&#10003; Answer</span>' if ans_mode != "mcq" else f'<span>&#10003; Option {["A","B","C","D"][min(3, max(0, int(card.get("mcq_correct_idx") or 0)))]}</span>')
+    # --- BUILD ADAPTIVE VISUAL CONTENT (MCQ OR ANY OF THE 9 CREATIVE WIDGETS) ---
+    def _build_ans_inner() -> Tuple[str, str]:
         if ans_mode == "mcq":
             opts = list(card.get("mcq_options") or ["Option A", "Option B", "Option C", "Option D"])[:4]
             c_idx = min(len(opts) - 1, max(0, int(card.get("mcq_correct_idx") or 0)))
@@ -651,82 +844,112 @@ def _build_mock_interview_4k_html(
                     else f'<div class="opt"><div class="opt-l"><span class="key">{letters[i]}</span><span>{_esc(opts[i])}</span></div></div>'
                     for i in sorted(show_indices)
                 )
-                ans_inner = f'<div class="mcq">{opt_html}</div><div class="why-box"><b>Why {letters[c_idx]} Selected:</b> {_esc(card.get("why_selected") or "")}</div>'
+                inner = f'<div class="mcq">{opt_html}</div><div class="why-box"><b>Why {letters[c_idx]} Selected:</b> {_esc(card.get("why_selected") or "")}</div>'
             else:
-                # Compact form in Beat 3 & 4 so Follow-up + Verdict stay generous and readable
-                ans_inner = f'<div class="why-box"><b>Selected {letters[c_idx]} ({_esc(opts[c_idx][:42])}):</b> {_esc(card.get("why_selected") or "")}</div>'
-        elif ans_mode == "code":
-            c_intro = _esc(card.get("answer_intro") or "")
-            c_fn = _esc(card.get("code_filename") or "solution.py")
-            c_lg = _esc(card.get("code_lang") or "Code")
-            c_html = _highlight_any_code(card.get("code_snippet") or "")
-            c_fs = "23px" if beat_idx <= 2 else "21px"
-            ans_inner = (
-                (f'<div class="msg">{c_intro}</div>' if c_intro else "")
-                + f'<div class="code-w"><div class="cw-bar"><span>{c_fn}</span><span>{c_lg}</span></div><pre class="cw-pre" style="font-size:{c_fs}">{c_html}</pre></div>'
-            )
-        elif ans_mode == "process_flow":
-            c_intro = _esc(card.get("answer_intro") or "")
-            steps = list(card.get("flow_steps") or [])[:3]
-            f_nodes = []
-            for s_i, st_d in enumerate(steps):
-                stt = str(st_d.get("state") or "info").lower()
-                s_cls = "fbox ok" if stt == "ok" else ("fbox warn" if stt == "warn" else "fbox")
-                f_nodes.append(f'<div class="{s_cls}"><div class="ft">{_esc(st_d.get("title") or "")}</div><div class="fd">{_esc(st_d.get("desc") or "")}</div></div>')
-                if s_i < len(steps) - 1:
-                    f_nodes.append('<div class="farr">&rarr;</div>')
-            mem_kw = list(card.get("memory_keywords") or [])[:3]
-            m_html = ""
-            if mem_kw and beat_idx <= 2:
-                m_cards = "".join(f'<div class="mnode"><b>{_esc(m.get("key") or "")}</b>{_esc(m.get("note") or "")}</div>' for m in mem_kw)
-                m_html = f'<div class="mem"><div class="mem-t">&#129504; BRAIN MEMORY MAPPING KEYWORDS</div><div class="mem-g">{m_cards}</div></div>'
-            ans_inner = (
-                (f'<div class="msg">{c_intro}</div>' if c_intro else "")
-                + f'<div class="flow"><div class="frow">{"".join(f_nodes)}</div></div>{m_html}'
+                inner = f'<div class="why-box"><b>Selected {letters[c_idx]} ({_esc(opts[c_idx][:42])}):</b> {_esc(card.get("why_selected") or "")}</div>'
+            return inner, f'<span>&#10003; Option {letters[c_idx]}</span>'
+        inner = render_center_widget_html(card, beat_idx, topic_hint=card.get("domain_label") or "")
+        return inner, "<span>&#10003; Answer</span>"
+
+    # --- LAYOUT A: HERO STAGE SPOTLIGHT (Diagram / Diff / Table / Comparison / Incident / Benchmark Showcase) ---
+    if layout_mode == "stage_spotlight" and ans_mode != "mcq":
+        if beat_idx == 0:
+            stage_body = (
+                f'<div class="row-l"{_anim_style(True, anim_eased)}>'
+                f'{_avatar_html("interviewer", True, "Interviewer", gender=int_g)}'
+                f'<div class="bbl b-int"><div class="b-head bh-i"><span>{lbl_q}</span><span>Interviewer</span></div>'
+                f'<div class="msg big">{q_txt}</div></div></div>'
             )
         else:
-            pts = list(card.get("theory_points") or [])[:2]
-            pt_html = "".join(
-                f'<div class="pt"><b>{_esc(p.get("title") or "Point")}:</b> {_esc(p.get("desc") or "")}</div>'
-                for p in pts
+            q_strip = (
+                f'<div class="stage-q{dim_cls(False)}">'
+                f'<div class="sq-l"><span class="sq-tag">{lbl_q}</span><span class="sq-txt">{q_txt}</span></div>'
+                f'</div>'
             )
-            mem_kw = list(card.get("memory_keywords") or [])[:3]
-            m_cards = "".join(f'<div class="mnode"><b>{_esc(m.get("key") or "")}</b>{_esc(m.get("note") or "")}</div>' for m in mem_kw)
-            m_html = f'<div class="mem"><div class="mem-t">&#129504; BRAIN MEMORY MAPPING KEYWORDS</div><div class="mem-g">{m_cards}</div></div>' if mem_kw else ""
-            ans_inner = f'<div class="pts">{pt_html}</div>{m_html}'
-
-        row_a = (
-            f'<div class="row-r{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
-            f'{_avatar_html("candidate", is_b1, "Candidate", gender=cand_g)}'
-            f'<div class="bbl b-cand"><div class="b-head bh-c"><span>2. Candidate Answer</span>{think_tag}</div>'
-            f'{ans_inner}</div></div>'
+            ans_inner, ans_tag = _build_ans_inner()
+            think_tag = '<span class="think-pill"><span class="tdots"><span></span><span></span><span></span></span>Thinking...</span>' if (is_b1 and show_thinking) else ans_tag
+            hero_stage = (
+                f'<div class="hero-stage{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
+                f'<div class="hs-head"><div class="hs-l">{_avatar_html("candidate", is_b1, "Candidate", gender=cand_g)}<span class="hs-lbl">{lbl_a}</span></div>{think_tag}</div>'
+                f'<div class="hs-body">{ans_inner}</div>'
+                f'</div>'
+            )
+            row_fq = (
+                f'<div class="row-l{dim_cls(is_b2)}"{_anim_style(is_b2, anim_eased)}>'
+                f'{_avatar_html("interviewer", is_b2, "Interviewer", gender=int_g)}'
+                f'<div class="bbl b-fq"><div class="b-head bh-fq"><span>{lbl_fq}</span><span>Trap Check</span></div>'
+                f'<div class="msg">{fq_txt}</div></div></div>'
+            ) if beat_idx >= 2 else ""
+            row_fa = (
+                f'<div class="row-r"{_anim_style(is_b3, anim_eased)}>'
+                f'{_avatar_html("candidate", True, "Candidate", gender=cand_g)}'
+                f'<div class="bbl b-fa"><div class="b-head bh-fa"><span>{lbl_fa}</span><span>Verdict</span></div>'
+                f'<div class="msg">{fa_txt}</div></div></div>'
+            ) if beat_idx >= 3 else ""
+            verdict_html = (
+                f'<div class="verdict"{_anim_style(is_b3, anim_eased)}>'
+                f'<div><div class="v-lbl">&#127919; Key Takeaway</div><div class="v-txt">{verdict}</div></div>'
+                f'<div class="v-badge">SAVE REEL</div></div>'
+            ) if beat_idx >= 3 else ""
+            stage_body = f"{q_strip}{hero_stage}{row_fq}{row_fa}{verdict_html}"
+    else:
+        # --- LAYOUT B: CONVERSATIONAL 3D AVATAR DIALOGUE THREAD ---
+        q_extra = ""
+        if ans_mode == "mcq" and beat_idx == 0:
+            opts = list(card.get("mcq_options") or ["Option A", "Option B", "Option C", "Option D"])[:4]
+            letters = ["A", "B", "C", "D"]
+            opt_divs = "".join(
+                f'<div class="opt"><div class="opt-l"><span class="key">{letters[i]}</span><span>{_esc(o)}</span></div></div>'
+                for i, o in enumerate(opts)
+            )
+            cd_html = ""
+            if mcq_countdown_step >= 0:
+                cd_labels = ["3s", "2s", "1s", "ANSWER!"]
+                cd_pcts = [100, 68, 35, 10]
+                ci = min(3, max(0, mcq_countdown_step))
+                cd_html = (
+                    f'<div class="cd-box">'
+                    f'<div class="cd-top"><span>&#9201; PAUSE &amp; COMMENT A / B / C / D</span><span class="cd-num">{cd_labels[ci]}</span></div>'
+                    f'<div class="cd-track"><div class="cd-fill" style="width:{cd_pcts[ci]}%"></div></div>'
+                    f'</div>'
+                )
+            q_extra = f'<div class="mcq">{opt_divs}</div>{cd_html}'
+        q_msg_cls = "msg big" if beat_idx == 0 else "msg"
+        q_sub_hdr = "PAUSE &amp; GUESS!" if (ans_mode == "mcq" and beat_idx == 0) else "Interviewer"
+        row_q = (
+            f'<div class="row-l{dim_cls(is_b0)}"{_anim_style(is_b0, anim_eased)}>'
+            f'{_avatar_html("interviewer", is_b0, "Interviewer", gender=int_g)}'
+            f'<div class="bbl b-int"><div class="b-head bh-i"><span>{lbl_q}</span><span>{q_sub_hdr}</span></div>'
+            f'<div class="{q_msg_cls}">{q_txt}</div>{q_extra}</div></div>'
         )
-
-    # --- BEAT 3: FOLLOW-UP QUESTION ---
-    row_fq = ""
-    if beat_idx >= 2:
+        row_a = ""
+        if beat_idx >= 1:
+            ans_inner, ans_tag = _build_ans_inner()
+            think_tag = '<span class="think-pill"><span class="tdots"><span></span><span></span><span></span></span>Thinking...</span>' if (is_b1 and show_thinking) else ans_tag
+            row_a = (
+                f'<div class="row-r{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
+                f'{_avatar_html("candidate", is_b1, "Candidate", gender=cand_g)}'
+                f'<div class="bbl b-cand"><div class="b-head bh-c"><span>{lbl_a}</span>{think_tag}</div>'
+                f'{ans_inner}</div></div>'
+            )
         row_fq = (
             f'<div class="row-l{dim_cls(is_b2)}"{_anim_style(is_b2, anim_eased)}>'
             f'{_avatar_html("interviewer", is_b2, "Interviewer", gender=int_g)}'
-            f'<div class="bbl b-fq"><div class="b-head bh-fq"><span>3. Follow-up Question</span><span>Trap Check</span></div>'
+            f'<div class="bbl b-fq"><div class="b-head bh-fq"><span>{lbl_fq}</span><span>Trap Check</span></div>'
             f'<div class="msg">{fq_txt}</div></div></div>'
-        )
-
-    # --- BEAT 4 + VERDICT FOOTER ---
-    row_fa = ""
-    verdict_html = ""
-    if beat_idx >= 3:
+        ) if beat_idx >= 2 else ""
         row_fa = (
             f'<div class="row-r"{_anim_style(is_b3, anim_eased)}>'
             f'{_avatar_html("candidate", True, "Candidate", gender=cand_g)}'
-            f'<div class="bbl b-fa"><div class="b-head bh-fa"><span>4. Follow-up Answer</span><span>Verdict</span></div>'
+            f'<div class="bbl b-fa"><div class="b-head bh-fa"><span>{lbl_fa}</span><span>Verdict</span></div>'
             f'<div class="msg">{fa_txt}</div></div></div>'
-        )
+        ) if beat_idx >= 3 else ""
         verdict_html = (
             f'<div class="verdict"{_anim_style(is_b3, anim_eased)}>'
-            f'<div><div class="v-lbl">&#127919; Interview Verdict &amp; Brain Memory Hook</div><div class="v-txt">{verdict}</div></div>'
+            f'<div><div class="v-lbl">&#127919; Key Takeaway &amp; Memory Hook</div><div class="v-txt">{verdict}</div></div>'
             f'<div class="v-badge">SAVE REEL</div></div>'
-        )
+        ) if beat_idx >= 3 else ""
+        stage_body = f"{row_q}{row_a}{row_fq}{row_fa}{verdict_html}"
 
     kara_block = "" if hide_subs else '<div class="kara"><div class="kpill" id="kara"></div></div>'
     geo = get_platform_poster_geometry(w, h, platform_safe_zone=platform_safe_zone, hide_subs=hide_subs)
@@ -814,7 +1037,7 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Robo
 
 .code-w{{background:#0D1117;border:1.5px solid #30363D;border-radius:12px;overflow:hidden}}
 .cw-bar{{background:#161B22;padding:8px 15px;font-family:'Consolas',monospace;font-size:17.5px;font-weight:600;color:#FACC15;display:flex;justify-content:space-between;border-bottom:1px solid #30363D}}
-.cw-pre{{padding:13px 17px;font-family:'Consolas','Courier New',monospace;line-height:1.45;font-weight:400;color:#F1F5F9;white-space:pre-wrap;word-break:break-word}}
+.cw-pre{{padding:13px 17px;font-family:'Consolas','Courier New',monospace;font-size:21px;line-height:1.45;font-weight:400;color:#F1F5F9;white-space:pre-wrap;word-break:break-word}}
 .kw{{color:#FF7B72;font-weight:500}}.fn{{color:#D2A8FF;font-weight:500}}.st{{color:#A5D6FF}}.nm{{color:#79C0FF}}.cm{{color:#94A3B8;font-style:italic}}
 
 .think-pill{{display:inline-flex;align-items:center;gap:5px;background:#064E3B;border:1px solid #34D399;color:#A7F3D0;font-size:15.5px;font-weight:600;padding:3px 11px;border-radius:999px}}
@@ -829,15 +1052,27 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Robo
 .kpill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 24px;border-radius:15px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:29px;line-height:1.24;font-weight:500;text-align:center}}
 .kpill:empty{{display:none}}
 .khi{{background:#FACC15;color:#0F172A;padding:1px 10px;border-radius:6px;font-weight:700}}
+.stage-q{{background:#0F1E38;border:1.5px solid #3B82F6;border-radius:14px;padding:11px 16px;flex-shrink:0}}
+.sq-l{{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}}
+.sq-tag{{background:#1D4ED8;color:#DBEAFE;font-size:13.5px;font-weight:700;padding:3px 10px;border-radius:999px;flex-shrink:0;text-transform:uppercase}}
+.sq-txt{{font-size:21px;font-weight:500;color:#EFF6FF;line-height:1.3}}
+.hero-stage{{background:#FFFFFF;border:2px solid #10B981;border-radius:18px;padding:14px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}}
+.hs-head{{display:flex;justify-content:space-between;align-items:center;gap:12px}}
+.hs-l{{display:flex;align-items:center;gap:12px}}
+.hs-l .av-col{{flex-direction:row;width:auto;gap:10px}}
+.hs-l .av-ring{{width:66px;height:66px;border-radius:16px}}
+.hs-lbl{{font-size:17px;font-weight:700;color:#047857;text-transform:uppercase;letter-spacing:.4px}}
+.hs-body{{display:flex;flex-direction:column;gap:10px}}
+{WIDGET_CSS}
 </style></head>
 <body>
 <div class="poster">
   <div class="hdr">
     <div class="bl"><div class="at">@</div><div><div class="btitle">{brand_a}<span>{brand_b}</span></div><div class="bsub">Live 1-on-1 Mock Interview</div></div></div>
-    <div class="hr"><div class="tt">Interview Dialogue</div><div class="ts">Q &rarr; Answer &rarr; Follow-up &rarr; Verdict</div></div>
+    <div class="hr"><div class="tt">Interview Dialogue</div><div class="ts">{hdr_sub}</div></div>
   </div>
   <div class="pills"><span class="p1">{round_lbl}</span><span class="p2">{domain_lbl}</span><span class="p3">{mode_badge}</span></div>
-  <div class="chat" id="chat">{row_q}{row_a}{row_fq}{row_fa}{verdict_html}</div>
+  <div class="chat" id="chat">{stage_body}</div>
   {kara_block}
 </div>
 <script>
