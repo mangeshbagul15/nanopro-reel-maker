@@ -102,10 +102,10 @@ def sanitize_custom_svg(svg_raw: str) -> str:
         svg = re.sub(r"<svg\b", '<svg viewBox="0 0 860 220"', svg, count=1, flags=re.IGNORECASE)
     svg = re.sub(r"<svg\b([^>]*)>", lambda mm: _normalize_svg_root(mm.group(1)), svg, count=1, flags=re.IGNORECASE)
 
-    # Enforce readable SVG font sizes >= 21px and clean medium stroke weights
+    # Enforce readable SVG font sizes >= 23px and clean medium stroke weights
     svg = re.sub(
         r'font-size\s*=\s*"(\d+(?:\.\d+)?)"',
-        lambda fm: f'font-size="{max(21, int(float(fm.group(1))))}"',
+        lambda fm: f'font-size="{max(23, int(float(fm.group(1))))}"',
         svg,
         flags=re.IGNORECASE,
     )
@@ -134,10 +134,10 @@ def _build_3box_crystal_svg(nodes: List[Dict[str, str]]) -> str:
         s1 = _esc((n.get("sub1") or "")[:20])
         s2 = _esc((n.get("sub2") or "")[:20])
         return (
-            f'<rect x="{x}" y="14" width="{w_b}" height="184" rx="20" fill="#0B0F17" stroke="{st}" stroke-width="2.4"/>'
-            f'<text x="{cx}" y="68" text-anchor="middle" fill="{fg}" font-size="25" font-weight="600">{t}</text>'
-            f'<text x="{cx}" y="114" text-anchor="middle" fill="#FFFFFF" font-size="22" font-weight="500">{s1}</text>'
-            f'<text x="{cx}" y="154" text-anchor="middle" fill="#F1F5F9" font-size="21" font-weight="500">{s2}</text>'
+            f'<rect x="{x}" y="12" width="{w_b}" height="188" rx="20" fill="#0B0F17" stroke="{st}" stroke-width="2.5"/>'
+            f'<text x="{cx}" y="68" text-anchor="middle" fill="{fg}" font-size="27" font-weight="600">{t}</text>'
+            f'<text x="{cx}" y="116" text-anchor="middle" fill="#FFFFFF" font-size="24" font-weight="500">{s1}</text>'
+            f'<text x="{cx}" y="158" text-anchor="middle" fill="#F1F5F9" font-size="23" font-weight="500">{s2}</text>'
         )
 
     return (
@@ -345,34 +345,34 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
 
 WIDGET_CSS = """
 .svg-stage{background:#090C12;border:1.5px solid rgba(255,255,255,0.24);border-radius:16px;overflow:hidden}
-.svg-hdr{background:#111622;padding:10px 18px;display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:600;color:#E0F2FE;border-bottom:1px solid rgba(255,255,255,0.16)}
-.svg-wrap{padding:10px;display:flex;justify-content:center;align-items:center}
+.svg-hdr{background:#111622;padding:9px 18px;display:flex;justify-content:space-between;align-items:center;font-size:21.5px;font-weight:600;color:#E0F2FE;border-bottom:1px solid rgba(255,255,255,0.16)}
+.svg-wrap{padding:8px;display:flex;justify-content:center;align-items:center}
 .chip-bar{display:flex;flex-wrap:wrap;gap:9px}
-.mchip{background:#0C1D18;border:1px solid rgba(52,211,153,0.5);border-radius:10px;padding:8px 14px;font-size:20.5px;font-weight:500;color:#FFFFFF;overflow-wrap:anywhere}
+.mchip{background:#0C1D18;border:1px solid rgba(52,211,153,0.5);border-radius:10px;padding:8px 14px;font-size:22px;font-weight:500;color:#FFFFFF;overflow-wrap:anywhere}
 .mchip b{color:#6EE7B7;font-weight:600}
 .tbl-card{background:#0B0F17;border:1.5px solid rgba(255,255,255,0.24);border-radius:14px;overflow:hidden}
-table.v-tbl{width:100%;border-collapse:collapse;font-size:22px;table-layout:fixed}
-table.v-tbl th{background:#111C2D;color:#BAE6FD;font-weight:600;text-align:left;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,0.18);word-break:break-word}
-table.v-tbl td{padding:10px 14px;color:#FFFFFF;font-weight:500;border-bottom:1px solid rgba(255,255,255,0.10);line-height:1.34;word-break:break-word}
+table.v-tbl{width:100%;border-collapse:collapse;font-size:23.5px;table-layout:fixed}
+table.v-tbl th{background:#111C2D;color:#BAE6FD;font-weight:600;text-align:left;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.18);word-break:break-word}
+table.v-tbl td{padding:9px 14px;color:#FFFFFF;font-weight:500;border-bottom:1px solid rgba(255,255,255,0.10);line-height:1.32;word-break:break-word}
 table.v-tbl td.c-key{font-weight:600;color:#E0F2FE;background:#101521}
 table.v-tbl tr:last-child td{border-bottom:none}
-.win-note{background:#0B1F19;border-left:4px solid #34D399;border-radius:10px;padding:10px 15px;font-size:21.5px;font-weight:500;color:#FFFFFF;line-height:1.35;overflow-wrap:break-word}
+.win-note{background:#0B1F19;border-left:4px solid #34D399;border-radius:10px;padding:9px 15px;font-size:23px;font-weight:500;color:#FFFFFF;line-height:1.34;overflow-wrap:break-word}
 .win-note b{color:#6EE7B7;font-weight:600}
-.diff-wrap{display:flex;flex-direction:column;gap:10px}
+.diff-wrap{display:flex;flex-direction:column;gap:9px}
 .diff-box{border-radius:14px;overflow:hidden;border:1.5px solid rgba(255,255,255,0.24);background:#0B0E14}
 .diff-box.bad{border-color:rgba(251,113,133,0.65)}.diff-box.good{border-color:rgba(52,211,153,0.70)}
-.d-bar{padding:9px 16px;font-size:19.5px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.d-bar{padding:8px 15px;font-size:21px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
 .diff-box.bad .d-bar{background:#231016;color:#FFE4E6}.diff-box.good .d-bar{background:#09231B;color:#D1FAE5}
-.sp-pill{background:#10B981;color:#FFFFFF;padding:3px 12px;border-radius:999px;font-size:18px;font-weight:600}
-.dt-grid{display:flex;flex-direction:column;gap:10px}
-.out-bar{background:#09231B;color:#ECFDF5;font-family:'Consolas',monospace;font-size:20.5px;font-weight:500;padding:9px 15px;border-top:1px solid rgba(52,211,153,0.35);overflow-wrap:anywhere}
-.mbar-box{background:#0B0E14;border:1.5px solid rgba(255,255,255,0.22);border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:13px}
+.sp-pill{background:#10B981;color:#FFFFFF;padding:3px 12px;border-radius:999px;font-size:19.5px;font-weight:600}
+.dt-grid{display:flex;flex-direction:column;gap:9px}
+.out-bar{background:#09231B;color:#ECFDF5;font-family:'Consolas',monospace;font-size:22px;font-weight:500;padding:8px 15px;border-top:1px solid rgba(52,211,153,0.35);overflow-wrap:anywhere}
+.mbar-box{background:#0B0E14;border:1.5px solid rgba(255,255,255,0.22);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:12px}
 .mbar-row{display:flex;flex-direction:column;gap:6px}
-.mbar-top{display:flex;justify-content:space-between;font-size:21.5px;font-weight:500;color:#FFFFFF;gap:10px}
+.mbar-top{display:flex;justify-content:space-between;font-size:23px;font-weight:500;color:#FFFFFF;gap:10px}
 .mbar-top b{color:#FEF08A;font-weight:600;flex-shrink:0}
 .mbar-tr{height:15px;background:#1A202C;border-radius:999px;overflow:hidden}
 .mbar-fl{height:100%;border-radius:999px}.mbar-fl.warn{background:#FB7185}.mbar-fl.ok{background:#34D399}
 .inc-box{background:#170B0E;border:1.5px solid rgba(251,113,133,0.62);border-radius:14px;overflow:hidden}
-.inc-hdr{background:#311119;color:#FFFFFF;padding:10px 16px;font-size:19.5px;font-weight:600}
-.inc-logs{padding:12px 16px;font-family:'Consolas',monospace;font-size:21px;font-weight:500;color:#FFFFFF;display:flex;flex-direction:column;gap:7px;overflow-wrap:anywhere}
+.inc-hdr{background:#311119;color:#FFFFFF;padding:9px 15px;font-size:21px;font-weight:600}
+.inc-logs{padding:11px 15px;font-family:'Consolas',monospace;font-size:22.5px;font-weight:500;color:#FFFFFF;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
 """

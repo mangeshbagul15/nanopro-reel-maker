@@ -700,6 +700,7 @@ with st.sidebar:
             UI_TONE_OPTIONS,
             format_func=lambda x: x[1],
             key="tone_option_select",
+            help="Controls storytelling angle, pace, and interview energy (e.g. Dual Dialogue, War Story, Myth-Buster, Calm Mentor).",
         )
         chosen_tone = tone_option[0]
         indian_boy_choice = st.selectbox(
@@ -707,6 +708,7 @@ with st.sidebar:
             INDIAN_BOY_STYLE_OPTIONS,
             format_func=lambda x: x[1],
             key="indian_boy_vibe_select",
+            help="Optional Desi Hinglish persona override. Leave on Auto to follow Script Tone above.",
         )
         if indian_boy_choice and indian_boy_choice[0] != "follow_tone":
             chosen_tone = indian_boy_choice[0]
@@ -714,6 +716,7 @@ with st.sidebar:
             "Mood Curve",
             options=MOOD_ARC_OPTIONS,
             key="mood_arc_select",
+            help="Shapes voice emotion across beats (Curiosity -> Tension -> Relief / Steady Natural Hinglish).",
         )
         allow_secret_whisper = st.checkbox(
             "Allow Secret Whisper Segments",

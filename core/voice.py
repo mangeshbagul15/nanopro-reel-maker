@@ -1133,6 +1133,7 @@ async def _synthesize_dual_dialogue_scene(
     output_path: Path,
     fem_voice: str = "hi-IN-SwaraNeural",
     male_voice: str = "hi-IN-MadhurNeural",
+    mood: str = "normal",
 ) -> Tuple[bool, List[Dict[str, Any]]]:
     """
     Synthesizes alternating Female (Curious Questioner) + Male (Empathetic Mentor Solver)
@@ -1176,8 +1177,16 @@ async def _synthesize_dual_dialogue_scene(
             tp = OUTPUT_DIR / f"dual_turn_{t_idx}_{uuid.uuid4().hex[:6]}.mp3"
             v_id = clean_fem if spk == "female" else clean_male
             is_q = "?" in txt
-            t_rate = ("+1%" if is_q else "-1%") if spk == "female" else "-4%"
-            t_pitch = ("+2Hz" if is_q else "+0Hz") if spk == "female" else "-1Hz"
+            m_key = str(mood or "normal").lower().strip()
+            # Shape female/male rate & pitch subtly from both Mood Curve + sentence intent
+            rate_adj = 2 if m_key in ("curiosity", "happy_relief", "fun_smile") else (-3 if m_key in ("tension_stuck", "secret_whisper") else 0)
+            pitch_adj = 2 if m_key in ("curiosity", "happy_relief", "fun_smile") else (-2 if m_key in ("tension_stuck", "secret_whisper") else 0)
+            base_r = (1 if is_q else -1) if spk == "female" else -4
+            base_p = (2 if is_q else 0) if spk == "female" else -1
+            eff_r = max(-12, min(10, base_r + rate_adj))
+            eff_p = max(-5, min(5, base_p + pitch_adj))
+            t_rate = f"{eff_r:+d}%"
+            t_pitch = f"{eff_p:+d}Hz"
             ok_turn = False
             for attempt in range(3):
                 try:
@@ -1256,6 +1265,7 @@ def _synthesize_single_scene(
     allow_elevenlabs: bool = True,
     dialogue: Optional[List[Dict[str, Any]]] = None,
     scene_idx: int = 0,
+    mood: str = "normal",
 ) -> List[Dict[str, Any]]:
     """
     Synthesizes speech for a single scene (single voice OR dual-speaker Female/Male dialogue):
@@ -1285,7 +1295,7 @@ def _synthesize_single_scene(
         if eff_dialogue:
             fem_v, male_v = parse_dual_voice_pair(voice)
             ok_dual, spans = asyncio.run(
-                _synthesize_dual_dialogue_scene(eff_dialogue, output_path, fem_voice=fem_v, male_voice=male_v)
+                _synthesize_dual_dialogue_scene(eff_dialogue, output_path, fem_voice=fem_v, male_voice=male_v, mood=mood)
             )
             if ok_dual and spans:
                 return spans
@@ -1386,7 +1396,7 @@ def generate_voiceover(
         spans = _synthesize_single_scene(
             text, p, voice=voice, elevenlabs_model=elevenlabs_model,
             tone=sc_tone, allow_elevenlabs=allow_elevenlabs, dialogue=sc.get("dialogue"),
-            scene_idx=i,
+            scene_idx=i, mood=scene_mood,
         )
         _ensure_valid_audio(p)
         # Add natural human conversational breath pause at tail of scenes when dual/interview dialogue or MCQ suspense is active

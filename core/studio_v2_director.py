@@ -6252,6 +6252,8 @@ def generate_v2_timeline(
             hook_style=hook_style,
             cta_style=cta_style,
             cta_keyword=cta_keyword,
+            mood_arc=mood_arc,
+            allow_secret_whisper=allow_secret_whisper,
         )
     elif sub == "radial_canvas":
         tl = _generate_v12_radial_canvas_llm(

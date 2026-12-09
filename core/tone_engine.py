@@ -899,12 +899,12 @@ UI_TONE_OPTIONS: List[Tuple[str, str]] = [
 ]
 
 INDIAN_BOY_STYLE_OPTIONS: List[Tuple[str, str]] = [
-    ("follow_tone", "🎬 Auto (Follow Above Script Tone Setting)"),
-    ("indian_boy_heartfelt", "👦💖 Cute, Sweet & Smart Chapal Boy (Indian Hindi + Pauses + Manat Ghar Finisher)"),
-    ("indian_boy_village_fresh", "🌾😊 Village Boy Freshness (Desi Analogy, Happy Warmth & Calm Clarity)"),
-    ("indian_boy_city_charm", "🏙️⚡ Modern City Boy Charm (Fast Curious Hook, Romantic-Sweet Wit & Crisp Sync)"),
-    ("indian_boy_calm_classic", "🎓✨ Calm Classic Perfection Boy (Zero Extra Words, Extra Visual Hold & Poetic Closer)"),
-    ("indian_boy_dual_chai", "☕🗣️ Chai-Tapri Dual Jodi (Female Curious Q + Smart Indian Boy Mentor A)"),
+    ("follow_tone", "🎬 Auto (Follow Script Tone Above)"),
+    ("indian_boy_dual_chai", "☕ Dual Chai-Tapri Jodi (Natural Curious Q + Smart Hindi Mentor)"),
+    ("indian_boy_heartfelt", "💡 Warm Relatable Storyteller (Intuitive Hindi + Natural Pauses)"),
+    ("indian_boy_city_charm", "⚡ Sharp Urban Tech Vibe (Fast Hook + Punchy Engineering Wit)"),
+    ("indian_boy_village_fresh", "🌾 Simple Desi Analogy (Everyday Example + Calm Clarity)"),
+    ("indian_boy_calm_classic", "🎓 Calm Senior Architect (Zero Fluff + Clear Direct Summary)"),
 ]
 
 

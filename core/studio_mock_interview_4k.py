@@ -37,7 +37,8 @@ from core.config import (
     OUTPUT_DIR,
     VIDEO_FPS,
 )
-from core.tone_engine import compute_synced_visual_progress, is_dual_tone
+from core.tone_engine import compute_synced_visual_progress, get_tone_directive, is_dual_tone
+from core.mood_voice_engine import assign_mood_arc, mood_prompt_directive
 from core.safe_zone_layout import SAFE_FIT_JS, get_platform_poster_geometry
 from core.studio_mock_svg_widgets import (
     WIDGET_CSS,
@@ -556,17 +557,39 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
     return {"title": f"{round_lbl} — {theme['domain']}", "card": card}
 
 
-def _generate_mock_interview_llm(topic: str, watermark: str, tone: str, audience_level: str, cta_style: str, cta_keyword: str, duration_mode: str = "auto", int_gender: str = "male") -> Optional[Dict[str, Any]]:
+def _generate_mock_interview_llm(
+    topic: str,
+    watermark: str,
+    tone: str,
+    audience_level: str,
+    cta_style: str,
+    cta_keyword: str,
+    duration_mode: str = "auto",
+    int_gender: str = "male",
+    hook_style: str = "ai_auto",
+    mood_arc: str = "",
+    allow_secret_whisper: bool = False,
+) -> Optional[Dict[str, Any]]:
     round_hint, round_explicit = _extract_round_number(topic)
     theme = _resolve_domain_theme(topic)
     wm_handle = _watermark_handle(watermark)
-    cta_tail = f"End beat 4 spoken text with: comment '{cta_keyword.strip().upper()}'!" if cta_style == "comment_keyword" and cta_keyword.strip() else f"End beat 4 spoken text with short natural Hinglish CTA like 'Aise hi real interview scenarios ke liye {wm_handle} ko follow zaroor karein.'"
+    cta_tail = f"End beat 4 spoken text with: comment '{cta_keyword.strip().upper()}'!" if cta_style == "comment_keyword" and cta_keyword.strip() else f"End beat 4 spoken text with short natural Hinglish CTA mentioning {wm_handle}."
     is_fem_int = str(int_gender or "").lower() == "female"
     gender_rule = (
-        'INTERVIEWER IS FEMALE (Swara): NEVER address her as "Sir"! Use "Ma\'am", "Bilkul", or "Dekhiye" naturally.'
+        'INTERVIEWER IS FEMALE (Swara): NEVER address her as "Sir"! Use "Ma\'am" naturally only once if helpful, or speak directly.'
         if is_fem_int
-        else 'INTERVIEWER IS MALE: Candidate can speak naturally or address respectfully without sounding stiff.'
+        else 'INTERVIEWER IS MALE: Candidate can speak naturally or say "Sir" casually without stiffness.'
     )
+    tone_dir = get_tone_directive(tone)
+    mood_dir = mood_prompt_directive(mood_arc or "Curiosity Hook + Calm Breakdown", allow_secret_whisper=allow_secret_whisper) if mood_arc else ""
+    hook_angles = [
+        "Open MID-PROBLEM inside a 2AM outage or broken production deploy without any 'Accha socho' cliché",
+        "Open with a shocking real production metric / latency disaster directly tied to the topic",
+        "Open by challenging a very common wrong interview habit engineers make on this topic",
+        "Open with a crisp direct architecture dilemma asking why simple approaches fail at scale",
+    ]
+    ang_idx = sum(ord(ch) for ch in str(topic or "de")) % len(hook_angles)
+    eff_hook_guide = hook_angles[ang_idx] if str(hook_style or "ai_auto") == "ai_auto" else f"Opening Hook Style MUST follow `{hook_style}` authentically without clichéd templates."
     dm = str(duration_mode or "auto").lower().strip()
     if dm == "short":
         depth_rule = "SHORT (~35-45s total): Keep beat_spoken concise (16-22 words per beat)."
@@ -581,6 +604,9 @@ def _generate_mock_interview_llm(topic: str, watermark: str, tone: str, audience
 User Topic / Scenario: "{topic}"
 Round Hint: "{round_hint}" | Audience: "{audience_level}" | Video Depth: {depth_rule}
 GENDER RULE: {gender_rule}
+HOOK ANGLE: {eff_hook_guide}
+SCRIPT TONE & VOICE PERSONA: {tone_dir}
+{mood_dir}
 CTA: {cta_tail}
 
 CREATIVE DIRECTOR RULES (NEVER make every video look identical!):
@@ -603,13 +629,12 @@ CREATIVE DIRECTOR RULES (NEVER make every video look identical!):
 2. Contextual Headers & Hook: Craft `header_subtitle` (3-4 words), `hook_badge` (punchy 2-3 word scroll-stopper like `"90% FAIL THIS"`, `"PROD OUTAGE"`, `"FAANG TRAP"`, `"TOP ASKED"`), and `dialogue_labels` (4 short labels matching this exact topic).
 3. Choose `voice_mood_style`: `"steady_interview"`, `"incident_focused"`, `"analytical_debate"`, or `"quiz_playful"`.
 4. ALL TEXT MUST BE IN ENGLISH ROMAN ALPHABET ONLY (NO Devanagari script anywhere!).
-5. NATURAL HUMAN SPOKEN HINGLISH FOR `beat_spoken` (CRITICAL FOR REALISTIC VOICE!):
-   - DO NOT write robotic textbook English paragraphs for `beat_spoken`! Two real Indian engineers think aloud, acknowledge each other, and discuss naturally in spoken Hindi grammar with English tech nouns!
-   - Beat 0 (Interviewer): Open naturally like a human thinking (`"Accha, ek real scenario socho ... jab hum ... deploy karte hain, toh ... kaise handle karoge?"`).
-   - Beat 1 (Candidate): First acknowledge naturally (`"Haan bilkul Ma'am, dekho ..."` or `"Accha point hai, dekho ..."`), then explain step-by-step calmly using `...` pauses.
-   - Beat 2 (Interviewer): Acknowledge Beat 1 BEFORE asking the trap (`"Accha yeh sahi hai ... par ruko, maan lo raat ko urgent bug aa gaya, toh kya ...?"`).
-   - Beat 3 (Candidate): Warm crisp answer + natural Hinglish closing.
-6. Keep ON-SCREEN card text short & punchy (`<= 120 chars` per bubble) so every word is big and clean on mobile phones!
+5. UNIQUE, NON-REPETITIVE HUMAN HINGLISH VOICE (`beat_spoken`):
+   - EVERY `beat_spoken` line MUST be natural conversational Roman HINGLISH (spoken Hindi verbs/grammar like "kya hota hai", "kyun fail hoti hai", "dekhte hain", "samjho" mixed naturally with English tech nouns — NEVER pure formal English!).
+   - NEVER include speaker labels or names (`"Swara:"`, `"Madhur:"`, `"Swara, tell me"`) inside `beat_spoken`.
+   - STRICTLY FORBIDDEN REPETITIVE OPENERS: NEVER reuse fixed phrases like `"Accha, ek real scenario socho"` or `"Haan bilkul Ma'am, dekho"` across topics! Invent a FRESH, organic conversational opener every time matching the HOOK ANGLE and SCRIPT TONE above, with natural `...` breath cues.
+6. MANDATORY NON-EMPTY ON-SCREEN CARDS (`<= 115 chars` each):
+   - EVERY card field (`q_text`, `answer_intro`, `followup_q`, `followup_a`, `verdict_hook`) MUST be non-empty (`>= 20 chars`). NEVER leave `followup_q` or `followup_a` blank!
 7. Provide EXACTLY 4 `beat_spoken` lines matching the 4 beats with `, ... ` breath cues.
 
 Return ONLY valid JSON matching:
@@ -650,9 +675,9 @@ Return ONLY valid JSON matching:
     "code_lang": "Python|SQL",
     "code_snippet": "3 to 4 ultra-simple lines max (<=38 chars/line)",
     "code_output": "1-line expected output (optional)",
-    "followup_q": "Short Interviewer follow-up trap question (<=115 chars)",
-    "followup_a": "Short Candidate crisp follow-up answer (<=125 chars)",
-    "verdict_hook": "1-line ultra-short memory hook formula (<=52 chars)",
+    "followup_q": "MANDATORY non-empty Interviewer follow-up trap question (25 to 115 chars)",
+    "followup_a": "MANDATORY non-empty Candidate crisp follow-up answer (30 to 120 chars)",
+    "verdict_hook": "MANDATORY non-empty 1-line memory hook formula (20 to 52 chars)",
     "beat_spoken": ["Interviewer Q spoken", "Candidate natural Answer walking through the exact visual shown", "Interviewer Follow-up Q spoken", "Candidate Follow-up A + CTA spoken"]
   }}
 }}"""
@@ -702,6 +727,19 @@ Return ONLY valid JSON matching:
     return None
 
 
+def _summarize_beat_for_card(text: str, max_len: int = 115) -> str:
+    """Derives a crisp non-empty on-screen card line from spoken narration when LLM omitted a card field."""
+    s = re.sub(r"\s*\.\.\.+\s*", ", ", str(text or "").strip())
+    s = re.sub(r"\s*\[pause\]\s*", ", ", s, flags=re.I)
+    # Strip trailing follow/comment CTA sentence if present so card Beat 4 stays purely technical
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", s) if p.strip()]
+    kept = [p for p in parts if not any(c in p.lower() for c in ("follow ", "comment ", "@", "share ", "subscribe"))]
+    cleaned = " ".join(kept or parts).strip(" ,")
+    if len(cleaned) > max_len:
+        cleaned = cleaned[: max_len - 3].rsplit(" ", 1)[0].rstrip(" ,;:") + "..."
+    return cleaned
+
+
 def generate_mock_interview_4k_timeline(
     topic: str,
     mode_key: str = MOCK_INTERVIEW_4K_MODE,
@@ -713,20 +751,44 @@ def generate_mock_interview_4k_timeline(
     hook_style: str = "ai_auto",
     cta_style: str = "save_share",
     cta_keyword: str = "",
+    mood_arc: str = "",
+    allow_secret_whisper: bool = False,
 ) -> Dict[str, Any]:
     """Generates a 4-beat cohesive Mock Interview timeline synced cleanly across Dual or Single voices."""
     int_g, cand_g = _resolve_avatar_genders(voice=voice, tone=tone)
-    res = _generate_mock_interview_llm(topic, watermark, tone, audience_level, cta_style, cta_keyword, duration_mode=duration_mode, int_gender=int_g)
+    res = _generate_mock_interview_llm(
+        topic, watermark, tone, audience_level, cta_style, cta_keyword,
+        duration_mode=duration_mode, int_gender=int_g,
+        hook_style=hook_style, mood_arc=mood_arc, allow_secret_whisper=allow_secret_whisper,
+    )
     if not res:
         res = _build_dynamic_mock_fallback(topic, watermark, cta_style, cta_keyword, duration_mode=duration_mode)
 
     card = dict(res["card"])
+    spoken_raw = [
+        re.sub(r"^\s*(?:swara|madhur|interviewer|candidate)\s*:\s*", "", str(s).strip(), flags=re.IGNORECASE)
+        for s in (card.get("beat_spoken") or [])
+        if str(s).strip()
+    ]
+    while len(spoken_raw) < 4:
+        spoken_raw.append(card.get("followup_a") or "Checkpoint aur idempotent design se production safe rehta hai.")
+    card["beat_spoken"] = spoken_raw[:4]
+
+    # Auto-heal blank card fields so Beat 3 (Follow-up Q) & Beat 4 (Follow-up A) NEVER appear empty!
+    if len(str(card.get("q_text") or "").strip()) < 8:
+        card["q_text"] = _summarize_beat_for_card(card["beat_spoken"][0], 120) or f"{topic[:70]} — production mein kaise design karoge?"
+    if len(str(card.get("followup_q") or "").strip()) < 8:
+        card["followup_q"] = _summarize_beat_for_card(card["beat_spoken"][2], 115) or "Scale ya failure ke time zero data corruption kaise ensure karoge?"
+    if len(str(card.get("followup_a") or "").strip()) < 8:
+        card["followup_a"] = _summarize_beat_for_card(card["beat_spoken"][3], 120) or "Idempotent merge, audit trail aur automated rollback gates se pipeline safe rehti hai."
+    if len(str(card.get("verdict_hook") or "").strip()) < 6:
+        card["verdict_hook"] = _summarize_beat_for_card(card["followup_a"], 52) or "Validate Early + Idempotent State + Fast Rollback"
+
     if int_g == "female":
         for _fk in ("q_text", "answer_intro", "followup_q", "followup_a"):
             if card.get(_fk):
                 card[_fk] = re.sub(r"\bSir\b", "Ma'am", str(card[_fk]), flags=re.IGNORECASE)
-        if isinstance(card.get("beat_spoken"), list):
-            card["beat_spoken"] = [re.sub(r"\bSir\b", "Ma'am", str(b), flags=re.IGNORECASE) for b in card["beat_spoken"]]
+        card["beat_spoken"] = [re.sub(r"\bSir\b", "Ma'am", str(b), flags=re.IGNORECASE) for b in card["beat_spoken"]]
     round_hint, round_explicit = _extract_round_number(topic)
     if round_explicit or not str(card.get("round_label") or "").strip():
         card["round_label"] = round_hint
@@ -781,11 +843,14 @@ def generate_mock_interview_4k_timeline(
             sc_obj["dialogue"] = [{"speaker": spk_role, "text": nar}]
         scenes.append(sc_obj)
 
-    return {
+    out_tl = {
         "title": str(res.get("title") or card.get("round_label") or "Mock Interview 4K"),
         "visual_style": MOCK_INTERVIEW_4K_MODE,
         "scenes": scenes,
     }
+    if mood_arc:
+        assign_mood_arc(out_tl, mood_arc, allow_secret_whisper=allow_secret_whisper)
+    return out_tl
 
 
 def _avatar_html(role: str, speaking: bool, label: str, gender: str = "male", circular: bool = False) -> str:
@@ -1070,55 +1135,55 @@ def _build_mock_interview_4k_html(
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
 html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto','Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:#000000;color:#FFFFFF}}
-.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:14px;overflow:hidden;background:#000000;position:relative}}
-.hdr{{display:flex;justify-content:space-between;align-items:center;padding-bottom:13px;border-bottom:1px solid rgba(255,255,255,0.22);flex-shrink:0}}
+.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:12px;overflow:hidden;background:#000000;position:relative}}
+.hdr{{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.24);flex-shrink:0}}
 .bl{{display:flex;align-items:center;gap:14px}}
-.at{{width:50px;height:50px;border-radius:14px;background:#101521;border:1.5px solid rgba(255,255,255,0.34);color:{acc};font-size:29px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
-.btitle{{font-size:33px;font-weight:700;color:#FFFFFF;line-height:1.06}}.btitle span{{color:{acc}}}
-.bsub{{font-size:21.5px;font-weight:500;color:#F1F5F9;margin-top:4px}}
+.at{{width:52px;height:52px;border-radius:14px;background:#101521;border:1.5px solid rgba(255,255,255,0.36);color:{acc};font-size:30px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
+.btitle{{font-size:35px;font-weight:700;color:#FFFFFF;line-height:1.05}}.btitle span{{color:{acc}}}
+.bsub{{font-size:23.5px;font-weight:500;color:#FFFFFF;margin-top:4px}}
 .hr{{text-align:right}}
-.tt{{font-size:31px;font-weight:700;color:#FFFFFF;line-height:1.06}}
-.ts{{font-size:21.5px;font-weight:500;color:#BAE6FD;margin-top:4px}}
+.tt{{font-size:32px;font-weight:700;color:#FFFFFF;line-height:1.05}}
+.ts{{font-size:23.5px;font-weight:500;color:#BAE6FD;margin-top:4px}}
 .pills{{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0}}
-.p1{{background:#0F2336;border:1.5px solid rgba(56,189,248,0.65);color:#FFFFFF;font-size:19.5px;font-weight:600;padding:6px 18px;border-radius:999px}}
-.p2{{background:#121620;border:1.5px solid rgba(255,255,255,0.26);color:#FFFFFF;font-size:19.5px;font-weight:500;padding:6px 18px;border-radius:999px}}
-.p3{{background:#0B261E;border:1.5px solid rgba(52,211,153,0.6);color:#D1FAE5;font-size:19.5px;font-weight:600;padding:6px 18px;border-radius:999px}}
-.phook{{background:#2A1018;border:1.5px solid rgba(251,113,133,0.68);color:#FFFFFF;font-size:19.5px;font-weight:600;padding:6px 17px;border-radius:999px}}
+.p1{{background:#0F2336;border:1.5px solid rgba(56,189,248,0.65);color:#FFFFFF;font-size:21px;font-weight:600;padding:6px 18px;border-radius:999px}}
+.p2{{background:#121620;border:1.5px solid rgba(255,255,255,0.28);color:#FFFFFF;font-size:21px;font-weight:500;padding:6px 18px;border-radius:999px}}
+.p3{{background:#0B261E;border:1.5px solid rgba(52,211,153,0.6);color:#D1FAE5;font-size:21px;font-weight:600;padding:6px 18px;border-radius:999px}}
+.phook{{background:#2A1018;border:1.5px solid rgba(251,113,133,0.7);color:#FFFFFF;font-size:21px;font-weight:600;padding:6px 17px;border-radius:999px}}
 
-/* Center-Origin Growing Dialogue Area (Pure-Black Clean Crystal Glass — ZERO glare/dot noise) */
-.chat{{display:flex;flex-direction:column;gap:20px;flex:1;min-height:0;justify-content:center;overflow-y:auto;scrollbar-width:none;padding:4px 0}}
+/* Center-Origin Growing Dialogue Area (Pure-Black Clean Crystal Glass — Big Crisp Text) */
+.chat{{display:flex;flex-direction:column;gap:16px;flex:1;min-height:0;justify-content:center;overflow-y:auto;scrollbar-width:none;padding:2px 0}}
 .chat::-webkit-scrollbar{{display:none}}
-.row-l{{display:flex;align-items:flex-start;gap:18px;padding-right:38px}}
-.row-r{{display:flex;align-items:flex-start;gap:18px;flex-direction:row-reverse;padding-left:24px}}
+.row-l{{display:flex;align-items:flex-start;gap:16px;padding-right:34px}}
+.row-r{{display:flex;align-items:flex-start;gap:16px;flex-direction:row-reverse;padding-left:20px}}
 .row-l + .row-r,.row-r + .row-l,.stage-q + .hero-stage,.hero-stage + .row-l{{margin-top:4px}}
-.row-dim{{opacity:0.86}}
+.row-dim{{opacity:0.88}}
 
-.av-col{{display:flex;flex-direction:column;align-items:center;gap:7px;flex-shrink:0;width:116px}}
+.av-col{{display:flex;flex-direction:column;align-items:center;gap:6px;flex-shrink:0;width:128px}}
 .av-ring{{width:98px;height:98px;border-radius:22px;overflow:hidden;background:#0B0E14;padding:2.5px}}
-.av-ring.av-circle{{width:88px;height:88px;border-radius:50%}}
+.av-ring.av-circle{{width:86px;height:86px;border-radius:50%}}
 .av-ring img{{width:100%;height:100%;object-fit:cover;border-radius:18px;display:block}}
 .av-ring.av-circle img{{border-radius:50%}}
 .mini-av{{width:52px;height:52px;border-radius:50%;border:2px solid #34D399;object-fit:cover;flex-shrink:0}}
 .av-int,.av-cand{{border:1.5px solid rgba(255,255,255,0.28)}}
 .av-int.spk{{border:2.5px solid #38BDF8}}
 .av-cand.spk{{border:2.5px solid #34D399}}
-.av-lbl{{font-size:18.5px;font-weight:500;padding:4px 12px;border-radius:999px;background:#121620;border:1px solid rgba(255,255,255,0.24);color:#FFFFFF}}
+.av-lbl{{font-size:19.5px;font-weight:500;padding:4px 11px;border-radius:999px;background:#121620;border:1px solid rgba(255,255,255,0.26);color:#FFFFFF}}
 .lbl-i{{color:#E0F2FE}}.lbl-c{{color:#D1FAE5}}
 
-.wave-pill{{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:16.5px;font-weight:600;letter-spacing:.3px}}
+.wave-pill{{display:inline-flex;align-items:center;gap:5px;padding:3.5px 10px;border-radius:999px;font-size:16px;font-weight:600;letter-spacing:.2px;white-space:nowrap}}
 .wp-c{{background:#0B261E;border:1.5px solid #34D399;color:#ECFDF5}}
 .wp-i{{background:#0F2336;border:1.5px solid #38BDF8;color:#F0F9FF}}
 .wbars{{display:inline-flex;align-items:center;gap:2.5px;height:13px}}
 .wbars span{{width:3px;border-radius:2px;background:currentColor;display:block}}
-.ok-pill{{font-size:18.5px;font-weight:600;color:#6EE7B7}}
+.ok-pill{{font-size:20px;font-weight:600;color:#6EE7B7}}
 
-/* Uniform Crisp Crystal Dark Tiles (Zero diagonal streaks, Zero blur smear over letters) */
+/* Uniform Crisp Crystal Dark Tiles (Zero glare streaks, Big Bold Contrast Text) */
 .glass-tile,.hero-stage{{
-  flex:1;border-radius:20px;padding:16px 22px;position:relative;min-width:0;
+  flex:1;border-radius:20px;padding:14px 20px;position:relative;min-width:0;
   background:#0B0E14;
   border:1.5px solid rgba(255,255,255,0.24);
   box-shadow:inset 0 1px 0 rgba(255,255,255,0.22);
-  display:flex;flex-direction:column;gap:10px;
+  display:flex;flex-direction:column;gap:8px;
 }}
 .hero-stage{{flex:0 0 auto;}}
 .gt-i{{border-color:rgba(56,189,248,0.55)}}
@@ -1132,83 +1197,83 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 }}
 .glint{{display:none !important}}
 
-.b-head{{display:flex;justify-content:space-between;align-items:center;font-size:19.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;gap:8px}}
+.b-head{{display:flex;justify-content:space-between;align-items:center;font-size:21.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;gap:8px}}
 .bh-i{{color:#BAE6FD}}.bh-fq{{color:#FEF08A}}.bh-c{{color:#A7F3D0}}.bh-fa{{color:#E9D5FF}}
-.msg{{font-size:27px;font-weight:500;color:#FFFFFF;line-height:1.38;overflow-wrap:break-word;word-break:break-word}}
-.msg.big{{font-size:30px;line-height:1.36}}
+.msg{{font-size:30.5px;font-weight:500;color:#FFFFFF;line-height:1.35;overflow-wrap:break-word;word-break:break-word}}
+.msg.big{{font-size:33px;line-height:1.34}}
 
 /* Timeline Spine Layout */
-.timeline{{display:flex;flex-direction:column;gap:20px;position:relative;padding-left:28px}}
+.timeline{{display:flex;flex-direction:column;gap:16px;position:relative;padding-left:28px}}
 .timeline::before{{content:'';position:absolute;left:9px;top:40px;bottom:48px;width:2.5px;background:linear-gradient(180deg,#38BDF8,#34D399,#FACC15,#A78BFA);opacity:0.85}}
 .t-row{{position:relative;display:flex;align-items:flex-start;gap:16px}}
 .t-dot{{position:absolute;left:-26px;top:30px;width:15px;height:15px;border-radius:50%;background:#000;border:3px solid #38BDF8}}
 .t-dot.d-c{{border-color:#34D399}}.t-dot.d-y{{border-color:#FACC15}}.t-dot.d-v{{border-color:#A78BFA}}
 
-/* MCQ & Theory & Flow & Simple Code — Clean Big Normal Text */
-.mcq{{display:flex;flex-direction:column;gap:10px}}
-.opt{{background:#121722;border:1.5px solid rgba(255,255,255,0.24);border-radius:12px;padding:12px 16px;font-size:25px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:12px;color:#FFFFFF;overflow-wrap:anywhere}}
+/* MCQ & Theory & Flow & Simple Code — Big Normal Text */
+.mcq{{display:flex;flex-direction:column;gap:9px}}
+.opt{{background:#121722;border:1.5px solid rgba(255,255,255,0.24);border-radius:12px;padding:11px 16px;font-size:27px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:12px;color:#FFFFFF;overflow-wrap:anywhere}}
 .opt-l{{display:flex;align-items:center;gap:13px}}
-.key{{width:40px;height:40px;border-radius:9px;background:#1E293B;color:#FFFFFF;font-weight:600;font-size:21px;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
+.key{{width:42px;height:42px;border-radius:9px;background:#1E293B;color:#FFFFFF;font-weight:600;font-size:22px;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
 .opt.win{{background:#0B261E;border:2px solid #34D399;color:#FFFFFF;font-weight:600}}
 .opt.win .key{{background:#10B981;color:#FFF}}
-.win-pill{{background:#10B981;color:#FFFFFF;font-size:18px;font-weight:600;padding:4px 12px;border-radius:999px;flex-shrink:0}}
-.why-box{{background:#0B1F19;border-left:4px solid #34D399;border-radius:10px;padding:12px 16px;font-size:24px;font-weight:500;color:#FFFFFF;line-height:1.38;overflow-wrap:break-word}}
+.win-pill{{background:#10B981;color:#FFFFFF;font-size:19.5px;font-weight:600;padding:4px 12px;border-radius:999px;flex-shrink:0}}
+.why-box{{background:#0B1F19;border-left:4px solid #34D399;border-radius:10px;padding:11px 16px;font-size:25.5px;font-weight:500;color:#FFFFFF;line-height:1.36;overflow-wrap:break-word}}
 .why-box b{{font-weight:600;color:#6EE7B7}}
 .cd-box{{margin-top:8px;background:#121722;border:1.5px solid rgba(251,191,36,0.65);border-radius:12px;padding:11px 15px;display:flex;flex-direction:column;gap:7px}}
-.cd-top{{display:flex;justify-content:space-between;align-items:center;font-size:19.5px;font-weight:600;color:#FEF08A}}
-.cd-num{{background:#F59E0B;color:#0F172A;padding:3px 12px;border-radius:999px;font-size:18.5px;font-weight:700}}
-.cd-track{{height:11px;border-radius:999px;background:#1E293B;overflow:hidden}}
+.cd-top{{display:flex;justify-content:space-between;align-items:center;font-size:21px;font-weight:600;color:#FEF08A}}
+.cd-num{{background:#F59E0B;color:#0F172A;padding:3px 12px;border-radius:999px;font-size:20px;font-weight:700}}
+.cd-track{{height:12px;border-radius:999px;background:#1E293B;overflow:hidden}}
 .cd-fill{{height:100%;border-radius:999px;background:linear-gradient(90deg,#34D399,#FBBF24)}}
 
-.pts{{display:flex;flex-direction:column;gap:9px}}
-.pt{{background:#111622;border-left:4px solid #38BDF8;border-radius:10px;padding:11px 15px;font-size:24px;font-weight:500;color:#FFFFFF;line-height:1.38;overflow-wrap:break-word}}
+.pts{{display:flex;flex-direction:column;gap:8px}}
+.pt{{background:#111622;border-left:4px solid #38BDF8;border-radius:10px;padding:10px 15px;font-size:26px;font-weight:500;color:#FFFFFF;line-height:1.35;overflow-wrap:break-word}}
 .pt b{{font-weight:600;color:#BAE6FD}}
-.mem{{background:#0B1B16;border:1.5px solid rgba(52,211,153,0.5);border-radius:12px;padding:11px 14px;display:flex;flex-direction:column;gap:9px}}
-.mem-t{{font-size:19.5px;font-weight:600;color:#A7F3D0}}
+.mem{{background:#0B1B16;border:1.5px solid rgba(52,211,153,0.5);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}}
+.mem-t{{font-size:21px;font-weight:600;color:#A7F3D0}}
 .mem-g{{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}}
-.mnode{{background:#111722;border:1px solid rgba(52,211,153,0.42);border-radius:10px;padding:10px 12px;font-size:20.5px;font-weight:500;color:#FFFFFF;line-height:1.32;overflow-wrap:anywhere}}
-.mnode b{{display:block;color:#6EE7B7;font-size:21px;font-weight:600;margin-bottom:3px}}
+.mnode{{background:#111722;border:1px solid rgba(52,211,153,0.42);border-radius:10px;padding:9px 12px;font-size:22px;font-weight:500;color:#FFFFFF;line-height:1.3;overflow-wrap:anywhere}}
+.mnode b{{display:block;color:#6EE7B7;font-size:22.5px;font-weight:600;margin-bottom:3px}}
 
-.flow{{background:#0B0E14;border:1px solid rgba(255,255,255,0.2);border-radius:14px;padding:13px}}
+.flow{{background:#0B0E14;border:1px solid rgba(255,255,255,0.2);border-radius:14px;padding:12px}}
 .frow{{display:flex;align-items:stretch;gap:8px}}
-.fbox{{flex:1;background:#0F1B2D;border:1.5px solid #38BDF8;border-radius:12px;padding:12px 10px;text-align:center;min-width:0;overflow-wrap:break-word}}
+.fbox{{flex:1;background:#0F1B2D;border:1.5px solid #38BDF8;border-radius:12px;padding:11px 10px;text-align:center;min-width:0;overflow-wrap:break-word}}
 .fbox.ok{{background:#0B261E;border-color:#34D399}}.fbox.warn{{background:#241016;border-color:#FB7185}}
-.ft{{font-size:22px;font-weight:600;color:#BAE6FD;margin-bottom:4px;overflow-wrap:break-word}}.fbox.ok .ft{{color:#A7F3D0}}.fbox.warn .ft{{color:#FFE4E6}}
-.fd{{font-size:20.5px;font-weight:500;color:#FFFFFF;line-height:1.32;overflow-wrap:break-word}}
+.ft{{font-size:23.5px;font-weight:600;color:#BAE6FD;margin-bottom:4px;overflow-wrap:break-word}}.fbox.ok .ft{{color:#A7F3D0}}.fbox.warn .ft{{color:#FFE4E6}}
+.fd{{font-size:22px;font-weight:500;color:#FFFFFF;line-height:1.3;overflow-wrap:break-word}}
 .farr{{font-size:28px;font-weight:600;color:#FACC15;flex-shrink:0;display:flex;align-items:center}}
 
 .code-w{{background:#0B0E14;border:1.5px solid rgba(255,255,255,0.24);border-radius:14px;overflow:hidden}}
-.cw-bar{{background:#131823;padding:9px 16px;font-family:'Consolas',monospace;font-size:19.5px;font-weight:600;color:#FEF08A;display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.16)}}
-.cw-pre{{padding:14px 18px;font-family:'Consolas','Courier New',monospace;font-size:23px;line-height:1.48;font-weight:500;color:#FFFFFF;white-space:pre-wrap;overflow-wrap:anywhere}}
+.cw-bar{{background:#131823;padding:9px 16px;font-family:'Consolas',monospace;font-size:21px;font-weight:600;color:#FEF08A;display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.16)}}
+.cw-pre{{padding:13px 17px;font-family:'Consolas','Courier New',monospace;font-size:24.5px;line-height:1.45;font-weight:500;color:#FFFFFF;white-space:pre-wrap;overflow-wrap:anywhere}}
 .kw{{color:#FDA4AF;font-weight:500}}.fn{{color:#DDD6FE;font-weight:500}}.st{{color:#BAE6FD}}.nm{{color:#93C5FD}}.cm{{color:#CBD5E1}}
 
-.think-pill{{display:inline-flex;align-items:center;gap:5px;background:#0B261E;border:1.5px solid #34D399;color:#ECFDF5;font-size:18px;font-weight:600;padding:4px 12px;border-radius:999px}}
+.think-pill{{display:inline-flex;align-items:center;gap:5px;background:#0B261E;border:1.5px solid #34D399;color:#ECFDF5;font-size:19.5px;font-weight:600;padding:4px 12px;border-radius:999px}}
 .tdots span{{display:inline-block;width:6px;height:6px;border-radius:50%;background:#34D399;margin-right:2px}}
 
-.verdict{{background:#0F141E;border:1.5px solid rgba(56,189,248,0.58);border-radius:18px;padding:14px 22px;display:flex;justify-content:space-between;align-items:center;gap:14px;color:#FFFFFF;flex-shrink:0}}
-.v-lbl{{font-size:19.5px;font-weight:600;color:#BAE6FD;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px}}
-.v-txt{{font-size:24.5px;font-weight:500;color:#FFFFFF;line-height:1.32;overflow-wrap:break-word}}
-.v-badge{{background:#122538;border:1.5px solid {acc};color:#FFFFFF;font-size:19.5px;font-weight:600;padding:9px 18px;border-radius:12px;flex-shrink:0}}
+.verdict{{background:#0F141E;border:1.5px solid rgba(56,189,248,0.58);border-radius:18px;padding:13px 20px;display:flex;justify-content:space-between;align-items:center;gap:14px;color:#FFFFFF;flex-shrink:0}}
+.v-lbl{{font-size:21px;font-weight:600;color:#BAE6FD;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}}
+.v-txt{{font-size:26px;font-weight:500;color:#FFFFFF;line-height:1.3;overflow-wrap:break-word}}
+.v-badge{{background:#122538;border:1.5px solid {acc};color:#FFFFFF;font-size:21px;font-weight:600;padding:9px 18px;border-radius:12px;flex-shrink:0}}
 
-/* Subtitle Styles (Respecting User Dropdown: karaoke_pop / clean_minimal / static_bottom / off) */
+/* OPEN Bottom Subtitles — NO outer box, NO border around subtitle container */
 .kara{{height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
-.kpill{{max-width:96%;max-height:{max(80, kara_h - 4)}px;overflow:hidden;padding:11px 26px;border-radius:18px;background:#10141D;border:1.5px solid rgba(255,255,255,0.28);color:#FFFFFF;font-size:29.5px;line-height:1.25;font-weight:500;text-align:center}}
-.kpill.ks-clean_minimal{{background:rgba(12,15,22,0.88);border:1px solid rgba(255,255,255,0.18);font-size:29px}}
-.kpill.ks-static_bottom{{background:#0D111A;border:1.5px solid rgba(56,189,248,0.42);font-size:27px}}
+.kpill{{max-width:96%;max-height:{max(86, kara_h - 2)}px;overflow:hidden;padding:4px 14px;background:transparent;border:none;color:#FFFFFF;font-size:33px;line-height:1.24;font-weight:600;text-align:center;text-shadow:0 3px 12px rgba(0,0,0,0.95)}}
+.kpill.ks-clean_minimal{{font-size:32px;font-weight:500}}
+.kpill.ks-static_bottom{{font-size:30px;font-weight:500}}
 .kpill:empty{{display:none}}
-.khi{{background:#0EA5E9;color:#FFFFFF;padding:2px 11px;border-radius:8px;font-weight:600}}
-.khi-min{{color:#7DD3FC;font-weight:600;text-decoration:underline;text-underline-offset:5px}}
+.khi{{color:#FACC15;font-weight:700;text-decoration:underline;text-underline-offset:6px}}
+.khi-min{{color:#7DD3FC;font-weight:700}}
 
-.stage-q{{background:#0D131F;border:1.5px solid rgba(56,189,248,0.52);border-radius:16px;padding:12px 18px;flex-shrink:0}}
+.stage-q{{background:#0D131F;border:1.5px solid rgba(56,189,248,0.52);border-radius:16px;padding:11px 18px;flex-shrink:0}}
 .sq-l{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}}
-.sq-tag{{background:#12273D;border:1px solid rgba(56,189,248,0.55);color:#FFFFFF;font-size:18.5px;font-weight:600;padding:4px 12px;border-radius:999px;flex-shrink:0;text-transform:uppercase}}
-.sq-txt{{font-size:24.5px;font-weight:500;color:#FFFFFF;line-height:1.34;overflow-wrap:break-word}}
+.sq-tag{{background:#12273D;border:1px solid rgba(56,189,248,0.55);color:#FFFFFF;font-size:20px;font-weight:600;padding:4px 12px;border-radius:999px;flex-shrink:0;text-transform:uppercase}}
+.sq-txt{{font-size:26.5px;font-weight:500;color:#FFFFFF;line-height:1.34;overflow-wrap:break-word}}
 .hs-head{{display:flex;justify-content:space-between;align-items:center;gap:12px}}
 .hs-l{{display:flex;align-items:center;gap:12px}}
 .hs-l .av-col{{flex-direction:row;width:auto;gap:10px}}
 .hs-l .av-ring{{width:64px;height:64px;border-radius:16px}}
-.hs-lbl{{font-size:20px;font-weight:600;color:#A7F3D0;text-transform:uppercase;letter-spacing:.4px}}
-.hs-body{{display:flex;flex-direction:column;gap:10px}}
+.hs-lbl{{font-size:21.5px;font-weight:600;color:#A7F3D0;text-transform:uppercase;letter-spacing:.4px}}
+.hs-body{{display:flex;flex-direction:column;gap:9px}}
 {WIDGET_CSS}
 </style></head>
 <body>
