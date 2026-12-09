@@ -30,10 +30,10 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
             ["-c:v", "h264_nvenc", "-profile:v", "high", "-preset", "p5", "-cq", cq, "-b:v", bv, "-maxrate", max_bv, "-bufsize", buf_bv, "-g", "60", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"],
             f"NVIDIA NVENC High Profile ({bv} / CQ {cq})"
         ),
-        # Candidate 2: libx264 High Profile CPU (tune animation avoids stillimage psy-rd ringing/shimmer on flat UI text)
+        # Candidate 2: libx264 High Profile CPU (Smooth UI text without stillimage shimmer + strictly bounded RAM for 4K PNGs)
         (
-            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "animation", "-crf", crf, "-g", "60", "-threads", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"],
-            f"libx264 High Profile UI Crisp (CRF {crf})"
+            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", crf, "-g", "60", "-threads", "2", "-deblock", "0:0", "-x264-params", "ref=1:bframes=1:rc-lookahead=4:sync-lookahead=0:aq-mode=2:psy-rd=0.4,0.0", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"],
+            f"libx264 High Profile UI Crisp Low-RAM (CRF {crf})"
         ),
         # Candidate 3: Windows Media Foundation Hardware Acceleration
         (
@@ -58,7 +58,7 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
         except Exception:
             continue
 
-    _CACHED_ENCODER_MAP[cache_key] = ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "animation", "-crf", "15", "-g", "60", "-threads", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"]
+    _CACHED_ENCODER_MAP[cache_key] = ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", "15", "-g", "60", "-threads", "2", "-deblock", "0:0", "-x264-params", "ref=1:bframes=1:rc-lookahead=4:sync-lookahead=0:aq-mode=2:psy-rd=0.4,0.0", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"]
     return _CACHED_ENCODER_MAP[cache_key]
 
 BGM_TRACK_MAP = {
@@ -131,10 +131,10 @@ def render_final_reel(
 
     encoder_args = _get_encoder_args(eff_spec)
 
-    # Build High-Speed Single-Pass FFmpeg Command (bound input decode threads for 4K PNGs to prevent ENOMEM)
+    # Build High-Speed Single-Pass FFmpeg Command (single-thread PNG decode prevents ENOMEM on 4K frame sequences)
     inputs = [
         str(FFMPEG_EXE), "-y",
-        "-threads", "2",
+        "-threads", "1",
         "-f", "concat",
         "-safe", "0",
         "-i", str(concat_list_file.resolve()),
@@ -188,9 +188,9 @@ def render_final_reel(
         filter_parts.pop()
         audio_map = "1:a"
 
-    # Filter-level thread cap avoids allocating 16+ simultaneous 4K image buffers on concat demuxer
+    # Filter-level thread cap = 1 avoids allocating multiple simultaneous 4K image buffers on concat demuxer
     cmd = list(inputs)
-    cmd.extend(["-filter_threads", "2", "-filter_complex_threads", "2"])
+    cmd.extend(["-filter_threads", "1", "-filter_complex_threads", "1"])
     if filter_parts:
         cmd.extend(["-filter_complex", ";".join(filter_parts)])
     cmd.extend(["-map", video_map, "-map", audio_map])
@@ -201,21 +201,43 @@ def render_final_reel(
         _run_ffmpeg(cmd)
     except Exception as e:
         print(f"[Renderer] Primary encode failed ({e}), falling back to low-memory High-Profile CPU...")
-        # Fallback without subtitles / multi-stream amix while preserving High Profile + zero text ringing
+        # Ultra-low-memory single-thread PNG decode + bounded lookahead (ref=1, bframes=0, rc-lookahead=2)
         fallback_cmd = [
             str(FFMPEG_EXE), "-y",
-            "-threads", "2", "-filter_threads", "1",
+            "-threads", "1", "-filter_threads", "1",
             "-f", "concat", "-safe", "0",
             "-i", str(concat_list_file.resolve()),
             "-i", str(audio_path.resolve()),
-            "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "animation", "-crf", "14", "-g", "60", "-threads", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", "14", "-g", "60", "-threads", "1",
+            "-deblock", "0:0", "-x264-params", "ref=1:bframes=0:rc-lookahead=2:sync-lookahead=0:aq-mode=1:psy-rd=0.4,0.0",
+            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p",
             "-r", str(eff_fps),
             "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart",
             "-shortest",
             str(final_output_path.resolve())
         ]
-        _run_ffmpeg(fallback_cmd)
+        try:
+            _run_ffmpeg(fallback_cmd)
+        except Exception as e2:
+            print(f"[Renderer] Low-RAM 4K encode failed ({e2}), rescuing via crisp 1080p Lanczos encode...")
+            rescue_cmd = [
+                str(FFMPEG_EXE), "-y",
+                "-threads", "1", "-filter_threads", "1",
+                "-f", "concat", "-safe", "0",
+                "-i", str(concat_list_file.resolve()),
+                "-i", str(audio_path.resolve()),
+                "-vf", "scale=1080:-2:flags=lanczos",
+                "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", "14", "-g", "60", "-threads", "1",
+                "-deblock", "0:0", "-x264-params", "ref=1:bframes=1:rc-lookahead=4:sync-lookahead=0:aq-mode=2:psy-rd=0.4,0.0",
+                "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p",
+                "-r", str(eff_fps),
+                "-c:a", "aac", "-b:a", "192k",
+                "-movflags", "+faststart",
+                "-shortest",
+                str(final_output_path.resolve())
+            ]
+            _run_ffmpeg(rescue_cmd)
 
     # Cleanup temporary frame files and concat manifest
     if concat_list_file.exists():
