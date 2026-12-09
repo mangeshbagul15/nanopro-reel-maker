@@ -107,6 +107,12 @@ from core.studio_python_poster_4k import (
     generate_python_poster_portrait_thumbnail,
     render_python_poster_4k_scene_frames,
 )
+from core.studio_mock_interview_4k import (
+    LATEST_4K_MOCK_PNG,
+    MOCK_INTERVIEW_4K_MODE,
+    generate_mock_interview_portrait_thumbnail,
+    render_mock_interview_4k_scene_frames,
+)
 import streamlit.components.v1 as _st_components
 
 
@@ -961,8 +967,8 @@ with tab_create:
             ("v32_official_console", "🌐 Official UI"),
             ("v39_sql_poster_4k", "📋 4K SQL"),
             ("v40_python_poster_4k", "🐍 4K Python"),
+            ("v41_mock_interview_4k", "🎭 4K Mock"),
             ("v30_topic_ai_lab", "🧪 Topic Lab"),
-            ("v4_blueprint_whiteboard", "✏️ Whiteboard"),
         ]
         _qscols = st.columns(len(_qs_items))
         for _qi, (_qkey, _qlabel) in enumerate(_qs_items):
@@ -1024,7 +1030,8 @@ with tab_create:
         _paint_eta(render_eta_box, "Ready", 0, datetime.now(), _base_est_secs, running=False)
 
         _is_py_thumb = (chosen_studio_arch == PYTHON_POSTER_4K_MODE)
-        _thumb_mode_tag = "Python" if _is_py_thumb else "SQL"
+        _is_mock_thumb = (chosen_studio_arch == MOCK_INTERVIEW_4K_MODE)
+        _thumb_mode_tag = "Mock Interview" if _is_mock_thumb else ("Python" if _is_py_thumb else "SQL")
         _cur_var = int(st.session_state.get("v39_thumb_variant", 0))
         _next_num = (_cur_var % 4) + 1
         if st.button(
@@ -1033,8 +1040,8 @@ with tab_create:
             width="stretch",
             help="Creates an Instagram Reels crop-safe 9:16 portrait cover from Scene 1. Click again for a different visual variation!",
         ):
-            _cached_key = "v40_latest_poster" if _is_py_thumb else "v39_latest_poster"
-            _topic_key = "v40_latest_topic" if _is_py_thumb else "v39_latest_topic"
+            _cached_key = "v41_latest_poster" if _is_mock_thumb else ("v40_latest_poster" if _is_py_thumb else "v39_latest_poster")
+            _topic_key = "v41_latest_topic" if _is_mock_thumb else ("v40_latest_topic" if _is_py_thumb else "v39_latest_topic")
             _t_src = str(st.session_state.get("user_prompt_input") or st.session_state.get(_topic_key) or "").strip()
             _cached_poster = st.session_state.get(_cached_key)
             if not _t_src and not _cached_poster:
@@ -1042,7 +1049,11 @@ with tab_create:
             else:
                 with st.spinner(f"🎨 Creating Scene-1 IG-Safe {_thumb_mode_tag} Thumbnail (Style {_next_num}/4)..."):
                     try:
-                        _thumb_fn = generate_python_poster_portrait_thumbnail if _is_py_thumb else generate_sql_poster_portrait_thumbnail
+                        _thumb_fn = (
+                            generate_mock_interview_portrait_thumbnail
+                            if _is_mock_thumb
+                            else (generate_python_poster_portrait_thumbnail if _is_py_thumb else generate_sql_poster_portrait_thumbnail)
+                        )
                         _p_thumb, _p_style = _thumb_fn(
                             topic=_t_src or f"{_thumb_mode_tag} Interview Scenario",
                             poster=_cached_poster if _t_src == str(st.session_state.get(_topic_key) or "").strip() else None,
@@ -1266,6 +1277,11 @@ with tab_create:
                     if isinstance(_s0_poster, dict):
                         st.session_state["v40_latest_poster"] = _s0_poster
                         st.session_state["v40_latest_topic"] = user_prompt.strip()
+                elif chosen_studio_arch == MOCK_INTERVIEW_4K_MODE and isinstance(timeline, dict) and timeline.get("scenes"):
+                    _s0_card = (timeline["scenes"][0].get("visual_data") or {}).get("card")
+                    if isinstance(_s0_card, dict):
+                        st.session_state["v41_latest_poster"] = _s0_card
+                        st.session_state["v41_latest_topic"] = user_prompt.strip()
             else:
                 timeline = generate_timeline(
                     full_prompt,
@@ -1380,9 +1396,9 @@ with tab_create:
                     if sc_start - 0.1 <= float(w.get("start", 0.0)) <= sc_end + 0.1
                 ]
                 v_type = str(sc_obj.get("visual_type") or "")
-                if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle", "v9_vibe_coding", "v10_mega_world_pro", "v11_security_supplychain", "v12_radial_canvas", SQL_INTERVIEW_MODE, TOPIC_LAB_MODE, HOLOGRAM_V31_MODE, CONSOLE_V32_MODE, SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE) or v_type in STUDIO_PRO_KEYS or v_type in CINEMA_2026_MODES:
+                if v_type in ("v2_vector_storyboard", "v2_spatial_isometric", "v3_live_ide", "v4_blueprint_whiteboard", "v5_datacenter_park", "v5_live_ide", "v6_agent_loop", "v7_cost_room", "v7_blueprint_whiteboard", "v8_batch_cycle", "v9_vibe_coding", "v10_mega_world_pro", "v11_security_supplychain", "v12_radial_canvas", SQL_INTERVIEW_MODE, TOPIC_LAB_MODE, HOLOGRAM_V31_MODE, CONSOLE_V32_MODE, SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE, MOCK_INTERVIEW_4K_MODE) or v_type in STUDIO_PRO_KEYS or v_type in CINEMA_2026_MODES:
                     sc_obj.setdefault("visual_data", {})["watermark"] = channel_watermark
-                    if v_type in (HOLOGRAM_V31_MODE, TOPIC_LAB_MODE, CONSOLE_V32_MODE, SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE) or v_type in CINEMA_2026_MODES:
+                    if v_type in (HOLOGRAM_V31_MODE, TOPIC_LAB_MODE, CONSOLE_V32_MODE, SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE, MOCK_INTERVIEW_4K_MODE) or v_type in CINEMA_2026_MODES:
                         sc_obj["visual_data"]["_hide_internal_subs"] = bool(v2_clean_no_subs or chosen_caption_style == "off")
                 if v_type == "v2_vector_storyboard":
                     render_v2_vector_scene_frames(
@@ -1603,6 +1619,17 @@ with tab_create:
                         res_scale=max(2.0, float(export_scale or 2.0)),
                         frame_ext=export_ext,
                     )
+                elif v_type == MOCK_INTERVIEW_4K_MODE:
+                    render_mock_interview_4k_scene_frames(
+                        sc_obj,
+                        idx_i + 1,
+                        format_ratio=aspect_ratio[0],
+                        scene_words=sc_words,
+                        tone=chosen_tone,
+                        fps=export_fps,
+                        res_scale=max(2.0, float(export_scale or 2.0)),
+                        frame_ext=export_ext,
+                    )
                 elif v_type in STUDIO_PRO_KEYS:
                     render_studio_pro_scene_frames(
                         sc_obj,
@@ -1665,8 +1692,8 @@ with tab_create:
                 status_box.info(msg)
                 progress_bar.progress(min(79, 69 + int(10 * max(0.0, min(1.0, frac)))))
 
-            _builtin_karaoke_mode = chosen_studio_arch in (TOPIC_LAB_MODE, HOLOGRAM_V31_MODE, SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE) or chosen_studio_arch in CINEMA_2026_MODES or all(
-                str(s.get("visual_type") or "") in (TOPIC_LAB_MODE, HOLOGRAM_V31_MODE, SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE) or str(s.get("visual_type") or "") in CINEMA_2026_MODES
+            _builtin_karaoke_mode = chosen_studio_arch in (TOPIC_LAB_MODE, HOLOGRAM_V31_MODE, SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE, MOCK_INTERVIEW_4K_MODE) or chosen_studio_arch in CINEMA_2026_MODES or all(
+                str(s.get("visual_type") or "") in (TOPIC_LAB_MODE, HOLOGRAM_V31_MODE, SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE, MOCK_INTERVIEW_4K_MODE) or str(s.get("visual_type") or "") in CINEMA_2026_MODES
                 for s in (aligned_scenes or [])
             )
             effective_caption_style = (
@@ -1731,6 +1758,16 @@ with tab_create:
                     _tp, _ = generate_python_poster_portrait_thumbnail(
                         user_prompt.strip(),
                         poster=_s0_p,
+                        watermark=channel_watermark,
+                        variant_idx=0,
+                        tone=chosen_tone,
+                    )
+                    return _tp
+                if chosen_studio_arch == MOCK_INTERVIEW_4K_MODE:
+                    _s0_c = ((aligned_scenes[0].get("visual_data") or {}).get("card") if aligned_scenes else None) or st.session_state.get("v41_latest_poster")
+                    _tp, _ = generate_mock_interview_portrait_thumbnail(
+                        user_prompt.strip(),
+                        poster=_s0_c,
                         watermark=channel_watermark,
                         variant_idx=0,
                         tone=chosen_tone,
@@ -1833,6 +1870,19 @@ with tab_create:
                             label="⬇️ Download 4K Python Poster (PNG)",
                             data=pf.read(),
                             file_name=LATEST_4K_PYTHON_PNG.name,
+                            mime="image/png",
+                            width='stretch',
+                            type="secondary"
+                        )
+                elif chosen_studio_arch == MOCK_INTERVIEW_4K_MODE and LATEST_4K_MOCK_PNG.exists():
+                    st.markdown("---")
+                    st.markdown("### 🎭 4K Mock Interview Final Poster (PNG)")
+                    st.image(str(LATEST_4K_MOCK_PNG), caption="True 4K Mock Interview Complete Q&A (Zero Subtitles)", width='stretch')
+                    with open(LATEST_4K_MOCK_PNG, "rb") as pf:
+                        st.download_button(
+                            label="⬇️ Download 4K Mock Interview Poster (PNG)",
+                            data=pf.read(),
+                            file_name=LATEST_4K_MOCK_PNG.name,
                             mime="image/png",
                             width='stretch',
                             type="secondary"

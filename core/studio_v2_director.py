@@ -43,6 +43,11 @@ from core.studio_python_poster_4k import (
     PYTHON_POSTER_4K_OPTION,
     generate_python_poster_4k_timeline,
 )
+from core.studio_mock_interview_4k import (
+    MOCK_INTERVIEW_4K_MODE,
+    MOCK_INTERVIEW_4K_OPTION,
+    generate_mock_interview_4k_timeline,
+)
 from core.tone_engine import (
     ensure_dual_dialogue_for_scene,
     get_tone_directive,
@@ -76,6 +81,7 @@ STUDIO_V2_MODE_OPTIONS = [
     *CINEMA_2026_MODE_OPTIONS,
     SQL_POSTER_4K_OPTION,
     PYTHON_POSTER_4K_OPTION,
+    MOCK_INTERVIEW_4K_OPTION,
 ]
 
 
@@ -101,7 +107,7 @@ def is_studio_v2_mode(mode_key: str) -> bool:
         "v32_official_console",
         "v5_live_ide",
         "v7_blueprint_whiteboard",
-    ) or mk in STUDIO_PRO_KEYS or mk in CINEMA_2026_MODES or mk in (SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE)
+    ) or mk in STUDIO_PRO_KEYS or mk in CINEMA_2026_MODES or mk in (SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE, MOCK_INTERVIEW_4K_MODE)
 
 
 def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto") -> str:
@@ -143,7 +149,7 @@ def resolve_v2_sub_engine(topic: str, mode_key: str, duration_mode: str = "auto"
         return "official_console"
     if mk in CINEMA_2026_MODES:
         return mk
-    if mk in (SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE):
+    if mk in (SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE, MOCK_INTERVIEW_4K_MODE):
         return mk
 
     low = f" {str(topic or '').lower()} "
@@ -6234,6 +6240,19 @@ def generate_v2_timeline(
             cta_style=cta_style,
             cta_keyword=cta_keyword,
         )
+    elif sub == MOCK_INTERVIEW_4K_MODE:
+        tl = generate_mock_interview_4k_timeline(
+            topic,
+            mode_key=sub,
+            tone=tone,
+            duration_mode=duration_mode,
+            voice=voice,
+            watermark=wm_clean,
+            audience_level=audience_level,
+            hook_style=hook_style,
+            cta_style=cta_style,
+            cta_keyword=cta_keyword,
+        )
     elif sub == "radial_canvas":
         tl = _generate_v12_radial_canvas_llm(
             topic, tone, duration_mode, voice, wm_clean,
@@ -6255,7 +6274,7 @@ def generate_v2_timeline(
     tot = len(scenes_out)
     want_dual = is_dual_tone(tone) or str(voice or "").startswith("dual:")
     for idx, sc in enumerate(scenes_out):
-        if want_dual or is_dual_tone(sc.get("scene_tone")) or (isinstance(sc.get("dialogue"), list) and len(sc.get("dialogue") or []) >= 1):
+        if sc.get("visual_type") != MOCK_INTERVIEW_4K_MODE and (want_dual or is_dual_tone(sc.get("scene_tone")) or (isinstance(sc.get("dialogue"), list) and len(sc.get("dialogue") or []) >= 1)):
             ensure_dual_dialogue_for_scene(sc, topic, idx, tot, voice=voice, tone=tone)
         vd = sc.setdefault("visual_data", {})
         vd["watermark"] = wm_clean
