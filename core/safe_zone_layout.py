@@ -32,8 +32,8 @@ def get_platform_poster_geometry(
             "right_px": 56,
             "bottom_px": 56,
             "left_px": 56,
-            "kara_h": 88 if not hide_subs else 0,
-            "scale_init": 0.96,
+            "kara_h": 92 if not hide_subs else 0,
+            "scale_init": 1.00,
         }
     if is_sq:
         return {
@@ -43,35 +43,36 @@ def get_platform_poster_geometry(
             "right_px": 52,
             "bottom_px": 88 if not hide_subs else 54,
             "left_px": 52,
-            "kara_h": 92 if not hide_subs else 0,
-            "scale_init": 0.90,
+            "kara_h": 96 if not hide_subs else 0,
+            "scale_init": 1.00,
         }
 
     # 9:16 Vertical (1080x1920 base coordinates; 2x at 4K = 2160x3840)
+    # Start at native zoom=1.00 for razor-sharp pixel-aligned text; SAFE_FIT_JS scales down ONLY if content overflows.
     if p_zone == "youtube_shorts":
-        # YT Shorts has taller bottom channel/title/subscribe bar (~355px) & right action column (~130px)
-        top_px = 136
-        right_px = 130
-        bottom_px = 356 if not hide_subs else 340
-        left_px = 52
-        kara_h = 102 if not hide_subs else 0
-        scale_init = 0.89
+        # YT Shorts has taller bottom channel/title/subscribe bar & right action column (~124px)
+        top_px = 128
+        right_px = 124
+        bottom_px = 340 if not hide_subs else 326
+        left_px = 46
+        kara_h = 104 if not hide_subs else 0
+        scale_init = 1.00
     elif p_zone == "linkedin_clean":
         # LinkedIn clean player has minimal chrome — spacious balanced frame
-        top_px = 86
-        right_px = 64
-        bottom_px = 136 if not hide_subs else 88
-        left_px = 64
-        kara_h = 112 if not hide_subs else 0
+        top_px = 82
+        right_px = 58
+        bottom_px = 130 if not hide_subs else 84
+        left_px = 58
+        kara_h = 114 if not hide_subs else 0
         scale_init = 1.00
     else:
-        # Instagram Reels: top header ~142px, right Like/Comment/Share ~122px, bottom caption/audio ~322px
-        top_px = 142
-        right_px = 122
-        bottom_px = 322 if not hide_subs else 306
-        left_px = 52
-        kara_h = 104 if not hide_subs else 0
-        scale_init = 0.92
+        # Instagram Reels: top header ~132px, right Like/Comment/Share ~118px, bottom caption/audio ~308px
+        top_px = 132
+        right_px = 118
+        bottom_px = 308 if not hide_subs else 292
+        left_px = 46
+        kara_h = 106 if not hide_subs else 0
+        scale_init = 1.00
 
     return {
         "zone": p_zone,
@@ -97,7 +98,8 @@ SAFE_FIT_JS = """
       var z = parseFloat(root.style.getPropertyValue('--sz') || getComputedStyle(root).getPropertyValue('--sz') || '1') || 1;
       var applyZ = function(val){
         root.style.setProperty('--sz', String(val));
-        for(var t=0; t<targets.length; t++){ targets[t].style.zoom = String(val); }
+        var zStr = Math.abs(val - 1) < 0.001 ? '' : String(val);
+        for(var t=0; t<targets.length; t++){ targets[t].style.zoom = zStr; }
       };
       applyZ(z);
       for(var step = 0; step < 14; step++){

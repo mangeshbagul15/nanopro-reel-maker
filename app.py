@@ -1060,13 +1060,16 @@ with tab_create:
                             if _is_mock_thumb
                             else (generate_python_poster_portrait_thumbnail if _is_py_thumb else generate_sql_poster_portrait_thumbnail)
                         )
-                        _p_thumb, _p_style = _thumb_fn(
+                        _th_kw = dict(
                             topic=_t_src or f"{_thumb_mode_tag} Interview Scenario",
                             poster=_cached_poster if _t_src == str(st.session_state.get(_topic_key) or "").strip() else None,
                             watermark=channel_watermark,
                             variant_idx=_cur_var,
                             tone=chosen_tone,
                         )
+                        if _is_mock_thumb:
+                            _th_kw["voice"] = chosen_voice
+                        _p_thumb, _p_style = _thumb_fn(**_th_kw)
                         st.session_state["v39_thumb_variant"] = _cur_var + 1
                         st.session_state["v39_portrait_thumb_path"] = str(_p_thumb)
                         st.session_state["v39_portrait_thumb_style"] = f"{_thumb_mode_tag} Style {_next_num}/4: {_p_style}"
@@ -1780,6 +1783,7 @@ with tab_create:
                         watermark=channel_watermark,
                         variant_idx=0,
                         tone=chosen_tone,
+                        voice=chosen_voice,
                     )
                     return _tp
                 return generate_thumbnail_9_16(

@@ -25,9 +25,9 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
     buf_bv = f"{max(16, int(bv_num * 2))}M"
 
     candidates = [
-        # Candidate 1: NVIDIA NVENC High Profile (Prioritized on Local RTX 3050 GPU, p2 preset for ultra-fast encode)
+        # Candidate 1: NVIDIA NVENC High Profile (p5 HQ preset + -g 60 prevents text ringing/flicker on dark gradients)
         (
-            ["-c:v", "h264_nvenc", "-profile:v", "high", "-preset", "p2", "-cq", cq, "-b:v", bv, "-maxrate", max_bv, "-bufsize", buf_bv, "-pix_fmt", "yuv420p"],
+            ["-c:v", "h264_nvenc", "-profile:v", "high", "-preset", "p5", "-cq", cq, "-b:v", bv, "-maxrate", max_bv, "-bufsize", buf_bv, "-g", "60", "-pix_fmt", "yuv420p"],
             f"NVIDIA NVENC High Profile ({bv} / CQ {cq})"
         ),
         # Candidate 2: libx264 High Profile CPU (Razor-sharp static/UI text via stillimage tune; bounded RAM for 4K PNGs)
@@ -115,7 +115,21 @@ def render_final_reel(
     has_subs = subtitles_path is not None and subtitles_path.exists()
     safe_subs_path = str(subtitles_path.resolve()).replace("\\", "/").replace(":", "\\:") if has_subs else ""
 
-    encoder_args = _get_encoder_args(export_spec)
+    # Upgrade encoder spec automatically when actual frames are 4K (>= 1800px wide) so UI text stays razor-sharp
+    eff_spec = dict(export_spec or {})
+    if frames:
+        try:
+            from PIL import Image
+            with Image.open(frames[0]) as _im0:
+                _fw, _fh = _im0.size
+            if max(_fw, _fh) >= 2400 or min(_fw, _fh) >= 1800:
+                eff_spec["nvenc_cq"] = "13"
+                eff_spec["x264_crf"] = "14"
+                eff_spec["nvenc_bv"] = "42M" if eff_fps >= 50 else "36M"
+        except Exception:
+            pass
+
+    encoder_args = _get_encoder_args(eff_spec)
 
     # Build High-Speed Single-Pass FFmpeg Command (bound input decode threads for 4K PNGs to prevent ENOMEM)
     inputs = [
@@ -194,7 +208,7 @@ def render_final_reel(
             "-f", "concat", "-safe", "0",
             "-i", str(concat_list_file.resolve()),
             "-i", str(audio_path.resolve()),
-            "-c:v", "libx264", "-profile:v", "high", "-preset", "superfast", "-tune", "stillimage", "-crf", "16", "-g", "60", "-threads", "2", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", "14", "-g", "60", "-threads", "2", "-pix_fmt", "yuv420p",
             "-r", str(eff_fps),
             "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart",

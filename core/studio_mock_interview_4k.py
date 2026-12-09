@@ -49,6 +49,8 @@ LATEST_4K_MOCK_PNG = OUTPUT_DIR / "mock_interview_4k_latest.png"
 
 _INT_AVATAR_PATH = ASSETS_DIR / "icons" / "v41_interviewer_3d.png"
 _CAND_AVATAR_PATH = ASSETS_DIR / "icons" / "v41_candidate_3d.png"
+_INT_FEM_AVATAR_PATH = ASSETS_DIR / "icons" / "v41_interviewer_female_3d.png"
+_CAND_FEM_AVATAR_PATH = ASSETS_DIR / "icons" / "v41_candidate_female_3d.png"
 
 _CODE_KW = {
     "SELECT", "FROM", "WHERE", "GROUP", "BY", "HAVING", "ORDER", "LIMIT", "JOIN", "LEFT",
@@ -69,18 +71,49 @@ def _esc(val: Any) -> str:
     return html.escape(str(val if val is not None else ""))
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=6)
 def _load_avatar_b64(role: str) -> str:
-    p = _INT_AVATAR_PATH if role == "interviewer" else _CAND_AVATAR_PATH
+    path_map = {
+        "interviewer": _INT_AVATAR_PATH,
+        "interviewer_female": _INT_FEM_AVATAR_PATH,
+        "candidate": _CAND_AVATAR_PATH,
+        "candidate_female": _CAND_FEM_AVATAR_PATH,
+    }
+    p = path_map.get(role, _CAND_AVATAR_PATH)
+    if not p.exists():
+        p = _INT_AVATAR_PATH if role.startswith("interviewer") else _CAND_AVATAR_PATH
     if p.exists():
         return "data:image/png;base64," + base64.b64encode(p.read_bytes()).decode("ascii")
-    fill = "%231E3A8A" if role == "interviewer" else "%230F766E"
-    txt = "INT" if role == "interviewer" else "CAND"
+    fill = "%231E3A8A" if role.startswith("interviewer") else "%230F766E"
+    txt = "INT" if role.startswith("interviewer") else "CAND"
     return (
         f"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'>"
         f"<rect width='120' height='120' rx='24' fill='{fill}'/>"
         f"<text x='60' y='68' text-anchor='middle' fill='white' font-size='26' font-family='Arial' font-weight='bold'>{txt}</text></svg>"
     )
+
+
+def _voice_is_female(voice_id: str) -> bool:
+    v = str(voice_id or "").strip().lower()
+    if not v:
+        return False
+    return any(tok in v for tok in (
+        "swara", "neerja", "jenny", "aria", "ava", "emma", "sonia", "libby", "natasha",
+        "clara", "female", "woman", "girl", "ananya", "kavana", "sapna", "rachel", "sarah",
+    ))
+
+
+def _resolve_avatar_genders(voice: str = "", tone: str = "") -> Tuple[str, str]:
+    """Returns `(interviewer_gender, candidate_gender)` aligned with the active Dual or Single Voice setup."""
+    v = str(voice or "").strip()
+    if v.lower().startswith("dual:") and "+" in v:
+        v_first, v_second = v.split(":", 1)[1].split("+", 1)
+        return ("female" if _voice_is_female(v_first) else "male", "female" if _voice_is_female(v_second) else "male")
+    if is_dual_tone(tone):
+        return ("female", "male")
+    if _voice_is_female(v):
+        return ("female", "female")
+    return ("male", "male")
 
 
 def _extract_json_obj(text: str) -> Optional[Dict[str, Any]]:
@@ -452,6 +485,9 @@ def generate_mock_interview_4k_timeline(
     if round_explicit or not str(card.get("round_label") or "").strip():
         card["round_label"] = round_hint
     card["watermark"] = str(watermark or DEFAULT_WATERMARK).strip() or DEFAULT_WATERMARK
+    int_g, cand_g = _resolve_avatar_genders(voice=voice, tone=tone)
+    card["int_gender"] = int_g
+    card["cand_gender"] = cand_g
     if "theme" not in card:
         card["theme"] = _resolve_domain_theme(topic)
 
@@ -498,8 +534,9 @@ def generate_mock_interview_4k_timeline(
     }
 
 
-def _avatar_html(role: str, speaking: bool, label: str) -> str:
-    uri = _load_avatar_b64(role)
+def _avatar_html(role: str, speaking: bool, label: str, gender: str = "male") -> str:
+    key = f"{role}_female" if gender == "female" else role
+    uri = _load_avatar_b64(key)
     if role == "interviewer":
         ring_cls = "av-ring av-int spk" if speaking else "av-ring av-int"
         lbl_cls = "av-lbl lbl-i"
@@ -514,10 +551,10 @@ def _avatar_html(role: str, speaking: bool, label: str) -> str:
 def _anim_style(is_new: bool, anim_eased: float) -> str:
     if not is_new or anim_eased >= 0.995:
         return ""
-    op = 0.12 + 0.88 * anim_eased
-    ty = round((1.0 - anim_eased) * 24)
-    sc = 0.97 + 0.03 * anim_eased
-    return f' style="opacity:{op:.3f};transform:translateY({ty}px) scale({sc:.3f});transform-origin:center center;"'
+    op = 0.15 + 0.85 * anim_eased
+    # Pure integer translateY + opacity avoids fractional CSS scale() subpixel flicker on text/code
+    ty = round((1.0 - anim_eased) * 20)
+    return f' style="opacity:{op:.3f};transform:translateY({ty}px);"'
 
 
 def _build_mock_interview_4k_html(
@@ -548,6 +585,8 @@ def _build_mock_interview_4k_html(
 
     is_b0, is_b1, is_b2, is_b3 = beat_idx == 0, beat_idx == 1, beat_idx == 2, beat_idx >= 3
     dim_cls = lambda cur: "" if cur else " row-dim"
+    int_g = str(card.get("int_gender") or "male").lower()
+    cand_g = str(card.get("cand_gender") or "male").lower()
 
     # --- BEAT 1: QUESTION BUBBLE (Condenses MCQ choices smoothly once Beat 3/4 arrive) ---
     q_extra = ""
@@ -563,7 +602,7 @@ def _build_mock_interview_4k_html(
     q_sub_hdr = "PAUSE &amp; GUESS!" if (ans_mode == "mcq" and beat_idx == 0) else "Interviewer"
     row_q = (
         f'<div class="row-l{dim_cls(is_b0)}"{_anim_style(is_b0, anim_eased)}>'
-        f'{_avatar_html("interviewer", is_b0, "Interviewer")}'
+        f'{_avatar_html("interviewer", is_b0, "Interviewer", gender=int_g)}'
         f'<div class="bbl b-int"><div class="b-head bh-i"><span>1. Question</span><span>{q_sub_hdr}</span></div>'
         f'<div class="{q_msg_cls}">{q_txt}</div>{q_extra}</div></div>'
     )
@@ -593,7 +632,7 @@ def _build_mock_interview_4k_html(
             c_fn = _esc(card.get("code_filename") or "solution.py")
             c_lg = _esc(card.get("code_lang") or "Code")
             c_html = _highlight_any_code(card.get("code_snippet") or "")
-            c_fs = "17px" if beat_idx <= 2 else "15.5px"
+            c_fs = "21.5px" if beat_idx <= 2 else "20px"
             ans_inner = (
                 (f'<div class="msg">{c_intro}</div>' if c_intro else "")
                 + f'<div class="code-w"><div class="cw-bar"><span>{c_fn}</span><span>{c_lg}</span></div><pre class="cw-pre" style="font-size:{c_fs}">{c_html}</pre></div>'
@@ -630,7 +669,7 @@ def _build_mock_interview_4k_html(
 
         row_a = (
             f'<div class="row-r{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
-            f'{_avatar_html("candidate", is_b1, "Candidate")}'
+            f'{_avatar_html("candidate", is_b1, "Candidate", gender=cand_g)}'
             f'<div class="bbl b-cand"><div class="b-head bh-c"><span>2. Candidate Answer</span>{think_tag}</div>'
             f'{ans_inner}</div></div>'
         )
@@ -640,7 +679,7 @@ def _build_mock_interview_4k_html(
     if beat_idx >= 2:
         row_fq = (
             f'<div class="row-l{dim_cls(is_b2)}"{_anim_style(is_b2, anim_eased)}>'
-            f'{_avatar_html("interviewer", is_b2, "Interviewer")}'
+            f'{_avatar_html("interviewer", is_b2, "Interviewer", gender=int_g)}'
             f'<div class="bbl b-fq"><div class="b-head bh-fq"><span>3. Follow-up Question</span><span>Trap Check</span></div>'
             f'<div class="msg">{fq_txt}</div></div></div>'
         )
@@ -651,7 +690,7 @@ def _build_mock_interview_4k_html(
     if beat_idx >= 3:
         row_fa = (
             f'<div class="row-r"{_anim_style(is_b3, anim_eased)}>'
-            f'{_avatar_html("candidate", True, "Candidate")}'
+            f'{_avatar_html("candidate", True, "Candidate", gender=cand_g)}'
             f'<div class="bbl b-fa"><div class="b-head bh-fa"><span>4. Follow-up Answer</span><span>Verdict</span></div>'
             f'<div class="msg">{fa_txt}</div></div></div>'
         )
@@ -682,79 +721,79 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Robo
 .tt{{font-size:31px;font-weight:800;color:{acc};line-height:1.05}}
 .ts{{font-size:15px;font-weight:500;color:#CBD5E1;margin-top:2px}}
 .pills{{display:flex;align-items:center;gap:9px;flex-wrap:wrap;flex-shrink:0}}
-.p1{{background:{acc};color:{acc_fg};font-size:16.5px;font-weight:700;padding:5px 16px;border-radius:999px}}
-.p2{{background:#111827;border:1.5px solid #475569;color:#E2E8F0;font-size:16.5px;font-weight:500;padding:5px 15px;border-radius:999px}}
-.p3{{background:#064E3B;border:1.5px solid #10B981;color:#A7F3D0;font-size:16px;font-weight:600;padding:5px 15px;border-radius:999px}}
+.p1{{background:{acc};color:{acc_fg};font-size:19px;font-weight:700;padding:6px 18px;border-radius:999px}}
+.p2{{background:#111827;border:1.5px solid #475569;color:#E2E8F0;font-size:19px;font-weight:500;padding:6px 17px;border-radius:999px}}
+.p3{{background:#064E3B;border:1.5px solid #10B981;color:#A7F3D0;font-size:18.5px;font-weight:600;padding:6px 17px;border-radius:999px}}
 
 /* Center-Origin Growing Dialogue Area */
-.chat{{display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;justify-content:center;overflow-y:auto;scrollbar-width:none}}
+.chat{{display:flex;flex-direction:column;gap:14px;flex:1;min-height:0;justify-content:center;overflow-y:auto;scrollbar-width:none}}
 .chat::-webkit-scrollbar{{display:none}}
-.row-l{{display:flex;align-items:flex-start;gap:13px}}
-.row-r{{display:flex;align-items:flex-start;gap:13px;flex-direction:row-reverse}}
-.row-dim{{opacity:0.80}}
-.av-col{{display:flex;flex-direction:column;align-items:center;gap:4px;flex-shrink:0;width:86px}}
-.av-ring{{width:78px;height:78px;border-radius:20px;overflow:hidden;background:#0B1220;padding:2px}}
-.av-ring img{{width:100%;height:100%;object-fit:cover;border-radius:16px;display:block}}
+.row-l{{display:flex;align-items:flex-start;gap:14px}}
+.row-r{{display:flex;align-items:flex-start;gap:14px;flex-direction:row-reverse}}
+.row-dim{{opacity:0.84}}
+.av-col{{display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0;width:108px}}
+.av-ring{{width:98px;height:98px;border-radius:22px;overflow:hidden;background:#0B1220;padding:2px}}
+.av-ring img{{width:100%;height:100%;object-fit:cover;border-radius:18px;display:block}}
 .av-int,.av-cand{{border:2px solid #475569}}
-.av-int.spk{{border:3px solid #38BDF8;box-shadow:0 0 22px rgba(56,189,248,.65)}}
-.av-cand.spk{{border:3px solid #22C55E;box-shadow:0 0 22px rgba(34,197,94,.65)}}
-.av-lbl{{font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;letter-spacing:.3px}}
+.av-int.spk{{border:3.5px solid #38BDF8;box-shadow:0 0 22px rgba(56,189,248,.65)}}
+.av-cand.spk{{border:3.5px solid #22C55E;box-shadow:0 0 22px rgba(34,197,94,.65)}}
+.av-lbl{{font-size:13.5px;font-weight:700;padding:3px 10px;border-radius:999px;letter-spacing:.3px}}
 .lbl-i{{background:#1E3A8A;color:#DBEAFE}}.lbl-c{{background:#065F46;color:#D1FAE5}}
-.spk-badge{{font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;letter-spacing:.3px}}
+.spk-badge{{font-size:12px;font-weight:800;padding:2.5px 8px;border-radius:999px;letter-spacing:.3px}}
 .sb-i{{background:#38BDF8;color:#061224}}.sb-c{{background:#22C55E;color:#052E16}}
 
-.bbl{{flex:1;border-radius:18px;padding:13px 18px;display:flex;flex-direction:column;gap:8px;min-width:0}}
+.bbl{{flex:1;border-radius:18px;padding:15px 20px;display:flex;flex-direction:column;gap:10px;min-width:0}}
 .b-int{{background:#EFF6FF;border:2px solid #3B82F6}}
 .b-fq{{background:#FFFBEB;border:2px solid #F59E0B}}
 .b-cand{{background:#FFFFFF;border:2px solid #10B981}}
 .b-fa{{background:#F5F3FF;border:2px solid #8B5CF6}}
-.b-head{{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}}
+.b-head{{display:flex;justify-content:space-between;align-items:center;font-size:15.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}}
 .bh-i{{color:#1D4ED8}}.bh-fq{{color:#B45309}}.bh-c{{color:#047857}}.bh-fa{{color:#6D28D9}}
-.msg{{font-size:19.5px;font-weight:400;color:#1E293B;line-height:1.38;word-break:break-word}}
-.msg.big{{font-size:22.5px;line-height:1.42}}
+.msg{{font-size:23.5px;font-weight:500;color:#1E293B;line-height:1.38;word-break:break-word}}
+.msg.big{{font-size:27px;line-height:1.4}}
 
-.mcq{{display:flex;flex-direction:column;gap:7px}}
-.opt{{background:#FFFFFF;border:1.5px solid #CBD5E1;border-radius:10px;padding:8px 13px;font-size:17.5px;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#1E293B}}
-.opt-l{{display:flex;align-items:center;gap:10px}}
-.key{{width:28px;height:28px;border-radius:7px;background:#E2E8F0;color:#0F172A;font-weight:700;font-size:14.5px;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
-.opt.win{{background:#ECFDF5;border:2px solid #10B981;color:#065F46;font-weight:500}}
+.mcq{{display:flex;flex-direction:column;gap:8px}}
+.opt{{background:#FFFFFF;border:1.5px solid #CBD5E1;border-radius:11px;padding:10px 15px;font-size:21.5px;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#1E293B}}
+.opt-l{{display:flex;align-items:center;gap:12px}}
+.key{{width:34px;height:34px;border-radius:8px;background:#E2E8F0;color:#0F172A;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
+.opt.win{{background:#ECFDF5;border:2px solid #10B981;color:#065F46;font-weight:600}}
 .opt.win .key{{background:#10B981;color:#FFF}}
-.win-pill{{background:#10B981;color:#FFF;font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:999px;flex-shrink:0}}
-.why-box{{background:#F0FDF4;border-left:4px solid #10B981;border-radius:8px;padding:9px 13px;font-size:17px;color:#1E293B;line-height:1.35}}
+.win-pill{{background:#10B981;color:#FFF;font-size:14.5px;font-weight:700;padding:4px 12px;border-radius:999px;flex-shrink:0}}
+.why-box{{background:#F0FDF4;border-left:4px solid #10B981;border-radius:8px;padding:10px 15px;font-size:21px;color:#1E293B;line-height:1.36}}
 .why-box b{{font-weight:700;color:#065F46}}
 
-.pts{{display:flex;flex-direction:column;gap:6px}}
-.pt{{background:#F8FAFC;border-left:4px solid #0EA5E9;border-radius:8px;padding:8px 12px;font-size:17px;color:#1E293B;line-height:1.34}}
+.pts{{display:flex;flex-direction:column;gap:8px}}
+.pt{{background:#F8FAFC;border-left:4px solid #0EA5E9;border-radius:8px;padding:10px 14px;font-size:21px;color:#1E293B;line-height:1.36}}
 .pt b{{font-weight:700;color:#0369A1}}
-.mem{{background:#F0FDF4;border:1.5px dashed #10B981;border-radius:11px;padding:9px 11px;display:flex;flex-direction:column;gap:6px}}
-.mem-t{{font-size:13.5px;font-weight:700;color:#047857}}
-.mem-g{{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}}
-.mnode{{background:#FFF;border:1px solid #86EFAC;border-radius:8px;padding:7px 9px;font-size:14.5px;color:#334155;line-height:1.28}}
-.mnode b{{display:block;color:#065F46;font-size:14.5px;margin-bottom:2px}}
+.mem{{background:#F0FDF4;border:1.5px dashed #10B981;border-radius:11px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}}
+.mem-t{{font-size:16px;font-weight:700;color:#047857}}
+.mem-g{{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}}
+.mnode{{background:#FFF;border:1px solid #86EFAC;border-radius:9px;padding:8px 10px;font-size:17.5px;color:#334155;line-height:1.3}}
+.mnode b{{display:block;color:#065F46;font-size:18px;margin-bottom:3px}}
 
-.flow{{background:#0B1324;border-radius:11px;padding:11px}}
-.frow{{display:flex;align-items:center;gap:6px}}
-.fbox{{flex:1;background:#162238;border:1.5px solid #38BDF8;border-radius:9px;padding:8px 7px;text-align:center}}
+.flow{{background:#0B1324;border-radius:12px;padding:12px}}
+.frow{{display:flex;align-items:center;gap:8px}}
+.fbox{{flex:1;background:#162238;border:2px solid #38BDF8;border-radius:10px;padding:10px 9px;text-align:center}}
 .fbox.ok{{background:#064E3B;border-color:#22C55E}}.fbox.warn{{background:#2A1215;border-color:#F43F5E}}
-.ft{{font-size:14px;font-weight:700;color:#38BDF8;margin-bottom:2px}}.fbox.ok .ft{{color:#4ADE80}}.fbox.warn .ft{{color:#FB7185}}
-.fd{{font-size:13.5px;color:#E2E8F0;line-height:1.26}}
-.farr{{font-size:18px;font-weight:700;color:#FACC15;flex-shrink:0}}
+.ft{{font-size:18px;font-weight:700;color:#38BDF8;margin-bottom:3px}}.fbox.ok .ft{{color:#4ADE80}}.fbox.warn .ft{{color:#FB7185}}
+.fd{{font-size:16.5px;color:#E2E8F0;line-height:1.3}}
+.farr{{font-size:24px;font-weight:700;color:#FACC15;flex-shrink:0}}
 
-.code-w{{background:#0D1117;border:1.5px solid #30363D;border-radius:11px;overflow:hidden}}
-.cw-bar{{background:#161B22;padding:6px 13px;font-family:'Consolas',monospace;font-size:13.5px;font-weight:600;color:#FACC15;display:flex;justify-content:space-between;border-bottom:1px solid #30363D}}
-.cw-pre{{padding:10px 14px;font-family:'Consolas','Courier New',monospace;line-height:1.42;font-weight:400;color:#E6EDF3;white-space:pre-wrap;word-break:break-word}}
+.code-w{{background:#0D1117;border:1.5px solid #30363D;border-radius:12px;overflow:hidden}}
+.cw-bar{{background:#161B22;padding:8px 15px;font-family:'Consolas',monospace;font-size:16.5px;font-weight:600;color:#FACC15;display:flex;justify-content:space-between;border-bottom:1px solid #30363D}}
+.cw-pre{{padding:12px 16px;font-family:'Consolas','Courier New',monospace;line-height:1.44;font-weight:400;color:#E6EDF3;white-space:pre-wrap;word-break:break-word}}
 .kw{{color:#FF7B72;font-weight:600}}.fn{{color:#D2A8FF;font-weight:500}}.st{{color:#A5D6FF}}.nm{{color:#79C0FF}}.cm{{color:#8B949E;font-style:italic}}
 
-.think-pill{{display:inline-flex;align-items:center;gap:5px;background:#064E3B;border:1px solid #34D399;color:#A7F3D0;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px}}
-.tdots span{{display:inline-block;width:5px;height:5px;border-radius:50%;background:#34D399;margin-right:2px}}
+.think-pill{{display:inline-flex;align-items:center;gap:5px;background:#064E3B;border:1px solid #34D399;color:#A7F3D0;font-size:14.5px;font-weight:600;padding:3px 11px;border-radius:999px}}
+.tdots span{{display:inline-block;width:6px;height:6px;border-radius:50%;background:#34D399;margin-right:2px}}
 
-.verdict{{background:linear-gradient(90deg,#0F172A,#1E293B);border:2px solid {acc};border-radius:15px;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;color:#F8FAFC;flex-shrink:0}}
-.v-lbl{{font-size:13px;font-weight:800;color:{acc};text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px}}
-.v-txt{{font-size:16.5px;font-weight:400;color:#E2E8F0;line-height:1.3}}
-.v-badge{{background:{acc};color:{acc_fg};font-size:13.5px;font-weight:800;padding:6px 13px;border-radius:9px;flex-shrink:0}}
+.verdict{{background:linear-gradient(90deg,#0F172A,#1E293B);border:2px solid {acc};border-radius:16px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#F8FAFC;flex-shrink:0}}
+.v-lbl{{font-size:15.5px;font-weight:800;color:{acc};text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}}
+.v-txt{{font-size:20.5px;font-weight:500;color:#E2E8F0;line-height:1.32}}
+.v-badge{{background:{acc};color:{acc_fg};font-size:16px;font-weight:800;padding:8px 16px;border-radius:10px;flex-shrink:0}}
 
 .kara{{height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
-.kpill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 22px;border-radius:15px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:23px;line-height:1.24;font-weight:600;text-align:center}}
+.kpill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 22px;border-radius:15px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:27px;line-height:1.24;font-weight:600;text-align:center}}
 .kpill:empty{{display:none}}
 .khi{{background:#FACC15;color:#0F172A;padding:1px 9px;border-radius:6px;font-weight:700}}
 </style></head>
@@ -817,6 +856,15 @@ def render_mock_interview_4k_scene_frames(
     card = dict(vd.get("card") or {})
     if not card:
         card = _build_dynamic_mock_fallback(str(scene.get("narration") or "Data Engineering"), vd.get("watermark") or DEFAULT_WATERMARK, "save_share", "")["card"]
+    if not card.get("int_gender") or not card.get("cand_gender"):
+        dlg = scene.get("dialogue") or []
+        if isinstance(dlg, list) and dlg and str(dlg[0].get("speaker") or "").lower() == "female":
+            card.setdefault("int_gender", "female")
+            card.setdefault("cand_gender", "male")
+        else:
+            ig, cg = _resolve_avatar_genders(tone=tone)
+            card.setdefault("int_gender", ig)
+            card.setdefault("cand_gender", cg)
     beat_idx = int(vd.get("_beat_idx", max(0, scene_idx - 1)))
     hide_subs = bool(vd.get("_hide_internal_subs", False))
     nar_words = [w_s for w_s in str(scene.get("narration") or "").split() if w_s]
@@ -924,6 +972,7 @@ def generate_mock_interview_portrait_thumbnail(
     watermark: str = DEFAULT_WATERMARK,
     variant_idx: int = 0,
     tone: str = "hinglish_tech",
+    voice: str = "",
 ) -> Tuple[Path, str]:
     """
     Generates an IG-Reels-list & Profile-Grid crop-safe 9:16 portrait PNG thumbnail
@@ -953,8 +1002,11 @@ def generate_mock_interview_portrait_thumbnail(
     m_bdg = _esc(c_data.get("mode_badge") or "INTERVIEW")
     q_txt = _esc(c_data.get("q_text") or "")
     v_hook = _esc(c_data.get("verdict_hook") or "Full Q&A Inside")
-    int_uri = _load_avatar_b64("interviewer")
-    cand_uri = _load_avatar_b64("candidate")
+    _ig_def, _cg_def = _resolve_avatar_genders(voice=voice, tone=tone)
+    _ig = str(c_data.get("int_gender") or _ig_def).lower()
+    _cg = str(c_data.get("cand_gender") or _cg_def).lower()
+    int_uri = _load_avatar_b64("interviewer_female" if _ig == "female" else "interviewer")
+    cand_uri = _load_avatar_b64("candidate_female" if _cg == "female" else "candidate")
 
     style_names = [
         "IG Safe Dual-Avatar Dialogue Cover",

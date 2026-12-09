@@ -289,7 +289,7 @@ def _run_multimodal_llm_critic(
     sheet_path: Optional[Path],
     cv_results: List[Dict[str, Any]],
     nlp_results: List[Dict[str, Any]],
-    timeout_sec: int = 12,
+    timeout_sec: int = 8,
 ) -> Dict[str, Any]:
     """
     Runs Gemini Multimodal Vision Critic on the contact-sheet + script telemetry.
@@ -342,7 +342,7 @@ Return STRICT JSON ONLY:
         except Exception:
             client = genai.Client(api_key=GEMINI_API_KEY)
         img_obj = Image.open(sheet_path)
-        for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"):
+        for m in ("gemini-3-flash-preview", "gemini-flash-latest"):
             try:
                 res = client.models.generate_content(
                     model=m,
@@ -555,11 +555,12 @@ def _apply_surgical_scene_repair(
     sc["visual_data"] = vd
     itype = str(defect.get("issue_type") or "layout_mismatch")
 
-    # Preserve isolated Studio V2–V39 architectures intact
+    # Preserve isolated Studio V2–V41 architectures intact
     if str(sc.get("visual_type") or "").startswith((
         "v2_", "v3_", "v4_", "v5_", "v6_", "v7_", "v8_", "v9_", "v10_", "v11_", "v12_",
         "v17_", "v18_", "v19_", "v21_", "v23_", "v24_", "v25_", "v26_", "v27_", "v28_",
-        "v29_", "v30_", "v31_", "v32_", "v33_", "v34_", "v35_", "v36_", "v37_", "v38_", "v39_",
+        "v29_", "v30_", "v31_", "v32_", "v33_", "v34_", "v35_", "v36_", "v37_", "v38_",
+        "v39_", "v40_", "v41_", "sql_", "topic_",
     )):
         return sc, f"S{scene_idx+1}: Kept isolated Studio architecture intact"
 
@@ -652,25 +653,41 @@ def run_quality_gate_and_self_heal(
         }
 
     target_score = 90.0 if mode == "perfection" else 84.0
-    max_repair_rounds = 2
-    use_vision = bool(GEMINI_API_KEY)
+    max_repair_rounds = 2 if mode == "perfection" else 1
+    _is_det_studio = all(
+        str(s.get("visual_type") or "").startswith(("v39_", "v40_", "v41_", "v31_", "v32_"))
+        or str(s.get("visual_type") or "") in ("sql_interview", "topic_ai_lab")
+        for s in aligned_scenes
+    )
+    use_vision = bool(GEMINI_API_KEY) and (mode == "perfection" or not _is_det_studio)
 
     best_cache_dir = OUTPUT_DIR / "_best_scene_cache"
     shutil.rmtree(best_cache_dir, ignore_errors=True)
-    best_cache_dir.mkdir(parents=True, exist_ok=True)
 
     cur_scenes = [dict(s, visual_data=dict(s.get("visual_data") or {})) for s in aligned_scenes]
     cur_dirs = list(frame_dirs)
 
-    def _snapshot_best(src_dirs: List[Path]) -> List[Path]:
-        saved: List[Path] = []
-        for idx_d, sd in enumerate(src_dirs):
+    def _hardlink_or_copy_dir(src_d: Path, dst_d: Path) -> None:
+        if dst_d.exists():
+            shutil.rmtree(dst_d, ignore_errors=True)
+        dst_d.mkdir(parents=True, exist_ok=True)
+        for item in src_d.iterdir():
+            if item.is_file():
+                target_f = dst_d / item.name
+                try:
+                    os.link(item, target_f)
+                except Exception:
+                    shutil.copyfile(item, target_f)
+
+    def _snapshot_indices(indices: List[int]) -> Dict[int, Path]:
+        best_cache_dir.mkdir(parents=True, exist_ok=True)
+        saved: Dict[int, Path] = {}
+        for idx_d in indices:
+            sd = cur_dirs[idx_d]
             dst = best_cache_dir / f"scene_{idx_d+1:02d}_frames"
-            if dst.exists():
-                shutil.rmtree(dst, ignore_errors=True)
             if sd.exists():
-                shutil.copytree(sd, dst)
-            saved.append(dst)
+                _hardlink_or_copy_dir(sd, dst)
+            saved[idx_d] = dst
         return saved
 
     r1 = evaluate_video_quality(
@@ -684,10 +701,9 @@ def run_quality_gate_and_self_heal(
     best_score = r1["overall_score"]
     best_report = r1
     best_scenes = [dict(s) for s in cur_scenes]
-    best_dirs = _snapshot_best(cur_dirs)
+    best_backups: Dict[int, Path] = {}
 
     if best_score >= target_score or not r1["defects"]:
-        shutil.rmtree(best_cache_dir, ignore_errors=True)
         return cur_scenes, cur_dirs, {
             "mode": mode,
             "status": f"PASSED ({best_score}/100 >= {int(target_score)})",
@@ -733,6 +749,10 @@ def run_quality_gate_and_self_heal(
         if not repaired_indices:
             break
 
+        # Hardlink-snapshot ONLY the scenes about to be re-rendered
+        for k_idx, b_path in _snapshot_indices([i for i in repaired_indices if i not in best_backups]).items():
+            best_backups[k_idx] = b_path
+
         # Re-render ONLY repaired scenes in parallel
         with ThreadPoolExecutor(max_workers=min(4, max(1, len(repaired_indices)))) as pool_rep:
             futs = [pool_rep.submit(render_single_scene_fn, (s_i, cur_scenes[s_i])) for s_i in repaired_indices]
@@ -750,18 +770,17 @@ def run_quality_gate_and_self_heal(
             best_score = r_next["overall_score"]
             best_report = r_next
             best_scenes = [dict(s) for s in cur_scenes]
-            best_dirs = _snapshot_best(cur_dirs)
+            for k_idx in repaired_indices:
+                best_backups.pop(k_idx, None)  # current dir IS the new best
 
         if best_score >= target_score or not r_next["defects"]:
             break
 
-    # Always restore best-so-far frames into final `cur_dirs` cleanly (never ship a worse regression!)
-    for idx_b, b_dir in enumerate(best_dirs):
+    # Restore ONLY backed-up scenes that did not improve
+    for idx_b, b_dir in best_backups.items():
         target_dir = cur_dirs[idx_b]
         if b_dir.exists() and target_dir != b_dir:
-            if target_dir.exists():
-                shutil.rmtree(target_dir, ignore_errors=True)
-            shutil.copytree(b_dir, target_dir)
+            _hardlink_or_copy_dir(b_dir, target_dir)
     shutil.rmtree(best_cache_dir, ignore_errors=True)
 
     passed = best_score >= target_score

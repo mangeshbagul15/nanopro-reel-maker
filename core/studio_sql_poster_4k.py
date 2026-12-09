@@ -612,14 +612,14 @@ def _build_sql_poster_4k_html(
     sql_title = _esc(poster.get("sql_title") or "SQL Solution")
     sql_raw = str(poster.get("sql_code") or "SELECT * FROM TRANSACTIONS;")
     sql_lines = sql_raw.splitlines()
-    sql_fs = 24 if len(sql_lines) <= 7 else (22 if len(sql_lines) <= 10 else 19)
+    sql_fs = 26.5 if len(sql_lines) <= 7 else (24 if len(sql_lines) <= 10 else 21)
     sql_html = _highlight_sql(sql_raw)
 
     exp = dict(poster.get("expected_output") or {})
     exp_headers = list(exp.get("headers") or ["RESULT"])[:5]
     exp_ths = "".join(f"<th>{_esc(hd)}</th>" for hd in exp_headers)
     exp_row_list = list(exp.get("rows") or [["OK"]])[:8]
-    exp_fs = 21 if len(exp_headers) <= 2 and len(exp_row_list) <= 2 else (17 if len(exp_headers) >= 3 else 19)
+    exp_fs = 23 if len(exp_headers) <= 2 and len(exp_row_list) <= 2 else (19 if len(exp_headers) >= 3 else 21)
     exp_rows = []
     for row in exp_row_list:
         tds = "".join(f'<td class="c-teal">{_esc(v)}</td>' for v in list(row)[:5])
@@ -652,7 +652,7 @@ def _build_sql_poster_4k_html(
         else "display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;"
     )
     split_cols = "0.46fr 0.54fr" if len(exp_headers) >= 3 else "0.40fr 0.60fr"
-    tbl_fs = "18px" if is_dual else ("20px" if max_tbl_rows <= 6 else "18px")
+    tbl_fs = "20px" if is_dual else ("22px" if max_tbl_rows <= 6 else "20px")
 
     return f"""<!DOCTYPE html>
 <html style="--sz:{sz_init};"><head><meta charset="utf-8"/>
@@ -675,7 +675,7 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Helveti
 .cards-area{{{poster_grid_css}}}
 .card{{border-radius:18px;overflow:hidden;background:#FFF;border:1.5px solid rgba(255,255,255,.18);display:flex;flex-direction:column;min-height:0}}
 .card-flex{{flex:1 1 auto;min-height:0}}
-.card-head{{padding:11px 22px;font-size:24px;font-weight:900;color:#FFF;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}}
+.card-head{{padding:12px 22px;font-size:26px;font-weight:900;color:#FFF;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}}
 .head-crimson{{background:#B91C3C}}
 .head-blue{{background:#1D4ED8}}
 .head-green{{background:#15803D}}
@@ -684,40 +684,40 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Helveti
 .scroll-box::-webkit-scrollbar{{width:7px}}
 .scroll-box::-webkit-scrollbar-thumb{{background:rgba(100,116,139,.45);border-radius:99px}}
 .q-body{{background:#FFF6F7;padding:16px 24px;flex:1}}
-.q-text{{font-size:23px;line-height:1.36;font-weight:700;color:#0F172A}}
-.q-ask{{margin-top:9px;font-size:21px;font-weight:800;color:#B91C1C}}
+.q-text{{font-size:26px;line-height:1.38;font-weight:700;color:#0F172A}}
+.q-ask{{margin-top:9px;font-size:23px;font-weight:800;color:#B91C1C}}
 .q-bullets{{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}}
-.q-chip{{background:#FFF;border:1.5px solid #FECDD3;border-radius:10px;padding:7px 16px;font-size:19px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:9px}}
-.dot-r{{width:9px;height:9px;border-radius:50%;background:#E11D48;display:inline-block}}
+.q-chip{{background:#FFF;border:1.5px solid #FECDD3;border-radius:10px;padding:8px 17px;font-size:21px;font-weight:800;color:#0F172A;display:flex;align-items:center;gap:9px}}
+.dot-r{{width:10px;height:10px;border-radius:50%;background:#E11D48;display:inline-block}}
 .tbl-wrap{{padding:6px 12px 10px;background:#FFF;display:grid;grid-template-columns:{"1fr 1.2fr" if is_dual else "1fr"};gap:12px;flex:1}}
-.sub-tname{{font-size:17px;font-weight:900;color:#1E40AF;padding:6px 12px 4px;letter-spacing:.3px}}
+.sub-tname{{font-size:19px;font-weight:900;color:#1E40AF;padding:6px 12px 4px;letter-spacing:.3px}}
 table.data-tbl{{width:100%;border-collapse:collapse;font-size:{tbl_fs};table-layout:auto}}
-table.data-tbl th{{background:#EFF6FF;color:#1E40AF;font-weight:900;text-align:left;padding:9px 12px;font-size:16.5px;border-bottom:2px solid #DBEAFE;position:sticky;top:0;z-index:2;word-break:break-word;overflow-wrap:anywhere}}
+table.data-tbl th{{background:#EFF6FF;color:#1E40AF;font-weight:900;text-align:left;padding:9px 12px;font-size:18.5px;border-bottom:2px solid #DBEAFE;position:sticky;top:0;z-index:2;word-break:break-word;overflow-wrap:anywhere}}
 table.data-tbl th:last-child,table.data-tbl td:last-child{{text-align:right}}
-table.data-tbl td{{padding:7.5px 12px;border-bottom:1px solid #F1F5F9;font-weight:700;color:#0F172A;word-break:break-word;overflow-wrap:anywhere}}
+table.data-tbl td{{padding:8px 12px;border-bottom:1px solid #F1F5F9;font-weight:700;color:#0F172A;word-break:break-word;overflow-wrap:anywhere}}
 table.data-tbl tr:nth-child(even) td{{background:#F8FAFC}}
 table.data-tbl tr:last-child td{{border-bottom:none}}
 .c-teal{{color:#047857 !important;font-weight:800 !important}}
 .mac-dots{{display:flex;gap:8px}}
 .mdot{{width:13px;height:13px;border-radius:50%;display:inline-block}}
-.sql-body{{background:#0B1220;padding:18px 26px;font-family:'Consolas','Courier New',monospace;font-size:{sql_fs}px;font-weight:700;line-height:1.44;color:#F1F5F9;white-space:pre-wrap;word-break:break-word;flex:1}}
+.sql-body{{background:#0B1220;padding:18px 26px;font-family:'Consolas','Courier New',monospace;font-size:{sql_fs}px;font-weight:700;line-height:1.45;color:#F1F5F9;white-space:pre-wrap;word-break:break-word;flex:1}}
 .kw{{color:#60A5FA;font-weight:700}}.fn{{color:#C084FC;font-weight:700}}.nm{{color:#FBBF24;font-weight:700}}.st{{color:#34D399}}.cm{{color:#94A3B8;font-style:italic}}
 .split-row{{display:grid;grid-template-columns:{split_cols};gap:14px;min-height:0;flex:1 1 auto}}
 .out-body{{padding:8px 12px 14px;background:#FFF;display:flex;flex-direction:column;justify-content:space-between;flex:1}}
 .out-body table.data-tbl{{font-size:{exp_fs}px}}
-.out-body table.data-tbl th{{font-size:{max(14, exp_fs - 2)}px;padding:8px 8px}}
-.out-body table.data-tbl td{{padding:7px 8px}}
-.res-badge{{margin:10px 6px 0;background:#ECFDF5;border:1.5px solid #A7F3D0;border-radius:10px;padding:9px 14px;color:#065F46;font-size:19px;font-weight:800;display:flex;align-items:center;gap:8px}}
-.chk-circle{{width:24px;height:24px;border-radius:50%;background:#10B981;color:#FFF;display:inline-flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;flex-shrink:0}}
+.out-body table.data-tbl th{{font-size:{max(16, exp_fs - 2)}px;padding:8px 8px}}
+.out-body table.data-tbl td{{padding:8px 8px}}
+.res-badge{{margin:10px 6px 0;background:#ECFDF5;border:1.5px solid #A7F3D0;border-radius:10px;padding:9px 14px;color:#065F46;font-size:21px;font-weight:800;display:flex;align-items:center;gap:8px}}
+.chk-circle{{width:26px;height:26px;border-radius:50%;background:#10B981;color:#FFF;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;flex-shrink:0}}
 .fu-body{{padding:10px 18px 14px;background:#FFF;display:flex;flex-direction:column;justify-content:space-between;gap:8px;flex:1}}
-table.cmp-tbl{{width:100%;border-collapse:collapse;font-size:18.5px;table-layout:auto}}
-table.cmp-tbl th{{text-align:left;padding:7px 8px;color:#5B21B6;font-weight:900;font-size:18.5px;border-bottom:2px solid #EDE9FE;background:#FFF;position:sticky;top:0;z-index:2;word-break:break-word}}
-table.cmp-tbl td{{padding:7px 8px;color:#0F172A;font-weight:700;border-bottom:1px solid #F1F5F9;line-height:1.28;word-break:break-word}}
+table.cmp-tbl{{width:100%;border-collapse:collapse;font-size:20.5px;table-layout:auto}}
+table.cmp-tbl th{{text-align:left;padding:7px 8px;color:#5B21B6;font-weight:900;font-size:20.5px;border-bottom:2px solid #EDE9FE;background:#FFF;position:sticky;top:0;z-index:2;word-break:break-word}}
+table.cmp-tbl td{{padding:7px 8px;color:#0F172A;font-weight:700;border-bottom:1px solid #F1F5F9;line-height:1.3;word-break:break-word}}
 table.cmp-tbl tr:nth-child(even) td{{background:#FAF5FF}}
 table.cmp-tbl tr:last-child td{{border-bottom:none}}
-.fu-tip{{background:#F5F3FF;border:1.5px solid #DDD6FE;border-radius:10px;padding:9px 14px;font-size:17.5px;font-weight:800;color:#4C1D95;line-height:1.3}}
+.fu-tip{{background:#F5F3FF;border:1.5px solid #DDD6FE;border-radius:10px;padding:9px 14px;font-size:19.5px;font-weight:800;color:#4C1D95;line-height:1.32}}
 .karaoke-zone{{display:flex;justify-content:center;align-items:center;height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;overflow:hidden;flex-shrink:0}}
-.karaoke-pill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 22px;border-radius:16px;background:#080B12;border:2px solid #FACC15;text-align:center;font-size:25px;line-height:1.26;font-weight:800;color:#F8FAFC}}
+.karaoke-pill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 22px;border-radius:16px;background:#080B12;border:2px solid #FACC15;text-align:center;font-size:28px;line-height:1.26;font-weight:800;color:#F8FAFC}}
 .karaoke-pill:empty{{display:none}}
 .k-hi{{color:#0F172A;background:#FACC15;padding:1px 10px;border-radius:7px;font-weight:900}}
 </style></head>
