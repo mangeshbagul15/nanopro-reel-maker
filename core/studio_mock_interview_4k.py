@@ -220,7 +220,7 @@ def _infer_answer_mode(topic: str) -> str:
     return "theory"
 
 
-def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta_keyword: str) -> Dict[str, Any]:
+def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta_keyword: str, duration_mode: str = "auto") -> Dict[str, Any]:
     round_lbl, _ = _extract_round_number(topic)
     theme = _resolve_domain_theme(topic)
     mode = _infer_answer_mode(topic)
@@ -366,18 +366,36 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
 
     card["theme"] = theme
     card["watermark"] = str(watermark or DEFAULT_WATERMARK).strip() or DEFAULT_WATERMARK
+    dm = str(duration_mode or "auto").lower().strip()
+    if dm in ("standard", "deep_dive") and isinstance(card.get("beat_spoken"), list) and len(card["beat_spoken"]) >= 4:
+        b = list(card["beat_spoken"])
+        extra_context = " Real production pipelines mein yeh pattern tab sabse zyada help karta hai jab traffic spikes aur partial failures ek saath aate hain."
+        extra_deep = " Yaad rakhna, blind retries ya unguarded full-table operations se latency aur duplicate records dono badh sakte hain, isliye step-by-step verification aur clean state transition zaroori hai."
+        b[1] = f"{b[1].rstrip('.!')} ...{extra_context}"
+        if dm == "deep_dive":
+            b[3] = f"{b[3].rstrip('.!')} ...{extra_deep}"
+        card["beat_spoken"] = b
     return {"title": f"{round_lbl} — {theme['domain']}", "card": card}
 
 
-def _generate_mock_interview_llm(topic: str, watermark: str, tone: str, audience_level: str, cta_style: str, cta_keyword: str) -> Optional[Dict[str, Any]]:
+def _generate_mock_interview_llm(topic: str, watermark: str, tone: str, audience_level: str, cta_style: str, cta_keyword: str, duration_mode: str = "auto") -> Optional[Dict[str, Any]]:
     round_hint, round_explicit = _extract_round_number(topic)
     theme = _resolve_domain_theme(topic)
     wm_handle = _watermark_handle(watermark)
     cta_tail = f"End beat 4 spoken text with: comment '{cta_keyword.strip().upper()}'!" if cta_style == "comment_keyword" and cta_keyword.strip() else f"End beat 4 spoken text with short Follow {wm_handle} CTA."
+    dm = str(duration_mode or "auto").lower().strip()
+    if dm == "short":
+        depth_rule = "SHORT (~35-45s total): Keep beat_spoken concise (16-22 words per beat)."
+    elif dm == "standard":
+        depth_rule = "STANDARD (~70-95s total at calm natural human pace): Beat 0 ~24-30 words with practical scenario context, Beat 1 ~50-68 words calmly explaining why + internal steps + concrete example (use ' ... ' breath cues), Beat 2 ~22-28 words, Beat 3 ~42-55 words with production trade-off + CTA."
+    elif dm == "deep_dive":
+        depth_rule = "DEEP-DIVE (~100-140s total at unhurried human pace): Beat 0 ~28-38 words setting deep real-world scenario, Beat 1 ~72-95 words walking step-by-step through architecture, edge case & numbers (use ' ... ' breath cues), Beat 2 ~26-34 words trap check, Beat 3 ~58-75 words covering alternatives, best practices + CTA."
+    else:
+        depth_rule = "NATURAL HUMAN PACE (~55-75s total — NEVER rush!): Beat 0 ~20-28 words asking clearly, Beat 1 ~38-55 words explaining intuition, mechanism & a quick real example calmly (use ' ... ' breath cues), Beat 2 ~20-26 words, Beat 3 ~32-45 words + CTA."
 
-    prompt = f"""You are an expert Senior Data Engineering Tech Interviewer creating a concise 4-beat 1-on-1 Mock Interview reel on ONE unified screen.
+    prompt = f"""You are an expert Senior Data Engineering Tech Interviewer creating a cohesive 4-beat 1-on-1 Mock Interview reel on ONE unified screen.
 User Topic / Scenario: "{topic}"
-Round Hint: "{round_hint}" | Audience: "{audience_level}" | {cta_tail}
+Round Hint: "{round_hint}" | Audience: "{audience_level}" | Video Depth: {depth_rule} | {cta_tail}
 
 CRITICAL RULES:
 1. Classify the best `answer_mode` strictly from the user's topic/scenario:
@@ -386,12 +404,8 @@ CRITICAL RULES:
    - `"process_flow"` if user asked about pipeline, architecture flow, SLA, restart, recovery, ETL, or how something works step-by-step.
    - `"theory"` for conceptual, comparison, internals, AWS/Snowflake/DWH/Analytics theory questions.
 2. ALL TEXT MUST BE IN ENGLISH ROMAN ALPHABET ONLY (NO Devanagari script anywhere!). Conversational Hinglish spoken style.
-3. Keep every text SHORT, punchy, and human-conversational (max 2-3 lines per bubble so all 4 beats fit comfortably on 1 vertical 9:16 frame!).
-4. Provide EXACTLY 4 `beat_spoken` lines matching the 4 beats:
-   - Index 0: Interviewer asks `q_text` naturally.
-   - Index 1: Candidate gives short crisp answer (for MCQ: reveals winning option & why; for Theory/Process: summarizes + keywords; for Code: explains approach).
-   - Index 2: Interviewer asks `followup_q` (realistic prod trap/edge-case).
-   - Index 3: Candidate gives crisp `followup_a` + CTA.
+3. Keep ON-SCREEN card text concise (`<= 145 chars` per bubble) so the 9:16 screen stays razor-sharp, while putting full calm human conversation & examples into `beat_spoken` matching the Video Depth target!
+4. Provide EXACTLY 4 `beat_spoken` lines matching the 4 beats (`Interviewer Q` -> `Candidate natural human Answer` -> `Interviewer Follow-up Q` -> `Candidate Follow-up A + CTA`). Include natural `, ... ` breath cues so the voice never rushes back-to-back.
 
 Return ONLY valid JSON matching:
 {{
@@ -476,9 +490,9 @@ def generate_mock_interview_4k_timeline(
     cta_keyword: str = "",
 ) -> Dict[str, Any]:
     """Generates a 4-beat cohesive Mock Interview timeline synced cleanly across Dual or Single voices."""
-    res = _generate_mock_interview_llm(topic, watermark, tone, audience_level, cta_style, cta_keyword)
+    res = _generate_mock_interview_llm(topic, watermark, tone, audience_level, cta_style, cta_keyword, duration_mode=duration_mode)
     if not res:
-        res = _build_dynamic_mock_fallback(topic, watermark, cta_style, cta_keyword)
+        res = _build_dynamic_mock_fallback(topic, watermark, cta_style, cta_keyword, duration_mode=duration_mode)
 
     card = dict(res["card"])
     round_hint, round_explicit = _extract_round_number(topic)
@@ -501,9 +515,11 @@ def generate_mock_interview_4k_timeline(
     want_dual = is_dual_tone(tone) or str(voice or "").startswith("dual:")
 
     scenes: List[Dict[str, Any]] = []
+    ans_mode_est = str(card.get("answer_mode") or "theory").lower()
     for idx, nar in enumerate(spoken):
         wc = max(8, len(nar.split()))
-        dur = max(3.8, min(10.5, round(wc / 2.65, 2)))
+        extra_s = 2.0 if (idx == 0 and ans_mode_est == "mcq") else 0.6
+        dur = max(4.2, min(48.0, round(wc / 2.15 + extra_s, 2)))
         spk_role = "female" if idx in (0, 2) else "male"
         sc_obj: Dict[str, Any] = {
             "scene_id": idx + 1,
@@ -566,6 +582,7 @@ def _build_mock_interview_4k_html(
     show_thinking: bool = False,
     hide_subs: bool = False,
     platform_safe_zone: str = "instagram_reels",
+    mcq_countdown_step: int = -1,
 ) -> str:
     theme = dict(card.get("theme") or _resolve_domain_theme(card.get("domain_label") or ""))
     acc = theme.get("accent", "#38BDF8")
@@ -597,7 +614,18 @@ def _build_mock_interview_4k_html(
             f'<div class="opt"><div class="opt-l"><span class="key">{letters[i]}</span><span>{_esc(o)}</span></div></div>'
             for i, o in enumerate(opts)
         )
-        q_extra = f'<div class="mcq">{opt_divs}</div>'
+        cd_html = ""
+        if mcq_countdown_step >= 0:
+            cd_labels = ["3s", "2s", "1s", "ANSWER!"]
+            cd_pcts = [100, 68, 35, 10]
+            ci = min(3, max(0, mcq_countdown_step))
+            cd_html = (
+                f'<div class="cd-box">'
+                f'<div class="cd-top"><span>&#9201; PAUSE &amp; COMMENT A / B / C / D</span><span class="cd-num">{cd_labels[ci]}</span></div>'
+                f'<div class="cd-track"><div class="cd-fill" style="width:{cd_pcts[ci]}%"></div></div>'
+                f'</div>'
+            )
+        q_extra = f'<div class="mcq">{opt_divs}</div>{cd_html}'
     q_msg_cls = "msg big" if beat_idx == 0 else "msg"
     q_sub_hdr = "PAUSE &amp; GUESS!" if (ans_mode == "mcq" and beat_idx == 0) else "Interviewer"
     row_q = (
@@ -761,6 +789,11 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Robo
 .win-pill{{background:#10B981;color:#FFF;font-size:15.5px;font-weight:700;padding:4px 12px;border-radius:999px;flex-shrink:0}}
 .why-box{{background:#F0FDF4;border-left:4px solid #10B981;border-radius:8px;padding:11px 15px;font-size:22.5px;font-weight:500;color:#0F172A;line-height:1.36}}
 .why-box b{{font-weight:700;color:#065F46}}
+.cd-box{{margin-top:8px;background:#0F172A;border:1.5px solid #F59E0B;border-radius:11px;padding:10px 14px;display:flex;flex-direction:column;gap:7px}}
+.cd-top{{display:flex;justify-content:space-between;align-items:center;font-size:16.5px;font-weight:700;color:#FDE68A;letter-spacing:.3px}}
+.cd-num{{background:#F59E0B;color:#0F172A;padding:3px 11px;border-radius:999px;font-size:16px;font-weight:800}}
+.cd-track{{height:10px;border-radius:999px;background:#1E293B;overflow:hidden}}
+.cd-fill{{height:100%;border-radius:999px;background:linear-gradient(90deg,#10B981,#F59E0B)}}
 
 .pts{{display:flex;flex-direction:column;gap:8px}}
 .pt{{background:#F8FAFC;border-left:4px solid #0EA5E9;border-radius:8px;padding:11px 15px;font-size:23px;font-weight:500;color:#0F172A;line-height:1.36}}
@@ -911,7 +944,12 @@ def render_mock_interview_4k_scene_frames(
                     anim_eased = 1.0 - (1.0 - anim_raw) ** 3
                     anim_step = 8 if anim_raw >= 0.99 else min(7, max(0, int(round(anim_eased * 8))))
                     show_thinking = (beat_idx == 1 and el_t <= 0.48)
-                    geom_key = f"{anim_step}:{int(show_thinking)}"
+                    cd_step = -1
+                    if beat_idx == 0 and str(card.get("answer_mode") or "").lower() == "mcq":
+                        rem_t = max(0.0, duration - el_t)
+                        if el_t >= max(1.2, duration - 2.35):
+                            cd_step = 3 if rem_t <= 0.35 else (2 if rem_t <= 1.0 else (1 if rem_t <= 1.65 else 0))
+                    geom_key = f"{anim_step}:{int(show_thinking)}:{cd_step}"
 
                     if hide_subs or not nar_words:
                         kara_html = ""
@@ -937,7 +975,7 @@ def render_mock_interview_4k_scene_frames(
                     if geom_key != last_geom_key:
                         e_val = 1.0 if anim_step == 8 else (anim_step / 8.0)
                         html_doc = _build_mock_interview_4k_html(
-                            card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone
+                            card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone, mcq_countdown_step=cd_step
                         )
                         pg.set_content(html_doc, wait_until="domcontentloaded", timeout=45000)
                         last_geom_key = geom_key

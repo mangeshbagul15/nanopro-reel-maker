@@ -386,8 +386,10 @@ def _build_dynamic_sql_fallback(
     # Adjust scene count/timing smoothly per duration_mode
     if duration_mode == "short":
         narrs = narrs[:4]
-    elif duration_mode == "deep_dive" and len(narrs) == 5:
-        narrs.insert(3, "Dry run karke dekhein toh har step par intermediate rows filter aur aggregate hote hain bina kisi duplicate ke.")
+    elif duration_mode in ("standard", "deep_dive") and len(narrs) >= 5:
+        narrs.insert(3, "Dry run karke dekhein toh har step par intermediate rows pehle filter aur phir aggregate hote hain, jisse zero duplicate rows ensure hote hain.")
+        if duration_mode == "deep_dive":
+            narrs.append("Production tip: Large tables par date column par index ya partition pruning lagane se query scan cost aur execution time dono kaafi kam ho jaate hain.")
 
     poster["watermark"] = watermark
     return {"title": f"{scen} — {domain}", "poster": poster, "narrations": narrs}
@@ -404,7 +406,12 @@ def _generate_sql_poster_llm(
 ) -> Optional[Dict[str, Any]]:
     scen_hint, scen_explicit = _extract_scenario_number(topic)
     wm_handle = _watermark_handle(watermark)
-    scene_target = "4 scenes (~30s)" if duration_mode == "short" else ("6 scenes (~50s)" if duration_mode == "deep_dive" else "5 scenes (~40s)")
+    scene_target = (
+        "4 scenes (~35s)" if duration_mode == "short"
+        else ("6 scenes (~70s, 22-32 words per scene with calm breaths)" if duration_mode == "standard"
+              else ("7 scenes (~105s, 26-38 words per scene deep walkthrough)" if duration_mode == "deep_dive"
+                    else "5 scenes (~55s natural human pace, 20-28 words per scene)"))
+    )
     cta_hint = (
         f"End last scene narration with: comment '{cta_keyword.strip().upper()}' for SQL sheet."
         if cta_style == "comment_keyword" and cta_keyword.strip()

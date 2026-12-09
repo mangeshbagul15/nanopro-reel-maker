@@ -714,6 +714,87 @@ _HINGLISH_TO_DEVANAGARI_TECH: List[Tuple[str, str]] = [
     (r"\bsikho\b", "सीखो"),
     (r"\broz\b", "रोज़"),
     (r"\baaj\b", "आज"),
+    # Natural everyday Hinglish connectors/verbs so Swara & Madhur never misread as broken English
+    (r"\bhumne\b", "हमने"),
+    (r"\bkiya\b", "किया"),
+    (r"\bbataiye\b", "बताइए"),
+    (r"\bliye\b", "लिए"),
+    (r"\bkiye\b", "किए"),
+    (r"\bdiya\b", "दिया"),
+    (r"\bdiye\b", "दिए"),
+    (r"\bliya\b", "लिया"),
+    (r"\bwaale\b", "वाले"),
+    (r"\bwale\b", "वाले"),
+    (r"\bwaala\b", "वाला"),
+    (r"\bwaali\b", "वाली"),
+    (r"\bbata\b", "बता"),
+    (r"\bbataye\b", "बताएं"),
+    (r"\bbatayein\b", "बताएं"),
+    (r"\bsamjhao\b", "समझाओ"),
+    (r"\bsamjha\b", "समझा"),
+    (r"\bsamjhein\b", "समझें"),
+    (r"\bchahiye\b", "चाहिए"),
+    (r"\bmilega\b", "मिलेगा"),
+    (r"\bmilegi\b", "मिलेगी"),
+    (r"\bmilenge\b", "मिलेंगे"),
+    (r"\bsakta\b", "सकता"),
+    (r"\bsakti\b", "सकती"),
+    (r"\bsakte\b", "सकते"),
+    (r"\brakho\b", "रखो"),
+    (r"\brakhte\b", "रखते"),
+    (r"\brakhna\b", "रखना"),
+    (r"\blagao\b", "लगाओ"),
+    (r"\blagakar\b", "लगाकर"),
+    (r"\blagate\b", "लगाते"),
+    (r"\blagta\b", "लगता"),
+    (r"\blagti\b", "लगती"),
+    (r"\bdekhein\b", "देखें"),
+    (r"\bdekhna\b", "देखना"),
+    (r"\bpooch?ha\b", "पूछा"),
+    (r"\bpucha\b", "पूछा"),
+    (r"\bhume\b", "हमें"),
+    (r"\bapna\b", "अपना"),
+    (r"\bapne\b", "अपने"),
+    (r"\bapni\b", "अपनी"),
+    (r"\byaani\b", "यानी"),
+    (r"\byani\b", "यानी"),
+    (r"\bseedha\b", "सीधा"),
+    (r"\bsidha\b", "सीधा"),
+    (r"\bturant\b", "तुरंत"),
+    (r"\balag\b", "अलग"),
+    (r"\bbehtar\b", "बेहतर"),
+    (r"\bzaroori\b", "ज़रूरी"),
+    (r"\bzaroorat\b", "ज़रूरत"),
+    (r"\baasan\b", "आसान"),
+    (r"\basan\b", "आसान"),
+    (r"\bmushkil\b", "मुश्किल"),
+    (r"\biska\b", "इसका"),
+    (r"\biske\b", "इसके"),
+    (r"\biski\b", "इसकी"),
+    (r"\bjisse\b", "जिससे"),
+    (r"\bjisme\b", "जिसमें"),
+    (r"\bisme\b", "इसमें"),
+    (r"\buska\b", "उसका"),
+    (r"\buske\b", "उसके"),
+    (r"\buski\b", "उसकी"),
+    (r"\bisse\b", "इससे"),
+    (r"\busse\b", "उससे"),
+    (r"\bunko\b", "उनको"),
+    (r"\bunka\b", "उनका"),
+    (r"\bunke\b", "उनके"),
+    (r"\bmatlab\b", "मतलब"),
+    (r"\bkuch\b", "कुछ"),
+    (r"\bkoi\b", "कोई"),
+    (r"\byahan\b", "यहाँ"),
+    (r"\bwahan\b", "वहाँ"),
+    (r"\babhi\b", "अभी"),
+    (r"\bphir\b", "फिर"),
+    (r"\bfir\b", "फिर"),
+    (r"\bbaaki\b", "बाकी"),
+    (r"\bbaki\b", "बाकी"),
+    (r"\bsirf\b", "सिर्फ़"),
+    (r"\bacha\b", "अच्छा"),
+    (r"\bachha\b", "अच्छा"),
 ]
 
 
@@ -1053,21 +1134,21 @@ async def _synthesize_dual_dialogue_scene(
 
     turn_files: List[Path] = []
     turn_metas: List[Tuple[str, str, float]] = []
-    gap_sec = 0.14
+    gap_sec = 0.38
 
     try:
         async def _run_turn(t_idx: int, spk: str, txt: str):
             tp = OUTPUT_DIR / f"dual_turn_{t_idx}_{uuid.uuid4().hex[:6]}.mp3"
             v_id = clean_fem if spk == "female" else clean_male
-            t_rate = "+4%" if spk == "female" else "+3%"
-            t_pitch = "+2Hz" if spk == "female" else "-1Hz"
+            t_rate = "+0%" if spk == "female" else "-2%"
+            t_pitch = "+1Hz" if spk == "female" else "-1Hz"
             ok_turn = False
             for attempt in range(3):
                 try:
                     comm = edge_tts.Communicate(txt, v_id, rate=t_rate, pitch=t_pitch)
                     await comm.save(str(tp))
                     if tp.exists() and tp.stat().st_size > 800:
-                        _trim_tts_edge_silence(tp, keep_start_sec=0.03, keep_tail_sec=0.10)
+                        _trim_tts_edge_silence(tp, keep_start_sec=0.04, keep_tail_sec=0.20)
                         ok_turn = True
                         break
                 except Exception as e:
@@ -1269,6 +1350,36 @@ def generate_voiceover(
             scene_idx=i,
         )
         _ensure_valid_audio(p)
+        # Add natural human conversational breath pause at tail of scenes when dual/interview dialogue or MCQ suspense is active
+        try:
+            _pad_tail = 0.0
+            _vd_sc = sc.get("visual_data") or {}
+            _is_mcq_q = (
+                str(sc.get("visual_type") or "") == "v41_mock_interview_4k"
+                and int(_vd_sc.get("_beat_idx", -1)) == 0
+                and str((_vd_sc.get("card") or {}).get("answer_mode") or "").lower() == "mcq"
+            )
+            if _is_mcq_q:
+                _pad_tail = 2.0
+            elif i < len(scenes) - 1:
+                if str(sc.get("visual_type") or "") == "v41_mock_interview_4k":
+                    _pad_tail = 0.55 if i % 2 == 0 else 0.42
+                elif str(voice).startswith("dual:") or is_dual_tone(sc_tone):
+                    _pad_tail = 0.36
+                elif _is_plain_edge or bool(sc_tone):
+                    _pad_tail = 0.22
+            if _pad_tail >= 0.15 and p.exists() and p.stat().st_size > 400:
+                _pad_tmp = p.with_suffix(".pad.mp3")
+                _pr = subprocess.run(
+                    [str(FFMPEG_EXE), "-y", "-i", str(p.resolve()), "-af", f"apad=pad_dur={_pad_tail:.2f}", "-c:a", "libmp3lame", "-b:a", "192k", str(_pad_tmp.resolve())],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20,
+                )
+                if _pr.returncode == 0 and _pad_tmp.exists() and _pad_tmp.stat().st_size > 400:
+                    shutil.move(str(_pad_tmp), str(p))
+                elif _pad_tmp.exists():
+                    _pad_tmp.unlink()
+        except Exception:
+            pass
         return i, (spans or [])
 
     use_el_serial = allow_elevenlabs and voice.startswith("elevenlabs:")

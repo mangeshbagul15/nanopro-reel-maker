@@ -572,20 +572,22 @@ TONE_PROFILES: Dict[str, Dict[str, Any]] = {
     "dual_dialogue_curious": {
         "label": "🗣️ Dual Voice Hinglish Dialogue (Focused Technical Questions • Direct Architecture Answers)",
         "directive": (
-            "DUAL VOICE HINGLISH TECH DIALOGUE (FOCUSED TECHNICAL QUESTIONS + DIRECT ARCHITECTURE ANSWERS):\n"
-            "- FEMALE (`\"speaker\": \"female\"`): Ask sharp, realistic production/interview questions in clean conversational Hinglish "
+            "DUAL VOICE HINGLISH TECH DIALOGUE (NATURAL HUMAN PACE · FOCUSED TECHNICAL Q&A):\n"
+            "- FEMALE (`\"speaker\": \"female\"`): Ask sharp, realistic production/interview questions in warm conversational Hinglish "
             "(e.g., 'Traffic 10x spike hone par yeh pipeline lock contention kaise avoid karti hai?', 'Agar job beech mein fail ho jaye toh duplicates kaise rukenge?').\n"
-            "- MALE (`\"speaker\": \"male\"`): Answer directly in crisp conversational Hinglish mixed with exact English technical terms "
-            "(`Checkpoint`, `Partition`, `Latency`, `Lock`, `Retry`, `Idempotency`) — step-by-step architecture & trade-offs with natural comma pauses, zero filler pleasantries.\n"
-            "RULES: Populate `\"dialogue\"` (2-4 alternating turns `female` -> `male`) on EVERY scene AND concatenate cleanly into `\"narration\"`. Keep each turn punchy (10-22 words)."
+            "- MALE (`\"speaker\": \"male\"`): Answer calmly step-by-step in fluent Hinglish mixed with exact English technical terms "
+            "(`Checkpoint`, `Partition`, `Latency`, `Lock`, `Retry`, `Idempotency`) — include brief `...` thinking breaths between core logic and example so listeners absorb effortlessly.\n"
+            "RULES: Populate `\"dialogue\"` (2-4 alternating turns `female` -> `male`) on EVERY scene AND concatenate cleanly into `\"narration\"`."
         ),
-        "elevenlabs": {"stability": 0.44, "similarity_boost": 0.84, "style": 0.42, "use_speaker_boost": True},
-        "edge_base": {"rate": "+3%", "pitch": "+0Hz"},
-        "hook_curve": {"rate": "+5%", "pitch": "+1Hz"},
-        "mid_curve": {"rate": "+3%", "pitch": "+0Hz"},
-        "verdict_curve": {"rate": "+2%", "pitch": "-1Hz"},
-        "pause_sec": "0.24",
-        "atempo": "1.02",
+        "elevenlabs": {"stability": 0.46, "similarity_boost": 0.85, "style": 0.40, "use_speaker_boost": True},
+        "edge_base": {"rate": "-2%", "pitch": "+0Hz"},
+        "hook_curve": {"rate": "+0%", "pitch": "+1Hz"},
+        "mid_curve": {"rate": "-2%", "pitch": "+0Hz"},
+        "verdict_curve": {"rate": "-3%", "pitch": "-1Hz"},
+        "pause_sec": "0.34",
+        "tail_hold_sec": 0.42,
+        "use_pause_cadence": True,
+        "atempo": "1.00",
         "subtitle_tag": r"\c&H00F8BD38&\fscx110\fscy110",
         "subtitle_name": "classic_dual_cyan",
         "preferred_world": "sapphire_3d",

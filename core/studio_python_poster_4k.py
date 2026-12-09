@@ -349,8 +349,10 @@ def _build_dynamic_python_fallback(
 
     if duration_mode == "short":
         narrs = narrs[:4]
-    elif duration_mode == "deep_dive" and len(narrs) == 5:
-        narrs.insert(3, "Dry run karke dekhein toh har iteration par time aur memory complexity predictable aur optimal rehti hai.")
+    elif duration_mode in ("standard", "deep_dive") and len(narrs) >= 5:
+        narrs.insert(3, "Dry run karke dekhein toh har iteration mein time aur memory complexity bilkul predictable aur optimal rehti hai.")
+        if duration_mode == "deep_dive":
+            narrs.append("Production scale par streaming chunk processing aur hash-based lookup lagane se OOM crashes aur tail latency dono control mein rehte hain.")
 
     poster["watermark"] = str(watermark or DEFAULT_WATERMARK).strip() or DEFAULT_WATERMARK
     return {"title": f"{nb_lbl} — {domain}", "poster": poster, "narrations": narrs}
@@ -367,7 +369,12 @@ def _generate_python_poster_llm(
 ) -> Optional[Dict[str, Any]]:
     nb_hint, nb_explicit = _extract_notebook_number(topic)
     wm_handle = _watermark_handle(watermark)
-    scene_target = "4 scenes (~30s)" if duration_mode == "short" else ("6 scenes (~50s)" if duration_mode == "deep_dive" else "5 scenes (~40s)")
+    scene_target = (
+        "4 scenes (~35s)" if duration_mode == "short"
+        else ("6 scenes (~70s, 22-32 words per scene with calm breaths)" if duration_mode == "standard"
+              else ("7 scenes (~105s, 26-38 words per scene deep walkthrough)" if duration_mode == "deep_dive"
+                    else "5 scenes (~55s natural human pace, 20-28 words per scene)"))
+    )
     cta_hint = (
         f"End last scene narration with: comment '{cta_keyword.strip().upper()}' for Python notes."
         if cta_style == "comment_keyword" and cta_keyword.strip()
