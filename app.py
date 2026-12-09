@@ -345,6 +345,9 @@ with st.sidebar:
             st.session_state["visual_engine_mode_radio"] = "🧠 Auto Omni Smart Director (All Engines Unified) [Recommended]"
         for _sk, _wk in (
             ("indian_boy_vibe", "indian_boy_vibe_select"),
+            ("mood_arc", "mood_arc_select"),
+            ("allow_secret_whisper", "allow_secret_whisper_chk"),
+            ("v2_clean_no_subs", "v2_clean_no_subs_chk"),
             ("export_quality", "export_quality_select"),
             ("bgm_style", "bgm_style_select"),
             ("bgm_volume_pct", "bgm_volume_slider"),
@@ -779,6 +782,9 @@ with st.sidebar:
             _payload_settings = {
                 "tone_key": chosen_tone,
                 "indian_boy_vibe": indian_boy_choice,
+                "mood_arc": selected_mood_arc,
+                "allow_secret_whisper": allow_secret_whisper,
+                "v2_clean_no_subs": v2_clean_no_subs,
                 "voice_provider": voice_provider,
                 "lang_filter": lang_filter or "All",
                 "gender_filter": gender_filter or "All",

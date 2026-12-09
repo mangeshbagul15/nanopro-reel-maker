@@ -75,7 +75,7 @@ PRESET_ALLOWED_MOODS: Dict[str, List[str]] = {
 MOOD_ARC_OPTIONS: List[str] = list(PRESET_ALLOWED_MOODS.keys())
 DEFAULT_MOOD_PRESET = MOOD_ARC_OPTIONS[0]
 
-# mood -> Edge-TTS prosody (+ FFmpeg gain / whisper shaping).
+# mood -> Edge-TTS prosody (+ gentle natural shifts; avoid jarring pitch swings).
 MOOD_PROSODY_MAP: Dict[str, Dict[str, Any]] = {
     "normal": {
         "rate": "+0%",
@@ -85,38 +85,38 @@ MOOD_PROSODY_MAP: Dict[str, Dict[str, Any]] = {
         "whisper_filter": False,
     },
     "curiosity": {
-        "rate": "+8%",
-        "pitch": "+12Hz",
-        "volume": "+5%",
-        "gain": 1.05,
+        "rate": "+2%",
+        "pitch": "+4Hz",
+        "volume": "+2%",
+        "gain": 1.02,
         "whisper_filter": False,
     },
     "tension_stuck": {
-        "rate": "-6%",
-        "pitch": "-12Hz",
+        "rate": "-2%",
+        "pitch": "-4Hz",
         "volume": "+0%",
         "gain": 1.0,
         "whisper_filter": False,
     },
     "secret_whisper": {
-        "rate": "-10%",
-        "pitch": "-8Hz",
-        "volume": "-35%",
-        "gain": 0.45,
+        "rate": "-4%",
+        "pitch": "-4Hz",
+        "volume": "-18%",
+        "gain": 0.72,
         "whisper_filter": True,
     },
     "happy_relief": {
-        "rate": "+6%",
-        "pitch": "+15Hz",
-        "volume": "+5%",
-        "gain": 1.05,
+        "rate": "+3%",
+        "pitch": "+5Hz",
+        "volume": "+2%",
+        "gain": 1.02,
         "whisper_filter": False,
     },
     "fun_smile": {
-        "rate": "+10%",
-        "pitch": "+18Hz",
-        "volume": "+5%",
-        "gain": 1.05,
+        "rate": "+3%",
+        "pitch": "+5Hz",
+        "volume": "+2%",
+        "gain": 1.02,
         "whisper_filter": False,
     },
 }
@@ -359,6 +359,13 @@ def synthesize_mood_segment(
     clean_text = str(text or "").strip()
     if not clean_text:
         return False
+    try:
+        from core.voice import _clean_tts_text, _trim_tts_edge_silence
+        clean_text = _clean_tts_text(clean_text, preserve_pauses=False, voice=voice)
+    except Exception:
+        _trim_tts_edge_silence = None
+    if not clean_text:
+        return False
 
     eff_mood = resolve_mood(mood, preset, allow_secret_whisper)
     cfg = MOOD_PROSODY_MAP.get(eff_mood, MOOD_PROSODY_MAP["normal"])
@@ -371,6 +378,8 @@ def synthesize_mood_segment(
         asyncio.run(_synth_one_edge_tts(clean_text, voice, cfg, raw_path))
         if not raw_path.exists() or raw_path.stat().st_size < 600:
             return False
+        if _trim_tts_edge_silence is not None:
+            _trim_tts_edge_silence(raw_path, keep_start_sec=0.04, keep_tail_sec=0.12)
         _apply_ffmpeg_gain_and_whisper(
             raw_path,
             dest,
@@ -416,7 +425,13 @@ def synthesize_segments_and_stitch(
         raw_mp3 = work_dir / f"seg_{i:02d}_{mood}_raw.mp3"
         shaped_mp3 = work_dir / f"seg_{i:02d}_{mood}.mp3"
 
-        asyncio.run(_synth_one_edge_tts(str(seg.get("narration", "")).strip(), voice, cfg, raw_mp3))
+        seg_txt = str(seg.get("narration", "")).strip()
+        try:
+            from core.voice import _clean_tts_text
+            seg_txt = _clean_tts_text(seg_txt, preserve_pauses=False, voice=voice)
+        except Exception:
+            pass
+        asyncio.run(_synth_one_edge_tts(seg_txt, voice, cfg, raw_mp3))
         _apply_ffmpeg_gain_and_whisper(
             raw_mp3,
             shaped_mp3,

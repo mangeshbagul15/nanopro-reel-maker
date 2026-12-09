@@ -460,19 +460,291 @@ def _normalize_text_for_english_tts(text: str) -> str:
     return s
 
 
-def _clean_tts_text(text: str, preserve_pauses: bool = False) -> str:
-    """Cleans script text for natural speech synthesis and normalizes numbers/dates/tech terms to spoken English."""
+_HINGLISH_TO_DEVANAGARI_TECH: List[Tuple[str, str]] = [
+    # Context-sensitive `is` and `main` and `me` MUST run FIRST before tech nouns become Devanagari
+    (r"\bis\s+(?=(?:tarah|wajah|case|query|table|column|baat|step|waqt|baar|problem|scenario|reason|example|question|interview|code|python|sql|liye)\b)", "इस "),
+    (r"\bisliye\b", "इसलिए"),
+    (r"\bis\b", "इज़"),
+    (r"\bmain\s+(?=(?:table|query|column|method|thread|reason|advantage|point|function|file|topic|problem)\b)", "मेन "),
+    (r"\bmain\b", "मैं"),
+    (r"\bme\b", "में"),
+    (r"\bmein\b", "में"),
+    # High-frequency Hinglish verbs, pronouns & connectors that Hindi TTS otherwise misreads as English/garbled
+    (r"\buse\b", "यूज़"),
+    (r"\busing\b", "यूज़िंग"),
+    (r"\bused\b", "यूज़्ड"),
+    (r"\buser\b", "यूज़र"),
+    (r"\busers\b", "यूज़र्स"),
+    (r"\bclause\b", "क्लॉज़"),
+    (r"\bvs\b\.?", "वर्सेस"),
+    (r"\bSQL\b", "एस क्यू एल"),
+    (r"\bCTE\b", "सी टी ई"),
+    (r"\bAWS\b", "ए डब्ल्यू एस"),
+    (r"\bSLA\b", "एस एल ए"),
+    (r"\bSOD\b", "एस ओ डी"),
+    (r"\bBOD\b", "बी ओ डी"),
+    (r"\bEOD\b", "ई ओ डी"),
+    (r"\bRAM\b", "रैम"),
+    (r"\bOOM\b", "ओ ओ एम"),
+    (r"\bAPI\b", "ए पी आई"),
+    (r"\bAPIs\b", "ए पी आईज़"),
+    (r"\bDAG\b", "डैग"),
+    (r"\bDAGs\b", "डैग्स"),
+    (r"\bETL\b", "ई टी एल"),
+    (r"\bMCQ\b", "एम सी क्यू"),
+    (r"\bDWH\b", "डी डब्ल्यू एच"),
+    (r"\bS3\b", "एस थ्री"),
+    (r"\bO\s*\(\s*1\s*\)", "ओ ऑफ़ वन"),
+    (r"\bO\s*\(\s*n\s*\)", "ओ ऑफ़ एन"),
+    (r"\bO\s*\(\s*n\s*\^\s*2\s*\)", "ओ ऑफ़ एन स्क्वेयर"),
+    (r"\byield\b", "यील्ड"),
+    (r"\bquery\b", "क्वेरी"),
+    (r"\bqueries\b", "क्वेरीज़"),
+    (r"\bcache\b", "कैश"),
+    (r"\bqueue\b", "क्यू"),
+    (r"\bjoin\b", "जॉइन"),
+    (r"\bjoins\b", "जॉइन्स"),
+    (r"\bnull\b", "नल"),
+    (r"\brow\b", "रो"),
+    (r"\brows\b", "रोज़"),
+    (r"\bdata\b", "डेटा"),
+    (r"\btable\b", "टेबल"),
+    (r"\btables\b", "टेबल्स"),
+    (r"\bcolumn\b", "कॉलम"),
+    (r"\bcolumns\b", "कॉलम्स"),
+    (r"\bindex\b", "इंडेक्स"),
+    (r"\btuple\b", "टपल"),
+    (r"\bdict\b", "डिक्ट"),
+    (r"\bfile\b", "फ़ाइल"),
+    (r"\bfiles\b", "फ़ाइल्स"),
+    (r"\bfast\b", "फ़ास्ट"),
+    (r"\bflow\b", "फ़्लो"),
+    (r"\bcode\b", "कोड"),
+    (r"\bset\b", "सेट"),
+    (r"\blist\b", "लिस्ट"),
+    # Core Hindi conversational grammar words -> Devanagari so Madhur/Swara speak natively and smoothly
+    (r"\bhum\b", "हम"),
+    (r"\bhumein\b", "हमें"),
+    (r"\bhamara\b", "हमारा"),
+    (r"\btum\b", "तुम"),
+    (r"\baap\b", "आप"),
+    (r"\byeh\b", "यह"),
+    (r"\bwoh\b", "वो"),
+    (r"\bwohi\b", "वही"),
+    (r"\bwahi\b", "वही"),
+    (r"\byahan\b", "यहाँ"),
+    (r"\bwahan\b", "वहाँ"),
+    (r"\baur\b", "और"),
+    (r"\bya\b", "या"),
+    (r"\bki\b", "की"),
+    (r"\bke\b", "के"),
+    (r"\bko\b", "को"),
+    (r"\bka\b", "का"),
+    (r"\bse\b", "से"),
+    (r"\bne\b", "ने"),
+    (r"\bpar\b", "पर"),
+    (r"\bpe\b", "पे"),
+    (r"\bhi\b", "ही"),
+    (r"\btoh\b", "तो"),
+    (r"\bbhi\b", "भी"),
+    (r"\bhai\b", "है"),
+    (r"\bhain\b", "हैं"),
+    (r"\btha\b", "था"),
+    (r"\bthi\b", "थी"),
+    (r"\bthe\b", "थे"),
+    (r"\bho\b", "हो"),
+    (r"\bhota\b", "होता"),
+    (r"\bhoti\b", "होती"),
+    (r"\bhote\b", "होते"),
+    (r"\bhoga\b", "होगा"),
+    (r"\bhogi\b", "होगी"),
+    (r"\bhone\b", "होने"),
+    (r"\bkarunga\b", "करूँगा"),
+    (r"\bkarega\b", "करेगा"),
+    (r"\bkaregi\b", "करेगी"),
+    (r"\bkarenge\b", "करेंगे"),
+    (r"\bkar\b", "कर"),
+    (r"\bkaro\b", "करो"),
+    (r"\bkarna\b", "करना"),
+    (r"\bkarne\b", "करने"),
+    (r"\bkarte\b", "करते"),
+    (r"\bkarke\b", "करके"),
+    (r"\bkarta\b", "करता"),
+    (r"\bkarti\b", "करती"),
+    (r"\bnahi\b", "नहीं"),
+    (r"\bnah\b", "न"),
+    (r"\bmat\b", "मत"),
+    (r"\bbilkul\b", "बिल्कुल"),
+    (r"\bsirf\b", "सिर्फ़"),
+    (r"\bzyada\b", "ज़्यादा"),
+    (r"\bkam\b", "कम"),
+    (r"\bsab\b", "सब"),
+    (r"\bsabse\b", "सबसे"),
+    (r"\bpoora\b", "पूरा"),
+    (r"\bpoori\b", "पूरी"),
+    (r"\bpoore\b", "पूरे"),
+    (r"\bhar\b", "हर"),
+    (r"\bek\b", "एक"),
+    (r"\bdo\b", "दो"),
+    (r"\bteen\b", "तीन"),
+    (r"\bchar\b", "चार"),
+    (r"\bjab\b", "जब"),
+    (r"\btab\b", "तब"),
+    (r"\bkyun\b", "क्यों"),
+    (r"\bkyunki\b", "क्योंकि"),
+    (r"\bkaun\b", "कौन"),
+    (r"\bkaunsa\b", "कौनसा"),
+    (r"\bkaunse\b", "कौनसे"),
+    (r"\bkaise\b", "कैसे"),
+    (r"\bkya\b", "क्या"),
+    (r"\bkahan\b", "कहाँ"),
+    (r"\bjahan\b", "जहाँ"),
+    (r"\bjaise\b", "जैसे"),
+    (r"\btaaki\b", "ताकि"),
+    (r"\blekin\b", "लेकिन"),
+    (r"\bagar\b", "अगर"),
+    (r"\bmagar\b", "मगर"),
+    (r"\bbina\b", "बिना"),
+    (r"\bsaath\b", "साथ"),
+    (r"\bbaad\b", "बाद"),
+    (r"\bpehle\b", "पहले"),
+    (r"\baage\b", "आगे"),
+    (r"\bupar\b", "ऊपर"),
+    (r"\bniche\b", "नीचे"),
+    (r"\bandar\b", "अंदर"),
+    (r"\bbahar\b", "बाहर"),
+    (r"\bwaqt\b", "वक्त"),
+    (r"\bdin\b", "दिन"),
+    (r"\bbaar\b", "बार"),
+    (r"\bsahi\b", "सही"),
+    (r"\bgalat\b", "ग़लत"),
+    (r"\bbatao\b", "बताओ"),
+    (r"\bdekho\b", "देखो"),
+    (r"\bsamjho\b", "समझो"),
+    (r"\blikho\b", "लिखो"),
+    (r"\bmilta\b", "मिलता"),
+    (r"\bmilti\b", "मिलती"),
+    (r"\bchalta\b", "चलता"),
+    (r"\bchalti\b", "चलती"),
+    (r"\bpadta\b", "पड़ता"),
+    (r"\brehta\b", "रहता"),
+    (r"\brahta\b", "रहता"),
+    (r"\brehti\b", "रहती"),
+    (r"\brehte\b", "रहते"),
+    (r"\bbanta\b", "बनता"),
+    (r"\bbanti\b", "बनती"),
+    (r"\bbanata\b", "बनाता"),
+    (r"\bbanate\b", "बनाते"),
+    (r"\bjata\b", "जाता"),
+    (r"\bjati\b", "जाती"),
+    (r"\bjaate\b", "जाते"),
+    (r"\baata\b", "आता"),
+    (r"\baati\b", "आती"),
+    (r"\baate\b", "आते"),
+    (r"\bdeta\b", "देता"),
+    (r"\bdeti\b", "देती"),
+    (r"\bdete\b", "देते"),
+    (r"\brakhta\b", "रखता"),
+    (r"\brakhti\b", "रखती"),
+    (r"\brakho\b", "रखो"),
+    (r"\brakhna\b", "रखना"),
+    (r"\bchahiye\b", "चाहिए"),
+    (r"\bsakta\b", "सकता"),
+    (r"\bsakti\b", "सकती"),
+    (r"\bsakte\b", "सकते"),
+    (r"\bapne\b", "अपने"),
+    (r"\bapna\b", "अपना"),
+    (r"\bapni\b", "अपनी"),
+    (r"\bunka\b", "उनका"),
+    (r"\bunke\b", "उनके"),
+    (r"\bunhe\b", "उन्हें"),
+    (r"\biska\b", "इसका"),
+    (r"\biske\b", "इसके"),
+    (r"\biski\b", "इसकी"),
+    (r"\buska\b", "उसका"),
+    (r"\buske\b", "उसके"),
+    (r"\buski\b", "उसकी"),
+    (r"\bjiska\b", "जिसका"),
+    (r"\bjiske\b", "जिसके"),
+    (r"\bjinhone\b", "जिन्होंने"),
+    (r"\bphir\b", "फिर"),
+    (r"\bfir\b", "फिर"),
+    (r"\bfirse\b", "फिर से"),
+    (r"\bturant\b", "तुरंत"),
+    (r"\bhamesha\b", "हमेशा"),
+    (r"\bkabhi\b", "कभी"),
+    (r"\bkuch\b", "कुछ"),
+    (r"\bkisi\b", "किसी"),
+    (r"\bkoi\b", "कोई"),
+    (r"\bdubara\b", "दुबारा"),
+    (r"\bkaam\b", "काम"),
+    (r"\bbachata\b", "बचाता"),
+    (r"\bbachta\b", "बचता"),
+    (r"\bzaroori\b", "ज़रूरी"),
+    (r"\bzaroor\b", "ज़रूर"),
+    (r"\bsamne\b", "सामने"),
+    (r"\bsaamne\b", "सामने"),
+    (r"\bkharab\b", "ख़राब"),
+    (r"\bmushkil\b", "मुश्किल"),
+    (r"\baasan\b", "आसान"),
+    (r"\bmatlab\b", "मतलब"),
+    (r"\bwapas\b", "वापस"),
+    (r"\bnaya\b", "नया"),
+    (r"\bnayi\b", "नयी"),
+    (r"\bpurana\b", "पुराना"),
+    (r"\bpurani\b", "पुरानी"),
+    (r"\bpurane\b", "पुराने"),
+    (r"\balag\b", "अलग"),
+    (r"\bpakdo\b", "पकड़ो"),
+    (r"\bpakad\b", "पकड़"),
+    (r"\bnikalte\b", "निकालते"),
+    (r"\bnikaalte\b", "निकालते"),
+    (r"\bnikalo\b", "निकालो"),
+    (r"\blagao\b", "लगाओ"),
+    (r"\blagakar\b", "लगाकर"),
+    (r"\blagta\b", "लगता"),
+    (r"\bhatao\b", "हटाओ"),
+    (r"\bhata\b", "हटा"),
+    (r"\bbanao\b", "बनाओ"),
+    (r"\bbanane\b", "बनाने"),
+    (r"\bsikho\b", "सीखो"),
+    (r"\broz\b", "रोज़"),
+    (r"\baaj\b", "आज"),
+]
+
+
+def _normalize_hinglish_for_hindi_tts(text: str) -> str:
+    """
+    Converts Roman-Hinglish grammar words and ambiguous tech tokens (like `use` -> `यूज़`)
+    into natural Devanagari phonetics ONLY for Hindi/Marathi neural TTS (`hi-IN-*`, `mr-IN-*`)
+    so Madhur/Swara speak fluently without robotic mispronunciation (`usse`) or stuttering.
+    """
+    s = str(text or "")
+    if not s:
+        return s
+    for pat, repl in _HINGLISH_TO_DEVANAGARI_TECH:
+        s = re.sub(pat, repl, s, flags=re.IGNORECASE)
+    return s
+
+
+def _clean_tts_text(text: str, preserve_pauses: bool = False, voice: str = "") -> str:
+    """Cleans script text for smooth natural speech synthesis (flowing pauses & Hindi-TTS Hinglish phonetics)."""
     if preserve_pauses:
         cleaned = re.sub(r'\[pause\]', ' ... ', text, flags=re.IGNORECASE)
     else:
         cleaned = re.sub(r'\[pause\]', ', ', text, flags=re.IGNORECASE)
-        cleaned = cleaned.replace("...", ", ")
+        cleaned = re.sub(r'\.{2,}', ', ', cleaned)
+    # Turn jarring dashes/colons/semicolons inside spoken prose into smooth soft commas
+    cleaned = re.sub(r'\s*[—–]+\s*', ', ', cleaned)
+    cleaned = re.sub(r'\s+-\s+', ', ', cleaned)
+    cleaned = re.sub(r'\s*[:;]\s+', ', ', cleaned)
     cleaned = cleaned.replace("`", "").replace("*", "").replace("#", "")
-    # Replace technical underscores with spaces (e.g. DENSE_RANK -> DENSE RANK)
     cleaned = re.sub(r'(?<=\w)_(?=\w)', ' ', cleaned)
-    # Force all numbers, dates, units, and tech terms into natural spoken English across ALL voices
     cleaned = _normalize_text_for_english_tts(cleaned)
-    # Remove excessive whitespace
+    v_low = str(voice or "").lower()
+    if any(p in v_low for p in ("hi-in-", "mr-in-")):
+        cleaned = _normalize_hinglish_for_hindi_tts(cleaned)
+    cleaned = re.sub(r',\s*,+', ',', cleaned)
     cleaned = re.sub(r'\s+', ' ', cleaned).strip()
     return cleaned
 
@@ -581,17 +853,17 @@ def _synthesize_elevenlabs_sync(
         print(f"[Voice] ElevenLabs request failed ({e})")
         return False
 
-def _trim_tts_edge_silence(audio_path: Path, keep_start_sec: float = 0.03, keep_tail_sec: float = 0.14) -> None:
-    """Trims Edge-TTS bloated leading/trailing digital silence while keeping a natural breath."""
+def _trim_tts_edge_silence(audio_path: Path, keep_start_sec: float = 0.04, keep_tail_sec: float = 0.12) -> None:
+    """Trims Edge-TTS bloated leading/trailing digital silence gently (-52dB) without clipping soft consonants."""
     if not audio_path.exists() or audio_path.stat().st_size < 400:
         return
     tmp_trim = audio_path.with_suffix(".trim.mp3")
     try:
         filt = (
             f"aformat=sample_rates=44100:channel_layouts=stereo,"
-            f"silenceremove=start_periods=1:start_silence={keep_start_sec:.2f}:start_threshold=-40dB,"
+            f"silenceremove=start_periods=1:start_silence={keep_start_sec:.2f}:start_threshold=-52dB,"
             f"areverse,"
-            f"silenceremove=start_periods=1:start_silence={keep_tail_sec:.2f}:start_threshold=-40dB,"
+            f"silenceremove=start_periods=1:start_silence={keep_tail_sec:.2f}:start_threshold=-52dB,"
             f"areverse"
         )
         res = subprocess.run(
@@ -620,12 +892,12 @@ async def _synthesize_edge_tts_scene(text: str, output_path: Path, voice: str, t
     t_prof = get_tone_profile(tone)
     rate = str(t_prof["edge_base"]["rate"])
     pitch = str(t_prof["edge_base"]["pitch"])
-    use_pauses = bool(t_prof.get("use_pause_cadence")) or ("..." in str(text)) or ("[pause]" in str(text).lower())
-    gap_sec = max(0.16, min(0.42, float(t_prof.get("pause_sec") or 0.26)))
-    tail_hold = max(0.0, min(0.65, float(t_prof.get("tail_hold_sec") or 0.0)))
+    use_pauses = bool(t_prof.get("use_pause_cadence")) or ("[pause]" in str(text).lower())
+    gap_sec = max(0.14, min(0.32, float(t_prof.get("pause_sec") or 0.20)))
+    tail_hold = max(0.0, min(0.45, float(t_prof.get("tail_hold_sec") or 0.0)))
 
     beats = _split_pause_beats(str(text or ""), max_beats=3) if use_pauses else [str(text or "")]
-    clean_beats = [_clean_tts_text(b, preserve_pauses=False) for b in beats]
+    clean_beats = [_clean_tts_text(b, preserve_pauses=False, voice=voice) for b in beats]
     clean_beats = [b for b in clean_beats if b]
     if not clean_beats:
         return False
@@ -759,7 +1031,8 @@ async def _synthesize_dual_dialogue_scene(
             str(item.get("text") or "").strip(),
             flags=re.IGNORECASE,
         )
-        txt = _clean_tts_text(raw_t, preserve_pauses=False)
+        v_id_guess = clean_fem if spk == "female" else clean_male
+        txt = _clean_tts_text(raw_t, preserve_pauses=False, voice=v_id_guess)
         if txt:
             turns.append((spk, txt))
 
