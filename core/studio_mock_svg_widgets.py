@@ -110,8 +110,8 @@ def sanitize_custom_svg(svg_raw: str) -> str:
         flags=re.IGNORECASE,
     )
     svg = re.sub(
-        r'font-weight\s*=\s*"(800|900|bold)"',
-        'font-weight="600"',
+        r'font-weight\s*=\s*"(500|600|700|800|900|bold)"',
+        'font-weight="400"',
         svg,
         flags=re.IGNORECASE,
     )
@@ -121,36 +121,45 @@ def sanitize_custom_svg(svg_raw: str) -> str:
 
 
 def _build_3box_crystal_svg(nodes: List[Dict[str, str]]) -> str:
-    """Renders 3 large, non-clipping Crystal Glass SVG boxes with glowing transit dots."""
-    n0 = nodes[0] if len(nodes) > 0 else {"title": "STAGE 1", "sub1": "Ingest Raw", "sub2": "Schema Check", "stroke": "#FBBF24", "fg": "#FDE68A"}
-    n1 = nodes[1] if len(nodes) > 1 else {"title": "STAGE 2", "sub1": "Transform", "sub2": "Idempotent", "stroke": "#38BDF8", "fg": "#7DD3FC"}
-    n2 = nodes[2] if len(nodes) > 2 else {"title": "STAGE 3", "sub1": "Serve BI", "sub2": "Zero Dupes", "stroke": "#34D399", "fg": "#6EE7B7"}
+    """Renders 3 spacious matte charcoal SVG boxes with soft, glare-free regular typography."""
+    n0 = nodes[0] if len(nodes) > 0 else {"title": "STAGE 1", "sub1": "Ingest Raw", "sub2": "Schema Check", "stroke": "#8A743B", "fg": "#D2BC7E"}
+    n1 = nodes[1] if len(nodes) > 1 else {"title": "STAGE 2", "sub1": "Transform", "sub2": "Idempotent", "stroke": "#396D8C", "fg": "#8EC0DB"}
+    n2 = nodes[2] if len(nodes) > 2 else {"title": "STAGE 3", "sub1": "Serve BI", "sub2": "Zero Dupes", "stroke": "#34725B", "fg": "#85C2AB"}
+
+    _MATTE_STROKE = {
+        "#FBBF24": "#8A743B", "#38BDF8": "#396D8C", "#34D399": "#34725B",
+        "#A78BFA": "#685894", "#FB7185": "#8A4754",
+    }
+    _MATTE_FG = {
+        "#FDE68A": "#D2BC7E", "#7DD3FC": "#8EC0DB", "#6EE7B7": "#85C2AB",
+        "#DDD6FE": "#B8ADE0", "#FECDD3": "#D49BA6", "#E0F2FE": "#C6D5E6",
+    }
 
     def _box(x: int, w_b: int, n: Dict[str, str]) -> str:
         cx = x + w_b // 2
-        st = n.get("stroke", "#38BDF8")
-        fg = n.get("fg", "#E0F2FE")
+        st = _MATTE_STROKE.get(n.get("stroke", ""), n.get("stroke", "#396D8C"))
+        fg = _MATTE_FG.get(n.get("fg", ""), n.get("fg", "#C6D5E6"))
         t = _esc((n.get("title") or "")[:16])
         s1 = _esc((n.get("sub1") or "")[:20])
         s2 = _esc((n.get("sub2") or "")[:20])
         return (
-            f'<rect x="{x}" y="12" width="{w_b}" height="188" rx="20" fill="#0B0F17" stroke="{st}" stroke-width="2.5"/>'
-            f'<text x="{cx}" y="68" text-anchor="middle" fill="{fg}" font-size="27" font-weight="600">{t}</text>'
-            f'<text x="{cx}" y="116" text-anchor="middle" fill="#FFFFFF" font-size="24" font-weight="500">{s1}</text>'
-            f'<text x="{cx}" y="158" text-anchor="middle" fill="#FFFFFF" font-size="24" font-weight="500">{s2}</text>'
+            f'<rect x="{x}" y="12" width="{w_b}" height="188" rx="20" fill="#151A24" stroke="{st}" stroke-width="2"/>'
+            f'<text x="{cx}" y="68" text-anchor="middle" fill="{fg}" font-size="27" font-weight="400">{t}</text>'
+            f'<text x="{cx}" y="116" text-anchor="middle" fill="#D2D9E3" font-size="24" font-weight="400">{s1}</text>'
+            f'<text x="{cx}" y="158" text-anchor="middle" fill="#B2BECE" font-size="23" font-weight="400">{s2}</text>'
         )
 
     return (
         '<svg viewBox="0 0 860 212" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
         'style="display:block;max-height:290px;font-family:\'Arial\',\'Roboto\',\'Segoe UI\',sans-serif;">'
         + _box(12, 236, n0)
-        + '<line x1="254" y1="106" x2="294" y2="106" stroke="rgba(56,189,248,0.65)" stroke-width="3"/>'
-        + '<polygon points="294,97 310,106 294,115" fill="#38BDF8"/>'
-        + '<circle cx="276" cy="106" r="11" fill="rgba(56,189,248,0.28)"/><circle cx="276" cy="106" r="6" fill="#38BDF8"/>'
+        + '<line x1="254" y1="106" x2="294" y2="106" stroke="#396D8C" stroke-width="2.5"/>'
+        + '<polygon points="294,97 310,106 294,115" fill="#4D8BB0"/>'
+        + '<circle cx="276" cy="106" r="9" fill="#1B2A38"/><circle cx="276" cy="106" r="4.5" fill="#5D9DC2"/>'
         + _box(314, 232, n1)
-        + '<line x1="552" y1="106" x2="592" y2="106" stroke="rgba(52,211,153,0.65)" stroke-width="3"/>'
-        + '<polygon points="592,97 608,106 592,115" fill="#34D399"/>'
-        + '<circle cx="574" cy="106" r="11" fill="rgba(52,211,153,0.28)"/><circle cx="574" cy="106" r="6" fill="#34D399"/>'
+        + '<line x1="552" y1="106" x2="592" y2="106" stroke="#34725B" stroke-width="2.5"/>'
+        + '<polygon points="592,97 608,106 592,115" fill="#4B9177"/>'
+        + '<circle cx="574" cy="106" r="9" fill="#182C26"/><circle cx="574" cy="106" r="4.5" fill="#5BB090"/>'
         + _box(612, 236, n2)
         + '</svg>'
     )
@@ -344,35 +353,35 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
 
 
 WIDGET_CSS = """
-.svg-stage{background:#090C12;border:1.5px solid rgba(255,255,255,0.24);border-radius:16px;overflow:hidden}
-.svg-hdr{background:#111622;padding:9px 18px;display:flex;justify-content:space-between;align-items:center;font-size:18.5px;font-weight:600;color:#FFFFFF;border-bottom:1px solid rgba(255,255,255,0.16)}
+.svg-stage{background:#10141C;border:1px solid rgba(148,163,184,0.22);border-radius:16px;overflow:hidden}
+.svg-hdr{background:#181F2C;padding:9px 18px;display:flex;justify-content:space-between;align-items:center;font-size:18.5px;font-weight:400;color:#9FB0C7;border-bottom:1px solid rgba(148,163,184,0.16)}
 .svg-wrap{padding:8px;display:flex;justify-content:center;align-items:center}
 .chip-bar{display:flex;flex-wrap:wrap;gap:9px}
-.mchip{background:#0C1D18;border:1px solid rgba(52,211,153,0.5);border-radius:10px;padding:8px 14px;font-size:24px;font-weight:500;color:#FFFFFF;overflow-wrap:anywhere}
-.mchip b{color:#6EE7B7;font-weight:600}
-.tbl-card{background:#0B0F17;border:1.5px solid rgba(255,255,255,0.24);border-radius:14px;overflow:hidden}
+.mchip{background:#13211D;border:1px solid #2A5B4B;border-radius:10px;padding:8px 14px;font-size:24px;font-weight:400;color:#D2D9E3;overflow-wrap:anywhere}
+.mchip b{color:#8AC4AD;font-weight:400}
+.tbl-card{background:#10141C;border:1px solid rgba(148,163,184,0.22);border-radius:14px;overflow:hidden}
 table.v-tbl{width:100%;border-collapse:collapse;font-size:23.5px;table-layout:fixed}
-table.v-tbl th{background:#111C2D;color:#BAE6FD;font-weight:600;text-align:left;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.18);word-break:break-word}
-table.v-tbl td{padding:9px 14px;color:#FFFFFF;font-weight:500;border-bottom:1px solid rgba(255,255,255,0.10);line-height:1.32;word-break:break-word}
-table.v-tbl td.c-key{font-weight:600;color:#E0F2FE;background:#101521}
+table.v-tbl th{background:#182130;color:#9EBED6;font-weight:400;text-align:left;padding:10px 14px;border-bottom:1px solid rgba(148,163,184,0.18);word-break:break-word}
+table.v-tbl td{padding:9px 14px;color:#D2D9E3;font-weight:400;border-bottom:1px solid rgba(148,163,184,0.10);line-height:1.32;word-break:break-word}
+table.v-tbl td.c-key{font-weight:400;color:#DCE2EC;background:#151B26}
 table.v-tbl tr:last-child td{border-bottom:none}
-.win-note{background:#0B1F19;border-left:4px solid #34D399;border-radius:10px;padding:9px 15px;font-size:23px;font-weight:500;color:#FFFFFF;line-height:1.34;overflow-wrap:break-word}
-.win-note b{color:#6EE7B7;font-weight:600}
+.win-note{background:#13211D;border-left:3px solid #3C826A;border-radius:10px;padding:9px 15px;font-size:23px;font-weight:400;color:#D2D9E3;line-height:1.34;overflow-wrap:break-word}
+.win-note b{color:#8AC4AD;font-weight:400}
 .diff-wrap{display:flex;flex-direction:column;gap:9px}
-.diff-box{border-radius:14px;overflow:hidden;border:1.5px solid rgba(255,255,255,0.24);background:#0B0E14}
-.diff-box.bad{border-color:rgba(251,113,133,0.65)}.diff-box.good{border-color:rgba(52,211,153,0.70)}
-.d-bar{padding:8px 15px;font-size:18.5px;font-weight:600;color:#FFFFFF;display:flex;justify-content:space-between;align-items:center}
-.diff-box.bad .d-bar{background:#231016;color:#FFE4E6}.diff-box.good .d-bar{background:#09231B;color:#D1FAE5}
-.sp-pill{background:#10B981;color:#FFFFFF;padding:3px 12px;border-radius:999px;font-size:19.5px;font-weight:600}
+.diff-box{border-radius:14px;overflow:hidden;border:1px solid rgba(148,163,184,0.22);background:#10141C}
+.diff-box.bad{border-color:#693542}.diff-box.good{border-color:#2A5E4D}
+.d-bar{padding:8px 15px;font-size:18.5px;font-weight:400;color:#B8C4D4;display:flex;justify-content:space-between;align-items:center}
+.diff-box.bad .d-bar{background:#211419;color:#D4A5AE}.diff-box.good .d-bar{background:#12221D;color:#97C7B4}
+.sp-pill{background:#1D4F40;color:#D2E6DE;padding:3px 12px;border-radius:999px;font-size:18.5px;font-weight:400}
 .dt-grid{display:flex;flex-direction:column;gap:9px}
-.out-bar{background:#09231B;color:#ECFDF5;font-family:'Consolas',monospace;font-size:22px;font-weight:500;padding:8px 15px;border-top:1px solid rgba(52,211,153,0.35);overflow-wrap:anywhere}
-.mbar-box{background:#0B0E14;border:1.5px solid rgba(255,255,255,0.22);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:12px}
+.out-bar{background:#12201C;color:#BDDBD0;font-family:'Consolas',monospace;font-size:22px;font-weight:400;padding:8px 15px;border-top:1px solid rgba(60,130,106,0.35);overflow-wrap:anywhere}
+.mbar-box{background:#10141C;border:1px solid rgba(148,163,184,0.22);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:12px}
 .mbar-row{display:flex;flex-direction:column;gap:6px}
-.mbar-top{display:flex;justify-content:space-between;font-size:23px;font-weight:500;color:#FFFFFF;gap:10px}
-.mbar-top b{color:#FEF08A;font-weight:600;flex-shrink:0}
-.mbar-tr{height:15px;background:#1A202C;border-radius:999px;overflow:hidden}
-.mbar-fl{height:100%;border-radius:999px}.mbar-fl.warn{background:#FB7185}.mbar-fl.ok{background:#34D399}
-.inc-box{background:#170B0E;border:1.5px solid rgba(251,113,133,0.62);border-radius:14px;overflow:hidden}
-.inc-hdr{background:#311119;color:#FFFFFF;padding:9px 15px;font-size:18.5px;font-weight:600}
-.inc-logs{padding:11px 15px;font-family:'Consolas',monospace;font-size:22.5px;font-weight:500;color:#FFFFFF;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
+.mbar-top{display:flex;justify-content:space-between;font-size:23px;font-weight:400;color:#D2D9E3;gap:10px}
+.mbar-top b{color:#D4BE7E;font-weight:400;flex-shrink:0}
+.mbar-tr{height:14px;background:#1C2330;border-radius:999px;overflow:hidden}
+.mbar-fl{height:100%;border-radius:999px}.mbar-fl.warn{background:#A65A68}.mbar-fl.ok{background:#3F8F73}
+.inc-box{background:#191115;border:1px solid #693542;border-radius:14px;overflow:hidden}
+.inc-hdr{background:#26151B;color:#D4A5AE;padding:9px 15px;font-size:18.5px;font-weight:400}
+.inc-logs{padding:11px 15px;font-family:'Consolas',monospace;font-size:22.5px;font-weight:400;color:#D2D9E3;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
 """
