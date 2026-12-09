@@ -38,6 +38,7 @@ from core.config import (
     VIDEO_FPS,
 )
 from core.tone_engine import compute_synced_visual_progress, is_dual_tone
+from core.safe_zone_layout import SAFE_FIT_JS, get_platform_poster_geometry
 
 MOCK_INTERVIEW_4K_MODE = "v41_mock_interview_4k"
 MOCK_INTERVIEW_4K_OPTION: Tuple[str, str] = (
@@ -527,6 +528,7 @@ def _build_mock_interview_4k_html(
     anim_eased: float = 1.0,
     show_thinking: bool = False,
     hide_subs: bool = False,
+    platform_safe_zone: str = "instagram_reels",
 ) -> str:
     theme = dict(card.get("theme") or _resolve_domain_theme(card.get("domain_label") or ""))
     acc = theme.get("accent", "#38BDF8")
@@ -660,19 +662,17 @@ def _build_mock_interview_4k_html(
         )
 
     kara_block = "" if hide_subs else '<div class="kara"><div class="kpill" id="kara"></div></div>'
-    is_wide = w > h
-    pad_css = (
-        "32px 52px 60px"
-        if is_wide
-        else ("40px 48px 94px" if w == h else ("92px 60px 214px 60px" if not hide_subs else "88px 60px 90px 60px"))
-    )
+    geo = get_platform_poster_geometry(w, h, platform_safe_zone=platform_safe_zone, hide_subs=hide_subs)
+    pad_css = geo["pad_css"]
+    sz_init = geo["scale_init"]
+    kara_h = max(84, int(geo["kara_h"] or 104))
 
     return f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"/>
+<html style="--sz:{sz_init};"><head><meta charset="utf-8"/>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
 html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Roboto','Arial',sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:radial-gradient(circle at 50% 18%,{bg_top} 0%,#090F1E 52%,#04060C 100%);color:#0F172A}}
-.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:12px}}
+.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:10px;overflow:hidden}}
 .hdr{{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:2.5px solid {acc};flex-shrink:0}}
 .bl{{display:flex;align-items:center;gap:12px}}
 .at{{width:46px;height:46px;border-radius:12px;background:{acc};color:{acc_fg};font-size:28px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
@@ -753,8 +753,8 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Robo
 .v-txt{{font-size:16.5px;font-weight:400;color:#E2E8F0;line-height:1.3}}
 .v-badge{{background:{acc};color:{acc_fg};font-size:13.5px;font-weight:800;padding:6px 13px;border-radius:9px;flex-shrink:0}}
 
-.kara{{height:110px;min-height:110px;max-height:110px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
-.kpill{{max-width:96%;max-height:106px;overflow:hidden;padding:11px 22px;border-radius:15px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:24px;line-height:1.26;font-weight:600;text-align:center}}
+.kara{{height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
+.kpill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 22px;border-radius:15px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:23px;line-height:1.24;font-weight:600;text-align:center}}
 .kpill:empty{{display:none}}
 .khi{{background:#FACC15;color:#0F172A;padding:1px 9px;border-radius:6px;font-weight:700}}
 </style></head>
@@ -769,6 +769,7 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Robo
   {kara_block}
 </div>
 <script>
+{SAFE_FIT_JS}
 (function(){{
   var ch = document.getElementById('chat');
   if(ch && ch.scrollHeight > ch.clientHeight + 6){{
@@ -793,6 +794,7 @@ def render_mock_interview_4k_scene_frames(
     fps: int = VIDEO_FPS,
     res_scale: float = 2.0,
     frame_ext: str = "png",
+    platform_safe_zone: str = "instagram_reels",
 ) -> Path:
     """Renders lossless 4K Mock Interview frames with smooth 0.3s beat pop-in and word-synced karaoke."""
     spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
@@ -840,7 +842,7 @@ def render_mock_interview_4k_scene_frames(
 
                 # Save complete Beat 4 standalone clean 4K poster once per generation (scene 1)
                 if scene_idx == 1:
-                    raw_html = _build_mock_interview_4k_html(card, w, h, beat_idx=3, anim_eased=1.0, show_thinking=False, hide_subs=True)
+                    raw_html = _build_mock_interview_4k_html(card, w, h, beat_idx=3, anim_eased=1.0, show_thinking=False, hide_subs=True, platform_safe_zone=platform_safe_zone)
                     pg.set_content(raw_html, wait_until="domcontentloaded", timeout=45000)
                     pg.screenshot(path=str(LATEST_4K_MOCK_PNG), type="png")
 
@@ -887,7 +889,7 @@ def render_mock_interview_4k_scene_frames(
                     if geom_key != last_geom_key:
                         e_val = 1.0 if anim_step == 8 else (anim_step / 8.0)
                         html_doc = _build_mock_interview_4k_html(
-                            card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs
+                            card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone
                         )
                         pg.set_content(html_doc, wait_until="domcontentloaded", timeout=45000)
                         last_geom_key = geom_key

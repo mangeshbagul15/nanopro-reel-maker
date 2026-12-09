@@ -30,6 +30,7 @@ from core.config import (
     VIDEO_FPS,
 )
 from core.tone_engine import compute_synced_visual_progress, get_tone_profile
+from core.safe_zone_layout import SAFE_FIT_JS, get_platform_poster_geometry
 
 SQL_POSTER_4K_MODE = "v39_sql_poster_4k"
 SQL_POSTER_4K_OPTION: Tuple[str, str] = (
@@ -571,6 +572,7 @@ def _build_sql_poster_4k_html(
     w: int,
     h: int,
     hide_subs: bool = False,
+    platform_safe_zone: str = "instagram_reels",
 ) -> str:
     """Builds the responsive 9:16 / 1:1 / 16:9 HTML/CSS 4K Static SQL Poster."""
     brand_a, brand_b = _split_brand_html(poster.get("watermark") or DEFAULT_WATERMARK)
@@ -640,25 +642,24 @@ def _build_sql_poster_4k_html(
         else '<div class="karaoke-zone"><div class="karaoke-pill" id="kara"></div></div>'
     )
     is_wide = w > h
-    pad_css = (
-        "36px 56px 64px"
-        if is_wide
-        else ("44px 52px 96px" if w == h else ("100px 64px 226px 64px" if not hide_subs else "94px 64px 96px 64px"))
-    )
+    geo = get_platform_poster_geometry(w, h, platform_safe_zone=platform_safe_zone, hide_subs=hide_subs)
+    pad_css = geo["pad_css"]
+    sz_init = geo["scale_init"]
+    kara_h = max(84, int(geo["kara_h"] or 104))
     poster_grid_css = (
-        "display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:stretch;flex:1;min-height:0;"
+        "display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:stretch;flex:1;min-height:0;"
         if is_wide
-        else "display:flex;flex-direction:column;gap:12px;flex:1;min-height:0;"
+        else "display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;"
     )
     split_cols = "0.46fr 0.54fr" if len(exp_headers) >= 3 else "0.40fr 0.60fr"
     tbl_fs = "18px" if is_dual else ("20px" if max_tbl_rows <= 6 else "18px")
 
     return f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"/>
+<html style="--sz:{sz_init};"><head><meta charset="utf-8"/>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
 html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Helvetica Neue','Liberation Sans',sans-serif;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;background:radial-gradient(circle at 50% 14%,#131C33 0%,#091021 36%,#10131A 68%,#040508 100%);color:#0F172A}}
-.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:12px}}
+.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:10px;overflow:hidden}}
 .header{{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:3px solid #FACC15;flex-shrink:0}}
 .brand-left{{display:flex;align-items:center;gap:12px}}
 .at-badge{{width:52px;height:52px;border-radius:14px;background:linear-gradient(135deg,#FACC15 0%,#F59E0B 100%);color:#0B1120;font-size:33px;font-weight:900;display:flex;align-items:center;justify-content:center;line-height:1;flex-shrink:0}}
@@ -715,8 +716,8 @@ table.cmp-tbl td{{padding:7px 8px;color:#0F172A;font-weight:700;border-bottom:1p
 table.cmp-tbl tr:nth-child(even) td{{background:#FAF5FF}}
 table.cmp-tbl tr:last-child td{{border-bottom:none}}
 .fu-tip{{background:#F5F3FF;border:1.5px solid #DDD6FE;border-radius:10px;padding:9px 14px;font-size:17.5px;font-weight:800;color:#4C1D95;line-height:1.3}}
-.karaoke-zone{{display:flex;justify-content:center;align-items:center;height:118px;min-height:118px;max-height:118px;overflow:hidden;flex-shrink:0}}
-.karaoke-pill{{max-width:96%;max-height:112px;overflow:hidden;padding:12px 26px;border-radius:16px;background:#080B12;border:2px solid #FACC15;text-align:center;font-size:27px;line-height:1.28;font-weight:800;color:#F8FAFC}}
+.karaoke-zone{{display:flex;justify-content:center;align-items:center;height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;overflow:hidden;flex-shrink:0}}
+.karaoke-pill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 22px;border-radius:16px;background:#080B12;border:2px solid #FACC15;text-align:center;font-size:25px;line-height:1.26;font-weight:800;color:#F8FAFC}}
 .karaoke-pill:empty{{display:none}}
 .k-hi{{color:#0F172A;background:#FACC15;padding:1px 10px;border-radius:7px;font-weight:900}}
 </style></head>
@@ -764,6 +765,7 @@ table.cmp-tbl tr:last-child td{{border-bottom:none}}
   {kara_block}
 </div>
 <script>
+{SAFE_FIT_JS}
 (function(){{
   window.__hasOverflow = function(){{
     var boxes = document.querySelectorAll('.scroll-box');
@@ -796,6 +798,7 @@ def render_sql_poster_4k_scene_frames(
     fps: int = VIDEO_FPS,
     res_scale: float = 2.0,
     frame_ext: str = "jpg",
+    platform_safe_zone: str = "instagram_reels",
 ) -> Path:
     """
     Renders true 4K Static SQL Interview Poster frames for a scene.
@@ -834,7 +837,7 @@ def render_sql_poster_4k_scene_frames(
         import sys
         from playwright.sync_api import sync_playwright
 
-        html_doc = _build_sql_poster_4k_html(poster, w, h, hide_subs=hide_subs)
+        html_doc = _build_sql_poster_4k_html(poster, w, h, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone)
         args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync"]
         if sys.platform != "win32":
             args.extend(["--disable-gpu", "--disable-extensions"])
@@ -850,7 +853,7 @@ def render_sql_poster_4k_scene_frames(
 
                 # Save pure standalone 4K PNG without bottom karaoke once per generation (scene 1)
                 if scene_idx == 1:
-                    raw_html = _build_sql_poster_4k_html(poster, w, h, hide_subs=True)
+                    raw_html = _build_sql_poster_4k_html(poster, w, h, hide_subs=True, platform_safe_zone=platform_safe_zone)
                     pg.set_content(raw_html, wait_until="domcontentloaded", timeout=45000)
                     pg.screenshot(path=str(LATEST_4K_POSTER_PNG), type="png")
 

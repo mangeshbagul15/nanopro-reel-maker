@@ -32,6 +32,7 @@ from core.config import (
     VIDEO_FPS,
 )
 from core.tone_engine import compute_synced_visual_progress
+from core.safe_zone_layout import SAFE_FIT_JS, get_platform_poster_geometry
 
 PYTHON_POSTER_4K_MODE = "v40_python_poster_4k"
 PYTHON_POSTER_4K_OPTION: Tuple[str, str] = (
@@ -524,6 +525,7 @@ def _build_python_poster_4k_html(
     w: int,
     h: int,
     hide_subs: bool = False,
+    platform_safe_zone: str = "instagram_reels",
 ) -> str:
     """
     Builds the Jupyter Notebook + VS Code Dark 4K Python Poster HTML.
@@ -570,23 +572,22 @@ def _build_python_poster_4k_html(
 
     kara_block = "" if hide_subs else '<div class="kara"><div class="kpill" id="kara"></div></div>'
     is_wide = w > h
-    pad_css = (
-        "36px 56px 64px"
-        if is_wide
-        else ("44px 52px 96px" if w == h else ("98px 64px 220px 64px" if not hide_subs else "90px 64px 94px 64px"))
-    )
+    geo = get_platform_poster_geometry(w, h, platform_safe_zone=platform_safe_zone, hide_subs=hide_subs)
+    pad_css = geo["pad_css"]
+    sz_init = geo["scale_init"]
+    kara_h = max(84, int(geo["kara_h"] or 104))
     cells_css = (
-        "display:grid;grid-template-columns:1fr 1fr;gap:14px;align-content:start;flex:1;min-height:0;"
+        "display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;flex:1;min-height:0;"
         if is_wide
-        else "display:flex;flex-direction:column;justify-content:flex-start;gap:15px;flex:1;min-height:0;"
+        else "display:flex;flex-direction:column;justify-content:flex-start;gap:12px;flex:1;min-height:0;"
     )
 
     return f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"/>
+<html style="--sz:{sz_init};"><head><meta charset="utf-8"/>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
 html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Roboto','Arial',sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:radial-gradient(circle at 50% 14%,#162344 0%,#0B1224 44%,#060911 100%);color:#0F172A}}
-.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:14px}}
+.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:11px;overflow:hidden}}
 .hdr{{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:2.5px solid #FB923C;flex-shrink:0}}
 .bl{{display:flex;align-items:center;gap:12px}}
 .at{{width:48px;height:48px;border-radius:13px;background:linear-gradient(135deg,#F97316,#FACC15);color:#090D16;font-size:30px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
@@ -634,8 +635,8 @@ table.cmp td{{padding:7px 9px;color:#334155;font-weight:400;border-bottom:1px so
 table.cmp td b{{font-weight:700;color:#0F172A}}
 table.cmp tr:last-child td{{border-bottom:none}}
 .fu-tip{{background:#F5F3FF;border:1px solid #DDD6FE;border-radius:9px;padding:9px 13px;font-size:16px;font-weight:500;color:#4C1D95;line-height:1.36}}
-.kara{{height:114px;min-height:114px;max-height:114px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
-.kpill{{max-width:96%;max-height:108px;overflow:hidden;padding:12px 24px;border-radius:16px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:25px;line-height:1.28;font-weight:600;text-align:center}}
+.kara{{height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
+.kpill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 22px;border-radius:16px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:24px;line-height:1.26;font-weight:600;text-align:center}}
 .kpill:empty{{display:none}}
 .khi{{background:#FACC15;color:#0F172A;padding:1px 10px;border-radius:7px;font-weight:700}}
 </style></head>
@@ -681,6 +682,7 @@ table.cmp tr:last-child td{{border-bottom:none}}
   {kara_block}
 </div>
 <script>
+{SAFE_FIT_JS}
 (function(){{
   window.__hasOverflow = function(){{
     var boxes = document.querySelectorAll('.scroll-box');
@@ -713,6 +715,7 @@ def render_python_poster_4k_scene_frames(
     fps: int = VIDEO_FPS,
     res_scale: float = 2.0,
     frame_ext: str = "png",
+    platform_safe_zone: str = "instagram_reels",
 ) -> Path:
     """Renders lossless 4K Python Notebook Poster frames for a scene with word-cached hardlinking."""
     spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
@@ -752,7 +755,7 @@ def render_python_poster_4k_scene_frames(
         import sys
         from playwright.sync_api import sync_playwright
 
-        html_doc = _build_python_poster_4k_html(poster, w, h, hide_subs=hide_subs)
+        html_doc = _build_python_poster_4k_html(poster, w, h, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone)
         args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync"]
         if sys.platform != "win32":
             args.extend(["--disable-gpu", "--disable-extensions"])
@@ -767,7 +770,7 @@ def render_python_poster_4k_scene_frames(
                 pg = ctx.new_page()
 
                 if scene_idx == 1:
-                    raw_html = _build_python_poster_4k_html(poster, w, h, hide_subs=True)
+                    raw_html = _build_python_poster_4k_html(poster, w, h, hide_subs=True, platform_safe_zone=platform_safe_zone)
                     pg.set_content(raw_html, wait_until="domcontentloaded", timeout=45000)
                     pg.screenshot(path=str(LATEST_4K_PYTHON_PNG), type="png")
 

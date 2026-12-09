@@ -124,7 +124,7 @@ def _audit_scene_pixels_cv(
         issues.append("overcrowded_frame")
         penalties += 10.0
 
-    # Left/right outer bleed edge check
+    # Left/right outer bleed edge check + platform UI safe-zone intrusion check
     gutter_w = max(6, int(w * 0.018))
     left_edge_ink = float(fg_mask[int(h * 0.16):int(h * 0.78), :gutter_w].mean())
     right_edge_ink = float(fg_mask[int(h * 0.16):int(h * 0.78), w - gutter_w:].mean())
@@ -132,9 +132,19 @@ def _audit_scene_pixels_cv(
         issues.append("horizontal_edge_clipping")
         penalties += 18.0
 
+    # Platform UI overlay intrusion check on 9:16 (bottom caption/nav bar & right action rail)
+    if format_ratio == "9:16" and platform_safe_zone in ("instagram_reels", "youtube_shorts"):
+        ui_bot_y = int(h * (0.82 if platform_safe_zone == "youtube_shorts" else 0.84))
+        bot_ui_ink = float(fg_mask[ui_bot_y:, int(w * 0.05):int(w * 0.92)].mean())
+        right_rail_x = int(w * 0.915)
+        right_rail_ink = float(fg_mask[int(h * 0.42):ui_bot_y, right_rail_x:].mean())
+        if bot_ui_ink > 0.22 or right_rail_ink > 0.18:
+            issues.append("platform_ui_safezone_intrusion")
+            penalties += 16.0
+
     # Check bottom caption safe-zone congestion when subtitles are ON on 9:16
     if format_ratio == "9:16" and caption_style != "off":
-        sub_y0 = int(h * (0.765 if platform_safe_zone == "instagram_reels" else 0.80))
+        sub_y0 = int(h * (0.765 if platform_safe_zone == "instagram_reels" else (0.75 if platform_safe_zone == "youtube_shorts" else 0.83)))
         sub_y1 = min(h - max(16, int(h * 0.02)), sub_y0 + max(60, int(h * 0.095)))
         sub_ink = float(fg_mask[sub_y0:sub_y1, int(w * 0.12):int(w * 0.88)].mean())
         if sub_ink > 0.56:

@@ -1613,6 +1613,7 @@ with tab_create:
                         fps=export_fps,
                         res_scale=max(2.0, float(export_scale or 2.0)),
                         frame_ext=export_ext,
+                        platform_safe_zone=chosen_platform_zone,
                     )
                 elif v_type == PYTHON_POSTER_4K_MODE:
                     render_python_poster_4k_scene_frames(
@@ -1624,6 +1625,7 @@ with tab_create:
                         fps=export_fps,
                         res_scale=max(2.0, float(export_scale or 2.0)),
                         frame_ext=export_ext,
+                        platform_safe_zone=chosen_platform_zone,
                     )
                 elif v_type == MOCK_INTERVIEW_4K_MODE:
                     render_mock_interview_4k_scene_frames(
@@ -1635,6 +1637,7 @@ with tab_create:
                         fps=export_fps,
                         res_scale=max(2.0, float(export_scale or 2.0)),
                         frame_ext=export_ext,
+                        platform_safe_zone=chosen_platform_zone,
                     )
                 elif v_type in STUDIO_PRO_KEYS:
                     render_studio_pro_scene_frames(
