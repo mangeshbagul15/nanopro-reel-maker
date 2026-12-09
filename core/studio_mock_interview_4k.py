@@ -814,7 +814,7 @@ def _build_mock_interview_4k_html(
     fq_txt = _esc(card.get("followup_q") or "")
     fa_txt = _esc(card.get("followup_a") or "")
     verdict = _esc(card.get("verdict_hook") or "Clear, Production-Ready Answer")
-    hdr_sub = _esc(card.get("header_subtitle") or "Q &rarr; Visual &rarr; Trap &rarr; Verdict")
+    hdr_sub = _esc(card.get("header_subtitle") or "Q -> Visual -> Trap -> Verdict")
 
     d_lbls = [str(x) for x in (card.get("dialogue_labels") or []) if str(x).strip()]
     while len(d_lbls) < 4:
@@ -976,11 +976,12 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Robo
 .p2{{background:#111827;border:1.5px solid #475569;color:#E2E8F0;font-size:19px;font-weight:500;padding:6px 17px;border-radius:999px}}
 .p3{{background:#064E3B;border:1.5px solid #10B981;color:#A7F3D0;font-size:18.5px;font-weight:600;padding:6px 17px;border-radius:999px}}
 
-/* Center-Origin Growing Dialogue Area */
-.chat{{display:flex;flex-direction:column;gap:14px;flex:1;min-height:0;justify-content:center;overflow-y:auto;scrollbar-width:none}}
+/* Center-Origin Growing Dialogue Area — Clear Interviewer (Left) vs Candidate (Right) separation */
+.chat{{display:flex;flex-direction:column;gap:22px;flex:1;min-height:0;justify-content:center;overflow-y:auto;scrollbar-width:none;padding:6px 0}}
 .chat::-webkit-scrollbar{{display:none}}
-.row-l{{display:flex;align-items:flex-start;gap:14px}}
-.row-r{{display:flex;align-items:flex-start;gap:14px;flex-direction:row-reverse}}
+.row-l{{display:flex;align-items:flex-start;gap:20px;padding-right:44px}}
+.row-r{{display:flex;align-items:flex-start;gap:20px;flex-direction:row-reverse;padding-left:28px}}
+.row-l + .row-r,.row-r + .row-l,.stage-q + .hero-stage,.hero-stage + .row-l{{margin-top:6px}}
 .row-dim{{opacity:0.86}}
 .av-col{{display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0;width:116px}}
 .av-ring{{width:106px;height:106px;border-radius:22px;overflow:hidden;background:#0B1220;padding:2px}}
