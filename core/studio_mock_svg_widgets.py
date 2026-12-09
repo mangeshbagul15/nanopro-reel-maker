@@ -137,7 +137,7 @@ def _build_3box_crystal_svg(nodes: List[Dict[str, str]]) -> str:
             f'<rect x="{x}" y="12" width="{w_b}" height="188" rx="20" fill="#0B0F17" stroke="{st}" stroke-width="2.5"/>'
             f'<text x="{cx}" y="68" text-anchor="middle" fill="{fg}" font-size="27" font-weight="600">{t}</text>'
             f'<text x="{cx}" y="116" text-anchor="middle" fill="#FFFFFF" font-size="24" font-weight="500">{s1}</text>'
-            f'<text x="{cx}" y="158" text-anchor="middle" fill="#F1F5F9" font-size="23" font-weight="500">{s2}</text>'
+            f'<text x="{cx}" y="158" text-anchor="middle" fill="#FFFFFF" font-size="24" font-weight="500">{s2}</text>'
         )
 
     return (
@@ -345,10 +345,10 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
 
 WIDGET_CSS = """
 .svg-stage{background:#090C12;border:1.5px solid rgba(255,255,255,0.24);border-radius:16px;overflow:hidden}
-.svg-hdr{background:#111622;padding:9px 18px;display:flex;justify-content:space-between;align-items:center;font-size:21.5px;font-weight:600;color:#E0F2FE;border-bottom:1px solid rgba(255,255,255,0.16)}
+.svg-hdr{background:#111622;padding:9px 18px;display:flex;justify-content:space-between;align-items:center;font-size:18.5px;font-weight:600;color:#FFFFFF;border-bottom:1px solid rgba(255,255,255,0.16)}
 .svg-wrap{padding:8px;display:flex;justify-content:center;align-items:center}
 .chip-bar{display:flex;flex-wrap:wrap;gap:9px}
-.mchip{background:#0C1D18;border:1px solid rgba(52,211,153,0.5);border-radius:10px;padding:8px 14px;font-size:22px;font-weight:500;color:#FFFFFF;overflow-wrap:anywhere}
+.mchip{background:#0C1D18;border:1px solid rgba(52,211,153,0.5);border-radius:10px;padding:8px 14px;font-size:24px;font-weight:500;color:#FFFFFF;overflow-wrap:anywhere}
 .mchip b{color:#6EE7B7;font-weight:600}
 .tbl-card{background:#0B0F17;border:1.5px solid rgba(255,255,255,0.24);border-radius:14px;overflow:hidden}
 table.v-tbl{width:100%;border-collapse:collapse;font-size:23.5px;table-layout:fixed}
@@ -361,7 +361,7 @@ table.v-tbl tr:last-child td{border-bottom:none}
 .diff-wrap{display:flex;flex-direction:column;gap:9px}
 .diff-box{border-radius:14px;overflow:hidden;border:1.5px solid rgba(255,255,255,0.24);background:#0B0E14}
 .diff-box.bad{border-color:rgba(251,113,133,0.65)}.diff-box.good{border-color:rgba(52,211,153,0.70)}
-.d-bar{padding:8px 15px;font-size:21px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.d-bar{padding:8px 15px;font-size:18.5px;font-weight:600;color:#FFFFFF;display:flex;justify-content:space-between;align-items:center}
 .diff-box.bad .d-bar{background:#231016;color:#FFE4E6}.diff-box.good .d-bar{background:#09231B;color:#D1FAE5}
 .sp-pill{background:#10B981;color:#FFFFFF;padding:3px 12px;border-radius:999px;font-size:19.5px;font-weight:600}
 .dt-grid{display:flex;flex-direction:column;gap:9px}
@@ -373,6 +373,6 @@ table.v-tbl tr:last-child td{border-bottom:none}
 .mbar-tr{height:15px;background:#1A202C;border-radius:999px;overflow:hidden}
 .mbar-fl{height:100%;border-radius:999px}.mbar-fl.warn{background:#FB7185}.mbar-fl.ok{background:#34D399}
 .inc-box{background:#170B0E;border:1.5px solid rgba(251,113,133,0.62);border-radius:14px;overflow:hidden}
-.inc-hdr{background:#311119;color:#FFFFFF;padding:9px 15px;font-size:21px;font-weight:600}
+.inc-hdr{background:#311119;color:#FFFFFF;padding:9px 15px;font-size:18.5px;font-weight:600}
 .inc-logs{padding:11px 15px;font-family:'Consolas',monospace;font-size:22.5px;font-weight:500;color:#FFFFFF;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
 """
