@@ -25,15 +25,15 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
     buf_bv = f"{max(16, int(bv_num * 2))}M"
 
     candidates = [
-        # Candidate 1: NVIDIA NVENC High Profile (p5 HQ preset + -g 60 prevents text ringing/flicker on dark gradients)
+        # Candidate 1: NVIDIA NVENC High Profile (p5 HQ preset + BT.709 color prevents text ringing/flicker on dark UI)
         (
-            ["-c:v", "h264_nvenc", "-profile:v", "high", "-preset", "p5", "-cq", cq, "-b:v", bv, "-maxrate", max_bv, "-bufsize", buf_bv, "-g", "60", "-pix_fmt", "yuv420p"],
+            ["-c:v", "h264_nvenc", "-profile:v", "high", "-preset", "p5", "-cq", cq, "-b:v", bv, "-maxrate", max_bv, "-bufsize", buf_bv, "-g", "60", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"],
             f"NVIDIA NVENC High Profile ({bv} / CQ {cq})"
         ),
-        # Candidate 2: libx264 High Profile CPU (Razor-sharp static/UI text via stillimage tune; bounded RAM for 4K PNGs)
+        # Candidate 2: libx264 High Profile CPU (tune animation avoids stillimage psy-rd ringing/shimmer on flat UI text)
         (
-            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", crf, "-g", "60", "-threads", "2", "-x264-params", "rc-lookahead=6:sync-lookahead=0:bframes=2:aq-mode=2", "-pix_fmt", "yuv420p"],
-            f"libx264 High Profile StillImage (CRF {crf})"
+            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "animation", "-crf", crf, "-g", "60", "-threads", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"],
+            f"libx264 High Profile UI Crisp (CRF {crf})"
         ),
         # Candidate 3: Windows Media Foundation Hardware Acceleration
         (
@@ -58,7 +58,7 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
         except Exception:
             continue
 
-    _CACHED_ENCODER_MAP[cache_key] = ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", "16", "-g", "60", "-threads", "2", "-x264-params", "rc-lookahead=6:sync-lookahead=0:bframes=2:aq-mode=2", "-pix_fmt", "yuv420p"]
+    _CACHED_ENCODER_MAP[cache_key] = ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "animation", "-crf", "15", "-g", "60", "-threads", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"]
     return _CACHED_ENCODER_MAP[cache_key]
 
 BGM_TRACK_MAP = {
@@ -201,14 +201,14 @@ def render_final_reel(
         _run_ffmpeg(cmd)
     except Exception as e:
         print(f"[Renderer] Primary encode failed ({e}), falling back to low-memory High-Profile CPU...")
-        # Fallback without subtitles / multi-stream amix while preserving High Profile + stillimage sharpness (never Constrained Baseline!)
+        # Fallback without subtitles / multi-stream amix while preserving High Profile + zero text ringing
         fallback_cmd = [
             str(FFMPEG_EXE), "-y",
             "-threads", "2", "-filter_threads", "1",
             "-f", "concat", "-safe", "0",
             "-i", str(concat_list_file.resolve()),
             "-i", str(audio_path.resolve()),
-            "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", "14", "-g", "60", "-threads", "2", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "animation", "-crf", "14", "-g", "60", "-threads", "2", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p",
             "-r", str(eff_fps),
             "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart",

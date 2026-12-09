@@ -1641,7 +1641,7 @@ with tab_create:
                         scene_words=sc_words,
                         tone=chosen_tone,
                         fps=export_fps,
-                        res_scale=max(2.0, float(export_scale or 2.0)),
+                        res_scale=export_scale,
                         frame_ext=export_ext,
                         platform_safe_zone=chosen_platform_zone,
                     )

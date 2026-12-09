@@ -571,31 +571,32 @@ def _generate_mock_interview_llm(topic: str, watermark: str, tone: str, audience
     else:
         depth_rule = "NATURAL HUMAN PACE (~55-75s total — NEVER rush!): Beat 0 ~20-28 words asking clearly, Beat 1 ~38-55 words explaining intuition, mechanism & a quick real example calmly (use ' ... ' breath cues), Beat 2 ~20-26 words, Beat 3 ~32-45 words + CTA."
 
-    prompt = f"""You are a Creative Director & Principal Data Engineering Tech Interviewer designing a UNIQUE, non-repetitive 4-beat 4K visual reel on ONE unified 9:16 screen.
+    prompt = f"""You are a Creative Director & Principal Data Engineering Tech Interviewer designing a UNIQUE, crystal-clear 4-beat vertical reel on ONE unified Pure-Black Crystal Glass screen.
 User Topic / Scenario: "{topic}"
 Round Hint: "{round_hint}" | Audience: "{audience_level}" | Video Depth: {depth_rule} | {cta_tail}
 
 CREATIVE DIRECTOR RULES (NEVER make every video look identical!):
-1. Choose BOTH `layout_mode` and `answer_mode` intentionally to fit the topic (avoid repeating one template!):
+1. Choose BOTH `layout_mode` and `answer_mode` intentionally to fit the topic:
    - `layout_mode`:
-     * `"stage_spotlight"` when a big center visual diagram/table/matrix/diff/code deserves hero space (compact Question header + large visual centerpiece + Follow-up + Verdict). Ideal for Architecture SVGs, Versus Matrices, Code Diffs, Query Result Tables, Metric Benchmarks, Incident Traces, Live Code.
-     * `"dialogue_bubbles"` when conversational ping-pong, MCQ A/B/C/D options, or quick theory Q&A feels strongest.
-   - `answer_mode` (pick the richest, sharpest match — do NOT default to `process_flow` unless it is literally a sequential lifecycle/restart pipeline!):
-     * `"custom_svg"`: Cloud/Snowflake/AWS/Airflow/Lakehouse/Ingestion/EC2/Glue/S3 architecture, micro-partition pruning, dataflow, DAGs, orchestration! Generate a crisp custom `<svg viewBox='0 0 860 300'>` (rect/circle/path/line/polygon/text ONLY, dark node fills `#0F2744`/`#064E3B`/`#1E293B`, neon strokes `#38BDF8`/`#22C55E`/`#FACC15`, bold readable SVG labels `font-size >= 15`, directional arrows, NO overlapping boxes).
-     * `"versus_matrix"`: Comparisons / trade-offs (e.g., Data Warehouse vs Data Lake, Snowpipe vs COPY INTO, Redshift vs Snowflake, RDD vs DataFrame, Batch vs Streaming). Populate `versus_headers`, `versus_rows` (3 rows), `versus_winner`.
-     * `"code_diff"`: Optimization / bug fix / PySpark skew / Python or SQL refactoring / anti-pattern vs best-practice. Populate `bad_code`, `good_code`, `speedup_badge`, `code_lang`.
-     * `"data_table"`: SQL query output, window function ranking (`ROW_NUMBER`/`RANK`/`DENSE_RANK`), joins, deduplication, ETL schema mapping. Populate `table_headers`, `table_rows` (2-4 compact rows), `code_snippet`.
-     * `"metric_bars"`: SLA / cost / latency / throughput / warehouse sizing benchmarks. Populate `metric_bars` (2-4 bars with `label`, `value_text`, `pct` 10..98, `tone` `warn|info|ok`).
-     * `"incident_trace"`: Production outage, OOM, S3 access denied, Glue bookmark fail, DAG SLA breach, job rollback. Populate `alert_title`, `trace_lines`, `memory_keywords`.
-     * `"code"`: Pure Python / SQL / PySpark write-from-scratch coding problem. Populate `code_filename`, `code_lang`, `code_snippet`, `code_output`.
-     * `"mcq"`: Quiz, A/B/C/D riddle, execution order puzzle. Populate `mcq_options` (4 short choices), `mcq_correct_idx`, `why_selected`.
-     * `"theory"`: Pure conceptual principles + `memory_keywords` (ACID, CAP, normalization, Slowly Changing Dimensions).
-     * `"process_flow"`: Only for linear multi-stage checkpoint/restart pipelines.
-2. Contextual Headers & Labels: NEVER repeat generic headings! Craft `header_subtitle` (e.g., `"S3 -> Glue -> Athena Blueprint"`) and `dialogue_labels` (e.g., `["INTERVIEW HOOK", "BEFORE VS AFTER FIX", "SCALE TRAP", "PRO RULE"]`) matching the exact topic.
-3. Choose `voice_mood_style`: `"steady_interview"`, `"incident_focused"` (urgent prod issue), `"analytical_debate"` (trade-offs/comparison), or `"quiz_playful"` (MCQ).
-4. ALL TEXT MUST BE IN ENGLISH ROMAN ALPHABET ONLY (NO Devanagari script anywhere!). Conversational, natural human Hinglish spoken style (never robotic!).
-5. Keep ON-SCREEN card text concise (`<= 140 chars` per bubble/intro) so 9:16 4K text is huge & razor-sharp, while putting full calm human conversation & examples into `beat_spoken` matching Video Depth!
-6. Provide EXACTLY 4 `beat_spoken` lines (`Interviewer Q` -> `Candidate natural Answer describing the exact visual widget on screen` -> `Interviewer Follow-up Q` -> `Candidate Follow-up A + CTA`). Include natural `, ... ` breath cues so the voice pauses organically.
+     * `"timeline_spine"` for sequential pipelines, EOD batch restarts, incident debugging timelines, CI/CD or Airflow orchestration flows (renders glowing vertical timeline thread on the left).
+     * `"stage_spotlight"` when a big hero Architecture diagram, Versus Matrix, Simple Code Diff, Query Table, or Metric Benchmark needs wide focus.
+     * `"dialogue_bubbles"` for conversational alternating Left/Right Q&A, MCQ A/B/C/D options, or clean Theory.
+   - `answer_mode` (pick the richest fit — NEVER crowd the screen!):
+     * `"custom_svg"`: Cloud/Snowflake/AWS/Airflow/Lakehouse/Ingestion/CI-CD dataflow! ALWAYS populate `"svg_nodes"` with EXACTLY 3 concise stages (each: `title` <= 14 chars, `sub1` <= 18 chars, `sub2` <= 18 chars) so boxes stay huge, readable, and NEVER clip!
+     * `"versus_matrix"`: Side-by-side comparisons (3 short rows, short cell words <= 22 chars).
+     * `"code_diff"`: Slow/Broken vs Optimized/Simple Fix (`bad_code` and `good_code` STRICTLY 2 short lines each, <= 38 chars/line, ultra simple!).
+     * `"data_table"`: SQL output table (max 3 columns, 3 rows) + 2-3 line simple SQL query.
+     * `"metric_bars"`: Latency / Cost / Memory comparison bars (2-3 bars).
+     * `"incident_trace"`: Outage alert + 2 short fix lines + 2 short points.
+     * `"code"`: Simple Python / SQL / PySpark solution (STRICTLY 3 to 4 ultra-simple lines max, <= 38 chars/line) + 1-line output.
+     * `"mcq"`: 4 short MCQ choices (<= 34 chars each) + `mcq_correct_idx` + `why_selected`.
+     * `"theory"`: 2 concise bullet points + 3 short `memory_keywords`.
+     * `"process_flow"`: Only 3 sequential checkpoint stages.
+2. Contextual Headers & Hook: Craft `header_subtitle` (3-4 words), `hook_badge` (punchy 2-3 word scroll-stopper like `"90% FAIL THIS"`, `"PROD OUTAGE"`, `"FAANG TRAP"`, `"TOP ASKED"`), and `dialogue_labels` (4 short labels matching this exact topic).
+3. Choose `voice_mood_style`: `"steady_interview"`, `"incident_focused"`, `"analytical_debate"`, or `"quiz_playful"`.
+4. ALL TEXT MUST BE IN ENGLISH ROMAN ALPHABET ONLY (NO Devanagari script anywhere!). Conversational Hinglish spoken style.
+5. Keep ON-SCREEN card text concise (`<= 125 chars` per bubble) so every word is huge, plain, and razor-sharp on mobile phones, while putting full calm human conversation into `beat_spoken`!
+6. Provide EXACTLY 4 `beat_spoken` lines (`Interviewer Q` -> `Candidate natural Answer explaining the visual` -> `Interviewer Follow-up Q` -> `Candidate Follow-up A + CTA`) with natural `, ... ` breath cues.
 
 Return ONLY valid JSON matching:
 {{
@@ -603,40 +604,41 @@ Return ONLY valid JSON matching:
   "card": {{
     "round_label": "{round_hint}",
     "domain_label": "{theme['domain']}",
-    "layout_mode": "stage_spotlight|dialogue_bubbles",
+    "layout_mode": "timeline_spine|stage_spotlight|dialogue_bubbles",
     "answer_mode": "custom_svg|versus_matrix|code_diff|data_table|metric_bars|incident_trace|code|mcq|theory|process_flow",
-    "mode_badge": "ARCHITECTURE|VS MATRIX|CODE FIX|QUERY LAB|BENCHMARK|INCIDENT|LIVE CODE|MCQ|THEORY",
-    "header_subtitle": "Contextual 3-5 word subtitle",
-    "dialogue_labels": ["1. HOOK LABEL", "2. VISUAL ANSWER LABEL", "3. TRAP / FOLLOW-UP", "4. FINAL RULE"],
+    "mode_badge": "ARCHITECTURE|VS MATRIX|CODE FIX|QUERY LAB|BENCHMARK|INCIDENT|SIMPLE CODE|MCQ|THEORY",
+    "hook_badge": "90% FAIL THIS|PROD OUTAGE|FAANG TRAP|INTERVIEW FAVORITE",
+    "header_subtitle": "Contextual 3-4 word subtitle",
+    "dialogue_labels": ["1. HOOK LABEL", "2. VISUAL ANSWER LABEL", "3. TRAP CHECK", "4. FINAL RULE"],
     "voice_mood_style": "steady_interview|incident_focused|analytical_debate|quiz_playful",
-    "q_text": "Short Interviewer Hinglish question (<=140 chars)",
-    "answer_intro": "1-line Candidate transition comment (<=105 chars)",
-    "svg_title": "For custom_svg: crisp diagram title",
-    "custom_svg": "For custom_svg: clean <svg viewBox='0 0 860 300'>...</svg> using dark fills (#0F2744, #064E3B, #1E293B), bright strokes (#38BDF8, #22C55E, #FACC15), readable text font-size >= 15, arrows, NO overlap",
+    "q_text": "Short Interviewer Hinglish question (<=125 chars)",
+    "answer_intro": "1-line Candidate transition comment (<=95 chars)",
+    "svg_title": "For custom_svg: crisp 3-4 word diagram title",
+    "svg_nodes": [{{"title": "NODE 1", "sub1": "Short line 1", "sub2": "Short line 2"}}, {{"title": "NODE 2", "sub1": "Short line 1", "sub2": "Short line 2"}}, {{"title": "NODE 3", "sub1": "Short line 1", "sub2": "Short line 2"}}],
     "versus_headers": ["Criteria", "Option A", "Option B"],
-    "versus_rows": [["Row1", "ValA", "ValB"], ["Row2", "ValA", "ValB"]],
-    "versus_winner": "1-line crisp winner summary",
-    "bad_code": "For code_diff: 2-4 lines broken/slow code",
-    "good_code": "For code_diff: 2-4 lines optimized code",
+    "versus_rows": [["Row1", "ValA", "ValB"], ["Row2", "ValA", "ValB"], ["Row3", "ValA", "ValB"]],
+    "versus_winner": "1-line crisp winner rule (<=85 chars)",
+    "bad_code": "2 simple lines slow/broken code (<=38 chars/line)",
+    "good_code": "2 simple lines clean fixed code (<=38 chars/line)",
     "speedup_badge": "e.g. 12s -> 0.8s",
     "table_headers": ["COL1", "COL2", "COL3"],
     "table_rows": [["v1", "v2", "v3"], ["v4", "v5", "v6"]],
     "metric_bars": [{{"label": "Before", "value_text": "18s", "pct": 92, "tone": "warn"}}, {{"label": "After", "value_text": "1.2s", "pct": 20, "tone": "ok"}}],
     "alert_title": "For incident_trace",
-    "trace_lines": ["ERR line 1", "FIX line 2"],
+    "trace_lines": ["ERR short line 1", "FIX short line 2"],
     "mcq_options": ["Option A", "Option B", "Option C", "Option D"],
     "mcq_correct_idx": 1,
-    "why_selected": "Concise 1-2 line reason why chosen (<=135 chars)",
+    "why_selected": "Concise 1-2 line reason why chosen (<=120 chars)",
     "theory_points": [{{"title": "Point 1", "desc": "Short point"}}, {{"title": "Point 2", "desc": "Short point"}}],
     "flow_steps": [{{"title": "1. Step", "desc": "Short desc", "state": "warn|info|ok"}}],
     "memory_keywords": [{{"key": "Keyword1", "note": "3-word hook"}}, {{"key": "Keyword2", "note": "3-word hook"}}, {{"key": "Keyword3", "note": "3-word hook"}}],
     "code_filename": "solution.py",
     "code_lang": "Python|SQL",
-    "code_snippet": "4 to 6 short lines max (<=44 chars/line)",
+    "code_snippet": "3 to 4 ultra-simple lines max (<=38 chars/line)",
     "code_output": "1-line expected output (optional)",
-    "followup_q": "Short Interviewer follow-up trap question (<=125 chars)",
-    "followup_a": "Short Candidate crisp follow-up answer (<=150 chars)",
-    "verdict_hook": "1-line ultra-short memory hook formula (<=58 chars)",
+    "followup_q": "Short Interviewer follow-up trap question (<=115 chars)",
+    "followup_a": "Short Candidate crisp follow-up answer (<=125 chars)",
+    "verdict_hook": "1-line ultra-short memory hook formula (<=52 chars)",
     "beat_spoken": ["Interviewer Q spoken", "Candidate natural Answer walking through the exact visual shown", "Interviewer Follow-up Q spoken", "Candidate Follow-up A + CTA spoken"]
   }}
 }}"""
@@ -765,27 +767,34 @@ def generate_mock_interview_4k_timeline(
     }
 
 
-def _avatar_html(role: str, speaking: bool, label: str, gender: str = "male") -> str:
+def _avatar_html(role: str, speaking: bool, label: str, gender: str = "male", circular: bool = False) -> str:
     key = f"{role}_female" if gender == "female" else role
     uri = _load_avatar_b64(key)
+    shape_cls = " av-circle" if circular else ""
     if role == "interviewer":
-        ring_cls = "av-ring av-int spk" if speaking else "av-ring av-int"
+        ring_cls = f"av-ring av-int spk{shape_cls}" if speaking else f"av-ring av-int{shape_cls}"
         lbl_cls = "av-lbl lbl-i"
-        spk_tag = '<span class="spk-badge sb-i">&#9679; SPEAKING</span>' if speaking else ""
+        wave_cls = "wave-pill wp-i"
     else:
-        ring_cls = "av-ring av-cand spk" if speaking else "av-ring av-cand"
+        ring_cls = f"av-ring av-cand spk{shape_cls}" if speaking else f"av-ring av-cand{shape_cls}"
         lbl_cls = "av-lbl lbl-c"
-        spk_tag = '<span class="spk-badge sb-c">&#9679; SPEAKING</span>' if speaking else ""
+        wave_cls = "wave-pill wp-c"
+    spk_tag = (
+        f'<span class="{wave_cls}"><span class="wbars"><span style="height:6px"></span>'
+        f'<span style="height:13px"></span><span style="height:8px"></span>'
+        f'<span style="height:12px"></span></span>SPEAKING</span>'
+        if speaking
+        else ""
+    )
     return f'<div class="av-col"><div class="{ring_cls}"><img src="{uri}"/></div><span class="{lbl_cls}">{_esc(label)}</span>{spk_tag}</div>'
 
 
 def _anim_style(is_new: bool, anim_eased: float) -> str:
     if not is_new or anim_eased >= 0.995:
         return ""
-    op = 0.15 + 0.85 * anim_eased
-    # Pure integer translateY + opacity avoids fractional CSS scale() subpixel flicker on text/code
-    ty = round((1.0 - anim_eased) * 20)
-    return f' style="opacity:{op:.3f};transform:translateY({ty}px);"'
+    # Pure opacity transition avoids fractional translateY subpixel shifts and H.264 shimmer
+    op = 0.25 + 0.75 * anim_eased
+    return f' style="opacity:{op:.3f};"'
 
 
 def _build_mock_interview_4k_html(
@@ -802,12 +811,12 @@ def _build_mock_interview_4k_html(
     theme = dict(card.get("theme") or _resolve_domain_theme(card.get("domain_label") or ""))
     acc = theme.get("accent", "#38BDF8")
     acc_fg = theme.get("accent_fg", "#061224")
-    bg_top = theme.get("bg_top", "#142240")
 
     brand_a, brand_b = _split_brand_html(card.get("watermark") or DEFAULT_WATERMARK)
     round_lbl = _esc(card.get("round_label") or "ROUND 01")
     domain_lbl = _esc(card.get("domain_label") or theme.get("domain", "Data Engineering"))
     mode_badge = _esc(card.get("mode_badge") or "THEORY")
+    hook_badge = _esc(card.get("hook_badge") or "")
     ans_mode = str(card.get("answer_mode") or "theory").lower().strip()
 
     q_txt = _esc(card.get("q_text") or "")
@@ -823,14 +832,28 @@ def _build_mock_interview_4k_html(
 
     layout_mode = str(card.get("layout_mode") or "").lower().strip()
     if not layout_mode:
-        layout_mode = "stage_spotlight" if ans_mode in ("custom_svg", "versus_matrix", "code_diff", "data_table", "metric_bars", "incident_trace") else "dialogue_bubbles"
+        if ans_mode in ("incident_trace", "process_flow"):
+            layout_mode = "timeline_spine"
+        elif ans_mode in ("custom_svg", "versus_matrix", "code_diff", "data_table", "metric_bars"):
+            layout_mode = "stage_spotlight"
+        else:
+            layout_mode = "dialogue_bubbles"
 
     is_b0, is_b1, is_b2, is_b3 = beat_idx == 0, beat_idx == 1, beat_idx == 2, beat_idx >= 3
     dim_cls = lambda cur: "" if cur else " row-dim"
+    act_cls = lambda cur: " is-active" if cur else ""
     int_g = str(card.get("int_gender") or "male").lower()
     cand_g = str(card.get("cand_gender") or "male").lower()
 
-    # --- BUILD ADAPTIVE VISUAL CONTENT (MCQ OR ANY OF THE 9 CREATIVE WIDGETS) ---
+    def _wave_inline(speaking: bool, tone_cls: str = "wp-c") -> str:
+        if not speaking:
+            return ""
+        return (
+            f'<span class="wave-pill {tone_cls}"><span class="wbars"><span style="height:6px"></span>'
+            f'<span style="height:13px"></span><span style="height:8px"></span>'
+            f'<span style="height:12px"></span></span>SPEAKING</span>'
+        )
+
     def _build_ans_inner() -> Tuple[str, str]:
         if ans_mode == "mcq":
             opts = list(card.get("mcq_options") or ["Option A", "Option B", "Option C", "Option D"])[:4]
@@ -846,30 +869,83 @@ def _build_mock_interview_4k_html(
                 )
                 inner = f'<div class="mcq">{opt_html}</div><div class="why-box"><b>Why {letters[c_idx]} Selected:</b> {_esc(card.get("why_selected") or "")}</div>'
             else:
-                inner = f'<div class="why-box"><b>Selected {letters[c_idx]} ({_esc(opts[c_idx][:42])}):</b> {_esc(card.get("why_selected") or "")}</div>'
-            return inner, f'<span>&#10003; Option {letters[c_idx]}</span>'
+                inner = f'<div class="why-box"><b>Selected {letters[c_idx]} ({_esc(opts[c_idx][:38])}):</b> {_esc(card.get("why_selected") or "")}</div>'
+            return inner, f'<span class="ok-pill">&#10003; Option {letters[c_idx]}</span>'
         inner = render_center_widget_html(card, beat_idx, topic_hint=card.get("domain_label") or "")
-        return inner, "<span>&#10003; Answer</span>"
+        return inner, '<span class="ok-pill">&#10003; Answer</span>'
 
-    # --- LAYOUT A: HERO STAGE SPOTLIGHT (Diagram / Diff / Table / Comparison / Incident / Benchmark Showcase) ---
-    if layout_mode == "stage_spotlight" and ans_mode != "mcq":
+    # --- LAYOUT A: LIQUID CRYSTAL TIMELINE SPINE (Style 2 + Style 1 + Style 4) ---
+    if layout_mode == "timeline_spine" and ans_mode != "mcq":
+        ans_inner, ans_tag = _build_ans_inner()
+        think_tag = '<span class="think-pill"><span class="tdots"><span></span><span></span><span></span></span>Thinking...</span>' if (is_b1 and show_thinking) else (
+            _wave_inline(True, "wp-c") if is_b1 else ans_tag
+        )
+        n_q = (
+            f'<div class="t-row{dim_cls(is_b0)}"{_anim_style(is_b0, anim_eased)}>'
+            f'<div class="t-dot d-i"></div>'
+            f'{_avatar_html("interviewer", is_b0, "Interviewer", gender=int_g, circular=True)}'
+            f'<div class="glass-tile gt-i{act_cls(is_b0)}">'
+            f'<div class="glint"></div>'
+            f'<div class="b-head bh-i"><span>{lbl_q}</span><span>Interviewer</span></div>'
+            f'<div class="msg{" big" if beat_idx == 0 else ""}">{q_txt}</div></div></div>'
+        )
+        n_a = (
+            f'<div class="t-row{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
+            f'<div class="t-dot d-c"></div>'
+            f'<div class="glass-tile gt-c{act_cls(is_b1)}">'
+            f'<div class="glint"></div>'
+            f'<div class="hs-head"><div class="hs-l"><img class="mini-av" src="{_load_avatar_b64("candidate_female" if cand_g == "female" else "candidate")}"/><span class="hs-lbl">{lbl_a}</span></div>{think_tag}</div>'
+            f'<div class="hs-body">{ans_inner}</div></div></div>'
+        ) if beat_idx >= 1 else ""
+        n_fq = (
+            f'<div class="t-row{dim_cls(is_b2)}"{_anim_style(is_b2, anim_eased)}>'
+            f'<div class="t-dot d-y"></div>'
+            f'{_avatar_html("interviewer", is_b2, "Interviewer", gender=int_g, circular=True)}'
+            f'<div class="glass-tile gt-fq{act_cls(is_b2)}">'
+            f'<div class="glint"></div>'
+            f'<div class="b-head bh-fq"><span>{lbl_fq}</span><span>Trap Check</span></div>'
+            f'<div class="msg">{fq_txt}</div></div></div>'
+        ) if beat_idx >= 2 else ""
+        n_fa = (
+            f'<div class="t-row"{_anim_style(is_b3, anim_eased)}>'
+            f'<div class="t-dot d-v"></div>'
+            f'<div class="glass-tile gt-fa is-active">'
+            f'<div class="glint"></div>'
+            f'<div class="b-head bh-fa"><span>{lbl_fa}</span>{_wave_inline(True, "wp-c")}</div>'
+            f'<div class="msg">{fa_txt}</div></div>'
+            f'{_avatar_html("candidate", False, "Candidate", gender=cand_g, circular=True)}'
+            f'</div>'
+        ) if beat_idx >= 3 else ""
+        verdict_html = (
+            f'<div class="verdict"{_anim_style(is_b3, anim_eased)}>'
+            f'<div><div class="v-lbl">&#127919; Key Takeaway</div><div class="v-txt">{verdict}</div></div>'
+            f'<div class="v-badge">SAVE REEL</div></div>'
+        ) if beat_idx >= 3 else ""
+        stage_body = f'<div class="timeline">{n_q}{n_a}{n_fq}{n_fa}</div>{verdict_html}'
+
+    # --- LAYOUT B: HERO STAGE SPOTLIGHT (Architecture SVG / Diff / Matrix / Table / Benchmark) ---
+    elif layout_mode == "stage_spotlight" and ans_mode != "mcq":
         if beat_idx == 0:
             stage_body = (
                 f'<div class="row-l"{_anim_style(True, anim_eased)}>'
                 f'{_avatar_html("interviewer", True, "Interviewer", gender=int_g)}'
-                f'<div class="bbl b-int"><div class="b-head bh-i"><span>{lbl_q}</span><span>Interviewer</span></div>'
+                f'<div class="glass-tile gt-i is-active"><div class="glint"></div>'
+                f'<div class="b-head bh-i"><span>{lbl_q}</span><span>Interviewer</span></div>'
                 f'<div class="msg big">{q_txt}</div></div></div>'
             )
         else:
             q_strip = (
-                f'<div class="stage-q{dim_cls(False)}">'
+                f'<div class="stage-q row-dim">'
                 f'<div class="sq-l"><span class="sq-tag">{lbl_q}</span><span class="sq-txt">{q_txt}</span></div>'
                 f'</div>'
             )
             ans_inner, ans_tag = _build_ans_inner()
-            think_tag = '<span class="think-pill"><span class="tdots"><span></span><span></span><span></span></span>Thinking...</span>' if (is_b1 and show_thinking) else ans_tag
+            think_tag = '<span class="think-pill"><span class="tdots"><span></span><span></span><span></span></span>Thinking...</span>' if (is_b1 and show_thinking) else (
+                _wave_inline(True, "wp-c") if is_b1 else ans_tag
+            )
             hero_stage = (
-                f'<div class="hero-stage{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
+                f'<div class="hero-stage gt-c{dim_cls(is_b1)}{act_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
+                f'<div class="glint"></div>'
                 f'<div class="hs-head"><div class="hs-l">{_avatar_html("candidate", is_b1, "Candidate", gender=cand_g)}<span class="hs-lbl">{lbl_a}</span></div>{think_tag}</div>'
                 f'<div class="hs-body">{ans_inner}</div>'
                 f'</div>'
@@ -877,13 +953,15 @@ def _build_mock_interview_4k_html(
             row_fq = (
                 f'<div class="row-l{dim_cls(is_b2)}"{_anim_style(is_b2, anim_eased)}>'
                 f'{_avatar_html("interviewer", is_b2, "Interviewer", gender=int_g)}'
-                f'<div class="bbl b-fq"><div class="b-head bh-fq"><span>{lbl_fq}</span><span>Trap Check</span></div>'
+                f'<div class="glass-tile gt-fq{act_cls(is_b2)}"><div class="glint"></div>'
+                f'<div class="b-head bh-fq"><span>{lbl_fq}</span><span>Trap Check</span></div>'
                 f'<div class="msg">{fq_txt}</div></div></div>'
             ) if beat_idx >= 2 else ""
             row_fa = (
                 f'<div class="row-r"{_anim_style(is_b3, anim_eased)}>'
                 f'{_avatar_html("candidate", True, "Candidate", gender=cand_g)}'
-                f'<div class="bbl b-fa"><div class="b-head bh-fa"><span>{lbl_fa}</span><span>Verdict</span></div>'
+                f'<div class="glass-tile gt-fa is-active"><div class="glint"></div>'
+                f'<div class="b-head bh-fa"><span>{lbl_fa}</span><span>Verdict</span></div>'
                 f'<div class="msg">{fa_txt}</div></div></div>'
             ) if beat_idx >= 3 else ""
             verdict_html = (
@@ -892,8 +970,9 @@ def _build_mock_interview_4k_html(
                 f'<div class="v-badge">SAVE REEL</div></div>'
             ) if beat_idx >= 3 else ""
             stage_body = f"{q_strip}{hero_stage}{row_fq}{row_fa}{verdict_html}"
+
+    # --- LAYOUT C: CRYSTAL LEFT / RIGHT ALTERNATING DIALOGUE (MCQ / Theory / Code) ---
     else:
-        # --- LAYOUT B: CONVERSATIONAL 3D AVATAR DIALOGUE THREAD ---
         q_extra = ""
         if ans_mode == "mcq" and beat_idx == 0:
             opts = list(card.get("mcq_options") or ["Option A", "Option B", "Option C", "Option D"])[:4]
@@ -919,7 +998,8 @@ def _build_mock_interview_4k_html(
         row_q = (
             f'<div class="row-l{dim_cls(is_b0)}"{_anim_style(is_b0, anim_eased)}>'
             f'{_avatar_html("interviewer", is_b0, "Interviewer", gender=int_g)}'
-            f'<div class="bbl b-int"><div class="b-head bh-i"><span>{lbl_q}</span><span>{q_sub_hdr}</span></div>'
+            f'<div class="glass-tile gt-i{act_cls(is_b0)}"><div class="glint"></div>'
+            f'<div class="b-head bh-i"><span>{lbl_q}</span><span>{q_sub_hdr}</span></div>'
             f'<div class="{q_msg_cls}">{q_txt}</div>{q_extra}</div></div>'
         )
         row_a = ""
@@ -929,19 +1009,22 @@ def _build_mock_interview_4k_html(
             row_a = (
                 f'<div class="row-r{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
                 f'{_avatar_html("candidate", is_b1, "Candidate", gender=cand_g)}'
-                f'<div class="bbl b-cand"><div class="b-head bh-c"><span>{lbl_a}</span>{think_tag}</div>'
+                f'<div class="glass-tile gt-c{act_cls(is_b1)}"><div class="glint"></div>'
+                f'<div class="b-head bh-c"><span>{lbl_a}</span>{think_tag}</div>'
                 f'{ans_inner}</div></div>'
             )
         row_fq = (
             f'<div class="row-l{dim_cls(is_b2)}"{_anim_style(is_b2, anim_eased)}>'
             f'{_avatar_html("interviewer", is_b2, "Interviewer", gender=int_g)}'
-            f'<div class="bbl b-fq"><div class="b-head bh-fq"><span>{lbl_fq}</span><span>Trap Check</span></div>'
+            f'<div class="glass-tile gt-fq{act_cls(is_b2)}"><div class="glint"></div>'
+            f'<div class="b-head bh-fq"><span>{lbl_fq}</span><span>Trap Check</span></div>'
             f'<div class="msg">{fq_txt}</div></div></div>'
         ) if beat_idx >= 2 else ""
         row_fa = (
             f'<div class="row-r"{_anim_style(is_b3, anim_eased)}>'
             f'{_avatar_html("candidate", True, "Candidate", gender=cand_g)}'
-            f'<div class="bbl b-fa"><div class="b-head bh-fa"><span>{lbl_fa}</span><span>Verdict</span></div>'
+            f'<div class="glass-tile gt-fa is-active"><div class="glint"></div>'
+            f'<div class="b-head bh-fa"><span>{lbl_fa}</span><span>Verdict</span></div>'
             f'<div class="msg">{fa_txt}</div></div></div>'
         ) if beat_idx >= 3 else ""
         verdict_html = (
@@ -951,128 +1034,167 @@ def _build_mock_interview_4k_html(
         ) if beat_idx >= 3 else ""
         stage_body = f"{row_q}{row_a}{row_fq}{row_fa}{verdict_html}"
 
+    hook_pill_html = f'<span class="phook">&#128293; {hook_badge}</span>' if hook_badge else ""
     kara_block = "" if hide_subs else '<div class="kara"><div class="kpill" id="kara"></div></div>'
     geo = get_platform_poster_geometry(w, h, platform_safe_zone=platform_safe_zone, hide_subs=hide_subs)
     pad_css = geo["pad_css"]
     sz_init = geo["scale_init"]
-    kara_h = max(84, int(geo["kara_h"] or 104))
+    kara_h = max(88, int(geo["kara_h"] or 104))
 
     return f"""<!DOCTYPE html>
 <html style="--sz:{sz_init};"><head><meta charset="utf-8"/>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
-html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Roboto','Arial',sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:radial-gradient(circle at 50% 18%,{bg_top} 0%,#090F1E 52%,#04060C 100%);color:#0F172A}}
-.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:10px;overflow:hidden}}
-.hdr{{display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:2.5px solid {acc};flex-shrink:0}}
-.bl{{display:flex;align-items:center;gap:12px}}
-.at{{width:46px;height:46px;border-radius:12px;background:{acc};color:{acc_fg};font-size:28px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
-.btitle{{font-size:32px;font-weight:800;color:#FFF;line-height:1.05}}.btitle span{{color:{acc}}}
-.bsub{{font-size:15px;font-weight:500;color:#CBD5E1;margin-top:2px}}
+html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Arial','Roboto',sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:#000000;color:#F8FAFC}}
+.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:14px;overflow:hidden;background:#000000;position:relative}}
+.whisper-bg{{position:absolute;inset:135px 38px 255px 38px;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,0.075) 1.2px,transparent 1.2px);background-size:28px 28px;-webkit-mask-image:radial-gradient(ellipse 78% 72% at 50% 50%,#000 35%,transparent 100%);mask-image:radial-gradient(ellipse 78% 72% at 50% 50%,#000 35%,transparent 100%)}}
+.hdr{{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,0.18);flex-shrink:0;position:relative;z-index:2}}
+.bl{{display:flex;align-items:center;gap:13px}}
+.at{{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.28);color:{acc};font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:inset 0 1px 0 rgba(255,255,255,0.3)}}
+.btitle{{font-size:32px;font-weight:700;color:#FFF;line-height:1.06}}.btitle span{{color:{acc}}}
+.bsub{{font-size:18px;font-weight:400;color:#CBD5E1;margin-top:3px}}
 .hr{{text-align:right}}
-.tt{{font-size:31px;font-weight:800;color:{acc};line-height:1.05}}
-.ts{{font-size:15px;font-weight:500;color:#CBD5E1;margin-top:2px}}
-.pills{{display:flex;align-items:center;gap:9px;flex-wrap:wrap;flex-shrink:0}}
-.p1{{background:{acc};color:{acc_fg};font-size:19px;font-weight:700;padding:6px 18px;border-radius:999px}}
-.p2{{background:#111827;border:1.5px solid #475569;color:#E2E8F0;font-size:19px;font-weight:500;padding:6px 17px;border-radius:999px}}
-.p3{{background:#064E3B;border:1.5px solid #10B981;color:#A7F3D0;font-size:18.5px;font-weight:600;padding:6px 17px;border-radius:999px}}
+.tt{{font-size:30px;font-weight:700;color:#FFFFFF;line-height:1.06}}
+.ts{{font-size:18px;font-weight:400;color:{acc};margin-top:3px}}
+.pills{{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-shrink:0;position:relative;z-index:2}}
+.p1{{background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.55);color:#E0F2FE;font-size:19px;font-weight:600;padding:6px 17px;border-radius:999px;box-shadow:inset 0 1px 0 rgba(255,255,255,0.25)}}
+.p2{{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.2);color:#F1F5F9;font-size:19px;font-weight:400;padding:6px 17px;border-radius:999px}}
+.p3{{background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.48);color:#A7F3D0;font-size:18.5px;font-weight:600;padding:6px 17px;border-radius:999px}}
+.phook{{background:rgba(244,63,94,0.18);border:1px solid rgba(251,113,133,0.62);color:#FFE4E6;font-size:18.5px;font-weight:600;padding:6px 16px;border-radius:999px}}
 
-/* Center-Origin Growing Dialogue Area — Clear Interviewer (Left) vs Candidate (Right) separation */
-.chat{{display:flex;flex-direction:column;gap:22px;flex:1;min-height:0;justify-content:center;overflow-y:auto;scrollbar-width:none;padding:6px 0}}
+/* Center-Origin Growing Dialogue Area (Pure-Black Crystal Glass + Generous Separation) */
+.chat{{display:flex;flex-direction:column;gap:20px;flex:1;min-height:0;justify-content:center;overflow-y:auto;scrollbar-width:none;padding:4px 0;position:relative;z-index:2}}
 .chat::-webkit-scrollbar{{display:none}}
-.row-l{{display:flex;align-items:flex-start;gap:20px;padding-right:44px}}
-.row-r{{display:flex;align-items:flex-start;gap:20px;flex-direction:row-reverse;padding-left:28px}}
-.row-l + .row-r,.row-r + .row-l,.stage-q + .hero-stage,.hero-stage + .row-l{{margin-top:6px}}
-.row-dim{{opacity:0.86}}
-.av-col{{display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0;width:116px}}
-.av-ring{{width:106px;height:106px;border-radius:22px;overflow:hidden;background:#0B1220;padding:2px}}
+.row-l{{display:flex;align-items:flex-start;gap:18px;padding-right:40px}}
+.row-r{{display:flex;align-items:flex-start;gap:18px;flex-direction:row-reverse;padding-left:26px}}
+.row-l + .row-r,.row-r + .row-l,.stage-q + .hero-stage,.hero-stage + .row-l{{margin-top:4px}}
+.row-dim{{opacity:0.80}}
+
+.av-col{{display:flex;flex-direction:column;align-items:center;gap:6px;flex-shrink:0;width:108px}}
+.av-ring{{width:98px;height:98px;border-radius:22px;overflow:hidden;background:rgba(255,255,255,0.04);padding:2.5px}}
+.av-ring.av-circle{{width:88px;height:88px;border-radius:50%}}
 .av-ring img{{width:100%;height:100%;object-fit:cover;border-radius:18px;display:block}}
-.av-int,.av-cand{{border:2px solid #475569}}
-.av-int.spk{{border:3.5px solid #38BDF8;box-shadow:0 0 22px rgba(56,189,248,.65)}}
-.av-cand.spk{{border:3.5px solid #22C55E;box-shadow:0 0 22px rgba(34,197,94,.65)}}
-.av-lbl{{font-size:14.5px;font-weight:700;padding:3px 11px;border-radius:999px;letter-spacing:.3px}}
-.lbl-i{{background:#1E3A8A;color:#DBEAFE}}.lbl-c{{background:#065F46;color:#D1FAE5}}
-.spk-badge{{font-size:13px;font-weight:700;padding:2.5px 9px;border-radius:999px;letter-spacing:.3px}}
-.sb-i{{background:#38BDF8;color:#061224}}.sb-c{{background:#22C55E;color:#052E16}}
+.av-ring.av-circle img{{border-radius:50%}}
+.mini-av{{width:50px;height:50px;border-radius:50%;border:1.5px solid #34D399;object-fit:cover;flex-shrink:0}}
+.av-int,.av-cand{{border:1.5px solid rgba(255,255,255,0.24)}}
+.av-int.spk{{border:2.5px solid #38BDF8;box-shadow:0 0 22px rgba(56,189,248,0.5)}}
+.av-cand.spk{{border:2.5px solid #34D399;box-shadow:0 0 22px rgba(52,211,153,0.5)}}
+.av-lbl{{font-size:16px;font-weight:600;padding:3px 11px;border-radius:999px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.18);color:#E2E8F0}}
+.lbl-i{{color:#BAE6FD}}.lbl-c{{color:#A7F3D0}}
 
-.bbl{{flex:1;border-radius:18px;padding:16px 21px;display:flex;flex-direction:column;gap:10px;min-width:0}}
-.b-int{{background:#EFF6FF;border:2px solid #3B82F6}}
-.b-fq{{background:#FFFBEB;border:2px solid #F59E0B}}
-.b-cand{{background:#FFFFFF;border:2px solid #10B981}}
-.b-fa{{background:#F5F3FF;border:2px solid #8B5CF6}}
-.b-head{{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}}
-.bh-i{{color:#1D4ED8}}.bh-fq{{color:#B45309}}.bh-c{{color:#047857}}.bh-fa{{color:#6D28D9}}
-.msg{{font-size:26.5px;font-weight:500;color:#0F172A;line-height:1.38;word-break:break-word}}
-.msg.big{{font-size:30px;line-height:1.38}}
+.wave-pill{{display:inline-flex;align-items:center;gap:6px;padding:3.5px 10px;border-radius:999px;font-size:14.5px;font-weight:600;letter-spacing:.3px}}
+.wp-c{{background:rgba(16,185,129,0.2);border:1px solid #34D399;color:#A7F3D0}}
+.wp-i{{background:rgba(56,189,248,0.2);border:1px solid #38BDF8;color:#BAE6FD}}
+.wbars{{display:inline-flex;align-items:center;gap:2.5px;height:13px}}
+.wbars span{{width:3px;border-radius:2px;background:currentColor;display:block}}
+.ok-pill{{font-size:16px;font-weight:600;color:#6EE7B7}}
 
-.mcq{{display:flex;flex-direction:column;gap:9px}}
-.opt{{background:#FFFFFF;border:1.5px solid #CBD5E1;border-radius:11px;padding:11px 16px;font-size:23.5px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#0F172A}}
-.opt-l{{display:flex;align-items:center;gap:12px}}
-.key{{width:38px;height:38px;border-radius:8px;background:#E2E8F0;color:#0F172A;font-weight:700;font-size:19px;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
-.opt.win{{background:#ECFDF5;border:2px solid #10B981;color:#065F46;font-weight:600}}
+/* Transparent Specular Crystal Glass Tiles */
+.glass-tile,.hero-stage{{
+  flex:1;border-radius:22px;padding:16px 21px;position:relative;overflow:hidden;min-width:0;
+  background:linear-gradient(135deg,rgba(255,255,255,0.08) 0%,rgba(255,255,255,0.025) 100%);
+  backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,0.20);
+  box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.26);
+  display:flex;flex-direction:column;gap:10px;
+}}
+.hero-stage{{flex:0 0 auto;}}
+.gt-i{{border-color:rgba(56,189,248,0.44)}}
+.gt-c{{border-color:rgba(52,211,153,0.46)}}
+.gt-fq{{border-color:rgba(250,204,21,0.44)}}
+.gt-fa{{border-color:rgba(167,139,250,0.48)}}
+.is-active{{
+  background:linear-gradient(116deg,rgba(255,255,255,0.11) 0%,rgba(255,255,255,0.17) 30%,rgba(255,255,255,0.05) 56%,rgba(255,255,255,0.035) 100%);
+  border-width:1.5px;
+  box-shadow:inset 0 2px 0 rgba(255,255,255,0.38),0 0 24px rgba(56,189,248,0.12);
+}}
+.gt-c.is-active,.gt-fa.is-active{{box-shadow:inset 0 2px 0 rgba(255,255,255,0.38),0 0 24px rgba(52,211,153,0.14)}}
+.glint{{display:none !important}}
+
+.b-head{{display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;gap:8px}}
+.bh-i{{color:#7DD3FC}}.bh-fq{{color:#FDE68A}}.bh-c{{color:#6EE7B7}}.bh-fa{{color:#DDD6FE}}
+.msg{{font-size:27px;font-weight:400;color:#F8FAFC;line-height:1.38;overflow-wrap:break-word;word-break:break-word}}
+.msg.big{{font-size:30px;line-height:1.36}}
+
+/* Timeline Spine Layout */
+.timeline{{display:flex;flex-direction:column;gap:20px;position:relative;padding-left:28px}}
+.timeline::before{{content:'';position:absolute;left:9px;top:40px;bottom:48px;width:2.5px;background:linear-gradient(180deg,#38BDF8,#34D399,#FACC15,#A78BFA);opacity:0.75}}
+.t-row{{position:relative;display:flex;align-items:flex-start;gap:16px}}
+.t-dot{{position:absolute;left:-26px;top:30px;width:15px;height:15px;border-radius:50%;background:#000;border:3px solid #38BDF8}}
+.t-dot.d-c{{border-color:#34D399}}.t-dot.d-y{{border-color:#FACC15}}.t-dot.d-v{{border-color:#A78BFA}}
+
+/* MCQ & Theory & Flow & Simple Code — All Crystal Dark Glass + Big Normal Text */
+.mcq{{display:flex;flex-direction:column;gap:10px}}
+.opt{{background:rgba(255,255,255,0.045);border:1px solid rgba(255,255,255,0.2);border-radius:12px;padding:12px 16px;font-size:25px;font-weight:400;display:flex;align-items:center;justify-content:space-between;gap:12px;color:#F8FAFC;overflow-wrap:anywhere}}
+.opt-l{{display:flex;align-items:center;gap:13px}}
+.key{{width:40px;height:40px;border-radius:9px;background:rgba(255,255,255,0.12);color:#F8FAFC;font-weight:600;font-size:20px;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
+.opt.win{{background:rgba(16,185,129,0.15);border:1.5px solid #34D399;color:#FFFFFF;font-weight:500}}
 .opt.win .key{{background:#10B981;color:#FFF}}
-.win-pill{{background:#10B981;color:#FFF;font-size:15.5px;font-weight:700;padding:4px 12px;border-radius:999px;flex-shrink:0}}
-.why-box{{background:#F0FDF4;border-left:4px solid #10B981;border-radius:8px;padding:11px 15px;font-size:22.5px;font-weight:500;color:#0F172A;line-height:1.36}}
-.why-box b{{font-weight:700;color:#065F46}}
-.cd-box{{margin-top:8px;background:#0F172A;border:1.5px solid #F59E0B;border-radius:11px;padding:10px 14px;display:flex;flex-direction:column;gap:7px}}
-.cd-top{{display:flex;justify-content:space-between;align-items:center;font-size:16.5px;font-weight:700;color:#FDE68A;letter-spacing:.3px}}
-.cd-num{{background:#F59E0B;color:#0F172A;padding:3px 11px;border-radius:999px;font-size:16px;font-weight:800}}
-.cd-track{{height:10px;border-radius:999px;background:#1E293B;overflow:hidden}}
-.cd-fill{{height:100%;border-radius:999px;background:linear-gradient(90deg,#10B981,#F59E0B)}}
+.win-pill{{background:rgba(52,211,153,0.24);border:1px solid #34D399;color:#ECFDF5;font-size:17px;font-weight:600;padding:4px 12px;border-radius:999px;flex-shrink:0}}
+.why-box{{background:rgba(16,185,129,0.12);border-left:4px solid #34D399;border-radius:10px;padding:12px 16px;font-size:23.5px;font-weight:400;color:#F8FAFC;line-height:1.38;overflow-wrap:break-word}}
+.why-box b{{font-weight:600;color:#6EE7B7}}
+.cd-box{{margin-top:8px;background:rgba(255,255,255,0.05);border:1.5px solid rgba(251,191,36,0.55);border-radius:12px;padding:11px 15px;display:flex;flex-direction:column;gap:7px}}
+.cd-top{{display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:600;color:#FDE68A}}
+.cd-num{{background:#F59E0B;color:#0F172A;padding:3px 12px;border-radius:999px;font-size:17.5px;font-weight:700}}
+.cd-track{{height:11px;border-radius:999px;background:rgba(255,255,255,0.1);overflow:hidden}}
+.cd-fill{{height:100%;border-radius:999px;background:linear-gradient(90deg,#34D399,#FBBF24)}}
 
-.pts{{display:flex;flex-direction:column;gap:8px}}
-.pt{{background:#F8FAFC;border-left:4px solid #0EA5E9;border-radius:8px;padding:11px 15px;font-size:23px;font-weight:500;color:#0F172A;line-height:1.36}}
-.pt b{{font-weight:700;color:#0369A1}}
-.mem{{background:#F0FDF4;border:1.5px dashed #10B981;border-radius:11px;padding:11px 13px;display:flex;flex-direction:column;gap:8px}}
-.mem-t{{font-size:17.5px;font-weight:700;color:#047857}}
-.mem-g{{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}}
-.mnode{{background:#FFF;border:1px solid #86EFAC;border-radius:9px;padding:9px 11px;font-size:19px;font-weight:500;color:#1E293B;line-height:1.3}}
-.mnode b{{display:block;color:#065F46;font-size:19.5px;font-weight:700;margin-bottom:3px}}
+.pts{{display:flex;flex-direction:column;gap:9px}}
+.pt{{background:rgba(255,255,255,0.045);border-left:4px solid #38BDF8;border-radius:10px;padding:11px 15px;font-size:24px;font-weight:400;color:#F8FAFC;line-height:1.38;overflow-wrap:break-word}}
+.pt b{{font-weight:600;color:#7DD3FC}}
+.mem{{background:rgba(16,185,129,0.08);border:1px solid rgba(52,211,153,0.42);border-radius:12px;padding:11px 14px;display:flex;flex-direction:column;gap:9px}}
+.mem-t{{font-size:18px;font-weight:600;color:#6EE7B7}}
+.mem-g{{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}}
+.mnode{{background:rgba(255,255,255,0.05);border:1px solid rgba(52,211,153,0.35);border-radius:10px;padding:10px 12px;font-size:20px;font-weight:400;color:#F1F5F9;line-height:1.32;overflow-wrap:anywhere}}
+.mnode b{{display:block;color:#6EE7B7;font-size:20.5px;font-weight:600;margin-bottom:3px}}
 
-.flow{{background:#0B1324;border-radius:12px;padding:14px}}
-.frow{{display:flex;align-items:center;gap:8px}}
-.fbox{{flex:1;background:#162238;border:2px solid #38BDF8;border-radius:10px;padding:12px 10px;text-align:center}}
-.fbox.ok{{background:#064E3B;border-color:#22C55E}}.fbox.warn{{background:#2A1215;border-color:#F43F5E}}
-.ft{{font-size:20px;font-weight:700;color:#38BDF8;margin-bottom:4px}}.fbox.ok .ft{{color:#4ADE80}}.fbox.warn .ft{{color:#FB7185}}
-.fd{{font-size:18.5px;font-weight:500;color:#F8FAFC;line-height:1.3}}
-.farr{{font-size:28px;font-weight:700;color:#FACC15;flex-shrink:0}}
+.flow{{background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.16);border-radius:14px;padding:13px}}
+.frow{{display:flex;align-items:stretch;gap:8px}}
+.fbox{{flex:1;background:rgba(56,189,248,0.08);border:1.5px solid #38BDF8;border-radius:12px;padding:12px 10px;text-align:center;min-width:0;overflow-wrap:break-word}}
+.fbox.ok{{background:rgba(16,185,129,0.1);border-color:#34D399}}.fbox.warn{{background:rgba(244,63,94,0.1);border-color:#FB7185}}
+.ft{{font-size:21.5px;font-weight:600;color:#7DD3FC;margin-bottom:4px;overflow-wrap:break-word}}.fbox.ok .ft{{color:#6EE7B7}}.fbox.warn .ft{{color:#FDA4AF}}
+.fd{{font-size:19.5px;font-weight:400;color:#F8FAFC;line-height:1.32;overflow-wrap:break-word}}
+.farr{{font-size:28px;font-weight:600;color:#FACC15;flex-shrink:0;display:flex;align-items:center}}
 
-.code-w{{background:#0D1117;border:1.5px solid #30363D;border-radius:12px;overflow:hidden}}
-.cw-bar{{background:#161B22;padding:8px 15px;font-family:'Consolas',monospace;font-size:17.5px;font-weight:600;color:#FACC15;display:flex;justify-content:space-between;border-bottom:1px solid #30363D}}
-.cw-pre{{padding:13px 17px;font-family:'Consolas','Courier New',monospace;font-size:21px;line-height:1.45;font-weight:400;color:#F1F5F9;white-space:pre-wrap;word-break:break-word}}
-.kw{{color:#FF7B72;font-weight:500}}.fn{{color:#D2A8FF;font-weight:500}}.st{{color:#A5D6FF}}.nm{{color:#79C0FF}}.cm{{color:#94A3B8;font-style:italic}}
+.code-w{{background:rgba(255,255,255,0.035);border:1.5px solid rgba(255,255,255,0.22);border-radius:14px;overflow:hidden}}
+.cw-bar{{background:rgba(255,255,255,0.06);padding:9px 16px;font-family:'Consolas',monospace;font-size:18px;font-weight:600;color:#FDE68A;display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.14)}}
+.cw-pre{{padding:14px 18px;font-family:'Consolas','Courier New',monospace;font-size:22.5px;line-height:1.48;font-weight:400;color:#F8FAFC;white-space:pre-wrap;overflow-wrap:anywhere}}
+.kw{{color:#FDA4AF;font-weight:400}}.fn{{color:#DDD6FE;font-weight:400}}.st{{color:#BAE6FD}}.nm{{color:#93C5FD}}.cm{{color:#94A3B8}}
 
-.think-pill{{display:inline-flex;align-items:center;gap:5px;background:#064E3B;border:1px solid #34D399;color:#A7F3D0;font-size:15.5px;font-weight:600;padding:3px 11px;border-radius:999px}}
+.think-pill{{display:inline-flex;align-items:center;gap:5px;background:rgba(16,185,129,0.18);border:1px solid #34D399;color:#A7F3D0;font-size:16.5px;font-weight:600;padding:3px 11px;border-radius:999px}}
 .tdots span{{display:inline-block;width:6px;height:6px;border-radius:50%;background:#34D399;margin-right:2px}}
 
-.verdict{{background:linear-gradient(90deg,#0F172A,#1E293B);border:2px solid {acc};border-radius:16px;padding:15px 21px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#F8FAFC;flex-shrink:0}}
-.v-lbl{{font-size:16.5px;font-weight:700;color:{acc};text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}}
-.v-txt{{font-size:22.5px;font-weight:500;color:#F8FAFC;line-height:1.32}}
-.v-badge{{background:{acc};color:{acc_fg};font-size:17px;font-weight:700;padding:9px 17px;border-radius:10px;flex-shrink:0}}
+.verdict{{background:linear-gradient(90deg,rgba(56,189,248,0.10),rgba(255,255,255,0.04));border:1px solid rgba(56,189,248,0.48);border-radius:18px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#F8FAFC;flex-shrink:0;box-shadow:inset 0 1px 0 rgba(255,255,255,0.24)}}
+.v-lbl{{font-size:17.5px;font-weight:600;color:{acc};text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}}
+.v-txt{{font-size:23px;font-weight:400;color:#F8FAFC;line-height:1.32;overflow-wrap:break-word}}
+.v-badge{{background:rgba(56,189,248,0.18);border:1px solid {acc};color:#E0F2FE;font-size:17.5px;font-weight:600;padding:8px 16px;border-radius:12px;flex-shrink:0}}
 
-.kara{{height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
-.kpill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 24px;border-radius:15px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:29px;line-height:1.24;font-weight:500;text-align:center}}
+/* Unified Frosted Crystal Glass Karaoke Pill */
+.kara{{height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0;position:relative;z-index:2}}
+.kpill{{max-width:96%;max-height:{max(78, kara_h - 4)}px;overflow:hidden;padding:11px 26px;border-radius:18px;background:rgba(255,255,255,0.085);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.26);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.34);color:#F1F5F9;font-size:28px;line-height:1.25;font-weight:400;text-align:center}}
 .kpill:empty{{display:none}}
-.khi{{background:#FACC15;color:#0F172A;padding:1px 10px;border-radius:6px;font-weight:700}}
-.stage-q{{background:#0F1E38;border:1.5px solid #3B82F6;border-radius:14px;padding:11px 16px;flex-shrink:0}}
-.sq-l{{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}}
-.sq-tag{{background:#1D4ED8;color:#DBEAFE;font-size:13.5px;font-weight:700;padding:3px 10px;border-radius:999px;flex-shrink:0;text-transform:uppercase}}
-.sq-txt{{font-size:21px;font-weight:500;color:#EFF6FF;line-height:1.3}}
-.hero-stage{{background:#FFFFFF;border:2px solid #10B981;border-radius:18px;padding:14px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}}
+.khi{{background:rgba(56,189,248,0.28);border:1px solid rgba(125,211,252,0.7);color:#FFFFFF;padding:1px 10px;border-radius:8px;font-weight:600}}
+
+.stage-q{{background:rgba(255,255,255,0.045);border:1px solid rgba(56,189,248,0.42);border-radius:16px;padding:12px 17px;flex-shrink:0;box-shadow:inset 0 1px 0 rgba(255,255,255,0.2)}}
+.sq-l{{display:flex;align-items:baseline;gap:11px;flex-wrap:wrap}}
+.sq-tag{{background:rgba(56,189,248,0.18);border:1px solid rgba(56,189,248,0.5);color:#BAE6FD;font-size:16.5px;font-weight:600;padding:3px 11px;border-radius:999px;flex-shrink:0;text-transform:uppercase}}
+.sq-txt{{font-size:23.5px;font-weight:400;color:#F8FAFC;line-height:1.34;overflow-wrap:break-word}}
 .hs-head{{display:flex;justify-content:space-between;align-items:center;gap:12px}}
 .hs-l{{display:flex;align-items:center;gap:12px}}
 .hs-l .av-col{{flex-direction:row;width:auto;gap:10px}}
-.hs-l .av-ring{{width:66px;height:66px;border-radius:16px}}
-.hs-lbl{{font-size:17px;font-weight:700;color:#047857;text-transform:uppercase;letter-spacing:.4px}}
+.hs-l .av-ring{{width:64px;height:64px;border-radius:16px}}
+.hs-lbl{{font-size:18.5px;font-weight:600;color:#6EE7B7;text-transform:uppercase;letter-spacing:.4px}}
 .hs-body{{display:flex;flex-direction:column;gap:10px}}
 {WIDGET_CSS}
 </style></head>
 <body>
 <div class="poster">
+  <div class="whisper-bg"></div>
   <div class="hdr">
     <div class="bl"><div class="at">@</div><div><div class="btitle">{brand_a}<span>{brand_b}</span></div><div class="bsub">Live 1-on-1 Mock Interview</div></div></div>
     <div class="hr"><div class="tt">Interview Dialogue</div><div class="ts">{hdr_sub}</div></div>
   </div>
-  <div class="pills"><span class="p1">{round_lbl}</span><span class="p2">{domain_lbl}</span><span class="p3">{mode_badge}</span></div>
+  <div class="pills"><span class="p1">{round_lbl}</span><span class="p2">{domain_lbl}</span><span class="p3">{mode_badge}</span>{hook_pill_html}</div>
   <div class="chat" id="chat">{stage_body}</div>
   {kara_block}
 </div>
@@ -1100,14 +1222,14 @@ def render_mock_interview_4k_scene_frames(
     scene_words: Optional[List[Dict[str, Any]]] = None,
     tone: str = "hinglish_tech",
     fps: int = VIDEO_FPS,
-    res_scale: float = 2.0,
+    res_scale: float = 1.0,
     frame_ext: str = "png",
     platform_safe_zone: str = "instagram_reels",
 ) -> Path:
-    """Renders lossless 4K Mock Interview frames with smooth 0.3s beat pop-in and word-synced karaoke."""
+    """Renders crisp Crystal Glass Mock Interview frames synced to audio & user export resolution."""
     spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
     w, h = spec["width"], spec["height"]
-    eff_scale = max(2.0, float(res_scale or 2.0))
+    eff_scale = max(1.0, float(res_scale or 1.0))
     eff_fps = max(15, int(fps or VIDEO_FPS))
     duration = max(1.5, float(scene.get("duration", 4.5)))
     total_frames = max(18, int(round(duration * eff_fps)))
@@ -1157,7 +1279,6 @@ def render_mock_interview_4k_scene_frames(
                 ctx = br.new_context(viewport={"width": w, "height": h}, device_scale_factor=eff_scale)
                 pg = ctx.new_page()
 
-                # Save complete Beat 4 standalone clean 4K poster once per generation (scene 1)
                 if scene_idx == 1:
                     raw_html = _build_mock_interview_4k_html(card, w, h, beat_idx=3, anim_eased=1.0, show_thinking=False, hide_subs=True, platform_safe_zone=platform_safe_zone)
                     pg.set_content(raw_html, wait_until="domcontentloaded", timeout=45000)
@@ -1175,11 +1296,10 @@ def render_mock_interview_4k_scene_frames(
                     wb = compute_synced_visual_progress(lin_p, cur_t, words_ts, tone=tone)
                     out_file = out_dir / f"frame_{f:04d}.{ext}"
 
-                    # Smooth 0.3s ease-out pop-in quantized cleanly to <=8 frames so settled frames hardlink
-                    anim_raw = min(1.0, el_t / 0.30)
+                    anim_raw = min(1.0, el_t / 0.24)
                     anim_eased = 1.0 - (1.0 - anim_raw) ** 3
-                    anim_step = 8 if anim_raw >= 0.99 else min(7, max(0, int(round(anim_eased * 8))))
-                    show_thinking = (beat_idx == 1 and el_t <= 0.48)
+                    anim_step = 6 if anim_raw >= 0.99 else min(5, max(0, int(round(anim_eased * 6))))
+                    show_thinking = (beat_idx == 1 and el_t <= 0.45)
                     cd_step = -1
                     if beat_idx == 0 and str(card.get("answer_mode") or "").lower() == "mcq":
                         rem_t = max(0.0, duration - el_t)
@@ -1209,7 +1329,7 @@ def render_mock_interview_4k_scene_frames(
                         continue
 
                     if geom_key != last_geom_key:
-                        e_val = 1.0 if anim_step == 8 else (anim_step / 8.0)
+                        e_val = 1.0 if anim_step == 6 else (anim_step / 6.0)
                         html_doc = _build_mock_interview_4k_html(
                             card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone, mcq_countdown_step=cd_step
                         )
@@ -1232,7 +1352,7 @@ def render_mock_interview_4k_scene_frames(
             print(f"[MockInterview4K] Playwright render fallback due to: {exc}")
 
     from PIL import Image, ImageDraw
-    img = Image.new("RGB", (int(w * eff_scale), int(h * eff_scale)), (9, 15, 30))
+    img = Image.new("RGB", (int(w * eff_scale), int(h * eff_scale)), (0, 0, 0))
     dr = ImageDraw.Draw(img)
     dr.text((120, 220), f"{card.get('round_label', 'ROUND 01')}\n{card.get('q_text', '')}", fill=(56, 189, 248))
     for f in range(total_frames):
@@ -1250,7 +1370,7 @@ def generate_mock_interview_portrait_thumbnail(
 ) -> Tuple[Path, str]:
     """
     Generates an IG-Reels-list & Profile-Grid crop-safe 9:16 portrait PNG thumbnail
-    from Scene 1's Mock Interview dialogue card. Re-clicking cycles across 4 cover styles.
+    in Pure-Black Crystal Glass style. Re-clicking cycles across 4 cover styles.
     """
     v_idx = int(variant_idx or 0) % 4
     wm_clean = str(watermark or DEFAULT_WATERMARK).strip() or DEFAULT_WATERMARK
@@ -1267,7 +1387,6 @@ def generate_mock_interview_portrait_thumbnail(
         c_data["round_label"] = round_hint
     theme = dict(c_data.get("theme") or _resolve_domain_theme(topic))
     acc = theme.get("accent", "#38BDF8")
-    acc_fg = theme.get("accent_fg", "#061224")
 
     wm_handle = _watermark_handle(wm_clean)
     brand_a, brand_b = _split_brand_html(wm_clean)
@@ -1283,10 +1402,10 @@ def generate_mock_interview_portrait_thumbnail(
     cand_uri = _load_avatar_b64("candidate_female" if _cg == "female" else "candidate")
 
     style_names = [
-        "IG Safe Dual-Avatar Dialogue Cover",
-        "Bold Interview Question Spotlight",
-        "Candidate Thinking Teaser Cover",
-        "High-CTR Mock Challenge Card",
+        "Crystal Glass Dual-Avatar Cover",
+        "Pure-Black Question Spotlight",
+        "Candidate Glass Verdict Cover",
+        "High-CTR Crystal Challenge Card",
     ]
     style_name = style_names[v_idx]
 
@@ -1309,13 +1428,13 @@ def generate_mock_interview_portrait_thumbnail(
         <div class="qcard big-q">
           <div class="inline-av"><img src="{int_uri}"/><div><div class="qt-h">INTERVIEWER QUESTION</div><div class="qt-b big">{q_txt}</div></div></div>
         </div>
-        <div class="cta amber"><span>{_esc(wm_handle)} &bull; {m_bdg}</span><span class="btn dk">ANSWER INSIDE &#9654;</span></div>
+        <div class="cta glow"><span>{_esc(wm_handle)} &bull; {m_bdg}</span><span class="btn">ANSWER INSIDE &#9654;</span></div>
         """
     elif v_idx == 2:
         inner = f"""
         <div class="hdr"><div class="wl"><span class="at">@</span><span class="wt">{brand_a}<span>{brand_b}</span></span></div><span class="p1">{r_lbl}</span></div>
         <div class="qcard"><div class="qt-h">{d_lbl} &bull; QUESTION</div><div class="qt-b">{q_txt}</div></div>
-        <div class="cand-think"><img src="{cand_uri}"/><div><div class="th-lbl">&#128173; THINKING + VERDICT PREVIEW</div><div class="th-txt">{v_hook}</div></div></div>
+        <div class="cand-think"><img src="{cand_uri}"/><div><div class="th-lbl">&#128173; KEY TAKEAWAY PREVIEW</div><div class="th-txt">{v_hook}</div></div></div>
         <div class="cta"><span>Full Dialogue + Follow-up Trap</span><span class="btn">PLAY &#9654;</span></div>
         """
     else:
@@ -1323,47 +1442,46 @@ def generate_mock_interview_portrait_thumbnail(
         <div class="pr"><span class="wchip">{_esc(wm_handle)}</span><span class="p1 big">{r_lbl}</span></div>
         <div class="ed">{d_lbl.upper()}<br/><span>1-ON-1 INTERVIEW</span></div>
         <div class="qcard"><div class="qt-h">CHALLENGE QUESTION</div><div class="qt-b">{q_txt}</div></div>
-        <div class="cta amber"><span>Theory + Memory Hook + Follow-up</span><span class="btn dk">SAVE REEL</span></div>
+        <div class="cta glow"><span>Simple Visual + Memory Hook</span><span class="btn">SAVE REEL</span></div>
         """
 
     html_doc = f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
-html,body{{width:1080px;height:1920px;overflow:hidden;font-family:'Segoe UI','Roboto','Arial',sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(circle at 50% 22%,{theme['bg_top']} 0%,#090F1E 50%,#04060C 100%);color:#0F172A}}
-.safe{{width:1080px;height:1920px;padding:245px 72px 245px 72px;display:flex;flex-direction:column;justify-content:center;gap:18px}}
-.hdr{{display:flex;justify-content:space-between;align-items:center;border-bottom:2.5px solid {acc};padding-bottom:12px}}
-.wl{{display:flex;align-items:center;gap:10px}}
-.at{{width:48px;height:48px;border-radius:12px;background:{acc};color:{acc_fg};font-size:30px;font-weight:800;display:flex;align-items:center;justify-content:center}}
-.wt{{font-size:34px;font-weight:800;color:#FFF}}.wt span{{color:{acc}}}
-.tg{{font-size:25px;font-weight:800;color:{acc}}}
+html,body{{width:1080px;height:1920px;overflow:hidden;font-family:'Segoe UI','Arial','Roboto',sans-serif;-webkit-font-smoothing:antialiased;background:#000000;color:#F8FAFC}}
+.safe{{width:1080px;height:1920px;padding:240px 72px;display:flex;flex-direction:column;justify-content:center;gap:20px;background:#000000;background-image:radial-gradient(rgba(255,255,255,0.06) 1px,transparent 1px);background-size:28px 28px}}
+.hdr{{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,0.2);padding-bottom:13px}}
+.wl{{display:flex;align-items:center;gap:12px}}
+.at{{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.3);color:{acc};font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center}}
+.wt{{font-size:34px;font-weight:700;color:#FFF}}.wt span{{color:{acc}}}
+.tg{{font-size:24px;font-weight:600;color:{acc}}}
 .pr{{display:flex;align-items:center;gap:10px;flex-wrap:wrap}}
-.p1{{background:{acc};color:{acc_fg};font-size:20px;font-weight:700;padding:7px 18px;border-radius:999px}}.p1.big{{font-size:24px;padding:9px 22px}}
-.p2{{background:#111827;border:1.5px solid #475569;color:#E2E8F0;font-size:20px;font-weight:500;padding:7px 18px;border-radius:999px}}.p2.big{{font-size:22px}}
-.p3{{background:#064E3B;border:1.5px solid #10B981;color:#A7F3D0;font-size:19px;font-weight:600;padding:7px 16px;border-radius:999px}}
-.wchip{{background:#1E293B;border:2px solid {acc};color:{acc};font-size:24px;font-weight:800;padding:8px 20px;border-radius:999px}}
-.hero{{font-size:44px;font-weight:800;line-height:1.15;color:#FFF}}.hero span{{color:{acc}}}
-.ed{{font-size:46px;font-weight:800;line-height:1.12;color:#FFF}}.ed span{{color:{acc}}}
-.duo-row{{display:flex;align-items:center;justify-content:center;gap:24px;padding:10px 0}}
+.p1{{background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.55);color:#E0F2FE;font-size:20px;font-weight:600;padding:7px 18px;border-radius:999px}}.p1.big{{font-size:24px;padding:9px 22px}}
+.p2{{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.2);color:#E2E8F0;font-size:20px;font-weight:400;padding:7px 18px;border-radius:999px}}.p2.big{{font-size:22px}}
+.p3{{background:rgba(16,185,129,0.15);border:1px solid rgba(52,211,153,0.5);color:#A7F3D0;font-size:19.5px;font-weight:600;padding:7px 17px;border-radius:999px}}
+.wchip{{background:rgba(255,255,255,0.07);border:1.5px solid {acc};color:{acc};font-size:24px;font-weight:600;padding:8px 20px;border-radius:999px}}
+.hero{{font-size:44px;font-weight:700;line-height:1.15;color:#FFF}}.hero span{{color:{acc}}}
+.ed{{font-size:46px;font-weight:700;line-height:1.14;color:#FFF}}.ed span{{color:{acc}}}
+.duo-row{{display:flex;align-items:center;justify-content:center;gap:26px;padding:10px 0}}
 .avbox{{display:flex;flex-direction:column;align-items:center;gap:8px}}
-.avbox img{{width:165px;height:165px;border-radius:28px;object-fit:cover}}
-.avbox.blue img{{border:3px solid #38BDF8;box-shadow:0 0 26px rgba(56,189,248,.4)}}
-.avbox.green img{{border:3px solid #22C55E;box-shadow:0 0 26px rgba(34,197,94,.4)}}
-.avbox span{{font-size:16px;font-weight:800;color:#E2E8F0;letter-spacing:.5px}}
-.vs-m{{font-size:26px;font-weight:900;color:{acc};background:#111827;border:2px solid {acc};padding:8px 16px;border-radius:999px}}
-.qcard{{background:#EFF6FF;border:2px solid #3B82F6;border-radius:18px;padding:18px 22px}}
+.avbox img{{width:162px;height:162px;border-radius:28px;object-fit:cover}}
+.avbox.blue img{{border:2.5px solid #38BDF8;box-shadow:0 0 26px rgba(56,189,248,.4)}}
+.avbox.green img{{border:2.5px solid #34D399;box-shadow:0 0 26px rgba(52,211,153,.4)}}
+.avbox span{{font-size:17.5px;font-weight:600;color:#E2E8F0;letter-spacing:.5px}}
+.vs-m{{font-size:26px;font-weight:700;color:{acc};background:rgba(255,255,255,0.06);border:1.5px solid {acc};padding:9px 18px;border-radius:999px}}
+.qcard{{background:linear-gradient(135deg,rgba(255,255,255,0.09),rgba(255,255,255,0.03));border:1.5px solid rgba(56,189,248,0.48);box-shadow:inset 0 1.5px 0 rgba(255,255,255,0.28);border-radius:20px;padding:20px 24px}}
 .inline-av{{display:flex;align-items:center;gap:16px}}
-.inline-av img{{width:98px;height:98px;border-radius:20px;border:2.5px solid #3B82F6;flex-shrink:0;object-fit:cover}}
-.qt-h{{font-size:15px;font-weight:800;color:#1D4ED8;letter-spacing:.4px;margin-bottom:6px}}
-.qt-b{{font-size:23px;font-weight:500;color:#0F172A;line-height:1.38}}.qt-b.big{{font-size:25px}}
-.cand-think{{background:#064E3B;border:2px solid #22C55E;border-radius:18px;padding:16px 20px;display:flex;align-items:center;gap:16px;color:#ECFDF5}}
-.cand-think img{{width:96px;height:96px;border-radius:20px;border:2.5px solid #22C55E;flex-shrink:0;object-fit:cover}}
-.th-lbl{{font-size:14.5px;font-weight:800;color:#6EE7B7;margin-bottom:5px}}
-.th-txt{{font-size:22px;font-weight:600;line-height:1.35}}
-.cta{{background:#111827;border:2px solid {acc};border-radius:16px;padding:15px 22px;display:flex;justify-content:space-between;align-items:center;color:#FFF;font-size:21px;font-weight:700}}
-.cta.amber{{background:{acc};color:{acc_fg};border-color:#FFF}}
-.btn{{background:{acc};color:{acc_fg};padding:8px 18px;border-radius:10px;font-size:19px;font-weight:800}}
-.btn.dk{{background:#090D16;color:{acc}}}
+.inline-av img{{width:98px;height:98px;border-radius:20px;border:2px solid #38BDF8;flex-shrink:0;object-fit:cover}}
+.qt-h{{font-size:18px;font-weight:600;color:#7DD3FC;letter-spacing:.4px;margin-bottom:6px}}
+.qt-b{{font-size:26px;font-weight:400;color:#F8FAFC;line-height:1.38;overflow-wrap:break-word}}.qt-b.big{{font-size:28px}}
+.cand-think{{background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(255,255,255,0.03));border:1.5px solid rgba(52,211,153,0.52);border-radius:20px;padding:18px 22px;display:flex;align-items:center;gap:16px;color:#ECFDF5}}
+.cand-think img{{width:96px;height:96px;border-radius:20px;border:2px solid #34D399;flex-shrink:0;object-fit:cover}}
+.th-lbl{{font-size:17.5px;font-weight:600;color:#6EE7B7;margin-bottom:5px}}
+.th-txt{{font-size:24px;font-weight:400;line-height:1.35}}
+.cta{{background:rgba(255,255,255,0.07);border:1.5px solid rgba(255,255,255,0.26);box-shadow:inset 0 1px 0 rgba(255,255,255,0.28);border-radius:18px;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;color:#FFF;font-size:22px;font-weight:500}}
+.cta.glow{{border-color:{acc}}}
+.btn{{background:rgba(56,189,248,0.2);border:1px solid {acc};color:#E0F2FE;padding:9px 19px;border-radius:11px;font-size:19.5px;font-weight:600}}
 </style></head>
 <body><div class="safe">{inner}</div></body></html>"""
 
@@ -1393,7 +1511,7 @@ html,body{{width:1080px;height:1920px;overflow:hidden;font-family:'Segoe UI','Ro
             print(f"[MockInterviewThumb] Playwright fallback due to: {exc}")
 
     from PIL import Image, ImageDraw
-    img = Image.new("RGB", (1080, 1920), (9, 15, 30))
+    img = Image.new("RGB", (1080, 1920), (0, 0, 0))
     dr = ImageDraw.Draw(img)
     dr.text((90, 360), f"{wm_handle} | {c_data.get('round_label', 'ROUND 01')}\n{c_data.get('q_text', '')}", fill=(56, 189, 248))
     img.save(out_path)

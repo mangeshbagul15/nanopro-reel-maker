@@ -108,7 +108,7 @@ SAFE_FIT_JS = """
         var areaOver = mainArea ? (mainArea.scrollHeight > mainArea.clientHeight + 3) : false;
         var horzOver = poster.scrollWidth > poster.clientWidth + 2;
         var tblOver = false;
-        var tbls = document.querySelectorAll('table, .code-w, .code-wrap, .code-body, .bbl, .card, .card-body, .cell, .tbl-wrap, .hero-stage, .svg-stage, .diff-wrap, .tbl-card');
+        var tbls = document.querySelectorAll('table, .code-w, .code-wrap, .code-body, .bbl, .glass-tile, .card, .card-body, .cell, .tbl-wrap, .hero-stage, .svg-stage, .diff-wrap, .tbl-card');
         for(var ti = 0; ti < tbls.length; ti++){
           if(tbls[ti].scrollWidth > tbls[ti].clientWidth + 4 || tbls[ti].scrollHeight > tbls[ti].clientHeight + 3){
             tblOver = true;

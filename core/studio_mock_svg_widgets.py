@@ -1,23 +1,16 @@
 """
-Bespoke Visual Widgets & Custom AI Vector SVG Renderer for Studio V41
-======================================================================
-Replaces the single repetitive 3-box layout with 9 topic-adaptive visual widgets:
-  1. custom_svg       - AI-authored or domain-tailored crisp vector architecture diagram
-  2. versus_matrix    - Side-by-side A vs B comparison table with winner callout
-  3. code_diff        - Broken/Slow (Red) vs Optimized/Fixed (Green) code + speedup badge
-  4. data_table       - Sample Input rows -> Query/Transform -> Output result preview
-  5. metric_bars      - Quantitative Latency / Memory / Cost benchmark comparison bars
-  6. incident_trace   - Production Alert / Error log -> Surgical Root-Cause & Guardrail
-  7. code             - Syntax-highlighted SQL/Python/Spark/CLI code + output strip
-  8. process_flow     - Pipeline Step 1 -> Step 2 -> Step 3 flow diagram + memory hooks
-  9. theory / mcq     - Structured conceptual pillars or 4-option MCQ with countdown
+Bespoke Crystal-Glass Visual Widgets & Safe Vector SVG Renderer for Studio V41
+==============================================================================
+Pure-Black OLED Crystal Glass edition with large, normal-weight, zero-clipping
+typography (`>= 20px` on-screen, `>= 20px` SVG labels, max 3 spacious diagram nodes)
+and simple readable code snippets.
 """
 
 from __future__ import annotations
 
 import html
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 
 def _esc(val: Any) -> str:
@@ -39,10 +32,11 @@ _CODE_FN = {
 }
 
 
-def highlight_code_html(code_text: str) -> str:
-    src = str(code_text or "").strip()
-    if not src:
+def highlight_code_html(code_text: str, max_lines: int = 6) -> str:
+    src_lines = [ln.rstrip() for ln in str(code_text or "").strip().splitlines() if ln.strip()]
+    if not src_lines:
         return ""
+    src = "\n".join(src_lines[:max_lines])
     token_re = re.compile(
         r"(#[^\n]*|--[^\n]*|'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\"|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)"
     )
@@ -70,8 +64,17 @@ def highlight_code_html(code_text: str) -> str:
     return "".join(out)
 
 
+def _normalize_svg_root(attrs: str) -> str:
+    cleaned = re.sub(r'\b(width|height)\s*=\s*"[^"]*"', "", attrs, flags=re.IGNORECASE).strip()
+    return f'<svg {cleaned} width="100%" height="auto" style="display:block;max-height:310px;font-family:\'Segoe UI\',Arial,sans-serif;">'
+
+
 def sanitize_custom_svg(svg_raw: str) -> str:
-    """Safely validates & normalizes AI-generated inline SVG diagrams for 4K Playwright rendering."""
+    """
+    Safely validates AI-generated SVG diagrams and prevents unreadable micro-text
+    or box-edge clipping (if cramped >3 horizontal boxes or overflowing text, returns ''
+    so clean 3-node Crystal Glass SVG fallback renders instead).
+    """
     raw = str(svg_raw or "").strip()
     if "<svg" not in raw.lower() or "</svg>" not in raw.lower():
         return ""
@@ -79,18 +82,36 @@ def sanitize_custom_svg(svg_raw: str) -> str:
     if not m:
         return ""
     svg = m.group(0)
-    # Strip any active scripts, foreign objects, external links, or inline event handlers
     svg = re.sub(r"<script[\s\S]*?</script>", "", svg, flags=re.IGNORECASE)
     svg = re.sub(r"<foreignObject[\s\S]*?</foreignObject>", "", svg, flags=re.IGNORECASE)
     svg = re.sub(r"\son\w+\s*=\s*(['\"])[\s\S]*?\1", "", svg, flags=re.IGNORECASE)
     svg = re.sub(r"https?://[^\s'\"]+", "", svg, flags=re.IGNORECASE)
-    if 'viewBox=' not in svg and 'viewbox=' not in svg.lower():
-        svg = re.sub(r"<svg\b", '<svg viewBox="0 0 860 320"', svg, count=1, flags=re.IGNORECASE)
+
+    # Reject cramped SVGs (>4 rectangles or very narrow boxes where phone downscale turns text zigzag)
+    rect_widths = [float(w) for w in re.findall(r'<rect\b[^>]*\bwidth\s*=\s*"(\d+(?:\.\d+)?)"', svg, flags=re.I)]
+    narrow_boxes = [w for w in rect_widths if 40.0 <= w < 190.0]
+    if len(narrow_boxes) >= 4 or len(rect_widths) > 6:
+        return ""
+
+    # Reject if any text label is overly long inside small box (prevents text overflowing rect border)
+    txt_contents = re.findall(r"<text\b[^>]*>([\s\S]*?)</text>", svg, flags=re.I)
+    if any(len(re.sub(r"<[^>]+>", "", t).strip()) > 28 for t in txt_contents):
+        return ""
+
+    if "viewBox=" not in svg and "viewbox=" not in svg.lower():
+        svg = re.sub(r"<svg\b", '<svg viewBox="0 0 860 220"', svg, count=1, flags=re.IGNORECASE)
     svg = re.sub(r"<svg\b([^>]*)>", lambda mm: _normalize_svg_root(mm.group(1)), svg, count=1, flags=re.IGNORECASE)
-    # Enforce minimum readable label sizing on AI-generated SVG text
+
+    # Enforce readable SVG font sizes >= 19px and clean normal/medium stroke weights
     svg = re.sub(
         r'font-size\s*=\s*"(\d+(?:\.\d+)?)"',
-        lambda fm: f'font-size="{max(15, int(float(fm.group(1))))}"',
+        lambda fm: f'font-size="{max(19, int(float(fm.group(1))))}"',
+        svg,
+        flags=re.IGNORECASE,
+    )
+    svg = re.sub(
+        r'font-weight\s*=\s*"(800|900|bold)"',
+        'font-weight="600"',
         svg,
         flags=re.IGNORECASE,
     )
@@ -99,146 +120,133 @@ def sanitize_custom_svg(svg_raw: str) -> str:
     return svg
 
 
-def _normalize_svg_root(attrs: str) -> str:
-    cleaned = re.sub(r'\b(width|height)\s*=\s*"[^"]*"', "", attrs, flags=re.IGNORECASE).strip()
-    return f'<svg {cleaned} width="100%" height="auto" style="display:block;max-height:360px;">'
+def _build_3box_crystal_svg(nodes: List[Dict[str, str]]) -> str:
+    """Renders 3 large, non-clipping Crystal Glass SVG boxes with glowing transit dots."""
+    n0 = nodes[0] if len(nodes) > 0 else {"title": "STAGE 1", "sub1": "Ingest Raw", "sub2": "Schema Check", "stroke": "#FBBF24", "fg": "#FDE68A"}
+    n1 = nodes[1] if len(nodes) > 1 else {"title": "STAGE 2", "sub1": "Transform", "sub2": "Idempotent", "stroke": "#38BDF8", "fg": "#7DD3FC"}
+    n2 = nodes[2] if len(nodes) > 2 else {"title": "STAGE 3", "sub1": "Serve BI", "sub2": "Zero Dupes", "stroke": "#34D399", "fg": "#6EE7B7"}
 
-
-def build_domain_svg_fallback(topic: str, flow_steps: Optional[List[Dict[str, Any]]] = None) -> str:
-    """Builds a crisp, topic-tailored vector architecture SVG when no custom SVG was returned."""
-    low = f" {str(topic or '').lower()} "
-
-    if any(k in low for k in ("snowflake", "micro-partition", "pruning", "warehouse", "clustering")):
+    def _box(x: int, w_b: int, n: Dict[str, str]) -> str:
+        cx = x + w_b // 2
+        st = n.get("stroke", "#38BDF8")
+        fg = n.get("fg", "#E0F2FE")
+        t = _esc((n.get("title") or "")[:16])
+        s1 = _esc((n.get("sub1") or "")[:20])
+        s2 = _esc((n.get("sub2") or "")[:20])
         return (
-            '<svg viewBox="0 0 860 300" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
-            'style="display:block;font-family:\'Segoe UI\',Arial,sans-serif;">'
-            '<rect width="860" height="300" rx="16" fill="#071426"/>'
-            '<rect x="24" y="24" width="230" height="252" rx="14" fill="#0F2744" stroke="#38BDF8" stroke-width="2"/>'
-            '<text x="139" y="58" text-anchor="middle" fill="#38BDF8" font-size="18" font-weight="700">SQL QUERY + METADATA</text>'
-            '<rect x="44" y="84" width="190" height="58" rx="10" fill="#163A63"/>'
-            '<text x="139" y="110" text-anchor="middle" fill="#F8FAFC" font-size="16" font-weight="600">WHERE date = Nov 25</text>'
-            '<text x="139" y="132" text-anchor="middle" fill="#7DD3FC" font-size="14">Min/Max Header Check</text>'
-            '<rect x="44" y="160" width="190" height="90" rx="10" fill="#064E3B" stroke="#10B981" stroke-width="1.5"/>'
-            '<text x="139" y="196" text-anchor="middle" fill="#6EE7B7" font-size="17" font-weight="700">92% SKIPPED</text>'
-            '<text x="139" y="222" text-anchor="middle" fill="#ECFDF5" font-size="15">Zero Cold Storage I/O</text>'
-            '<path d="M262 150 L318 150" stroke="#FACC15" stroke-width="4" stroke-linecap="round"/>'
-            '<polygon points="318,142 334,150 318,158" fill="#FACC15"/>'
-            '<rect x="342" y="24" width="494" height="252" rx="14" fill="#0B1B30" stroke="#29B5E8" stroke-width="2"/>'
-            '<text x="589" y="58" text-anchor="middle" fill="#29B5E8" font-size="18" font-weight="700">MICRO-PARTITION PRUNING (50-500MB)</text>'
-            '<rect x="368" y="86" width="132" height="156" rx="12" fill="#1E293B" stroke="#475569" stroke-dasharray="6,4" stroke-width="2"/>'
-            '<text x="434" y="148" text-anchor="middle" fill="#94A3B8" font-size="17" font-weight="700">Part P1</text>'
-            '<text x="434" y="176" text-anchor="middle" fill="#64748B" font-size="14">Nov 01-10</text>'
-            '<text x="434" y="204" text-anchor="middle" fill="#94A3B8" font-size="14">PRUNED X</text>'
-            '<rect x="524" y="86" width="132" height="156" rx="12" fill="#1E293B" stroke="#475569" stroke-dasharray="6,4" stroke-width="2"/>'
-            '<text x="590" y="148" text-anchor="middle" fill="#94A3B8" font-size="17" font-weight="700">Part P2</text>'
-            '<text x="590" y="176" text-anchor="middle" fill="#64748B" font-size="14">Nov 11-20</text>'
-            '<text x="590" y="204" text-anchor="middle" fill="#94A3B8" font-size="14">PRUNED X</text>'
-            '<rect x="680" y="86" width="132" height="156" rx="12" fill="#064E3B" stroke="#22C55E" stroke-width="3"/>'
-            '<text x="746" y="148" text-anchor="middle" fill="#4ADE80" font-size="18" font-weight="700">Part P3</text>'
-            '<text x="746" y="176" text-anchor="middle" fill="#ECFDF5" font-size="15">Nov 21-30</text>'
-            '<text x="746" y="206" text-anchor="middle" fill="#FACC15" font-size="15" font-weight="700">SCANNED OK</text>'
-            '</svg>'
+            f'<rect x="{x}" y="18" width="{w_b}" height="176" rx="20" fill="rgba(255,255,255,0.045)" stroke="{st}" stroke-width="2.2"/>'
+            f'<text x="{cx}" y="70" text-anchor="middle" fill="{fg}" font-size="23" font-weight="600">{t}</text>'
+            f'<text x="{cx}" y="112" text-anchor="middle" fill="#F8FAFC" font-size="19" font-weight="400">{s1}</text>'
+            f'<text x="{cx}" y="148" text-anchor="middle" fill="#CBD5E1" font-size="18" font-weight="400">{s2}</text>'
         )
 
-    if any(k in low for k in ("aws", "s3", "glue", "athena", "redshift", "ec2", "lambda", "lake")):
-        return (
-            '<svg viewBox="0 0 860 300" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
-            'style="display:block;font-family:\'Segoe UI\',Arial,sans-serif;">'
-            '<rect width="860" height="300" rx="16" fill="#0E1420"/>'
-            '<rect x="26" y="62" width="176" height="176" rx="14" fill="#1E293B" stroke="#F59E0B" stroke-width="2.5"/>'
-            '<text x="114" y="114" text-anchor="middle" fill="#FBBF24" font-size="19" font-weight="700">S3 DATA LAKE</text>'
-            '<text x="114" y="146" text-anchor="middle" fill="#E2E8F0" font-size="15">Parquet / Snappy</text>'
-            '<text x="114" y="174" text-anchor="middle" fill="#94A3B8" font-size="14">Partitioned dt=...</text>'
-            '<text x="114" y="206" text-anchor="middle" fill="#4ADE80" font-size="14" font-weight="700">$0.023 / GB</text>'
-            '<path d="M210 150 L256 150" stroke="#FACC15" stroke-width="4"/><polygon points="256,142 272,150 256,158" fill="#FACC15"/>'
-            '<rect x="280" y="62" width="176" height="176" rx="14" fill="#172554" stroke="#38BDF8" stroke-width="2.5"/>'
-            '<text x="368" y="114" text-anchor="middle" fill="#38BDF8" font-size="19" font-weight="700">AWS GLUE</text>'
-            '<text x="368" y="146" text-anchor="middle" fill="#E2E8F0" font-size="15">Crawler + Catalog</text>'
-            '<text x="368" y="174" text-anchor="middle" fill="#94A3B8" font-size="14">Serverless PySpark</text>'
-            '<text x="368" y="206" text-anchor="middle" fill="#7DD3FC" font-size="14" font-weight="700">Schema Registry</text>'
-            '<path d="M464 150 L510 150" stroke="#FACC15" stroke-width="4"/><polygon points="510,142 526,150 510,158" fill="#FACC15"/>'
-            '<rect x="534" y="62" width="300" height="176" rx="14" fill="#064E3B" stroke="#22C55E" stroke-width="2.5"/>'
-            '<text x="684" y="114" text-anchor="middle" fill="#4ADE80" font-size="19" font-weight="700">ATHENA / REDSHIFT</text>'
-            '<text x="684" y="146" text-anchor="middle" fill="#ECFDF5" font-size="15">Columnar Scan + Pushdown</text>'
-            '<text x="684" y="176" text-anchor="middle" fill="#A7F3D0" font-size="14">90% Less Bytes Scanned</text>'
-            '<text x="684" y="208" text-anchor="middle" fill="#FACC15" font-size="15" font-weight="700">BI &amp; SQL Analytics</text>'
-            '</svg>'
-        )
-
-    if any(k in low for k in ("airflow", "dag", "orchestr", "scheduler", "sensor")):
-        return (
-            '<svg viewBox="0 0 860 300" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
-            'style="display:block;font-family:\'Segoe UI\',Arial,sans-serif;">'
-            '<rect width="860" height="300" rx="16" fill="#071824"/>'
-            '<rect x="26" y="34" width="210" height="232" rx="14" fill="#0F293A" stroke="#06B6D4" stroke-width="2.5"/>'
-            '<text x="131" y="76" text-anchor="middle" fill="#22D3EE" font-size="18" font-weight="700">SCHEDULER + DAG</text>'
-            '<text x="131" y="118" text-anchor="middle" fill="#F8FAFC" font-size="15">1. Deferrable Sensor</text>'
-            '<text x="131" y="154" text-anchor="middle" fill="#94A3B8" font-size="14">Zero Idle Worker Slot</text>'
-            '<text x="131" y="200" text-anchor="middle" fill="#4ADE80" font-size="15" font-weight="700">Idempotent Run-ID</text>'
-            '<text x="131" y="230" text-anchor="middle" fill="#CBD5E1" font-size="14">Retries + SLA Alert</text>'
-            '<path d="M244 102 L322 86" stroke="#38BDF8" stroke-width="3.5"/><path d="M244 198 L322 214" stroke="#38BDF8" stroke-width="3.5"/>'
-            '<rect x="330" y="38" width="220" height="92" rx="12" fill="#172554" stroke="#3B82F6" stroke-width="2"/>'
-            '<text x="440" y="78" text-anchor="middle" fill="#93C5FD" font-size="17" font-weight="700">EXTRACT + VALIDATE</text>'
-            '<text x="440" y="106" text-anchor="middle" fill="#E2E8F0" font-size="14">Schema &amp; Row DQ Gate</text>'
-            '<rect x="330" y="168" width="220" height="92" rx="12" fill="#1E1B4B" stroke="#8B5CF6" stroke-width="2"/>'
-            '<text x="440" y="208" text-anchor="middle" fill="#C4B5FD" font-size="17" font-weight="700">CHECKPOINT STATE</text>'
-            '<text x="440" y="236" text-anchor="middle" fill="#E2E8F0" font-size="14">XCom Key / Metadata DB</text>'
-            '<path d="M558 86 L626 144" stroke="#22C55E" stroke-width="3.5"/><path d="M558 214 L626 158" stroke="#22C55E" stroke-width="3.5"/>'
-            '<rect x="634" y="88" width="200" height="124" rx="14" fill="#064E3B" stroke="#22C55E" stroke-width="2.5"/>'
-            '<text x="734" y="138" text-anchor="middle" fill="#4ADE80" font-size="18" font-weight="700">ATOMIC LOAD</text>'
-            '<text x="734" y="168" text-anchor="middle" fill="#ECFDF5" font-size="14">Safe Backfill &amp; Zero Dupes</text>'
-            '</svg>'
-        )
-
-    # Generic clean 3-stage pipeline vector diagram populated from flow_steps if provided
-    st = list(flow_steps or [])
-    s0 = _esc((st[0] if len(st) > 0 else {}).get("title") or "1. Ingest & Validate")
-    d0 = _esc((st[0] if len(st) > 0 else {}).get("desc") or "Schema & DQ Checks")
-    s1 = _esc((st[1] if len(st) > 1 else {}).get("title") or "2. Transform / Partition")
-    d1 = _esc((st[1] if len(st) > 1 else {}).get("desc") or "Idempotent Compute")
-    s2 = _esc((st[2] if len(st) > 2 else {}).get("title") or "3. Atomic Serve")
-    d2 = _esc((st[2] if len(st) > 2 else {}).get("desc") or "Zero Dupes & SLA Safe")
     return (
-        '<svg viewBox="0 0 860 280" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
-        'style="display:block;font-family:\'Segoe UI\',Arial,sans-serif;">'
-        '<rect width="860" height="280" rx="16" fill="#091324"/>'
-        '<rect x="24" y="54" width="236" height="172" rx="14" fill="#2A1215" stroke="#F43F5E" stroke-width="2.5"/>'
-        f'<text x="142" y="114" text-anchor="middle" fill="#FB7185" font-size="18" font-weight="700">{s0[:24]}</text>'
-        f'<text x="142" y="152" text-anchor="middle" fill="#F8FAFC" font-size="15">{d0[:28]}</text>'
-        '<path d="M268 140 L306 140" stroke="#FACC15" stroke-width="4"/><polygon points="306,132 320,140 306,148" fill="#FACC15"/>'
-        '<rect x="324" y="54" width="236" height="172" rx="14" fill="#172554" stroke="#38BDF8" stroke-width="2.5"/>'
-        f'<text x="442" y="114" text-anchor="middle" fill="#38BDF8" font-size="18" font-weight="700">{s1[:24]}</text>'
-        f'<text x="442" y="152" text-anchor="middle" fill="#F8FAFC" font-size="15">{d1[:28]}</text>'
-        '<path d="M568 140 L606 140" stroke="#FACC15" stroke-width="4"/><polygon points="606,132 620,140 606,148" fill="#FACC15"/>'
-        '<rect x="624" y="54" width="212" height="172" rx="14" fill="#064E3B" stroke="#22C55E" stroke-width="2.5"/>'
-        f'<text x="730" y="114" text-anchor="middle" fill="#4ADE80" font-size="18" font-weight="700">{s2[:24]}</text>'
-        f'<text x="730" y="152" text-anchor="middle" fill="#ECFDF5" font-size="15">{d2[:28]}</text>'
-        '</svg>'
+        '<svg viewBox="0 0 860 212" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
+        'style="display:block;max-height:290px;font-family:\'Segoe UI\',Arial,sans-serif;">'
+        + _box(12, 236, n0)
+        + '<line x1="254" y1="106" x2="294" y2="106" stroke="rgba(56,189,248,0.65)" stroke-width="3"/>'
+        + '<polygon points="294,97 310,106 294,115" fill="#38BDF8"/>'
+        + '<circle cx="276" cy="106" r="11" fill="rgba(56,189,248,0.28)"/><circle cx="276" cy="106" r="6" fill="#38BDF8"/>'
+        + _box(314, 232, n1)
+        + '<line x1="552" y1="106" x2="592" y2="106" stroke="rgba(52,211,153,0.65)" stroke-width="3"/>'
+        + '<polygon points="592,97 608,106 592,115" fill="#34D399"/>'
+        + '<circle cx="574" cy="106" r="11" fill="rgba(52,211,153,0.28)"/><circle cx="574" cy="106" r="6" fill="#34D399"/>'
+        + _box(612, 236, n2)
+        + '</svg>'
     )
 
 
+def build_domain_svg_fallback(topic: str, flow_steps: Optional[List[Dict[str, Any]]] = None) -> str:
+    """Builds a spacious 3-box Crystal Glass SVG diagram that never clips or blurs at mobile width."""
+    low = f" {str(topic or '').lower()} "
+
+    if any(k in low for k in ("snowflake", "micro-partition", "pruning", "clustering")):
+        return _build_3box_crystal_svg([
+            {"title": "SQL FILTER", "sub1": "WHERE dt = Nov 25", "sub2": "Header Check", "stroke": "#38BDF8", "fg": "#7DD3FC"},
+            {"title": "PRUNED 92%", "sub1": "Part P1..P9 Skipped", "sub2": "Zero Cold Scan", "stroke": "#FBBF24", "fg": "#FDE68A"},
+            {"title": "PART P10 HIT", "sub1": "Nov 21-30 Only", "sub2": "Fast Sub-Second", "stroke": "#34D399", "fg": "#6EE7B7"},
+        ])
+
+    if any(k in low for k in ("aws", "s3", "glue", "athena", "redshift", "ec2", "lambda", "lake")):
+        return _build_3box_crystal_svg([
+            {"title": "S3 DATA LAKE", "sub1": "Parquet + Snappy", "sub2": "Partition dt=...", "stroke": "#FBBF24", "fg": "#FDE68A"},
+            {"title": "AWS GLUE", "sub1": "Serverless Spark", "sub2": "Schema Registry", "stroke": "#38BDF8", "fg": "#7DD3FC"},
+            {"title": "ATHENA SQL", "sub1": "Columnar Pushdown", "sub2": "90% Less Scan", "stroke": "#34D399", "fg": "#6EE7B7"},
+        ])
+
+    if any(k in low for k in ("airflow", "dag", "orchestr", "scheduler", "sensor")):
+        return _build_3box_crystal_svg([
+            {"title": "AIRFLOW DAG", "sub1": "Deferrable Sensor", "sub2": "Zero Worker Hold", "stroke": "#38BDF8", "fg": "#7DD3FC"},
+            {"title": "DQ + STATE", "sub1": "Schema & Row Gate", "sub2": "Checkpoint Run-ID", "stroke": "#A78BFA", "fg": "#DDD6FE"},
+            {"title": "ATOMIC LOAD", "sub1": "Safe Idempotent", "sub2": "Zero Dupes / SLA", "stroke": "#34D399", "fg": "#6EE7B7"},
+        ])
+
+    if any(k in low for k in ("ci/cd", "cicd", "deploy", "git", "banking", "pii", "security")):
+        return _build_3box_crystal_svg([
+            {"title": "GIT + SCAN", "sub1": "SQL Lint & PII", "sub2": "Unit Check Gate", "stroke": "#38BDF8", "fg": "#7DD3FC"},
+            {"title": "SHADOW UAT", "sub1": "Masked Prod Data", "sub2": "Great Expectations", "stroke": "#FBBF24", "fg": "#FDE68A"},
+            {"title": "BLUE-GREEN", "sub1": "Instant Switch", "sub2": "Safe Rollback", "stroke": "#34D399", "fg": "#6EE7B7"},
+        ])
+
+    st = list(flow_steps or [])
+    if len(st) >= 3:
+        return _build_3box_crystal_svg([
+            {"title": str(st[0].get("title") or "1. Ingest"), "sub1": str(st[0].get("desc") or "Validate Input"), "sub2": "Stage Ready", "stroke": "#FB7185", "fg": "#FECDD3"},
+            {"title": str(st[1].get("title") or "2. Process"), "sub1": str(st[1].get("desc") or "Transform Safe"), "sub2": "Checkpoint", "stroke": "#38BDF8", "fg": "#7DD3FC"},
+            {"title": str(st[2].get("title") or "3. Serve"), "sub1": str(st[2].get("desc") or "Atomic Output"), "sub2": "Zero Dupes", "stroke": "#34D399", "fg": "#6EE7B7"},
+        ])
+
+    return _build_3box_crystal_svg([
+        {"title": "1. INGEST", "sub1": "Schema & DQ Gate", "sub2": "Reject Bad Rows", "stroke": "#FB7185", "fg": "#FECDD3"},
+        {"title": "2. COMPUTE", "sub1": "Pruned Partition", "sub2": "Idempotent Run", "stroke": "#38BDF8", "fg": "#7DD3FC"},
+        {"title": "3. SERVE SLA", "sub1": "Atomic Snapshot", "sub2": "Zero Duplicates", "stroke": "#34D399", "fg": "#6EE7B7"},
+    ])
+
+
 def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: str = "") -> str:
-    """
-    Renders the active AI-chosen rich visual widget (`custom_svg`, `versus_matrix`, `code_diff`,
-    `data_table`, `metric_bars`, `incident_trace`, `code`, `process_flow`, `theory`, `mcq`)
-    cleanly without forcing every video into a single 3-box template.
-    """
+    """Renders any of the 9 topic-adaptive Crystal Glass visual widgets with spacious non-clipping text."""
     ans_mode = str(card.get("answer_mode") or "theory").lower().strip()
     intro = _esc(card.get("answer_intro") or "")
     intro_html = f'<div class="msg">{intro}</div>' if intro else ""
 
     if ans_mode == "custom_svg":
-        svg_clean = sanitize_custom_svg(card.get("custom_svg") or "")
-        if not svg_clean:
-            svg_clean = build_domain_svg_fallback(topic_hint or card.get("domain_label") or "", card.get("flow_steps"))
-        svg_title = _esc(card.get("svg_title") or "LIVE ARCHITECTURE DIAGRAM")
+        svg_nodes = card.get("svg_nodes")
+        if isinstance(svg_nodes, list) and len(svg_nodes) >= 3:
+            svg_clean = _build_3box_crystal_svg([
+                {
+                    "title": str(svg_nodes[0].get("title") or "STAGE 1"),
+                    "sub1": str(svg_nodes[0].get("sub1") or ""),
+                    "sub2": str(svg_nodes[0].get("sub2") or ""),
+                    "stroke": "#FBBF24",
+                    "fg": "#FDE68A",
+                },
+                {
+                    "title": str(svg_nodes[1].get("title") or "STAGE 2"),
+                    "sub1": str(svg_nodes[1].get("sub1") or ""),
+                    "sub2": str(svg_nodes[1].get("sub2") or ""),
+                    "stroke": "#38BDF8",
+                    "fg": "#7DD3FC",
+                },
+                {
+                    "title": str(svg_nodes[2].get("title") or "STAGE 3"),
+                    "sub1": str(svg_nodes[2].get("sub1") or ""),
+                    "sub2": str(svg_nodes[2].get("sub2") or ""),
+                    "stroke": "#34D399",
+                    "fg": "#6EE7B7",
+                },
+            ])
+        else:
+            svg_clean = sanitize_custom_svg(card.get("custom_svg") or "")
+            if not svg_clean:
+                svg_clean = build_domain_svg_fallback(topic_hint or card.get("domain_label") or "", card.get("flow_steps"))
+        svg_title = _esc(card.get("svg_title") or "LIVE CRYSTAL BLUEPRINT")
         mem_kw = list(card.get("memory_keywords") or [])[:3]
         chips = (
             '<div class="chip-bar">' + "".join(f'<span class="mchip"><b>{_esc(m.get("key") or "")}:</b> {_esc(m.get("note") or "")}</span>' for m in mem_kw) + "</div>"
             if mem_kw and beat_idx <= 2
             else ""
         )
-        return f'{intro_html}<div class="svg-stage"><div class="svg-hdr"><span>{svg_title}</span><span>VECTOR 4K</span></div><div class="svg-wrap">{svg_clean}</div></div>{chips}'
+        return f'{intro_html}<div class="svg-stage"><div class="svg-hdr"><span>{svg_title}</span><span>&#9679; LIVE FLOW</span></div><div class="svg-wrap">{svg_clean}</div></div>{chips}'
 
     if ans_mode == "versus_matrix":
         vh = list(card.get("versus_headers") or ["Criteria", "Option A", "Option B"])[:3]
@@ -253,23 +261,23 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
         return f'{intro_html}<div class="tbl-card"><table class="v-tbl"><thead><tr>{ths}</tr></thead><tbody>{rows}</tbody></table></div>{win_html}'
 
     if ans_mode == "code_diff":
-        bad_c = highlight_code_html(card.get("bad_code") or card.get("code_snippet") or "# Slow full scan\ndf.collect()")
-        good_c = highlight_code_html(card.get("good_code") or "# Fast pruned stream\ndf.filter(dt).write()")
+        bad_c = highlight_code_html(card.get("bad_code") or card.get("code_snippet") or "# Slow full scan\ndf.collect()", max_lines=3)
+        good_c = highlight_code_html(card.get("good_code") or "# Fast pruned write\ndf.filter(dt).write()", max_lines=3)
         sp_badge = _esc(card.get("speedup_badge") or "10x Faster")
         return (
             f'{intro_html}'
             f'<div class="diff-wrap">'
             f'<div class="diff-box bad"><div class="d-bar"><span>&#10007; BROKEN / SLOW</span><span>AVOID</span></div><pre class="cw-pre">{bad_c}</pre></div>'
-            f'<div class="diff-box good"><div class="d-bar"><span>&#10003; PRODUCTION FIX</span><span class="sp-pill">{sp_badge}</span></div><pre class="cw-pre">{good_c}</pre></div>'
+            f'<div class="diff-box good"><div class="d-bar"><span>&#10003; SIMPLE FIX</span><span class="sp-pill">{sp_badge}</span></div><pre class="cw-pre">{good_c}</pre></div>'
             f'</div>'
         )
 
     if ans_mode == "data_table":
         th_l = list(card.get("table_headers") or ["ID", "CUST", "AMT"])[:4]
-        tr_l = list(card.get("table_rows") or [["101", "Asha", "5000"], ["102", "Ravi", "2000"]])[:4]
+        tr_l = list(card.get("table_rows") or [["101", "Asha", "5000"], ["102", "Ravi", "2000"]])[:3]
         ths = "".join(f"<th>{_esc(h)}</th>" for h in th_l)
         rows = "".join("<tr>" + "".join(f"<td>{_esc(v)}</td>" for v in list(r)[:4]) + "</tr>" for r in tr_l)
-        q_code = highlight_code_html(card.get("code_snippet") or "SELECT * FROM txns WHERE amt > 3000;")
+        q_code = highlight_code_html(card.get("code_snippet") or "SELECT * FROM txns WHERE amt > 3000;", max_lines=4)
         out_res = _esc(card.get("code_output") or "-> Output: 101 | Asha | 5000")
         return (
             f'{intro_html}'
@@ -296,7 +304,7 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
 
     if ans_mode == "incident_trace":
         a_title = _esc(card.get("alert_title") or "P1 PROD ALERT: SLA BREACH / OOM")
-        tr_lines = list(card.get("trace_lines") or ["ERR 10:14 Executor OOM on skewed key=NULL", "FIX: Salt join keys + enable AQE skewJoin"])[:3]
+        tr_lines = list(card.get("trace_lines") or ["ERR 10:14 Executor OOM on skewed key", "FIX: Salt join keys + enable AQE"])[:3]
         t_html = "".join(f'<div class="tr-ln">{_esc(ln)}</div>' for ln in tr_lines)
         fix_pts = list(card.get("theory_points") or [])[:2]
         f_html = "".join(f'<div class="pt"><b>{_esc(p.get("title") or "Fix")}:</b> {_esc(p.get("desc") or "")}</div>' for p in fix_pts)
@@ -305,7 +313,7 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
     if ans_mode == "code":
         c_fn = _esc(card.get("code_filename") or "solution.py")
         c_lg = _esc(card.get("code_lang") or "Code")
-        c_html = highlight_code_html(card.get("code_snippet") or "")
+        c_html = highlight_code_html(card.get("code_snippet") or "", max_lines=5)
         c_out = _esc(card.get("code_output") or "")
         out_html = f'<div class="out-bar">{c_out}</div>' if c_out else ""
         return f'{intro_html}<div class="code-w"><div class="cw-bar"><span>{c_fn}</span><span>{c_lg}</span></div><pre class="cw-pre">{c_html}</pre>{out_html}</div>'
@@ -331,38 +339,40 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
     pt_html = "".join(f'<div class="pt"><b>{_esc(p.get("title") or "Point")}:</b> {_esc(p.get("desc") or "")}</div>' for p in pts)
     mem_kw = list(card.get("memory_keywords") or [])[:3]
     m_cards = "".join(f'<div class="mnode"><b>{_esc(m.get("key") or "")}</b>{_esc(m.get("note") or "")}</div>' for m in mem_kw)
-    m_html = f'<div class="mem"><div class="mem-t">&#129504; BRAIN MEMORY MAPPING KEYWORDS</div><div class="mem-g">{m_cards}</div></div>' if mem_kw else ""
+    m_html = f'<div class="mem"><div class="mem-t">&#129504; MEMORY KEYWORDS</div><div class="mem-g">{m_cards}</div></div>' if mem_kw else ""
     return f'{intro_html}<div class="pts">{pt_html}</div>{m_html}'
 
 
 WIDGET_CSS = """
-.svg-stage{background:#071121;border:2px solid #1E3A5F;border-radius:14px;overflow:hidden}
-.svg-hdr{background:#0F213B;padding:8px 15px;display:flex;justify-content:space-between;align-items:center;font-size:15.5px;font-weight:700;color:#7DD3FC;border-bottom:1px solid #1E3A5F}
+.svg-stage{background:rgba(255,255,255,0.035);border:1.5px solid rgba(255,255,255,0.22);border-radius:16px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,0.22)}
+.svg-hdr{background:rgba(255,255,255,0.05);padding:9px 16px;display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:600;color:#BAE6FD;border-bottom:1px solid rgba(255,255,255,0.14)}
 .svg-wrap{padding:10px;display:flex;justify-content:center;align-items:center}
-.chip-bar{display:flex;flex-wrap:wrap;gap:8px}
-.mchip{background:#F0FDF4;border:1px solid #86EFAC;border-radius:9px;padding:7px 12px;font-size:17.5px;font-weight:500;color:#065F46}
-.tbl-card{background:#FFF;border:1.5px solid #CBD5E1;border-radius:12px;overflow:hidden}
-table.v-tbl{width:100%;border-collapse:collapse;font-size:19.5px}
-table.v-tbl th{background:#EFF6FF;color:#1D4ED8;font-weight:700;text-align:left;padding:9px 12px;border-bottom:2px solid #BFDBFE}
-table.v-tbl td{padding:8px 12px;color:#0F172A;font-weight:500;border-bottom:1px solid #E2E8F0;line-height:1.3}
-table.v-tbl td.c-key{font-weight:700;color:#1E3A8A;background:#F8FAFC}
+.chip-bar{display:flex;flex-wrap:wrap;gap:9px}
+.mchip{background:rgba(16,185,129,0.12);border:1px solid rgba(52,211,153,0.45);border-radius:10px;padding:8px 13px;font-size:19.5px;font-weight:400;color:#ECFDF5;overflow-wrap:anywhere}
+.mchip b{color:#6EE7B7;font-weight:600}
+.tbl-card{background:rgba(255,255,255,0.04);border:1.5px solid rgba(255,255,255,0.22);border-radius:14px;overflow:hidden}
+table.v-tbl{width:100%;border-collapse:collapse;font-size:21.5px;table-layout:fixed}
+table.v-tbl th{background:rgba(56,189,248,0.12);color:#7DD3FC;font-weight:600;text-align:left;padding:11px 14px;border-bottom:1px solid rgba(255,255,255,0.16);word-break:break-word}
+table.v-tbl td{padding:10px 14px;color:#F8FAFC;font-weight:400;border-bottom:1px solid rgba(255,255,255,0.08);line-height:1.34;word-break:break-word}
+table.v-tbl td.c-key{font-weight:600;color:#BAE6FD;background:rgba(255,255,255,0.03)}
 table.v-tbl tr:last-child td{border-bottom:none}
-.win-note{background:#ECFDF5;border-left:4px solid #10B981;border-radius:8px;padding:9px 13px;font-size:20px;font-weight:500;color:#065F46}
-.diff-wrap{display:flex;flex-direction:column;gap:9px}
-.diff-box{border-radius:12px;overflow:hidden;border:2px solid #30363D;background:#0D1117}
-.diff-box.bad{border-color:#EF4444}.diff-box.good{border-color:#22C55E}
-.d-bar{padding:7px 14px;font-size:15.5px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
-.diff-box.bad .d-bar{background:#2A1215;color:#FCA5A5}.diff-box.good .d-bar{background:#063B27;color:#86EFAC}
-.sp-pill{background:#22C55E;color:#052E16;padding:2px 10px;border-radius:999px;font-size:14.5px;font-weight:800}
-.dt-grid{display:flex;flex-direction:column;gap:9px}
-.out-bar{background:#052E16;color:#86EFAC;font-family:'Consolas',monospace;font-size:18px;font-weight:500;padding:8px 14px;border-top:1px solid #14532D}
-.mbar-box{background:#0A1221;border:1.5px solid #334155;border-radius:12px;padding:13px 16px;display:flex;flex-direction:column;gap:11px}
-.mbar-row{display:flex;flex-direction:column;gap:5px}
-.mbar-top{display:flex;justify-content:space-between;font-size:19px;font-weight:500;color:#F8FAFC}
-.mbar-top b{color:#FACC15;font-weight:700}
-.mbar-tr{height:14px;background:#1E293B;border-radius:999px;overflow:hidden}
-.mbar-fl{height:100%;border-radius:999px}.mbar-fl.warn{background:#F43F5E}.mbar-fl.ok{background:#22C55E}
-.inc-box{background:#1F0D10;border:2px solid #F43F5E;border-radius:12px;overflow:hidden}
-.inc-hdr{background:#991B1B;color:#FEE2E2;padding:8px 14px;font-size:16.5px;font-weight:700}
-.inc-logs{padding:10px 14px;font-family:'Consolas',monospace;font-size:18px;color:#FECACA;display:flex;flex-direction:column;gap:5px}
+.win-note{background:rgba(16,185,129,0.12);border-left:4px solid #34D399;border-radius:10px;padding:10px 15px;font-size:21px;font-weight:400;color:#ECFDF5;line-height:1.35;overflow-wrap:break-word}
+.win-note b{color:#6EE7B7;font-weight:600}
+.diff-wrap{display:flex;flex-direction:column;gap:10px}
+.diff-box{border-radius:14px;overflow:hidden;border:1.5px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.035)}
+.diff-box.bad{border-color:rgba(251,113,133,0.58)}.diff-box.good{border-color:rgba(52,211,153,0.65)}
+.d-bar{padding:8px 15px;font-size:18px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.diff-box.bad .d-bar{background:rgba(244,63,94,0.14);color:#FECDD3}.diff-box.good .d-bar{background:rgba(16,185,129,0.14);color:#A7F3D0}
+.sp-pill{background:rgba(52,211,153,0.22);border:1px solid #34D399;color:#ECFDF5;padding:3px 12px;border-radius:999px;font-size:17px;font-weight:600}
+.dt-grid{display:flex;flex-direction:column;gap:10px}
+.out-bar{background:rgba(16,185,129,0.12);color:#A7F3D0;font-family:'Consolas',monospace;font-size:19.5px;font-weight:400;padding:9px 15px;border-top:1px solid rgba(52,211,153,0.3);overflow-wrap:anywhere}
+.mbar-box{background:rgba(255,255,255,0.04);border:1.5px solid rgba(255,255,255,0.2);border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:13px}
+.mbar-row{display:flex;flex-direction:column;gap:6px}
+.mbar-top{display:flex;justify-content:space-between;font-size:21px;font-weight:400;color:#F8FAFC;gap:10px}
+.mbar-top b{color:#FDE68A;font-weight:600;flex-shrink:0}
+.mbar-tr{height:15px;background:rgba(255,255,255,0.08);border-radius:999px;overflow:hidden}
+.mbar-fl{height:100%;border-radius:999px}.mbar-fl.warn{background:#FB7185}.mbar-fl.ok{background:#34D399}
+.inc-box{background:rgba(244,63,94,0.07);border:1.5px solid rgba(251,113,133,0.58);border-radius:14px;overflow:hidden}
+.inc-hdr{background:rgba(244,63,94,0.2);color:#FFE4E6;padding:9px 15px;font-size:18.5px;font-weight:600}
+.inc-logs{padding:12px 15px;font-family:'Consolas',monospace;font-size:20px;font-weight:400;color:#F8FAFC;display:flex;flex-direction:column;gap:7px;overflow-wrap:anywhere}
 """
