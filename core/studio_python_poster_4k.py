@@ -539,22 +539,22 @@ def _build_python_poster_4k_html(
     comp = _esc(poster.get("complexity_badge") or "Time O(n)")
 
     q_text = _esc(poster.get("question_hinglish") or "")
-    q_fs = 26.5 if len(q_text) <= 135 else (24 if len(q_text) <= 210 else 21.5)
+    q_fs = 27.5 if len(q_text) <= 135 else (25 if len(q_text) <= 210 else 22.5)
     chips = [str(c) for c in (poster.get("constraints") or [])[:4]]
     chips_html = "".join(f'<span class="chip">{_esc(c)}</span>' for c in chips)
 
     code_raw = str(poster.get("python_code") or "print('Python')")
     code_lines = code_raw.splitlines()
     n_lines = len(code_lines)
-    code_fs = 26 if n_lines <= 8 else (23.5 if n_lines <= 12 else (21.5 if n_lines <= 16 else 19.5))
-    code_lh = 1.50 if n_lines <= 10 else (1.42 if n_lines <= 15 else 1.34)
+    code_fs = 27.5 if n_lines <= 8 else (25 if n_lines <= 12 else (23 if n_lines <= 16 else 21))
+    code_lh = 1.48 if n_lines <= 10 else (1.40 if n_lines <= 15 else 1.32)
     hi_ln = int(poster.get("highlight_line") or 0)
     code_html = _highlight_python_lines(code_raw, highlight_line=hi_ln)
     fname = _esc(poster.get("file_name") or "solution.py")
 
     out_raw = str(poster.get("output_text") or ">>> OK")
     out_lines = len(out_raw.splitlines())
-    out_fs = 23 if out_lines <= 2 else (21 if out_lines <= 4 else 19)
+    out_fs = 24.5 if out_lines <= 2 else (22.5 if out_lines <= 4 else 20)
     trace_pills = [str(tp) for tp in (poster.get("trace_pills") or [])[:4]]
     trace_html = "".join(f'<span class="tpill">{_esc(tp)}</span>' for tp in trace_pills)
 
@@ -567,7 +567,7 @@ def _build_python_poster_4k_html(
         for c_i, val in enumerate(list(row)[:3]):
             cells_td.append(f"<td><b>{_esc(val)}</b></td>" if c_i == 0 else f"<td>{_esc(val)}</td>")
         fu_rows_html.append(f"<tr>{''.join(cells_td)}</tr>")
-    fu_fs = 21.5 if len(fu_row_list) <= 3 else 19.5
+    fu_fs = 22.5 if len(fu_row_list) <= 3 else 20.5
     fu_tip = _esc(poster.get("followup_tip") or "")
 
     kara_block = "" if hide_subs else '<div class="kara"><div class="kpill" id="kara"></div></div>'
@@ -613,30 +613,30 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Robo
 .scroll-box::-webkit-scrollbar{{width:6px}}
 .scroll-box::-webkit-scrollbar-thumb{{background:rgba(100,116,139,.45);border-radius:99px}}
 .cbody{{padding:17px 22px;display:flex;flex-direction:column;gap:11px}}
-.qtxt{{font-size:{q_fs}px;font-weight:500;color:#1E293B;line-height:1.42}}
+.qtxt{{font-size:{q_fs}px;font-weight:500;color:#0F172A;line-height:1.40}}
 .chips{{display:flex;flex-wrap:wrap;gap:9px}}
-.chip{{background:#FFF7ED;border:1px solid #FDBA74;color:#9A3412;font-size:18.5px;font-weight:600;padding:6px 14px;border-radius:8px}}
+.chip{{background:#FFF7ED;border:1px solid #FDBA74;color:#9A3412;font-size:19.5px;font-weight:500;padding:6px 14px;border-radius:8px}}
 .code-wrap{{background:#0D1117;display:flex;flex-direction:column;min-height:0;overflow:hidden}}
 .code-bar{{background:#161B22;padding:10px 18px;border-bottom:1px solid #30363D;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}}
-.fname{{font-family:'Consolas',monospace;font-size:18.5px;font-weight:600;color:#FACC15}}
+.fname{{font-family:'Consolas',monospace;font-size:19px;font-weight:600;color:#FACC15}}
 .dots{{display:flex;gap:8px}}.dots i{{width:12px;height:12px;border-radius:50%;display:inline-block}}
-.code-pre{{padding:16px 20px;font-family:'Consolas','Courier New',monospace;font-size:{code_fs}px;line-height:{code_lh};font-weight:400;color:#E6EDF3;white-space:pre-wrap;word-break:break-word}}
+.code-pre{{padding:16px 20px;font-family:'Consolas','Courier New',monospace;font-size:{code_fs}px;line-height:{code_lh};font-weight:400;color:#F1F5F9;white-space:pre-wrap;word-break:break-word}}
 .cline{{display:block}}
 .ln{{color:#6E7681;display:inline-block;width:36px;font-weight:400;user-select:none}}
 .hl{{background:rgba(56,189,248,.13);border-left:3.5px solid #38BDF8;margin:0 -20px;padding:1px 16px 1px 16.5px}}
-.kw{{color:#FF7B72;font-weight:600}}.fn{{color:#D2A8FF;font-weight:500}}.st{{color:#A5D6FF;font-weight:400}}.nm{{color:#79C0FF;font-weight:400}}.cm{{color:#8B949E;font-style:italic;font-weight:400}}.dec{{color:#FFA657;font-weight:500}}
-.out-pre{{background:#09111E;color:#4ADE80;font-family:'Consolas','Courier New',monospace;padding:13px 16px;border-radius:10px;font-size:{out_fs}px;font-weight:500;line-height:1.42;border-left:4px solid #22C55E;white-space:pre-line;word-break:break-word}}
+.kw{{color:#FF7B72;font-weight:500}}.fn{{color:#D2A8FF;font-weight:500}}.st{{color:#A5D6FF;font-weight:400}}.nm{{color:#79C0FF;font-weight:400}}.cm{{color:#8B949E;font-style:italic;font-weight:400}}.dec{{color:#FFA657;font-weight:500}}
+.out-pre{{background:#09111E;color:#4ADE80;font-family:'Consolas','Courier New',monospace;padding:13px 16px;border-radius:10px;font-size:{out_fs}px;font-weight:400;line-height:1.42;border-left:4px solid #22C55E;white-space:pre-line;word-break:break-word}}
 .trace-pills{{display:flex;flex-wrap:wrap;gap:9px}}
-.tpill{{background:#F0FDF4;border:1px solid #86EFAC;color:#166534;font-size:18.5px;font-weight:600;padding:6px 13px;border-radius:8px}}
-.fu-head-inline{{font-size:19px;font-weight:700;color:#6D28D9;letter-spacing:.2px}}
+.tpill{{background:#F0FDF4;border:1px solid #86EFAC;color:#166534;font-size:19.5px;font-weight:500;padding:6px 13px;border-radius:8px}}
+.fu-head-inline{{font-size:20px;font-weight:700;color:#6D28D9;letter-spacing:.2px}}
 table.cmp{{width:100%;border-collapse:collapse;font-size:{fu_fs}px;table-layout:auto}}
 table.cmp th{{text-align:left;padding:8px 9px;color:#5B21B6;font-weight:700;font-size:{fu_fs}px;border-bottom:2px solid #EDE9FE;background:#FAF5FF;position:sticky;top:0;z-index:2;word-break:break-word}}
-table.cmp td{{padding:8px 9px;color:#334155;font-weight:400;border-bottom:1px solid #F1F5F9;line-height:1.34;word-break:break-word}}
+table.cmp td{{padding:8px 9px;color:#0F172A;font-weight:500;border-bottom:1px solid #F1F5F9;line-height:1.34;word-break:break-word}}
 table.cmp td b{{font-weight:700;color:#0F172A}}
 table.cmp tr:last-child td{{border-bottom:none}}
-.fu-tip{{background:#F5F3FF;border:1px solid #DDD6FE;border-radius:9px;padding:10px 14px;font-size:19px;font-weight:500;color:#4C1D95;line-height:1.36}}
+.fu-tip{{background:#F5F3FF;border:1px solid #DDD6FE;border-radius:9px;padding:10px 14px;font-size:20.5px;font-weight:500;color:#4C1D95;line-height:1.36}}
 .kara{{height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
-.kpill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 22px;border-radius:16px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:27px;line-height:1.26;font-weight:600;text-align:center}}
+.kpill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 24px;border-radius:16px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:29px;line-height:1.26;font-weight:500;text-align:center}}
 .kpill:empty{{display:none}}
 .khi{{background:#FACC15;color:#0F172A;padding:1px 10px;border-radius:7px;font-weight:700}}
 </style></head>

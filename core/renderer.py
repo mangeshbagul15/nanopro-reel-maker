@@ -123,9 +123,9 @@ def render_final_reel(
             with Image.open(frames[0]) as _im0:
                 _fw, _fh = _im0.size
             if max(_fw, _fh) >= 2400 or min(_fw, _fh) >= 1800:
-                eff_spec["nvenc_cq"] = "13"
-                eff_spec["x264_crf"] = "14"
-                eff_spec["nvenc_bv"] = "42M" if eff_fps >= 50 else "36M"
+                eff_spec["nvenc_cq"] = "12"
+                eff_spec["x264_crf"] = "13"
+                eff_spec["nvenc_bv"] = "45M" if eff_fps >= 50 else "38M"
         except Exception:
             pass
 

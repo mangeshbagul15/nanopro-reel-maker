@@ -461,6 +461,10 @@ def _normalize_text_for_english_tts(text: str) -> str:
 
 
 _HINGLISH_TO_DEVANAGARI_TECH: List[Tuple[str, str]] = [
+    # Brand & acronym phonetics first so TTS speaks `Mangesh Data AI` crisply instead of `mangeshdadai`
+    (r"\bMangesh\s+Data\s+AI\b", "मंगेश डेटा ए आई"),
+    (r"\bMangesh\b", "मंगेश"),
+    (r"\bAI\b", "ए आई"),
     # Context-sensitive `is` and `main` and `me` MUST run FIRST before tech nouns become Devanagari
     (r"\bis\s+(?=(?:tarah|wajah|case|query|table|column|baat|step|waqt|baar|problem|scenario|reason|example|question|interview|code|python|sql|liye)\b)", "इस "),
     (r"\bisliye\b", "इसलिए"),
@@ -739,6 +743,14 @@ def _clean_tts_text(text: str, preserve_pauses: bool = False, voice: str = "") -
     cleaned = re.sub(r'\s+-\s+', ', ', cleaned)
     cleaned = re.sub(r'\s*[:;]\s+', ', ', cleaned)
     cleaned = cleaned.replace("`", "").replace("*", "").replace("#", "")
+    # Split @handles and brand CamelCase (`@MangeshDataAI` -> `Mangesh Data AI`) before TTS normalization
+    def _expand_handle(m: re.Match) -> str:
+        tok = m.group(1)
+        tok = re.sub(r"([a-z])([A-Z])", r"\1 \2", tok)
+        tok = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", tok)
+        return tok.replace("_", " ")
+    cleaned = re.sub(r"@([A-Za-z0-9_]+)", _expand_handle, cleaned)
+    cleaned = re.sub(r"\bMangesh\s*Data\s*AI\b", "Mangesh Data AI", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r'(?<=\w)_(?=\w)', ' ', cleaned)
     cleaned = _normalize_text_for_english_tts(cleaned)
     v_low = str(voice or "").lower()

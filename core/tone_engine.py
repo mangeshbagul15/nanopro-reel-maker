@@ -572,17 +572,19 @@ TONE_PROFILES: Dict[str, Dict[str, Any]] = {
     "dual_dialogue_curious": {
         "label": "🗣️ Dual Voice Hinglish Dialogue (Focused Technical Questions • Direct Architecture Answers)",
         "directive": (
-            "Two speakers discuss the exact technical topic directly with zero scripted catchphrases, zero filler pleasantries, and zero emotional fluff:\n"
-            "- FEMALE (`\"speaker\": \"female\"`): Raises sharp, topic-specific architectural or engineering questions (e.g., comparing storage models, failure modes, throughput bottlenecks).\n"
-            "- MALE (`\"speaker\": \"male\"`): Gives clear, accurate, step-by-step technical explanations, concrete internals, and trade-offs directly answering her question.\n"
-            "RULES: Include `\"dialogue\"` (2-4 alternating turns `female` -> `male`) and set `\"narration\"` to their clean concatenation. Keep every word strictly focused on technical substance."
+            "DUAL VOICE HINGLISH TECH DIALOGUE (FOCUSED TECHNICAL QUESTIONS + DIRECT ARCHITECTURE ANSWERS):\n"
+            "- FEMALE (`\"speaker\": \"female\"`): Ask sharp, realistic production/interview questions in clean conversational Hinglish "
+            "(e.g., 'Traffic 10x spike hone par yeh pipeline lock contention kaise avoid karti hai?', 'Agar job beech mein fail ho jaye toh duplicates kaise rukenge?').\n"
+            "- MALE (`\"speaker\": \"male\"`): Answer directly in crisp conversational Hinglish mixed with exact English technical terms "
+            "(`Checkpoint`, `Partition`, `Latency`, `Lock`, `Retry`, `Idempotency`) — step-by-step architecture & trade-offs with natural comma pauses, zero filler pleasantries.\n"
+            "RULES: Populate `\"dialogue\"` (2-4 alternating turns `female` -> `male`) on EVERY scene AND concatenate cleanly into `\"narration\"`. Keep each turn punchy (10-22 words)."
         ),
         "elevenlabs": {"stability": 0.44, "similarity_boost": 0.84, "style": 0.42, "use_speaker_boost": True},
         "edge_base": {"rate": "+3%", "pitch": "+0Hz"},
         "hook_curve": {"rate": "+5%", "pitch": "+1Hz"},
         "mid_curve": {"rate": "+3%", "pitch": "+0Hz"},
         "verdict_curve": {"rate": "+2%", "pitch": "-1Hz"},
-        "pause_sec": "0.22",
+        "pause_sec": "0.24",
         "atempo": "1.02",
         "subtitle_tag": r"\c&H00F8BD38&\fscx110\fscy110",
         "subtitle_name": "classic_dual_cyan",

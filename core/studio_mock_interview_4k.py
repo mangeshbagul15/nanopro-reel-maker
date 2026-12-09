@@ -632,7 +632,7 @@ def _build_mock_interview_4k_html(
             c_fn = _esc(card.get("code_filename") or "solution.py")
             c_lg = _esc(card.get("code_lang") or "Code")
             c_html = _highlight_any_code(card.get("code_snippet") or "")
-            c_fs = "21.5px" if beat_idx <= 2 else "20px"
+            c_fs = "23px" if beat_idx <= 2 else "21px"
             ans_inner = (
                 (f'<div class="msg">{c_intro}</div>' if c_intro else "")
                 + f'<div class="code-w"><div class="cw-bar"><span>{c_fn}</span><span>{c_lg}</span></div><pre class="cw-pre" style="font-size:{c_fs}">{c_html}</pre></div>'
@@ -730,72 +730,72 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Segoe UI','Robo
 .chat::-webkit-scrollbar{{display:none}}
 .row-l{{display:flex;align-items:flex-start;gap:14px}}
 .row-r{{display:flex;align-items:flex-start;gap:14px;flex-direction:row-reverse}}
-.row-dim{{opacity:0.84}}
-.av-col{{display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0;width:108px}}
-.av-ring{{width:98px;height:98px;border-radius:22px;overflow:hidden;background:#0B1220;padding:2px}}
+.row-dim{{opacity:0.86}}
+.av-col{{display:flex;flex-direction:column;align-items:center;gap:5px;flex-shrink:0;width:116px}}
+.av-ring{{width:106px;height:106px;border-radius:22px;overflow:hidden;background:#0B1220;padding:2px}}
 .av-ring img{{width:100%;height:100%;object-fit:cover;border-radius:18px;display:block}}
 .av-int,.av-cand{{border:2px solid #475569}}
 .av-int.spk{{border:3.5px solid #38BDF8;box-shadow:0 0 22px rgba(56,189,248,.65)}}
 .av-cand.spk{{border:3.5px solid #22C55E;box-shadow:0 0 22px rgba(34,197,94,.65)}}
-.av-lbl{{font-size:13.5px;font-weight:700;padding:3px 10px;border-radius:999px;letter-spacing:.3px}}
+.av-lbl{{font-size:14.5px;font-weight:700;padding:3px 11px;border-radius:999px;letter-spacing:.3px}}
 .lbl-i{{background:#1E3A8A;color:#DBEAFE}}.lbl-c{{background:#065F46;color:#D1FAE5}}
-.spk-badge{{font-size:12px;font-weight:800;padding:2.5px 8px;border-radius:999px;letter-spacing:.3px}}
+.spk-badge{{font-size:13px;font-weight:700;padding:2.5px 9px;border-radius:999px;letter-spacing:.3px}}
 .sb-i{{background:#38BDF8;color:#061224}}.sb-c{{background:#22C55E;color:#052E16}}
 
-.bbl{{flex:1;border-radius:18px;padding:15px 20px;display:flex;flex-direction:column;gap:10px;min-width:0}}
+.bbl{{flex:1;border-radius:18px;padding:16px 21px;display:flex;flex-direction:column;gap:10px;min-width:0}}
 .b-int{{background:#EFF6FF;border:2px solid #3B82F6}}
 .b-fq{{background:#FFFBEB;border:2px solid #F59E0B}}
 .b-cand{{background:#FFFFFF;border:2px solid #10B981}}
 .b-fa{{background:#F5F3FF;border:2px solid #8B5CF6}}
-.b-head{{display:flex;justify-content:space-between;align-items:center;font-size:15.5px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}}
+.b-head{{display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}}
 .bh-i{{color:#1D4ED8}}.bh-fq{{color:#B45309}}.bh-c{{color:#047857}}.bh-fa{{color:#6D28D9}}
-.msg{{font-size:23.5px;font-weight:500;color:#1E293B;line-height:1.38;word-break:break-word}}
-.msg.big{{font-size:27px;line-height:1.4}}
+.msg{{font-size:26.5px;font-weight:500;color:#0F172A;line-height:1.38;word-break:break-word}}
+.msg.big{{font-size:30px;line-height:1.38}}
 
-.mcq{{display:flex;flex-direction:column;gap:8px}}
-.opt{{background:#FFFFFF;border:1.5px solid #CBD5E1;border-radius:11px;padding:10px 15px;font-size:21.5px;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#1E293B}}
+.mcq{{display:flex;flex-direction:column;gap:9px}}
+.opt{{background:#FFFFFF;border:1.5px solid #CBD5E1;border-radius:11px;padding:11px 16px;font-size:23.5px;font-weight:500;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#0F172A}}
 .opt-l{{display:flex;align-items:center;gap:12px}}
-.key{{width:34px;height:34px;border-radius:8px;background:#E2E8F0;color:#0F172A;font-weight:700;font-size:18px;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
+.key{{width:38px;height:38px;border-radius:8px;background:#E2E8F0;color:#0F172A;font-weight:700;font-size:19px;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
 .opt.win{{background:#ECFDF5;border:2px solid #10B981;color:#065F46;font-weight:600}}
 .opt.win .key{{background:#10B981;color:#FFF}}
-.win-pill{{background:#10B981;color:#FFF;font-size:14.5px;font-weight:700;padding:4px 12px;border-radius:999px;flex-shrink:0}}
-.why-box{{background:#F0FDF4;border-left:4px solid #10B981;border-radius:8px;padding:10px 15px;font-size:21px;color:#1E293B;line-height:1.36}}
+.win-pill{{background:#10B981;color:#FFF;font-size:15.5px;font-weight:700;padding:4px 12px;border-radius:999px;flex-shrink:0}}
+.why-box{{background:#F0FDF4;border-left:4px solid #10B981;border-radius:8px;padding:11px 15px;font-size:22.5px;font-weight:500;color:#0F172A;line-height:1.36}}
 .why-box b{{font-weight:700;color:#065F46}}
 
 .pts{{display:flex;flex-direction:column;gap:8px}}
-.pt{{background:#F8FAFC;border-left:4px solid #0EA5E9;border-radius:8px;padding:10px 14px;font-size:21px;color:#1E293B;line-height:1.36}}
+.pt{{background:#F8FAFC;border-left:4px solid #0EA5E9;border-radius:8px;padding:11px 15px;font-size:23px;font-weight:500;color:#0F172A;line-height:1.36}}
 .pt b{{font-weight:700;color:#0369A1}}
-.mem{{background:#F0FDF4;border:1.5px dashed #10B981;border-radius:11px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}}
-.mem-t{{font-size:16px;font-weight:700;color:#047857}}
+.mem{{background:#F0FDF4;border:1.5px dashed #10B981;border-radius:11px;padding:11px 13px;display:flex;flex-direction:column;gap:8px}}
+.mem-t{{font-size:17.5px;font-weight:700;color:#047857}}
 .mem-g{{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}}
-.mnode{{background:#FFF;border:1px solid #86EFAC;border-radius:9px;padding:8px 10px;font-size:17.5px;color:#334155;line-height:1.3}}
-.mnode b{{display:block;color:#065F46;font-size:18px;margin-bottom:3px}}
+.mnode{{background:#FFF;border:1px solid #86EFAC;border-radius:9px;padding:9px 11px;font-size:19px;font-weight:500;color:#1E293B;line-height:1.3}}
+.mnode b{{display:block;color:#065F46;font-size:19.5px;font-weight:700;margin-bottom:3px}}
 
-.flow{{background:#0B1324;border-radius:12px;padding:12px}}
+.flow{{background:#0B1324;border-radius:12px;padding:14px}}
 .frow{{display:flex;align-items:center;gap:8px}}
-.fbox{{flex:1;background:#162238;border:2px solid #38BDF8;border-radius:10px;padding:10px 9px;text-align:center}}
+.fbox{{flex:1;background:#162238;border:2px solid #38BDF8;border-radius:10px;padding:12px 10px;text-align:center}}
 .fbox.ok{{background:#064E3B;border-color:#22C55E}}.fbox.warn{{background:#2A1215;border-color:#F43F5E}}
-.ft{{font-size:18px;font-weight:700;color:#38BDF8;margin-bottom:3px}}.fbox.ok .ft{{color:#4ADE80}}.fbox.warn .ft{{color:#FB7185}}
-.fd{{font-size:16.5px;color:#E2E8F0;line-height:1.3}}
-.farr{{font-size:24px;font-weight:700;color:#FACC15;flex-shrink:0}}
+.ft{{font-size:20px;font-weight:700;color:#38BDF8;margin-bottom:4px}}.fbox.ok .ft{{color:#4ADE80}}.fbox.warn .ft{{color:#FB7185}}
+.fd{{font-size:18.5px;font-weight:500;color:#F8FAFC;line-height:1.3}}
+.farr{{font-size:28px;font-weight:700;color:#FACC15;flex-shrink:0}}
 
 .code-w{{background:#0D1117;border:1.5px solid #30363D;border-radius:12px;overflow:hidden}}
-.cw-bar{{background:#161B22;padding:8px 15px;font-family:'Consolas',monospace;font-size:16.5px;font-weight:600;color:#FACC15;display:flex;justify-content:space-between;border-bottom:1px solid #30363D}}
-.cw-pre{{padding:12px 16px;font-family:'Consolas','Courier New',monospace;line-height:1.44;font-weight:400;color:#E6EDF3;white-space:pre-wrap;word-break:break-word}}
-.kw{{color:#FF7B72;font-weight:600}}.fn{{color:#D2A8FF;font-weight:500}}.st{{color:#A5D6FF}}.nm{{color:#79C0FF}}.cm{{color:#8B949E;font-style:italic}}
+.cw-bar{{background:#161B22;padding:8px 15px;font-family:'Consolas',monospace;font-size:17.5px;font-weight:600;color:#FACC15;display:flex;justify-content:space-between;border-bottom:1px solid #30363D}}
+.cw-pre{{padding:13px 17px;font-family:'Consolas','Courier New',monospace;line-height:1.45;font-weight:400;color:#F1F5F9;white-space:pre-wrap;word-break:break-word}}
+.kw{{color:#FF7B72;font-weight:500}}.fn{{color:#D2A8FF;font-weight:500}}.st{{color:#A5D6FF}}.nm{{color:#79C0FF}}.cm{{color:#94A3B8;font-style:italic}}
 
-.think-pill{{display:inline-flex;align-items:center;gap:5px;background:#064E3B;border:1px solid #34D399;color:#A7F3D0;font-size:14.5px;font-weight:600;padding:3px 11px;border-radius:999px}}
+.think-pill{{display:inline-flex;align-items:center;gap:5px;background:#064E3B;border:1px solid #34D399;color:#A7F3D0;font-size:15.5px;font-weight:600;padding:3px 11px;border-radius:999px}}
 .tdots span{{display:inline-block;width:6px;height:6px;border-radius:50%;background:#34D399;margin-right:2px}}
 
-.verdict{{background:linear-gradient(90deg,#0F172A,#1E293B);border:2px solid {acc};border-radius:16px;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#F8FAFC;flex-shrink:0}}
-.v-lbl{{font-size:15.5px;font-weight:800;color:{acc};text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}}
-.v-txt{{font-size:20.5px;font-weight:500;color:#E2E8F0;line-height:1.32}}
-.v-badge{{background:{acc};color:{acc_fg};font-size:16px;font-weight:800;padding:8px 16px;border-radius:10px;flex-shrink:0}}
+.verdict{{background:linear-gradient(90deg,#0F172A,#1E293B);border:2px solid {acc};border-radius:16px;padding:15px 21px;display:flex;justify-content:space-between;align-items:center;gap:12px;color:#F8FAFC;flex-shrink:0}}
+.v-lbl{{font-size:16.5px;font-weight:700;color:{acc};text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}}
+.v-txt{{font-size:22.5px;font-weight:500;color:#F8FAFC;line-height:1.32}}
+.v-badge{{background:{acc};color:{acc_fg};font-size:17px;font-weight:700;padding:9px 17px;border-radius:10px;flex-shrink:0}}
 
 .kara{{height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
-.kpill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 22px;border-radius:15px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:27px;line-height:1.24;font-weight:600;text-align:center}}
+.kpill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 24px;border-radius:15px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:29px;line-height:1.24;font-weight:500;text-align:center}}
 .kpill:empty{{display:none}}
-.khi{{background:#FACC15;color:#0F172A;padding:1px 9px;border-radius:6px;font-weight:700}}
+.khi{{background:#FACC15;color:#0F172A;padding:1px 10px;border-radius:6px;font-weight:700}}
 </style></head>
 <body>
 <div class="poster">
