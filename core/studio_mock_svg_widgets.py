@@ -433,12 +433,36 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
     if ans_mode == "versus_matrix":
         vh = list(card.get("versus_headers") or ["Criteria", "Option A", "Option B"])[:3]
         vr = list(card.get("versus_rows") or [["Latency", "Fast OLTP", "Analytical Scan"], ["Use Case", "Daily Ops", "BI / ML"]])[:4]
+        win = _esc(card.get("versus_winner") or "Combine reliability with optimal cost.")
+        if beat_idx == 1 and vr:
+            win_unlocked = ph >= 0.78
+            act_r = len(vr) if win_unlocked else min(len(vr) - 1, max(0, int((ph / 0.78) * len(vr))))
+            hdr_cells = "".join(f"<span>{_esc(h)}</span>" for h in vh)
+            row_divs = []
+            for ri, r in enumerate(vr):
+                vals = list(r)[: len(vh)]
+                while len(vals) < len(vh):
+                    vals.append("")
+                if ri < act_r:
+                    r_cls, tag = "mrow done", '<span class="rtag chk">&#10003;</span>'
+                elif ri == act_r:
+                    r_cls, tag = "mrow act", '<span class="rtag">&#9654; LIVE</span>'
+                else:
+                    r_cls, tag = "mrow dim", ""
+                c0 = f'<span class="mkey"><span>{_esc(vals[0])}</span>{tag}</span>'
+                crest = "".join(f"<span>{_esc(v)}</span>" for v in vals[1:])
+                row_divs.append(f'<div class="{r_cls}">{c0}{crest}</div>')
+            win_block = (
+                f'<div class="win-pop"><span><b>Winner Rule:</b> {win}</span><span class="win-b">&#127942; BEST PICK</span></div>'
+                if win_unlocked
+                else '<div class="win-pop wait"><span>&#9203; Winner Rule unlocking after row comparison...</span></div>'
+            )
+            return f'{intro_html}<div class="mtbl"><div class="mhdr">{hdr_cells}</div>{"".join(row_divs)}</div>{win_block}'
         ths = "".join(f"<th>{_esc(h)}</th>" for h in vh)
         rows = "".join(
             "<tr>" + "".join(f'<td class="c-key">{_esc(v)}</td>' if ci == 0 else f"<td>{_esc(v)}</td>" for ci, v in enumerate(list(r)[:3])) + "</tr>"
             for r in vr
         )
-        win = _esc(card.get("versus_winner") or "")
         win_html = f'<div class="win-note"><b>Winner Rule:</b> {win}</div>' if win else ""
         return f'{intro_html}<div class="tbl-card"><table class="v-tbl"><thead><tr>{ths}</tr></thead><tbody>{rows}</tbody></table></div>{win_html}'
 
@@ -457,10 +481,41 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
     if ans_mode == "data_table":
         th_l = list(card.get("table_headers") or ["ID", "CUST", "AMT"])[:4]
         tr_l = list(card.get("table_rows") or [["101", "Asha", "5000"], ["102", "Ravi", "2000"]])[:3]
-        ths = "".join(f"<th>{_esc(h)}</th>" for h in th_l)
-        rows = "".join("<tr>" + "".join(f"<td>{_esc(v)}</td>" for v in list(r)[:4]) + "</tr>" for r in tr_l)
         q_code = highlight_code_html(card.get("code_snippet") or "SELECT * FROM txns WHERE amt > 3000;", max_lines=4)
         out_res = _esc(card.get("code_output") or "-> Output: 101 | Asha | 5000")
+        if beat_idx == 1 and tr_l:
+            cols_css = f"grid-template-columns:repeat({max(2, len(th_l))},minmax(0,1fr));"
+            out_ready = ph >= 0.72
+            act_r = len(tr_l) if out_ready else min(len(tr_l) - 1, max(0, int((ph / 0.72) * len(tr_l))))
+            hdr_cells = "".join(f"<span>{_esc(h)}</span>" for h in th_l)
+            row_divs = []
+            for ri, r in enumerate(tr_l):
+                vals = list(r)[: len(th_l)]
+                while len(vals) < len(th_l):
+                    vals.append("")
+                if ri < act_r:
+                    r_cls, tag = "mrow done", '<span class="rtag chk">&#10003;</span>'
+                elif ri == act_r:
+                    r_cls, tag = "mrow act", '<span class="rtag">&#9654; SCAN</span>'
+                else:
+                    r_cls, tag = "mrow dim", ""
+                c0 = f'<span class="mkey"><span>{_esc(vals[0])}</span>{tag}</span>'
+                crest = "".join(f"<span>{_esc(v)}</span>" for v in vals[1:])
+                row_divs.append(f'<div class="{r_cls}" style="{cols_css}">{c0}{crest}</div>')
+            out_block = (
+                f'<div class="out-pop"><span>{out_res}</span><span class="win-b">&#10003; {len(tr_l)} ROWS</span></div>'
+                if out_ready
+                else '<div class="out-bar">&#9203; Evaluating rows &amp; filtering output...</div>'
+            )
+            return (
+                f'{intro_html}'
+                f'<div class="dt-grid">'
+                f'<div class="mtbl"><div class="mhdr" style="{cols_css}">{hdr_cells}</div>{"".join(row_divs)}</div>'
+                f'<div class="code-w"><pre class="cw-pre">{q_code}</pre>{out_block}</div>'
+                f'</div>'
+            )
+        ths = "".join(f"<th>{_esc(h)}</th>" for h in th_l)
+        rows = "".join("<tr>" + "".join(f"<td>{_esc(v)}</td>" for v in list(r)[:4]) + "</tr>" for r in tr_l)
         return (
             f'{intro_html}'
             f'<div class="dt-grid">'
@@ -1215,4 +1270,21 @@ table.v-tbl tr:last-child td{border-bottom:none}
 .st-desc{font-size:19.5px;color:#B2C2D4;line-height:1.28;overflow-wrap:break-word}
 .st-arr{display:flex;align-items:center;font-size:26px;color:#5D748E;flex-shrink:0}
 .st-arr.on{color:#58D1A4}
+.mtbl{display:flex;flex-direction:column;gap:8px}
+.mhdr{display:grid;grid-template-columns:0.86fr 1.07fr 1.07fr;gap:10px;padding:8px 14px;font-size:18.5px;color:#8FC3DF;letter-spacing:.35px;text-transform:uppercase;background:#121A26;border-radius:11px;border:1px solid rgba(148,163,184,0.18)}
+.mhdr span{min-width:0;overflow-wrap:break-word}
+.mrow{display:grid;grid-template-columns:0.86fr 1.07fr 1.07fr;gap:10px;align-items:center;padding:11px 14px;border-radius:13px;background:#111722;border:1px solid rgba(148,163,184,0.16);font-size:23px;color:#B8C7D9;line-height:1.28}
+.mrow span{min-width:0;overflow-wrap:break-word}
+.mrow.dim{opacity:0.54}
+.mrow.done{opacity:0.90;border-color:rgba(74,182,142,0.28);background:#121E1B}
+.mrow.act{opacity:1;background:linear-gradient(95deg,rgba(32,96,154,0.28),rgba(24,112,86,0.28));border:1.5px solid #58D1A4;box-shadow:inset 4px 0 0 #58D1A4;color:#EDF6FA}
+.mkey{color:#93C5FD;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.mrow.act .mkey{color:#F2D78E}
+.rtag{font-size:14.5px;padding:2px 8px;border-radius:999px;background:rgba(88,209,164,0.20);border:1px solid rgba(88,209,164,0.45);color:#A8F0D4;white-space:nowrap}
+.rtag.chk{background:rgba(88,209,164,0.12);border-color:rgba(88,209,164,0.30);color:#79C4A8}
+.win-pop{border-radius:14px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:linear-gradient(95deg,rgba(24,112,86,0.34),rgba(214,158,68,0.16));border:1.5px solid #58D1A4;font-size:23px;color:#E6FAF2;line-height:1.3;overflow-wrap:break-word}
+.win-pop b{color:#8CE0C2;font-weight:400}
+.win-pop.wait{background:rgba(20,28,38,0.65);border:1px dashed rgba(148,163,184,0.24);color:#7B8DA3;font-size:20.5px}
+.win-b{font-size:16.5px;padding:4px 12px;border-radius:999px;background:rgba(242,200,100,0.20);border:1px solid rgba(242,200,100,0.45);color:#F7DF9C;flex-shrink:0;white-space:nowrap}
+.out-pop{background:#12241E;border-top:1.5px solid #58D1A4;color:#C8F2E2;padding:9px 15px;font-family:'Consolas',monospace;font-size:22px;display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}
 """

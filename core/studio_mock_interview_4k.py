@@ -238,7 +238,7 @@ def _infer_answer_mode(topic: str) -> str:
     low = f" {str(topic or '').lower()} "
     if any(k in low for k in ("mcq", "quiz", "option", "a/b/c", "choose", "which of", "order of execution", "execution order")):
         return "mcq"
-    if any(k in low for k in (" vs ", "versus", "difference", "compare", "comparison", "better than")):
+    if any(k in low for k in (" vs ", "v/s", "versus", "difference", "diff between", "compare", "comparison", "better than", "distinguish", "pros and cons", "trade-off", "tradeoff", "which is better", "when to use")):
         return "versus_matrix"
     if any(k in low for k in ("oom", "skew", "slow", "optimize", "bug", "broken", "fix", "before after", "anti-pattern")):
         return "code_diff"
@@ -732,7 +732,7 @@ CREATIVE DIRECTOR RULES (NEVER make every video look identical!):
      * `"dialogue_bubbles"` for conversational alternating Left/Right Q&A, MCQ A/B/C/D options, or clean Theory.
    - `answer_mode` (pick the richest fit — NEVER crowd the screen!):
      * `"custom_svg"`: Cloud/Snowflake/AWS/Airflow/Lakehouse/Ingestion/CI-CD dataflow! ALWAYS populate `"svg_nodes"` with EXACTLY 3 concise stages (each: `title` <= 14 chars, `sub1` <= 18 chars, `sub2` <= 18 chars) so boxes stay huge, readable, and NEVER clip!
-     * `"versus_matrix"`: Side-by-side comparisons (3 short rows, short cell words <= 22 chars).
+     * `"versus_matrix"`: ALWAYS choose this for ANY theory Difference / VS / Comparison / Trade-off / "When to use A vs B" topic! (3 short rows, short cell words <= 22 chars + `versus_winner`).
      * `"code_diff"`: Slow/Broken vs Optimized/Simple Fix (`bad_code` and `good_code` STRICTLY 2 short lines each, <= 38 chars/line, ultra simple!).
      * `"data_table"`: SQL output table (max 3 columns, 3 rows) + 2-3 line simple SQL query.
      * `"metric_bars"`: Latency / Cost / Memory comparison bars (2-3 bars).
@@ -1680,7 +1680,7 @@ def render_mock_interview_4k_scene_frames(
                     b1_mode = str(card.get("answer_mode") or "theory").lower().strip()
                     b1_step = (
                         min(16, int(lin_p * 16))
-                        if (beat_idx == 1 and b1_mode in ("custom_svg", "process_flow", "incident_trace", "theory"))
+                        if (beat_idx == 1 and b1_mode in ("custom_svg", "process_flow", "incident_trace", "theory", "versus_matrix", "data_table"))
                         else -1
                     )
                     hook_exit_raw = (
