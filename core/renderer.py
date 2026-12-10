@@ -172,7 +172,7 @@ def render_final_reel(
                 valid_sfx.append({
                     "path": s_file,
                     "delay_ms": max(0, int(round(float(ev.get("time", 0.0)) * 1000.0))),
-                    "gain": max(0.05, min(0.32, float(ev.get("gain", 0.18)))),
+                    "gain": max(0.04, min(0.18, float(ev.get("gain", 0.13)))),
                 })
                 inputs.extend(["-i", str(s_file.resolve())])
 
@@ -184,12 +184,11 @@ def render_final_reel(
     else:
         video_map = "0:v"
 
-    mix_labels: List[str] = ["[speech]"]
-    filter_parts.append("[1:a]volume=1.0[speech]")
+    bed_labels: List[str] = []
     sfx_base_idx = 2
     if has_bgm:
-        filter_parts.append(f"[2:a]volume={bgm_vol:.2f}[bgm]")
-        mix_labels.append("[bgm]")
+        filter_parts.append(f"[2:a]aformat=sample_rates=44100:channel_layouts=stereo,volume={bgm_vol:.2f}[bgm]")
+        bed_labels.append("[bgm]")
         sfx_base_idx = 3
 
     for si, sx in enumerate(valid_sfx):
@@ -197,15 +196,23 @@ def render_final_reel(
         ms = sx["delay_ms"]
         gn = sx["gain"]
         lbl = f"[sx{si}]"
-        filter_parts.append(f"[{in_i}:a]adelay={ms}|{ms},volume={gn:.2f}{lbl}")
-        mix_labels.append(lbl)
+        # Trim SFX tail cleanly to <= 0.30s + soft fade-out so effects accent visuals cleanly without masking dialogue
+        filter_parts.append(
+            f"[{in_i}:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:0.30,afade=t=out:st=0.16:d=0.14,adelay={ms}|{ms},volume={gn:.2f}{lbl}"
+        )
+        bed_labels.append(lbl)
 
-    if len(mix_labels) > 1:
-        # Speech is always first input so duration=first terminates cleanly at voiceover end
-        filter_parts.append(f"{''.join(mix_labels)}amix=inputs={len(mix_labels)}:duration=first:dropout_transition=2:normalize=0[a_out]")
+    if bed_labels:
+        # Uniform stereo voice + sidechain-ducked BGM/SFX bed so opening Beat-0 & spoken dialogue stay 100% clear
+        filter_parts.append("[1:a]aformat=sample_rates=44100:channel_layouts=stereo,asplit=2[sp_mix][sp_sc]")
+        if len(bed_labels) > 1:
+            filter_parts.append(f"{''.join(bed_labels)}amix=inputs={len(bed_labels)}:duration=longest:dropout_transition=0:normalize=0[bed_raw]")
+        else:
+            filter_parts.append(f"{bed_labels[0]}acopy[bed_raw]")
+        filter_parts.append("[bed_raw][sp_sc]sidechaincompress=threshold=0.016:ratio=3.8:attack=15:release=220:makeup=1[bed_duck]")
+        filter_parts.append("[sp_mix][bed_duck]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[a_out]")
         audio_map = "[a_out]"
     else:
-        filter_parts.pop()
         audio_map = "1:a"
 
     # Filter-level thread cap = 1 avoids allocating multiple simultaneous 4K image buffers on concat demuxer

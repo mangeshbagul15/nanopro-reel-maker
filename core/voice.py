@@ -2,9 +2,12 @@ import asyncio
 import hashlib
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
+import threading
+import time
 import uuid
 from pathlib import Path
 from typing import List, Dict, Any, Tuple, Optional
@@ -53,6 +56,68 @@ ELEVENLABS_MODELS = {
 # Voice Cache Directory to prevent wasting the 10,000 monthly credits
 VOICE_CACHE_DIR = OUTPUT_DIR / "voice_cache"
 VOICE_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+_EDGE_TTS_SEM = threading.Semaphore(2)
+
+
+async def _edge_tts_save_with_retry(
+    text: str,
+    voice_id: str,
+    out_path: Path,
+    rate: str = "+0%",
+    pitch: str = "+0Hz",
+    min_bytes: int = 800,
+) -> bool:
+    """
+    Resilient Edge-TTS synthesis under a process-wide semaphore (max 2 concurrent
+    Microsoft websocket calls):
+    - Attempts 1-2 use requested `(rate, pitch)` cadence.
+    - Attempt 3 drops `pitch`/`rate` back to `+0% / +0Hz` (prevents `No audio was
+      received` SSML rejections on Madhur/Prabhat/Andrew/Neerja voices).
+    - Attempt 4 falls back to verified Indian neural backup voice if primary stalls.
+    Always cleans up 0-byte/truncated output before retrying or returning False.
+    """
+    def _sync_save(t_str: str, v_str: str, r_str: str, p_str: str, dest: Path) -> bool:
+        with _EDGE_TTS_SEM:
+            time.sleep(random.uniform(0.05, 0.16))
+            async def _go():
+                comm = edge_tts.Communicate(t_str, v_str, rate=r_str, pitch=p_str)
+                await comm.save(str(dest))
+            asyncio.run(_go())
+        if dest.exists() and dest.stat().st_size >= min_bytes:
+            return True
+        try:
+            if dest.exists():
+                dest.unlink()
+        except Exception:
+            pass
+        return False
+
+    clean_t = str(text or "").strip()
+    if not clean_t:
+        return False
+    low_v = str(voice_id or "").lower()
+    backup_v = "hi-IN-SwaraNeural" if any(k in low_v for k in ("swara", "neerja", "aarohi", "jenny", "ava", "emma", "vivienne")) else "hi-IN-MadhurNeural"
+
+    plans = [
+        (voice_id, rate, pitch),
+        (voice_id, rate, "+0Hz"),
+        (voice_id, "+0%", "+0Hz"),
+        (backup_v, "+0%", "+0Hz"),
+    ]
+    for idx, (v_try, r_try, p_try) in enumerate(plans):
+        try:
+            ok = await asyncio.to_thread(_sync_save, clean_t, v_try, r_try, p_try, out_path)
+            if ok:
+                return True
+        except Exception as e:
+            print(f"[Voice] Edge-TTS attempt {idx + 1} ({v_try} {r_try}/{p_try}) warning: {e}")
+            try:
+                if out_path.exists():
+                    out_path.unlink()
+            except Exception:
+                pass
+        await asyncio.sleep(0.35 + 0.35 * idx)
+    return False
 
 # Comprehensive Voice Catalog (All ElevenLabs entries use verified Free-Tier Premade Multilingual IDs)
 VOICE_CATALOG = {
@@ -1037,83 +1102,70 @@ async def _synthesize_edge_tts_scene(text: str, output_path: Path, voice: str, t
 
     if len(clean_beats) == 1:
         plain_text = clean_beats[0]
-        for attempt in range(3):
-            try:
-                communicate = edge_tts.Communicate(plain_text, voice, rate=rate, pitch=pitch)
-                await communicate.save(str(output_path))
-                if output_path.exists() and output_path.stat().st_size > 1000:
-                    _trim_tts_edge_silence(output_path, keep_start_sec=0.03, keep_tail_sec=max(0.14, 0.14 + tail_hold))
-                    return True
-            except Exception as e:
-                print(f"[Voice] Edge-TTS attempt {attempt + 1} warning: {e}")
-                await asyncio.sleep(0.5)
+        if await _edge_tts_save_with_retry(plain_text, voice, output_path, rate=rate, pitch=pitch, min_bytes=1000):
+            _trim_tts_edge_silence(output_path, keep_start_sec=0.03, keep_tail_sec=max(0.14, 0.14 + tail_hold))
+            return True
         return False
 
     # Multi-beat natural Hindi/Creator cadence synthesis with crisp breath pauses + visual tail hold
     seg_files: List[Path] = []
+    all_tmp_paths: List[Path] = []
     try:
         async def _synth_beat(b_idx: int, b_txt: str):
             sp = OUTPUT_DIR / f"edge_beat_{b_idx}_{uuid.uuid4().hex[:6]}.mp3"
+            all_tmp_paths.append(sp)
             b_rate, b_pitch = get_clause_prosody(tone, b_idx, len(clean_beats), b_txt)
-            for attempt in range(3):
-                try:
-                    comm = edge_tts.Communicate(b_txt, voice, rate=b_rate, pitch=b_pitch)
-                    await comm.save(str(sp))
-                    if sp.exists() and sp.stat().st_size > 600:
-                        _trim_tts_edge_silence(sp, keep_start_sec=0.03, keep_tail_sec=0.08)
-                        return True, sp
-                except Exception as e:
-                    print(f"[Voice] Edge-TTS beat {b_idx + 1} attempt {attempt + 1} warning: {e}")
-                    await asyncio.sleep(0.35)
+            ok_b = await _edge_tts_save_with_retry(b_txt, voice, sp, rate=b_rate, pitch=b_pitch, min_bytes=600)
+            if ok_b:
+                _trim_tts_edge_silence(sp, keep_start_sec=0.03, keep_tail_sec=0.08)
+                return True, sp
             return False, sp
 
         results = await asyncio.gather(*(_synth_beat(bi, bt) for bi, bt in enumerate(clean_beats)))
+        beats_ok = True
         for ok_b, sp in results:
             if not ok_b:
-                return False
+                beats_ok = False
+                break
             seg_files.append(sp)
 
-        cmd = [str(FFMPEG_EXE), "-y"]
-        for sp in seg_files:
-            cmd.extend(["-i", str(sp.resolve())])
-        max_sil = max(gap_sec, tail_hold, 0.25)
-        cmd.extend(["-f", "lavfi", "-t", f"{max_sil:.2f}", "-i", "anullsrc=r=44100:cl=stereo"])
-        sil_idx = len(seg_files)
-        parts, seq = [], []
-        for idx in range(len(seg_files)):
-            parts.append(f"[{idx}:a]aformat=sample_rates=44100:channel_layouts=stereo[b{idx}]")
-            seq.append(f"[b{idx}]")
-            if idx < len(seg_files) - 1:
-                parts.append(f"[{sil_idx}:a]atrim=0:{gap_sec:.2f}[g{idx}]")
-                seq.append(f"[g{idx}]")
-        if tail_hold >= 0.12:
-            parts.append(f"[{sil_idx}:a]atrim=0:{tail_hold:.2f}[tail]")
-            seq.append("[tail]")
-        filt = ";".join(parts) + ";" + "".join(seq) + f"concat=n={len(seq)}:v=0:a=1[outa]"
-        cmd.extend(["-filter_complex", filt, "-map", "[outa]", "-c:a", "libmp3lame", "-b:a", "192k", str(output_path.resolve())])
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=45)
-        if res.returncode == 0 and output_path.exists() and output_path.stat().st_size > 1000:
-            return True
+        if beats_ok and len(seg_files) == len(clean_beats):
+            cmd = [str(FFMPEG_EXE), "-y"]
+            for sp in seg_files:
+                cmd.extend(["-i", str(sp.resolve())])
+            max_sil = max(gap_sec, tail_hold, 0.25)
+            cmd.extend(["-f", "lavfi", "-t", f"{max_sil:.2f}", "-i", "anullsrc=r=44100:cl=stereo"])
+            sil_idx = len(seg_files)
+            parts, seq = [], []
+            for idx in range(len(seg_files)):
+                parts.append(f"[{idx}:a]aformat=sample_rates=44100:channel_layouts=stereo[b{idx}]")
+                seq.append(f"[b{idx}]")
+                if idx < len(seg_files) - 1:
+                    parts.append(f"[{sil_idx}:a]atrim=0:{gap_sec:.2f}[g{idx}]")
+                    seq.append(f"[g{idx}]")
+            if tail_hold >= 0.12:
+                parts.append(f"[{sil_idx}:a]atrim=0:{tail_hold:.2f}[tail]")
+                seq.append("[tail]")
+            filt = ";".join(parts) + ";" + "".join(seq) + f"concat=n={len(seq)}:v=0:a=1[outa]"
+            cmd.extend(["-filter_complex", filt, "-map", "[outa]", "-c:a", "libmp3lame", "-b:a", "192k", str(output_path.resolve())])
+            res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=45)
+            if res.returncode == 0 and output_path.exists() and output_path.stat().st_size > 1000:
+                return True
     except Exception as e:
         print(f"[Voice] Multi-beat Edge-TTS stitch notice: {e}")
     finally:
-        for sp in seg_files:
+        for sp in all_tmp_paths:
             try:
                 if sp.exists():
                     sp.unlink()
             except Exception:
                 pass
 
-    # Clean single-pass fallback if multi-beat failed
+    # Guaranteed single-pass fallback if multi-beat failed or stitched improperly
     fallback_txt = " ".join(clean_beats)
-    try:
-        comm = edge_tts.Communicate(fallback_txt, voice, rate=rate, pitch=pitch)
-        await comm.save(str(output_path))
-        if output_path.exists() and output_path.stat().st_size > 1000:
-            _trim_tts_edge_silence(output_path, keep_start_sec=0.03, keep_tail_sec=0.14)
-            return True
-    except Exception:
-        pass
+    if await _edge_tts_save_with_retry(fallback_txt, voice, output_path, rate="+0%", pitch="+0Hz", min_bytes=1000):
+        _trim_tts_edge_silence(output_path, keep_start_sec=0.03, keep_tail_sec=0.14)
+        return True
     return False
 
 def parse_dual_voice_pair(voice: str) -> Tuple[str, str]:
@@ -1182,6 +1234,7 @@ async def _synthesize_dual_dialogue_scene(
         return False, []
 
     turn_files: List[Path] = []
+    all_turn_tmp: List[Path] = []
     turn_metas: List[Tuple[str, str, float, str]] = []
     gap_between_speakers = 0.42
     gap_same_speaker_breath = 0.28
@@ -1189,30 +1242,20 @@ async def _synthesize_dual_dialogue_scene(
     try:
         async def _run_turn(t_idx: int, spk: str, txt: str):
             tp = OUTPUT_DIR / f"dual_turn_{t_idx}_{uuid.uuid4().hex[:6]}.mp3"
+            all_turn_tmp.append(tp)
             v_id = clean_fem if spk == "female" else clean_male
             is_q = "?" in txt
             m_key = str(mood or "normal").lower().strip()
-            # Shape female/male rate & pitch subtly from both Mood Curve + sentence intent
+            # Keep pitch subtle (+/-0..1Hz) so male voices like Madhur/Prabhat/Andrew never get rejected
             rate_adj = 2 if m_key in ("curiosity", "happy_relief", "fun_smile") else (-3 if m_key in ("tension_stuck", "secret_whisper") else 0)
-            pitch_adj = 2 if m_key in ("curiosity", "happy_relief", "fun_smile") else (-2 if m_key in ("tension_stuck", "secret_whisper") else 0)
-            base_r = (1 if is_q else -1) if spk == "female" else -4
-            base_p = (2 if is_q else 0) if spk == "female" else -1
-            eff_r = max(-12, min(10, base_r + rate_adj))
-            eff_p = max(-5, min(5, base_p + pitch_adj))
+            is_fem_voice = any(k in v_id.lower() for k in ("swara", "neerja", "aarohi", "vivienne", "jenny", "ava", "emma"))
+            base_r = (0 if is_q else -1) if is_fem_voice else -3
+            eff_r = max(-10, min(8, base_r + rate_adj))
             t_rate = f"{eff_r:+d}%"
-            t_pitch = f"{eff_p:+d}Hz"
-            ok_turn = False
-            for attempt in range(3):
-                try:
-                    comm = edge_tts.Communicate(txt, v_id, rate=t_rate, pitch=t_pitch)
-                    await comm.save(str(tp))
-                    if tp.exists() and tp.stat().st_size > 800:
-                        _trim_tts_edge_silence(tp, keep_start_sec=0.04, keep_tail_sec=0.18)
-                        ok_turn = True
-                        break
-                except Exception as e:
-                    print(f"[Voice Dual] Turn {t_idx + 1} ({spk}) attempt {attempt + 1} warning: {e}")
-                    await asyncio.sleep(0.35)
+            t_pitch = "+1Hz" if (is_fem_voice and is_q) else "+0Hz"
+            ok_turn = await _edge_tts_save_with_retry(txt, v_id, tp, rate=t_rate, pitch=t_pitch, min_bytes=700)
+            if ok_turn:
+                _trim_tts_edge_silence(tp, keep_start_sec=0.04, keep_tail_sec=0.18)
             return ok_turn, tp, spk, txt
 
         results = await asyncio.gather(*(_run_turn(t_idx, spk, txt) for t_idx, (spk, txt) in enumerate(turns)))
@@ -1262,7 +1305,7 @@ async def _synthesize_dual_dialogue_scene(
         print(f"[Voice Dual] Dialogue stitch warning: {e}")
         return False, []
     finally:
-        for tp in turn_files:
+        for tp in all_turn_tmp:
             try:
                 if tp.exists():
                     tp.unlink()
@@ -1341,10 +1384,12 @@ def _synthesize_single_scene(
         picked_v = fem_v if (scene_idx % 2 == 0) else male_v
         clean_voice = _normalize_edge_speaker_id(picked_v, "hi-IN-MadhurNeural")
     else:
-        clean_voice = voice.replace("edge:", "").split("|", 1)[0].strip()
-    if clean_voice.startswith("elevenlabs:"):
-        clean_voice = "en-US-ChristopherNeural"
-    asyncio.run(_synthesize_edge_tts_scene(text, output_path, clean_voice, tone=tone))
+        clean_voice = _normalize_edge_speaker_id(voice, "hi-IN-MadhurNeural")
+    ok_edge = asyncio.run(_synthesize_edge_tts_scene(text, output_path, clean_voice, tone=tone))
+    if not ok_edge or not output_path.exists() or output_path.stat().st_size < 1000:
+        plain_fallback = _clean_tts_text(text, preserve_pauses=False, voice="hi-IN-MadhurNeural")
+        if plain_fallback:
+            asyncio.run(_edge_tts_save_with_retry(plain_fallback, "hi-IN-MadhurNeural", output_path, rate="+0%", pitch="+0Hz", min_bytes=800))
     return []
 
 def _ensure_valid_audio(path: Path) -> None:
@@ -1415,8 +1460,9 @@ def generate_voiceover(
             scene_idx=i, mood=scene_mood,
         )
         _ensure_valid_audio(p)
-        # Add natural human conversational breath pause at tail of scenes when dual/interview dialogue or MCQ suspense is active
+        # Add brief 180ms opening breath on Scene 0 so Beat-0 hook SFX never clips syllable 1, plus tail pause
         try:
+            _pad_lead = 0.18 if i == 0 else 0.0
             _pad_tail = 0.0
             _vd_sc = sc.get("visual_data") or {}
             _is_mcq_q = (
@@ -1433,10 +1479,16 @@ def generate_voiceover(
                     _pad_tail = 0.36
                 elif _is_plain_edge or bool(sc_tone):
                     _pad_tail = 0.22
-            if _pad_tail >= 0.15 and p.exists() and p.stat().st_size > 400:
+            if (_pad_lead >= 0.10 or _pad_tail >= 0.15) and p.exists() and p.stat().st_size > 400:
                 _pad_tmp = p.with_suffix(".pad.mp3")
+                _p_filt = []
+                if _pad_lead >= 0.10:
+                    _lead_ms = int(round(_pad_lead * 1000))
+                    _p_filt.append(f"adelay={_lead_ms}|{_lead_ms}")
+                if _pad_tail >= 0.15:
+                    _p_filt.append(f"apad=pad_dur={_pad_tail:.2f}")
                 _pr = subprocess.run(
-                    [str(FFMPEG_EXE), "-y", "-i", str(p.resolve()), "-af", f"apad=pad_dur={_pad_tail:.2f}", "-c:a", "libmp3lame", "-b:a", "192k", str(_pad_tmp.resolve())],
+                    [str(FFMPEG_EXE), "-y", "-i", str(p.resolve()), "-af", ",".join(_p_filt), "-c:a", "libmp3lame", "-b:a", "192k", str(_pad_tmp.resolve())],
                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=20,
                 )
                 if _pr.returncode == 0 and _pad_tmp.exists() and _pad_tmp.stat().st_size > 400:

@@ -965,6 +965,7 @@ def generate_mock_interview_4k_timeline(
             "mood": beat_moods[idx],
             "duration": dur,
             "narration": nar,
+            "speaker_role": spk_role,
             "sfx_cue": sfx_map[idx],
             "routed_engine": f"4K AI Director ({card.get('mode_badge', 'INTERVIEW')})",
             "visual_type": MOCK_INTERVIEW_4K_MODE,

@@ -1031,13 +1031,13 @@ def collect_sfx_timeline(
         return events
 
     def _add(t_sec: float, sfx_name: str, gain: float) -> None:
-        ts = max(0.02, round(float(t_sec), 3))
+        ts = max(0.01, round(float(t_sec), 3))
         if any(abs(e["time"] - ts) < 0.65 and e["sfx"] == sfx_name for e in events):
             return
         events.append({"time": ts, "sfx": sfx_name, "gain": round(float(gain), 3)})
 
-    # 1. Pattern Interrupt Opening Punch (first 0.08s)
-    _add(0.06, "pop_snap", 0.22)
+    # 1. Opening Pattern Interrupt right inside the 180ms pre-speech lead-in (never overlaps word 1)
+    _add(0.01, "pop_snap", 0.14)
 
     all_words = word_timestamps or []
     for idx, sc in enumerate(aligned_scenes):
@@ -1047,7 +1047,7 @@ def collect_sfx_timeline(
         prof = TONE_PROFILES.get(eff_t, TONE_PROFILES[DEFAULT_CONCRETE_TONE])
 
         if idx > 0:
-            _add(st + 0.02, prof.get("default_sfx", "whoosh") if idx == 1 else "whoosh", 0.19)
+            _add(st + 0.01, prof.get("default_sfx", "whoosh") if idx == 1 else "whoosh", 0.13)
 
         sc_words = [
             w for w in all_words
@@ -1059,13 +1059,13 @@ def collect_sfx_timeline(
             p0 = float(act.get("start_p", 0.35))
             act_t = st + p0 * dur
             if verb == "disrupt_shake":
-                _add(act_t, "alert_ping", 0.24)
+                _add(act_t, "alert_ping", 0.13)
             elif verb == "state_flip":
-                _add(act_t + dur * 0.12, "success_chime", 0.20)
+                _add(act_t + dur * 0.12, "success_chime", 0.12)
             elif eff_t == "live_debug_pair" or str(sc.get("visual_type") or "") in ("code_terminal", "ide_split_workbench", "code_diff_split", "mac_terminal_stream_cast", "dual_sync_diagram_plus_code"):
-                _add(act_t, "key_tick", 0.18)
+                _add(act_t, "key_tick", 0.11)
             elif verb in ("filter_gate", "travel_token", "slot_reorder"):
-                _add(act_t, "pop_snap", 0.16)
+                _add(act_t, "pop_snap", 0.11)
 
     # Sort chronologically and scale clean upper cap smoothly for multi-scene deep dives
     events.sort(key=lambda e: e["time"])
