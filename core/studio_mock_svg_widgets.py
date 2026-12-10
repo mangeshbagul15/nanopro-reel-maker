@@ -171,63 +171,225 @@ def _build_3box_crystal_svg(nodes: List[Dict[str, str]]) -> str:
     )
 
 
-def build_domain_svg_fallback(topic: str, flow_steps: Optional[List[Dict[str, Any]]] = None) -> str:
-    """Builds a spacious 3-box Crystal Glass SVG diagram that never clips or blurs at mobile width."""
+def _highlight_intro_html(intro_raw: str, phase: float, beat_idx: int) -> str:
+    """Highlights the active spoken concept inside `answer_intro` on Beat 1 without adding extra lines."""
+    txt = str(intro_raw or "").strip()
+    if not txt:
+        return ""
+    if beat_idx != 1:
+        return _esc(txt)
+    words = txt.split()
+    stops = {"aur", "hai", "hain", "mein", "se", "ko", "ka", "ki", "ke", "toh", "the", "and", "for", "with", "that", "this", "from", "into"}
+    cands = [
+        i for i, w in enumerate(words)
+        if (re.sub(r"[^A-Za-z0-9]", "", w).lower() not in stops) and len(re.sub(r"[^A-Za-z0-9]", "", w)) >= 4
+    ]
+    if not cands:
+        return _esc(txt)
+    pick_i = cands[min(len(cands) - 1, max(0, int(max(0.0, min(0.99, phase)) * len(cands))))]
+    out_p = []
+    for i, w in enumerate(words):
+        if i == pick_i:
+            out_p.append(f'<span class="k-hi">{_esc(w)}</span>')
+        else:
+            out_p.append(_esc(w))
+    return " ".join(out_p)
+
+
+def _get_domain_3nodes(topic: str, flow_steps: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, str]]:
+    """Returns 3 crisp topic-matched stage definitions for Beat-1 Architecture & Dataflow cinema."""
     low = f" {str(topic or '').lower()} "
 
     if any(k in low for k in ("snowflake", "micro-partition", "pruning", "clustering")):
-        return _build_3box_crystal_svg([
+        return [
             {"title": "SQL FILTER", "sub1": "WHERE dt = Nov 25", "sub2": "Header Check", "stroke": "#38BDF8", "fg": "#7DD3FC"},
             {"title": "PRUNED 92%", "sub1": "Part P1..P9 Skipped", "sub2": "Zero Cold Scan", "stroke": "#FBBF24", "fg": "#FDE68A"},
             {"title": "PART P10 HIT", "sub1": "Nov 21-30 Only", "sub2": "Fast Sub-Second", "stroke": "#34D399", "fg": "#6EE7B7"},
-        ])
+        ]
 
     if any(k in low for k in ("aws", "s3", "glue", "athena", "redshift", "ec2", "lambda", "lake")):
-        return _build_3box_crystal_svg([
+        return [
             {"title": "S3 DATA LAKE", "sub1": "Parquet + Snappy", "sub2": "Partition dt=...", "stroke": "#FBBF24", "fg": "#FDE68A"},
             {"title": "AWS GLUE", "sub1": "Serverless Spark", "sub2": "Schema Registry", "stroke": "#38BDF8", "fg": "#7DD3FC"},
             {"title": "ATHENA SQL", "sub1": "Columnar Pushdown", "sub2": "90% Less Scan", "stroke": "#34D399", "fg": "#6EE7B7"},
-        ])
+        ]
 
     if any(k in low for k in ("airflow", "dag", "orchestr", "scheduler", "sensor")):
-        return _build_3box_crystal_svg([
+        return [
             {"title": "AIRFLOW DAG", "sub1": "Deferrable Sensor", "sub2": "Zero Worker Hold", "stroke": "#38BDF8", "fg": "#7DD3FC"},
             {"title": "DQ + STATE", "sub1": "Schema & Row Gate", "sub2": "Checkpoint Run-ID", "stroke": "#A78BFA", "fg": "#DDD6FE"},
             {"title": "ATOMIC LOAD", "sub1": "Safe Idempotent", "sub2": "Zero Dupes / SLA", "stroke": "#34D399", "fg": "#6EE7B7"},
-        ])
+        ]
+
+    if any(k in low for k in ("agent", "rag", "llm", "vector", "hallucin")):
+        return [
+            {"title": "VECTOR RAG", "sub1": "Semantic Top-K", "sub2": "Embed Match", "stroke": "#38BDF8", "fg": "#7DD3FC"},
+            {"title": "HOP GUARD", "sub1": "Budget & Schema", "sub2": "Grounded Check", "stroke": "#FBBF24", "fg": "#FDE68A"},
+            {"title": "TOOL ACTION", "sub1": "Verified Output", "sub2": "Zero Loop SLA", "stroke": "#34D399", "fg": "#6EE7B7"},
+        ]
 
     if any(k in low for k in ("ci/cd", "cicd", "deploy", "git", "banking", "pii", "security")):
-        return _build_3box_crystal_svg([
+        return [
             {"title": "GIT + SCAN", "sub1": "SQL Lint & PII", "sub2": "Unit Check Gate", "stroke": "#38BDF8", "fg": "#7DD3FC"},
             {"title": "SHADOW UAT", "sub1": "Masked Prod Data", "sub2": "Great Expectations", "stroke": "#FBBF24", "fg": "#FDE68A"},
             {"title": "BLUE-GREEN", "sub1": "Instant Switch", "sub2": "Safe Rollback", "stroke": "#34D399", "fg": "#6EE7B7"},
-        ])
+        ]
 
     st = list(flow_steps or [])
     if len(st) >= 3:
-        return _build_3box_crystal_svg([
+        return [
             {"title": str(st[0].get("title") or "1. Ingest"), "sub1": str(st[0].get("desc") or "Validate Input"), "sub2": "Stage Ready", "stroke": "#FB7185", "fg": "#FECDD3"},
             {"title": str(st[1].get("title") or "2. Process"), "sub1": str(st[1].get("desc") or "Transform Safe"), "sub2": "Checkpoint", "stroke": "#38BDF8", "fg": "#7DD3FC"},
             {"title": str(st[2].get("title") or "3. Serve"), "sub1": str(st[2].get("desc") or "Atomic Output"), "sub2": "Zero Dupes", "stroke": "#34D399", "fg": "#6EE7B7"},
-        ])
+        ]
 
-    return _build_3box_crystal_svg([
+    return [
         {"title": "1. INGEST", "sub1": "Schema & DQ Gate", "sub2": "Reject Bad Rows", "stroke": "#FB7185", "fg": "#FECDD3"},
         {"title": "2. COMPUTE", "sub1": "Pruned Partition", "sub2": "Idempotent Run", "stroke": "#38BDF8", "fg": "#7DD3FC"},
         {"title": "3. SERVE SLA", "sub1": "Atomic Snapshot", "sub2": "Zero Duplicates", "stroke": "#34D399", "fg": "#6EE7B7"},
-    ])
+    ]
 
 
-def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: str = "") -> str:
-    """Renders any of the 9 topic-adaptive Crystal Glass visual widgets with spacious non-clipping text."""
+def build_domain_svg_fallback(topic: str, flow_steps: Optional[List[Dict[str, Any]]] = None) -> str:
+    """Builds a spacious 3-box Crystal Glass SVG diagram that never clips or blurs at mobile width."""
+    return _build_3box_crystal_svg(_get_domain_3nodes(topic, flow_steps))
+
+
+def _build_live_cinema_svg(
+    nodes: List[Dict[str, str]],
+    phase: float = 0.65,
+    mem_kw: Optional[List[Dict[str, str]]] = None,
+) -> str:
+    """
+    Renders Beat-1 Live Packet & Node Cinema SVG:
+    - Left Cylinder Vault -> Center Rotating-Halo Engine -> Right Hexagon Atomic Target
+    - Traveling packets riding smooth quadratic Bezier pipes synced to `phase`
+    - Active stage spotlight + dynamic callout banner inside zero-clipping viewBox
+    """
+    ph = max(0.0, min(1.0, float(phase)))
+    act_stage = 0 if ph < 0.34 else (1 if ph < 0.67 else 2)
+    dash_off = int(-ph * 96)
+    bob_a = round(4.5 * math.sin(ph * math.pi * 2), 1)
+    bob_b = round(4.0 * math.cos(ph * math.pi * 2), 1)
+    rot_deg = round(ph * 180.0, 1)
+
+    # Smooth quadratic Bezier packet positions: leg1 (204,118)->(276,68)->(348,118) & leg2 (512,118)->(584,168)->(648,118)
+    p1 = (ph * 1.45) % 1.0
+    p2 = (ph * 1.45 + 0.48) % 1.0
+    q1x = (1 - p1) ** 2 * 204 + 2 * (1 - p1) * p1 * 276 + p1 ** 2 * 348
+    q1y = (1 - p1) ** 2 * 118 + 2 * (1 - p1) * p1 * 68 + p1 ** 2 * 118
+    q2x = (1 - p2) ** 2 * 512 + 2 * (1 - p2) * p2 * 580 + p2 ** 2 * 648
+    q2y = (1 - p2) ** 2 * 118 + 2 * (1 - p2) * p2 * 168 + p2 ** 2 * 118
+
+    n0 = nodes[0] if len(nodes) > 0 else {"title": "SOURCE", "sub1": "Ingest Stream", "sub2": "Validated"}
+    n1 = nodes[1] if len(nodes) > 1 else {"title": "ENGINE", "sub1": "Transform + DQ", "sub2": "Checkpoint"}
+    n2 = nodes[2] if len(nodes) > 2 else {"title": "ATOMIC SERVE", "sub1": "Zero Dupes", "sub2": "SLA Ready"}
+
+    def _c(txt: str, mx: int = 16) -> str:
+        return _esc(str(txt or "").strip()[:mx])
+
+    kw_list = list(mem_kw or [])
+    if act_stage < len(kw_list) and kw_list[act_stage].get("key"):
+        callout = f"LIVE STAGE {act_stage + 1} · {kw_list[act_stage].get('key')}: {kw_list[act_stage].get('note') or nodes[act_stage].get('sub1', '')}"
+    else:
+        callout = f"ACTIVE STAGE {act_stage + 1} · {nodes[act_stage].get('title', '')}: {nodes[act_stage].get('sub1', '')}"
+    callout = _esc(callout[:64])
+
+    w0 = "3.0" if act_stage == 0 else "2.0"
+    w1 = "3.0" if act_stage == 1 else "2.0"
+    w2 = "3.0" if act_stage == 2 else "2.0"
+    halo0 = '<ellipse cx="0" cy="-2" rx="84" ry="62" fill="none" stroke="rgba(92,168,224,0.34)" stroke-width="2" stroke-dasharray="7 5"/>' if act_stage == 0 else ""
+    halo2 = '<circle cx="0" cy="0" r="88" fill="none" stroke="rgba(82,209,162,0.36)" stroke-width="2" stroke-dasharray="7 5"/>' if act_stage == 2 else ""
+
+    return (
+        '<svg viewBox="0 0 860 282" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
+        'style="display:block;max-height:295px;font-family:\'Arial\',\'Roboto\',\'Segoe UI\',sans-serif;">'
+        '<defs><linearGradient id="cFlow" x1="0" y1="0" x2="1" y2="0">'
+        '<stop offset="0%" stop-color="#5D9EC4"/><stop offset="100%" stop-color="#52D1A2"/>'
+        '</linearGradient></defs>'
+        f'<path d="M 204 118 Q 276 68 348 118" fill="none" stroke="url(#cFlow)" stroke-width="3" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
+        f'<path d="M 512 118 Q 580 168 648 118" fill="none" stroke="#52D1A2" stroke-width="3" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
+        f'<circle cx="{q1x:.1f}" cy="{q1y:.1f}" r="7.5" fill="#78C2EC"/>'
+        f'<circle cx="{q2x:.1f}" cy="{q2y:.1f}" r="7.5" fill="#6BE0B8"/>'
+        # Stage 1: Cylinder Source
+        f'<g transform="translate(122,{118 + bob_a * 0.45:.1f})">'
+        f'{halo0}'
+        f'<ellipse cx="0" cy="-42" rx="74" ry="17" fill="#172A40" stroke="#5D9EC4" stroke-width="{w0}"/>'
+        f'<path d="M-74 -42 V38 A74 17 0 0 0 74 38 V-42" fill="rgba(36,88,136,0.28)" stroke="#5D9EC4" stroke-width="{w0}"/>'
+        f'<text x="0" y="-4" text-anchor="middle" fill="#DCE8F5" font-size="19">{_c(n0.get("title"), 13)}</text>'
+        f'<text x="0" y="22" text-anchor="middle" fill="#9BC8E8" font-size="15">{_c(n0.get("sub1"), 17)}</text>'
+        '</g>'
+        # Stage 2: Rotating Halo Capsule Engine
+        f'<g transform="translate(430,118)">'
+        f'<circle cx="0" cy="0" r="76" fill="none" stroke="rgba(222,192,120,{0.45 if act_stage == 1 else 0.22})" stroke-width="2" stroke-dasharray="9 6" transform="rotate({rot_deg:.1f})"/>'
+        f'<rect x="-82" y="-46" width="164" height="92" rx="22" fill="#141F2E" stroke="#DEC078" stroke-width="{w1}"/>'
+        f'<text x="0" y="-12" text-anchor="middle" fill="#F2D78E" font-size="19">{_c(n1.get("title"), 14)}</text>'
+        f'<text x="0" y="14" text-anchor="middle" fill="#DCE8F5" font-size="15">{_c(n1.get("sub1"), 18)}</text>'
+        f'<text x="0" y="34" text-anchor="middle" fill="#9CB2C8" font-size="13">{_c(n1.get("sub2"), 18)}</text>'
+        '</g>'
+        # Stage 3: Hexagon Serve Target
+        f'<g transform="translate(736,{118 + bob_b * 0.45:.1f})">'
+        f'{halo2}'
+        f'<polygon points="0,-60 88,-24 88,28 0,60 -88,28 -88,-24" fill="rgba(24,104,76,0.30)" stroke="#52D1A2" stroke-width="{w2}"/>'
+        f'<text x="0" y="-10" text-anchor="middle" fill="#C4F0DF" font-size="19">{_c(n2.get("title"), 13)}</text>'
+        f'<text x="0" y="16" text-anchor="middle" fill="#F2D78E" font-size="15">{_c(n2.get("sub1"), 17)}</text>'
+        f'<text x="0" y="36" text-anchor="middle" fill="#9EDAC4" font-size="13">{_c(n2.get("sub2"), 17)}</text>'
+        '</g>'
+        # Dynamic Kinetic Callout Pill at bottom of SVG
+        '<rect x="24" y="222" width="812" height="46" rx="13" fill="rgba(255,255,255,0.04)" stroke="rgba(148,163,184,0.22)"/>'
+        f'<text x="430" y="251" text-anchor="middle" fill="#C4DCF0" font-size="18">{callout}</text>'
+        '</svg>'
+    )
+
+
+def _build_theory_mini_radar_svg(phase: float, mem_kw: List[Dict[str, str]]) -> str:
+    """Compact live SVG radar synced to Beat-1 theory narration."""
+    ph = max(0.0, min(1.0, float(phase)))
+    hit_idx = min(3, max(0, int(ph * 4)))
+    beam_x = 46 + hit_idx * 74
+    blocks = []
+    for bi in range(4):
+        bx = 16 + bi * 74
+        is_hit = (bi == hit_idx)
+        fill = "rgba(42,154,114,0.30)" if is_hit else ("rgba(32,96,154,0.20)" if bi < hit_idx else "#171F2C")
+        strk = "#58D1A4" if is_hit else ("#4D88AD" if bi < hit_idx else "#3E4F66")
+        dash = "" if bi <= hit_idx else ' stroke-dasharray="4 3"'
+        tc = "#E6FAF2" if is_hit else "#7F93AC"
+        lbl = f"S{bi + 1}"
+        sub = "HIT" if is_hit else ("DONE" if bi < hit_idx else "SKIP")
+        blocks.append(
+            f'<rect x="{bx}" y="44" width="60" height="58" rx="11" fill="{fill}" stroke="{strk}" stroke-width="{"2.2" if is_hit else "1.4"}"{dash}/>'
+            f'<text x="{bx + 30}" y="69" text-anchor="middle" fill="{tc}" font-size="14">{lbl}</text>'
+            f'<text x="{bx + 30}" y="89" text-anchor="middle" fill="{"#F2D78E" if is_hit else tc}" font-size="13">{sub}</text>'
+        )
+    kw_i = min(len(mem_kw) - 1, int(ph * len(mem_kw))) if mem_kw else -1
+    stat_title = _esc(str(mem_kw[kw_i].get("key") or "OPTIMIZED")[:18].upper()) if kw_i >= 0 else "METADATA FIRST"
+    stat_sub = _esc(str(mem_kw[kw_i].get("note") or "Active stage synced")[:26]) if kw_i >= 0 else "Synced To Voice Progress"
+    return (
+        '<svg viewBox="0 0 320 218" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" '
+        'style="display:block;font-family:\'Arial\',\'Roboto\',\'Segoe UI\',sans-serif;">'
+        '<text x="160" y="21" text-anchor="middle" fill="#8BC4E6" font-size="14">LIVE SIGNAL RADAR</text>'
+        f'<line x1="36" y1="33" x2="{beam_x}" y2="33" stroke="#F2C864" stroke-width="2.4" stroke-dasharray="6 4"/>'
+        f'<circle cx="{beam_x}" cy="33" r="4.5" fill="#F2C864"/>'
+        + "".join(blocks)
+        + '<rect x="16" y="122" width="288" height="78" rx="13" fill="rgba(26,96,74,0.22)" stroke="#3C826A" stroke-width="1.5"/>'
+        f'<text x="160" y="156" text-anchor="middle" fill="#94DFC2" font-size="21">{stat_title}</text>'
+        f'<text x="160" y="182" text-anchor="middle" fill="#BDD0E2" font-size="14">{stat_sub}</text>'
+        '</svg>'
+    )
+
+
+def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: str = "", phase: float = 0.65) -> str:
+    """Renders Beat-1 topic-adaptive Crystal Glass widgets with Beat-1 Motion Graphics for Theory/Flow/Cinema."""
     ans_mode = str(card.get("answer_mode") or "theory").lower().strip()
-    intro = _esc(card.get("answer_intro") or "")
-    intro_html = f'<div class="msg">{intro}</div>' if intro else ""
+    ph = max(0.0, min(1.0, float(phase)))
+    intro_html_raw = _highlight_intro_html(card.get("answer_intro") or "", ph, beat_idx)
+    intro_html = f'<div class="msg">{intro_html_raw}</div>' if intro_html_raw else ""
 
     if ans_mode == "custom_svg":
         svg_nodes = card.get("svg_nodes")
         if isinstance(svg_nodes, list) and len(svg_nodes) >= 3:
-            svg_clean = _build_3box_crystal_svg([
+            nodes_3 = [
                 {
                     "title": str(svg_nodes[0].get("title") or "STAGE 1"),
                     "sub1": str(svg_nodes[0].get("sub1") or ""),
@@ -249,19 +411,24 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
                     "stroke": "#34D399",
                     "fg": "#6EE7B7",
                 },
-            ])
+            ]
         else:
-            svg_clean = sanitize_custom_svg(card.get("custom_svg") or "")
-            if not svg_clean:
-                svg_clean = build_domain_svg_fallback(topic_hint or card.get("domain_label") or "", card.get("flow_steps"))
-        svg_title = _esc(card.get("svg_title") or "LIVE CRYSTAL BLUEPRINT")
+            nodes_3 = _get_domain_3nodes(topic_hint or card.get("domain_label") or "", card.get("flow_steps"))
         mem_kw = list(card.get("memory_keywords") or [])[:3]
+        if beat_idx == 1:
+            svg_clean = _build_live_cinema_svg(nodes_3, phase=ph, mem_kw=mem_kw)
+        else:
+            svg_clean = sanitize_custom_svg(card.get("custom_svg") or "") if not (isinstance(svg_nodes, list) and len(svg_nodes) >= 3) else ""
+            if not svg_clean:
+                svg_clean = _build_3box_crystal_svg(nodes_3)
+        svg_title = _esc(card.get("svg_title") or "LIVE CRYSTAL BLUEPRINT")
         chips = (
             '<div class="chip-bar">' + "".join(f'<span class="mchip"><b>{_esc(m.get("key") or "")}:</b> {_esc(m.get("note") or "")}</span>' for m in mem_kw) + "</div>"
             if mem_kw and beat_idx <= 2
             else ""
         )
-        return f'{intro_html}<div class="svg-stage"><div class="svg-hdr"><span>{svg_title}</span><span>&#9679; LIVE FLOW</span></div><div class="svg-wrap">{svg_clean}</div></div>{chips}'
+        live_tag = "&#9679; LIVE PACKETS" if beat_idx == 1 else "&#9679; FLOW"
+        return f'{intro_html}<div class="svg-stage"><div class="svg-hdr"><span>{svg_title}</span><span>{live_tag}</span></div><div class="svg-wrap">{svg_clean}</div></div>{chips}'
 
     if ans_mode == "versus_matrix":
         vh = list(card.get("versus_headers") or ["Criteria", "Option A", "Option B"])[:3]
@@ -320,9 +487,17 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
     if ans_mode == "incident_trace":
         a_title = _esc(card.get("alert_title") or "P1 PROD ALERT: SLA BREACH / OOM")
         tr_lines = list(card.get("trace_lines") or ["ERR 10:14 Executor OOM on skewed key", "FIX: Salt join keys + enable AQE"])[:3]
-        t_html = "".join(f'<div class="tr-ln">{_esc(ln)}</div>' for ln in tr_lines)
+        act_tr = min(len(tr_lines) - 1, int(ph * len(tr_lines))) if beat_idx == 1 else len(tr_lines) - 1
+        t_html = "".join(
+            f'<div class="tr-ln{" act" if (beat_idx == 1 and li == act_tr) else ""}">{_esc(ln)}</div>'
+            for li, ln in enumerate(tr_lines)
+        )
         fix_pts = list(card.get("theory_points") or [])[:2]
-        f_html = "".join(f'<div class="pt"><b>{_esc(p.get("title") or "Fix")}:</b> {_esc(p.get("desc") or "")}</div>' for p in fix_pts)
+        act_pt = 0 if (beat_idx == 1 and ph < 0.50) else 1
+        f_html = "".join(
+            f'<div class="pt{" dim" if (beat_idx == 1 and pi > act_pt) else ""}"><b>{_esc(p.get("title") or "Fix")}:</b> {_esc(p.get("desc") or "")}</div>'
+            for pi, p in enumerate(fix_pts)
+        )
         return f'{intro_html}<div class="inc-box"><div class="inc-hdr">&#9888; {a_title}</div><div class="inc-logs">{t_html}</div></div>{f_html}'
 
     if ans_mode == "code":
@@ -331,28 +506,93 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
         c_html = highlight_code_html(card.get("code_snippet") or "", max_lines=5)
         c_out = _esc(card.get("code_output") or "")
         out_html = f'<div class="out-bar">{c_out}</div>' if c_out else ""
-        return f'{intro_html}<div class="code-w"><div class="cw-bar"><span>{c_fn}</span><span>{c_lg}</span></div><pre class="cw-pre">{c_html}</pre>{out_html}</div>'
+        # SQL / Python Code stays static & crystal-clear (requested: motion only for theory/flow/cinema)
+        plain_intro = _esc(card.get("answer_intro") or "")
+        p_intro_html = f'<div class="msg">{plain_intro}</div>' if plain_intro else ""
+        return f'{p_intro_html}<div class="code-w"><div class="cw-bar"><span>{c_fn}</span><span>{c_lg}</span></div><pre class="cw-pre">{c_html}</pre>{out_html}</div>'
 
     if ans_mode == "process_flow":
         steps = list(card.get("flow_steps") or [])[:3]
+        if len(steps) < 2:
+            steps = [
+                {"title": "1. Validate", "desc": "Isolate & Gate Input", "state": "warn"},
+                {"title": "2. Recover", "desc": "Atomic Run-ID Fix", "state": "info"},
+                {"title": "3. Resume", "desc": "Commit Safe SLA", "state": "ok"},
+            ]
+        act_idx = (0 if ph < 0.34 else (1 if ph < 0.67 else 2)) if beat_idx == 1 else max(0, len(steps) - 1)
         f_nodes = []
-        for s_i, st_d in enumerate(steps):
-            stt = str(st_d.get("state") or "info").lower()
-            s_cls = "fbox ok" if stt == "ok" else ("fbox warn" if stt == "warn" else "fbox")
-            f_nodes.append(f'<div class="{s_cls}"><div class="ft">{_esc(st_d.get("title") or "")}</div><div class="fd">{_esc(st_d.get("desc") or "")}</div></div>')
-            if s_i < len(steps) - 1:
-                f_nodes.append('<div class="farr">&rarr;</div>')
+        if beat_idx == 1 and len(steps) >= 2:
+            for s_i, st_d in enumerate(steps):
+                if s_i < act_idx:
+                    s_cls, bdg = "st-card done", f"&#10003; STEP {s_i + 1}"
+                elif s_i == act_idx:
+                    s_cls, bdg = "st-card now", "&#9679; ACTIVE PULSE"
+                else:
+                    s_cls, bdg = "st-card", f"NEXT {s_i + 1}"
+                f_nodes.append(
+                    f'<div class="{s_cls}"><div class="st-badge">{bdg}</div>'
+                    f'<div class="st-title">{_esc(st_d.get("title") or "")}</div>'
+                    f'<div class="st-desc">{_esc(st_d.get("desc") or "")}</div></div>'
+                )
+                if s_i < len(steps) - 1:
+                    a_cls = "st-arr on" if s_i < act_idx else "st-arr"
+                    f_nodes.append(f'<div class="{a_cls}">&rarr;</div>')
+            flow_inner = f'<div class="st-row">{"".join(f_nodes)}</div>'
+        else:
+            for s_i, st_d in enumerate(steps):
+                stt = str(st_d.get("state") or "info").lower()
+                s_cls = "fbox ok" if stt == "ok" else ("fbox warn" if stt == "warn" else "fbox")
+                f_nodes.append(f'<div class="{s_cls}"><div class="ft">{_esc(st_d.get("title") or "")}</div><div class="fd">{_esc(st_d.get("desc") or "")}</div></div>')
+                if s_i < len(steps) - 1:
+                    f_nodes.append('<div class="farr">&rarr;</div>')
+            flow_inner = f'<div class="flow"><div class="frow">{"".join(f_nodes)}</div></div>'
         mem_kw = list(card.get("memory_keywords") or [])[:3]
         m_html = ""
         if mem_kw and beat_idx <= 2:
-            m_cards = "".join(f'<div class="mnode"><b>{_esc(m.get("key") or "")}</b>{_esc(m.get("note") or "")}</div>' for m in mem_kw)
+            hi_m = min(len(mem_kw) - 1, int(ph * len(mem_kw))) if beat_idx == 1 else -1
+            m_cards = "".join(
+                f'<div class="mnode{" act" if mi == hi_m else ""}"><b>{_esc(m.get("key") or "")}</b>{_esc(m.get("note") or "")}</div>'
+                for mi, m in enumerate(mem_kw)
+            )
             m_html = f'<div class="mem"><div class="mem-t">&#129504; KEY MEMORY HOOKS</div><div class="mem-g">{m_cards}</div></div>'
-        return f'{intro_html}<div class="flow"><div class="frow">{"".join(f_nodes)}</div></div>{m_html}'
+        return f'{intro_html}{flow_inner}{m_html}'
 
-    # Default: theory
+    # Default: theory — Kinetic Stagger + Live Signal Radar SVG on Beat 1
     pts = list(card.get("theory_points") or [])[:2]
-    pt_html = "".join(f'<div class="pt"><b>{_esc(p.get("title") or "Point")}:</b> {_esc(p.get("desc") or "")}</div>' for p in pts)
     mem_kw = list(card.get("memory_keywords") or [])[:3]
+    if not pts:
+        pts = (
+            [{"title": str(m.get("key") or "Key Concept"), "desc": str(m.get("note") or "Production best practice")} for m in mem_kw[:2]]
+            if mem_kw
+            else [
+                {"title": "Core Mechanism", "desc": "Eliminates unnecessary scan & bottlenecks cleanly."},
+                {"title": "Production Safe", "desc": "Maintains atomic consistency under peak load."},
+            ]
+        )
+    if beat_idx == 1:
+        act_pt = 0 if ph < 0.48 else 1
+        pt_divs = []
+        for pi, p in enumerate(pts):
+            if pi < act_pt:
+                cls, tag = "pt", "&#10003; DONE"
+            elif pi == act_pt:
+                cls, tag = "pt act-pt", "&#9654; LIVE"
+            else:
+                cls, tag = "pt dim", "NEXT"
+            pt_divs.append(
+                f'<div class="{cls}"><div class="pt-top"><span>0{pi + 1} &bull; {_esc(p.get("title") or "Point")}</span><span>{tag}</span></div>'
+                f'<div>{_esc(p.get("desc") or "")}</div></div>'
+            )
+        radar_svg = _build_theory_mini_radar_svg(ph, mem_kw)
+        hi_m = min(len(mem_kw) - 1, int(ph * len(mem_kw))) if mem_kw else -1
+        m_cards = "".join(
+            f'<div class="mnode{" act" if mi == hi_m else ""}"><b>{_esc(m.get("key") or "")}</b>{_esc(m.get("note") or "")}</div>'
+            for mi, m in enumerate(mem_kw)
+        )
+        m_html = f'<div class="mem"><div class="mem-t">&#129504; MEMORY KEYWORDS</div><div class="mem-g">{m_cards}</div></div>' if mem_kw else ""
+        return f'{intro_html}<div class="k-grid"><div class="pts">{"".join(pt_divs)}</div><div class="k-viz">{radar_svg}</div></div>{m_html}'
+
+    pt_html = "".join(f'<div class="pt"><b>{_esc(p.get("title") or "Point")}:</b> {_esc(p.get("desc") or "")}</div>' for p in pts)
     m_cards = "".join(f'<div class="mnode"><b>{_esc(m.get("key") or "")}</b>{_esc(m.get("note") or "")}</div>' for m in mem_kw)
     m_html = f'<div class="mem"><div class="mem-t">&#129504; MEMORY KEYWORDS</div><div class="mem-g">{m_cards}</div></div>' if mem_kw else ""
     return f'{intro_html}<div class="pts">{pt_html}</div>{m_html}'
@@ -958,4 +1198,21 @@ table.v-tbl tr:last-child td{border-bottom:none}
 .conn-bridge{display:flex;align-items:center;gap:10px;padding:0 10px;height:28px;flex-shrink:0}
 .conn-line{flex:1;height:2px;background:linear-gradient(90deg,rgba(92,168,224,0.42),rgba(82,168,137,0.68));border-radius:2px;position:relative;overflow:hidden}
 .conn-tag{font-size:18.5px;letter-spacing:.3px;color:#98CFB8;padding:3px 12px;border-radius:999px;background:rgba(24,112,86,0.24);border:1px solid rgba(82,168,137,0.42)}
+.k-hi{background:rgba(242,200,100,0.18);border-bottom:2.5px solid #F2C864;color:#F8E7B4;padding:1px 7px;border-radius:6px}
+.k-grid{display:grid;grid-template-columns:1.14fr 0.86fr;gap:11px;align-items:stretch}
+.k-viz{background:#0E141E;border:1px solid rgba(92,168,224,0.28);border-radius:14px;padding:8px;display:flex;align-items:center;justify-content:center}
+.pt.act-pt{border-left:4px solid #52D1A2;background:#16222E}
+.pt.dim{opacity:0.52;border-left-color:#35465C}
+.pt-top{font-size:18.5px;color:#8ED6BA;margin-bottom:4px;display:flex;justify-content:space-between;gap:8px;text-transform:uppercase;letter-spacing:.3px}
+.mnode.act{border-color:#DEC078;background:#19232E}
+.tr-ln.act{color:#F2C864;background:rgba(242,200,100,0.08);border-radius:6px;padding:2px 6px}
+.st-row{display:flex;align-items:stretch;gap:8px}
+.st-card{flex:1;background:#121A26;border:1.5px solid #355D7A;border-radius:14px;padding:11px 10px;text-align:center;min-width:0;overflow-wrap:break-word}
+.st-card.done{background:#12211C;border-color:#3C826A}
+.st-card.now{background:linear-gradient(155deg,rgba(36,118,88,0.34),rgba(18,32,46,0.88));border:2px solid #58D1A4}
+.st-badge{font-size:15.5px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,0.07);color:#9FD6C2;display:inline-block;margin-bottom:5px}
+.st-title{font-size:23px;color:#E6EEF7;margin-bottom:4px;overflow-wrap:break-word}
+.st-desc{font-size:19.5px;color:#B2C2D4;line-height:1.28;overflow-wrap:break-word}
+.st-arr{display:flex;align-items:center;font-size:26px;color:#5D748E;flex-shrink:0}
+.st-arr.on{color:#58D1A4}
 """

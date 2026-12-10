@@ -1066,6 +1066,7 @@ def _build_mock_interview_4k_html(
     hook_phase: float = 0.62,
     hook_exit: float = 0.0,
     tether_p: float = 1.0,
+    b1_phase: float = 0.65,
 ) -> str:
     theme = dict(card.get("theme") or _resolve_domain_theme(card.get("domain_label") or ""))
     acc = theme.get("accent", "#38BDF8")
@@ -1134,7 +1135,7 @@ def _build_mock_interview_4k_html(
             else:
                 inner = f'<div class="why-box"><b>Selected {letters[c_idx]} ({_esc(opts[c_idx][:38])}):</b> {_esc(card.get("why_selected") or "")}</div>'
             return inner, f'<span class="ok-pill">&#10003; Option {letters[c_idx]}</span>'
-        inner = render_center_widget_html(card, beat_idx, topic_hint=card.get("domain_label") or "")
+        inner = render_center_widget_html(card, beat_idx, topic_hint=card.get("domain_label") or "", phase=b1_phase)
         return inner, '<span class="ok-pill">&#10003; Answer</span>'
 
     # --- LAYOUT A: LIQUID CRYSTAL TIMELINE SPINE (Style 2 + Style 1 + Style 4) ---
@@ -1676,6 +1677,12 @@ def render_mock_interview_4k_scene_frames(
                     anim_step = 10 if anim_raw >= 0.99 else min(9, max(0, int(round(anim_eased * 10))))
                     show_thinking = (beat_idx == 1 and el_t <= 0.45)
                     hook_step = min(16, int(lin_p * 16)) if beat_idx == 0 else -1
+                    b1_mode = str(card.get("answer_mode") or "theory").lower().strip()
+                    b1_step = (
+                        min(16, int(lin_p * 16))
+                        if (beat_idx == 1 and b1_mode in ("custom_svg", "process_flow", "incident_trace", "theory"))
+                        else -1
+                    )
                     hook_exit_raw = (
                         max(0.0, min(1.0, (el_t - max(0.8, duration - 0.38)) / 0.38))
                         if (beat_idx == 0 and duration > 1.2)
@@ -1688,7 +1695,7 @@ def render_mock_interview_4k_scene_frames(
                         rem_t = max(0.0, duration - el_t)
                         if el_t >= max(1.2, duration - 2.35):
                             cd_step = 3 if rem_t <= 0.35 else (2 if rem_t <= 1.0 else (1 if rem_t <= 1.65 else 0))
-                    geom_key = f"{anim_step}:{int(show_thinking)}:{cd_step}:{hook_step}:{hook_exit_step}:{tether_step}"
+                    geom_key = f"{anim_step}:{int(show_thinking)}:{cd_step}:{hook_step}:{hook_exit_step}:{tether_step}:{b1_step}"
 
                     if hide_subs or not nar_words:
                         kara_html = ""
@@ -1714,8 +1721,9 @@ def render_mock_interview_4k_scene_frames(
                     if geom_key != last_geom_key:
                         e_val = 1.0 if anim_step == 10 else (anim_step / 10.0)
                         h_phase = (hook_step / 16.0) if hook_step >= 0 else 0.62
+                        b1_ph = (b1_step / 16.0) if b1_step >= 0 else (1.0 if beat_idx >= 2 else 0.65)
                         html_doc = _build_mock_interview_4k_html(
-                            card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone, mcq_countdown_step=cd_step, caption_style=c_style, hook_phase=h_phase, hook_exit=hook_exit_step / 6.0, tether_p=tether_step / 6.0
+                            card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone, mcq_countdown_step=cd_step, caption_style=c_style, hook_phase=h_phase, hook_exit=hook_exit_step / 6.0, tether_p=tether_step / 6.0, b1_phase=b1_ph
                         )
                         pg.set_content(html_doc, wait_until="domcontentloaded", timeout=45000)
                         last_geom_key = geom_key
