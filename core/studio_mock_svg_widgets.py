@@ -126,8 +126,104 @@ def sanitize_custom_svg(svg_raw: str) -> str:
     return svg
 
 
+def _est_svg_text_units(s: str) -> float:
+    """Estimates horizontal width in em-units with realistic uppercase/symbol metrics."""
+    u = 0.0
+    for ch in s:
+        if ch in " ilI1.,:;'|![]()/\\":
+            u += 0.36
+        elif ch in "mwMW@%#&_=":
+            u += 0.88
+        elif ch.isupper() or ch in "+-<>~":
+            u += 0.74
+        elif ch.isdigit():
+            u += 0.62
+        else:
+            u += 0.56
+    return max(u, 0.5)
+
+
+def _split_svg_label(text: str, max_lines: int = 2) -> List[str]:
+    """Splits long identifiers on delimiter boundaries (_, =, -, /, space) into balanced lines."""
+    t = " ".join(str(text or "").strip().split())
+    if not t:
+        return []
+    if max_lines <= 1 or len(t) <= 12:
+        return [t]
+    mid = len(t) / 2.0
+    best_i = -1
+    best_score = 999.0
+    for i, ch in enumerate(t):
+        if i < 3 or i > len(t) - 3:
+            continue
+        if ch in " _=-/:+":
+            dist = abs((i + 0.5) - mid)
+            pen = 0.0 if ch == " " else 1.2
+            if dist + pen < best_score:
+                best_score = dist + pen
+                best_i = i
+    if best_i > 0:
+        ch = t[best_i]
+        if ch == " ":
+            l1, l2 = t[:best_i].strip(), t[best_i + 1:].strip()
+        else:
+            l1, l2 = t[:best_i + 1].strip(), t[best_i + 1:].strip()
+        if l1 and l2:
+            return [l1, l2]
+    cut = max(4, len(t) // 2)
+    return [t[:cut], t[cut:]]
+
+
+def _clamp_svg_line(line: str, fs: float, max_w: float) -> str:
+    if _est_svg_text_units(line) * fs <= max_w:
+        return line
+    s = line
+    while len(s) > 3 and _est_svg_text_units(s + "…") * fs > max_w:
+        s = s[:-1]
+    return (s + "…") if s != line else line
+
+
+def _svg_fit_label(
+    text: str,
+    cx: float,
+    y: float,
+    max_w: float,
+    max_fs: float,
+    min_fs: float,
+    fill: str,
+    max_lines: int = 2,
+) -> str:
+    """Renders centered 1- or 2-line SVG <text> guaranteed to stay strictly inside max_w."""
+    t = " ".join(str(text or "").strip().split())
+    if not t:
+        return ""
+    u1 = _est_svg_text_units(t)
+    fs_single = (max_w - 2.0) / u1
+    # Single line only if generous (>= 88% of target font), otherwise prefer clean 2-line wrap
+    if max_lines <= 1 or fs_single >= max(min_fs + 2.0, max_fs * 0.88):
+        fs = math.floor(min(max_fs, max(min_fs, fs_single)) * 10.0) / 10.0
+        safe = _esc(_clamp_svg_line(t, fs, max_w))
+        return f'<text x="{cx}" y="{y:.1f}" text-anchor="middle" fill="{fill}" font-size="{fs}" font-weight="400">{safe}</text>'
+    lines = _split_svg_label(t, max_lines=max_lines)
+    if len(lines) == 1:
+        fs = math.floor(min(max_fs, max(min_fs, fs_single)) * 10.0) / 10.0
+        safe = _esc(_clamp_svg_line(lines[0], fs, max_w))
+        return f'<text x="{cx}" y="{y:.1f}" text-anchor="middle" fill="{fill}" font-size="{fs}" font-weight="400">{safe}</text>'
+    l1, l2 = lines[0], lines[1]
+    max_u = max(_est_svg_text_units(l1), _est_svg_text_units(l2))
+    fs = math.floor(min(max_fs * 0.90, max(min_fs, (max_w - 2.0) / max_u)) * 10.0) / 10.0
+    s1 = _esc(_clamp_svg_line(l1, fs, max_w))
+    s2 = _esc(_clamp_svg_line(l2, fs, max_w))
+    dy1 = round(y - fs * 0.44, 1)
+    dy2 = round(y + fs * 0.72, 1)
+    return (
+        f'<text x="{cx}" y="{dy1}" text-anchor="middle" fill="{fill}" font-size="{fs}" font-weight="400">{s1}</text>'
+        f'<text x="{cx}" y="{dy2}" text-anchor="middle" fill="{fill}" font-size="{fs}" font-weight="400">{s2}</text>'
+    )
+
+
 def _build_3box_crystal_svg(nodes: List[Dict[str, str]]) -> str:
-    """Renders 3 spacious matte charcoal SVG boxes with soft, glare-free regular typography."""
+    """Renders 3 spacious matte charcoal SVG boxes with auto-fitted typography that never overflows."""
     n0 = nodes[0] if len(nodes) > 0 else {"title": "STAGE 1", "sub1": "Ingest Raw", "sub2": "Schema Check", "stroke": "#8A743B", "fg": "#D2BC7E"}
     n1 = nodes[1] if len(nodes) > 1 else {"title": "STAGE 2", "sub1": "Transform", "sub2": "Idempotent", "stroke": "#396D8C", "fg": "#8EC0DB"}
     n2 = nodes[2] if len(nodes) > 2 else {"title": "STAGE 3", "sub1": "Serve BI", "sub2": "Zero Dupes", "stroke": "#34725B", "fg": "#85C2AB"}
@@ -145,28 +241,27 @@ def _build_3box_crystal_svg(nodes: List[Dict[str, str]]) -> str:
         cx = x + w_b // 2
         st = _MATTE_STROKE.get(n.get("stroke", ""), n.get("stroke", "#396D8C"))
         fg = _MATTE_FG.get(n.get("fg", ""), n.get("fg", "#C6D5E6"))
-        t = _esc((n.get("title") or "")[:16])
-        s1 = _esc((n.get("sub1") or "")[:20])
-        s2 = _esc((n.get("sub2") or "")[:20])
+        safe_w = w_b - 26
+        t_svg = _svg_fit_label(n.get("title") or "", cx, 54, safe_w, 24.0, 14.0, fg, max_lines=2)
+        s1_svg = _svg_fit_label(n.get("sub1") or "", cx, 110, safe_w, 20.5, 13.0, "#D2D9E3", max_lines=2)
+        s2_svg = _svg_fit_label(n.get("sub2") or "", cx, 162, safe_w, 19.0, 12.5, "#B2BECE", max_lines=2)
         return (
-            f'<rect x="{x}" y="12" width="{w_b}" height="188" rx="20" fill="#151A24" stroke="{st}" stroke-width="2"/>'
-            f'<text x="{cx}" y="68" text-anchor="middle" fill="{fg}" font-size="27" font-weight="400">{t}</text>'
-            f'<text x="{cx}" y="116" text-anchor="middle" fill="#D2D9E3" font-size="24" font-weight="400">{s1}</text>'
-            f'<text x="{cx}" y="158" text-anchor="middle" fill="#B2BECE" font-size="23" font-weight="400">{s2}</text>'
+            f'<rect x="{x}" y="12" width="{w_b}" height="194" rx="20" fill="#151A24" stroke="{st}" stroke-width="2"/>'
+            f'{t_svg}{s1_svg}{s2_svg}'
         )
 
     return (
-        '<svg viewBox="0 0 860 212" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
-        'style="display:block;max-height:290px;font-family:\'Arial\',\'Roboto\',\'Segoe UI\',sans-serif;">'
-        + _box(12, 236, n0)
-        + '<line x1="254" y1="106" x2="294" y2="106" stroke="#396D8C" stroke-width="2.5"/>'
-        + '<polygon points="294,97 310,106 294,115" fill="#4D8BB0"/>'
-        + '<circle cx="276" cy="106" r="9" fill="#1B2A38"/><circle cx="276" cy="106" r="4.5" fill="#5D9DC2"/>'
-        + _box(314, 232, n1)
-        + '<line x1="552" y1="106" x2="592" y2="106" stroke="#34725B" stroke-width="2.5"/>'
-        + '<polygon points="592,97 608,106 592,115" fill="#4B9177"/>'
-        + '<circle cx="574" cy="106" r="9" fill="#182C26"/><circle cx="574" cy="106" r="4.5" fill="#5BB090"/>'
-        + _box(612, 236, n2)
+        '<svg viewBox="0 0 860 218" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
+        'style="display:block;max-height:295px;font-family:\'Arial\',\'Roboto\',\'Segoe UI\',sans-serif;">'
+        + _box(8, 244, n0)
+        + '<line x1="256" y1="109" x2="292" y2="109" stroke="#396D8C" stroke-width="2.5"/>'
+        + '<polygon points="292,100 306,109 292,118" fill="#4D8BB0"/>'
+        + '<circle cx="276" cy="109" r="9" fill="#1B2A38"/><circle cx="276" cy="109" r="4.5" fill="#5D9DC2"/>'
+        + _box(308, 244, n1)
+        + '<line x1="556" y1="109" x2="592" y2="109" stroke="#34725B" stroke-width="2.5"/>'
+        + '<polygon points="592,100 606,109 592,118" fill="#4B9177"/>'
+        + '<circle cx="576" cy="109" r="9" fill="#182C26"/><circle cx="576" cy="109" r="4.5" fill="#5BB090"/>'
+        + _box(608, 244, n2)
         + '</svg>'
     )
 
@@ -273,71 +368,72 @@ def _build_live_cinema_svg(
     bob_b = round(4.0 * math.cos(ph * math.pi * 2), 1)
     rot_deg = round(ph * 180.0, 1)
 
-    # Smooth quadratic Bezier packet positions: leg1 (204,118)->(276,68)->(348,118) & leg2 (512,118)->(584,168)->(648,118)
+    # Smooth quadratic Bezier packet positions: leg1 (204,118)->(268,68)->(332,118) & leg2 (528,118)->(588,168)->(648,118)
     p1 = (ph * 1.45) % 1.0
     p2 = (ph * 1.45 + 0.48) % 1.0
-    q1x = (1 - p1) ** 2 * 204 + 2 * (1 - p1) * p1 * 276 + p1 ** 2 * 348
+    q1x = (1 - p1) ** 2 * 204 + 2 * (1 - p1) * p1 * 268 + p1 ** 2 * 332
     q1y = (1 - p1) ** 2 * 118 + 2 * (1 - p1) * p1 * 68 + p1 ** 2 * 118
-    q2x = (1 - p2) ** 2 * 512 + 2 * (1 - p2) * p2 * 580 + p2 ** 2 * 648
+    q2x = (1 - p2) ** 2 * 528 + 2 * (1 - p2) * p2 * 588 + p2 ** 2 * 648
     q2y = (1 - p2) ** 2 * 118 + 2 * (1 - p2) * p2 * 168 + p2 ** 2 * 118
 
     n0 = nodes[0] if len(nodes) > 0 else {"title": "SOURCE", "sub1": "Ingest Stream", "sub2": "Validated"}
     n1 = nodes[1] if len(nodes) > 1 else {"title": "ENGINE", "sub1": "Transform + DQ", "sub2": "Checkpoint"}
     n2 = nodes[2] if len(nodes) > 2 else {"title": "ATOMIC SERVE", "sub1": "Zero Dupes", "sub2": "SLA Ready"}
 
-    def _c(txt: str, mx: int = 16) -> str:
-        return _esc(str(txt or "").strip()[:mx])
-
     kw_list = list(mem_kw or [])
     if act_stage < len(kw_list) and kw_list[act_stage].get("key"):
         callout = f"LIVE STAGE {act_stage + 1} · {kw_list[act_stage].get('key')}: {kw_list[act_stage].get('note') or nodes[act_stage].get('sub1', '')}"
     else:
         callout = f"ACTIVE STAGE {act_stage + 1} · {nodes[act_stage].get('title', '')}: {nodes[act_stage].get('sub1', '')}"
-    callout = _esc(callout[:64])
 
     w0 = "3.0" if act_stage == 0 else "2.0"
     w1 = "3.0" if act_stage == 1 else "2.0"
     w2 = "3.0" if act_stage == 2 else "2.0"
-    halo0 = '<ellipse cx="0" cy="-2" rx="84" ry="62" fill="none" stroke="rgba(92,168,224,0.34)" stroke-width="2" stroke-dasharray="7 5"/>' if act_stage == 0 else ""
-    halo2 = '<circle cx="0" cy="0" r="88" fill="none" stroke="rgba(82,209,162,0.36)" stroke-width="2" stroke-dasharray="7 5"/>' if act_stage == 2 else ""
+    halo0 = '<ellipse cx="0" cy="-2" rx="96" ry="65" fill="none" stroke="rgba(92,168,224,0.34)" stroke-width="2" stroke-dasharray="7 5"/>' if act_stage == 0 else ""
+    halo2 = '<circle cx="0" cy="0" r="99" fill="none" stroke="rgba(82,209,162,0.36)" stroke-width="2" stroke-dasharray="7 5"/>' if act_stage == 2 else ""
+
+    n0_t = _svg_fit_label(n0.get("title"), 0, -10, 144, 17.5, 11.5, "#DCE8F5", max_lines=2)
+    n0_s1 = _svg_fit_label(n0.get("sub1"), 0, 26, 144, 15.0, 11.0, "#9BC8E8", max_lines=2)
+    n1_t = _svg_fit_label(n1.get("title"), 0, -30, 162, 17.0, 11.5, "#F2D78E", max_lines=2)
+    n1_s1 = _svg_fit_label(n1.get("sub1"), 0, 4, 162, 14.5, 11.0, "#DCE8F5", max_lines=2)
+    n1_s2 = _svg_fit_label(n1.get("sub2"), 0, 38, 156, 12.5, 10.5, "#9CB2C8", max_lines=1)
+    n2_t = _svg_fit_label(n2.get("title"), 0, -28, 156, 17.0, 11.5, "#C4F0DF", max_lines=2)
+    n2_s1 = _svg_fit_label(n2.get("sub1"), 0, 6, 164, 14.5, 11.0, "#F2D78E", max_lines=2)
+    n2_s2 = _svg_fit_label(n2.get("sub2"), 0, 38, 130, 12.5, 10.5, "#9EDAC4", max_lines=1)
+    callout_svg = _svg_fit_label(callout, 430, 249, 788, 17.5, 12.5, "#C4DCF0", max_lines=2)
 
     return (
-        '<svg viewBox="0 0 860 282" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
+        '<svg viewBox="0 0 860 286" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
         'style="display:block;max-height:295px;font-family:\'Arial\',\'Roboto\',\'Segoe UI\',sans-serif;">'
         '<defs><linearGradient id="cFlow" x1="0" y1="0" x2="1" y2="0">'
         '<stop offset="0%" stop-color="#5D9EC4"/><stop offset="100%" stop-color="#52D1A2"/>'
         '</linearGradient></defs>'
-        f'<path d="M 204 118 Q 276 68 348 118" fill="none" stroke="url(#cFlow)" stroke-width="3" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
-        f'<path d="M 512 118 Q 580 168 648 118" fill="none" stroke="#52D1A2" stroke-width="3" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
+        f'<path d="M 204 118 Q 268 68 332 118" fill="none" stroke="url(#cFlow)" stroke-width="3" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
+        f'<path d="M 528 118 Q 588 168 648 118" fill="none" stroke="#52D1A2" stroke-width="3" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
         f'<circle cx="{q1x:.1f}" cy="{q1y:.1f}" r="7.5" fill="#78C2EC"/>'
         f'<circle cx="{q2x:.1f}" cy="{q2y:.1f}" r="7.5" fill="#6BE0B8"/>'
-        # Stage 1: Cylinder Source
-        f'<g transform="translate(122,{118 + bob_a * 0.45:.1f})">'
+        # Stage 1: Cylinder Source (rx=86 wide, zero overflow)
+        f'<g transform="translate(114,{118 + bob_a * 0.45:.1f})">'
         f'{halo0}'
-        f'<ellipse cx="0" cy="-42" rx="74" ry="17" fill="#172A40" stroke="#5D9EC4" stroke-width="{w0}"/>'
-        f'<path d="M-74 -42 V38 A74 17 0 0 0 74 38 V-42" fill="rgba(36,88,136,0.28)" stroke="#5D9EC4" stroke-width="{w0}"/>'
-        f'<text x="0" y="-4" text-anchor="middle" fill="#DCE8F5" font-size="19">{_c(n0.get("title"), 13)}</text>'
-        f'<text x="0" y="22" text-anchor="middle" fill="#9BC8E8" font-size="15">{_c(n0.get("sub1"), 17)}</text>'
+        f'<ellipse cx="0" cy="-46" rx="86" ry="18" fill="#172A40" stroke="#5D9EC4" stroke-width="{w0}"/>'
+        f'<path d="M-86 -46 V42 A86 18 0 0 0 86 42 V-46" fill="rgba(36,88,136,0.28)" stroke="#5D9EC4" stroke-width="{w0}"/>'
+        f'{n0_t}{n0_s1}'
         '</g>'
-        # Stage 2: Rotating Halo Capsule Engine
+        # Stage 2: Rotating Halo Capsule Engine (188x108, zero overflow or vertical crowding)
         f'<g transform="translate(430,118)">'
-        f'<circle cx="0" cy="0" r="76" fill="none" stroke="rgba(222,192,120,{0.45 if act_stage == 1 else 0.22})" stroke-width="2" stroke-dasharray="9 6" transform="rotate({rot_deg:.1f})"/>'
-        f'<rect x="-82" y="-46" width="164" height="92" rx="22" fill="#141F2E" stroke="#DEC078" stroke-width="{w1}"/>'
-        f'<text x="0" y="-12" text-anchor="middle" fill="#F2D78E" font-size="19">{_c(n1.get("title"), 14)}</text>'
-        f'<text x="0" y="14" text-anchor="middle" fill="#DCE8F5" font-size="15">{_c(n1.get("sub1"), 18)}</text>'
-        f'<text x="0" y="34" text-anchor="middle" fill="#9CB2C8" font-size="13">{_c(n1.get("sub2"), 18)}</text>'
+        f'<circle cx="0" cy="0" r="84" fill="none" stroke="rgba(222,192,120,{0.45 if act_stage == 1 else 0.22})" stroke-width="2" stroke-dasharray="9 6" transform="rotate({rot_deg:.1f})"/>'
+        f'<rect x="-94" y="-54" width="188" height="108" rx="22" fill="#141F2E" stroke="#DEC078" stroke-width="{w1}"/>'
+        f'{n1_t}{n1_s1}{n1_s2}'
         '</g>'
-        # Stage 3: Hexagon Serve Target
-        f'<g transform="translate(736,{118 + bob_b * 0.45:.1f})">'
+        # Stage 3: Hexagon Serve Target (196x136, zero overflow or vertical crowding)
+        f'<g transform="translate(744,{118 + bob_b * 0.45:.1f})">'
         f'{halo2}'
-        f'<polygon points="0,-60 88,-24 88,28 0,60 -88,28 -88,-24" fill="rgba(24,104,76,0.30)" stroke="#52D1A2" stroke-width="{w2}"/>'
-        f'<text x="0" y="-10" text-anchor="middle" fill="#C4F0DF" font-size="19">{_c(n2.get("title"), 13)}</text>'
-        f'<text x="0" y="16" text-anchor="middle" fill="#F2D78E" font-size="15">{_c(n2.get("sub1"), 17)}</text>'
-        f'<text x="0" y="36" text-anchor="middle" fill="#9EDAC4" font-size="13">{_c(n2.get("sub2"), 17)}</text>'
+        f'<polygon points="0,-68 98,-32 98,32 0,68 -98,32 -98,-32" fill="rgba(24,104,76,0.30)" stroke="#52D1A2" stroke-width="{w2}"/>'
+        f'{n2_t}{n2_s1}{n2_s2}'
         '</g>'
         # Dynamic Kinetic Callout Pill at bottom of SVG
-        '<rect x="24" y="222" width="812" height="46" rx="13" fill="rgba(255,255,255,0.04)" stroke="rgba(148,163,184,0.22)"/>'
-        f'<text x="430" y="251" text-anchor="middle" fill="#C4DCF0" font-size="18">{callout}</text>'
+        '<rect x="20" y="220" width="820" height="52" rx="13" fill="rgba(255,255,255,0.04)" stroke="rgba(148,163,184,0.22)"/>'
+        f'{callout_svg}'
         '</svg>'
     )
 
@@ -363,8 +459,10 @@ def _build_theory_mini_radar_svg(phase: float, mem_kw: List[Dict[str, str]]) -> 
             f'<text x="{bx + 30}" y="89" text-anchor="middle" fill="{"#F2D78E" if is_hit else tc}" font-size="13">{sub}</text>'
         )
     kw_i = min(len(mem_kw) - 1, int(ph * len(mem_kw))) if mem_kw else -1
-    stat_title = _esc(str(mem_kw[kw_i].get("key") or "OPTIMIZED")[:18].upper()) if kw_i >= 0 else "METADATA FIRST"
-    stat_sub = _esc(str(mem_kw[kw_i].get("note") or "Active stage synced")[:26]) if kw_i >= 0 else "Synced To Voice Progress"
+    stat_title_raw = str(mem_kw[kw_i].get("key") or "OPTIMIZED").upper() if kw_i >= 0 else "METADATA FIRST"
+    stat_sub_raw = str(mem_kw[kw_i].get("note") or "Active stage synced") if kw_i >= 0 else "Synced To Voice Progress"
+    stat_title_svg = _svg_fit_label(stat_title_raw, 160, 154, 264, 20.5, 12.0, "#94DFC2", max_lines=1)
+    stat_sub_svg = _svg_fit_label(stat_sub_raw, 160, 182, 268, 14.0, 11.0, "#BDD0E2", max_lines=1)
     return (
         '<svg viewBox="0 0 320 218" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" '
         'style="display:block;font-family:\'Arial\',\'Roboto\',\'Segoe UI\',sans-serif;">'
@@ -373,8 +471,7 @@ def _build_theory_mini_radar_svg(phase: float, mem_kw: List[Dict[str, str]]) -> 
         f'<circle cx="{beam_x}" cy="33" r="4.5" fill="#F2C864"/>'
         + "".join(blocks)
         + '<rect x="16" y="122" width="288" height="78" rx="13" fill="rgba(26,96,74,0.22)" stroke="#3C826A" stroke-width="1.5"/>'
-        f'<text x="160" y="156" text-anchor="middle" fill="#94DFC2" font-size="21">{stat_title}</text>'
-        f'<text x="160" y="182" text-anchor="middle" fill="#BDD0E2" font-size="14">{stat_sub}</text>'
+        f'{stat_title_svg}{stat_sub_svg}'
         '</svg>'
     )
 
@@ -1009,7 +1106,7 @@ def render_opening_hook_visual_html(
             f'{_svg_icon(primary_uri, 34, 0)}'
             '<text x="0" y="72" text-anchor="middle" fill="#B8CEE0" font-size="15">STREAM IN</text>'
             '</g>'
-            f'<g transform="translate(288,72)">{alert_tri}<text x="0" y="34" text-anchor="middle" fill="#E6A6B0" font-size="14">DROP/ERR</text></g>'
+            f'<g transform="translate(286,52)">{alert_tri}<rect x="-42" y="18" width="84" height="21" rx="7" fill="#141822" stroke="rgba(230,166,176,0.45)" stroke-width="1"/><text x="0" y="33" text-anchor="middle" fill="#E6A6B0" font-size="13">DROP/ERR</text></g>'
             f'<g transform="translate(430,{134 + bob_b * 0.5:.1f})">'
             f'<circle cx="0" cy="0" r="56" fill="rgba(168,112,38,0.16)" stroke="#B8873D" stroke-width="3.5" stroke-dasharray="10 8" transform="rotate({rot_deg})"/>'
             f'<rect x="-74" y="-32" width="148" height="64" rx="20" fill="#1B1815" stroke="#C99A4E" stroke-width="2"/>'
@@ -1205,11 +1302,13 @@ def render_opening_hook_visual_html(
 
 
 WIDGET_CSS = """
-.svg-stage{background:#10141C;border:1px solid rgba(148,163,184,0.22);border-radius:16px;overflow:hidden}
-.svg-hdr{background:#181F2C;padding:9px 18px;display:flex;justify-content:space-between;align-items:center;font-size:18.5px;font-weight:400;color:#9FB0C7;border-bottom:1px solid rgba(148,163,184,0.16)}
-.svg-wrap{padding:8px;display:flex;justify-content:center;align-items:center}
-.chip-bar{display:flex;flex-wrap:wrap;gap:9px}
-.mchip{background:#13211D;border:1px solid #2A5B4B;border-radius:10px;padding:8px 14px;font-size:24px;font-weight:400;color:#D2D9E3;overflow-wrap:anywhere}
+.svg-stage{background:#10141C;border:1px solid rgba(148,163,184,0.22);border-radius:16px;overflow:hidden;max-width:100%}
+.svg-hdr{background:#181F2C;padding:9px 18px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:18.5px;font-weight:400;color:#9FB0C7;border-bottom:1px solid rgba(148,163,184,0.16);min-width:0}
+.svg-hdr span{min-width:0;overflow-wrap:anywhere}
+.svg-wrap{padding:8px;display:flex;justify-content:center;align-items:center;overflow:hidden}
+.svg-wrap svg,.hv-svg svg,.k-viz svg{max-width:100%;display:block;overflow:hidden}
+.chip-bar{display:flex;flex-wrap:wrap;gap:9px;max-width:100%}
+.mchip{background:#13211D;border:1px solid #2A5B4B;border-radius:10px;padding:8px 14px;font-size:24px;font-weight:400;color:#D2D9E3;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 .mchip b{color:#8AC4AD;font-weight:400}
 .tbl-card{background:#10141C;border:1px solid rgba(148,163,184,0.22);border-radius:14px;overflow:hidden}
 table.v-tbl{width:100%;border-collapse:collapse;font-size:23.5px;table-layout:fixed}
@@ -1241,15 +1340,15 @@ table.v-tbl tr:last-child td{border-bottom:none}
 .hv-alert{display:inline-flex;align-items:center;gap:8px;background:rgba(168,54,74,0.22);border:1px solid rgba(217,114,130,0.45);border-radius:999px;padding:5px 15px;font-size:19.5px;font-weight:400;color:#EAD0D5;letter-spacing:.2px}
 .hv-alert img{width:21px;height:21px;display:block}
 .hv-stat{background:rgba(36,118,88,0.24);border:1px solid rgba(82,168,137,0.45);border-radius:999px;padding:5px 15px;font-size:19.5px;font-weight:400;color:#BAE4D2}
-.hv-title-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.hv-title{font-size:30px;font-weight:400;color:#DCE2EC;line-height:1.18}
-.hv-sub{font-size:20.5px;font-weight:400;color:#AABBD0;line-height:1.28;margin-top:3px}
+.hv-title-row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-width:0}
+.hv-title{font-size:30px;font-weight:400;color:#DCE2EC;line-height:1.18;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.hv-sub{font-size:20.5px;font-weight:400;color:#AABBD0;line-height:1.28;margin-top:3px;min-width:0;overflow-wrap:anywhere;word-break:break-word}
 .hv-brands{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .hv-brand{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(148,163,184,0.30);border-radius:12px;padding:6px 13px;font-size:19.5px;font-weight:400;color:#D6E0EC}
 .hv-brand img{width:26px;height:26px;object-fit:contain;display:block;background:rgba(226,232,240,0.88);border-radius:7px;padding:3px}
 .hv-svg{background:linear-gradient(160deg,rgba(12,18,28,0.88),rgba(14,22,32,0.88));border:1px solid rgba(111,170,204,0.22);border-radius:16px;padding:4px;overflow:hidden}
-.hv-shapes{display:flex;flex-wrap:wrap;gap:9px;padding-top:2px}
-.hv-pill{background:rgba(28,44,64,0.42);border:1px solid rgba(92,168,224,0.34);border-radius:999px;padding:6px 15px;font-size:20px;font-weight:400;color:#C8D9EA}
+.hv-shapes{display:flex;flex-wrap:wrap;gap:9px;padding-top:2px;max-width:100%}
+.hv-pill{background:rgba(28,44,64,0.42);border:1px solid rgba(92,168,224,0.34);border-radius:999px;padding:6px 15px;font-size:20px;font-weight:400;color:#C8D9EA;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
 .conn-bridge{display:flex;align-items:center;gap:10px;padding:0 10px;height:28px;flex-shrink:0}
 .conn-line{flex:1;height:2px;background:linear-gradient(90deg,rgba(92,168,224,0.42),rgba(82,168,137,0.68));border-radius:2px;position:relative;overflow:hidden}
 .conn-tag{font-size:18.5px;letter-spacing:.3px;color:#98CFB8;padding:3px 12px;border-radius:999px;background:rgba(24,112,86,0.24);border:1px solid rgba(82,168,137,0.42)}
@@ -1282,9 +1381,9 @@ table.v-tbl tr:last-child td{border-bottom:none}
 .mrow.act .mkey{color:#F2D78E}
 .rtag{font-size:14.5px;padding:2px 8px;border-radius:999px;background:rgba(88,209,164,0.20);border:1px solid rgba(88,209,164,0.45);color:#A8F0D4;white-space:nowrap}
 .rtag.chk{background:rgba(88,209,164,0.12);border-color:rgba(88,209,164,0.30);color:#79C4A8}
-.win-pop{border-radius:14px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:linear-gradient(95deg,rgba(24,112,86,0.34),rgba(214,158,68,0.16));border:1.5px solid #58D1A4;font-size:23px;color:#E6FAF2;line-height:1.3;overflow-wrap:break-word}
+.win-pop{border-radius:14px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:linear-gradient(95deg,rgba(24,112,86,0.34),rgba(214,158,68,0.16));border:1.5px solid #58D1A4;font-size:23px;color:#E6FAF2;line-height:1.3;min-width:0;max-width:100%;overflow:hidden;overflow-wrap:anywhere;word-break:break-word}
 .win-pop b{color:#8CE0C2;font-weight:400}
 .win-pop.wait{background:rgba(20,28,38,0.65);border:1px dashed rgba(148,163,184,0.24);color:#7B8DA3;font-size:20.5px}
 .win-b{font-size:16.5px;padding:4px 12px;border-radius:999px;background:rgba(242,200,100,0.20);border:1px solid rgba(242,200,100,0.45);color:#F7DF9C;flex-shrink:0;white-space:nowrap}
-.out-pop{background:#12241E;border-top:1.5px solid #58D1A4;color:#C8F2E2;padding:9px 15px;font-family:'Consolas',monospace;font-size:22px;display:flex;justify-content:space-between;align-items:center;gap:10px;overflow-wrap:anywhere}
+.out-pop{background:#12241E;border-top:1.5px solid #58D1A4;color:#C8F2E2;padding:9px 15px;font-family:'Consolas',monospace;font-size:22px;display:flex;justify-content:space-between;align-items:center;gap:10px;min-width:0;max-width:100%;overflow:hidden;overflow-wrap:anywhere;word-break:break-word}
 """

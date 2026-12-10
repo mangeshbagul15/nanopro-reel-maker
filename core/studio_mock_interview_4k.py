@@ -1457,7 +1457,7 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 
 /* Auto-Colored Transparent Frosted Glass Tiles (Distinct Per Beat + Adaptive Tinted Text, Zero Glare) */
 .glass-tile,.hero-stage{{
-  flex:1;border-radius:20px;padding:12px 18px;position:relative;min-width:0;
+  flex:1;border-radius:20px;padding:12px 18px;position:relative;min-width:0;max-width:100%;overflow:hidden;box-sizing:border-box;
   background:rgba(20,27,38,0.68);
   border:1px solid rgba(148,163,184,0.26);
   box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);
@@ -1480,7 +1480,7 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 
 .b-head{{display:flex;justify-content:space-between;align-items:center;font-size:19.5px;font-weight:400;text-transform:uppercase;letter-spacing:.4px;gap:8px;color:#9AA9BF}}
 .bh-i{{color:{_gp['i_hdr']}}}.bh-fq{{color:{_gp['fq_hdr']}}}.bh-c{{color:{_gp['c_hdr']}}}.bh-fa{{color:{_gp['fa_hdr']}}}
-.msg{{font-size:32px;font-weight:400;color:#D2D9E3;line-height:1.34;overflow-wrap:break-word;word-break:break-word}}
+.msg{{font-size:32px;font-weight:400;color:#D2D9E3;line-height:1.34;min-width:0;overflow-wrap:anywhere;word-break:break-word}}
 .msg.big{{font-size:34px;line-height:1.33}}
 
 /* Timeline Spine Layout */
@@ -1492,13 +1492,14 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 
 /* MCQ & Theory & Flow & Simple Code — Clean Regular Weight */
 .mcq{{display:flex;flex-direction:column;gap:9px}}
-.opt{{background:#19202B;border:1px solid rgba(148,163,184,0.20);border-radius:12px;padding:11px 16px;font-size:29px;font-weight:400;display:flex;align-items:center;justify-content:space-between;gap:12px;color:#D2D9E3;overflow-wrap:anywhere}}
-.opt-l{{display:flex;align-items:center;gap:13px}}
+.opt{{background:#19202B;border:1px solid rgba(148,163,184,0.20);border-radius:12px;padding:11px 16px;font-size:29px;font-weight:400;display:flex;align-items:center;justify-content:space-between;gap:12px;color:#D2D9E3;min-width:0;overflow:hidden;overflow-wrap:anywhere;word-break:break-word}}
+.opt-l{{display:flex;align-items:center;gap:13px;min-width:0;flex:1}}
+.opt-l span{{min-width:0;overflow-wrap:anywhere;word-break:break-word}}
 .key{{width:42px;height:42px;border-radius:9px;background:#222B3A;color:#C8D3E0;font-weight:400;font-size:22px;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
 .opt.win{{background:#13231E;border:1.5px solid #3A7A64;color:#DCE4EA;font-weight:400}}
 .opt.win .key{{background:#245947;color:#DCE4EA}}
 .win-pill{{background:#245947;color:#D2E6DE;font-size:18.5px;font-weight:400;padding:4px 12px;border-radius:999px;flex-shrink:0}}
-.why-box{{background:#13211D;border-left:3px solid #3A7A64;border-radius:10px;padding:11px 16px;font-size:27px;font-weight:400;color:#D2D9E3;line-height:1.35;overflow-wrap:break-word}}
+.why-box{{background:#13211D;border-left:3px solid #3A7A64;border-radius:10px;padding:11px 16px;font-size:27px;font-weight:400;color:#D2D9E3;line-height:1.35;min-width:0;overflow:hidden;overflow-wrap:anywhere;word-break:break-word}}
 .why-box b{{font-weight:400;color:#8AC4AD}}
 .cd-box{{margin-top:8px;background:#19202B;border:1px solid #6E5B2E;border-radius:12px;padding:11px 15px;display:flex;flex-direction:column;gap:7px}}
 .cd-top{{display:flex;justify-content:space-between;align-items:center;font-size:18.5px;font-weight:400;color:#C7B882}}
@@ -1507,7 +1508,7 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 .cd-fill{{height:100%;border-radius:999px;background:linear-gradient(90deg,#3F8F73,#B3974D)}}
 
 .pts{{display:flex;flex-direction:column;gap:8px}}
-.pt{{background:#19202B;border-left:3px solid #3C6E91;border-radius:10px;padding:10px 15px;font-size:28.5px;font-weight:400;color:#D2D9E3;line-height:1.34;overflow-wrap:break-word}}
+.pt{{background:#19202B;border-left:3px solid #3C6E91;border-radius:10px;padding:10px 15px;font-size:28.5px;font-weight:400;color:#D2D9E3;line-height:1.34;min-width:0;overflow:hidden;overflow-wrap:anywhere;word-break:break-word}}
 .pt b{{font-weight:400;color:#9AC2DC}}
 .mem{{background:#121E1A;border:1px solid #2A5B4B;border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}}
 .mem-t{{font-size:18.5px;font-weight:400;color:#8AC4AD}}
@@ -1517,10 +1518,10 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 
 .flow{{background:#10141C;border:1px solid rgba(148,163,184,0.20);border-radius:14px;padding:12px}}
 .frow{{display:flex;align-items:stretch;gap:8px}}
-.fbox{{flex:1;background:#151F2B;border:1px solid #355D7A;border-radius:12px;padding:11px 10px;text-align:center;min-width:0;overflow-wrap:break-word}}
+.fbox{{flex:1;background:#151F2B;border:1px solid #355D7A;border-radius:12px;padding:11px 10px;text-align:center;min-width:0;overflow:hidden;overflow-wrap:anywhere;word-break:break-word}}
 .fbox.ok{{background:#13221D;border-color:#2E6150}}.fbox.warn{{background:#21151B;border-color:#693542}}
-.ft{{font-size:24px;font-weight:400;color:#B8CEE0;margin-bottom:4px;overflow-wrap:break-word}}.fbox.ok .ft{{color:#9CC8B7}}.fbox.warn .ft{{color:#D4A5AE}}
-.fd{{font-size:22px;font-weight:400;color:#D2D9E3;line-height:1.3;overflow-wrap:break-word}}
+.ft{{font-size:24px;font-weight:400;color:#B8CEE0;margin-bottom:4px;overflow-wrap:anywhere;word-break:break-word}}.fbox.ok .ft{{color:#9CC8B7}}.fbox.warn .ft{{color:#D4A5AE}}
+.fd{{font-size:22px;font-weight:400;color:#D2D9E3;line-height:1.3;overflow-wrap:anywhere;word-break:break-word}}
 .farr{{font-size:28px;font-weight:400;color:#9FB0C7;flex-shrink:0;display:flex;align-items:center}}
 
 .code-w{{background:#10141C;border:1px solid rgba(148,163,184,0.22);border-radius:14px;overflow:hidden}}
@@ -1531,9 +1532,10 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 .think-pill{{display:inline-flex;align-items:center;gap:5px;background:#12231E;border:1px solid #2E6150;color:#BDD9CE;font-size:18.5px;font-weight:400;padding:4px 12px;border-radius:999px}}
 .tdots span{{display:inline-block;width:6px;height:6px;border-radius:50%;background:#52A889;margin-right:2px}}
 
-.verdict{{background:{_gp['v_bg']};border:1px solid {_gp['i_bd']};box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:18px;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:14px;color:{_gp['v_txt']};flex-shrink:0}}
+.verdict{{background:{_gp['v_bg']};border:1px solid {_gp['i_bd']};box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:18px;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:14px;color:{_gp['v_txt']};flex-shrink:0;overflow:hidden;max-width:100%;box-sizing:border-box}}
+.verdict>div:first-child{{min-width:0;flex:1}}
 .v-lbl{{font-size:19.5px;font-weight:400;color:#9AA9BF;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}}
-.v-txt{{font-size:31px;font-weight:400;color:{_gp['v_txt']};line-height:1.3;overflow-wrap:break-word}}
+.v-txt{{font-size:31px;font-weight:400;color:{_gp['v_txt']};line-height:1.3;min-width:0;overflow-wrap:anywhere;word-break:break-word}}
 .v-badge{{background:rgba(255,255,255,0.06);border:1px solid {acc};color:#C8D7E6;font-size:19.5px;font-weight:400;padding:9px 18px;border-radius:12px;flex-shrink:0}}
 
 /* OPEN Bottom Subtitles — Soft Matte Luminance, Zero Bold, Zero Glare */
@@ -1546,10 +1548,10 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 .khi-min{{color:#84BAD9;font-weight:400}}
 {CAPTION_FOCUS_CSS}
 
-.stage-q{{background:{_gp['i_bg']};border:1px solid {_gp['i_bd']};box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:16px;padding:11px 18px;flex-shrink:0}}
-.sq-l{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}}
+.stage-q{{background:{_gp['i_bg']};border:1px solid {_gp['i_bd']};box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:16px;padding:11px 18px;flex-shrink:0;overflow:hidden;max-width:100%;box-sizing:border-box}}
+.sq-l{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;min-width:0}}
 .sq-tag{{background:#162433;border:1px solid #355D7A;color:#B8CEE0;font-size:19.5px;font-weight:400;padding:4px 12px;border-radius:999px;flex-shrink:0;text-transform:uppercase}}
-.sq-txt{{font-size:31px;font-weight:400;color:{_gp['i_txt']};line-height:1.32;overflow-wrap:break-word}}
+.sq-txt{{font-size:31px;font-weight:400;color:{_gp['i_txt']};line-height:1.32;min-width:0;overflow-wrap:anywhere;word-break:break-word}}
 .hs-head{{display:flex;justify-content:space-between;align-items:center;gap:12px}}
 .hs-l{{display:flex;align-items:center;gap:12px}}
 .hs-l .av-col{{flex-direction:row;width:auto;max-width:none;gap:10px}}
