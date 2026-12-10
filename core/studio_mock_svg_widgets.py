@@ -358,41 +358,94 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
     return f'{intro_html}<div class="pts">{pt_html}</div>{m_html}'
 
 
-def _detect_hook_archetype(hint: str) -> str:
+def _detect_hook_candidates(hint: str) -> List[str]:
+    """Returns ordered candidate Beat-0 visual archetypes matching the FULL scenario story."""
     low = f" {str(hint or '').lower()} "
-    if any(k in low for k in ("snowflake", "micro-partition", "prun", "cluster", "cache", "warehouse")):
-        return "pruning"
-    if any(k in low for k in ("sql", "join", "window", "cte", "rank", "having", "group", "index", "query")):
-        return "sql"
-    if any(k in low for k in ("ci/cd", "cicd", "airflow", "dag", "batch", "eod", "bod", "sla", "rollback", "checkpoint", "restart", "etl", "pipeline")):
-        return "pipeline"
-    if any(k in low for k in ("aws", "s3", "glue", "athena", "lake", "spark", "kafka", "stream", "iceberg", "delta")):
-        return "lakehouse"
-    return "code"
+    picks: List[str] = []
+    if any(k in low for k in ("agent", "rag", "llm", "ai ", "hallucin", "vector", "embedding", "tool", "mcp")):
+        picks.extend(["ai_agent_orbit", "ab_split_compare"])
+    if any(k in low for k in ("security", "pii", "mask", "encrypt", "iam", "firewall", "auth", "token", "gdpr", "compliance")):
+        picks.extend(["security_firewall", "cicd_bluegreen"])
+    if any(k in low for k in ("packet", "network", "tcp", "dns", "latency", "drop", "retry", "dlq", "pagerduty", "alert", "monitor", "error handl", "eod", "bod", "sla")):
+        picks.extend(["airflow_retry_dlq", "snowflake_timetravel"])
+    if any(k in low for k in ("ci/cd", "cicd", "git", "deploy", "rollback", "canary", "blue-green", "code manage", "branch", "release")):
+        picks.extend(["cicd_bluegreen", "airflow_retry_dlq"])
+    if any(k in low for k in ("time travel", "zero-copy", "clone", "snapshot", "restore", "fail-safe")):
+        picks.extend(["snowflake_timetravel", "snowflake_pruning"])
+    if any(k in low for k in ("snowflake", "micro-partition", "prun", "cluster", "warehouse")):
+        picks.extend(["snowflake_pruning", "snowflake_timetravel", "ab_split_compare"])
+    if any(k in low for k in ("dormant", "left join", "null", "reconcil", "audit", "bank", "transaction", "account", "fraud")):
+        picks.extend(["sql_audit_vault", "sql_window_rank", "sql_btree_index"])
+    if any(k in low for k in ("window", "row_number", "rank", "dense_rank", "top ", "second-highest", "highest", "leaderboard", "salary", "partition by")):
+        picks.extend(["sql_window_rank", "sql_audit_vault", "sql_btree_index"])
+    if any(k in low for k in ("index", "btree", "b-tree", "subquery", "nested", "slow query", "explain", "sql")):
+        picks.extend(["sql_btree_index", "sql_window_rank", "sql_audit_vault"])
+    if any(k in low for k in ("aws", "s3", "glue", "athena", "lake", "spark", "kafka", "stream", "iceberg", "delta", "small file", "transfer", "ingest")):
+        picks.extend(["aws_lakehouse_stream", "airflow_retry_dlq", "ab_split_compare"])
+    if any(k in low for k in ("python", "generator", "yield", "memory", "oom", "gil", "async", "pandas", "ram")):
+        picks.extend(["python_stream_ram", "ai_agent_orbit", "ab_split_compare"])
+    if any(k in low for k in ("vs ", "versus", "compare", "difference", "monolith", "olap", "oltp", "lakehouse")):
+        picks.extend(["ab_split_compare", "aws_lakehouse_stream"])
+    if not picks:
+        picks = ["aws_lakehouse_stream", "cicd_bluegreen", "ai_agent_orbit", "sql_btree_index", "python_stream_ram"]
+    # Deduplicate preserving relevance order
+    return list(dict.fromkeys(picks))
 
 
-def render_opening_hook_visual_html(card: Dict[str, Any], phase: float = 0.62, anim_eased: float = 1.0) -> str:
+def _detect_hook_archetype(hint: str) -> str:
+    return _detect_hook_candidates(hint)[0]
+
+
+def render_opening_hook_visual_html(
+    card: Dict[str, Any],
+    phase: float = 0.62,
+    anim_eased: float = 1.0,
+    hook_exit: float = 0.0,
+) -> str:
     """
-    Renders a rich, cinematic Beat-0 Topic Visual Hook with real Brand Logos, Alert/Issue callout,
-    camera push-in zoom, multi-shape geometric objects, and topic-specific animated motion.
-    Automatically disappears once Candidate begins Beat 1, and syncs directly into Cover Thumbnails.
+    Renders a rich, scenario-aware Beat-0 Visual Hook across 12 distinct multi-object topologies
+    with real Brand Logos, Alert/Issue callouts, non-clipping geometry, dynamic anti-repeat
+    variation seeding, camera push-in zoom, and smooth exit morph into Beat 1.
     """
     ph = max(0.0, min(1.0, float(phase)))
     ae = max(0.0, min(1.0, float(anim_eased)))
+    hx = max(0.0, min(1.0, float(hook_exit)))
     hv = card.get("hook_visual") if isinstance(card.get("hook_visual"), dict) else {}
+    var_seed = int(card.get("_variation_seed") or 0)
+
     topic_ctx = " ".join([
         str(card.get("domain_label") or ""),
         str(card.get("q_text") or ""),
         str(hv.get("title") or ""),
-        str(hv.get("archetype") or ""),
+        str(hv.get("subtitle") or ""),
     ])
-    arch = str(hv.get("archetype") or "").strip().lower()
-    if arch not in ("pruning", "pipeline", "sql", "lakehouse", "code"):
-        arch = _detect_hook_archetype(topic_ctx)
+    candidates = _detect_hook_candidates(topic_ctx)
+    llm_arch = str(hv.get("archetype") or "").strip().lower()
+    valid_archs = {
+        "sql_audit_vault", "sql_window_rank", "sql_btree_index",
+        "snowflake_pruning", "snowflake_timetravel", "airflow_retry_dlq",
+        "cicd_bluegreen", "ai_agent_orbit", "aws_lakehouse_stream",
+        "security_firewall", "python_stream_ram", "ab_split_compare",
+    }
+    alias_map = {
+        "pruning": "snowflake_pruning",
+        "pipeline": "airflow_retry_dlq",
+        "sql": candidates[0] if candidates[0].startswith("sql_") else "sql_window_rank",
+        "lakehouse": "aws_lakehouse_stream",
+        "code": "python_stream_ram",
+    }
+    llm_arch = alias_map.get(llm_arch, llm_arch)
+    # Honor card's explicit/anti-repeat chosen archetype if valid, else pick candidate with seed rotation
+    arch = str(card.get("_resolved_hook_arch") or "").strip().lower()
+    if arch not in valid_archs:
+        if llm_arch in valid_archs:
+            arch = llm_arch
+        else:
+            arch = candidates[var_seed % min(len(candidates), 2)] if len(candidates) > 1 else candidates[0]
 
     icon_cache = Path(ASSETS_DIR) / "icons_cache"
 
-    @lru_cache(maxsize=48)
+    @lru_cache(maxsize=64)
     def _icon_uri(fname: str) -> str:
         p = icon_cache / fname
         if p.exists():
@@ -402,23 +455,25 @@ def render_opening_hook_visual_html(card: Dict[str, Any], phase: float = 0.62, a
     low_ctx = f" {topic_ctx.lower()} "
     brand_picks: List[Tuple[str, str]] = []
     for kw_list, fname, lbl in (
+        (("agent", "rag", "llm", "openai", "gpt", "hallucin"), "simple-icons_openai.svg", "AI Agent"),
+        (("brain", "neural", "semantic"), "fluent-emoji-flat_brain.svg", "Reasoning"),
         (("spark", "pyspark"), "logos_apache-spark.svg", "Apache Spark"),
-        (("snowflake", "micro-partition", "time travel", "warehouse"), "logos_snowflake-icon.svg", "Snowflake"),
+        (("snowflake", "micro-partition", "time travel", "zero-copy", "warehouse"), "logos_snowflake-icon.svg", "Snowflake"),
         (("s3", "bucket"), "logos_aws-s3.svg", "Amazon S3"),
         (("lambda", "serverless"), "logos_aws-lambda.svg", "AWS Lambda"),
         (("aws", "glue", "athena", "redshift", "ec2"), "logos_aws.svg", "AWS Cloud"),
-        (("airflow", "dag", "sensor"), "logos_airflow-icon.svg", "Airflow"),
-        (("kafka", "stream", "event"), "logos_kafka-icon.svg", "Kafka"),
+        (("airflow", "dag", "sensor", "orcastr", "orchestr"), "logos_airflow-icon.svg", "Airflow"),
+        (("kafka", "stream", "event", "transfer"), "logos_kafka-icon.svg", "Kafka"),
         (("flink",), "simple-icons_apacheflink.svg", "Flink"),
         (("dbt",), "logos_dbt-icon.svg", "dbt"),
-        (("sql", "postgres", "query", "join", "window", "having", "index"), "logos_postgresql.svg", "SQL Engine"),
-        (("python", "pandas", "yield", "generator", "async"), "logos_python.svg", "Python"),
+        (("sql", "postgres", "query", "join", "window", "rank", "having", "index", "salary", "bank", "dormant"), "logos_postgresql.svg", "SQL Engine"),
+        (("python", "pandas", "yield", "generator", "async", "memory"), "logos_python.svg", "Python"),
         (("docker", "container"), "logos_docker-icon.svg", "Docker"),
         (("k8s", "kubernetes", "eks"), "logos_kubernetes.svg", "Kubernetes"),
-        (("ci/cd", "cicd", "git", "deploy"), "logos_git-icon.svg", "Git CI/CD"),
+        (("ci/cd", "cicd", "git", "deploy", "rollback", "code manage"), "logos_git-icon.svg", "Git CI/CD"),
+        (("network", "packet", "tcp", "routing"), "lucide_network.svg", "Packet Mesh"),
+        (("security", "pii", "mask", "firewall", "encrypt", "audit"), "lucide_shield-check.svg", "Security"),
         (("redis", "cache"), "logos_redis.svg", "Redis"),
-        (("trino",), "simple-icons_trino.svg", "Trino"),
-        (("duckdb",), "simple-icons_duckdb.svg", "DuckDB"),
     ):
         if any(k in low_ctx for k in kw_list):
             uri = _icon_uri(fname)
@@ -427,13 +482,19 @@ def render_opening_hook_visual_html(card: Dict[str, Any], phase: float = 0.62, a
         if len(brand_picks) >= 2:
             break
 
-    # Add contextual engineering / rocket / alert helper icons cleanly
     fallback_by_arch = {
-        "pruning": [("logos_snowflake-icon.svg", "Warehouse"), ("lucide_database-zap.svg", "Partition Scan")],
-        "pipeline": [("logos_airflow-icon.svg", "Orchestrator"), ("lucide_shield-check.svg", "Checkpoint Gate")],
-        "sql": [("logos_postgresql.svg", "SQL Engine"), ("lucide_table-2.svg", "Query Plan")],
-        "lakehouse": [("logos_aws-s3.svg", "Data Lake"), ("logos_apache-spark.svg", "Compute")],
-        "code": [("logos_python.svg", "Runtime"), ("fluent-emoji-flat_rocket.svg", "Optimization")],
+        "sql_audit_vault": [("logos_postgresql.svg", "SQL Ledger"), ("lucide_shield-check.svg", "Audit Check")],
+        "sql_window_rank": [("logos_postgresql.svg", "Window SQL"), ("lucide_table-2.svg", "Ranked Frame")],
+        "sql_btree_index": [("logos_postgresql.svg", "SQL Planner"), ("lucide_database-zap.svg", "B-Tree Index")],
+        "snowflake_pruning": [("logos_snowflake-icon.svg", "Snowflake"), ("lucide_database-zap.svg", "Partition Scan")],
+        "snowflake_timetravel": [("logos_snowflake-icon.svg", "Time Travel"), ("lucide_shield-check.svg", "Zero-Copy")],
+        "airflow_retry_dlq": [("logos_airflow-icon.svg", "Airflow"), ("lucide_network.svg", "Retry Mesh")],
+        "cicd_bluegreen": [("logos_git-icon.svg", "Git CI/CD"), ("lucide_shield-check.svg", "Canary Gate")],
+        "ai_agent_orbit": [("simple-icons_openai.svg", "AI Agent"), ("fluent-emoji-flat_brain.svg", "Guardrail")],
+        "aws_lakehouse_stream": [("logos_aws-s3.svg", "Amazon S3"), ("logos_apache-spark.svg", "Spark Engine")],
+        "security_firewall": [("lucide_shield-check.svg", "Zero-Trust"), ("lucide_lock.svg", "PII Guard")],
+        "python_stream_ram": [("logos_python.svg", "Python"), ("fluent-emoji-flat_rocket.svg", "O(1) Stream")],
+        "ab_split_compare": [("logos_snowflake-icon.svg", "Warehouse"), ("logos_aws-s3.svg", "Lakehouse")],
     }
     for fn_fb, lb_fb in fallback_by_arch[arch]:
         if len(brand_picks) >= 2:
@@ -445,278 +506,380 @@ def render_opening_hook_visual_html(card: Dict[str, Any], phase: float = 0.62, a
     alert_icon_uri = _icon_uri("lucide_zap.svg") or _icon_uri("lucide_shield-check.svg")
     rocket_uri = _icon_uri("fluent-emoji-flat_rocket.svg") or _icon_uri("lucide_rocket.svg")
     brain_uri = _icon_uri("fluent-emoji-flat_brain.svg") or _icon_uri("lucide_brain-circuit.svg")
+    shield_uri = _icon_uri("lucide_shield-check.svg")
     primary_uri = brand_picks[0][0] if brand_picks else alert_icon_uri
     primary_lbl = brand_picks[0][1] if brand_picks else "Core Stack"
     secondary_uri = brand_picks[1][0] if len(brand_picks) > 1 else rocket_uri
     secondary_lbl = brand_picks[1][1] if len(brand_picks) > 1 else "Scale Engine"
 
-    defaults = {
-        "pruning": {
-            "alert": "COST & SCAN SPIKE RISK",
-            "stat": "-92% SCAN",
-            "title": "Micro-Partition Pruning Engine",
-            "sub": "Metadata radar isolates hot target block without cold table scan",
-            "shapes": ["Header Filter", "90% Cold Skip", "Instant Hot Hit"],
-        },
-        "pipeline": {
-            "alert": "SLA BREACH & DUPLICATE RISK",
-            "stat": "ZERO DUPES",
-            "title": "Checkpoint & Recovery Pipeline",
-            "sub": "Replay-safe state gates catch bad batches before production",
-            "shapes": ["Quarantine Trap", "Checkpoint Lock", "Auto Recovery"],
-        },
-        "sql": {
-            "alert": "QUERY LOCK & LATENCY TRAP",
-            "stat": "12x FASTER",
-            "title": "Query Optimizer & Key Flow",
-            "sub": "Early row filter + indexed hash match avoids full table shuffle",
-            "shapes": ["Predicate Pushdown", "Hash Key Match", "Sorted Frame"],
-        },
-        "lakehouse": {
-            "alert": "SMALL FILES & SKEW BOTTLENECK",
-            "stat": "ACID SAFE",
-            "title": "Multi-Tier Lakehouse Stream",
-            "sub": "Ingests high-velocity events into compacted ACID analytical tables",
-            "shapes": ["Event Stream", "ACID Compaction", "BI Sub-Second"],
-        },
-        "code": {
-            "alert": "MEMORY SPIKE & OOM CRASH RISK",
-            "stat": "O(1) RAM",
-            "title": "High-Throughput Runtime Core",
-            "sub": "Streaming execution + bounded state under 10x traffic spikes",
-            "shapes": ["Lazy Stream", "Bounded Buffer", "Fault Isolation"],
-        },
-    }[arch]
-
-    hv_title = _esc(str(hv.get("title") or defaults["title"])[:46])
-    hv_sub = _esc(str(hv.get("subtitle") or defaults["sub"])[:84])
-    hv_alert = _esc(str(hv.get("alert_text") or card.get("hook_badge") or defaults["alert"])[:34].upper())
-    hv_stat = _esc(str(hv.get("shock_stat") or defaults["stat"])[:16].upper())
-    raw_shapes = [str(x).strip() for x in (hv.get("shapes") or defaults["shapes"]) if str(x).strip()][:3]
+    defaults_map = {
+        "sql_audit_vault": {"alert": "SILENT WRONG-DATE FILTER TRAP", "stat": "100% AUDIT", "title": "Ledger Null-Audit Detector", "sub": "Filters activity inside JOIN before flagging dormant rows", "shapes": ["Customer Vault", "ON Date Join", "Null Flagged"]},
+        "sql_window_rank": {"alert": "SUBQUERY BLOAT & TIE BUG", "stat": "1-PASS O(N)", "title": "Window Rank Partition Flow", "sub": "Eliminates nested self-joins with sorted window frames", "shapes": ["Partition Bucket", "Dense Rank Ties", "Offset Filter"]},
+        "sql_btree_index": {"alert": "FULL TABLE SCAN LATENCY", "stat": "15x FASTER", "title": "B-Tree Index Seek Engine", "sub": "Jumps directly to matching keys instead of scanning all pages", "shapes": ["Key Tree Root", "Leaf Pointer", "Sub-ms Hit"]},
+        "snowflake_pruning": {"alert": "COST & COLD SCAN SPIKE", "stat": "-92% SCAN", "title": "Micro-Partition Pruning", "sub": "Metadata radar skips cold partitions & reads exact target", "shapes": ["Header Filter", "90% Cold Skip", "Target P10 Hit"]},
+        "snowflake_timetravel": {"alert": "CORRUPT WRITE ROLLBACK", "stat": "ZERO-COPY", "title": "Time-Travel Snapshot Rewind", "sub": "Rewinds table pointer cleanly without cloning TBs of storage", "shapes": ["Bad Run Flag", "Offset Rewind", "Clean Pointer"]},
+        "airflow_retry_dlq": {"alert": "PACKET DROP & RETRY STORM", "stat": "ACK + DLQ", "title": "Packet Mesh & Alert Recovery", "sub": "Backoff retries + Dead-Letter Queue + instant P1 routing", "shapes": ["Idempotent ACK", "Jitter Retry", "P1 Alert Gate"]},
+        "cicd_bluegreen": {"alert": "BROKEN PROD DEPLOY RISK", "stat": "0 DOWNTIME", "title": "Blue-Green DQ Gate Switch", "sub": "Automated SQL lint + shadow UAT before swapping prod pointer", "shapes": ["Git PR Lint", "Shadow UAT", "Atomic Swap"]},
+        "ai_agent_orbit": {"alert": "INFINITE TOOL LOOP RISK", "stat": "99% GROUNDED", "title": "Agent RAG & Guardrail Orbit", "sub": "Vector retrieval + hop budget + hallucination verification", "shapes": ["Vector Top-K", "Hop Cap", "Grounding Gate"]},
+        "aws_lakehouse_stream": {"alert": "SMALL FILES & OOM SKEW", "stat": "14x FASTER", "title": "Multi-Tier Lakehouse Stream", "sub": "Compacts high-speed streams into governed ACID Gold tables", "shapes": ["Event Stream", "Spark Compact", "Gold ACID"]},
+        "security_firewall": {"alert": "RAW PII LEAK EXPOSURE", "stat": "ZERO TRUST", "title": "Encrypted Masking Perimeter", "sub": "Tokenizes sensitive fields before analytics compute reads data", "shapes": ["TLS Inspect", "PII Tokenize", "Vault Serve"]},
+        "python_stream_ram": {"alert": "10GB FILE OOM CRASH RISK", "stat": "O(1) RAM", "title": "Lazy Stream Yield Engine", "sub": "Processes huge datasets row-by-row with flat memory footprint", "shapes": ["Yield Stream", "Bounded RAM", "Single Pass"]},
+        "ab_split_compare": {"alert": "WRONG ENGINE PICK COST", "stat": "TRADE-OFF", "title": "Dual Architecture Benchmark", "sub": "Balances storage cost vs ACID BI query SLA cleanly", "shapes": ["Lakehouse Tier", "ACID Latency", "Cost Matrix"]},
+    }
+    d_meta = defaults_map[arch]
+    hv_title = _esc(str(hv.get("title") or d_meta["title"])[:44])
+    hv_sub = _esc(str(hv.get("subtitle") or d_meta["sub"])[:80])
+    hv_alert = _esc(str(hv.get("alert_text") or card.get("hook_badge") or d_meta["alert"])[:32].upper())
+    hv_stat = _esc(str(hv.get("shock_stat") or d_meta["stat"])[:14].upper())
+    raw_shapes = [str(x).strip() for x in (hv.get("shapes") or d_meta["shapes"]) if str(x).strip()][:3]
     while len(raw_shapes) < 3:
-        raw_shapes.append(defaults["shapes"][len(raw_shapes)])
+        raw_shapes.append(d_meta["shapes"][len(raw_shapes)])
 
-    # Smooth Beat-0 Camera Zoom + Kinetic Geometry Coordinates
-    cam_zoom = round(0.95 + 0.06 * ph + 0.02 * (1.0 - ae), 3)
-    bob_a = round(8.0 * math.sin(ph * math.pi * 2), 1)
-    bob_b = round(7.0 * math.cos(ph * math.pi * 2), 1)
-    rot_deg = round(ph * 180.0, 1)
-    dash_off = int(-ph * 72)
-    pulse_r = round(14 + 14 * abs(math.sin(ph * math.pi * 2)), 1)
+    # Camera Push-In / Subtle Variation Motion + Smooth Beat-0 Exit Morph
+    cam_dir = 1 if (var_seed % 2 == 0) else -1
+    cam_zoom = round((0.95 + 0.06 * ph) if cam_dir > 0 else (1.03 - 0.05 * ph), 3)
+    bob_a = round(7.0 * math.sin(ph * math.pi * 2), 1)
+    bob_b = round(6.5 * math.cos(ph * math.pi * 2), 1)
+    rot_deg = round(ph * 180.0 * cam_dir, 1)
+    dash_off = int(-ph * 78)
+    pulse_r = round(12 + 13 * abs(math.sin(ph * math.pi * 2)), 1)
     sweep_x = int(95 + 620 * (0.5 - 0.5 * math.cos(ph * math.pi)))
     pkt1 = (ph * 1.35) % 1.0
-    pkt2 = (ph * 1.35 + 0.38) % 1.0
-    pkt3 = (ph * 1.35 + 0.72) % 1.0
+    pkt2 = (ph * 1.35 + 0.36) % 1.0
+    pkt3 = (ph * 1.35 + 0.70) % 1.0
 
-    # Reusable inline Alert triangle glyph
+    # Adaptive Icon Badges inside SVG nodes (safe crisp light disk behind dark brand logos)
+    def _svg_icon(uri: str, sz: int = 34, y_off: int = 0) -> str:
+        if not uri:
+            return ""
+        r_bg = (sz // 2) + 5
+        return (
+            f'<circle cx="0" cy="{y_off}" r="{r_bg}" fill="rgba(232,238,247,0.92)"/>'
+            f'<image href="{uri}" x="{-sz // 2}" y="{y_off - sz // 2}" width="{sz}" height="{sz}"/>'
+        )
+
     alert_tri = (
         '<g transform="translate(0,0)">'
-        '<polygon points="0,-16 15,12 -15,12" fill="rgba(224,96,112,0.22)" stroke="#D97282" stroke-width="2" stroke-linejoin="round"/>'
+        '<polygon points="0,-16 15,12 -15,12" fill="rgba(224,96,112,0.24)" stroke="#D97282" stroke-width="2" stroke-linejoin="round"/>'
         '<line x1="0" y1="-7" x2="0" y2="3" stroke="#E8B2BA" stroke-width="2.4" stroke-linecap="round"/>'
         '<circle cx="0" cy="8" r="1.6" fill="#E8B2BA"/>'
         '</g>'
     )
-    img_primary_node = f'<image href="{primary_uri}" x="-22" y="-22" width="44" height="44"/>' if primary_uri else ""
-    img_sec_node = f'<image href="{secondary_uri}" x="-20" y="-20" width="40" height="40"/>' if secondary_uri else ""
-    img_brain_node = f'<image href="{brain_uri}" x="-18" y="-18" width="36" height="36"/>' if brain_uri else ""
 
-    cam_wrap_start = f'<g transform="translate(430,138) scale({cam_zoom:.3f}) translate(-430,-138)">'
-    cam_wrap_end = "</g>"
+    cam_start = f'<g transform="translate(430,136) scale({cam_zoom:.3f}) translate(-430,-136)">'
+    cam_end = "</g>"
 
-    if arch == "pruning":
-        # Concentric Radar + Isometric Storage Vaults + Sweeping Scan Beam + Telemetry Wave
-        wave_pts = " ".join(
-            f"{60 + i * 24},{236 + round(9 * math.sin(i * 0.65 + ph * math.pi * 2), 1)}"
-            for i in range(32)
-        )
+    # 12 Bespoke Non-Clipping SVG Topologies
+    if arch == "sql_audit_vault":
         svg_inner = (
-            '<defs>'
-            '<linearGradient id="hvG1" x1="0" y1="0" x2="1" y2="1">'
-            '<stop offset="0%" stop-color="#1E4A6E" stop-opacity="0.45"/>'
-            '<stop offset="100%" stop-color="#111C2B" stop-opacity="0.85"/>'
-            '</linearGradient>'
-            '<linearGradient id="hvG2" x1="0" y1="0" x2="0" y2="1">'
-            '<stop offset="0%" stop-color="#1E5C48" stop-opacity="0.52"/>'
-            '<stop offset="100%" stop-color="#10221C" stop-opacity="0.88"/>'
-            '</linearGradient>'
-            '</defs>'
-            f'<circle cx="670" cy="126" r="{48 + pulse_r}" fill="none" stroke="rgba(76,168,132,0.22)" stroke-width="1.5" stroke-dasharray="8 6"/>'
-            f'<circle cx="670" cy="126" r="{74 + pulse_r * 0.6:.1f}" fill="none" stroke="rgba(92,168,224,0.18)" stroke-width="1.2"/>'
-            # Brand emblem floating Hexagon on left
-            f'<g transform="translate(132,{116 + bob_a})">'
-            '<polygon points="0,-54 47,-27 47,27 0,54 -47,27 -47,-27" fill="url(#hvG1)" stroke="#5393BF" stroke-width="2"/>'
-            '<circle cx="0" cy="0" r="27" fill="rgba(226,232,240,0.14)"/>'
-            f'{img_primary_node}'
-            '<text x="0" y="76" text-anchor="middle" fill="#A6C8E0" font-size="16" font-weight="400">QUERY IN</text>'
+            f'<g transform="translate(136,{132 + bob_a * 0.5:.1f})">'
+            '<ellipse cx="0" cy="-42" rx="68" ry="17" fill="#18314A" stroke="#5D9EC4" stroke-width="2"/>'
+            '<path d="M-68 -42 V36 A68 17 0 0 0 68 36 V-42" fill="rgba(36,88,136,0.28)" stroke="#5D9EC4" stroke-width="2"/>'
+            f'{_svg_icon(primary_uri, 34, -42)}'
+            '<text x="0" y="10" text-anchor="middle" fill="#DCE8F5" font-size="17">LEDGER DB</text>'
+            '<text x="0" y="72" text-anchor="middle" fill="#9BC8E8" font-size="15">CUSTOMERS</text>'
             '</g>'
-            # Curved dual transport rails with skipping vs pruned packets
-            f'<path d="M 185 110 Q 345 48 535 110" fill="none" stroke="#4D88AD" stroke-width="2.2" stroke-dasharray="9 6" stroke-dashoffset="{dash_off}"/>'
-            f'<path d="M 185 136 Q 345 198 535 136" fill="none" stroke="#3E856B" stroke-width="2.5" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
-            # Skipped Ice Shards / Alert hexagon center-top
-            f'<g transform="translate(362,{66 + bob_b * 0.5:.1f})">'
-            '<polygon points="-64,0 -48,-24 48,-24 64,0 48,24 -48,24" fill="rgba(168,68,84,0.22)" stroke="#B55B6C" stroke-width="1.6"/>'
-            f'<g transform="translate(-42,0) scale(0.72)">{alert_tri}</g>'
-            '<text x="12" y="6" text-anchor="middle" fill="#DCAAB3" font-size="16" font-weight="400">90% SKIP</text>'
+            f'<path d="M 212 110 Q 320 48 416 106" fill="none" stroke="#4FA686" stroke-width="2.4" stroke-dasharray="9 6" stroke-dashoffset="{dash_off}"/>'
+            f'<path d="M 212 154 Q 320 216 416 158" fill="none" stroke="#D46E80" stroke-width="2.4" stroke-dasharray="7 6" stroke-dashoffset="{dash_off}"/>'
+            f'<circle cx="{int(212 + 204 * pkt1)}" cy="{int(108 - 28 * math.sin(pkt1 * math.pi))}" r="6.5" fill="#6FC4A2"/>'
+            f'<polygon points="{int(212 + 204 * pkt2)},{int(156 + 28 * math.sin(pkt2 * math.pi)) - 7} {int(212 + 204 * pkt2) + 7},{int(156 + 28 * math.sin(pkt2 * math.pi))} {int(212 + 204 * pkt2)},{int(156 + 28 * math.sin(pkt2 * math.pi)) + 7} {int(212 + 204 * pkt2) - 7},{int(156 + 28 * math.sin(pkt2 * math.pi))}" fill="#E07C8E"/>'
+            f'<g transform="translate(474,132)">'
+            f'<circle cx="0" cy="0" r="{68 + pulse_r * 0.2:.1f}" fill="none" stroke="rgba(92,168,224,0.24)" stroke-width="1.5" stroke-dasharray="6 5"/>'
+            '<rect x="-72" y="-38" width="144" height="76" rx="22" fill="#132236" stroke="#629EC9" stroke-width="2"/>'
+            '<text x="0" y="-4" text-anchor="middle" fill="#DCE8F5" font-size="18">LEFT JOIN</text>'
+            '<text x="0" y="20" text-anchor="middle" fill="#9BC8E8" font-size="15">IS NULL?</text>'
             '</g>'
-            # 3D Isometric Partition Cylinder (dimmed) + Hot Target Cylinder
-            '<g transform="translate(362,174)">'
-            '<ellipse cx="0" cy="-16" rx="56" ry="13" fill="#1C2432" stroke="#4D627D" stroke-width="1.4"/>'
-            '<path d="M-56 -16 V16 A56 13 0 0 0 56 16 V-16" fill="rgba(30,40,56,0.72)" stroke="#4D627D" stroke-width="1.4"/>'
-            '<text x="0" y="10" text-anchor="middle" fill="#98A8BD" font-size="15" font-weight="400">COLD P1..P9</text>'
+            f'<path d="M 552 132 L 622 132" fill="none" stroke="#D46E80" stroke-width="2.5" stroke-dasharray="8 5" stroke-dashoffset="{dash_off}"/>'
+            f'<g transform="translate(718,{132 + bob_b * 0.5:.1f})">'
+            '<polygon points="0,-60 88,-24 88,28 0,60 -88,28 -88,-24" fill="rgba(168,52,72,0.22)" stroke="#D46E80" stroke-width="2"/>'
+            f'<g transform="translate(0,-24) scale(0.85)">{alert_tri}</g>'
+            '<text x="0" y="14" text-anchor="middle" fill="#F2C4CC" font-size="18">DORMANT</text>'
+            '<text x="0" y="36" text-anchor="middle" fill="#D8A0AA" font-size="14">30D · 0 TXN</text>'
             '</g>'
-            # Target Emerald Cylinder + Scan Radar
-            f'<g transform="translate(670,{118 + bob_b * 0.7:.1f})">'
-            '<ellipse cx="0" cy="-34" rx="76" ry="20" fill="#17382D" stroke="#52A889" stroke-width="2"/>'
-            '<path d="M-76 -34 V26 A76 20 0 0 0 76 26 V-34" fill="url(#hvG2)" stroke="#52A889" stroke-width="2"/>'
-            '<ellipse cx="0" cy="-6" rx="76" ry="18" fill="none" stroke="rgba(138,196,173,0.32)" stroke-width="1.2"/>'
-            f'<g transform="translate(0,-34) scale(0.68)">{img_sec_node}</g>'
-            '<text x="0" y="16" text-anchor="middle" fill="#B6DEC9" font-size="20" font-weight="400">HOT P10</text>'
-            '</g>'
-            # Moving laser line & glowing particle packet
-            f'<line x1="{sweep_x}" y1="24" x2="{sweep_x}" y2="210" stroke="rgba(111,170,204,0.42)" stroke-width="2" stroke-dasharray="5 5"/>'
-            f'<circle cx="{int(185 + 350 * pkt1)}" cy="{int(136 + 30 * math.sin(pkt1 * math.pi))}" r="7" fill="#6EC2A0"/>'
-            f'<circle cx="{int(185 + 350 * pkt2)}" cy="{int(110 - 30 * math.sin(pkt2 * math.pi))}" r="5.5" fill="#77B6DB"/>'
-            f'<polyline points="{wave_pts}" fill="none" stroke="rgba(105,168,208,0.42)" stroke-width="2" stroke-linecap="round"/>'
         )
-    elif arch == "pipeline":
-        # Curved Bezier Pipeline + Alert Hazard Diamond + Rotating Gear Ring + Shield Target
+    elif arch == "sql_window_rank":
+        # Ascending Rank Stairs + Sliding Partition Cursor + Top-N Crown
+        sy = round(10 * abs(math.sin(ph * math.pi * 2)), 1)
+        svg_inner = (
+            f'<g transform="translate(132,{132 + bob_a * 0.5:.1f})">'
+            '<polygon points="-68,-44 68,-44 48,44 -48,44" fill="rgba(45,105,162,0.24)" stroke="#5D9EC4" stroke-width="2"/>'
+            f'{_svg_icon(primary_uri, 32, -40)}'
+            '<text x="0" y="10" text-anchor="middle" fill="#DCE8F5" font-size="16">PARTITION</text>'
+            '<text x="0" y="30" text-anchor="middle" fill="#9BC8E8" font-size="14">ORDER BY</text>'
+            '</g>'
+            f'<path d="M 196 132 Q 268 78 336 132" fill="none" stroke="#5D9EC4" stroke-width="2.5" stroke-dasharray="8 5" stroke-dashoffset="{dash_off}"/>'
+            f'<circle cx="{int(196 + 140 * pkt1)}" cy="{int(132 - 26 * math.sin(pkt1 * math.pi))}" r="6.5" fill="#DEC078"/>'
+            # 3 Crisp Ranked Step Cards (Wide Rounded Rectangles — Zero Clip)
+            '<rect x="348" y="140" width="142" height="72" rx="14" fill="rgba(30,42,60,0.68)" stroke="#4D6E8F" stroke-width="1.6"/>'
+            '<text x="419" y="172" text-anchor="middle" fill="#9EB8D4" font-size="16">#3 RANK</text>'
+            '<text x="419" y="196" text-anchor="middle" fill="#B8CCE0" font-size="15">ROW SKIP</text>'
+            f'<rect x="506" y="{94 - sy * 0.6:.1f}" width="154" height="118" rx="16" fill="rgba(26,112,84,0.30)" stroke="#52B08C" stroke-width="2.2"/>'
+            f'<text x="583" y="{134 - sy * 0.6:.1f}" text-anchor="middle" fill="#9CD8C0" font-size="19">#2 TARGET</text>'
+            f'<text x="583" y="{162 - sy * 0.6:.1f}" text-anchor="middle" fill="#DCE8F5" font-size="15">DENSE_RANK</text>'
+            f'<text x="583" y="{188 - sy * 0.6:.1f}" text-anchor="middle" fill="#DEC078" font-size="14">NO GAPS</text>'
+            '<rect x="676" y="54" width="142" height="158" rx="16" fill="rgba(148,104,28,0.22)" stroke="#C99A4E" stroke-width="1.8"/>'
+            '<text x="747" y="102" text-anchor="middle" fill="#DEC288" font-size="18">#1 TOP</text>'
+            '<text x="747" y="132" text-anchor="middle" fill="#D2D9E3" font-size="15">1-PASS</text>'
+            '<text x="747" y="158" text-anchor="middle" fill="#8AC4AD" font-size="14">WINDOW</text>'
+        )
+    elif arch == "sql_btree_index":
+        # Slow Full Scan Bar vs Cascading B-Tree Index Nodes
+        svg_inner = (
+            # Top-Left: Slow Nested Scan Trap
+            '<rect x="54" y="42" width="290" height="68" rx="16" fill="rgba(168,54,74,0.22)" stroke="#C96476" stroke-width="1.8"/>'
+            f'<g transform="translate(86,76) scale(0.8)">{alert_tri}</g>'
+            '<text x="204" y="70" text-anchor="middle" fill="#F0C0C8" font-size="17">FULL TABLE SCAN</text>'
+            '<text x="204" y="94" text-anchor="middle" fill="#D8A0AA" font-size="14">O(N^2) NESTED SLOW</text>'
+            # Bottom-Left: Indexed Seek Capsule
+            '<rect x="54" y="142" width="290" height="72" rx="16" fill="rgba(26,114,84,0.28)" stroke="#52B08C" stroke-width="2"/>'
+            f'<g transform="translate(88,178)">{_svg_icon(primary_uri, 28, 0)}</g>'
+            '<text x="208" y="172" text-anchor="middle" fill="#A6E0C8" font-size="18">INDEXED SEEK</text>'
+            '<text x="208" y="196" text-anchor="middle" fill="#DCE8F5" font-size="14">O(LOG N) FAST HIT</text>'
+            # Right: 3-Node B-Tree Pyramid
+            '<line x1="590" y1="68" x2="495" y2="148" stroke="#5393BF" stroke-width="2"/>'
+            '<line x1="590" y1="68" x2="685" y2="148" stroke="#52B08C" stroke-width="2.4"/>'
+            f'<circle cx="{int(590 + 95 * pkt1)}" cy="{int(68 + 80 * pkt1)}" r="6.5" fill="#78D4B0"/>'
+            '<rect x="526" y="40" width="128" height="48" rx="14" fill="#172436" stroke="#5D9EC4" stroke-width="1.8"/>'
+            '<text x="590" y="70" text-anchor="middle" fill="#DCE8F5" font-size="17">ROOT KEY</text>'
+            '<rect x="424" y="144" width="132" height="58" rx="14" fill="#151D2B" stroke="#4D6E8F" stroke-width="1.5"/>'
+            '<text x="490" y="179" text-anchor="middle" fill="#9BB8D4" font-size="16">BRANCH A</text>'
+            f'<rect x="614" y="{140 + bob_a * 0.4:.1f}" width="176" height="68" rx="16" fill="rgba(26,114,84,0.30)" stroke="#52B08C" stroke-width="2"/>'
+            f'<text x="702" y="{170 + bob_a * 0.4:.1f}" text-anchor="middle" fill="#B6E6D2" font-size="18">FAST LEAF</text>'
+            f'<text x="702" y="{194 + bob_a * 0.4:.1f}" text-anchor="middle" fill="#DEC078" font-size="14">SUB-MS PLAN</text>'
+        )
+    elif arch == "snowflake_pruning":
+        wave_pts = " ".join(f"{60 + i * 24},{238 + round(8 * math.sin(i * 0.65 + ph * math.pi * 2), 1)}" for i in range(32))
+        svg_inner = (
+            f'<circle cx="672" cy="126" r="{52 + pulse_r}" fill="none" stroke="rgba(76,168,132,0.22)" stroke-width="1.5" stroke-dasharray="8 6"/>'
+            f'<circle cx="672" cy="126" r="{78 + pulse_r * 0.5:.1f}" fill="none" stroke="rgba(92,168,224,0.18)" stroke-width="1.2"/>'
+            f'<g transform="translate(132,{116 + bob_a * 0.7:.1f})">'
+            '<polygon points="0,-54 52,-26 52,26 0,54 -52,26 -52,-26" fill="rgba(30,78,120,0.32)" stroke="#5393BF" stroke-width="2"/>'
+            f'{_svg_icon(primary_uri, 34, 0)}'
+            '<text x="0" y="76" text-anchor="middle" fill="#A6C8E0" font-size="15">QUERY IN</text>'
+            '</g>'
+            f'<path d="M 192 108 Q 345 48 530 108" fill="none" stroke="#4D88AD" stroke-width="2.2" stroke-dasharray="9 6" stroke-dashoffset="{dash_off}"/>'
+            f'<path d="M 192 134 Q 345 194 530 134" fill="none" stroke="#3E856B" stroke-width="2.5" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
+            f'<g transform="translate(362,{64 + bob_b * 0.4:.1f})">'
+            '<rect x="-74" y="-24" width="148" height="48" rx="24" fill="rgba(168,68,84,0.22)" stroke="#B55B6C" stroke-width="1.6"/>'
+            f'<g transform="translate(-46,0) scale(0.70)">{alert_tri}</g>'
+            '<text x="16" y="6" text-anchor="middle" fill="#DCAAB3" font-size="16">90% SKIP</text>'
+            '</g>'
+            '<g transform="translate(362,174)">'
+            '<ellipse cx="0" cy="-16" rx="64" ry="13" fill="#1C2432" stroke="#4D627D" stroke-width="1.4"/>'
+            '<path d="M-64 -16 V16 A64 13 0 0 0 64 16 V-16" fill="rgba(30,40,56,0.72)" stroke="#4D627D" stroke-width="1.4"/>'
+            '<text x="0" y="10" text-anchor="middle" fill="#98A8BD" font-size="15">COLD P1..P9</text>'
+            '</g>'
+            f'<g transform="translate(672,{118 + bob_b * 0.6:.1f})">'
+            '<ellipse cx="0" cy="-34" rx="82" ry="20" fill="#17382D" stroke="#52A889" stroke-width="2"/>'
+            '<path d="M-82 -34 V28 A82 20 0 0 0 82 28 V-34" fill="rgba(26,96,74,0.34)" stroke="#52A889" stroke-width="2"/>'
+            f'{_svg_icon(secondary_uri, 28, -34)}'
+            '<text x="0" y="14" text-anchor="middle" fill="#B6DEC9" font-size="19">HOT P10</text>'
+            '</g>'
+            f'<line x1="{sweep_x}" y1="24" x2="{sweep_x}" y2="210" stroke="rgba(111,170,204,0.40)" stroke-width="2" stroke-dasharray="5 5"/>'
+            f'<circle cx="{int(192 + 338 * pkt1)}" cy="{int(134 + 28 * math.sin(pkt1 * math.pi))}" r="6.5" fill="#6EC2A0"/>'
+            f'<polyline points="{wave_pts}" fill="none" stroke="rgba(105,168,208,0.40)" stroke-width="2"/>'
+        )
+    elif arch == "snowflake_timetravel":
+        # Bad Run Fault vs Rewind Time-Travel Arc -> Clean Snapshot Capsule
+        svg_inner = (
+            '<path d="M 210 156 Q 430 42 650 144" fill="none" stroke="#9C7EE0" stroke-width="2.6" stroke-dasharray="9 6"/>'
+            f'<circle cx="{int(650 - 440 * pkt1)}" cy="{int(146 - 58 * math.sin(pkt1 * math.pi))}" r="7.5" fill="#B8A4EA"/>'
+            f'<g transform="translate(154,{150 + bob_a * 0.4:.1f})">'
+            '<rect x="-78" y="-38" width="156" height="76" rx="20" fill="rgba(168,54,74,0.24)" stroke="#D46E80" stroke-width="2"/>'
+            '<text x="0" y="-4" text-anchor="middle" fill="#F2C4CC" font-size="17">BAD RUN ID</text>'
+            '<text x="0" y="20" text-anchor="middle" fill="#D8A0AA" font-size="14">CORRUPTED</text>'
+            '</g>'
+            f'<g transform="translate(430,{92 + bob_b * 0.4:.1f})">'
+            f'<circle cx="0" cy="0" r="46" fill="rgba(98,64,172,0.24)" stroke="#9C7EE0" stroke-width="2" stroke-dasharray="8 5" transform="rotate({rot_deg})"/>'
+            f'{_svg_icon(primary_uri, 32, 0)}'
+            '<text x="0" y="66" text-anchor="middle" fill="#C4B4EC" font-size="15">OFFSET -15M REWIND</text>'
+            '</g>'
+            f'<g transform="translate(706,{150 - bob_a * 0.4:.1f})">'
+            '<rect x="-86" y="-42" width="172" height="84" rx="22" fill="rgba(26,114,84,0.30)" stroke="#52B08C" stroke-width="2"/>'
+            '<text x="0" y="-6" text-anchor="middle" fill="#B6E6D2" font-size="18">v418 CLEAN</text>'
+            '<text x="0" y="20" text-anchor="middle" fill="#DEC078" font-size="14">ZERO-COPY RESTORE</text>'
+            '</g>'
+        )
+    elif arch == "airflow_retry_dlq":
         orb_px = int(146 + 568 * pkt1)
         orb_py = int(134 - 44 * math.sin(pkt1 * math.pi))
         orb2_px = int(146 + 568 * pkt2)
         orb2_py = int(134 + 44 * math.sin(pkt2 * math.pi))
         svg_inner = (
-            '<defs>'
-            '<linearGradient id="hvP1" x1="0" y1="0" x2="1" y2="1">'
-            '<stop offset="0%" stop-color="#224C72" stop-opacity="0.48"/>'
-            '<stop offset="100%" stop-color="#121A26" stop-opacity="0.86"/>'
-            '</linearGradient>'
-            '</defs>'
-            # Orbital radar background rings
-            f'<circle cx="430" cy="134" r="{68 + pulse_r * 0.5:.1f}" fill="none" stroke="rgba(212,152,68,0.22)" stroke-width="1.5" stroke-dasharray="7 6"/>'
+            f'<circle cx="430" cy="134" r="{68 + pulse_r * 0.4:.1f}" fill="none" stroke="rgba(212,152,68,0.24)" stroke-width="1.5" stroke-dasharray="7 6"/>'
             f'<path d="M 146 134 Q 430 46 714 134" fill="none" stroke="#4D88AD" stroke-width="2.5" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
             f'<path d="M 146 134 Q 430 222 714 134" fill="none" stroke="#3E856B" stroke-width="2.5" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
-            # Node 1: Brand Emblem Circle
-            f'<g transform="translate(146,{134 + bob_a * 0.7:.1f})">'
-            '<circle cx="0" cy="0" r="52" fill="url(#hvP1)" stroke="#5393BF" stroke-width="2"/>'
-            '<circle cx="0" cy="0" r="62" fill="none" stroke="rgba(92,168,224,0.28)" stroke-width="1.2" stroke-dasharray="5 5"/>'
-            f'{img_primary_node}'
-            '<text x="0" y="40" text-anchor="middle" fill="#B8CEE0" font-size="14" font-weight="400">TRIGGER</text>'
+            f'<g transform="translate(146,{134 + bob_a * 0.6:.1f})">'
+            '<circle cx="0" cy="0" r="52" fill="rgba(34,88,136,0.28)" stroke="#5393BF" stroke-width="2"/>'
+            f'{_svg_icon(primary_uri, 34, 0)}'
+            '<text x="0" y="72" text-anchor="middle" fill="#B8CEE0" font-size="15">STREAM IN</text>'
             '</g>'
-            # Center Rotating Gear Ring + Alert Diamond Gate
-            f'<g transform="translate(430,{134 + bob_b * 0.6:.1f})">'
-            f'<circle cx="0" cy="0" r="58" fill="rgba(168,112,38,0.16)" stroke="#B8873D" stroke-width="4" stroke-dasharray="10 8" transform="rotate({rot_deg})"/>'
-            '<polygon points="0,-46 54,0 0,46 -54,0" fill="#1D1A16" stroke="#C99A4E" stroke-width="2"/>'
-            f'<g transform="translate(0,-14) scale(0.85)">{alert_tri}</g>'
-            '<text x="0" y="24" text-anchor="middle" fill="#DEC48C" font-size="16" font-weight="400">GATE CHECK</text>'
+            f'<g transform="translate(288,72)">{alert_tri}<text x="0" y="34" text-anchor="middle" fill="#E6A6B0" font-size="14">DROP/ERR</text></g>'
+            f'<g transform="translate(430,{134 + bob_b * 0.5:.1f})">'
+            f'<circle cx="0" cy="0" r="56" fill="rgba(168,112,38,0.16)" stroke="#B8873D" stroke-width="3.5" stroke-dasharray="10 8" transform="rotate({rot_deg})"/>'
+            f'<rect x="-74" y="-32" width="148" height="64" rx="20" fill="#1B1815" stroke="#C99A4E" stroke-width="2"/>'
+            f'{_svg_icon(secondary_uri, 28, -32)}'
+            '<text x="0" y="8" text-anchor="middle" fill="#DEC48C" font-size="16">RETRY + DLQ</text>'
             '</g>'
-            # Node 3: Shield Target Capsule
-            f'<g transform="translate(714,{134 - bob_a * 0.6:.1f})">'
-            '<polygon points="0,-54 48,-32 42,24 0,56 -42,24 -48,-32" fill="rgba(26,96,74,0.34)" stroke="#4FA686" stroke-width="2"/>'
-            f'{img_sec_node}'
-            '<text x="0" y="41" text-anchor="middle" fill="#A6D4C0" font-size="14" font-weight="400">SAFE SLA</text>'
+            f'<g transform="translate(714,{134 - bob_a * 0.5:.1f})">'
+            '<polygon points="0,-54 68,-26 62,28 0,58 -62,28 -68,-26" fill="rgba(26,96,74,0.32)" stroke="#4FA686" stroke-width="2"/>'
+            f'{_svg_icon(shield_uri, 28, -16)}'
+            '<text x="0" y="24" text-anchor="middle" fill="#A6D4C0" font-size="16">SAFE SLA</text>'
             '</g>'
-            # Moving energy packets on both curved arcs
-            f'<circle cx="{orb_px}" cy="{orb_py}" r="{8 + pulse_r * 0.2:.1f}" fill="rgba(111,170,204,0.28)" stroke="#7BB8DC" stroke-width="1.5"/>'
-            f'<circle cx="{orb_px}" cy="{orb_py}" r="5" fill="#A3D3ED"/>'
-            f'<polygon points="{orb2_px},{orb2_py - 8} {orb2_px + 8},{orb2_py} {orb2_px},{orb2_py + 8} {orb2_px - 8},{orb2_py}" fill="#6FC4A2"/>'
+            f'<circle cx="{orb_px}" cy="{orb_py}" r="6.5" fill="#8BC4E6"/>'
+            f'<polygon points="{orb2_px},{orb2_py - 7} {orb2_px + 7},{orb2_py} {orb2_px},{orb2_py + 7} {orb2_px - 7},{orb2_py}" fill="#6FC4A2"/>'
         )
-    elif arch == "sql":
-        # Intersecting Glowing Glass Venn Circles + Diamond Index Tree + Query Stream
-        dx = round(14 * math.sin(ph * math.pi * 2), 1)
+    elif arch == "cicd_bluegreen":
         svg_inner = (
-            f'<circle cx="{218 + dx}" cy="134" r="{84 + pulse_r * 0.25:.1f}" fill="rgba(45,112,168,0.20)" stroke="#5393BF" stroke-width="2"/>'
-            f'<circle cx="{328 - dx}" cy="134" r="{84 + pulse_r * 0.25:.1f}" fill="rgba(38,128,96,0.20)" stroke="#4FA686" stroke-width="2"/>'
-            # Overlap Lens Hexagon Highlight
-            f'<g transform="translate(273,{134 + bob_a * 0.5:.1f})">'
-            '<polygon points="0,-42 32,0 0,42 -32,0" fill="rgba(182,148,68,0.26)" stroke="#C9A452" stroke-width="1.8"/>'
-            f'<g transform="scale(0.75)">{img_primary_node}</g>'
+            f'<line x1="170" y1="134" x2="360" y2="134" stroke="#5393BF" stroke-width="2.5" stroke-dasharray="8 5" stroke-dashoffset="{dash_off}"/>'
+            f'<path d="M 480 120 Q 560 72 640 82" fill="none" stroke="#4D6E8F" stroke-width="2"/>'
+            f'<path d="M 480 144 Q 560 192 640 182" fill="none" stroke="#52B08C" stroke-width="2.8" stroke-dasharray="8 5" stroke-dashoffset="{dash_off}"/>'
+            f'<g transform="translate(126,{134 + bob_a * 0.5:.1f})">'
+            '<circle cx="0" cy="0" r="48" fill="rgba(42,96,158,0.28)" stroke="#5D9EC4" stroke-width="2"/>'
+            f'{_svg_icon(primary_uri, 34, 0)}'
+            '<text x="0" y="70" text-anchor="middle" fill="#B8CEE0" font-size="15">GIT PR</text>'
             '</g>'
-            '<text x="172" y="140" text-anchor="middle" fill="#A6C8E0" font-size="18" font-weight="400">LEFT</text>'
-            '<text x="374" y="140" text-anchor="middle" fill="#9CD1BB" font-size="18" font-weight="400">RIGHT</text>'
-            # Flowing stepped index path
-            f'<path d="M 412 134 C 468 72 508 196 574 134" fill="none" stroke="#6FAACC" stroke-width="2.5" stroke-dasharray="8 5" stroke-dashoffset="{dash_off}"/>'
-            f'<circle cx="{int(412 + 162 * pkt1)}" cy="{int(134 - 36 * math.sin(pkt1 * math.pi * 2))}" r="7" fill="#DEC48C"/>'
-            # Output Ranked Pyramid / Crystal Card
-            f'<g transform="translate(692,{134 + bob_b * 0.6:.1f})">'
-            '<polygon points="0,-60 72,-18 72,38 0,66 -72,38 -72,-18" fill="rgba(46,96,138,0.26)" stroke="#629EC9" stroke-width="2"/>'
-            f'<g transform="translate(0,-16) scale(0.8)">{img_sec_node}</g>'
-            '<text x="0" y="24" text-anchor="middle" fill="#DCE2EC" font-size="19" font-weight="400">FAST PLAN</text>'
-            '<text x="0" y="46" text-anchor="middle" fill="#8AC4AD" font-size="15" font-weight="400">ZERO FULL SCAN</text>'
+            f'<g transform="translate(415,134)">'
+            '<rect x="-78" y="-40" width="156" height="80" rx="20" fill="#172030" stroke="#C99A4E" stroke-width="2"/>'
+            '<text x="0" y="-4" text-anchor="middle" fill="#DEC48C" font-size="17">DQ + PII</text>'
+            '<text x="0" y="20" text-anchor="middle" fill="#DCE8F5" font-size="15">UAT GATE</text>'
+            '</g>'
+            '<rect x="636" y="48" width="166" height="64" rx="16" fill="rgba(30,48,72,0.52)" stroke="#4D88AD" stroke-width="1.6"/>'
+            '<text x="719" y="86" text-anchor="middle" fill="#9BC8E8" font-size="17">BLUE IDLE</text>'
+            f'<rect x="636" y="{146 + bob_b * 0.4:.1f}" width="166" height="72" rx="16" fill="rgba(26,114,84,0.32)" stroke="#52B08C" stroke-width="2.2"/>'
+            f'<text x="719" y="{178 + bob_b * 0.4:.1f}" text-anchor="middle" fill="#B6E6D2" font-size="18">GREEN LIVE</text>'
+            f'<text x="719" y="{202 + bob_b * 0.4:.1f}" text-anchor="middle" fill="#DEC078" font-size="14">INSTANT SWAP</text>'
+        )
+    elif arch == "ai_agent_orbit":
+        # Wide Orbital Capsules + Wide Core Hexagon (NO clipped borders!)
+        svg_inner = (
+            '<ellipse cx="430" cy="136" rx="280" ry="88" fill="none" stroke="rgba(158,128,232,0.28)" stroke-width="1.8" stroke-dasharray="8 6"/>'
+            '<ellipse cx="430" cy="136" rx="192" ry="64" fill="none" stroke="rgba(214,158,68,0.26)" stroke-width="1.4" transform="rotate(-10 430 136)"/>'
+            f'<circle cx="430" cy="136" r="{68 + pulse_r * 0.3:.1f}" fill="rgba(98,64,172,0.16)" stroke="#9C7EE0" stroke-width="1.8"/>'
+            '<line x1="216" y1="126" x2="346" y2="136" stroke="#5CB2C7" stroke-width="2.2" stroke-dasharray="7 5"/>'
+            '<line x1="514" y1="126" x2="612" y2="92" stroke="#DC7888" stroke-width="2.2" stroke-dasharray="7 5"/>'
+            '<line x1="514" y1="148" x2="612" y2="188" stroke="#52B08C" stroke-width="2.2" stroke-dasharray="7 5"/>'
+            f'<g transform="translate(430,{136 + bob_a * 0.3:.1f})">'
+            '<polygon points="0,-58 84,-24 84,26 0,58 -84,26 -84,-24" fill="#18132B" stroke="#B69EEB" stroke-width="2"/>'
+            f'{_svg_icon(brain_uri, 34, -12)}'
+            '<text x="0" y="34" text-anchor="middle" fill="#E6E0F5" font-size="17">AGENT CORE</text>'
+            '</g>'
+            f'<g transform="translate(136,{122 + bob_b * 0.4:.1f})">'
+            '<rect x="-78" y="-36" width="156" height="72" rx="20" fill="rgba(34,118,136,0.28)" stroke="#5CB2C7" stroke-width="2"/>'
+            '<text x="0" y="-4" text-anchor="middle" fill="#B8E4EE" font-size="17">VECTOR RAG</text>'
+            '<text x="0" y="20" text-anchor="middle" fill="#D8ECF0" font-size="14">TOP-K HITS</text>'
+            '</g>'
+            '<g transform="translate(702,84)">'
+            '<rect x="-86" y="-34" width="172" height="68" rx="20" fill="rgba(176,56,78,0.24)" stroke="#DC7888" stroke-width="2"/>'
+            '<text x="0" y="-3" text-anchor="middle" fill="#F2C4CC" font-size="16">GUARD RAIL</text>'
+            '<text x="0" y="19" text-anchor="middle" fill="#E4A8B2" font-size="14">ZERO LOOP</text>'
+            '</g>'
+            '<g transform="translate(702,190)">'
+            '<rect x="-86" y="-32" width="172" height="64" rx="20" fill="rgba(26,114,84,0.28)" stroke="#52B08C" stroke-width="2"/>'
+            f'{_svg_icon(rocket_uri, 24, -12)}'
+            '<text x="0" y="20" text-anchor="middle" fill="#C4E8D8" font-size="16">TOOL ACTION</text>'
             '</g>'
         )
-    elif arch == "lakehouse":
-        # 3D Concentric Lake Cylinder + 3 Curved Speed Streams + Spark Transform Prism
-        s1x, s1y = int(170 + 230 * pkt1), int(84 + 46 * pkt1)
-        s2x, s2y = int(170 + 230 * pkt2), int(134)
-        s3x, s3y = int(170 + 230 * pkt3), int(184 - 46 * pkt3)
+    elif arch == "aws_lakehouse_stream":
+        s1x, s1y = int(196 + 196 * pkt1), int(84 + 44 * pkt1)
+        s2x, s2y = int(196 + 196 * pkt2), int(134)
+        s3x, s3y = int(196 + 196 * pkt3), int(184 - 44 * pkt3)
         svg_inner = (
-            # Multi-lane curved data streams
-            f'<path d="M 168 82 Q 285 82 402 130" fill="none" stroke="#C78A58" stroke-width="2" stroke-dasharray="8 6" stroke-dashoffset="{dash_off}"/>'
-            f'<path d="M 168 134 L 402 134" fill="none" stroke="#5393BF" stroke-width="2.5" stroke-dasharray="8 6" stroke-dashoffset="{dash_off}"/>'
-            f'<path d="M 168 186 Q 285 186 402 138" fill="none" stroke="#4FA686" stroke-width="2" stroke-dasharray="8 6" stroke-dashoffset="{dash_off}"/>'
+            f'<path d="M 192 82 Q 290 82 390 130" fill="none" stroke="#C78A58" stroke-width="2" stroke-dasharray="8 6" stroke-dashoffset="{dash_off}"/>'
+            f'<path d="M 192 134 L 390 134" fill="none" stroke="#5393BF" stroke-width="2.5" stroke-dasharray="8 6" stroke-dashoffset="{dash_off}"/>'
+            f'<path d="M 192 186 Q 290 186 390 138" fill="none" stroke="#4FA686" stroke-width="2" stroke-dasharray="8 6" stroke-dashoffset="{dash_off}"/>'
             f'<circle cx="{s1x}" cy="{s1y}" r="6.5" fill="#D49B6A"/>'
             f'<rect x="{s2x - 6}" y="{s2y - 6}" width="12" height="12" rx="3" fill="#77B6DB"/>'
             f'<polygon points="{s3x},{s3y - 7} {s3x + 7},{s3y} {s3x},{s3y + 7} {s3x - 7},{s3y}" fill="#6FC4A2"/>'
-            # Left Lake Storage Cylinder
-            f'<g transform="translate(120,{134 + bob_a * 0.6:.1f})">'
-            '<ellipse cx="0" cy="-34" rx="56" ry="15" fill="#291E16" stroke="#BA8454" stroke-width="2"/>'
-            '<path d="M-56 -34 V28 A56 15 0 0 0 56 28 V-34" fill="rgba(168,108,58,0.22)" stroke="#BA8454" stroke-width="2"/>'
-            f'<g transform="translate(0,-4) scale(0.85)">{img_primary_node}</g>'
-            '<text x="0" y="56" text-anchor="middle" fill="#D4A67D" font-size="14" font-weight="400">RAW LAKE</text>'
+            f'<g transform="translate(126,{134 + bob_a * 0.5:.1f})">'
+            '<ellipse cx="0" cy="-34" rx="62" ry="15" fill="#291E16" stroke="#BA8454" stroke-width="2"/>'
+            '<path d="M-62 -34 V28 A62 15 0 0 0 62 28 V-34" fill="rgba(168,108,58,0.22)" stroke="#BA8454" stroke-width="2"/>'
+            f'{_svg_icon(primary_uri, 30, -4)}'
+            '<text x="0" y="64" text-anchor="middle" fill="#D4A67D" font-size="14">RAW LAKE</text>'
             '</g>'
-            # Center Diamond Transform Prism
-            f'<g transform="translate(454,{134 + bob_b * 0.6:.1f})">'
-            f'<circle cx="0" cy="0" r="{54 + pulse_r * 0.4:.1f}" fill="none" stroke="rgba(92,168,224,0.26)" stroke-width="1.5"/>'
-            '<polygon points="0,-52 58,0 0,52 -58,0" fill="#152030" stroke="#5D9EC4" stroke-width="2"/>'
-            f'<g transform="scale(0.85)">{img_sec_node}</g>'
+            f'<g transform="translate(454,{134 + bob_b * 0.5:.1f})">'
+            f'<circle cx="0" cy="0" r="{58 + pulse_r * 0.3:.1f}" fill="none" stroke="rgba(92,168,224,0.26)" stroke-width="1.5"/>'
+            '<polygon points="0,-52 64,0 0,52 -64,0" fill="#152030" stroke="#5D9EC4" stroke-width="2"/>'
+            f'{_svg_icon(secondary_uri, 34, 0)}'
             '</g>'
-            # Right Gold Serving Stack
-            f'<path d="M 516 134 L 620 134" fill="none" stroke="#4FA686" stroke-width="3" stroke-dasharray="9 5" stroke-dashoffset="{dash_off}"/>'
-            '<polygon points="620,125 636,134 620,143" fill="#52A889"/>'
-            f'<g transform="translate(718,{134 - bob_a * 0.5:.1f})">'
-            '<polygon points="0,-54 64,-22 64,28 0,58 -64,28 -64,-22" fill="rgba(26,96,74,0.32)" stroke="#4FA686" stroke-width="2"/>'
-            '<text x="0" y="-4" text-anchor="middle" fill="#9CD1BB" font-size="20" font-weight="400">GOLD BI</text>'
-            '<text x="0" y="22" text-anchor="middle" fill="#D2D9E3" font-size="15" font-weight="400">ACID SERVE</text>'
+            f'<path d="M 522 134 L 614 134" fill="none" stroke="#4FA686" stroke-width="3" stroke-dasharray="9 5" stroke-dashoffset="{dash_off}"/>'
+            '<polygon points="614,125 630,134 614,143" fill="#52A889"/>'
+            f'<g transform="translate(722,{134 - bob_a * 0.4:.1f})">'
+            '<polygon points="0,-56 86,-22 86,28 0,58 -86,28 -86,-22" fill="rgba(26,96,74,0.32)" stroke="#4FA686" stroke-width="2"/>'
+            '<text x="0" y="-4" text-anchor="middle" fill="#9CD1BB" font-size="20">GOLD BI</text>'
+            '<text x="0" y="22" text-anchor="middle" fill="#D2D9E3" font-size="15">ACID SERVE</text>'
             '</g>'
         )
-    else:
-        # Orbital Atom Constellation + Brand Core + Sinusoidal Load Wave + Rocket
-        ang1 = ph * math.pi * 2
-        ang2 = ang1 + 2.094
-        ang3 = ang1 + 4.188
-        o1x, o1y = round(430 + 210 * math.cos(ang1), 1), round(128 + 68 * math.sin(ang1), 1)
-        o2x, o2y = round(430 + 210 * math.cos(ang2), 1), round(128 + 68 * math.sin(ang2), 1)
-        o3x, o3y = round(430 + 210 * math.cos(ang3), 1), round(128 + 68 * math.sin(ang3), 1)
+    elif arch == "security_firewall":
         svg_inner = (
-            '<ellipse cx="430" cy="128" rx="224" ry="74" fill="none" stroke="rgba(92,168,224,0.28)" stroke-width="1.6" stroke-dasharray="8 6"/>'
-            '<ellipse cx="430" cy="128" rx="154" ry="52" fill="none" stroke="rgba(154,124,228,0.28)" stroke-width="1.4" transform="rotate(-14 430 128)"/>'
-            f'<circle cx="430" cy="128" r="{54 + pulse_r * 0.5:.1f}" fill="rgba(77,136,173,0.14)" stroke="#5393BF" stroke-width="1.6"/>'
-            # Central Octagon / Hexagon Core with Brand Logo
-            f'<g transform="translate(430,{128 + bob_a * 0.4:.1f})">'
-            '<polygon points="0,-54 48,-26 48,26 0,54 -48,26 -48,-26" fill="#161E2E" stroke="#7A6BB5" stroke-width="2"/>'
-            f'{img_primary_node}'
+            f'<line x1="186" y1="134" x2="360" y2="134" stroke="#D46E80" stroke-width="2.5" stroke-dasharray="8 5" stroke-dashoffset="{dash_off}"/>'
+            f'<line x1="490" y1="134" x2="640" y2="134" stroke="#52B08C" stroke-width="2.5" stroke-dasharray="8 5" stroke-dashoffset="{dash_off}"/>'
+            '<g transform="translate(122,134)">'
+            '<rect x="-66" y="-38" width="132" height="76" rx="18" fill="rgba(168,54,74,0.22)" stroke="#D46E80" stroke-width="2"/>'
+            '<text x="0" y="-4" text-anchor="middle" fill="#F2C4CC" font-size="17">RAW PII</text>'
+            '<text x="0" y="20" text-anchor="middle" fill="#D8A0AA" font-size="14">EXPOSED</text>'
             '</g>'
-            # Orbiting Feature Nodes (Diamond / Circle / Hexagon)
-            f'<g transform="translate({o1x},{o1y})">'
-            '<circle cx="0" cy="0" r="30" fill="#172434" stroke="#5D9EC4" stroke-width="1.8"/>'
-            f'<g transform="scale(0.68)">{img_sec_node}</g>'
+            f'<g transform="translate(425,{134 + bob_a * 0.4:.1f})">'
+            f'<circle cx="0" cy="0" r="{58 + pulse_r * 0.4:.1f}" fill="none" stroke="rgba(92,168,224,0.25)" stroke-width="1.8" stroke-dasharray="7 5"/>'
+            '<polygon points="0,-56 76,-22 76,26 0,58 -76,26 -76,-22" fill="#152030" stroke="#5D9EC4" stroke-width="2"/>'
+            f'{_svg_icon(shield_uri, 30, -14)}'
+            '<text x="0" y="28" text-anchor="middle" fill="#DCE8F5" font-size="16">MASK + TLS</text>'
             '</g>'
-            f'<g transform="translate({o2x},{o2y})">'
-            '<polygon points="0,-30 32,0 0,30 -32,0" fill="#21171D" stroke="#B85C6E" stroke-width="1.8"/>'
-            f'<g transform="scale(0.75)">{alert_tri}</g>'
+            f'<g transform="translate(722,{134 - bob_a * 0.4:.1f})">'
+            '<rect x="-82" y="-40" width="164" height="80" rx="20" fill="rgba(26,114,84,0.30)" stroke="#52B08C" stroke-width="2"/>'
+            '<text x="0" y="-4" text-anchor="middle" fill="#B6E6D2" font-size="18">SAFE VAULT</text>'
+            '<text x="0" y="20" text-anchor="middle" fill="#D2D9E3" font-size="14">ZERO LEAK</text>'
             '</g>'
-            f'<g transform="translate({o3x},{o3y})">'
-            '<polygon points="0,-30 26,-15 26,15 0,30 -26,15 -26,-15" fill="#142620" stroke="#4FA686" stroke-width="1.8"/>'
-            f'<g transform="scale(0.72)">{img_brain_node}</g>'
+        )
+    elif arch == "python_stream_ram":
+        # Heavy Memory OOM Stack vs Spinning Yield Generator + Flat O(1) RAM Bar
+        svg_inner = (
+            '<rect x="64" y="48" width="236" height="168" rx="18" fill="rgba(168,54,74,0.20)" stroke="#C96476" stroke-width="1.8"/>'
+            f'<g transform="translate(106,86) scale(0.85)">{alert_tri}</g>'
+            '<text x="196" y="92" text-anchor="middle" fill="#F2C4CC" font-size="18">LIST LOAD</text>'
+            '<rect x="92" y="122" width="180" height="24" rx="8" fill="#5E2934"/>'
+            '<text x="182" y="176" text-anchor="middle" fill="#E4A8B2" font-size="16">10GB OOM CRASH!</text>'
+            f'<line x1="316" y1="132" x2="404" y2="132" stroke="#5D9EC4" stroke-width="2.5" stroke-dasharray="8 5" stroke-dashoffset="{dash_off}"/>'
+            f'<g transform="translate(468,{132 + bob_a * 0.4:.1f})">'
+            f'<circle cx="0" cy="0" r="56" fill="rgba(42,96,158,0.22)" stroke="#5D9EC4" stroke-width="4" stroke-dasharray="11 7" transform="rotate({rot_deg})"/>'
+            f'{_svg_icon(primary_uri, 34, 0)}'
+            '<text x="0" y="78" text-anchor="middle" fill="#B8CEE0" font-size="15">YIELD STREAM</text>'
+            '</g>'
+            f'<line x1="534" y1="132" x2="606" y2="132" stroke="#52B08C" stroke-width="2.5" stroke-dasharray="8 5" stroke-dashoffset="{dash_off}"/>'
+            '<rect x="614" y="68" width="188" height="128" rx="20" fill="rgba(26,114,84,0.28)" stroke="#52B08C" stroke-width="2"/>'
+            '<text x="708" y="112" text-anchor="middle" fill="#B6E6D2" font-size="20">O(1) RAM</text>'
+            '<rect x="644" y="136" width="128" height="14" rx="7" fill="#183229"/>'
+            f'<rect x="644" y="136" width="{int(28 + 30 * abs(math.sin(ph * math.pi * 2)))}" height="14" rx="7" fill="#52B08C"/>'
+            '<text x="708" y="174" text-anchor="middle" fill="#DEC078" font-size="14">FLAT FOOTPRINT</text>'
+        )
+    else:
+        # ab_split_compare: Dynamic Trade-off Balance between Stack A vs Stack B
+        tilt = round(4.0 * math.sin(ph * math.pi * 2), 1)
+        svg_inner = (
+            f'<line x1="168" y1="{118 - tilt:.1f}" x2="692" y2="{118 + tilt:.1f}" stroke="#6FAACC" stroke-width="3"/>'
+            '<polygon points="430,126 456,196 404,196" fill="rgba(92,168,224,0.24)" stroke="#5D9EC4" stroke-width="2"/>'
+            f'<g transform="translate(152,{138 - tilt:.1f})">'
+            '<rect x="-92" y="-44" width="184" height="88" rx="20" fill="rgba(32,96,158,0.28)" stroke="#5D9EC4" stroke-width="2"/>'
+            f'{_svg_icon(primary_uri, 28, -14)}'
+            '<text x="0" y="28" text-anchor="middle" fill="#DCE8F5" font-size="16">OPTION A · SLA</text>'
+            '</g>'
+            '<g transform="translate(430,82)">'
+            '<rect x="-66" y="-24" width="132" height="44" rx="16" fill="#1A2232" stroke="#C99A4E" stroke-width="1.8"/>'
+            '<text x="0" y="4" text-anchor="middle" fill="#DEC48C" font-size="16">TRADE-OFF</text>'
+            '</g>'
+            f'<g transform="translate(708,{138 + tilt:.1f})">'
+            '<rect x="-92" y="-44" width="184" height="88" rx="20" fill="rgba(26,114,84,0.28)" stroke="#52B08C" stroke-width="2"/>'
+            f'{_svg_icon(secondary_uri, 28, -14)}'
+            '<text x="0" y="28" text-anchor="middle" fill="#B6E6D2" font-size="16">OPTION B · COST</text>'
             '</g>'
         )
 
     svg = (
         '<svg viewBox="0 0 860 256" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
         'style="display:block;max-height:262px;font-family:\'Arial\',\'Roboto\',sans-serif;">'
-        + cam_wrap_start
+        + cam_start
         + svg_inner
-        + cam_wrap_end
+        + cam_end
         + '</svg>'
     )
 
@@ -726,8 +889,12 @@ def render_opening_hook_visual_html(card: Dict[str, Any], phase: float = 0.62, a
     )
     alert_img_html = f'<img src="{alert_icon_uri}"/>' if alert_icon_uri else "&#9888;"
     pills = "".join(f'<span class="hv-pill">&#9670; {_esc(s[:22])}</span>' for s in raw_shapes)
+    exit_op = round(max(0.0, 1.0 - 0.82 * hx), 3)
+    exit_y = round(18.0 * hx, 1)
+    exit_sc = round(1.0 - 0.06 * hx, 3)
+    hook_style = f' style="opacity:{exit_op};transform:translateY({exit_y}px) scale({exit_sc});"' if hx > 0.01 else ""
     return (
-        f'<div class="hook-stage">'
+        f'<div class="hook-stage"{hook_style}>'
         f'<div class="hv-top">'
         f'<span class="hv-alert">{alert_img_html}<span>{hv_alert}</span></span>'
         f'<span class="hv-stat">{hv_stat}</span>'
@@ -776,16 +943,19 @@ table.v-tbl tr:last-child td{border-bottom:none}
 .inc-logs{padding:11px 15px;font-family:'Consolas',monospace;font-size:22.5px;font-weight:400;color:#D2D9E3;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
 .hook-stage{background:linear-gradient(155deg,rgba(24,52,82,0.34),rgba(17,32,46,0.52),rgba(20,52,44,0.30));border:1px solid rgba(92,168,224,0.34);box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:20px;padding:13px 17px;display:flex;flex-direction:column;gap:9px;overflow:hidden}
 .hv-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.hv-alert{display:inline-flex;align-items:center;gap:8px;background:rgba(168,54,74,0.22);border:1px solid rgba(217,114,130,0.45);border-radius:999px;padding:5px 14px;font-size:17.5px;font-weight:400;color:#E2B4BC;letter-spacing:.3px}
-.hv-alert img{width:20px;height:20px;display:block}
-.hv-stat{background:rgba(36,118,88,0.24);border:1px solid rgba(82,168,137,0.45);border-radius:999px;padding:5px 14px;font-size:17.5px;font-weight:400;color:#A8DAC5}
+.hv-alert{display:inline-flex;align-items:center;gap:8px;background:rgba(168,54,74,0.22);border:1px solid rgba(217,114,130,0.45);border-radius:999px;padding:5px 15px;font-size:19.5px;font-weight:400;color:#EAD0D5;letter-spacing:.2px}
+.hv-alert img{width:21px;height:21px;display:block}
+.hv-stat{background:rgba(36,118,88,0.24);border:1px solid rgba(82,168,137,0.45);border-radius:999px;padding:5px 15px;font-size:19.5px;font-weight:400;color:#BAE4D2}
 .hv-title-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.hv-title{font-size:29px;font-weight:400;color:#DCE2EC;line-height:1.18}
-.hv-sub{font-size:20px;font-weight:400;color:#9FB2C9;line-height:1.28;margin-top:3px}
+.hv-title{font-size:30px;font-weight:400;color:#DCE2EC;line-height:1.18}
+.hv-sub{font-size:20.5px;font-weight:400;color:#AABBD0;line-height:1.28;margin-top:3px}
 .hv-brands{display:flex;align-items:center;gap:8px;flex-shrink:0}
-.hv-brand{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,0.05);border:1px solid rgba(148,163,184,0.28);border-radius:12px;padding:6px 12px;font-size:17.5px;font-weight:400;color:#CBD6E4}
+.hv-brand{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,0.06);border:1px solid rgba(148,163,184,0.30);border-radius:12px;padding:6px 13px;font-size:19.5px;font-weight:400;color:#D6E0EC}
 .hv-brand img{width:26px;height:26px;object-fit:contain;display:block;background:rgba(226,232,240,0.88);border-radius:7px;padding:3px}
 .hv-svg{background:linear-gradient(160deg,rgba(12,18,28,0.88),rgba(14,22,32,0.88));border:1px solid rgba(111,170,204,0.22);border-radius:16px;padding:4px;overflow:hidden}
 .hv-shapes{display:flex;flex-wrap:wrap;gap:9px;padding-top:2px}
-.hv-pill{background:rgba(28,44,64,0.42);border:1px solid rgba(92,168,224,0.34);border-radius:999px;padding:6px 14px;font-size:19px;font-weight:400;color:#BFD3E6}
+.hv-pill{background:rgba(28,44,64,0.42);border:1px solid rgba(92,168,224,0.34);border-radius:999px;padding:6px 15px;font-size:20px;font-weight:400;color:#C8D9EA}
+.conn-bridge{display:flex;align-items:center;gap:10px;padding:0 10px;height:28px;flex-shrink:0}
+.conn-line{flex:1;height:2px;background:linear-gradient(90deg,rgba(92,168,224,0.42),rgba(82,168,137,0.68));border-radius:2px;position:relative;overflow:hidden}
+.conn-tag{font-size:18.5px;letter-spacing:.3px;color:#98CFB8;padding:3px 12px;border-radius:999px;background:rgba(24,112,86,0.24);border:1px solid rgba(82,168,137,0.42)}
 """

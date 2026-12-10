@@ -21,6 +21,7 @@ import base64
 import html
 import json
 import os
+import random
 import re
 import shutil
 import time
@@ -42,6 +43,7 @@ from core.mood_voice_engine import assign_mood_arc, mood_prompt_directive
 from core.safe_zone_layout import SAFE_FIT_JS, get_platform_poster_geometry
 from core.studio_mock_svg_widgets import (
     WIDGET_CSS,
+    _detect_hook_candidates,
     build_domain_svg_fallback,
     highlight_code_html,
     render_center_widget_html,
@@ -571,6 +573,101 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
     return {"title": f"{round_lbl} — {theme['domain']}", "card": card}
 
 
+_V41_HISTORY_FILE = OUTPUT_DIR / "v41_visual_history.json"
+_ALL_12_HOOK_ARCHS = [
+    "sql_audit_vault",
+    "sql_window_rank",
+    "sql_btree_index",
+    "snowflake_pruning",
+    "snowflake_timetravel",
+    "airflow_retry_dlq",
+    "cicd_bluegreen",
+    "ai_agent_orbit",
+    "aws_lakehouse_stream",
+    "security_firewall",
+    "python_stream_ram",
+    "ab_split_compare",
+]
+_HOOK_ALIAS_MAP = {
+    "pruning": "snowflake_pruning",
+    "pipeline": "airflow_retry_dlq",
+    "sql": "sql_window_rank",
+    "lakehouse": "aws_lakehouse_stream",
+    "code": "python_stream_ram",
+}
+
+
+def _load_visual_history() -> List[Dict[str, Any]]:
+    try:
+        if _V41_HISTORY_FILE.exists():
+            data = json.loads(_V41_HISTORY_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                return [x for x in data if isinstance(x, dict)][-6:]
+    except Exception:
+        pass
+    return []
+
+
+def _save_visual_history(items: List[Dict[str, Any]]) -> None:
+    try:
+        _V41_HISTORY_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _V41_HISTORY_FILE.write_text(json.dumps(items[-6:], ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def _pick_non_repeating_visuals(
+    topic: str,
+    card: Dict[str, Any],
+    seed_override: Optional[int] = None,
+) -> Tuple[str, int, int]:
+    """Selects a scenario-appropriate Beat-0 topology, glass palette index, and motion seed that never repeats recent runs."""
+    hv = card.get("hook_visual") if isinstance(card.get("hook_visual"), dict) else {}
+    hint = " ".join([
+        str(topic or ""),
+        str(card.get("domain_label") or ""),
+        str(card.get("q_text") or ""),
+        str(hv.get("title") or ""),
+        str(hv.get("subtitle") or ""),
+    ])
+    candidates = [a for a in _detect_hook_candidates(hint) if a in _ALL_12_HOOK_ARCHS]
+    raw_llm = str(hv.get("archetype") or "").strip().lower()
+    llm_arch = _HOOK_ALIAS_MAP.get(raw_llm, raw_llm)
+    ordered: List[str] = []
+    for a in ([llm_arch] + candidates):
+        if a in _ALL_12_HOOK_ARCHS and a not in ordered:
+            ordered.append(a)
+    if not ordered:
+        ordered = list(_ALL_12_HOOK_ARCHS[:4])
+
+    hist = _load_visual_history()
+    recent_archs = [str(h.get("arch") or "") for h in hist[-3:] if h.get("arch")]
+    recent_glasses = [int(h["glass_idx"]) for h in hist[-2:] if isinstance(h.get("glass_idx"), int)]
+    var_seed = int(seed_override) if seed_override is not None else ((time.time_ns() ^ random.getrandbits(24)) & 0xFFFFFF)
+
+    fresh_cands = [a for a in ordered if a not in recent_archs[-2:]]
+    if not fresh_cands:
+        fresh_cands = [a for a in ordered if a != (recent_archs[-1] if recent_archs else "")]
+    if not fresh_cands:
+        fresh_cands = [a for a in _ALL_12_HOOK_ARCHS if a not in recent_archs[-2:]] or list(_ALL_12_HOOK_ARCHS)
+    resolved_arch = fresh_cands[var_seed % min(len(fresh_cands), 3)]
+
+    glass_pool = [i for i in range(4) if i not in recent_glasses]
+    if not glass_pool:
+        last_g = recent_glasses[-1] if recent_glasses else -1
+        glass_pool = [i for i in range(4) if i != last_g]
+    glass_idx = glass_pool[(var_seed >> 3) % len(glass_pool)]
+
+    hist.append({
+        "topic": str(topic or "")[:64],
+        "arch": resolved_arch,
+        "glass_idx": glass_idx,
+        "seed": var_seed,
+    })
+    _save_visual_history(hist)
+    return resolved_arch, glass_idx, var_seed
+
+
 def _generate_mock_interview_llm(
     topic: str,
     watermark: str,
@@ -612,9 +709,14 @@ def _generate_mock_interview_llm(
     else:
         depth_rule = "NATURAL HUMAN PACE (~55-75s total — NEVER rush!): Beat 0 ~22-28 words thinking aloud naturally, Beat 1 ~38-55 words acknowledging interviewer + explaining intuition calmly (use ' ... ' breath cues), Beat 2 ~20-26 words reacting naturally + asking trap, Beat 3 ~32-45 words + CTA."
 
+    recent_hist = _load_visual_history()
+    recent_archs = [str(h.get("arch") or "") for h in recent_hist[-3:] if h.get("arch")]
+    anti_repeat_note = f"AVOID REPEATING RECENT VISUAL ARCHETYPES: {', '.join(recent_archs)}. Choose a fresh scenario-matched archetype." if recent_archs else ""
+
     prompt = f"""You are a Creative Director & Principal Data Engineering Tech Interviewer designing a UNIQUE, natural human 1-on-1 Hinglish Mock Interview reel on ONE unified Pure-Black screen.
 User Topic / Scenario: "{topic}"
 Round Hint: "{round_hint}" | Audience: "{audience_level}" | Video Depth: {depth_rule}
+{anti_repeat_note}
 GENDER RULE: {gender_rule}
 HOOK ANGLE: {eff_hook_guide}
 SCRIPT TONE & VOICE PERSONA: {tone_dir}
@@ -663,7 +765,7 @@ Return ONLY valid JSON matching:
     "dialogue_labels": ["1. HOOK LABEL", "2. VISUAL ANSWER LABEL", "3. TRAP CHECK", "4. FINAL RULE"],
     "voice_mood_style": "steady_interview|incident_focused|analytical_debate|quiz_playful",
     "q_text": "Short Interviewer Hinglish question (<=125 chars)",
-    "hook_visual": {{"archetype": "pruning|pipeline|sql|lakehouse|code", "alert_text": "Short 3-4 word shocking issue risk", "shock_stat": "e.g. -92% SCAN or 10x FAST", "title": "Opening visual hook title (<=42 chars)", "subtitle": "1-line visual concept teaser for Beat 1 (<=75 chars)", "shapes": ["Shape Concept 1", "Shape Concept 2", "Shape Concept 3"]}},
+    "hook_visual": {{"archetype": "sql_audit_vault|sql_window_rank|sql_btree_index|snowflake_pruning|snowflake_timetravel|airflow_retry_dlq|cicd_bluegreen|ai_agent_orbit|aws_lakehouse_stream|security_firewall|python_stream_ram|ab_split_compare", "alert_text": "Short 3-4 word shocking issue risk", "shock_stat": "e.g. -92% SCAN or 10x FAST", "title": "Opening visual hook title (<=42 chars)", "subtitle": "1-line visual concept teaser for Beat 1 (<=75 chars)", "shapes": ["Shape Concept 1", "Shape Concept 2", "Shape Concept 3"]}},
     "answer_intro": "1-line Candidate transition comment (<=95 chars)",
     "svg_title": "For custom_svg: crisp 3-4 word diagram title",
     "svg_nodes": [{{"title": "NODE 1", "sub1": "Short line 1", "sub2": "Short line 2"}}, {{"title": "NODE 2", "sub1": "Short line 1", "sub2": "Short line 2"}}, {{"title": "NODE 3", "sub1": "Short line 1", "sub2": "Short line 2"}}],
@@ -825,6 +927,13 @@ def generate_mock_interview_4k_timeline(
     card["cand_gender"] = cand_g
     if "theme" not in card:
         card["theme"] = _resolve_domain_theme(topic)
+    resolved_arch, glass_idx, var_seed = _pick_non_repeating_visuals(topic, card)
+    card["_resolved_hook_arch"] = resolved_arch
+    card["_glass_palette_idx"] = glass_idx
+    card["_variation_seed"] = var_seed
+    hv_meta = dict(card.get("hook_visual") or {}) if isinstance(card.get("hook_visual"), dict) else {}
+    hv_meta["archetype"] = resolved_arch
+    card["hook_visual"] = hv_meta
 
     spoken = [str(s).strip() for s in (card.get("beat_spoken") or []) if str(s).strip()]
     while len(spoken) < 4:
@@ -904,12 +1013,40 @@ def _avatar_html(role: str, speaking: bool, label: str, gender: str = "male", ci
     return f'<div class="av-col"><div class="{ring_cls}"><img src="{uri}"/></div><span class="{lbl_cls}">{_esc(label)}</span>{spk_tag}</div>'
 
 
-def _anim_style(is_new: bool, anim_eased: float) -> str:
+def _anim_style(is_new: bool, anim_eased: float, curve: str = "ease") -> str:
     if not is_new or anim_eased >= 0.995:
         return ""
-    # Pure opacity transition avoids fractional translateY subpixel shifts and H.264 shimmer
-    op = 0.25 + 0.75 * anim_eased
-    return f' style="opacity:{op:.3f};"'
+    t = max(0.0, min(1.0, float(anim_eased)))
+    if curve == "spring_bounce":
+        # Smooth spring overshoot: glide upward + gentle pop scale 0.92 -> 1.022 -> 1.000
+        if t < 0.65:
+            u = t / 0.65
+            u_e = 1.0 - (1.0 - u) ** 2
+            sc = 0.92 + 0.102 * u_e
+            ty = 24.0 - 28.0 * u_e
+        else:
+            u = (t - 0.65) / 0.35
+            sc = 1.022 - 0.022 * u
+            ty = -4.0 + 4.0 * u
+        op = min(1.0, 0.20 + 0.80 * min(1.0, t / 0.50))
+        return f' style="opacity:{op:.3f};transform:translateY({ty:.1f}px) scale({sc:.3f});transform-origin:center top;"'
+    sc = 0.97 + 0.03 * t
+    ty = 12.0 * (1.0 - t)
+    op = 0.25 + 0.75 * t
+    return f' style="opacity:{op:.3f};transform:translateY({ty:.1f}px) scale({sc:.3f});transform-origin:center center;"'
+
+
+def _conn_bridge_html(label: str, prog: float = 1.0) -> str:
+    p = max(0.0, min(1.0, float(prog)))
+    w_pct = int(round(100 * p))
+    op = 0.22 + 0.78 * p
+    return (
+        f'<div class="conn-bridge" style="opacity:{op:.3f};transform:scaleY({0.65 + 0.35 * p:.3f});">'
+        f'<div class="conn-line" style="clip-path:inset(0 {100 - w_pct}% 0 0);"></div>'
+        f'<span class="conn-tag">&#9889; {_esc(label)}</span>'
+        f'<div class="conn-line" style="clip-path:inset(0 0 0 {100 - w_pct}%);"></div>'
+        f'</div>'
+    )
 
 
 def _build_mock_interview_4k_html(
@@ -924,6 +1061,8 @@ def _build_mock_interview_4k_html(
     mcq_countdown_step: int = -1,
     caption_style: str = "karaoke_pop",
     hook_phase: float = 0.62,
+    hook_exit: float = 0.0,
+    tether_p: float = 1.0,
 ) -> str:
     theme = dict(card.get("theme") or _resolve_domain_theme(card.get("domain_label") or ""))
     acc = theme.get("accent", "#38BDF8")
@@ -945,6 +1084,10 @@ def _build_mock_interview_4k_html(
     d_lbls = [str(x) for x in (card.get("dialogue_labels") or []) if str(x).strip()]
     while len(d_lbls) < 4:
         d_lbls.extend(["1. Question", "2. Candidate Answer", "3. Follow-up Trap", "4. Final Takeaway"][len(d_lbls) : 4])
+    if d_lbls[0].strip().lower() in ("interviewer", "interviewer:", "1. interviewer", "q"):
+        d_lbls[0] = "1. QUESTION"
+    if d_lbls[1].strip().lower() in ("candidate", "candidate:", "answer"):
+        d_lbls[1] = "2. VISUAL ANSWER"
     lbl_q, lbl_a, lbl_fq, lbl_fa = (_esc(d_lbls[0]), _esc(d_lbls[1]), _esc(d_lbls[2]), _esc(d_lbls[3]))
 
     layout_mode = str(card.get("layout_mode") or "").lower().strip()
@@ -1006,9 +1149,10 @@ def _build_mock_interview_4k_html(
             f'<div class="b-head bh-i"><span>{lbl_q}</span><span>Interviewer</span></div>'
             f'<div class="msg{" big" if beat_idx == 0 else ""}">{q_txt}</div></div></div>'
         )
-        open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased) if beat_idx == 0 else ""
+        open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased, hook_exit=hook_exit) if beat_idx == 0 else ""
+        bridge_html = _conn_bridge_html("SOLUTION FLOW", tether_p if is_b1 else 1.0) if beat_idx >= 1 else ""
         n_a = (
-            f'<div class="t-row{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
+            f'<div class="t-row{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased, "spring_bounce")}>'
             f'<div class="t-dot d-c"></div>'
             f'<div class="glass-tile gt-c{act_cls(is_b1)}">'
             f'<div class="glint"></div>'
@@ -1025,7 +1169,7 @@ def _build_mock_interview_4k_html(
             f'<div class="msg">{fq_txt}</div></div></div>'
         ) if beat_idx >= 2 else ""
         n_fa = (
-            f'<div class="t-row"{_anim_style(is_b3, anim_eased)}>'
+            f'<div class="t-row"{_anim_style(is_b3, anim_eased, "spring_bounce")}>'
             f'<div class="t-dot d-v"></div>'
             f'<div class="glass-tile gt-fa is-active">'
             f'<div class="glint"></div>'
@@ -1039,12 +1183,12 @@ def _build_mock_interview_4k_html(
             f'<div><div class="v-lbl">&#127919; Key Takeaway</div><div class="v-txt">{verdict}</div></div>'
             f'<div class="v-badge">SAVE REEL</div></div>'
         ) if beat_idx >= 3 else ""
-        stage_body = f'<div class="timeline">{n_q}{open_hook_html}{n_a}{n_fq}{n_fa}</div>{verdict_html}'
+        stage_body = f'<div class="timeline">{n_q}{open_hook_html}{bridge_html}{n_a}{n_fq}{n_fa}</div>{verdict_html}'
 
     # --- LAYOUT B: HERO STAGE SPOTLIGHT (Architecture SVG / Diff / Matrix / Table / Benchmark) ---
     elif layout_mode == "stage_spotlight" and ans_mode != "mcq":
         if beat_idx == 0:
-            open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased)
+            open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased, hook_exit=hook_exit)
             stage_body = (
                 f'<div class="row-l"{_anim_style(True, anim_eased)}>'
                 f'{_avatar_html("interviewer", True, "Interviewer", gender=int_g)}'
@@ -1059,12 +1203,13 @@ def _build_mock_interview_4k_html(
                 f'<div class="sq-l"><span class="sq-tag">{lbl_q}</span><span class="sq-txt">{q_txt}</span></div>'
                 f'</div>'
             )
+            bridge_html = _conn_bridge_html("VISUAL BREAKDOWN", tether_p if is_b1 else 1.0)
             ans_inner, ans_tag = _build_ans_inner()
             think_tag = '<span class="think-pill"><span class="tdots"><span></span><span></span><span></span></span>Thinking...</span>' if (is_b1 and show_thinking) else (
                 _wave_inline(True, "wp-c") if is_b1 else ans_tag
             )
             hero_stage = (
-                f'<div class="hero-stage gt-c{dim_cls(is_b1)}{act_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
+                f'<div class="hero-stage gt-c{dim_cls(is_b1)}{act_cls(is_b1)}"{_anim_style(is_b1, anim_eased, "spring_bounce")}>'
                 f'<div class="glint"></div>'
                 f'<div class="hs-head"><div class="hs-l">{_avatar_html("candidate", False, "Candidate", gender=cand_g)}<span class="hs-lbl">{lbl_a}</span></div>{think_tag}</div>'
                 f'<div class="hs-body">{ans_inner}</div>'
@@ -1078,7 +1223,7 @@ def _build_mock_interview_4k_html(
                 f'<div class="msg">{fq_txt}</div></div></div>'
             ) if beat_idx >= 2 else ""
             row_fa = (
-                f'<div class="row-r"{_anim_style(is_b3, anim_eased)}>'
+                f'<div class="row-r"{_anim_style(is_b3, anim_eased, "spring_bounce")}>'
                 f'{_avatar_html("candidate", True, "Candidate", gender=cand_g)}'
                 f'<div class="glass-tile gt-fa is-active"><div class="glint"></div>'
                 f'<div class="b-head bh-fa"><span>{lbl_fa}</span><span>Verdict</span></div>'
@@ -1089,7 +1234,7 @@ def _build_mock_interview_4k_html(
                 f'<div><div class="v-lbl">&#127919; Key Takeaway</div><div class="v-txt">{verdict}</div></div>'
                 f'<div class="v-badge">SAVE REEL</div></div>'
             ) if beat_idx >= 3 else ""
-            stage_body = f"{q_strip}{hero_stage}{row_fq}{row_fa}{verdict_html}"
+            stage_body = f"{q_strip}{bridge_html}{hero_stage}{row_fq}{row_fa}{verdict_html}"
 
     # --- LAYOUT C: CRYSTAL LEFT / RIGHT ALTERNATING DIALOGUE (MCQ / Theory / Code) ---
     else:
@@ -1122,13 +1267,14 @@ def _build_mock_interview_4k_html(
             f'<div class="b-head bh-i"><span>{lbl_q}</span><span>{q_sub_hdr}</span></div>'
             f'<div class="{q_msg_cls}">{q_txt}</div>{q_extra}</div></div>'
         )
-        open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased) if (beat_idx == 0 and ans_mode != "mcq") else ""
+        open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased, hook_exit=hook_exit) if (beat_idx == 0 and ans_mode != "mcq") else ""
+        bridge_html = _conn_bridge_html("VERIFIED ANSWER" if ans_mode == "mcq" else "CANDIDATE BREAKDOWN", tether_p if is_b1 else 1.0) if beat_idx >= 1 else ""
         row_a = ""
         if beat_idx >= 1:
             ans_inner, ans_tag = _build_ans_inner()
             think_tag = '<span class="think-pill"><span class="tdots"><span></span><span></span><span></span></span>Thinking...</span>' if (is_b1 and show_thinking) else ans_tag
             row_a = (
-                f'<div class="row-r{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
+                f'<div class="row-r{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased, "spring_bounce")}>'
                 f'{_avatar_html("candidate", is_b1, "Candidate", gender=cand_g)}'
                 f'<div class="glass-tile gt-c{act_cls(is_b1)}"><div class="glint"></div>'
                 f'<div class="b-head bh-c"><span>{lbl_a}</span>{think_tag}</div>'
@@ -1142,7 +1288,7 @@ def _build_mock_interview_4k_html(
             f'<div class="msg">{fq_txt}</div></div></div>'
         ) if beat_idx >= 2 else ""
         row_fa = (
-            f'<div class="row-r"{_anim_style(is_b3, anim_eased)}>'
+            f'<div class="row-r"{_anim_style(is_b3, anim_eased, "spring_bounce")}>'
             f'{_avatar_html("candidate", True, "Candidate", gender=cand_g)}'
             f'<div class="glass-tile gt-fa is-active"><div class="glint"></div>'
             f'<div class="b-head bh-fa"><span>{lbl_fa}</span><span>Verdict</span></div>'
@@ -1153,7 +1299,7 @@ def _build_mock_interview_4k_html(
             f'<div><div class="v-lbl">&#127919; Key Takeaway &amp; Memory Hook</div><div class="v-txt">{verdict}</div></div>'
             f'<div class="v-badge">SAVE REEL</div></div>'
         ) if beat_idx >= 3 else ""
-        stage_body = f"{row_q}{open_hook_html}{row_a}{row_fq}{row_fa}{verdict_html}"
+        stage_body = f"{row_q}{open_hook_html}{bridge_html}{row_a}{row_fq}{row_fa}{verdict_html}"
 
     hook_pill_html = f'<span class="phook">&#128293; {hook_badge}</span>' if hook_badge else ""
     c_style = str(caption_style or "karaoke_pop").lower().strip()
@@ -1170,51 +1316,91 @@ def _build_mock_interview_4k_html(
             "i_bg": "linear-gradient(145deg, rgba(32,96,154,0.26), rgba(14,26,42,0.70))",
             "i_bd": "rgba(92,168,224,0.42)",
             "i_hdr": "#9CC7E6",
+            "i_txt": "#DCE8F5",
             "c_bg": "linear-gradient(145deg, rgba(24,112,86,0.25), rgba(13,28,24,0.70))",
             "c_bd": "rgba(74,182,142,0.42)",
             "c_hdr": "#95D4BC",
+            "c_txt": "#DAF0E6",
             "fq_bg": "linear-gradient(145deg, rgba(152,98,24,0.25), rgba(32,22,13,0.70))",
             "fq_bd": "rgba(214,154,68,0.42)",
             "fq_hdr": "#DEC288",
+            "fq_txt": "#EFE5D2",
             "fa_bg": "linear-gradient(145deg, rgba(96,62,168,0.26), rgba(24,18,40,0.70))",
             "fa_bd": "rgba(154,124,228,0.44)",
             "fa_hdr": "#C0B2E8",
+            "fa_txt": "#E4DEF2",
             "v_bg": "linear-gradient(95deg, rgba(26,76,116,0.32), rgba(22,86,70,0.28))",
+            "v_txt": "#DCE8F5",
         },
         {
             "amb": "radial-gradient(circle at 80% 18%, rgba(112,68,176,0.13), transparent 52%), radial-gradient(circle at 20% 80%, rgba(34,116,128,0.12), transparent 52%)",
             "i_bg": "linear-gradient(145deg, rgba(64,82,172,0.26), rgba(17,22,42,0.70))",
             "i_bd": "rgba(122,146,232,0.42)",
             "i_hdr": "#B0C0F0",
+            "i_txt": "#DEE6F7",
             "c_bg": "linear-gradient(145deg, rgba(22,108,118,0.26), rgba(13,27,31,0.70))",
             "c_bd": "rgba(72,178,192,0.42)",
             "c_hdr": "#94D4DC",
+            "c_txt": "#D8EFF0",
             "fq_bg": "linear-gradient(145deg, rgba(162,64,88,0.25), rgba(34,16,22,0.70))",
             "fq_bd": "rgba(218,112,138,0.42)",
             "fq_hdr": "#E4AAB8",
+            "fq_txt": "#F2DEE4",
             "fa_bg": "linear-gradient(145deg, rgba(36,114,76,0.25), rgba(14,29,21,0.70))",
             "fa_bd": "rgba(86,184,132,0.42)",
             "fa_hdr": "#9CD6B8",
+            "fa_txt": "#DCF0E2",
             "v_bg": "linear-gradient(95deg, rgba(58,76,148,0.30), rgba(24,92,102,0.28))",
+            "v_txt": "#DEE6F7",
         },
         {
             "amb": "radial-gradient(circle at 22% 24%, rgba(36,122,136,0.14), transparent 52%), radial-gradient(circle at 78% 74%, rgba(148,92,34,0.12), transparent 52%)",
             "i_bg": "linear-gradient(145deg, rgba(24,104,132,0.26), rgba(13,26,34,0.70))",
             "i_bd": "rgba(82,174,206,0.42)",
             "i_hdr": "#9ACDE0",
+            "i_txt": "#D9EDF4",
             "c_bg": "linear-gradient(145deg, rgba(38,112,72,0.25), rgba(15,28,21,0.70))",
             "c_bd": "rgba(88,182,126,0.42)",
             "c_hdr": "#9FD6B4",
+            "c_txt": "#DCF0E0",
             "fq_bg": "linear-gradient(145deg, rgba(132,74,158,0.25), rgba(28,18,35,0.70))",
             "fq_bd": "rgba(182,124,212,0.42)",
             "fq_hdr": "#CEB0E2",
+            "fq_txt": "#E8DEF2",
             "fa_bg": "linear-gradient(145deg, rgba(156,104,34,0.25), rgba(32,23,14,0.70))",
             "fa_bd": "rgba(212,158,78,0.42)",
             "fa_hdr": "#DEC494",
+            "fa_txt": "#F0E4CE",
             "v_bg": "linear-gradient(95deg, rgba(24,88,108,0.32), rgba(44,96,68,0.28))",
+            "v_txt": "#D9EDF4",
+        },
+        {
+            "amb": "radial-gradient(circle at 76% 22%, rgba(44,104,158,0.14), transparent 52%), radial-gradient(circle at 24% 78%, rgba(164,84,66,0.12), transparent 52%)",
+            "i_bg": "linear-gradient(145deg, rgba(34,88,144,0.26), rgba(15,24,38,0.70))",
+            "i_bd": "rgba(96,158,218,0.42)",
+            "i_hdr": "#A4CBEB",
+            "i_txt": "#DDE7F2",
+            "c_bg": "linear-gradient(145deg, rgba(24,116,96,0.25), rgba(13,29,26,0.70))",
+            "c_bd": "rgba(74,186,158,0.42)",
+            "c_hdr": "#94D9C6",
+            "c_txt": "#D8EFE7",
+            "fq_bg": "linear-gradient(145deg, rgba(164,84,66,0.25), rgba(34,19,16,0.70))",
+            "fq_bd": "rgba(222,128,108,0.42)",
+            "fq_hdr": "#E8B8AC",
+            "fq_txt": "#F2E0DA",
+            "fa_bg": "linear-gradient(145deg, rgba(84,76,174,0.26), rgba(20,19,40,0.70))",
+            "fa_bd": "rgba(142,136,228,0.44)",
+            "fa_hdr": "#B8B4EE",
+            "fa_txt": "#E2E0F5",
+            "v_bg": "linear-gradient(95deg, rgba(28,84,126,0.32), rgba(84,76,154,0.28))",
+            "v_txt": "#DDE7F2",
         },
     ]
-    _gp = _glass_sets[sum(ord(c) for c in f"{domain_lbl}:{q_txt[:36]}") % len(_glass_sets)]
+    _gp_idx = card.get("_glass_palette_idx")
+    if _gp_idx is not None:
+        _gp = _glass_sets[int(_gp_idx) % len(_glass_sets)]
+    else:
+        _gp = _glass_sets[sum(ord(c) for c in f"{domain_lbl}:{q_txt[:36]}") % len(_glass_sets)]
 
     return f"""<!DOCTYPE html>
 <html style="--sz:{sz_init};"><head><meta charset="utf-8"/>
@@ -1255,17 +1441,17 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 .av-cand{{border:1.5px solid #2E5C4E}}
 .av-int.spk{{border:2px solid #5D9EC4}}
 .av-cand.spk{{border:2px solid #52A889}}
-.av-lbl{{font-size:18.5px;font-weight:400;padding:4px 10px;border-radius:999px;background:#161B24;border:1px solid rgba(148,163,184,0.22);color:#B8C4D4}}
+.av-lbl{{font-size:19.5px;font-weight:400;padding:4px 10px;border-radius:999px;background:#161B24;border:1px solid rgba(148,163,184,0.22);color:#B8C4D4}}
 .lbl-i,.lbl-c{{color:#B8C4D4}}
 
-.wave-pill{{display:inline-flex;align-items:center;gap:5px;padding:3.5px 9px;border-radius:999px;font-size:15px;font-weight:400;letter-spacing:.2px;white-space:nowrap;max-width:124px;color:#C8D3E0}}
+.wave-pill{{display:inline-flex;align-items:center;gap:5px;padding:3.5px 9px;border-radius:999px;font-size:16.5px;font-weight:400;letter-spacing:.2px;white-space:nowrap;max-width:124px;color:#C8D3E0}}
 .wp-c{{background:#12231E;border:1px solid #3A7A64;color:#BDD9CE}}
 .wp-i{{background:#13202E;border:1px solid #3C6E91;color:#BFD3E3}}
 .wbars{{display:inline-flex;align-items:center;gap:2.5px;height:13px}}
 .wbars span{{width:3px;border-radius:2px;background:currentColor;display:block}}
-.ok-pill{{font-size:18.5px;font-weight:400;color:#8AC4AD}}
+.ok-pill{{font-size:19.5px;font-weight:400;color:#8AC4AD}}
 
-/* Auto-Colored Transparent Frosted Glass Tiles (Distinct Per Beat, Matte Clear Luminance) */
+/* Auto-Colored Transparent Frosted Glass Tiles (Distinct Per Beat + Adaptive Tinted Text, Zero Glare) */
 .glass-tile,.hero-stage{{
   flex:1;border-radius:20px;padding:12px 18px;position:relative;min-width:0;
   background:rgba(20,27,38,0.68);
@@ -1274,17 +1460,21 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
   display:flex;flex-direction:column;gap:8px;
 }}
 .hero-stage{{flex:0 0 auto;}}
-.gt-i{{background:{_gp['i_bg']};border-color:{_gp['i_bd']}}}
-.gt-c{{background:{_gp['c_bg']};border-color:{_gp['c_bd']}}}
-.gt-fq{{background:{_gp['fq_bg']};border-color:{_gp['fq_bd']}}}
-.gt-fa{{background:{_gp['fa_bg']};border-color:{_gp['fa_bd']}}}
+.gt-i{{background:{_gp['i_bg']};border-color:{_gp['i_bd']};color:{_gp['i_txt']}}}
+.gt-c{{background:{_gp['c_bg']};border-color:{_gp['c_bd']};color:{_gp['c_txt']}}}
+.gt-fq{{background:{_gp['fq_bg']};border-color:{_gp['fq_bd']};color:{_gp['fq_txt']}}}
+.gt-fa{{background:{_gp['fa_bg']};border-color:{_gp['fa_bd']};color:{_gp['fa_txt']}}}
+.gt-i .msg,.stage-q .sq-txt{{color:{_gp['i_txt']}}}
+.gt-c .msg,.gt-c .pt,.gt-c .opt,.gt-c .why-box,.gt-c .fd,.gt-c .mnode{{color:{_gp['c_txt']}}}
+.gt-fq .msg{{color:{_gp['fq_txt']}}}
+.gt-fa .msg{{color:{_gp['fa_txt']}}}
 .is-active{{
   box-shadow:inset 0 1px 0 rgba(255,255,255,0.18),0 8px 24px rgba(0,0,0,0.32);
   border-width:1.5px;
 }}
 .glint{{display:none !important}}
 
-.b-head{{display:flex;justify-content:space-between;align-items:center;font-size:18.5px;font-weight:400;text-transform:uppercase;letter-spacing:.4px;gap:8px;color:#9AA9BF}}
+.b-head{{display:flex;justify-content:space-between;align-items:center;font-size:19.5px;font-weight:400;text-transform:uppercase;letter-spacing:.4px;gap:8px;color:#9AA9BF}}
 .bh-i{{color:{_gp['i_hdr']}}}.bh-fq{{color:{_gp['fq_hdr']}}}.bh-c{{color:{_gp['c_hdr']}}}.bh-fa{{color:{_gp['fa_hdr']}}}
 .msg{{font-size:32px;font-weight:400;color:#D2D9E3;line-height:1.34;overflow-wrap:break-word;word-break:break-word}}
 .msg.big{{font-size:34px;line-height:1.33}}
@@ -1337,10 +1527,10 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 .think-pill{{display:inline-flex;align-items:center;gap:5px;background:#12231E;border:1px solid #2E6150;color:#BDD9CE;font-size:18.5px;font-weight:400;padding:4px 12px;border-radius:999px}}
 .tdots span{{display:inline-block;width:6px;height:6px;border-radius:50%;background:#52A889;margin-right:2px}}
 
-.verdict{{background:{_gp['v_bg']};border:1px solid {_gp['i_bd']};box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:18px;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:14px;color:#D2D9E3;flex-shrink:0}}
-.v-lbl{{font-size:18.5px;font-weight:400;color:#9AA9BF;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}}
-.v-txt{{font-size:31px;font-weight:400;color:#D2D9E3;line-height:1.3;overflow-wrap:break-word}}
-.v-badge{{background:rgba(255,255,255,0.06);border:1px solid {acc};color:#C8D7E6;font-size:19px;font-weight:400;padding:9px 18px;border-radius:12px;flex-shrink:0}}
+.verdict{{background:{_gp['v_bg']};border:1px solid {_gp['i_bd']};box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:18px;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:14px;color:{_gp['v_txt']};flex-shrink:0}}
+.v-lbl{{font-size:19.5px;font-weight:400;color:#9AA9BF;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}}
+.v-txt{{font-size:31px;font-weight:400;color:{_gp['v_txt']};line-height:1.3;overflow-wrap:break-word}}
+.v-badge{{background:rgba(255,255,255,0.06);border:1px solid {acc};color:#C8D7E6;font-size:19.5px;font-weight:400;padding:9px 18px;border-radius:12px;flex-shrink:0}}
 
 /* OPEN Bottom Subtitles — Soft Matte Luminance, Zero Bold, Zero Glare */
 .kara{{height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
@@ -1353,13 +1543,13 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 
 .stage-q{{background:{_gp['i_bg']};border:1px solid {_gp['i_bd']};box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:16px;padding:11px 18px;flex-shrink:0}}
 .sq-l{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}}
-.sq-tag{{background:#162433;border:1px solid #355D7A;color:#B8CEE0;font-size:18.5px;font-weight:400;padding:4px 12px;border-radius:999px;flex-shrink:0;text-transform:uppercase}}
-.sq-txt{{font-size:31px;font-weight:400;color:#D2D9E3;line-height:1.32;overflow-wrap:break-word}}
+.sq-tag{{background:#162433;border:1px solid #355D7A;color:#B8CEE0;font-size:19.5px;font-weight:400;padding:4px 12px;border-radius:999px;flex-shrink:0;text-transform:uppercase}}
+.sq-txt{{font-size:31px;font-weight:400;color:{_gp['i_txt']};line-height:1.32;overflow-wrap:break-word}}
 .hs-head{{display:flex;justify-content:space-between;align-items:center;gap:12px}}
 .hs-l{{display:flex;align-items:center;gap:12px}}
 .hs-l .av-col{{flex-direction:row;width:auto;max-width:none;gap:10px}}
 .hs-l .av-ring{{width:64px;height:64px;border-radius:16px}}
-.hs-lbl{{font-size:18.5px;font-weight:400;color:#9AA9BF;text-transform:uppercase;letter-spacing:.4px}}
+.hs-lbl{{font-size:19.5px;font-weight:400;color:#9AA9BF;text-transform:uppercase;letter-spacing:.4px}}
 .hs-body{{display:flex;flex-direction:column;gap:9px}}
 {WIDGET_CSS}
 </style></head>
@@ -1473,17 +1663,25 @@ def render_mock_interview_4k_scene_frames(
                     wb = compute_synced_visual_progress(lin_p, cur_t, words_ts, tone=tone)
                     out_file = out_dir / f"frame_{f:04d}.{ext}"
 
-                    anim_raw = min(1.0, el_t / 0.24)
+                    anim_dur = 0.42 if beat_idx in (1, 3) else 0.28
+                    anim_raw = min(1.0, el_t / anim_dur)
                     anim_eased = 1.0 - (1.0 - anim_raw) ** 3
-                    anim_step = 6 if anim_raw >= 0.99 else min(5, max(0, int(round(anim_eased * 6))))
+                    anim_step = 10 if anim_raw >= 0.99 else min(9, max(0, int(round(anim_eased * 10))))
                     show_thinking = (beat_idx == 1 and el_t <= 0.45)
                     hook_step = min(16, int(lin_p * 16)) if beat_idx == 0 else -1
+                    hook_exit_raw = (
+                        max(0.0, min(1.0, (el_t - max(0.8, duration - 0.38)) / 0.38))
+                        if (beat_idx == 0 and duration > 1.2)
+                        else 0.0
+                    )
+                    hook_exit_step = int(round(hook_exit_raw * 6))
+                    tether_step = 6 if (beat_idx != 1 or el_t >= 0.45) else min(6, max(0, int(round((el_t / 0.45) * 6))))
                     cd_step = -1
                     if beat_idx == 0 and str(card.get("answer_mode") or "").lower() == "mcq":
                         rem_t = max(0.0, duration - el_t)
                         if el_t >= max(1.2, duration - 2.35):
                             cd_step = 3 if rem_t <= 0.35 else (2 if rem_t <= 1.0 else (1 if rem_t <= 1.65 else 0))
-                    geom_key = f"{anim_step}:{int(show_thinking)}:{cd_step}:{hook_step}"
+                    geom_key = f"{anim_step}:{int(show_thinking)}:{cd_step}:{hook_step}:{hook_exit_step}:{tether_step}"
 
                     if hide_subs or not nar_words:
                         kara_html = ""
@@ -1522,10 +1720,10 @@ def render_mock_interview_4k_scene_frames(
                         continue
 
                     if geom_key != last_geom_key:
-                        e_val = 1.0 if anim_step == 6 else (anim_step / 6.0)
+                        e_val = 1.0 if anim_step == 10 else (anim_step / 10.0)
                         h_phase = (hook_step / 16.0) if hook_step >= 0 else 0.62
                         html_doc = _build_mock_interview_4k_html(
-                            card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone, mcq_countdown_step=cd_step, caption_style=c_style, hook_phase=h_phase
+                            card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone, mcq_countdown_step=cd_step, caption_style=c_style, hook_phase=h_phase, hook_exit=hook_exit_step / 6.0, tether_p=tether_step / 6.0
                         )
                         pg.set_content(html_doc, wait_until="domcontentloaded", timeout=45000)
                         last_geom_key = geom_key

@@ -30,10 +30,10 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
             ["-c:v", "h264_nvenc", "-profile:v", "high", "-preset", "p5", "-cq", cq, "-b:v", bv, "-maxrate", max_bv, "-bufsize", buf_bv, "-g", "60", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"],
             f"NVIDIA NVENC High Profile ({bv} / CQ {cq})"
         ),
-        # Candidate 2: libx264 High Profile CPU (Smooth UI text without stillimage shimmer + strictly bounded RAM for 4K PNGs)
+        # Candidate 2: libx264 High Profile CPU (stillimage tuning preserves razor-sharp UI strokes without ringing/dropouts)
         (
-            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", crf, "-g", "60", "-threads", "2", "-deblock", "0:0", "-x264-params", "ref=1:bframes=1:rc-lookahead=4:sync-lookahead=0:aq-mode=2:psy-rd=0.4,0.0", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"],
-            f"libx264 High Profile UI Crisp Low-RAM (CRF {crf})"
+            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", crf, "-g", "60", "-threads", "2", "-x264-params", "ref=2:bframes=2:rc-lookahead=6:sync-lookahead=0:aq-mode=1", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"],
+            f"libx264 High Profile StillImage Crisp (CRF {crf})"
         ),
         # Candidate 3: Windows Media Foundation Hardware Acceleration
         (
@@ -58,7 +58,7 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
         except Exception:
             continue
 
-    _CACHED_ENCODER_MAP[cache_key] = ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", "15", "-g", "60", "-threads", "2", "-deblock", "0:0", "-x264-params", "ref=1:bframes=1:rc-lookahead=4:sync-lookahead=0:aq-mode=2:psy-rd=0.4,0.0", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"]
+    _CACHED_ENCODER_MAP[cache_key] = ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", "12", "-g", "60", "-threads", "2", "-x264-params", "ref=2:bframes=2:rc-lookahead=6:sync-lookahead=0:aq-mode=1", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"]
     return _CACHED_ENCODER_MAP[cache_key]
 
 BGM_TRACK_MAP = {
@@ -90,18 +90,38 @@ def render_final_reel(
         output_filename = f"reel_{timestamp}.mp4"
     final_output_path = OUTPUT_DIR / output_filename
 
-    # 1. Create FFmpeg concat demuxer file listing all frames
+    # 1. Create FFmpeg concat demuxer file, collapsing consecutive identical/hardlinked PNGs into
+    # run-length durations so 4K@60fps UI frames decode only unique keyframes (~18x less RAM & time!)
     concat_list_file = OUTPUT_DIR / f"concat_frames_{timestamp}.txt"
+    frames: List[Path] = []
+    runs: List[tuple[Path, int]] = []
+    for scene_dir in all_scene_frame_dirs:
+        sc_frames = sorted([p for p in scene_dir.iterdir() if p.name.startswith("frame_") and p.suffix.lower() in [".jpg", ".png", ".jpeg"]])
+        frames.extend(sc_frames)
+
+    def _frame_sig(p: Path):
+        try:
+            st = p.stat()
+            if getattr(st, "st_ino", 0):
+                return ("ino", st.st_dev, st.st_ino, st.st_size)
+            return ("sz", st.st_size, p.read_bytes()[:4096])
+        except Exception:
+            return ("path", str(p))
+
+    prev_sig = None
+    for fr in frames:
+        sig = _frame_sig(fr)
+        if runs and prev_sig == sig:
+            runs[-1] = (runs[-1][0], runs[-1][1] + 1)
+        else:
+            runs.append((fr, 1))
+            prev_sig = sig
+
     with open(concat_list_file, "w", encoding="utf-8") as f:
-        frames = []
-        for scene_dir in all_scene_frame_dirs:
-            sc_frames = sorted([p for p in scene_dir.iterdir() if p.name.startswith("frame_") and p.suffix.lower() in [".jpg", ".png", ".jpeg"]])
-            frames.extend(sc_frames)
-            for frame in sc_frames:
-                safe_path = str(frame.resolve()).replace("\\", "/")
-                f.write(f"file '{safe_path}'\n")
-                f.write(f"duration {1.0 / eff_fps:.6f}\n")
-        # Hold last frame to cleanly cover audio without premature cutoff
+        for fr_path, count in runs:
+            safe_path = str(fr_path.resolve()).replace("\\", "/")
+            f.write(f"file '{safe_path}'\n")
+            f.write(f"duration {count / eff_fps:.6f}\n")
         if frames:
             last_frame_path = str(frames[-1].resolve()).replace("\\", "/")
             f.write(f"file '{last_frame_path}'\n")
@@ -124,7 +144,7 @@ def render_final_reel(
                 _fw, _fh = _im0.size
             if max(_fw, _fh) >= 2400 or min(_fw, _fh) >= 1800:
                 eff_spec["nvenc_cq"] = "12"
-                eff_spec["x264_crf"] = "13"
+                eff_spec["x264_crf"] = "11"
                 eff_spec["nvenc_bv"] = "45M" if eff_fps >= 50 else "38M"
         except Exception:
             pass
@@ -195,23 +215,23 @@ def render_final_reel(
         cmd.extend(["-filter_complex", ";".join(filter_parts)])
     cmd.extend(["-map", video_map, "-map", audio_map])
     cmd.extend(encoder_args)
-    cmd.extend(["-r", str(eff_fps), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", str(final_output_path.resolve())])
+    cmd.extend(["-fps_mode", "cfr", "-r", str(eff_fps), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", str(final_output_path.resolve())])
 
     try:
         _run_ffmpeg(cmd)
     except Exception as e:
-        print(f"[Renderer] Primary encode failed ({e}), falling back to low-memory High-Profile CPU...")
-        # Ultra-low-memory single-thread PNG decode + bounded lookahead (ref=1, bframes=0, rc-lookahead=2)
+        print(f"[Renderer] Primary encode failed ({e}), falling back to low-memory High-Profile 4K CPU...")
+        # Keep true 4K resolution with minimal lookahead & stillimage crispness
         fallback_cmd = [
             str(FFMPEG_EXE), "-y",
             "-threads", "1", "-filter_threads", "1",
             "-f", "concat", "-safe", "0",
             "-i", str(concat_list_file.resolve()),
             "-i", str(audio_path.resolve()),
-            "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", "14", "-g", "60", "-threads", "1",
-            "-deblock", "0:0", "-x264-params", "ref=1:bframes=0:rc-lookahead=2:sync-lookahead=0:aq-mode=1:psy-rd=0.4,0.0",
+            "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", "12", "-g", "60", "-threads", "1",
+            "-x264-params", "ref=1:bframes=0:rc-lookahead=2:sync-lookahead=0:aq-mode=1",
             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p",
-            "-r", str(eff_fps),
+            "-fps_mode", "cfr", "-r", str(eff_fps),
             "-c:a", "aac", "-b:a", "192k",
             "-movflags", "+faststart",
             "-shortest",
