@@ -41,6 +41,7 @@ from core.config import (
 from core.tone_engine import compute_synced_visual_progress, get_tone_directive, is_dual_tone
 from core.mood_voice_engine import assign_mood_arc, mood_prompt_directive
 from core.safe_zone_layout import SAFE_FIT_JS, get_platform_poster_geometry
+from core.caption_focus_engine import CAPTION_FOCUS_CSS, DEFAULT_CAPTION_STYLE, build_caption_html
 from core.studio_mock_svg_widgets import (
     WIDGET_CSS,
     _detect_hook_candidates,
@@ -1059,7 +1060,7 @@ def _build_mock_interview_4k_html(
     hide_subs: bool = False,
     platform_safe_zone: str = "instagram_reels",
     mcq_countdown_step: int = -1,
-    caption_style: str = "karaoke_pop",
+    caption_style: str = DEFAULT_CAPTION_STYLE,
     hook_phase: float = 0.62,
     hook_exit: float = 0.0,
     tether_p: float = 1.0,
@@ -1302,7 +1303,7 @@ def _build_mock_interview_4k_html(
         stage_body = f"{row_q}{open_hook_html}{bridge_html}{row_a}{row_fq}{row_fa}{verdict_html}"
 
     hook_pill_html = f'<span class="phook">&#128293; {hook_badge}</span>' if hook_badge else ""
-    c_style = str(caption_style or "karaoke_pop").lower().strip()
+    c_style = str(caption_style or DEFAULT_CAPTION_STYLE).lower().strip()
     eff_hide_subs = bool(hide_subs or c_style == "off")
     kara_block = "" if eff_hide_subs else f'<div class="kara"><div class="kpill ks-{c_style}" id="kara"></div></div>'
     geo = get_platform_poster_geometry(w, h, platform_safe_zone=platform_safe_zone, hide_subs=eff_hide_subs)
@@ -1534,12 +1535,13 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 
 /* OPEN Bottom Subtitles — Soft Matte Luminance, Zero Bold, Zero Glare */
 .kara{{height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
-.kpill{{max-width:96%;max-height:{max(86, kara_h - 2)}px;overflow:hidden;padding:4px 14px;background:transparent;border:none;color:#D2D9E3;font-size:33px;line-height:1.24;font-weight:400;text-align:center;text-shadow:0 2px 8px rgba(0,0,0,0.75)}}
+.kpill{{max-width:96%;max-height:{max(96, kara_h - 2)}px;overflow:hidden;padding:4px 14px;background:transparent;border:none;color:#D2D9E3;font-size:33px;line-height:1.24;font-weight:400;text-align:center;text-shadow:0 2px 8px rgba(0,0,0,0.75)}}
 .kpill.ks-clean_minimal{{font-size:32px;font-weight:400}}
 .kpill.ks-static_bottom{{font-size:30px;font-weight:400}}
 .kpill:empty{{display:none}}
 .khi{{color:#DEC078;font-weight:400;text-decoration:underline;text-underline-offset:6px}}
 .khi-min{{color:#84BAD9;font-weight:400}}
+{CAPTION_FOCUS_CSS}
 
 .stage-q{{background:{_gp['i_bg']};border:1px solid {_gp['i_bd']};box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:16px;padding:11px 18px;flex-shrink:0}}
 .sq-l{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}}
@@ -1590,7 +1592,7 @@ def render_mock_interview_4k_scene_frames(
     res_scale: float = 1.0,
     frame_ext: str = "png",
     platform_safe_zone: str = "instagram_reels",
-    caption_style: str = "karaoke_pop",
+    caption_style: str = DEFAULT_CAPTION_STYLE,
 ) -> Path:
     """Renders crisp Crystal Glass Mock Interview frames synced to audio & user export resolution."""
     spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
@@ -1623,9 +1625,12 @@ def render_mock_interview_4k_scene_frames(
             card.setdefault("int_gender", ig)
             card.setdefault("cand_gender", cg)
     beat_idx = int(vd.get("_beat_idx", max(0, scene_idx - 1)))
-    c_style = str(caption_style or vd.get("caption_style") or "karaoke_pop").lower().strip()
+    c_style = str(caption_style or vd.get("caption_style") or DEFAULT_CAPTION_STYLE).lower().strip()
     hide_subs = bool(vd.get("_hide_internal_subs", False) or c_style == "off")
     nar_words = [w_s for w_s in str(scene.get("narration") or "").split() if w_s]
+    spk_role = str(scene.get("speaker_role") or ("interviewer" if beat_idx in (0, 2) else "candidate"))
+    d_lbls = [str(x).strip() for x in (card.get("dialogue_labels") or []) if str(x).strip()]
+    ctx_lbl = d_lbls[beat_idx] if beat_idx < len(d_lbls) else str(card.get("mode_badge") or card.get("domain_label") or "")
 
     from core.web_generative_engine import detect_web_engine
     pw_ok, exe_path = detect_web_engine()
@@ -1688,28 +1693,13 @@ def render_mock_interview_4k_scene_frames(
                         word_key = "STATIC"
                     else:
                         hi = min(len(nar_words) - 1, max(0, int(wb * len(nar_words))))
-                        if c_style == "static_bottom":
-                            start_i = (hi // 11) * 11
-                            chunk = nar_words[start_i : start_i + 11]
-                            word_key = f"S:{start_i}"
-                            kara_html = " ".join(_esc(wd) for wd in chunk)
-                        elif c_style == "clean_minimal":
-                            start_i = (hi // 7) * 7
-                            chunk = nar_words[start_i : start_i + 7]
-                            word_key = f"M:{start_i}:{hi}"
-                            kara_html = " ".join(
-                                (f'<span class="khi-min">{_esc(wd)}</span>' if start_i + k == hi else _esc(wd))
-                                for k, wd in enumerate(chunk)
-                            )
-                        else:
-                            # karaoke_pop: 6-word chunks keep subtitles crisp on ONE single centered line
-                            start_i = (hi // 6) * 6
-                            chunk = nar_words[start_i : start_i + 6]
-                            word_key = f"K:{start_i}:{hi}"
-                            kara_html = " ".join(
-                                (f'<span class="khi">{_esc(wd)}</span>' if start_i + k == hi else _esc(wd))
-                                for k, wd in enumerate(chunk)
-                            )
+                        kara_html, word_key = build_caption_html(
+                            nar_words,
+                            hi,
+                            caption_style=c_style,
+                            speaker_role=spk_role,
+                            context_label=ctx_lbl,
+                        )
                     state_key = f"{geom_key}:{word_key}"
 
                     if state_key in cache_frames and cache_frames[state_key].exists():

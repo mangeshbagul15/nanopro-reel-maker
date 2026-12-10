@@ -31,6 +31,7 @@ from core.config import (
 )
 from core.tone_engine import compute_synced_visual_progress, get_tone_profile
 from core.safe_zone_layout import SAFE_FIT_JS, get_platform_poster_geometry
+from core.caption_focus_engine import CAPTION_FOCUS_CSS, DEFAULT_CAPTION_STYLE, build_caption_html
 
 SQL_POSTER_4K_MODE = "v39_sql_poster_4k"
 SQL_POSTER_4K_OPTION: Tuple[str, str] = (
@@ -580,6 +581,7 @@ def _build_sql_poster_4k_html(
     h: int,
     hide_subs: bool = False,
     platform_safe_zone: str = "instagram_reels",
+    caption_style: str = DEFAULT_CAPTION_STYLE,
 ) -> str:
     """Builds the responsive 9:16 / 1:1 / 16:9 HTML/CSS 4K Static SQL Poster."""
     brand_a, brand_b = _split_brand_html(poster.get("watermark") or DEFAULT_WATERMARK)
@@ -643,6 +645,12 @@ def _build_sql_poster_4k_html(
         fu_rows.append(f"<tr>{tds}</tr>")
     fu_tip = _esc(poster.get("followup_tip") or "")
 
+    is_focus_sub = str(caption_style or DEFAULT_CAPTION_STYLE).lower().strip() in ("tech_keyword_anchor", "beat_word_pulse", "vox_keyword_pair", "clean_minimal", "static_bottom")
+    kara_pill_css = (
+        f"max-width:96%;max-height:{max(96, kara_h - 2)}px;overflow:hidden;padding:4px 14px;background:transparent;border:none;text-align:center;font-size:31px;line-height:1.24;font-weight:400;color:#DCE4F0;text-shadow:0 2px 8px rgba(0,0,0,0.75)"
+        if is_focus_sub
+        else f"max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 24px;border-radius:16px;background:#080B12;border:2px solid #FACC15;text-align:center;font-size:29px;line-height:1.26;font-weight:500;color:#F8FAFC"
+    )
     kara_block = (
         ""
         if hide_subs
@@ -724,9 +732,11 @@ table.cmp-tbl tr:nth-child(even) td{{background:#FAF5FF}}
 table.cmp-tbl tr:last-child td{{border-bottom:none}}
 .fu-tip{{background:#F5F3FF;border:1.5px solid #DDD6FE;border-radius:10px;padding:8px 12px;font-size:19.5px;font-weight:500;color:#4C1D95;line-height:1.30}}
 .karaoke-zone{{display:flex;justify-content:center;align-items:center;height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;overflow:hidden;flex-shrink:0}}
-.karaoke-pill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 24px;border-radius:16px;background:#080B12;border:2px solid #FACC15;text-align:center;font-size:29px;line-height:1.26;font-weight:500;color:#F8FAFC}}
+.karaoke-pill{{{kara_pill_css}}}
 .karaoke-pill:empty{{display:none}}
-.k-hi{{color:#0F172A;background:#FACC15;padding:1px 10px;border-radius:7px;font-weight:700}}
+.k-hi,.khi{{color:#0F172A;background:#FACC15;padding:1px 10px;border-radius:7px;font-weight:700}}
+.khi-min{{color:#84BAD9;font-weight:400}}
+{CAPTION_FOCUS_CSS}
 </style></head>
 <body>
 <div class="poster">
@@ -836,6 +846,9 @@ def render_sql_poster_4k_scene_frames(
         fallback = _build_dynamic_sql_fallback(str(scene.get("narration") or "SQL Interview"), vd.get("watermark") or DEFAULT_WATERMARK, tone, "auto", "save_share", "")
         poster = fallback["poster"]
     hide_subs = bool(vd.get("_hide_internal_subs", False))
+    c_style = str(vd.get("caption_style") or DEFAULT_CAPTION_STYLE).lower().strip()
+    if c_style == "off":
+        hide_subs = True
     nar_words = [w_s for w_s in str(scene.get("narration") or "").split() if w_s]
 
     from core.web_generative_engine import detect_web_engine
@@ -844,7 +857,7 @@ def render_sql_poster_4k_scene_frames(
         import sys
         from playwright.sync_api import sync_playwright
 
-        html_doc = _build_sql_poster_4k_html(poster, w, h, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone)
+        html_doc = _build_sql_poster_4k_html(poster, w, h, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone, caption_style=c_style)
         args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync"]
         if sys.platform != "win32":
             args.extend(["--disable-gpu", "--disable-extensions"])
@@ -882,12 +895,12 @@ def render_sql_poster_4k_scene_frames(
                         word_key = "STATIC"
                     else:
                         hi = min(len(nar_words) - 1, max(0, int(wb * len(nar_words))))
-                        start_i = (hi // 8) * 8
-                        chunk = nar_words[start_i : start_i + 8]
-                        word_key = f"{start_i}:{hi}"
-                        kara_html = " ".join(
-                            (f'<span class="k-hi">{_esc(wd)}</span>' if start_i + k == hi else _esc(wd))
-                            for k, wd in enumerate(chunk)
+                        kara_html, word_key = build_caption_html(
+                            nar_words,
+                            hi,
+                            caption_style=c_style,
+                            speaker_role="candidate",
+                            context_label=str(poster.get("domain_label") or "SQL INTERVIEW"),
                         )
                     scroll_step = int(round(lin_p * 24)) if has_overflow else 0
                     state_key = f"{word_key}:{scroll_step}"

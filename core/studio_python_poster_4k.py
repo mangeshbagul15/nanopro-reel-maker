@@ -33,6 +33,7 @@ from core.config import (
 )
 from core.tone_engine import compute_synced_visual_progress
 from core.safe_zone_layout import SAFE_FIT_JS, get_platform_poster_geometry
+from core.caption_focus_engine import CAPTION_FOCUS_CSS, DEFAULT_CAPTION_STYLE, build_caption_html
 
 PYTHON_POSTER_4K_MODE = "v40_python_poster_4k"
 PYTHON_POSTER_4K_OPTION: Tuple[str, str] = (
@@ -533,6 +534,7 @@ def _build_python_poster_4k_html(
     h: int,
     hide_subs: bool = False,
     platform_safe_zone: str = "instagram_reels",
+    caption_style: str = DEFAULT_CAPTION_STYLE,
 ) -> str:
     """
     Builds the Jupyter Notebook + VS Code Dark 4K Python Poster HTML.
@@ -577,6 +579,12 @@ def _build_python_poster_4k_html(
     fu_fs = 22.5 if len(fu_row_list) <= 3 else 20.5
     fu_tip = _esc(poster.get("followup_tip") or "")
 
+    is_focus_sub = str(caption_style or DEFAULT_CAPTION_STYLE).lower().strip() in ("tech_keyword_anchor", "beat_word_pulse", "vox_keyword_pair", "clean_minimal", "static_bottom")
+    kpill_css = (
+        f"max-width:96%;max-height:{max(96, kara_h - 2)}px;overflow:hidden;padding:4px 14px;background:transparent;border:none;color:#DCE4F0;font-size:31px;line-height:1.24;font-weight:400;text-align:center;text-shadow:0 2px 8px rgba(0,0,0,0.75)"
+        if is_focus_sub
+        else f"max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 24px;border-radius:16px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:29px;line-height:1.26;font-weight:500;text-align:center"
+    )
     kara_block = "" if hide_subs else '<div class="kara"><div class="kpill" id="kara"></div></div>'
     is_wide = w > h
     geo = get_platform_poster_geometry(w, h, platform_safe_zone=platform_safe_zone, hide_subs=hide_subs)
@@ -643,9 +651,11 @@ table.cmp td b{{font-weight:700;color:#0F172A}}
 table.cmp tr:last-child td{{border-bottom:none}}
 .fu-tip{{background:#F5F3FF;border:1px solid #DDD6FE;border-radius:9px;padding:10px 14px;font-size:20.5px;font-weight:500;color:#4C1D95;line-height:1.36}}
 .kara{{height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
-.kpill{{max-width:96%;max-height:{max(76, kara_h - 6)}px;overflow:hidden;padding:10px 24px;border-radius:16px;background:#080B12;border:2px solid #FACC15;color:#F8FAFC;font-size:29px;line-height:1.26;font-weight:500;text-align:center}}
+.kpill{{{kpill_css}}}
 .kpill:empty{{display:none}}
 .khi{{background:#FACC15;color:#0F172A;padding:1px 10px;border-radius:7px;font-weight:700}}
+.khi-min{{color:#84BAD9;font-weight:400}}
+{CAPTION_FOCUS_CSS}
 </style></head>
 <body>
 <div class="poster">
@@ -754,6 +764,9 @@ def render_python_poster_4k_scene_frames(
         )
         poster = fallback["poster"]
     hide_subs = bool(vd.get("_hide_internal_subs", False))
+    c_style = str(vd.get("caption_style") or DEFAULT_CAPTION_STYLE).lower().strip()
+    if c_style == "off":
+        hide_subs = True
     nar_words = [w_s for w_s in str(scene.get("narration") or "").split() if w_s]
 
     from core.web_generative_engine import detect_web_engine
@@ -762,7 +775,7 @@ def render_python_poster_4k_scene_frames(
         import sys
         from playwright.sync_api import sync_playwright
 
-        html_doc = _build_python_poster_4k_html(poster, w, h, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone)
+        html_doc = _build_python_poster_4k_html(poster, w, h, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone, caption_style=c_style)
         args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync"]
         if sys.platform != "win32":
             args.extend(["--disable-gpu", "--disable-extensions"])
@@ -799,12 +812,12 @@ def render_python_poster_4k_scene_frames(
                         word_key = "STATIC"
                     else:
                         hi = min(len(nar_words) - 1, max(0, int(wb * len(nar_words))))
-                        start_i = (hi // 8) * 8
-                        chunk = nar_words[start_i : start_i + 8]
-                        word_key = f"{start_i}:{hi}"
-                        kara_html = " ".join(
-                            (f'<span class="khi">{_esc(wd)}</span>' if start_i + k == hi else _esc(wd))
-                            for k, wd in enumerate(chunk)
+                        kara_html, word_key = build_caption_html(
+                            nar_words,
+                            hi,
+                            caption_style=c_style,
+                            speaker_role="candidate",
+                            context_label=str(poster.get("domain_label") or "PYTHON NOTEBOOK"),
                         )
                     scroll_step = int(round(lin_p * 24)) if has_overflow else 0
                     state_key = f"{word_key}:{scroll_step}"

@@ -20,7 +20,7 @@ _RELOAD_ORDER = [
     "core.svg_engine", "core.mesh_shader_engine", "core.shapes_3d",
     "core.layouts_pro", "core.layouts_it_sdlc", "core.layouts_domain_220",
     "core.layouts_studio", "core.web_generative_engine", "core.cinematic_engine",
-    "core.director", "core.mood_voice_engine", "core.voice", "core.thumbnail_engine", "core.animator", "core.subtitles",
+    "core.director", "core.mood_voice_engine", "core.voice", "core.thumbnail_engine", "core.animator", "core.caption_focus_engine", "core.subtitles",
     "core.renderer", "core.quality_gate", "core.studio_v2_director",
     "core.studio_v2_vector", "core.studio_v2_isometric",
     "core.studio_v3_ide", "core.studio_v4_whiteboard", "core.studio_v5_datacenter", "core.studio_v6_agent_loop", "core.studio_v7_cost_room", "core.studio_v8_batch_cycle", "core.studio_v9_vibe_coding", "core.studio_v10_mega_world_pro", "core.studio_security_supplychain_v11", "core.studio_v12_radial_canvas", "core.studio_pro_engines", "core.studio_sql_interview", "core.studio_topic_ai_lab", "core.studio_v31_catalog_220", "core.studio_v31_domain_map", "core.studio_v31_brand_icons", "core.studio_v31_diagrams", "core.studio_v31_ui_panels", "core.studio_v31_metaphors", "core.studio_v31_metaphors_ext", "core.studio_v31_topology_engines", "core.studio_v31_hologram", "core.uploader",
@@ -56,6 +56,7 @@ from core.mood_voice_engine import MOOD_ARC_OPTIONS, DEFAULT_MOOD_PRESET
 from core.voice import generate_voiceover, DEFAULT_VOICE, get_elevenlabs_usage, ELEVENLABS_MODELS, VOICE_CATALOG
 from core.animator import render_scene_frames, generate_thumbnail_9_16, generate_thumbnail_pack
 from core.subtitles import generate_ass_subtitles
+from core.caption_focus_engine import CAPTION_STYLE_OPTIONS, DEFAULT_CAPTION_STYLE
 from core.renderer import render_final_reel
 from core.quality_gate import DEFAULT_QUALITY_MODE, QUALITY_MODES, run_quality_gate_and_self_heal
 from core.studio_v2_director import STUDIO_V2_MODE_OPTIONS, generate_v2_timeline, is_studio_v2_mode
@@ -773,7 +774,7 @@ with st.sidebar:
     # ---------------------------------------------------------------------
     st.session_state.setdefault("bgm_style_select", "lofi_cyber")
     st.session_state.setdefault("bgm_volume_slider", 18)
-    st.session_state.setdefault("caption_style_select", "karaoke_pop")
+    st.session_state.setdefault("caption_style_select", DEFAULT_CAPTION_STYLE)
     st.session_state.setdefault("platform_safe_zone_select", "instagram_reels")
     st.session_state.setdefault("audience_level_select", "working_dev")
     st.session_state.setdefault("hook_style_select", "ai_auto")
@@ -853,12 +854,7 @@ with st.sidebar:
         }
         chosen_bgm_style = st.selectbox("BGM Track", list(_bgm_labels.keys()), format_func=lambda k: _bgm_labels[k], key="bgm_style_select")
         bgm_volume_pct = st.slider("BGM Volume (%)", min_value=0, max_value=32, step=2, key="bgm_volume_slider", disabled=(chosen_bgm_style == "none"))
-        _cap_labels = {
-            "karaoke_pop": "⚡ Minimal Highlight Subtitles",
-            "clean_minimal": "🧼 Clean Minimal Pill",
-            "static_bottom": "🅰️ Calm Static Bar",
-            "off": "🚫 Off (No Subtitles)",
-        }
+        _cap_labels = dict(CAPTION_STYLE_OPTIONS)
         chosen_caption_style = st.selectbox("Subtitle Style", list(_cap_labels.keys()), format_func=lambda k: _cap_labels[k], key="caption_style_select")
         _plat_labels = {
             "instagram_reels": "📱 Instagram Reels Safe-Zone",
@@ -1517,6 +1513,7 @@ with tab_create:
                     sc_obj.setdefault("visual_data", {})["watermark"] = channel_watermark
                     if v_type in (HOLOGRAM_V31_MODE, TOPIC_LAB_MODE, CONSOLE_V32_MODE, SQL_POSTER_4K_MODE, PYTHON_POSTER_4K_MODE, MOCK_INTERVIEW_4K_MODE) or v_type in CINEMA_2026_MODES:
                         sc_obj["visual_data"]["_hide_internal_subs"] = bool(v2_clean_no_subs or chosen_caption_style == "off")
+                        sc_obj["visual_data"]["caption_style"] = chosen_caption_style
                 if v_type == "v2_vector_storyboard":
                     render_v2_vector_scene_frames(
                         sc_obj,

@@ -3,6 +3,7 @@ import re
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Set
 from core.config import OUTPUT_DIR
+from core.caption_focus_engine import DEFAULT_CAPTION_STYLE, extract_keyword_spans
 
 _DEV_TO_ASCII_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 _HAS_DEVANAGARI_RE = re.compile(r"[\u0900-\u097F]")
@@ -395,7 +396,7 @@ def generate_ass_subtitles(
     tone: str = "auto_2026_director",
     aligned_scenes: List[Dict[str, Any]] = None,
     art_style: str = "editorial_dark",
-    caption_style: str = "karaoke_pop",
+    caption_style: str = DEFAULT_CAPTION_STYLE,
     platform_safe_zone: str = "instagram_reels",
 ) -> Optional[Path]:
     """
@@ -407,7 +408,7 @@ def generate_ass_subtitles(
     if output_path is None:
         output_path = OUTPUT_DIR / "subtitles.ass"
 
-    c_style = str(caption_style or "karaoke_pop").lower().strip()
+    c_style = str(caption_style or DEFAULT_CAPTION_STYLE).lower().strip()
     if c_style == "off":
         try:
             if output_path.exists():
@@ -441,9 +442,9 @@ def generate_ass_subtitles(
     # Light/White/Light-Grey canvas needs solid dark pill / heavier outline so white+yellow karaoke text pops cleanly
     from core.palette_engine import is_light_studio_world
     is_light_canvas = is_light_studio_world(art_style)
-    border_style = 3 if (is_light_canvas or c_style == "clean_minimal") else 1
-    outline_px = 12 if is_light_canvas else (10 if c_style == "clean_minimal" else 5)
-    back_col = "&HC80F172A" if (is_light_canvas or c_style == "clean_minimal") else "&H90000000"
+    border_style = 3 if (is_light_canvas or c_style in ("clean_minimal", "tech_keyword_anchor")) else 1
+    outline_px = 12 if is_light_canvas else (10 if c_style in ("clean_minimal", "tech_keyword_anchor") else 5)
+    back_col = "&HC80F172A" if (is_light_canvas or c_style in ("clean_minimal", "tech_keyword_anchor")) else "&H90000000"
 
     # ASS Header & Styles - strictly constrained to chosen aspect ratio & platform safe frame
     ass_content = [
@@ -526,6 +527,19 @@ def generate_ass_subtitles(
 
     for chunk in chunks:
         if not chunk:
+            continue
+
+        if c_style in ("tech_keyword_anchor", "vox_keyword_pair"):
+            raw_tokens = [str(w.get("word") or "") for w in chunk]
+            spans = extract_keyword_spans(raw_tokens)
+            phrase = spans[0][2] if spans else " ".join(raw_tokens)
+            phrase = phrase.replace("—", "-").replace("–", "-").replace("’", "'").replace("“", '"').replace("”", '"').replace("{", "(").replace("}", ")").replace("\\", "/")
+            phrase = "".join(ch for ch in phrase if 32 <= ord(ch) <= 126).strip()
+            if phrase:
+                col_tag = r"{\c&H0086EFAC&}" if c_style == "tech_keyword_anchor" else r"{\c&H0064C8F2&}"
+                ass_content.append(
+                    f"Dialogue: 0,{_format_ass_time(chunk[0]['start'])},{_format_ass_time(chunk[-1]['end'])},ReelHighlight,,0,0,0,,{col_tag}{phrase}{{\\r}}"
+                )
             continue
 
         if c_style == "static_bottom":
