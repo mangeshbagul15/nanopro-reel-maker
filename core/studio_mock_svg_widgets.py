@@ -8,10 +8,15 @@ and simple readable code snippets.
 
 from __future__ import annotations
 
+import base64
 import html
 import math
 import re
-from typing import Any, Dict, List, Optional
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from core.config import ASSETS_DIR
 
 
 def _esc(val: Any) -> str:
@@ -366,13 +371,14 @@ def _detect_hook_archetype(hint: str) -> str:
     return "code"
 
 
-def render_opening_hook_visual_html(card: Dict[str, Any], phase: float = 0.62) -> str:
+def render_opening_hook_visual_html(card: Dict[str, Any], phase: float = 0.62, anim_eased: float = 1.0) -> str:
     """
-    Renders an animated, topic-specific visual hook (objects, geometric shapes, moving pulse,
-    and highlight pills) ONLY during Beat 0 when the Interviewer introduces the question,
-    and also drives the Beat-0 Portrait Thumbnail cover.
+    Renders a rich, cinematic Beat-0 Topic Visual Hook with real Brand Logos, Alert/Issue callout,
+    camera push-in zoom, multi-shape geometric objects, and topic-specific animated motion.
+    Automatically disappears once Candidate begins Beat 1, and syncs directly into Cover Thumbnails.
     """
     ph = max(0.0, min(1.0, float(phase)))
+    ae = max(0.0, min(1.0, float(anim_eased)))
     hv = card.get("hook_visual") if isinstance(card.get("hook_visual"), dict) else {}
     topic_ctx = " ".join([
         str(card.get("domain_label") or ""),
@@ -384,150 +390,352 @@ def render_opening_hook_visual_html(card: Dict[str, Any], phase: float = 0.62) -
     if arch not in ("pruning", "pipeline", "sql", "lakehouse", "code"):
         arch = _detect_hook_archetype(topic_ctx)
 
+    icon_cache = Path(ASSETS_DIR) / "icons_cache"
+
+    @lru_cache(maxsize=48)
+    def _icon_uri(fname: str) -> str:
+        p = icon_cache / fname
+        if p.exists():
+            return "data:image/svg+xml;base64," + base64.b64encode(p.read_bytes()).decode("ascii")
+        return ""
+
+    low_ctx = f" {topic_ctx.lower()} "
+    brand_picks: List[Tuple[str, str]] = []
+    for kw_list, fname, lbl in (
+        (("spark", "pyspark"), "logos_apache-spark.svg", "Apache Spark"),
+        (("snowflake", "micro-partition", "time travel", "warehouse"), "logos_snowflake-icon.svg", "Snowflake"),
+        (("s3", "bucket"), "logos_aws-s3.svg", "Amazon S3"),
+        (("lambda", "serverless"), "logos_aws-lambda.svg", "AWS Lambda"),
+        (("aws", "glue", "athena", "redshift", "ec2"), "logos_aws.svg", "AWS Cloud"),
+        (("airflow", "dag", "sensor"), "logos_airflow-icon.svg", "Airflow"),
+        (("kafka", "stream", "event"), "logos_kafka-icon.svg", "Kafka"),
+        (("flink",), "simple-icons_apacheflink.svg", "Flink"),
+        (("dbt",), "logos_dbt-icon.svg", "dbt"),
+        (("sql", "postgres", "query", "join", "window", "having", "index"), "logos_postgresql.svg", "SQL Engine"),
+        (("python", "pandas", "yield", "generator", "async"), "logos_python.svg", "Python"),
+        (("docker", "container"), "logos_docker-icon.svg", "Docker"),
+        (("k8s", "kubernetes", "eks"), "logos_kubernetes.svg", "Kubernetes"),
+        (("ci/cd", "cicd", "git", "deploy"), "logos_git-icon.svg", "Git CI/CD"),
+        (("redis", "cache"), "logos_redis.svg", "Redis"),
+        (("trino",), "simple-icons_trino.svg", "Trino"),
+        (("duckdb",), "simple-icons_duckdb.svg", "DuckDB"),
+    ):
+        if any(k in low_ctx for k in kw_list):
+            uri = _icon_uri(fname)
+            if uri and all(b[1] != lbl for b in brand_picks):
+                brand_picks.append((uri, lbl))
+        if len(brand_picks) >= 2:
+            break
+
+    # Add contextual engineering / rocket / alert helper icons cleanly
+    fallback_by_arch = {
+        "pruning": [("logos_snowflake-icon.svg", "Warehouse"), ("lucide_database-zap.svg", "Partition Scan")],
+        "pipeline": [("logos_airflow-icon.svg", "Orchestrator"), ("lucide_shield-check.svg", "Checkpoint Gate")],
+        "sql": [("logos_postgresql.svg", "SQL Engine"), ("lucide_table-2.svg", "Query Plan")],
+        "lakehouse": [("logos_aws-s3.svg", "Data Lake"), ("logos_apache-spark.svg", "Compute")],
+        "code": [("logos_python.svg", "Runtime"), ("fluent-emoji-flat_rocket.svg", "Optimization")],
+    }
+    for fn_fb, lb_fb in fallback_by_arch[arch]:
+        if len(brand_picks) >= 2:
+            break
+        u = _icon_uri(fn_fb)
+        if u and all(b[1] != lb_fb for b in brand_picks):
+            brand_picks.append((u, lb_fb))
+
+    alert_icon_uri = _icon_uri("lucide_zap.svg") or _icon_uri("lucide_shield-check.svg")
+    rocket_uri = _icon_uri("fluent-emoji-flat_rocket.svg") or _icon_uri("lucide_rocket.svg")
+    brain_uri = _icon_uri("fluent-emoji-flat_brain.svg") or _icon_uri("lucide_brain-circuit.svg")
+    primary_uri = brand_picks[0][0] if brand_picks else alert_icon_uri
+    primary_lbl = brand_picks[0][1] if brand_picks else "Core Stack"
+    secondary_uri = brand_picks[1][0] if len(brand_picks) > 1 else rocket_uri
+    secondary_lbl = brand_picks[1][1] if len(brand_picks) > 1 else "Scale Engine"
+
     defaults = {
         "pruning": {
+            "alert": "COST & SCAN SPIKE RISK",
+            "stat": "-92% SCAN",
             "title": "Micro-Partition Pruning Engine",
-            "sub": "Skips cold partitions & targets exact header range",
-            "shapes": ["Header Min/Max", "90% Scan Skip", "Target Block Hit"],
+            "sub": "Metadata radar isolates hot target block without cold table scan",
+            "shapes": ["Header Filter", "90% Cold Skip", "Instant Hot Hit"],
         },
         "pipeline": {
-            "title": "Fault-Tolerant Pipeline Architecture",
-            "sub": "Checkpoint gates protect state & enable fast rollback",
-            "shapes": ["Validation Gate", "Checkpoint Lock", "Safe Recovery"],
+            "alert": "SLA BREACH & DUPLICATE RISK",
+            "stat": "ZERO DUPES",
+            "title": "Checkpoint & Recovery Pipeline",
+            "sub": "Replay-safe state gates catch bad batches before production",
+            "shapes": ["Quarantine Trap", "Checkpoint Lock", "Auto Recovery"],
         },
         "sql": {
-            "title": "SQL Execution & Key Matching",
-            "sub": "Filter early & compute grouped window frames cleanly",
-            "shapes": ["Row Filter Path", "Key Hash Match", "Ranked Output"],
+            "alert": "QUERY LOCK & LATENCY TRAP",
+            "stat": "12x FASTER",
+            "title": "Query Optimizer & Key Flow",
+            "sub": "Early row filter + indexed hash match avoids full table shuffle",
+            "shapes": ["Predicate Pushdown", "Hash Key Match", "Sorted Frame"],
         },
         "lakehouse": {
-            "title": "Layered Lakehouse Data Flow",
-            "sub": "Streams raw events cleanly into governed gold tables",
-            "shapes": ["Bronze Raw", "Silver Clean", "Gold ACID Serve"],
+            "alert": "SMALL FILES & SKEW BOTTLENECK",
+            "stat": "ACID SAFE",
+            "title": "Multi-Tier Lakehouse Stream",
+            "sub": "Ingests high-velocity events into compacted ACID analytical tables",
+            "shapes": ["Event Stream", "ACID Compaction", "BI Sub-Second"],
         },
         "code": {
-            "title": "Core System Architecture",
-            "sub": "Decoupled execution & fault isolation under load",
-            "shapes": ["Fast Execution", "Memory Guard", "Scale Ready"],
+            "alert": "MEMORY SPIKE & OOM CRASH RISK",
+            "stat": "O(1) RAM",
+            "title": "High-Throughput Runtime Core",
+            "sub": "Streaming execution + bounded state under 10x traffic spikes",
+            "shapes": ["Lazy Stream", "Bounded Buffer", "Fault Isolation"],
         },
     }[arch]
 
     hv_title = _esc(str(hv.get("title") or defaults["title"])[:46])
     hv_sub = _esc(str(hv.get("subtitle") or defaults["sub"])[:84])
+    hv_alert = _esc(str(hv.get("alert_text") or card.get("hook_badge") or defaults["alert"])[:34].upper())
+    hv_stat = _esc(str(hv.get("shock_stat") or defaults["stat"])[:16].upper())
     raw_shapes = [str(x).strip() for x in (hv.get("shapes") or defaults["shapes"]) if str(x).strip()][:3]
     while len(raw_shapes) < 3:
         raw_shapes.append(defaults["shapes"][len(raw_shapes)])
 
-    # Animated geometric coordinates driven smoothly by phase [0.0 .. 1.0]
-    sweep_x = int(76 + 650 * (0.5 - 0.5 * math.cos(ph * math.pi)))
-    orb_x = int(156 + 548 * ph)
-    pulse_r = round(10 + 10 * abs(math.sin(ph * math.pi * 2)), 1)
-    bob_y = round(6 * math.sin(ph * math.pi * 2), 1)
-    flow_t1 = (ph * 1.2) % 1.0
-    flow_t2 = (ph * 1.2 + 0.35) % 1.0
+    # Smooth Beat-0 Camera Zoom + Kinetic Geometry Coordinates
+    cam_zoom = round(0.95 + 0.06 * ph + 0.02 * (1.0 - ae), 3)
+    bob_a = round(8.0 * math.sin(ph * math.pi * 2), 1)
+    bob_b = round(7.0 * math.cos(ph * math.pi * 2), 1)
+    rot_deg = round(ph * 180.0, 1)
+    dash_off = int(-ph * 72)
+    pulse_r = round(14 + 14 * abs(math.sin(ph * math.pi * 2)), 1)
+    sweep_x = int(95 + 620 * (0.5 - 0.5 * math.cos(ph * math.pi)))
+    pkt1 = (ph * 1.35) % 1.0
+    pkt2 = (ph * 1.35 + 0.38) % 1.0
+    pkt3 = (ph * 1.35 + 0.72) % 1.0
+
+    # Reusable inline Alert triangle glyph
+    alert_tri = (
+        '<g transform="translate(0,0)">'
+        '<polygon points="0,-16 15,12 -15,12" fill="rgba(224,96,112,0.22)" stroke="#D97282" stroke-width="2" stroke-linejoin="round"/>'
+        '<line x1="0" y1="-7" x2="0" y2="3" stroke="#E8B2BA" stroke-width="2.4" stroke-linecap="round"/>'
+        '<circle cx="0" cy="8" r="1.6" fill="#E8B2BA"/>'
+        '</g>'
+    )
+    img_primary_node = f'<image href="{primary_uri}" x="-22" y="-22" width="44" height="44"/>' if primary_uri else ""
+    img_sec_node = f'<image href="{secondary_uri}" x="-20" y="-20" width="40" height="40"/>' if secondary_uri else ""
+    img_brain_node = f'<image href="{brain_uri}" x="-18" y="-18" width="36" height="36"/>' if brain_uri else ""
+
+    cam_wrap_start = f'<g transform="translate(430,138) scale({cam_zoom:.3f}) translate(-430,-138)">'
+    cam_wrap_end = "</g>"
 
     if arch == "pruning":
-        svg = (
-            '<svg viewBox="0 0 860 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
-            'style="display:block;max-height:260px;font-family:\'Arial\',\'Roboto\',sans-serif;">'
-            '<rect x="28" y="24" width="804" height="202" rx="18" fill="#10151E" stroke="#293E54" stroke-width="1.5"/>'
-            '<rect x="64" y="64" width="144" height="122" rx="14" fill="#151B26" stroke="#2D384A" stroke-width="1.5"/>'
-            '<text x="136" y="114" text-anchor="middle" fill="#8D9BB0" font-size="22" font-weight="400">PART 01</text>'
-            '<text x="136" y="152" text-anchor="middle" fill="#6F7D91" font-size="19" font-weight="400">SKIPPED</text>'
-            '<rect x="234" y="64" width="144" height="122" rx="14" fill="#151B26" stroke="#2D384A" stroke-width="1.5"/>'
-            '<text x="306" y="114" text-anchor="middle" fill="#8D9BB0" font-size="22" font-weight="400">PART 02</text>'
-            '<text x="306" y="152" text-anchor="middle" fill="#6F7D91" font-size="19" font-weight="400">SKIPPED</text>'
-            '<rect x="404" y="64" width="144" height="122" rx="14" fill="#151B26" stroke="#2D384A" stroke-width="1.5"/>'
-            '<text x="476" y="114" text-anchor="middle" fill="#8D9BB0" font-size="22" font-weight="400">PART 03</text>'
-            '<text x="476" y="152" text-anchor="middle" fill="#6F7D91" font-size="19" font-weight="400">SKIPPED</text>'
-            f'<rect x="588" y="{54 + bob_y}" width="212" height="140" rx="16" fill="#13241E" stroke="#3D856B" stroke-width="2"/>'
-            f'<line x1="{sweep_x}" y1="36" x2="{sweep_x}" y2="214" stroke="#4D85A6" stroke-width="2" stroke-dasharray="6 5" opacity="0.72"/>'
-            f'<circle cx="{sweep_x}" cy="125" r="{pulse_r}" fill="rgba(83,145,181,0.16)" stroke="#5F98BA" stroke-width="1.5"/>'
-            f'<text x="694" y="{108 + bob_y}" text-anchor="middle" fill="#8AC4AD" font-size="25" font-weight="400">TARGET P10</text>'
-            f'<text x="694" y="{148 + bob_y}" text-anchor="middle" fill="#D2D9E3" font-size="20" font-weight="400">ACTIVE HIT</text>'
-            '</svg>'
+        # Concentric Radar + Isometric Storage Vaults + Sweeping Scan Beam + Telemetry Wave
+        wave_pts = " ".join(
+            f"{60 + i * 24},{236 + round(9 * math.sin(i * 0.65 + ph * math.pi * 2), 1)}"
+            for i in range(32)
+        )
+        svg_inner = (
+            '<defs>'
+            '<linearGradient id="hvG1" x1="0" y1="0" x2="1" y2="1">'
+            '<stop offset="0%" stop-color="#1E4A6E" stop-opacity="0.45"/>'
+            '<stop offset="100%" stop-color="#111C2B" stop-opacity="0.85"/>'
+            '</linearGradient>'
+            '<linearGradient id="hvG2" x1="0" y1="0" x2="0" y2="1">'
+            '<stop offset="0%" stop-color="#1E5C48" stop-opacity="0.52"/>'
+            '<stop offset="100%" stop-color="#10221C" stop-opacity="0.88"/>'
+            '</linearGradient>'
+            '</defs>'
+            f'<circle cx="670" cy="126" r="{48 + pulse_r}" fill="none" stroke="rgba(76,168,132,0.22)" stroke-width="1.5" stroke-dasharray="8 6"/>'
+            f'<circle cx="670" cy="126" r="{74 + pulse_r * 0.6:.1f}" fill="none" stroke="rgba(92,168,224,0.18)" stroke-width="1.2"/>'
+            # Brand emblem floating Hexagon on left
+            f'<g transform="translate(132,{116 + bob_a})">'
+            '<polygon points="0,-54 47,-27 47,27 0,54 -47,27 -47,-27" fill="url(#hvG1)" stroke="#5393BF" stroke-width="2"/>'
+            '<circle cx="0" cy="0" r="27" fill="rgba(226,232,240,0.14)"/>'
+            f'{img_primary_node}'
+            '<text x="0" y="76" text-anchor="middle" fill="#A6C8E0" font-size="16" font-weight="400">QUERY IN</text>'
+            '</g>'
+            # Curved dual transport rails with skipping vs pruned packets
+            f'<path d="M 185 110 Q 345 48 535 110" fill="none" stroke="#4D88AD" stroke-width="2.2" stroke-dasharray="9 6" stroke-dashoffset="{dash_off}"/>'
+            f'<path d="M 185 136 Q 345 198 535 136" fill="none" stroke="#3E856B" stroke-width="2.5" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
+            # Skipped Ice Shards / Alert hexagon center-top
+            f'<g transform="translate(362,{66 + bob_b * 0.5:.1f})">'
+            '<polygon points="-64,0 -48,-24 48,-24 64,0 48,24 -48,24" fill="rgba(168,68,84,0.22)" stroke="#B55B6C" stroke-width="1.6"/>'
+            f'<g transform="translate(-42,0) scale(0.72)">{alert_tri}</g>'
+            '<text x="12" y="6" text-anchor="middle" fill="#DCAAB3" font-size="16" font-weight="400">90% SKIP</text>'
+            '</g>'
+            # 3D Isometric Partition Cylinder (dimmed) + Hot Target Cylinder
+            '<g transform="translate(362,174)">'
+            '<ellipse cx="0" cy="-16" rx="56" ry="13" fill="#1C2432" stroke="#4D627D" stroke-width="1.4"/>'
+            '<path d="M-56 -16 V16 A56 13 0 0 0 56 16 V-16" fill="rgba(30,40,56,0.72)" stroke="#4D627D" stroke-width="1.4"/>'
+            '<text x="0" y="10" text-anchor="middle" fill="#98A8BD" font-size="15" font-weight="400">COLD P1..P9</text>'
+            '</g>'
+            # Target Emerald Cylinder + Scan Radar
+            f'<g transform="translate(670,{118 + bob_b * 0.7:.1f})">'
+            '<ellipse cx="0" cy="-34" rx="76" ry="20" fill="#17382D" stroke="#52A889" stroke-width="2"/>'
+            '<path d="M-76 -34 V26 A76 20 0 0 0 76 26 V-34" fill="url(#hvG2)" stroke="#52A889" stroke-width="2"/>'
+            '<ellipse cx="0" cy="-6" rx="76" ry="18" fill="none" stroke="rgba(138,196,173,0.32)" stroke-width="1.2"/>'
+            f'<g transform="translate(0,-34) scale(0.68)">{img_sec_node}</g>'
+            '<text x="0" y="16" text-anchor="middle" fill="#B6DEC9" font-size="20" font-weight="400">HOT P10</text>'
+            '</g>'
+            # Moving laser line & glowing particle packet
+            f'<line x1="{sweep_x}" y1="24" x2="{sweep_x}" y2="210" stroke="rgba(111,170,204,0.42)" stroke-width="2" stroke-dasharray="5 5"/>'
+            f'<circle cx="{int(185 + 350 * pkt1)}" cy="{int(136 + 30 * math.sin(pkt1 * math.pi))}" r="7" fill="#6EC2A0"/>'
+            f'<circle cx="{int(185 + 350 * pkt2)}" cy="{int(110 - 30 * math.sin(pkt2 * math.pi))}" r="5.5" fill="#77B6DB"/>'
+            f'<polyline points="{wave_pts}" fill="none" stroke="rgba(105,168,208,0.42)" stroke-width="2" stroke-linecap="round"/>'
         )
     elif arch == "pipeline":
-        svg = (
-            '<svg viewBox="0 0 860 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
-            'style="display:block;max-height:260px;font-family:\'Arial\',\'Roboto\',sans-serif;">'
-            '<rect x="28" y="24" width="804" height="202" rx="18" fill="#10151E" stroke="#293E54" stroke-width="1.5"/>'
-            '<line x1="156" y1="126" x2="704" y2="126" stroke="#2C4259" stroke-width="4" stroke-dasharray="10 7"/>'
-            '<circle cx="156" cy="126" r="46" fill="#17202E" stroke="#4D88AD" stroke-width="2"/>'
-            '<text x="156" y="133" text-anchor="middle" fill="#B8CEE0" font-size="21" font-weight="400">SOURCE</text>'
-            f'<polygon points="430,{64 + bob_y} 494,{126 + bob_y} 430,{188 + bob_y} 366,{126 + bob_y}" fill="#1E1B16" stroke="#8F783D" stroke-width="2"/>'
-            f'<text x="430" y="{133 + bob_y}" text-anchor="middle" fill="#D2BC7E" font-size="21" font-weight="400">GATE</text>'
-            '<rect x="634" y="76" width="142" height="100" rx="16" fill="#13231E" stroke="#3C7D66" stroke-width="2"/>'
-            '<text x="705" y="133" text-anchor="middle" fill="#8AC4AD" font-size="21" font-weight="400">SAFE SLA</text>'
-            f'<circle cx="{orb_x}" cy="126" r="{pulse_r}" fill="rgba(100,164,201,0.22)" stroke="#6FAACC" stroke-width="2"/>'
-            f'<circle cx="{orb_x}" cy="126" r="7" fill="#9AC7E0"/>'
-            '</svg>'
+        # Curved Bezier Pipeline + Alert Hazard Diamond + Rotating Gear Ring + Shield Target
+        orb_px = int(146 + 568 * pkt1)
+        orb_py = int(134 - 44 * math.sin(pkt1 * math.pi))
+        orb2_px = int(146 + 568 * pkt2)
+        orb2_py = int(134 + 44 * math.sin(pkt2 * math.pi))
+        svg_inner = (
+            '<defs>'
+            '<linearGradient id="hvP1" x1="0" y1="0" x2="1" y2="1">'
+            '<stop offset="0%" stop-color="#224C72" stop-opacity="0.48"/>'
+            '<stop offset="100%" stop-color="#121A26" stop-opacity="0.86"/>'
+            '</linearGradient>'
+            '</defs>'
+            # Orbital radar background rings
+            f'<circle cx="430" cy="134" r="{68 + pulse_r * 0.5:.1f}" fill="none" stroke="rgba(212,152,68,0.22)" stroke-width="1.5" stroke-dasharray="7 6"/>'
+            f'<path d="M 146 134 Q 430 46 714 134" fill="none" stroke="#4D88AD" stroke-width="2.5" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
+            f'<path d="M 146 134 Q 430 222 714 134" fill="none" stroke="#3E856B" stroke-width="2.5" stroke-dasharray="10 6" stroke-dashoffset="{dash_off}"/>'
+            # Node 1: Brand Emblem Circle
+            f'<g transform="translate(146,{134 + bob_a * 0.7:.1f})">'
+            '<circle cx="0" cy="0" r="52" fill="url(#hvP1)" stroke="#5393BF" stroke-width="2"/>'
+            '<circle cx="0" cy="0" r="62" fill="none" stroke="rgba(92,168,224,0.28)" stroke-width="1.2" stroke-dasharray="5 5"/>'
+            f'{img_primary_node}'
+            '<text x="0" y="40" text-anchor="middle" fill="#B8CEE0" font-size="14" font-weight="400">TRIGGER</text>'
+            '</g>'
+            # Center Rotating Gear Ring + Alert Diamond Gate
+            f'<g transform="translate(430,{134 + bob_b * 0.6:.1f})">'
+            f'<circle cx="0" cy="0" r="58" fill="rgba(168,112,38,0.16)" stroke="#B8873D" stroke-width="4" stroke-dasharray="10 8" transform="rotate({rot_deg})"/>'
+            '<polygon points="0,-46 54,0 0,46 -54,0" fill="#1D1A16" stroke="#C99A4E" stroke-width="2"/>'
+            f'<g transform="translate(0,-14) scale(0.85)">{alert_tri}</g>'
+            '<text x="0" y="24" text-anchor="middle" fill="#DEC48C" font-size="16" font-weight="400">GATE CHECK</text>'
+            '</g>'
+            # Node 3: Shield Target Capsule
+            f'<g transform="translate(714,{134 - bob_a * 0.6:.1f})">'
+            '<polygon points="0,-54 48,-32 42,24 0,56 -42,24 -48,-32" fill="rgba(26,96,74,0.34)" stroke="#4FA686" stroke-width="2"/>'
+            f'{img_sec_node}'
+            '<text x="0" y="41" text-anchor="middle" fill="#A6D4C0" font-size="14" font-weight="400">SAFE SLA</text>'
+            '</g>'
+            # Moving energy packets on both curved arcs
+            f'<circle cx="{orb_px}" cy="{orb_py}" r="{8 + pulse_r * 0.2:.1f}" fill="rgba(111,170,204,0.28)" stroke="#7BB8DC" stroke-width="1.5"/>'
+            f'<circle cx="{orb_px}" cy="{orb_py}" r="5" fill="#A3D3ED"/>'
+            f'<polygon points="{orb2_px},{orb2_py - 8} {orb2_px + 8},{orb2_py} {orb2_px},{orb2_py + 8} {orb2_px - 8},{orb2_py}" fill="#6FC4A2"/>'
         )
     elif arch == "sql":
-        dx = int(12 * math.sin(ph * math.pi * 2))
-        svg = (
-            '<svg viewBox="0 0 860 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
-            'style="display:block;max-height:260px;font-family:\'Arial\',\'Roboto\',sans-serif;">'
-            '<rect x="28" y="24" width="804" height="202" rx="18" fill="#10151E" stroke="#293E54" stroke-width="1.5"/>'
-            f'<circle cx="{216 + dx}" cy="125" r="72" fill="rgba(53,93,122,0.26)" stroke="#4D88AD" stroke-width="2"/>'
-            f'<text x="{192 + dx}" y="132" text-anchor="middle" fill="#B8CEE0" font-size="22" font-weight="400">TABLE A</text>'
-            f'<circle cx="{328 - dx}" cy="125" r="72" fill="rgba(52,114,91,0.26)" stroke="#448A70" stroke-width="2"/>'
-            f'<text x="{352 - dx}" y="132" text-anchor="middle" fill="#9CC8B7" font-size="22" font-weight="400">TABLE B</text>'
-            '<line x1="420" y1="125" x2="532" y2="125" stroke="#4D88AD" stroke-width="2.5"/>'
-            '<polygon points="532,116 548,125 532,134" fill="#6FAACC"/>'
-            f'<circle cx="{430 + int(96 * flow_t1)}" cy="125" r="6" fill="#D2BC7E"/>'
-            f'<rect x="562" y="{66 + bob_y}" width="228" height="118" rx="16" fill="#161D2A" stroke="#7D6C3B" stroke-width="2"/>'
-            f'<text x="676" y="{115 + bob_y}" text-anchor="middle" fill="#D2BC7E" font-size="23" font-weight="400">RESULT SET</text>'
-            f'<text x="676" y="{152 + bob_y}" text-anchor="middle" fill="#D2D9E3" font-size="20" font-weight="400">FAST KEY PLAN</text>'
-            '</svg>'
+        # Intersecting Glowing Glass Venn Circles + Diamond Index Tree + Query Stream
+        dx = round(14 * math.sin(ph * math.pi * 2), 1)
+        svg_inner = (
+            f'<circle cx="{218 + dx}" cy="134" r="{84 + pulse_r * 0.25:.1f}" fill="rgba(45,112,168,0.20)" stroke="#5393BF" stroke-width="2"/>'
+            f'<circle cx="{328 - dx}" cy="134" r="{84 + pulse_r * 0.25:.1f}" fill="rgba(38,128,96,0.20)" stroke="#4FA686" stroke-width="2"/>'
+            # Overlap Lens Hexagon Highlight
+            f'<g transform="translate(273,{134 + bob_a * 0.5:.1f})">'
+            '<polygon points="0,-42 32,0 0,42 -32,0" fill="rgba(182,148,68,0.26)" stroke="#C9A452" stroke-width="1.8"/>'
+            f'<g transform="scale(0.75)">{img_primary_node}</g>'
+            '</g>'
+            '<text x="172" y="140" text-anchor="middle" fill="#A6C8E0" font-size="18" font-weight="400">LEFT</text>'
+            '<text x="374" y="140" text-anchor="middle" fill="#9CD1BB" font-size="18" font-weight="400">RIGHT</text>'
+            # Flowing stepped index path
+            f'<path d="M 412 134 C 468 72 508 196 574 134" fill="none" stroke="#6FAACC" stroke-width="2.5" stroke-dasharray="8 5" stroke-dashoffset="{dash_off}"/>'
+            f'<circle cx="{int(412 + 162 * pkt1)}" cy="{int(134 - 36 * math.sin(pkt1 * math.pi * 2))}" r="7" fill="#DEC48C"/>'
+            # Output Ranked Pyramid / Crystal Card
+            f'<g transform="translate(692,{134 + bob_b * 0.6:.1f})">'
+            '<polygon points="0,-60 72,-18 72,38 0,66 -72,38 -72,-18" fill="rgba(46,96,138,0.26)" stroke="#629EC9" stroke-width="2"/>'
+            f'<g transform="translate(0,-16) scale(0.8)">{img_sec_node}</g>'
+            '<text x="0" y="24" text-anchor="middle" fill="#DCE2EC" font-size="19" font-weight="400">FAST PLAN</text>'
+            '<text x="0" y="46" text-anchor="middle" fill="#8AC4AD" font-size="15" font-weight="400">ZERO FULL SCAN</text>'
+            '</g>'
         )
     elif arch == "lakehouse":
-        p1x, p2x = int(170 + 180 * flow_t1), int(170 + 180 * flow_t2)
-        svg = (
-            '<svg viewBox="0 0 860 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
-            'style="display:block;max-height:260px;font-family:\'Arial\',\'Roboto\',sans-serif;">'
-            '<rect x="28" y="24" width="804" height="202" rx="18" fill="#10151E" stroke="#293E54" stroke-width="1.5"/>'
-            '<rect x="66" y="70" width="128" height="110" rx="16" fill="#1A1614" stroke="#855E3D" stroke-width="1.8"/>'
-            '<text x="130" y="132" text-anchor="middle" fill="#D4A47D" font-size="22" font-weight="400">EVENTS</text>'
-            '<line x1="202" y1="108" x2="342" y2="108" stroke="#396D8C" stroke-width="2"/>'
-            '<line x1="202" y1="142" x2="342" y2="142" stroke="#34725B" stroke-width="2"/>'
-            f'<circle cx="{p1x}" cy="108" r="6" fill="#6FAACC"/>'
-            f'<circle cx="{p2x}" cy="142" r="6" fill="#60B092"/>'
-            f'<rect x="352" y="{54 + bob_y}" width="212" height="142" rx="18" fill="#151D29" stroke="#4D88AD" stroke-width="2"/>'
-            f'<text x="458" y="{105 + bob_y}" text-anchor="middle" fill="#9AC7E0" font-size="23" font-weight="400">SILVER / ACID</text>'
-            f'<text x="458" y="{146 + bob_y}" text-anchor="middle" fill="#D2D9E3" font-size="20" font-weight="400">COMPACTED</text>'
-            '<line x1="572" y1="125" x2="626" y2="125" stroke="#448A70" stroke-width="2.5"/>'
-            '<rect x="634" y="68" width="160" height="114" rx="16" fill="#13231E" stroke="#3D856B" stroke-width="2"/>'
-            '<text x="714" y="120" text-anchor="middle" fill="#8AC4AD" font-size="23" font-weight="400">GOLD BI</text>'
-            '<text x="714" y="152" text-anchor="middle" fill="#D2D9E3" font-size="19" font-weight="400">SUB-SECOND</text>'
-            '</svg>'
+        # 3D Concentric Lake Cylinder + 3 Curved Speed Streams + Spark Transform Prism
+        s1x, s1y = int(170 + 230 * pkt1), int(84 + 46 * pkt1)
+        s2x, s2y = int(170 + 230 * pkt2), int(134)
+        s3x, s3y = int(170 + 230 * pkt3), int(184 - 46 * pkt3)
+        svg_inner = (
+            # Multi-lane curved data streams
+            f'<path d="M 168 82 Q 285 82 402 130" fill="none" stroke="#C78A58" stroke-width="2" stroke-dasharray="8 6" stroke-dashoffset="{dash_off}"/>'
+            f'<path d="M 168 134 L 402 134" fill="none" stroke="#5393BF" stroke-width="2.5" stroke-dasharray="8 6" stroke-dashoffset="{dash_off}"/>'
+            f'<path d="M 168 186 Q 285 186 402 138" fill="none" stroke="#4FA686" stroke-width="2" stroke-dasharray="8 6" stroke-dashoffset="{dash_off}"/>'
+            f'<circle cx="{s1x}" cy="{s1y}" r="6.5" fill="#D49B6A"/>'
+            f'<rect x="{s2x - 6}" y="{s2y - 6}" width="12" height="12" rx="3" fill="#77B6DB"/>'
+            f'<polygon points="{s3x},{s3y - 7} {s3x + 7},{s3y} {s3x},{s3y + 7} {s3x - 7},{s3y}" fill="#6FC4A2"/>'
+            # Left Lake Storage Cylinder
+            f'<g transform="translate(120,{134 + bob_a * 0.6:.1f})">'
+            '<ellipse cx="0" cy="-34" rx="56" ry="15" fill="#291E16" stroke="#BA8454" stroke-width="2"/>'
+            '<path d="M-56 -34 V28 A56 15 0 0 0 56 28 V-34" fill="rgba(168,108,58,0.22)" stroke="#BA8454" stroke-width="2"/>'
+            f'<g transform="translate(0,-4) scale(0.85)">{img_primary_node}</g>'
+            '<text x="0" y="56" text-anchor="middle" fill="#D4A67D" font-size="14" font-weight="400">RAW LAKE</text>'
+            '</g>'
+            # Center Diamond Transform Prism
+            f'<g transform="translate(454,{134 + bob_b * 0.6:.1f})">'
+            f'<circle cx="0" cy="0" r="{54 + pulse_r * 0.4:.1f}" fill="none" stroke="rgba(92,168,224,0.26)" stroke-width="1.5"/>'
+            '<polygon points="0,-52 58,0 0,52 -58,0" fill="#152030" stroke="#5D9EC4" stroke-width="2"/>'
+            f'<g transform="scale(0.85)">{img_sec_node}</g>'
+            '</g>'
+            # Right Gold Serving Stack
+            f'<path d="M 516 134 L 620 134" fill="none" stroke="#4FA686" stroke-width="3" stroke-dasharray="9 5" stroke-dashoffset="{dash_off}"/>'
+            '<polygon points="620,125 636,134 620,143" fill="#52A889"/>'
+            f'<g transform="translate(718,{134 - bob_a * 0.5:.1f})">'
+            '<polygon points="0,-54 64,-22 64,28 0,58 -64,28 -64,-22" fill="rgba(26,96,74,0.32)" stroke="#4FA686" stroke-width="2"/>'
+            '<text x="0" y="-4" text-anchor="middle" fill="#9CD1BB" font-size="20" font-weight="400">GOLD BI</text>'
+            '<text x="0" y="22" text-anchor="middle" fill="#D2D9E3" font-size="15" font-weight="400">ACID SERVE</text>'
+            '</g>'
         )
     else:
-        ang = ph * math.pi * 2
-        ox = round(430 + 132 * math.cos(ang), 1)
-        oy = round(125 + 62 * math.sin(ang), 1)
-        svg = (
-            '<svg viewBox="0 0 860 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
-            'style="display:block;max-height:260px;font-family:\'Arial\',\'Roboto\',sans-serif;">'
-            '<rect x="28" y="24" width="804" height="202" rx="18" fill="#10151E" stroke="#293E54" stroke-width="1.5"/>'
-            '<ellipse cx="430" cy="125" rx="136" ry="64" fill="none" stroke="#2D4A63" stroke-width="1.8" stroke-dasharray="7 6"/>'
-            f'<circle cx="430" cy="125" r="{46 + pulse_r * 0.45:.1f}" fill="rgba(77,136,173,0.14)" stroke="#4D88AD" stroke-width="1.5"/>'
-            '<polygon points="430,72 486,104 486,148 430,180 374,148 374,104" fill="#161E2B" stroke="#5391B5" stroke-width="2"/>'
-            '<text x="430" y="132" text-anchor="middle" fill="#DCE2EC" font-size="21" font-weight="400">CORE</text>'
-            '<rect x="64" y="84" width="136" height="82" rx="14" fill="#151B26" stroke="#396D8C" stroke-width="1.5"/>'
-            '<text x="132" y="132" text-anchor="middle" fill="#9AC7E0" font-size="20" font-weight="400">INPUT</text>'
-            '<rect x="660" y="84" width="136" height="82" rx="14" fill="#13231E" stroke="#3D856B" stroke-width="1.5"/>'
-            '<text x="728" y="132" text-anchor="middle" fill="#8AC4AD" font-size="20" font-weight="400">OUTPUT</text>'
-            f'<circle cx="{ox}" cy="{oy}" r="9" fill="#D2BC7E"/>'
-            '</svg>'
+        # Orbital Atom Constellation + Brand Core + Sinusoidal Load Wave + Rocket
+        ang1 = ph * math.pi * 2
+        ang2 = ang1 + 2.094
+        ang3 = ang1 + 4.188
+        o1x, o1y = round(430 + 210 * math.cos(ang1), 1), round(128 + 68 * math.sin(ang1), 1)
+        o2x, o2y = round(430 + 210 * math.cos(ang2), 1), round(128 + 68 * math.sin(ang2), 1)
+        o3x, o3y = round(430 + 210 * math.cos(ang3), 1), round(128 + 68 * math.sin(ang3), 1)
+        svg_inner = (
+            '<ellipse cx="430" cy="128" rx="224" ry="74" fill="none" stroke="rgba(92,168,224,0.28)" stroke-width="1.6" stroke-dasharray="8 6"/>'
+            '<ellipse cx="430" cy="128" rx="154" ry="52" fill="none" stroke="rgba(154,124,228,0.28)" stroke-width="1.4" transform="rotate(-14 430 128)"/>'
+            f'<circle cx="430" cy="128" r="{54 + pulse_r * 0.5:.1f}" fill="rgba(77,136,173,0.14)" stroke="#5393BF" stroke-width="1.6"/>'
+            # Central Octagon / Hexagon Core with Brand Logo
+            f'<g transform="translate(430,{128 + bob_a * 0.4:.1f})">'
+            '<polygon points="0,-54 48,-26 48,26 0,54 -48,26 -48,-26" fill="#161E2E" stroke="#7A6BB5" stroke-width="2"/>'
+            f'{img_primary_node}'
+            '</g>'
+            # Orbiting Feature Nodes (Diamond / Circle / Hexagon)
+            f'<g transform="translate({o1x},{o1y})">'
+            '<circle cx="0" cy="0" r="30" fill="#172434" stroke="#5D9EC4" stroke-width="1.8"/>'
+            f'<g transform="scale(0.68)">{img_sec_node}</g>'
+            '</g>'
+            f'<g transform="translate({o2x},{o2y})">'
+            '<polygon points="0,-30 32,0 0,30 -32,0" fill="#21171D" stroke="#B85C6E" stroke-width="1.8"/>'
+            f'<g transform="scale(0.75)">{alert_tri}</g>'
+            '</g>'
+            f'<g transform="translate({o3x},{o3y})">'
+            '<polygon points="0,-30 26,-15 26,15 0,30 -26,15 -26,-15" fill="#142620" stroke="#4FA686" stroke-width="1.8"/>'
+            f'<g transform="scale(0.72)">{img_brain_node}</g>'
+            '</g>'
         )
 
-    pills = "".join(f'<span class="hv-pill">&#9670; {_esc(s[:24])}</span>' for s in raw_shapes)
+    svg = (
+        '<svg viewBox="0 0 860 256" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
+        'style="display:block;max-height:262px;font-family:\'Arial\',\'Roboto\',sans-serif;">'
+        + cam_wrap_start
+        + svg_inner
+        + cam_wrap_end
+        + '</svg>'
+    )
+
+    brand_badges = "".join(
+        f'<span class="hv-brand">{(f"<img src={chr(39)}{u}{chr(39)}/>" if u else "")}<span>{_esc(lbl)}</span></span>'
+        for u, lbl in [(primary_uri, primary_lbl), (secondary_uri, secondary_lbl)]
+    )
+    alert_img_html = f'<img src="{alert_icon_uri}"/>' if alert_icon_uri else "&#9888;"
+    pills = "".join(f'<span class="hv-pill">&#9670; {_esc(s[:22])}</span>' for s in raw_shapes)
     return (
         f'<div class="hook-stage">'
-        f'<div class="hv-hdr"><span>TOPIC VISUAL HOOK</span><span>CONCEPT PREVIEW</span></div>'
-        f'<div class="hv-title">{hv_title}</div>'
-        f'<div class="hv-sub">{hv_sub}</div>'
+        f'<div class="hv-top">'
+        f'<span class="hv-alert">{alert_img_html}<span>{hv_alert}</span></span>'
+        f'<span class="hv-stat">{hv_stat}</span>'
+        f'</div>'
+        f'<div class="hv-title-row">'
+        f'<div><div class="hv-title">{hv_title}</div><div class="hv-sub">{hv_sub}</div></div>'
+        f'<div class="hv-brands">{brand_badges}</div>'
+        f'</div>'
         f'<div class="hv-svg">{svg}</div>'
         f'<div class="hv-shapes">{pills}</div>'
         f'</div>'
@@ -566,11 +774,18 @@ table.v-tbl tr:last-child td{border-bottom:none}
 .inc-box{background:#191115;border:1px solid #693542;border-radius:14px;overflow:hidden}
 .inc-hdr{background:#26151B;color:#D4A5AE;padding:9px 15px;font-size:18.5px;font-weight:400}
 .inc-logs{padding:11px 15px;font-family:'Consolas',monospace;font-size:22.5px;font-weight:400;color:#D2D9E3;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
-.hook-stage{background:#131822;border:1px solid #2C4D66;border-radius:20px;padding:14px 18px;display:flex;flex-direction:column;gap:9px}
-.hv-hdr{display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:400;color:#9AA9BF;letter-spacing:.4px}
-.hv-title{font-size:30px;font-weight:400;color:#DCE2EC;line-height:1.2}
-.hv-sub{font-size:21px;font-weight:400;color:#9AA9BF;line-height:1.3}
-.hv-svg{background:#0E131B;border:1px solid rgba(148,163,184,0.18);border-radius:14px;padding:6px}
+.hook-stage{background:linear-gradient(155deg,rgba(24,52,82,0.34),rgba(17,32,46,0.52),rgba(20,52,44,0.30));border:1px solid rgba(92,168,224,0.34);box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:20px;padding:13px 17px;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+.hv-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hv-alert{display:inline-flex;align-items:center;gap:8px;background:rgba(168,54,74,0.22);border:1px solid rgba(217,114,130,0.45);border-radius:999px;padding:5px 14px;font-size:17.5px;font-weight:400;color:#E2B4BC;letter-spacing:.3px}
+.hv-alert img{width:20px;height:20px;display:block}
+.hv-stat{background:rgba(36,118,88,0.24);border:1px solid rgba(82,168,137,0.45);border-radius:999px;padding:5px 14px;font-size:17.5px;font-weight:400;color:#A8DAC5}
+.hv-title-row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.hv-title{font-size:29px;font-weight:400;color:#DCE2EC;line-height:1.18}
+.hv-sub{font-size:20px;font-weight:400;color:#9FB2C9;line-height:1.28;margin-top:3px}
+.hv-brands{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.hv-brand{display:inline-flex;align-items:center;gap:7px;background:rgba(255,255,255,0.05);border:1px solid rgba(148,163,184,0.28);border-radius:12px;padding:6px 12px;font-size:17.5px;font-weight:400;color:#CBD6E4}
+.hv-brand img{width:26px;height:26px;object-fit:contain;display:block;background:rgba(226,232,240,0.88);border-radius:7px;padding:3px}
+.hv-svg{background:linear-gradient(160deg,rgba(12,18,28,0.88),rgba(14,22,32,0.88));border:1px solid rgba(111,170,204,0.22);border-radius:16px;padding:4px;overflow:hidden}
 .hv-shapes{display:flex;flex-wrap:wrap;gap:9px;padding-top:2px}
-.hv-pill{background:#19202B;border:1px solid #355D7A;border-radius:999px;padding:6px 14px;font-size:19.5px;font-weight:400;color:#B8CEE0}
+.hv-pill{background:rgba(28,44,64,0.42);border:1px solid rgba(92,168,224,0.34);border-radius:999px;padding:6px 14px;font-size:19px;font-weight:400;color:#BFD3E6}
 """

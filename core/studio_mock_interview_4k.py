@@ -663,7 +663,7 @@ Return ONLY valid JSON matching:
     "dialogue_labels": ["1. HOOK LABEL", "2. VISUAL ANSWER LABEL", "3. TRAP CHECK", "4. FINAL RULE"],
     "voice_mood_style": "steady_interview|incident_focused|analytical_debate|quiz_playful",
     "q_text": "Short Interviewer Hinglish question (<=125 chars)",
-    "hook_visual": {{"archetype": "pruning|pipeline|sql|lakehouse|code", "title": "Opening visual hook title (<=42 chars)", "subtitle": "1-line visual concept teaser for Beat 1 (<=75 chars)", "shapes": ["Shape Concept 1", "Shape Concept 2", "Shape Concept 3"]}},
+    "hook_visual": {{"archetype": "pruning|pipeline|sql|lakehouse|code", "alert_text": "Short 3-4 word shocking issue risk", "shock_stat": "e.g. -92% SCAN or 10x FAST", "title": "Opening visual hook title (<=42 chars)", "subtitle": "1-line visual concept teaser for Beat 1 (<=75 chars)", "shapes": ["Shape Concept 1", "Shape Concept 2", "Shape Concept 3"]}},
     "answer_intro": "1-line Candidate transition comment (<=95 chars)",
     "svg_title": "For custom_svg: crisp 3-4 word diagram title",
     "svg_nodes": [{{"title": "NODE 1", "sub1": "Short line 1", "sub2": "Short line 2"}}, {{"title": "NODE 2", "sub1": "Short line 1", "sub2": "Short line 2"}}, {{"title": "NODE 3", "sub1": "Short line 1", "sub2": "Short line 2"}}],
@@ -811,7 +811,7 @@ def generate_mock_interview_4k_timeline(
     if isinstance(card.get("mcq_options"), list):
         card["mcq_options"] = [_strip_honorifics(str(o)) for o in card["mcq_options"]]
     if isinstance(card.get("hook_visual"), dict):
-        for _hk in ("title", "subtitle"):
+        for _hk in ("title", "subtitle", "alert_text", "shock_stat"):
             if card["hook_visual"].get(_hk):
                 card["hook_visual"][_hk] = _strip_honorifics(str(card["hook_visual"][_hk]))
         if isinstance(card["hook_visual"].get("shapes"), list):
@@ -1006,7 +1006,7 @@ def _build_mock_interview_4k_html(
             f'<div class="b-head bh-i"><span>{lbl_q}</span><span>Interviewer</span></div>'
             f'<div class="msg{" big" if beat_idx == 0 else ""}">{q_txt}</div></div></div>'
         )
-        open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase) if beat_idx == 0 else ""
+        open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased) if beat_idx == 0 else ""
         n_a = (
             f'<div class="t-row{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
             f'<div class="t-dot d-c"></div>'
@@ -1044,7 +1044,7 @@ def _build_mock_interview_4k_html(
     # --- LAYOUT B: HERO STAGE SPOTLIGHT (Architecture SVG / Diff / Matrix / Table / Benchmark) ---
     elif layout_mode == "stage_spotlight" and ans_mode != "mcq":
         if beat_idx == 0:
-            open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase)
+            open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased)
             stage_body = (
                 f'<div class="row-l"{_anim_style(True, anim_eased)}>'
                 f'{_avatar_html("interviewer", True, "Interviewer", gender=int_g)}'
@@ -1122,7 +1122,7 @@ def _build_mock_interview_4k_html(
             f'<div class="b-head bh-i"><span>{lbl_q}</span><span>{q_sub_hdr}</span></div>'
             f'<div class="{q_msg_cls}">{q_txt}</div>{q_extra}</div></div>'
         )
-        open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase) if (beat_idx == 0 and ans_mode != "mcq") else ""
+        open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased) if (beat_idx == 0 and ans_mode != "mcq") else ""
         row_a = ""
         if beat_idx >= 1:
             ans_inner, ans_tag = _build_ans_inner()
@@ -1164,13 +1164,65 @@ def _build_mock_interview_4k_html(
     sz_init = geo["scale_init"]
     kara_h = max(88, int(geo["kara_h"] or 104))
 
+    _glass_sets = [
+        {
+            "amb": "radial-gradient(circle at 18% 20%, rgba(42,102,162,0.14), transparent 52%), radial-gradient(circle at 82% 76%, rgba(36,124,96,0.12), transparent 52%)",
+            "i_bg": "linear-gradient(145deg, rgba(32,96,154,0.26), rgba(14,26,42,0.70))",
+            "i_bd": "rgba(92,168,224,0.42)",
+            "i_hdr": "#9CC7E6",
+            "c_bg": "linear-gradient(145deg, rgba(24,112,86,0.25), rgba(13,28,24,0.70))",
+            "c_bd": "rgba(74,182,142,0.42)",
+            "c_hdr": "#95D4BC",
+            "fq_bg": "linear-gradient(145deg, rgba(152,98,24,0.25), rgba(32,22,13,0.70))",
+            "fq_bd": "rgba(214,154,68,0.42)",
+            "fq_hdr": "#DEC288",
+            "fa_bg": "linear-gradient(145deg, rgba(96,62,168,0.26), rgba(24,18,40,0.70))",
+            "fa_bd": "rgba(154,124,228,0.44)",
+            "fa_hdr": "#C0B2E8",
+            "v_bg": "linear-gradient(95deg, rgba(26,76,116,0.32), rgba(22,86,70,0.28))",
+        },
+        {
+            "amb": "radial-gradient(circle at 80% 18%, rgba(112,68,176,0.13), transparent 52%), radial-gradient(circle at 20% 80%, rgba(34,116,128,0.12), transparent 52%)",
+            "i_bg": "linear-gradient(145deg, rgba(64,82,172,0.26), rgba(17,22,42,0.70))",
+            "i_bd": "rgba(122,146,232,0.42)",
+            "i_hdr": "#B0C0F0",
+            "c_bg": "linear-gradient(145deg, rgba(22,108,118,0.26), rgba(13,27,31,0.70))",
+            "c_bd": "rgba(72,178,192,0.42)",
+            "c_hdr": "#94D4DC",
+            "fq_bg": "linear-gradient(145deg, rgba(162,64,88,0.25), rgba(34,16,22,0.70))",
+            "fq_bd": "rgba(218,112,138,0.42)",
+            "fq_hdr": "#E4AAB8",
+            "fa_bg": "linear-gradient(145deg, rgba(36,114,76,0.25), rgba(14,29,21,0.70))",
+            "fa_bd": "rgba(86,184,132,0.42)",
+            "fa_hdr": "#9CD6B8",
+            "v_bg": "linear-gradient(95deg, rgba(58,76,148,0.30), rgba(24,92,102,0.28))",
+        },
+        {
+            "amb": "radial-gradient(circle at 22% 24%, rgba(36,122,136,0.14), transparent 52%), radial-gradient(circle at 78% 74%, rgba(148,92,34,0.12), transparent 52%)",
+            "i_bg": "linear-gradient(145deg, rgba(24,104,132,0.26), rgba(13,26,34,0.70))",
+            "i_bd": "rgba(82,174,206,0.42)",
+            "i_hdr": "#9ACDE0",
+            "c_bg": "linear-gradient(145deg, rgba(38,112,72,0.25), rgba(15,28,21,0.70))",
+            "c_bd": "rgba(88,182,126,0.42)",
+            "c_hdr": "#9FD6B4",
+            "fq_bg": "linear-gradient(145deg, rgba(132,74,158,0.25), rgba(28,18,35,0.70))",
+            "fq_bd": "rgba(182,124,212,0.42)",
+            "fq_hdr": "#CEB0E2",
+            "fa_bg": "linear-gradient(145deg, rgba(156,104,34,0.25), rgba(32,23,14,0.70))",
+            "fa_bd": "rgba(212,158,78,0.42)",
+            "fa_hdr": "#DEC494",
+            "v_bg": "linear-gradient(95deg, rgba(24,88,108,0.32), rgba(44,96,68,0.28))",
+        },
+    ]
+    _gp = _glass_sets[sum(ord(c) for c in f"{domain_lbl}:{q_txt[:36]}") % len(_glass_sets)]
+
     return f"""<!DOCTYPE html>
 <html style="--sz:{sz_init};"><head><meta charset="utf-8"/>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0;font-weight:400}}
 b,strong{{font-weight:400;color:#DCE2EC}}
-html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto','Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:#0D1016;color:#D2D9E3}}
-.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:12px;overflow:hidden;background:#0D1016;position:relative}}
+html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto','Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;background:#0C0F16;color:#D2D9E3}}
+.poster{{width:{w}px;height:{h}px;padding:{pad_css};display:flex;flex-direction:column;gap:12px;overflow:hidden;background:#0C0F16;background-image:{_gp['amb']};position:relative}}
 .hdr{{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid rgba(148,163,184,0.20);flex-shrink:0}}
 .bl{{display:flex;align-items:center;gap:14px}}
 .at{{width:52px;height:52px;border-radius:14px;background:#151B26;border:1px solid rgba(148,163,184,0.28);color:{acc};font-size:30px;font-weight:400;display:flex;align-items:center;justify-content:center;flex-shrink:0}}
@@ -1213,26 +1265,27 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 .wbars span{{width:3px;border-radius:2px;background:currentColor;display:block}}
 .ok-pill{{font-size:18.5px;font-weight:400;color:#8AC4AD}}
 
-/* Matte Layered Charcoal Tiles (Zero glare streaks, Zero bold, Soft Clear Contrast) */
+/* Auto-Colored Transparent Frosted Glass Tiles (Distinct Per Beat, Matte Clear Luminance) */
 .glass-tile,.hero-stage{{
   flex:1;border-radius:20px;padding:12px 18px;position:relative;min-width:0;
-  background:#141922;
-  border:1px solid rgba(148,163,184,0.22);
+  background:rgba(20,27,38,0.68);
+  border:1px solid rgba(148,163,184,0.26);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);
   display:flex;flex-direction:column;gap:8px;
 }}
 .hero-stage{{flex:0 0 auto;}}
-.gt-i{{border-color:#2C4D66}}
-.gt-c{{border-color:#295446}}
-.gt-fq{{border-color:#5E502A}}
-.gt-fa{{border-color:#4A3E69}}
+.gt-i{{background:{_gp['i_bg']};border-color:{_gp['i_bd']}}}
+.gt-c{{background:{_gp['c_bg']};border-color:{_gp['c_bd']}}}
+.gt-fq{{background:{_gp['fq_bg']};border-color:{_gp['fq_bd']}}}
+.gt-fa{{background:{_gp['fa_bg']};border-color:{_gp['fa_bd']}}}
 .is-active{{
-  background:#181E2A;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.18),0 8px 24px rgba(0,0,0,0.32);
   border-width:1.5px;
 }}
 .glint{{display:none !important}}
 
 .b-head{{display:flex;justify-content:space-between;align-items:center;font-size:18.5px;font-weight:400;text-transform:uppercase;letter-spacing:.4px;gap:8px;color:#9AA9BF}}
-.bh-i{{color:#8CB8D6}}.bh-fq{{color:#C7B882}}.bh-c{{color:#8AC4AD}}.bh-fa{{color:#B3A7D6}}
+.bh-i{{color:{_gp['i_hdr']}}}.bh-fq{{color:{_gp['fq_hdr']}}}.bh-c{{color:{_gp['c_hdr']}}}.bh-fa{{color:{_gp['fa_hdr']}}}
 .msg{{font-size:32px;font-weight:400;color:#D2D9E3;line-height:1.34;overflow-wrap:break-word;word-break:break-word}}
 .msg.big{{font-size:34px;line-height:1.33}}
 
@@ -1284,10 +1337,10 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 .think-pill{{display:inline-flex;align-items:center;gap:5px;background:#12231E;border:1px solid #2E6150;color:#BDD9CE;font-size:18.5px;font-weight:400;padding:4px 12px;border-radius:999px}}
 .tdots span{{display:inline-block;width:6px;height:6px;border-radius:50%;background:#52A889;margin-right:2px}}
 
-.verdict{{background:#151A24;border:1px solid #2E526E;border-radius:18px;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:14px;color:#D2D9E3;flex-shrink:0}}
+.verdict{{background:{_gp['v_bg']};border:1px solid {_gp['i_bd']};box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:18px;padding:12px 18px;display:flex;justify-content:space-between;align-items:center;gap:14px;color:#D2D9E3;flex-shrink:0}}
 .v-lbl{{font-size:18.5px;font-weight:400;color:#9AA9BF;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}}
 .v-txt{{font-size:31px;font-weight:400;color:#D2D9E3;line-height:1.3;overflow-wrap:break-word}}
-.v-badge{{background:#172536;border:1px solid {acc};color:#C8D7E6;font-size:19px;font-weight:400;padding:9px 18px;border-radius:12px;flex-shrink:0}}
+.v-badge{{background:rgba(255,255,255,0.06);border:1px solid {acc};color:#C8D7E6;font-size:19px;font-weight:400;padding:9px 18px;border-radius:12px;flex-shrink:0}}
 
 /* OPEN Bottom Subtitles — Soft Matte Luminance, Zero Bold, Zero Glare */
 .kara{{height:{kara_h}px;min-height:{kara_h}px;max-height:{kara_h}px;display:flex;justify-content:center;align-items:center;overflow:hidden;flex-shrink:0}}
@@ -1298,7 +1351,7 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
 .khi{{color:#DEC078;font-weight:400;text-decoration:underline;text-underline-offset:6px}}
 .khi-min{{color:#84BAD9;font-weight:400}}
 
-.stage-q{{background:#141922;border:1px solid #2C4D66;border-radius:16px;padding:11px 18px;flex-shrink:0}}
+.stage-q{{background:{_gp['i_bg']};border:1px solid {_gp['i_bd']};box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:16px;padding:11px 18px;flex-shrink:0}}
 .sq-l{{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}}
 .sq-tag{{background:#162433;border:1px solid #355D7A;color:#B8CEE0;font-size:18.5px;font-weight:400;padding:4px 12px;border-radius:999px;flex-shrink:0;text-transform:uppercase}}
 .sq-txt{{font-size:31px;font-weight:400;color:#D2D9E3;line-height:1.32;overflow-wrap:break-word}}
@@ -1591,7 +1644,7 @@ def generate_mock_interview_portrait_thumbnail(
 *{{box-sizing:border-box;margin:0;padding:0;font-weight:400}}
 b,strong{{font-weight:400}}
 html,body{{width:1080px;height:1920px;overflow:hidden;font-family:'Segoe UI','Arial','Roboto',sans-serif;-webkit-font-smoothing:antialiased;background:#0D1016;color:#D2D9E3}}
-.safe{{width:1080px;height:1920px;padding:240px 72px;display:flex;flex-direction:column;justify-content:center;gap:20px;background:#0D1016}}
+.safe{{width:1080px;height:1920px;padding:240px 72px;display:flex;flex-direction:column;justify-content:center;gap:20px;background:#0C0F16;background-image:radial-gradient(circle at 20% 24%,rgba(42,102,162,0.14),transparent 52%),radial-gradient(circle at 80% 76%,rgba(36,124,96,0.12),transparent 52%)}}
 .hdr{{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(148,163,184,0.20);padding-bottom:13px}}
 .wl{{display:flex;align-items:center;gap:12px}}
 .at{{width:48px;height:48px;border-radius:14px;background:#161B24;border:1px solid rgba(148,163,184,0.24);color:{acc};font-size:28px;font-weight:400;display:flex;align-items:center;justify-content:center}}
@@ -1611,7 +1664,7 @@ html,body{{width:1080px;height:1920px;overflow:hidden;font-family:'Segoe UI','Ar
 .avbox.green img{{border:1.5px solid #3E856B}}
 .avbox span{{font-size:18px;font-weight:400;color:#B8C4D4;letter-spacing:.5px}}
 .vs-m{{font-size:26px;font-weight:400;color:{acc};background:#161B24;border:1px solid {acc};padding:9px 18px;border-radius:999px}}
-.qcard{{background:#141922;border:1px solid #2C4D66;border-radius:20px;padding:20px 24px}}
+.qcard{{background:linear-gradient(145deg,rgba(32,96,154,0.26),rgba(14,26,42,0.72));border:1px solid rgba(92,168,224,0.42);box-shadow:inset 0 1px 0 rgba(255,255,255,0.12);border-radius:20px;padding:20px 24px}}
 .inline-av{{display:flex;align-items:center;gap:16px}}
 .inline-av img{{width:98px;height:98px;border-radius:20px;border:1.5px solid #4A88AD;flex-shrink:0;object-fit:cover}}
 .qt-h{{font-size:18px;font-weight:400;color:#9AA9BF;letter-spacing:.4px;margin-bottom:6px}}
@@ -1620,7 +1673,7 @@ html,body{{width:1080px;height:1920px;overflow:hidden;font-family:'Segoe UI','Ar
 .cand-think img{{width:96px;height:96px;border-radius:20px;border:1.5px solid #3E856B;flex-shrink:0;object-fit:cover}}
 .th-lbl{{font-size:17.5px;font-weight:400;color:#8AC4AD;margin-bottom:5px}}
 .th-txt{{font-size:24px;font-weight:400;color:#D2D9E3;line-height:1.35}}
-.cta{{background:#151A24;border:1px solid rgba(148,163,184,0.22);border-radius:18px;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;color:#D2D9E3;font-size:22px;font-weight:400}}
+.cta{{background:linear-gradient(95deg,rgba(26,76,116,0.32),rgba(22,86,70,0.28));border:1px solid rgba(92,168,224,0.34);box-shadow:inset 0 1px 0 rgba(255,255,255,0.10);border-radius:18px;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;color:#D2D9E3;font-size:22px;font-weight:400}}
 .cta.glow{{border-color:{acc}}}
 .btn{{background:#172536;border:1px solid {acc};color:#C8D7E6;padding:9px 19px;border-radius:11px;font-size:19.5px;font-weight:400}}
 {WIDGET_CSS}
