@@ -269,12 +269,12 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
             "domain_label": theme["domain"],
             "answer_mode": "mcq",
             "mode_badge": "MCQ",
-            "q_text": "SQL query chalate waqt engine sabse pehle kaunsa clause execute karta hai — SELECT, WHERE, ya FROM?",
+            "q_text": "SQL Execution Order: Which clause does the query engine execute first — SELECT, WHERE, or FROM?",
             "mcq_options": [
-                "SELECT (kyunki query ki first line hai)",
-                "FROM / JOIN (pehle source table load hoti hai)",
-                "WHERE (row filtering sabse pehle)",
-                "GROUP BY (data buckets pehle bante)",
+                "SELECT (written on the first line)",
+                "FROM / JOIN (loads source tables first)",
+                "WHERE (filters rows immediately)",
+                "GROUP BY (buckets groups first)",
             ],
             "mcq_correct_idx": 1,
             "why_selected": "Bina table (FROM) load kiye engine filter ya columns pick nahi kar sakta — Order: FROM -> WHERE -> GROUP BY -> HAVING -> SELECT -> ORDER BY.",
@@ -297,7 +297,7 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
             "header_subtitle": "Trade-off & Architecture Comparison",
             "dialogue_labels": ["1. CONFUSION", "2. A vs B BREAKDOWN", "3. SCALE TRAP", "4. DECISION RULE"],
             "mode_badge": "VS MATRIX",
-            "q_text": f"Topic ({topic.strip()[:62]}): Production mein dono options mein se kaunsa kab choose karna chahiye?",
+            "q_text": f"Topic ({topic.strip()[:62]}): Which option fits best for production workloads and when should you pick each?",
             "answer_intro": "Har workload ke hisaab se storage aur compute semantics alag hote hain — yeh comparison dekho:",
             "versus_headers": ["Criteria", "Warehouse / Structured", "Data Lake / Raw"],
             "versus_rows": [
@@ -325,7 +325,7 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
             "header_subtitle": "Performance & Bug Fix Diff",
             "dialogue_labels": ["1. SLOW BUG", "2. BEFORE vs AFTER", "3. MEMORY CHECK", "4. OPTIMIZATION RULE"],
             "mode_badge": "CODE FIX",
-            "q_text": f"Topic ({topic.strip()[:64]}): Production job OOM crash ya high latency de raha hai — root cause aur optimized fix kya hai?",
+            "q_text": f"Scenario ({topic.strip()[:64]}): Production job fails with OOM crashes or high latency — what is the root cause and optimal fix?",
             "answer_intro": "Full shuffle / unpruned collect hatakar broadcast ya streaming fix lagane se OOM zero ho jata hai:",
             "bad_code": "# Broken: Massive shuffle + skew OOM\ndf_big.join(df_dim, 'cust_id').collect()",
             "good_code": "# Fixed: Broadcast small table (No Shuffle)\nfrom pyspark.sql.functions import broadcast\ndf_big.join(broadcast(df_dim), 'cust_id').write.parquet(out)",
@@ -349,7 +349,7 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
             "header_subtitle": "Production Incident War Room",
             "dialogue_labels": ["1. P1 ALERT", "2. ROOT CAUSE & FIX", "3. VERIFICATION", "4. GUARDRAIL"],
             "mode_badge": "INCIDENT FIX",
-            "q_text": f"Topic ({topic.strip()[:64]}): Pipeline mid-run fail hui ya SLA breach ho raha hai — recovery kaise karoge?",
+            "q_text": f"Scenario ({topic.strip()[:64]}): Pipeline fails mid-run and risks an SLA breach — how do you execute safe recovery and rollback?",
             "answer_intro": "Blind rerun se duplicate rows aate hain — logs inspect karke Run-ID atomic rollback chalate hain:",
             "alert_title": "P1 SLA BREACH: Partial Write / Missing Upstream",
             "trace_lines": [
@@ -380,7 +380,7 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
             "header_subtitle": "Live Query & Output Walkthrough",
             "dialogue_labels": ["1. DATA PROBLEM", "2. TABLE + QUERY", "3. EDGE CASE", "4. TAKEAWAY"],
             "mode_badge": "QUERY LAB",
-            "q_text": f"Topic ({topic.strip()[:64]}): Har customer ka top transaction nikaalne ke liye best query pattern kya hoga?",
+            "q_text": f"SQL Scenario ({topic.strip()[:62]}): How do you retrieve each customer's highest-value transaction without GROUP BY errors?",
             "answer_intro": "Sample table par ROW_NUMBER() window function bina GROUP BY ke exact row preserve karta hai:",
             "table_headers": ["CUST_ID", "TXN_DT", "AMOUNT"],
             "table_rows": [["1001", "Nov 20", "5000"], ["1001", "Nov 22", "3000"], ["1002", "Nov 24", "4200"]],
@@ -405,7 +405,7 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
             "header_subtitle": "Benchmark & Cost Optimization",
             "dialogue_labels": ["1. BOTTLENECK", "2. BENCHMARK PROOF", "3. COST TRADE-OFF", "4. RULE OF THUMB"],
             "mode_badge": "BENCHMARK",
-            "q_text": f"Topic ({topic.strip()[:64]}): Query speed aur cloud compute cost dono 80% tak kaise kam karein?",
+            "q_text": f"Performance Scenario ({topic.strip()[:56]}): How can you cut both query latency and cloud compute spend by 80%+?",
             "answer_intro": "Row-based CSV scan aur columnar Parquet + Partition Pruning mein massive gap aata hai:",
             "metric_bars": [
                 {"label": "Unpartitioned CSV Full Scan", "value_text": "18.4 sec · 4.2 TB Scanned", "pct": 95, "tone": "warn"},
@@ -432,7 +432,7 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
             "mode_badge": "ARCHITECTURE",
             "svg_title": f"{theme['domain'].upper()} BLUEPRINT",
             "custom_svg": build_domain_svg_fallback(topic),
-            "q_text": f"Topic ({topic.strip()[:65]}): Is system ka end-to-end dataflow aur scaling architecture kaise design karoge?",
+            "q_text": f"Architecture Scenario ({topic.strip()[:56]}): How would you design an end-to-end scalable dataflow for production?",
             "answer_intro": "Decoupled storage, schema validation aur pruned compute layers ek saath high throughput dete hain:",
             "memory_keywords": [
                 {"key": "Decoupled", "note": "Storage vs Compute"},
@@ -455,7 +455,7 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
             "domain_label": theme["domain"],
             "answer_mode": "process_flow",
             "mode_badge": "PROCESS FLOW",
-            "q_text": f"Topic ({topic.strip()[:65]}): Production pipeline fail hone ya upstream dependency rukne par safe restart & rollback kaise handle karoge?",
+            "q_text": f"Recovery Scenario ({topic.strip()[:58]}): How do you handle safe restart, checkpointing, and rollback when dependencies fail?",
             "answer_intro": "Blind rerun se duplicate rows aate hain — hum Checkpoint + Run-ID Idempotent Recovery chalate hain:",
             "flow_steps": [
                 {"title": "1. Fail & Hold", "desc": "Bad file quarantine + Hold BOD", "state": "warn"},
@@ -485,7 +485,7 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
                 "domain_label": theme["domain"],
                 "answer_mode": "code",
                 "mode_badge": "LIVE CODE",
-                "q_text": "LEFT JOIN lagane ke baad bhi unmatched customers missing dikh rahe hain — date filter kahan galat hua aur fix kya hai?",
+                "q_text": "SQL Scenario: Why does filtering transactions by date inside WHERE silently drop unmatched customers in a LEFT JOIN?",
                 "answer_intro": "Right table ka filter WHERE mein lagane se NULL rows drop ho jati hain — date filter ON clause mein lagao:",
                 "code_filename": "dormant_customers.sql",
                 "code_lang": "SQL",
@@ -512,7 +512,7 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
                 "domain_label": theme["domain"],
                 "answer_mode": "code",
                 "mode_badge": "LIVE CODE",
-                "q_text": f"Topic ({topic.strip()[:62]}): 10GB file se ERROR lines nikaalni hain bina RAM crash hue — Python code likho.",
+                "q_text": f"Python Coding ({topic.strip()[:52]}): Extract ERROR lines from a 10GB server log file without crashing RAM.",
                 "answer_intro": "Poori file RAM mein load karne ke bajay yield generator likho jo ek baar mein sirf 1 line stream kare:",
                 "code_filename": "stream_errors.py",
                 "code_lang": "Python",
@@ -539,7 +539,7 @@ def _build_dynamic_mock_fallback(topic: str, watermark: str, cta_style: str, cta
             "domain_label": theme["domain"],
             "answer_mode": "theory",
             "mode_badge": "THEORY",
-            "q_text": f"Interview Question ({topic.strip()[:68]}): Is concept ka core mechanism aur production advantage kya hai?",
+            "q_text": f"Interview Question ({topic.strip()[:62]}): Explain the core mechanism and real-world production advantage.",
             "theory_points": [
                 {"title": "Core Concept", "desc": "Metadata aur columnar storage scan overhead 80-95% tak kam karta hai."},
                 {"title": "Reliability", "desc": "Snapshots aur atomic commits se partial failures mein bhi clean state milti hai."},
@@ -744,6 +744,7 @@ CREATIVE DIRECTOR RULES (NEVER make every video look identical!):
 2. Contextual Headers & Hook: Craft `header_subtitle` (3-4 words), `hook_badge` (punchy 2-3 word scroll-stopper like `"90% FAIL THIS"`, `"PROD OUTAGE"`, `"FAANG TRAP"`, `"TOP ASKED"`), and `dialogue_labels` (4 short labels matching this exact topic).
 3. Choose `voice_mood_style`: `"steady_interview"`, `"incident_focused"`, `"analytical_debate"`, or `"quiz_playful"`.
 4. ALL TEXT MUST BE IN ENGLISH ROMAN ALPHABET ONLY (NO Devanagari script anywhere!).
+   - BEAT-0 OPENING DISPLAY LANGUAGE (PURE ENGLISH): `q_text`, `header_subtitle`, `domain_label`, `dialogue_labels`, `hook_visual` (`title`, `subtitle`, `alert_text`, `shock_stat`, `shapes`), and `mcq_options` (shown on Beat 0) MUST be written in crisp, scannable, professional ENGLISH ONLY (NO Hindi words like "kaise", "kyun", "kya", "mein", "karoge" on Beat-0 cards!) so the Topic, Scenario & Opening Question look globally clear!
 5. UNIQUE, NON-REPETITIVE HUMAN HINGLISH VOICE (`beat_spoken`):
    - EVERY `beat_spoken` line MUST be natural conversational Roman HINGLISH (spoken Hindi verbs/grammar like "kya hota hai", "kyun fail hoti hai", "dekhte hain", "samjho" mixed naturally with English tech nouns — NEVER pure formal English!).
    - NEVER include speaker labels or names (`"Swara:"`, `"Madhur:"`, `"Swara, tell me"`) inside `beat_spoken`.
@@ -765,7 +766,7 @@ Return ONLY valid JSON matching:
     "header_subtitle": "Contextual 3-4 word subtitle",
     "dialogue_labels": ["1. HOOK LABEL", "2. VISUAL ANSWER LABEL", "3. TRAP CHECK", "4. FINAL RULE"],
     "voice_mood_style": "steady_interview|incident_focused|analytical_debate|quiz_playful",
-    "q_text": "Short Interviewer Hinglish question (<=125 chars)",
+    "q_text": "Crisp pure ENGLISH Interview Question / Topic Scenario (<=125 chars, NO Hindi words)",
     "hook_visual": {{"archetype": "sql_audit_vault|sql_window_rank|sql_btree_index|snowflake_pruning|snowflake_timetravel|airflow_retry_dlq|cicd_bluegreen|ai_agent_orbit|aws_lakehouse_stream|security_firewall|python_stream_ram|ab_split_compare", "alert_text": "Short 3-4 word shocking issue risk", "shock_stat": "e.g. -92% SCAN or 10x FAST", "title": "Opening visual hook title (<=42 chars)", "subtitle": "1-line visual concept teaser for Beat 1 (<=75 chars)", "shapes": ["Shape Concept 1", "Shape Concept 2", "Shape Concept 3"]}},
     "answer_intro": "1-line Candidate transition comment (<=95 chars)",
     "svg_title": "For custom_svg: crisp 3-4 word diagram title",
@@ -892,7 +893,7 @@ def generate_mock_interview_4k_timeline(
 
     # Auto-heal blank card fields so Beat 3 (Follow-up Q) & Beat 4 (Follow-up A) NEVER appear empty!
     if len(str(card.get("q_text") or "").strip()) < 8:
-        card["q_text"] = _summarize_beat_for_card(card["beat_spoken"][0], 120) or f"{topic[:70]} — production mein kaise design karoge?"
+        card["q_text"] = f"Interview Scenario ({topic.strip()[:68]}): How would you solve and scale this cleanly in production?"
     if len(str(card.get("followup_q") or "").strip()) < 8:
         card["followup_q"] = _summarize_beat_for_card(card["beat_spoken"][2], 115) or "Scale ya failure ke time zero data corruption kaise ensure karoge?"
     if len(str(card.get("followup_a") or "").strip()) < 8:
