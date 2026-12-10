@@ -702,13 +702,13 @@ def _generate_mock_interview_llm(
     eff_hook_guide = hook_angles[ang_idx] if str(hook_style or "ai_auto") == "ai_auto" else f"Opening Hook Style MUST follow `{hook_style}` authentically without clichéd templates."
     dm = str(duration_mode or "auto").lower().strip()
     if dm == "short":
-        depth_rule = "SHORT (~35-45s total): Keep beat_spoken concise (16-22 words per beat)."
+        depth_rule = "SHORT (~35-45s total): Keep beat_spoken natural and crisp (16-24 words per beat)."
     elif dm == "standard":
-        depth_rule = "STANDARD (~70-95s total at calm natural human pace): Beat 0 ~24-30 words setting practical context warmly, Beat 1 ~50-68 words walking naturally through intuition + visual + real example (use ' ... ' breath cues), Beat 2 ~22-28 words reacting & probing edge case, Beat 3 ~42-55 words with trade-off + CTA."
+        depth_rule = "STANDARD (~65-90s total at warm human conversational pace): Beat 0 ~24-30 words opening casually mid-problem, Beat 1 ~48-65 words reacting naturally to the interviewer + explaining the core fix clearly in flowing Hinglish, Beat 2 ~22-28 words acknowledging Beat 1 + probing an edge case, Beat 3 ~40-52 words wrapping the rule + natural CTA."
     elif dm == "deep_dive":
-        depth_rule = "DEEP-DIVE (~100-140s total at unhurried human pace): Beat 0 ~28-38 words setting realistic scenario, Beat 1 ~72-95 words walking step-by-step through architecture, edge case & numbers (use ' ... ' breath cues), Beat 2 ~26-34 words trap check, Beat 3 ~58-75 words covering alternatives, best practices + CTA."
+        depth_rule = "DEEP-DIVE (~95-130s total at unhurried mentor pace): Beat 0 ~28-36 words setting a concrete prod situation, Beat 1 ~70-90 words breaking down internals cleanly in flowing sentences, Beat 2 ~25-32 words reacting + testing a real edge case, Beat 3 ~55-70 words covering trade-off + CTA."
     else:
-        depth_rule = "NATURAL HUMAN PACE (~55-75s total — NEVER rush!): Beat 0 ~22-28 words thinking aloud naturally, Beat 1 ~38-55 words acknowledging interviewer + explaining intuition calmly (use ' ... ' breath cues), Beat 2 ~20-26 words reacting naturally + asking trap, Beat 3 ~32-45 words + CTA."
+        depth_rule = "NATURAL HUMAN PACE (~55-72s total — lively two-way conversation, zero lecture stiffness!): Beat 0 ~22-28 words asking straight like a teammate, Beat 1 ~38-52 words reacting first ('Haan, default mein yahi dikkat aati hai...') + walking smoothly through the solution, Beat 2 ~20-26 words acknowledging ('Theek hai, par agar...') + follow-up trap, Beat 3 ~32-44 words + natural CTA."
 
     recent_hist = _load_visual_history()
     recent_archs = [str(h.get("arch") or "") for h in recent_hist[-3:] if h.get("arch")]
@@ -745,13 +745,14 @@ CREATIVE DIRECTOR RULES (NEVER make every video look identical!):
 3. Choose `voice_mood_style`: `"steady_interview"`, `"incident_focused"`, `"analytical_debate"`, or `"quiz_playful"`.
 4. ALL TEXT MUST BE IN ENGLISH ROMAN ALPHABET ONLY (NO Devanagari script anywhere!).
    - BEAT-0 OPENING DISPLAY LANGUAGE (PURE ENGLISH): `q_text`, `header_subtitle`, `domain_label`, `dialogue_labels`, `hook_visual` (`title`, `subtitle`, `alert_text`, `shock_stat`, `shapes`), and `mcq_options` (shown on Beat 0) MUST be written in crisp, scannable, professional ENGLISH ONLY (NO Hindi words like "kaise", "kyun", "kya", "mein", "karoge" on Beat-0 cards!) so the Topic, Scenario & Opening Question look globally clear!
-5. UNIQUE, NON-REPETITIVE HUMAN HINGLISH VOICE (`beat_spoken`):
-   - EVERY `beat_spoken` line MUST be natural conversational Roman HINGLISH (spoken Hindi verbs/grammar like "kya hota hai", "kyun fail hoti hai", "dekhte hain", "samjho" mixed naturally with English tech nouns — NEVER pure formal English!).
-   - NEVER include speaker labels or names (`"Swara:"`, `"Madhur:"`, `"Swara, tell me"`) inside `beat_spoken`.
-   - STRICTLY FORBIDDEN REPETITIVE OPENERS & HONORIFICS: NEVER reuse fixed phrases like `"Accha, ek real scenario socho"` or `"Haan bilkul"` crutches across topics, and NEVER say "Sir", "Ma'am", or "Madam"! Invent a FRESH, organic conversational opener every time matching the HOOK ANGLE and SCRIPT TONE above, with natural `...` breath cues.
+5. AUTHENTIC HUMAN CONVERSATION VOICE (`beat_spoken` — ZERO TELEPROMPTER SOUND):
+   - EVERY `beat_spoken` line MUST sound like TWO real Indian engineers talking face-to-face in smooth natural Roman HINGLISH (everyday Hindi verbs + crisp English tech nouns — e.g. `"raat ko agar ek row corrupt ho jaye, toh poori pipeline kyun rukti hai?"` or `"Haan, default mein yahi dikkat aati hai, isliye hum..."`).
+   - TWO-WAY HUMAN CONTINUITY: Beat 1 MUST naturally react to Beat 0 before explaining; Beat 2 MUST acknowledge what Candidate just said (`"Sahi hai par..."`, `"Theek hai, magar ek minute..."`, `"Woh toh samjha, lekin agar..."`) before dropping the trap question; Beat 3 MUST acknowledge the trap (`"Badiya point pakda —"`, `"Haan woh edge case miss ho jata hai, isliye..."`) before solving + CTA.
+   - SPEAKABLE FLOWING PHRASING: Use natural smooth commas (`, `) instead of choppy `...`, `[pause]`, `=>`, `->`, `()`, or underscore-heavy identifiers inside `beat_spoken` so Edge-TTS never stutters or breaks mid-sentence! Write `"ON ERROR equals CONTINUE"`, `"equals"`, `"versus"` smoothly when spoken.
+   - NEVER include speaker labels (`"Swara:"`, `"Interviewer:"`) or fixed robotic clichés (`"Accha, ek real scenario socho"`, `"use karte hain"` on every sentence, `"Sir"`, `"Ma'am"`, `"Madam"`).
 6. MANDATORY NON-EMPTY ON-SCREEN CARDS (`<= 115 chars` each):
    - EVERY card field (`q_text`, `answer_intro`, `followup_q`, `followup_a`, `verdict_hook`) MUST be non-empty (`>= 20 chars`). NEVER leave `followup_q` or `followup_a` blank!
-7. Provide EXACTLY 4 `beat_spoken` lines matching the 4 beats with `, ... ` breath cues.
+7. Provide EXACTLY 4 `beat_spoken` lines matching the 4 beats, written cleanly for effortless human speech (smooth commas, ZERO `...` breaks).
 
 Return ONLY valid JSON matching:
 {{
@@ -943,7 +944,7 @@ def generate_mock_interview_4k_timeline(
     spoken = spoken[:4]
 
     roles = ["hook", "solution", "problem", "cta"]
-    sfx_map = ["alert_ping", "switch_pop", "click_snap", "success_chime"]
+    sfx_map = ["alert_ping", "pop_snap", "key_tick", "success_chime"]
     _v_str = str(voice or "").strip()
     want_dual = _v_str.startswith("dual:") or (not _v_str and is_dual_tone(tone))
 
@@ -1136,6 +1137,8 @@ def _build_mock_interview_4k_html(
                 inner = f'<div class="why-box"><b>Selected {letters[c_idx]} ({_esc(opts[c_idx][:38])}):</b> {_esc(card.get("why_selected") or "")}</div>'
             return inner, f'<span class="ok-pill">&#10003; Option {letters[c_idx]}</span>'
         inner = render_center_widget_html(card, beat_idx, topic_hint=card.get("domain_label") or "", phase=b1_phase)
+        if is_b1:
+            return f'<div id="b1-live-host" style="display:contents;">{inner}</div>', '<span class="ok-pill">&#10003; Answer</span>'
         return inner, '<span class="ok-pill">&#10003; Answer</span>'
 
     # --- LAYOUT A: LIQUID CRYSTAL TIMELINE SPINE (Style 2 + Style 1 + Style 4) ---
@@ -1153,7 +1156,8 @@ def _build_mock_interview_4k_html(
             f'<div class="b-head bh-i"><span>{lbl_q}</span><span>Interviewer</span></div>'
             f'<div class="msg{" big" if beat_idx == 0 else ""}">{q_txt}</div></div></div>'
         )
-        open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased, hook_exit=hook_exit) if beat_idx == 0 else ""
+        _raw_hook0 = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased, hook_exit=hook_exit) if beat_idx == 0 else ""
+        open_hook_html = f'<div id="b0-hook-host" style="display:contents;">{_raw_hook0}</div>' if _raw_hook0 else ""
         bridge_html = _conn_bridge_html("SOLUTION FLOW", tether_p if is_b1 else 1.0) if beat_idx >= 1 else ""
         n_a = (
             f'<div class="t-row{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased, "spring_bounce")}>'
@@ -1192,7 +1196,8 @@ def _build_mock_interview_4k_html(
     # --- LAYOUT B: HERO STAGE SPOTLIGHT (Architecture SVG / Diff / Matrix / Table / Benchmark) ---
     elif layout_mode == "stage_spotlight" and ans_mode != "mcq":
         if beat_idx == 0:
-            open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased, hook_exit=hook_exit)
+            _raw_hook_b = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased, hook_exit=hook_exit)
+            open_hook_html = f'<div id="b0-hook-host" style="display:contents;">{_raw_hook_b}</div>'
             stage_body = (
                 f'<div class="row-l"{_anim_style(True, anim_eased)}>'
                 f'{_avatar_html("interviewer", True, "Interviewer", gender=int_g)}'
@@ -1271,7 +1276,8 @@ def _build_mock_interview_4k_html(
             f'<div class="b-head bh-i"><span>{lbl_q}</span><span>{q_sub_hdr}</span></div>'
             f'<div class="{q_msg_cls}">{q_txt}</div>{q_extra}</div></div>'
         )
-        open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased, hook_exit=hook_exit) if (beat_idx == 0 and ans_mode != "mcq") else ""
+        _raw_hook_c = render_opening_hook_visual_html(card, phase=hook_phase, anim_eased=anim_eased, hook_exit=hook_exit) if (beat_idx == 0 and ans_mode != "mcq") else ""
+        open_hook_html = f'<div id="b0-hook-host" style="display:contents;">{_raw_hook_c}</div>' if _raw_hook_c else ""
         bridge_html = _conn_bridge_html("VERIFIED ANSWER" if ans_mode == "mcq" else "CANDIDATE BREAKDOWN", tether_p if is_b1 else 1.0) if beat_idx >= 1 else ""
         row_a = ""
         if beat_idx >= 1:
@@ -1582,6 +1588,21 @@ html,body{{width:{w}px;height:{h}px;overflow:hidden;font-family:'Arial','Roboto'
     var el = document.getElementById('kara');
     if(el) el.innerHTML = htmlStr || '';
   }};
+  window.__setHookHtml = function(htmlStr){{
+    var el = document.getElementById('b0-hook-host');
+    if(el) el.innerHTML = htmlStr || '';
+  }};
+  window.__setB1Html = function(htmlStr){{
+    var el = document.getElementById('b1-live-host');
+    if(el) el.innerHTML = htmlStr || '';
+  }};
+  window.__setWaveBars = function(ph){{
+    var bars = document.querySelectorAll('.wbars span');
+    for(var i = 0; i < bars.length; i++){{
+      var h = 5 + Math.round(9 * Math.abs(Math.sin(ph * 16.0 + i * 1.35)));
+      bars[i].style.height = h + 'px';
+    }}
+  }};
 }})();
 </script>
 </body></html>"""
@@ -1664,12 +1685,23 @@ def render_mock_interview_4k_scene_frames(
                 sc_start = float(scene.get("start_time", 0.0))
                 words_ts = list(scene_words or [])
                 cache_frames: Dict[str, Path] = {}
-                last_geom_key = ""
+                last_entrance_key = ""
+                last_hook_step = -999
+                last_b1_step = -999
+                last_wave_step = -999
+                last_kara_key = ""
+                b1_mode = str(card.get("answer_mode") or "theory").lower().strip()
+                has_live_b1 = (beat_idx == 1 and b1_mode in ("custom_svg", "process_flow", "incident_trace", "theory", "versus_matrix", "data_table"))
+                n_hook_steps = max(28, min(96, int(round(duration * 10)))) if beat_idx == 0 else 1
+                n_b1_steps = max(36, min(110, int(round(duration * 10)))) if has_live_b1 else 1
+                w_idx_ptr = 0
 
                 for f in range(total_frames):
                     lin_p = f / max(1, total_frames - 1)
                     el_t = lin_p * duration
                     cur_t = sc_start + el_t
+                    while w_idx_ptr + 1 < len(words_ts) and float(words_ts[w_idx_ptr + 1].get("start", 0.0)) <= cur_t:
+                        w_idx_ptr += 1
                     wb = compute_synced_visual_progress(lin_p, cur_t, words_ts, tone=tone)
                     out_file = out_dir / f"frame_{f:04d}.{ext}"
 
@@ -1677,33 +1709,33 @@ def render_mock_interview_4k_scene_frames(
                     anim_raw = min(1.0, el_t / anim_dur)
                     anim_eased = 1.0 - (1.0 - anim_raw) ** 3
                     anim_step = 10 if anim_raw >= 0.99 else min(9, max(0, int(round(anim_eased * 10))))
-                    show_thinking = (beat_idx == 1 and el_t <= 0.45)
-                    hook_step = min(16, int(lin_p * 16)) if beat_idx == 0 else -1
-                    b1_mode = str(card.get("answer_mode") or "theory").lower().strip()
-                    b1_step = (
-                        min(16, int(lin_p * 16))
-                        if (beat_idx == 1 and b1_mode in ("custom_svg", "process_flow", "incident_trace", "theory", "versus_matrix", "data_table"))
-                        else -1
-                    )
+                    show_thinking = (beat_idx == 1 and el_t <= 0.40)
+                    hook_step = min(n_hook_steps, int(lin_p * n_hook_steps)) if beat_idx == 0 else -1
+                    b1_step = min(n_b1_steps, int(lin_p * n_b1_steps)) if has_live_b1 else -1
+                    wave_step = int(el_t * 6)
                     hook_exit_raw = (
-                        max(0.0, min(1.0, (el_t - max(0.8, duration - 0.38)) / 0.38))
+                        max(0.0, min(1.0, (el_t - max(0.8, duration - 0.36)) / 0.36))
                         if (beat_idx == 0 and duration > 1.2)
                         else 0.0
                     )
                     hook_exit_step = int(round(hook_exit_raw * 6))
-                    tether_step = 6 if (beat_idx != 1 or el_t >= 0.45) else min(6, max(0, int(round((el_t / 0.45) * 6))))
+                    tether_step = 6 if (beat_idx != 1 or el_t >= 0.40) else min(6, max(0, int(round((el_t / 0.40) * 6))))
                     cd_step = -1
-                    if beat_idx == 0 and str(card.get("answer_mode") or "").lower() == "mcq":
+                    if beat_idx == 0 and b1_mode == "mcq":
                         rem_t = max(0.0, duration - el_t)
                         if el_t >= max(1.2, duration - 2.35):
                             cd_step = 3 if rem_t <= 0.35 else (2 if rem_t <= 1.0 else (1 if rem_t <= 1.65 else 0))
-                    geom_key = f"{anim_step}:{int(show_thinking)}:{cd_step}:{hook_step}:{hook_exit_step}:{tether_step}:{b1_step}"
+
+                    entrance_key = f"{anim_step}:{int(show_thinking)}:{cd_step}:{hook_exit_step}:{tether_step}"
 
                     if hide_subs or not nar_words:
                         kara_html = ""
                         word_key = "STATIC"
                     else:
-                        hi = min(len(nar_words) - 1, max(0, int(wb * len(nar_words))))
+                        if len(words_ts) >= max(3, int(len(nar_words) * 0.45)):
+                            hi = min(len(nar_words) - 1, max(0, int(round((w_idx_ptr / max(1, len(words_ts) - 1)) * (len(nar_words) - 1)))))
+                        else:
+                            hi = min(len(nar_words) - 1, max(0, int(wb * len(nar_words))))
                         kara_html, word_key = build_caption_html(
                             nar_words,
                             hi,
@@ -1711,7 +1743,7 @@ def render_mock_interview_4k_scene_frames(
                             speaker_role=spk_role,
                             context_label=ctx_lbl,
                         )
-                    state_key = f"{geom_key}:{word_key}"
+                    state_key = f"{entrance_key}:{hook_step}:{b1_step}:{wave_step}:{word_key}"
 
                     if state_key in cache_frames and cache_frames[state_key].exists():
                         try:
@@ -1720,21 +1752,57 @@ def render_mock_interview_4k_scene_frames(
                             shutil.copyfile(cache_frames[state_key], out_file)
                         continue
 
-                    if geom_key != last_geom_key:
-                        e_val = 1.0 if anim_step == 10 else (anim_step / 10.0)
-                        h_phase = (hook_step / 16.0) if hook_step >= 0 else 0.62
-                        b1_ph = (b1_step / 16.0) if b1_step >= 0 else (1.0 if beat_idx >= 2 else 0.65)
+                    e_val = 1.0 if anim_step == 10 else (anim_step / 10.0)
+                    h_phase = (hook_step / max(1, n_hook_steps)) if hook_step >= 0 else 0.62
+                    b1_ph = (b1_step / max(1, n_b1_steps)) if b1_step >= 0 else (1.0 if beat_idx >= 2 else 0.65)
+                    ex_val = hook_exit_step / 6.0
+
+                    if entrance_key != last_entrance_key:
                         html_doc = _build_mock_interview_4k_html(
-                            card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone, mcq_countdown_step=cd_step, caption_style=c_style, hook_phase=h_phase, hook_exit=hook_exit_step / 6.0, tether_p=tether_step / 6.0, b1_phase=b1_ph
+                            card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone, mcq_countdown_step=cd_step, caption_style=c_style, hook_phase=h_phase, hook_exit=ex_val, tether_p=tether_step / 6.0, b1_phase=b1_ph
                         )
                         pg.set_content(html_doc, wait_until="domcontentloaded", timeout=45000)
-                        last_geom_key = geom_key
-
-                    if not hide_subs:
-                        pg.evaluate(
-                            "(h) => new Promise((res) => { if (window.__setKaraoke) window.__setKaraoke(h); requestAnimationFrame(() => requestAnimationFrame(res)); })",
-                            kara_html,
-                        )
+                        last_entrance_key = entrance_key
+                        last_hook_step = hook_step
+                        last_b1_step = b1_step
+                        last_kara_key = ""
+                        if not hide_subs:
+                            pg.evaluate(
+                                "(args) => new Promise((res) => { if (window.__setKaraoke) window.__setKaraoke(args[0]); if (window.__setWaveBars) window.__setWaveBars(args[1]); requestAnimationFrame(() => requestAnimationFrame(res)); })",
+                                [kara_html, lin_p],
+                            )
+                            last_kara_key = word_key
+                        else:
+                            pg.evaluate(
+                                "(p) => new Promise((res) => { if (window.__setWaveBars) window.__setWaveBars(p); requestAnimationFrame(() => requestAnimationFrame(res)); })",
+                                lin_p,
+                            )
+                        last_wave_step = wave_step
+                    else:
+                        patch_hook = ""
+                        patch_b1 = ""
+                        if beat_idx == 0 and b1_mode != "mcq" and hook_step != last_hook_step:
+                            patch_hook = render_opening_hook_visual_html(card, phase=h_phase, anim_eased=e_val, hook_exit=ex_val)
+                            last_hook_step = hook_step
+                        if has_live_b1 and b1_step != last_b1_step:
+                            patch_b1 = render_center_widget_html(card, beat_idx, topic_hint=card.get("domain_label") or "", phase=b1_ph)
+                            last_b1_step = b1_step
+                        patch_kara = kara_html if (not hide_subs and word_key != last_kara_key) else None
+                        if patch_kara is not None:
+                            last_kara_key = word_key
+                        need_wave = (wave_step != last_wave_step)
+                        if need_wave:
+                            last_wave_step = wave_step
+                        if patch_hook or patch_b1 or patch_kara is not None or need_wave:
+                            pg.evaluate(
+                                "([hk, b1, kr, wp]) => new Promise((res) => { "
+                                "if (hk && window.__setHookHtml) window.__setHookHtml(hk); "
+                                "if (b1 && window.__setB1Html) window.__setB1Html(b1); "
+                                "if (kr !== null && window.__setKaraoke) window.__setKaraoke(kr); "
+                                "if (wp >= 0 && window.__setWaveBars) window.__setWaveBars(wp); "
+                                "requestAnimationFrame(() => requestAnimationFrame(res)); })",
+                                [patch_hook, patch_b1, patch_kara, lin_p if need_wave else -1.0],
+                            )
 
                     pg.screenshot(path=str(out_file), type="png", timeout=90000)
                     cache_frames[state_key] = out_file

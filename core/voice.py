@@ -536,10 +536,10 @@ def _normalize_text_for_english_tts(text: str) -> str:
 
 
 _HINGLISH_TO_DEVANAGARI_TECH: List[Tuple[str, str]] = [
-    # Brand & acronym phonetics first so TTS speaks `Mangesh Data AI` crisply instead of `mangeshdadai`
-    (r"\bMangesh\s+Data\s+AI\b", "मंगेश डेटा ए आई"),
+    # Brand & acronym phonetics first so TTS speaks `Mangesh Data AI` crisply instead of `mangeshdadai` / `data hai aai`
+    (r"\bMangesh\s+Data\s+AI\b", "मंगेश डेटा, ए. आई."),
     (r"\bMangesh\b", "मंगेश"),
-    (r"\bAI\b", "ए आई"),
+    (r"\bAI\b", "ए. आई."),
     # Context-sensitive `is` and `main` and `me` MUST run FIRST before tech nouns become Devanagari
     (r"\bis\s+(?=(?:tarah|wajah|case|query|table|column|baat|step|waqt|baar|problem|scenario|reason|example|question|interview|code|python|sql|liye)\b)", "इस "),
     (r"\bisliye\b", "इसलिए"),
@@ -900,6 +900,118 @@ _HINGLISH_TO_DEVANAGARI_TECH: List[Tuple[str, str]] = [
     (r"\btips\b", "टिप्स"),
     (r"\bma'am\b", "मैम"),
     (r"\bmaam\b", "मैम"),
+    # Additional everyday conversational Hinglish words so Hindi neural TTS never stumbles mid-phrase
+    (r"\bsamajh\b", "समझ"),
+    (r"\bsamjhenge\b", "समझेंगे"),
+    (r"\bsamajhte\b", "समझते"),
+    (r"\bpooch\b", "पूछ"),
+    (r"\bpooche\b", "पूछे"),
+    (r"\bpoochega\b", "पूछेगा"),
+    (r"\bpoochti\b", "पूछती"),
+    (r"\bdikhao\b", "दिखाओ"),
+    (r"\bdikhaoge\b", "दिखाओगे"),
+    (r"\bdikhta\b", "दिखता"),
+    (r"\bdikhti\b", "दिखती"),
+    (r"\bdikhate\b", "दिखाते"),
+    (r"\bsambhal\b", "संभाल"),
+    (r"\bsambhaloge\b", "संभालोगे"),
+    (r"\bsambhalte\b", "संभालते"),
+    (r"\brokna\b", "रोकना"),
+    (r"\bruk\b", "रुक"),
+    (r"\bruke\b", "रुके"),
+    (r"\brukega\b", "रुकेगा"),
+    (r"\bkhatam\b", "ख़त्म"),
+    (r"\bshuru\b", "शुरू"),
+    (r"\bchala\b", "चला"),
+    (r"\bchalao\b", "चलाओ"),
+    (r"\bchalega\b", "चलेगा"),
+    (r"\bchalte\b", "चलते"),
+    (r"\bbachne\b", "बचने"),
+    (r"\bbacha\b", "बचा"),
+    (r"\bbachega\b", "बचेगा"),
+    (r"\bbachenge\b", "बचेंगे"),
+    (r"\bbadiya\b", "बढ़िया"),
+    (r"\bbadhiya\b", "बढ़िया"),
+    (r"\btheek\b", "ठीक"),
+    (r"\bthik\b", "ठीक"),
+    (r"\bhaan\b", "हाँ"),
+    (r"\bnahin\b", "नहीं"),
+    (r"\braat\b", "रात"),
+    (r"\bsubah\b", "सुबह"),
+    (r"\bbaje\b", "बजे"),
+    (r"\bghante\b", "घंटे"),
+    (r"\bekdum\b", "एकदम"),
+    (r"\bhazaar\b", "हज़ार"),
+    (r"\bhazar\b", "हज़ार"),
+    (r"\blakh\b", "लाख"),
+    (r"\bcrore\b", "करोड़"),
+    (r"\bdus\b", "दस"),
+    (r"\bcheez\b", "चीज़"),
+    (r"\bcheezein\b", "चीज़ें"),
+    (r"\bwajah\b", "वजह"),
+    (r"\btarah\b", "तरह"),
+    (r"\bbaat\b", "बात"),
+    (r"\bbaatein\b", "बातें"),
+    (r"\btabhi\b", "तभी"),
+    (r"\bwarna\b", "वरना"),
+    (r"\bchahe\b", "चाहे"),
+    (r"\bshayad\b", "शायद"),
+    (r"\baksar\b", "अक्सर"),
+    (r"\bthoda\b", "थोड़ा"),
+    (r"\bthodi\b", "थोड़ी"),
+    (r"\bthode\b", "थोड़े"),
+    (r"\bsaara\b", "सारा"),
+    (r"\bsaari\b", "सारी"),
+    (r"\bsaare\b", "सारे"),
+    (r"\bmaine\b", "मैंने"),
+    (r"\btumne\b", "तुमने"),
+    (r"\baapne\b", "आपने"),
+    (r"\busne\b", "उसने"),
+    (r"\bisne\b", "इसने"),
+    (r"\bjisne\b", "जिसने"),
+    (r"\bkisne\b", "किसने"),
+    (r"\bhona\b", "होना"),
+    (r"\bhoke\b", "होके"),
+    (r"\bhonge\b", "होंगे"),
+    (r"\brehna\b", "रहना"),
+    (r"\bbanana\b", "बनाना"),
+    (r"\bdekhna\b", "देखना"),
+    (r"\bdekha\b", "देखा"),
+    (r"\bdekhenge\b", "देखेंगे"),
+    (r"\bdena\b", "देना"),
+    (r"\bdega\b", "देगा"),
+    (r"\bdegi\b", "देगी"),
+    (r"\bdenge\b", "देंगे"),
+    (r"\blena\b", "लेना"),
+    (r"\bgaya\b", "गया"),
+    (r"\bgayi\b", "गई"),
+    (r"\bgaye\b", "गए"),
+    (r"\baaya\b", "आया"),
+    (r"\baayi\b", "आयी"),
+    (r"\baaye\b", "आए"),
+    (r"\blaga\b", "लगा"),
+    (r"\blagi\b", "लगी"),
+    (r"\blage\b", "लगे"),
+    (r"\blagana\b", "लगाना"),
+    (r"\btaki\b", "ताकि"),
+    (r"\bkyu\b", "क्यूँ"),
+    (r"\bbeech\b", "बीच"),
+    (r"\bpaas\b", "पास"),
+    (r"\bpiche\b", "पीछे"),
+    (r"\bpeeche\b", "पीछे"),
+    (r"\bseedhe\b", "सीधे"),
+    (r"\bsidhe\b", "सीधे"),
+    (r"\bbada\b", "बड़ा"),
+    (r"\bbadi\b", "बड़ी"),
+    (r"\bbade\b", "बड़े"),
+    (r"\bpadega\b", "पड़ेगा"),
+    (r"\bpadegi\b", "पड़ेगी"),
+    (r"\bpadenge\b", "पड़ेंगे"),
+    (r"\bkhoye\b", "खोए"),
+    (r"\bkhoya\b", "खोया"),
+    (r"\byaar\b", "यार"),
+    (r"\bchhota\b", "छोटा"),
+    (r"\bchhote\b", "छोटे"),
 ]
 
 
@@ -928,7 +1040,11 @@ def _clean_tts_text(text: str, preserve_pauses: bool = False, voice: str = "") -
     cleaned = re.sub(r'\s*[—–]+\s*', ', ', cleaned)
     cleaned = re.sub(r'\s+-\s+', ', ', cleaned)
     cleaned = re.sub(r'\s*[:;]\s+', ', ', cleaned)
-    cleaned = cleaned.replace("`", "").replace("*", "").replace("#", "")
+    # Clean code/SQL arrows & equals so Edge-TTS reads naturally without awkward pauses
+    cleaned = re.sub(r'\s*=>\s*', ', ', cleaned)
+    cleaned = re.sub(r'\s*->\s*', ' to ', cleaned)
+    cleaned = re.sub(r'(?<=[A-Za-z0-9_])=(?=[A-Za-z0-9_\'"])', ' equals ', cleaned)
+    cleaned = cleaned.replace("()", " ").replace("`", "").replace("*", "").replace("#", "")
     # Split @handles and brand CamelCase (`@MangeshDataAI` -> `Mangesh Data AI`) before TTS normalization
     def _expand_handle(m: re.Match) -> str:
         tok = m.group(1)
@@ -942,6 +1058,8 @@ def _clean_tts_text(text: str, preserve_pauses: bool = False, voice: str = "") -
     v_low = str(voice or "").lower()
     if any(p in v_low for p in ("hi-in-", "mr-in-")):
         cleaned = _normalize_hinglish_for_hindi_tts(cleaned)
+        # Strip artificial commas before fluent Hindi conjunctions so Edge-TTS doesn't stall 400ms mid-thought
+        cleaned = re.sub(r",\s+(?=(?:और|तो|ताकि|इसलिए|क्योंकि|लेकिन|मगर|पर|वरना|या|aur|toh|taaki|isliye|kyunki|lekin|magar|par)\b)", " ", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r',\s*,+', ',', cleaned)
     cleaned = re.sub(r'\s+', ' ', cleaned).strip()
     return cleaned
@@ -1051,18 +1169,20 @@ def _synthesize_elevenlabs_sync(
         print(f"[Voice] ElevenLabs request failed ({e})")
         return False
 
-def _trim_tts_edge_silence(audio_path: Path, keep_start_sec: float = 0.04, keep_tail_sec: float = 0.12) -> None:
-    """Trims Edge-TTS bloated leading/trailing digital silence gently (-52dB) without clipping soft consonants."""
+def _trim_tts_edge_silence(audio_path: Path, keep_start_sec: float = 0.05, keep_tail_sec: float = 0.14) -> None:
+    """Trims Edge-TTS edge dead air & caps any jarring internal >200ms TTS stalls so speech flows naturally."""
     if not audio_path.exists() or audio_path.stat().st_size < 400:
         return
     tmp_trim = audio_path.with_suffix(".trim.mp3")
     try:
         filt = (
             f"aformat=sample_rates=44100:channel_layouts=stereo,"
-            f"silenceremove=start_periods=1:start_silence={keep_start_sec:.2f}:start_threshold=-52dB,"
+            f"silenceremove=start_periods=1:start_silence={keep_start_sec:.2f}:start_threshold=-58dB:"
+            f"stop_periods=-1:stop_duration=0.20:stop_threshold=-40dB,"
             f"areverse,"
-            f"silenceremove=start_periods=1:start_silence={keep_tail_sec:.2f}:start_threshold=-52dB,"
-            f"areverse"
+            f"silenceremove=start_periods=1:start_silence={keep_tail_sec:.2f}:start_threshold=-58dB,"
+            f"areverse,"
+            f"afade=t=in:st=0:d=0.008"
         )
         res = subprocess.run(
             [str(FFMPEG_EXE), "-y", "-i", str(audio_path.resolve()), "-filter:a", filt, "-c:a", "libmp3lame", "-b:a", "192k", str(tmp_trim.resolve())],
@@ -1090,11 +1210,11 @@ async def _synthesize_edge_tts_scene(text: str, output_path: Path, voice: str, t
     t_prof = get_tone_profile(tone)
     rate = str(t_prof["edge_base"]["rate"])
     pitch = str(t_prof["edge_base"]["pitch"])
-    use_pauses = bool(t_prof.get("use_pause_cadence")) or ("[pause]" in str(text).lower())
-    gap_sec = max(0.14, min(0.32, float(t_prof.get("pause_sec") or 0.20)))
-    tail_hold = max(0.0, min(0.45, float(t_prof.get("tail_hold_sec") or 0.0)))
+    use_pauses = "[pause]" in str(text).lower()
+    gap_sec = max(0.12, min(0.22, float(t_prof.get("pause_sec") or 0.16)))
+    tail_hold = max(0.0, min(0.35, float(t_prof.get("tail_hold_sec") or 0.0)))
 
-    beats = _split_pause_beats(str(text or ""), max_beats=3) if use_pauses else [str(text or "")]
+    beats = _split_pause_beats(str(text or ""), max_beats=2) if use_pauses else [str(text or "")]
     clean_beats = [_clean_tts_text(b, preserve_pauses=False, voice=voice) for b in beats]
     clean_beats = [b for b in clean_beats if b]
     if not clean_beats:
@@ -1222,12 +1342,13 @@ async def _synthesize_dual_dialogue_scene(
         raw_t = re.sub(r"\s+([,.!?])", r"\1", raw_t)
         raw_t = re.sub(r"^\s*[,;:\s]+|\s{2,}", " ", raw_t).strip()
         v_id_guess = clean_fem if spk == "female" else clean_male
-        # Preserve `...` and conversational cues (`Accha`, `Dekho`, `Ruko`, `Socho`) as real breath pauses!
-        txt_with_pauses = _clean_tts_text(raw_t, preserve_pauses=True, voice=v_id_guess)
-        sub_clauses = _split_pause_beats(txt_with_pauses, max_beats=3) if txt_with_pauses else []
-        for sub_c in sub_clauses:
-            clean_c = _clean_tts_text(sub_c, preserve_pauses=False, voice=v_id_guess)
-            if clean_c:
+        # Keep each speaker's complete turn in ONE continuous Edge-TTS synthesis call so neural prosody
+        # and human intonation flow uninterrupted (no mid-sentence digital cuts or teleprompter resets!).
+        clean_c = _clean_tts_text(raw_t, preserve_pauses=False, voice=v_id_guess)
+        if clean_c:
+            if turns and turns[-1][0] == spk:
+                turns[-1] = (spk, f"{turns[-1][1]}, {clean_c}")
+            else:
                 turns.append((spk, clean_c))
 
     if not turns:
@@ -1236,8 +1357,8 @@ async def _synthesize_dual_dialogue_scene(
     turn_files: List[Path] = []
     all_turn_tmp: List[Path] = []
     turn_metas: List[Tuple[str, str, float, str]] = []
-    gap_between_speakers = 0.42
-    gap_same_speaker_breath = 0.28
+    gap_between_speakers = 0.34
+    gap_same_speaker_breath = 0.16
 
     try:
         async def _run_turn(t_idx: int, spk: str, txt: str):
@@ -1246,16 +1367,16 @@ async def _synthesize_dual_dialogue_scene(
             v_id = clean_fem if spk == "female" else clean_male
             is_q = "?" in txt
             m_key = str(mood or "normal").lower().strip()
-            # Keep pitch subtle (+/-0..1Hz) so male voices like Madhur/Prabhat/Andrew never get rejected
-            rate_adj = 2 if m_key in ("curiosity", "happy_relief", "fun_smile") else (-3 if m_key in ("tension_stuck", "secret_whisper") else 0)
+            # Natural energetic human conversation rate (never slow teleprompter drawl; +0..1Hz subtle Q lift)
+            rate_adj = 2 if m_key in ("curiosity", "happy_relief", "fun_smile", "energetic") else (-2 if m_key in ("tension_stuck", "secret_whisper") else 0)
             is_fem_voice = any(k in v_id.lower() for k in ("swara", "neerja", "aarohi", "vivienne", "jenny", "ava", "emma"))
-            base_r = (0 if is_q else -1) if is_fem_voice else -3
-            eff_r = max(-10, min(8, base_r + rate_adj))
+            base_r = (6 if is_q else 5) if is_fem_voice else (5 if is_q else 4)
+            eff_r = max(-4, min(11, base_r + rate_adj))
             t_rate = f"{eff_r:+d}%"
             t_pitch = "+1Hz" if (is_fem_voice and is_q) else "+0Hz"
             ok_turn = await _edge_tts_save_with_retry(txt, v_id, tp, rate=t_rate, pitch=t_pitch, min_bytes=700)
             if ok_turn:
-                _trim_tts_edge_silence(tp, keep_start_sec=0.04, keep_tail_sec=0.18)
+                _trim_tts_edge_silence(tp, keep_start_sec=0.06, keep_tail_sec=0.14)
             return ok_turn, tp, spk, txt
 
         results = await asyncio.gather(*(_run_turn(t_idx, spk, txt) for t_idx, (spk, txt) in enumerate(turns)))
@@ -1462,7 +1583,7 @@ def generate_voiceover(
         _ensure_valid_audio(p)
         # Add brief 180ms opening breath on Scene 0 so Beat-0 hook SFX never clips syllable 1, plus tail pause
         try:
-            _pad_lead = 0.18 if i == 0 else 0.0
+            _pad_lead = 0.15 if i == 0 else 0.0
             _pad_tail = 0.0
             _vd_sc = sc.get("visual_data") or {}
             _is_mcq_q = (
@@ -1471,14 +1592,14 @@ def generate_voiceover(
                 and str((_vd_sc.get("card") or {}).get("answer_mode") or "").lower() == "mcq"
             )
             if _is_mcq_q:
-                _pad_tail = 2.0
+                _pad_tail = 1.8
             elif i < len(scenes) - 1:
                 if str(sc.get("visual_type") or "") == "v41_mock_interview_4k":
-                    _pad_tail = 0.55 if i % 2 == 0 else 0.42
+                    _pad_tail = 0.36 if i % 2 == 0 else 0.26
                 elif str(voice).startswith("dual:") or is_dual_tone(sc_tone):
-                    _pad_tail = 0.36
+                    _pad_tail = 0.26
                 elif _is_plain_edge or bool(sc_tone):
-                    _pad_tail = 0.22
+                    _pad_tail = 0.18
             if (_pad_lead >= 0.10 or _pad_tail >= 0.15) and p.exists() and p.stat().st_size > 400:
                 _pad_tmp = p.with_suffix(".pad.mp3")
                 _p_filt = []
@@ -1585,11 +1706,11 @@ def generate_voiceover(
         word_timestamps = []
 
     expected_word_cnt = sum(len(re.sub(r'\[pause\]', ' ', (sc.get("narration_hinglish") or sc.get("narration") or ""), flags=re.IGNORECASE).split()) for sc in scenes_with_timestamps)
-    if len(word_timestamps) < max(3, int(expected_word_cnt * 0.72)):
+    if len(word_timestamps) < max(3, int(expected_word_cnt * 0.58)):
         print(f"[Voice] Whisper alignment incomplete ({len(word_timestamps)}/{expected_word_cnt}), using scene-exact word alignment...")
         word_timestamps = _generate_fallback_word_timestamps(scenes_with_timestamps)
     else:
-        # Per-scene completeness guard: if Whisper dropped >30% words in any specific scene, heal that scene cleanly
+        # Per-scene completeness guard: if Whisper dropped >42% words in any specific scene, heal that scene cleanly
         healed_words: List[Dict[str, Any]] = []
         for sc in scenes_with_timestamps:
             st_t = float(sc.get("start_time", 0.0))
@@ -1597,7 +1718,7 @@ def generate_voiceover(
             sc_script = re.sub(r'\[pause\]', ' ', (sc.get("narration_hinglish") or sc.get("narration") or ""), flags=re.IGNORECASE).strip()
             sc_exp = len([w for w in sc_script.split() if any(ch.isalnum() for ch in w)])
             sc_ws = [w for w in word_timestamps if st_t - 0.12 <= float(w.get("start", 0.0)) < en_t - 0.02]
-            if sc_exp >= 4 and len(sc_ws) < int(sc_exp * 0.68):
+            if sc_exp >= 4 and len(sc_ws) < int(sc_exp * 0.58):
                 healed_words.extend(_generate_fallback_word_timestamps([sc]))
             else:
                 healed_words.extend(sc_ws)

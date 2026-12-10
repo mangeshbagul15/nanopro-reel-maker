@@ -922,16 +922,16 @@ def compute_synced_visual_progress(
     """
     prof = get_tone_profile(tone)
     lead = float(prof.get("visual_pace_lead", 1.0))
-    hold_cutoff = 0.84 if lead >= 1.10 else 0.93
+    hold_cutoff = 0.94 if lead >= 1.10 else 0.97
     if lin_p >= hold_cutoff:
         return 1.0
     if words:
         spoken = sum(1 for wd in words if float(wd.get("start", 0.0)) <= cur_t)
         word_p = spoken / max(1, len(words))
-        base_p = 0.72 * word_p + 0.28 * lin_p
+        base_p = 0.82 * word_p + 0.18 * lin_p
     else:
         base_p = lin_p
-    return min(1.0, max(0.0, base_p * lead))
+    return min(1.0, max(0.0, (base_p * lead) / hold_cutoff))
 
 
 def resolve_effective_tone(
@@ -1036,9 +1036,10 @@ def collect_sfx_timeline(
             return
         events.append({"time": ts, "sfx": sfx_name, "gain": round(float(gain), 3)})
 
-    # 1. Opening Pattern Interrupt right inside the 180ms pre-speech lead-in (never overlaps word 1)
-    _add(0.01, "pop_snap", 0.14)
+    # 1. Opening Pattern Interrupt right inside the opening breath lead-in
+    _add(0.01, "alert_ping" if str(aligned_scenes[0].get("sfx_cue") or "") == "alert_ping" else "pop_snap", 0.36)
 
+    _valid_wavs = {"alert_ping", "key_tick", "marker_scribble", "pop_snap", "sticky_pop", "success_chime", "whoosh"}
     all_words = word_timestamps or []
     for idx, sc in enumerate(aligned_scenes):
         st = float(sc.get("start_time", 0.0))
@@ -1047,7 +1048,16 @@ def collect_sfx_timeline(
         prof = TONE_PROFILES.get(eff_t, TONE_PROFILES[DEFAULT_CONCRETE_TONE])
 
         if idx > 0:
-            _add(st + 0.01, prof.get("default_sfx", "whoosh") if idx == 1 else "whoosh", 0.13)
+            explicit_sfx = str(sc.get("sfx_cue") or "").strip().lower()
+            cue_name = explicit_sfx if explicit_sfx in _valid_wavs else (prof.get("default_sfx", "whoosh") if idx == 1 else "whoosh")
+            if cue_name not in _valid_wavs:
+                cue_name = "whoosh"
+            _add(st + 0.01, cue_name, 0.36 if cue_name == "success_chime" else 0.32)
+
+        if str(sc.get("visual_type") or "") == "v41_mock_interview_4k" and idx == 1 and dur >= 4.0:
+            _add(st + dur * 0.42, "pop_snap", 0.28)
+        elif str(sc.get("visual_type") or "") == "v41_mock_interview_4k" and idx == 3 and dur >= 4.0:
+            _add(st + dur * 0.68, "success_chime", 0.36)
 
         sc_words = [
             w for w in all_words
@@ -1059,13 +1069,13 @@ def collect_sfx_timeline(
             p0 = float(act.get("start_p", 0.35))
             act_t = st + p0 * dur
             if verb == "disrupt_shake":
-                _add(act_t, "alert_ping", 0.13)
+                _add(act_t, "alert_ping", 0.32)
             elif verb == "state_flip":
-                _add(act_t + dur * 0.12, "success_chime", 0.12)
+                _add(act_t + dur * 0.12, "success_chime", 0.34)
             elif eff_t == "live_debug_pair" or str(sc.get("visual_type") or "") in ("code_terminal", "ide_split_workbench", "code_diff_split", "mac_terminal_stream_cast", "dual_sync_diagram_plus_code"):
-                _add(act_t, "key_tick", 0.11)
+                _add(act_t, "key_tick", 0.26)
             elif verb in ("filter_gate", "travel_token", "slot_reorder"):
-                _add(act_t, "pop_snap", 0.11)
+                _add(act_t, "pop_snap", 0.28)
 
     # Sort chronologically and scale clean upper cap smoothly for multi-scene deep dives
     events.sort(key=lambda e: e["time"])

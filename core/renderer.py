@@ -130,8 +130,9 @@ def render_final_reel(
 
     bgm_file_name = BGM_TRACK_MAP.get(str(bgm_style or "lofi_cyber").lower().strip(), "lofi_cyber_bgm.wav")
     bgm_vol = max(0.0, min(0.38, float(bgm_volume)))
+    bgm_eff_vol = max(0.0, min(0.48, bgm_vol * 1.55)) if bgm_vol >= 0.005 else 0.0
     bgm_path = (SFX_DIR / bgm_file_name) if bgm_file_name else None
-    has_bgm = (bgm_path is not None) and bgm_path.exists() and bgm_vol >= 0.005
+    has_bgm = (bgm_path is not None) and bgm_path.exists() and bgm_eff_vol >= 0.005
     has_subs = subtitles_path is not None and subtitles_path.exists()
     safe_subs_path = str(subtitles_path.resolve()).replace("\\", "/").replace(":", "\\:") if has_subs else ""
 
@@ -165,14 +166,14 @@ def render_final_reel(
 
     valid_sfx: List[Dict[str, Any]] = []
     if sfx_events:
-        for ev in sfx_events[:12]:
+        for ev in sfx_events[:16]:
             s_name = str(ev.get("sfx") or "").strip().lower()
             s_file = SFX_DIR / f"{s_name}.wav"
             if s_file.exists():
                 valid_sfx.append({
                     "path": s_file,
                     "delay_ms": max(0, int(round(float(ev.get("time", 0.0)) * 1000.0))),
-                    "gain": max(0.04, min(0.18, float(ev.get("gain", 0.13)))),
+                    "gain": max(0.18, min(0.50, float(ev.get("gain", 0.34)))),
                 })
                 inputs.extend(["-i", str(s_file.resolve())])
 
@@ -184,33 +185,39 @@ def render_final_reel(
     else:
         video_map = "0:v"
 
-    bed_labels: List[str] = []
-    sfx_base_idx = 2
-    if has_bgm:
-        filter_parts.append(f"[2:a]aformat=sample_rates=44100:channel_layouts=stereo,volume={bgm_vol:.2f}[bgm]")
-        bed_labels.append("[bgm]")
-        sfx_base_idx = 3
-
+    sfx_base_idx = 3 if has_bgm else 2
+    sfx_labels: List[str] = []
     for si, sx in enumerate(valid_sfx):
         in_i = sfx_base_idx + si
         ms = sx["delay_ms"]
         gn = sx["gain"]
         lbl = f"[sx{si}]"
-        # Trim SFX tail cleanly to <= 0.30s + soft fade-out so effects accent visuals cleanly without masking dialogue
+        # Let SFX rings play naturally up to 0.48s without choking before fade-out
         filter_parts.append(
-            f"[{in_i}:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:0.30,afade=t=out:st=0.16:d=0.14,adelay={ms}|{ms},volume={gn:.2f}{lbl}"
+            f"[{in_i}:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:0.48,afade=t=out:st=0.28:d=0.18,adelay={ms}|{ms},volume={gn:.2f}{lbl}"
         )
-        bed_labels.append(lbl)
+        sfx_labels.append(lbl)
 
-    if bed_labels:
-        # Uniform stereo voice + sidechain-ducked BGM/SFX bed so opening Beat-0 & spoken dialogue stay 100% clear
-        filter_parts.append("[1:a]aformat=sample_rates=44100:channel_layouts=stereo,asplit=2[sp_mix][sp_sc]")
-        if len(bed_labels) > 1:
-            filter_parts.append(f"{''.join(bed_labels)}amix=inputs={len(bed_labels)}:duration=longest:dropout_transition=0:normalize=0[bed_raw]")
+    if has_bgm or sfx_labels:
+        # Duck ONLY the continuous BGM track gently under voice; keep crisp transition SFX outside
+        # sidechaincompress so background pops/whooshes/chimes stay audible right on beat switches.
+        mix_inputs: List[str] = []
+        if has_bgm:
+            filter_parts.append("[1:a]aformat=sample_rates=44100:channel_layouts=stereo,asplit=2[sp_mix][sp_sc]")
+            filter_parts.append(f"[2:a]aformat=sample_rates=44100:channel_layouts=stereo,volume={bgm_eff_vol:.2f}[bgm]")
+            filter_parts.append("[bgm][sp_sc]sidechaincompress=threshold=0.028:ratio=2.2:attack=28:release=340:makeup=1[bgm_duck]")
+            mix_inputs.extend(["[sp_mix]", "[bgm_duck]"])
         else:
-            filter_parts.append(f"{bed_labels[0]}acopy[bed_raw]")
-        filter_parts.append("[bed_raw][sp_sc]sidechaincompress=threshold=0.016:ratio=3.8:attack=15:release=220:makeup=1[bed_duck]")
-        filter_parts.append("[sp_mix][bed_duck]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[a_out]")
+            filter_parts.append("[1:a]aformat=sample_rates=44100:channel_layouts=stereo[sp_mix]")
+            mix_inputs.append("[sp_mix]")
+
+        if len(sfx_labels) > 1:
+            filter_parts.append(f"{''.join(sfx_labels)}amix=inputs={len(sfx_labels)}:duration=longest:dropout_transition=0:normalize=0[sx_bus]")
+            mix_inputs.append("[sx_bus]")
+        elif len(sfx_labels) == 1:
+            mix_inputs.append(sfx_labels[0])
+
+        filter_parts.append(f"{''.join(mix_inputs)}amix=inputs={len(mix_inputs)}:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95[a_out]")
         audio_map = "[a_out]"
     else:
         audio_map = "1:a"
@@ -228,13 +235,50 @@ def render_final_reel(
         _run_ffmpeg(cmd)
     except Exception as e:
         print(f"[Renderer] Primary encode failed ({e}), falling back to low-memory High-Profile 4K CPU...")
+        fb_audio = audio_path
+        mixed_fb_wav = OUTPUT_DIR / f"mixed_fb_{timestamp}.wav"
+        if has_bgm or valid_sfx:
+            try:
+                am_cmd = [str(FFMPEG_EXE), "-y", "-i", str(audio_path.resolve())]
+                if has_bgm:
+                    am_cmd.extend(["-stream_loop", "-1", "-i", str(bgm_path.resolve())])
+                for sx in valid_sfx:
+                    am_cmd.extend(["-i", str(sx["path"].resolve())])
+                am_parts: List[str] = []
+                am_mix: List[str] = []
+                b_i = 2 if has_bgm else 1
+                sx_lbls: List[str] = []
+                for si, sx in enumerate(valid_sfx):
+                    lbl = f"[sx{si}]"
+                    am_parts.append(f"[{b_i + si}:a]aformat=sample_rates=44100:channel_layouts=stereo,atrim=0:0.48,afade=t=out:st=0.28:d=0.18,adelay={sx['delay_ms']}|{sx['delay_ms']},volume={sx['gain']:.2f}{lbl}")
+                    sx_lbls.append(lbl)
+                if has_bgm:
+                    am_parts.append("[0:a]aformat=sample_rates=44100:channel_layouts=stereo,asplit=2[sp][sc]")
+                    am_parts.append(f"[1:a]aformat=sample_rates=44100:channel_layouts=stereo,volume={bgm_eff_vol:.2f}[bgm]")
+                    am_parts.append("[bgm][sc]sidechaincompress=threshold=0.028:ratio=2.2:attack=28:release=340:makeup=1[bgmd]")
+                    am_mix.extend(["[sp]", "[bgmd]"])
+                else:
+                    am_parts.append("[0:a]aformat=sample_rates=44100:channel_layouts=stereo[sp]")
+                    am_mix.append("[sp]")
+                if len(sx_lbls) > 1:
+                    am_parts.append(f"{''.join(sx_lbls)}amix=inputs={len(sx_lbls)}:duration=longest:dropout_transition=0:normalize=0[sxb]")
+                    am_mix.append("[sxb]")
+                elif len(sx_lbls) == 1:
+                    am_mix.append(sx_lbls[0])
+                am_parts.append(f"{''.join(am_mix)}amix=inputs={len(am_mix)}:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95[outa]")
+                am_cmd.extend(["-filter_complex", ";".join(am_parts), "-map", "[outa]", "-c:a", "pcm_s16le", str(mixed_fb_wav.resolve())])
+                _run_ffmpeg(am_cmd)
+                if mixed_fb_wav.exists() and mixed_fb_wav.stat().st_size > 1000:
+                    fb_audio = mixed_fb_wav
+            except Exception:
+                fb_audio = audio_path
         # Keep true 4K resolution with minimal lookahead & stillimage crispness
         fallback_cmd = [
             str(FFMPEG_EXE), "-y",
             "-threads", "1", "-filter_threads", "1",
             "-f", "concat", "-safe", "0",
             "-i", str(concat_list_file.resolve()),
-            "-i", str(audio_path.resolve()),
+            "-i", str(fb_audio.resolve()),
             "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", "12", "-g", "60", "-threads", "1",
             "-x264-params", "ref=1:bframes=0:rc-lookahead=2:sync-lookahead=0:aq-mode=1",
             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p",
@@ -253,7 +297,7 @@ def render_final_reel(
                 "-threads", "1", "-filter_threads", "1",
                 "-f", "concat", "-safe", "0",
                 "-i", str(concat_list_file.resolve()),
-                "-i", str(audio_path.resolve()),
+                "-i", str(fb_audio.resolve()),
                 "-vf", "scale=1080:-2:flags=lanczos",
                 "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", "14", "-g", "60", "-threads", "1",
                 "-deblock", "0:0", "-x264-params", "ref=1:bframes=1:rc-lookahead=4:sync-lookahead=0:aq-mode=2:psy-rd=0.4,0.0",
@@ -265,6 +309,12 @@ def render_final_reel(
                 str(final_output_path.resolve())
             ]
             _run_ffmpeg(rescue_cmd)
+        finally:
+            if mixed_fb_wav.exists():
+                try:
+                    mixed_fb_wav.unlink()
+                except Exception:
+                    pass
 
     # Cleanup temporary frame files and concat manifest
     if concat_list_file.exists():
