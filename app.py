@@ -282,6 +282,110 @@ with st.sidebar:
     st.session_state.setdefault("gender_filter_pills", "All")
     st.session_state.setdefault("watermark_input", DEFAULT_WATERMARK)
 
+    # Helper: resolve exact single-voice tuple `(id, label)` for Interviewer / Candidate cast sync
+    _all_edge_catalog = VOICE_CATALOG.get("edge_tts", [])
+    _single_edge_pool = [(v["id"], v["label"]) for v in _all_edge_catalog if v.get("gender") in ("male", "female")]
+
+    def _find_single_edge_tuple(raw_vid: str, fallback_id: str = "hi-IN-MadhurNeural"):
+        target = str(raw_vid or "").strip()
+        for vid, vlbl in _single_edge_pool:
+            if vid == target:
+                return (vid, vlbl)
+        base = target.split("|", 1)[0]
+        for vid, vlbl in _single_edge_pool:
+            if vid.split("|", 1)[0] == base:
+                return (vid, vlbl)
+        for vid, vlbl in _single_edge_pool:
+            if vid == fallback_id:
+                return (vid, vlbl)
+        return _single_edge_pool[0]
+
+    def _sync_preset_to_session(preset_key: str) -> None:
+        _ps = dict(_all_presets.get(preset_key, {}).get("settings") or {})
+        if not _ps:
+            return
+        if _ps.get("tone_key") in TONE_PROFILES:
+            _tk = _ps["tone_key"]
+            st.session_state["tone_option_select"] = (_tk, TONE_PROFILES[_tk]["label"])
+            st.session_state["_prev_tone_option"] = _tk
+        if _ps.get("voice_provider"):
+            _vp_raw = str(_ps["voice_provider"])
+            st.session_state["voice_provider_radio"] = "ElevenLabs AI" if "ElevenLabs" in _vp_raw else "Edge-TTS (Free)"
+        if _ps.get("lang_filter"):
+            st.session_state["lang_filter_pills"] = _ps["lang_filter"]
+        if _ps.get("gender_filter"):
+            st.session_state["gender_filter_pills"] = _ps["gender_filter"]
+        if _ps.get("edge_voice_id"):
+            _ev_id = str(_ps["edge_voice_id"])
+            _match_ev = next(
+                ((v["id"], v["label"]) for v in _all_edge_catalog if v["id"] == _ev_id),
+                None,
+            )
+            if _match_ev:
+                st.session_state["edge_voice_select"] = _match_ev
+                st.session_state["_prev_edge_voice_id"] = _match_ev[0]
+            if _ev_id.startswith("dual:") and "+" in _ev_id:
+                _sp1, _sp2 = _ev_id.split("dual:", 1)[1].split("+", 1)
+                _t1 = _find_single_edge_tuple(_sp1, "hi-IN-SwaraNeural")
+                _t2 = _find_single_edge_tuple(_sp2, "hi-IN-MadhurNeural")
+                st.session_state["dual_int_voice"] = _t1
+                st.session_state["dual_cand_voice"] = _t2
+                st.session_state["_prev_dual_int"] = _t1[0]
+                st.session_state["_prev_dual_cand"] = _t2[0]
+        if _ps.get("dual_int_voice"):
+            _t1 = _find_single_edge_tuple(_ps["dual_int_voice"], "hi-IN-SwaraNeural")
+            st.session_state["dual_int_voice"] = _t1
+            st.session_state["_prev_dual_int"] = _t1[0]
+        if _ps.get("dual_cand_voice"):
+            _t2 = _find_single_edge_tuple(_ps["dual_cand_voice"], "hi-IN-MadhurNeural")
+            st.session_state["dual_cand_voice"] = _t2
+            st.session_state["_prev_dual_cand"] = _t2[0]
+        _fmt_opts_map = {
+            "9:16": ("9:16", "📱 9:16 Vertical (Reels / Shorts / TikTok - 1080x1920)"),
+            "16:9": ("16:9", "🖥️ 16:9 Widescreen (YouTube / Landscape - 1920x1080)"),
+            "1:1": ("1:1", "⏹️ 1:1 Square (Instagram / LinkedIn Post - 1080x1080)"),
+        }
+        _dur_opts_map = {
+            "auto": ("auto", "⚡ Dynamic / Auto (AI Decides Length & Scenes • No Limit) [Recommended]"),
+            "short": ("short", "⏱️ Quick Pacing (~30-45 sec • AI Decides Scenes)"),
+            "standard": ("standard", "🎬 Standard Pacing (~60-90 sec • AI Decides Scenes)"),
+            "deep_dive": ("deep_dive", "🧠 Deep-Dive Architecture (~90-240+ sec • AI Decides Scenes)"),
+        }
+        if _ps.get("aspect_ratio") in _fmt_opts_map:
+            st.session_state["format_aspect_select"] = _fmt_opts_map[_ps["aspect_ratio"]]
+        if _ps.get("duration_mode") in _dur_opts_map:
+            st.session_state["duration_depth_select"] = _dur_opts_map[_ps["duration_mode"]]
+        if _ps.get("visual_mode") == "pin_specialist":
+            st.session_state["visual_engine_mode_radio"] = "🎛️ Pin Single Specialist Engine (24 Modes)"
+        elif _ps.get("visual_mode") == "auto_omni":
+            st.session_state["visual_engine_mode_radio"] = "🧠 Auto Omni Smart Director (All Engines Unified) [Recommended]"
+        for _sk, _wk in (
+            ("mood_arc", "mood_arc_select"),
+            ("allow_secret_whisper", "allow_secret_whisper_chk"),
+            ("v2_clean_no_subs", "v2_clean_no_subs_chk"),
+            ("export_quality", "export_quality_select"),
+            ("bgm_style", "bgm_style_select"),
+            ("bgm_volume_pct", "bgm_volume_slider"),
+            ("caption_style", "caption_style_select"),
+            ("platform_safe_zone", "platform_safe_zone_select"),
+            ("audience_level", "audience_level_select"),
+            ("hook_style", "hook_style_select"),
+            ("cta_style", "cta_style_select"),
+            ("cta_keyword", "cta_keyword_input"),
+            ("enable_cam_actions", "enable_cam_actions_chk"),
+            ("enable_micro_sfx", "enable_micro_sfx_chk"),
+            ("quality_mode", "quality_gate_select"),
+            ("studio_v2_mode", "studio_v2_arch_select"),
+            ("dc_travel_mode", "dc_travel_mode_select"),
+        ):
+            if _sk in _ps:
+                st.session_state[_wk] = _ps[_sk]
+        if "indian_boy_vibe" in _ps:
+            _ibv_raw = _ps["indian_boy_vibe"]
+            _ibv_k = _ibv_raw[0] if isinstance(_ibv_raw, (list, tuple)) else str(_ibv_raw)
+            _ibv_match = next((o for o in INDIAN_BOY_STYLE_OPTIONS if o[0] == _ibv_k), INDIAN_BOY_STYLE_OPTIONS[0])
+            st.session_state["indian_boy_vibe_select"] = _ibv_match
+
     # ---------------------------------------------------------------------
     # 1. Popular Creator Profile Preset + Visual Style Engine
     # ---------------------------------------------------------------------
@@ -306,66 +410,12 @@ with st.sidebar:
         st.caption(f"⭐ {_user_preset_cnt} saved preset(s) available above.")
     _prev_preset_key = st.session_state.get("_prev_creator_preset", "custom")
     if _chosen_preset_key != _prev_preset_key and _chosen_preset_key != "custom":
-        _ps = dict(_all_presets.get(_chosen_preset_key, {}).get("settings") or {})
-        if _ps.get("tone_key") in TONE_PROFILES:
-            _tk = _ps["tone_key"]
-            st.session_state["tone_option_select"] = (_tk, TONE_PROFILES[_tk]["label"])
-            st.session_state["_prev_tone_option"] = _tk
-        if _ps.get("voice_provider"):
-            st.session_state["voice_provider_radio"] = _ps["voice_provider"]
-        if _ps.get("lang_filter"):
-            st.session_state["lang_filter_pills"] = _ps["lang_filter"]
-        if _ps.get("gender_filter"):
-            st.session_state["gender_filter_pills"] = _ps["gender_filter"]
-        if _ps.get("edge_voice_id"):
-            _match_ev = next(
-                ((v["id"], v["label"]) for v in VOICE_CATALOG.get("edge_tts", []) if v["id"] == _ps["edge_voice_id"]),
-                None,
-            )
-            if _match_ev:
-                st.session_state["edge_voice_select"] = _match_ev
-        _fmt_opts_map = {
-            "9:16": ("9:16", "📱 9:16 Vertical (Reels / Shorts / TikTok - 1080x1920)"),
-            "16:9": ("16:9", "🖥️ 16:9 Widescreen (YouTube / Landscape - 1920x1080)"),
-            "1:1": ("1:1", "⏹️ 1:1 Square (Instagram / LinkedIn Post - 1080x1080)"),
-        }
-        _dur_opts_map = {
-            "auto": ("auto", "⚡ Dynamic / Auto (AI Decides Length & Scenes • No Limit) [Recommended]"),
-            "short": ("short", "⏱️ Quick Pacing (~30-45 sec • AI Decides Scenes)"),
-            "standard": ("standard", "🎬 Standard Pacing (~60-90 sec • AI Decides Scenes)"),
-            "deep_dive": ("deep_dive", "🧠 Deep-Dive Architecture (~90-240+ sec • AI Decides Scenes)"),
-        }
-        if _ps.get("aspect_ratio") in _fmt_opts_map:
-            st.session_state["format_aspect_select"] = _fmt_opts_map[_ps["aspect_ratio"]]
-        if _ps.get("duration_mode") in _dur_opts_map:
-            st.session_state["duration_depth_select"] = _dur_opts_map[_ps["duration_mode"]]
-        if _ps.get("visual_mode") == "pin_specialist":
-            st.session_state["visual_engine_mode_radio"] = "🎛️ Pin Single Specialist Engine (24 Modes)"
-        elif _ps.get("visual_mode") == "auto_omni":
-            st.session_state["visual_engine_mode_radio"] = "🧠 Auto Omni Smart Director (All Engines Unified) [Recommended]"
-        for _sk, _wk in (
-            ("indian_boy_vibe", "indian_boy_vibe_select"),
-            ("mood_arc", "mood_arc_select"),
-            ("allow_secret_whisper", "allow_secret_whisper_chk"),
-            ("v2_clean_no_subs", "v2_clean_no_subs_chk"),
-            ("export_quality", "export_quality_select"),
-            ("bgm_style", "bgm_style_select"),
-            ("bgm_volume_pct", "bgm_volume_slider"),
-            ("caption_style", "caption_style_select"),
-            ("platform_safe_zone", "platform_safe_zone_select"),
-            ("audience_level", "audience_level_select"),
-            ("hook_style", "hook_style_select"),
-            ("cta_style", "cta_style_select"),
-            ("cta_keyword", "cta_keyword_input"),
-            ("enable_cam_actions", "enable_cam_actions_chk"),
-            ("enable_micro_sfx", "enable_micro_sfx_chk"),
-            ("quality_mode", "quality_gate_select"),
-            ("studio_v2_mode", "studio_v2_arch_select"),
-            ("dc_travel_mode", "dc_travel_mode_select"),
-        ):
-            if _sk in _ps:
-                st.session_state[_wk] = _ps[_sk]
+        _sync_preset_to_session(_chosen_preset_key)
     st.session_state["_prev_creator_preset"] = _chosen_preset_key
+    if _chosen_preset_key != "custom":
+        if st.button("🔄 Reset Controls to Selected Profile Defaults", key="reapply_preset_btn", width="stretch"):
+            _sync_preset_to_session(_chosen_preset_key)
+            st.rerun()
 
     # Resolve tone cleanly without duplicate conflicting dropdowns on the main sidebar
     _t_opt = st.session_state.get("tone_option_select", UI_TONE_OPTIONS[0])
@@ -391,10 +441,14 @@ with st.sidebar:
     else:
         voice_provider = "Microsoft Edge-TTS (Free & Fast)"
 
-    # Language & Gender filter pills (stacked cleanly so pill labels never clip in sidebar)
+    # Language & Gender filter pills (stacked cleanly; default safely to "All" if deselected)
+    if st.session_state.get("lang_filter_pills") is None:
+        st.session_state["lang_filter_pills"] = "All"
+    if st.session_state.get("gender_filter_pills") is None:
+        st.session_state["gender_filter_pills"] = "All"
     if hasattr(st, "pills"):
-        lang_filter = st.pills("Language", ["All", "🇺🇸 English", "🇮🇳 Hindi", "🇮🇳 Marathi"], key="lang_filter_pills")
-        gender_filter = st.pills("Voice Mode", ["All", "🗣️ Dual Pair", "👨 Male", "👩 Female"], key="gender_filter_pills")
+        lang_filter = st.pills("Language", ["All", "🇺🇸 English", "🇮🇳 Hindi", "🇮🇳 Marathi"], key="lang_filter_pills") or "All"
+        gender_filter = st.pills("Voice Mode", ["All", "🗣️ Dual Pair", "👨 Male", "👩 Female"], key="gender_filter_pills") or "All"
     else:
         lang_filter = st.radio("Language", ["All", "🇺🇸 English", "🇮🇳 Hindi", "🇮🇳 Marathi"], horizontal=True, key="lang_filter_pills")
         gender_filter = st.radio("Voice Mode", ["All", "🗣️ Dual Pair", "👨 Male", "👩 Female"], horizontal=True, key="gender_filter_pills")
@@ -452,13 +506,13 @@ with st.sidebar:
             voice_label = elevenlabs_voice_choice[1]
     else:
         elevenlabs_model_id = "eleven_flash_v2_5"
-        available_edge_voices = VOICE_CATALOG.get("edge_tts", [])
+        available_edge_voices = list(_all_edge_catalog)
         if l_filter_key != "all":
             available_edge_voices = [v for v in available_edge_voices if v.get("lang") == l_filter_key]
         if g_filter_key != "all":
             available_edge_voices = [v for v in available_edge_voices if v.get("gender") == g_filter_key]
         if not available_edge_voices:
-            available_edge_voices = VOICE_CATALOG.get("edge_tts", [])
+            available_edge_voices = list(_all_edge_catalog)
         edge_voice_options = [(v["id"], v["label"]) for v in available_edge_voices]
         if st.session_state.get("edge_voice_select") not in edge_voice_options:
             st.session_state["edge_voice_select"] = edge_voice_options[0]
@@ -472,30 +526,76 @@ with st.sidebar:
         chosen_voice = edge_voice_choice[0]
         voice_label = edge_voice_choice[1]
 
-        if is_dual_tone(chosen_tone) or str(chosen_voice).startswith("dual:"):
-            all_edge = VOICE_CATALOG.get("edge_tts", [])
-            fem_pool = [(v["id"], v["label"]) for v in all_edge if v.get("gender") == "female"]
-            male_pool = [(v["id"], v["label"]) for v in all_edge if v.get("gender") == "male"]
-            def_fem_id, def_male_id = ("hi-IN-SwaraNeural", "hi-IN-MadhurNeural")
-            if str(chosen_voice).startswith("dual:") and "+" in str(chosen_voice):
-                def_fem_id, def_male_id = str(chosen_voice).split("dual:", 1)[1].split("+", 1)
-            fem_idx = next((i for i, x in enumerate(fem_pool) if x[0] == def_fem_id), 0)
-            male_idx = next((i for i, x in enumerate(male_pool) if x[0] == def_male_id), 0)
-            with st.expander("🎭 Customize Female (Curious) + Male (Problem Solver) Voices", expanded=False):
-                use_custom_pair = st.checkbox("Override Preset Pair with Custom Female + Male Voices", value=False, key="dual_custom_toggle")
-                col_df, col_dm = st.columns(2)
-                with col_df:
-                    fem_pick = st.selectbox("👩 Female (Questions):", fem_pool, index=fem_idx, format_func=lambda x: x[1], key="dual_fem_voice")
-                with col_dm:
-                    male_pick = st.selectbox("👨 Male (Problem Solver):", male_pool, index=male_idx, format_func=lambda x: x[1], key="dual_male_voice")
-                if use_custom_pair:
-                    chosen_voice = f"dual:{fem_pick[0]}+{male_pick[0]}"
-                    voice_label = f"🗣️ Dual: {fem_pick[1].split('—')[0].strip()} + {male_pick[1].split('—')[0].strip()}"
-            if is_dual_tone(chosen_tone) and not str(chosen_voice).startswith("dual:"):
-                chosen_voice = f"dual:{fem_pick[0]}+{male_pick[0]}"
-                voice_label = f"🗣️ Dual: {fem_pick[1].split('—')[0].strip()} + {male_pick[1].split('—')[0].strip()}"
-            _fp = chosen_voice.split("dual:", 1)[1].split("+", 1) if str(chosen_voice).startswith("dual:") and "+" in str(chosen_voice) else ["hi-IN-SwaraNeural", "hi-IN-MadhurNeural"]
-            st.caption(f"🗣️ **Dual Dialogue Active:** Female (`{_fp[0].split('|')[0]}`) + Male (`{_fp[1].split('|')[0]}`) will alternate automatically across scenes.")
+        _ev_id_cur = str(edge_voice_choice[0])
+        _ev_id_prev = st.session_state.get("_prev_edge_voice_id", "")
+        if _ev_id_cur != _ev_id_prev:
+            st.session_state["_prev_edge_voice_id"] = _ev_id_cur
+            if _ev_id_cur.startswith("dual:") and "+" in _ev_id_cur:
+                _s1, _s2 = _ev_id_cur.split("dual:", 1)[1].split("+", 1)
+                _t1 = _find_single_edge_tuple(_s1, "hi-IN-SwaraNeural")
+                _t2 = _find_single_edge_tuple(_s2, "hi-IN-MadhurNeural")
+                st.session_state["dual_int_voice"] = _t1
+                st.session_state["dual_cand_voice"] = _t2
+                st.session_state["_prev_dual_int"] = _t1[0]
+                st.session_state["_prev_dual_cand"] = _t2[0]
+                st.session_state["_dual_cast_override_active"] = False
+            elif g_filter_key in ("male", "female"):
+                # Single-voice persona selected cleanly under Male/Female filter -> match both avatars/speakers cleanly
+                _ts = _find_single_edge_tuple(_ev_id_cur, "hi-IN-MadhurNeural")
+                st.session_state["dual_int_voice"] = _ts
+                st.session_state["dual_cand_voice"] = _ts
+                st.session_state["_prev_dual_int"] = _ts[0]
+                st.session_state["_prev_dual_cand"] = _ts[0]
+                st.session_state["_dual_cast_override_active"] = False
+
+        _is_mock_cur = (st.session_state.get("studio_v2_arch_select") == MOCK_INTERVIEW_4K_MODE)
+        if g_filter_key == "dual" or _ev_id_cur.startswith("dual:") or _is_mock_cur:
+            _lang_single = [v for v in _all_edge_catalog if v.get("gender") in ("male", "female") and (l_filter_key == "all" or v.get("lang") == l_filter_key)]
+            _other_single = [v for v in _all_edge_catalog if v.get("gender") in ("male", "female") and v not in _lang_single]
+            cast_pool = [(v["id"], v["label"]) for v in (_lang_single + _other_single)]
+            if "dual_int_voice" not in st.session_state or st.session_state["dual_int_voice"] not in cast_pool:
+                st.session_state["dual_int_voice"] = _find_single_edge_tuple("hi-IN-SwaraNeural")
+            if "dual_cand_voice" not in st.session_state or st.session_state["dual_cand_voice"] not in cast_pool:
+                st.session_state["dual_cand_voice"] = _find_single_edge_tuple("hi-IN-MadhurNeural")
+
+            with st.expander("🎭 Customize Interviewer + Candidate Voices (Male / Female)", expanded=(g_filter_key == "dual" or _is_mock_cur)):
+                col_di, col_dc = st.columns(2)
+                with col_di:
+                    int_pick = st.selectbox(
+                        "🎙️ Interviewer (Speaker 1):",
+                        cast_pool,
+                        format_func=lambda x: x[1],
+                        key="dual_int_voice",
+                    )
+                with col_dc:
+                    cand_pick = st.selectbox(
+                        "💬 Candidate (Speaker 2):",
+                        cast_pool,
+                        format_func=lambda x: x[1],
+                        key="dual_cand_voice",
+                    )
+
+            _cast_changed = (
+                int_pick[0] != st.session_state.get("_prev_dual_int", int_pick[0])
+                or cand_pick[0] != st.session_state.get("_prev_dual_cand", cand_pick[0])
+            )
+            st.session_state["_prev_dual_int"] = int_pick[0]
+            st.session_state["_prev_dual_cand"] = cand_pick[0]
+            if _cast_changed:
+                st.session_state["_dual_cast_override_active"] = True
+
+            # Use live Dual Cast pair whenever Dual mode / dual persona / explicit Cast pick is active
+            if _ev_id_cur.startswith("dual:") or g_filter_key == "dual" or st.session_state.get("_dual_cast_override_active", False):
+                chosen_voice = f"dual:{int_pick[0]}+{cand_pick[0]}"
+                _i_nm = int_pick[1].split("—")[0].strip()
+                _c_nm = cand_pick[1].split("—")[0].strip()
+                voice_label = f"🗣️ Dual: {_i_nm} + {_c_nm}"
+                _ig_tag = "👩 Female" if any(k in int_pick[0].lower() for k in ("swara", "neerja", "aarohi", "vivienne", "jenny", "ava", "emma")) else "👨 Male"
+                _cg_tag = "👩 Female" if any(k in cand_pick[0].lower() for k in ("swara", "neerja", "aarohi", "vivienne", "jenny", "ava", "emma")) else "👨 Male"
+                st.caption(f"🎭 **Live Dual Cast:** Interviewer `{_ig_tag}` (`{int_pick[0].split('|')[0]}`) + Candidate `{_cg_tag}` (`{cand_pick[0].split('|')[0]}`)")
+            else:
+                _sg_tag = "👩 Female" if any(k in _ev_id_cur.lower() for k in ("swara", "neerja", "aarohi", "vivienne", "jenny", "ava", "emma")) else "👨 Male"
+                st.caption(f"🎙️ **Single Voice Mode:** `{_sg_tag}` (`{_ev_id_cur.split('|')[0]}` — both avatars set to {_sg_tag})")
     
     st.session_state.setdefault("format_aspect_select", ("9:16", "📱 9:16 Vertical (Reels / Shorts / TikTok - 1080x1920)"))
     aspect_ratio = st.selectbox(
@@ -795,6 +895,8 @@ with st.sidebar:
                 "lang_filter": lang_filter or "All",
                 "gender_filter": gender_filter or "All",
                 "edge_voice_id": chosen_voice if not str(chosen_voice).startswith("elevenlabs:") else "",
+                "dual_int_voice": st.session_state["dual_int_voice"][0] if isinstance(st.session_state.get("dual_int_voice"), (list, tuple)) else "",
+                "dual_cand_voice": st.session_state["dual_cand_voice"][0] if isinstance(st.session_state.get("dual_cand_voice"), (list, tuple)) else "",
                 "aspect_ratio": aspect_ratio[0],
                 "export_quality": chosen_export_key,
                 "duration_mode": duration_option[0],

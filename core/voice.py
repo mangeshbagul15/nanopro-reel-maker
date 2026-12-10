@@ -96,13 +96,23 @@ VOICE_CATALOG = {
         {"id": "elevenlabs:SAz9YHcvj6GT2YYXdXww", "name": "River", "gender": "neutral", "lang": "english", "accent": "American", "tag": "Relaxed, Neutral & Informative", "label": "🇺🇸 River (Relaxed & Neutral - US)"}
     ],
     "edge_tts": [
-        # Dual Hinglish / Hindi / Multilingual Dialogue Pairs (Female Curious Q + Male Mentor Solver)
-        {"id": "dual:hi-IN-SwaraNeural+hi-IN-MadhurNeural", "name": "Swara & Madhur (Dual Hinglish)", "gender": "dual", "lang": "hindi", "accent": "Indian", "tag": "Dual Hinglish Q&A Dialogue", "label": "🗣️🇮🇳 Dual Hinglish: Swara (Curious Q) + Madhur (Mentor A) [Recommended Dual]"},
-        {"id": "dual:en-IN-NeerjaExpressiveNeural|hinglish+en-IN-PrabhatNeural|hinglish", "name": "Neerja & Prabhat (Dual Hinglish)", "gender": "dual", "lang": "hindi", "accent": "Indian", "tag": "Dual Indian Hinglish", "label": "🗣️🇮🇳 Dual Indian Hinglish: Neerja (Curious Q) + Prabhat (Mentor A)"},
-        {"id": "dual:en-US-EmmaMultilingualNeural|hi+en-US-AndrewMultilingualNeural|hi", "name": "Emma & Andrew (Dual Multilingual)", "gender": "dual", "lang": "hindi", "accent": "Multilingual", "tag": "Dual Expressive Hindi/EN", "label": "🗣️🎙️ Dual Multilingual Hindi/EN: Emma (Curious Q) + Andrew (Mentor A)"},
-        {"id": "dual:en-US-AvaMultilingualNeural|hi+en-US-BrianMultilingualNeural|hi", "name": "Ava & Brian (Dual Multilingual)", "gender": "dual", "lang": "hindi", "accent": "Multilingual", "tag": "Dual Caring Hindi/EN", "label": "🗣️🎙️ Dual Caring Hindi/EN: Ava (Curious Q) + Brian (Mentor A)"},
-        {"id": "dual:mr-IN-AarohiNeural+mr-IN-ManoharNeural", "name": "Aarohi & Manohar (Dual Marathi)", "gender": "dual", "lang": "marathi", "accent": "Indian", "tag": "Dual Marathi Q&A Dialogue", "label": "🗣️🇮🇳 Dual Marathi: Aarohi (Curious Q) + Manohar (Mentor A)"},
-        {"id": "dual:en-US-JennyNeural+en-US-ChristopherNeural", "name": "Jenny & Christopher (Dual English)", "gender": "dual", "lang": "english", "accent": "American", "tag": "Dual Tech English Q&A", "label": "🗣️🇺🇸 Dual Tech English: Jenny (Curious Q) + Christopher (Mentor A)"},
+        # Dual Hinglish / Hindi / Multilingual Dialogue Pairs (Female+Male, Male+Female, Male+Male, Female+Female)
+        {"id": "dual:hi-IN-SwaraNeural+hi-IN-MadhurNeural", "name": "Swara & Madhur (Female Q + Male A)", "gender": "dual", "lang": "hindi", "accent": "Indian", "tag": "Dual Hinglish Female+Male", "label": "🗣️🇮🇳 Dual Hinglish (👩 F + 👨 M): Swara + Madhur [Recommended Dual]"},
+        {"id": "dual:hi-IN-MadhurNeural+hi-IN-SwaraNeural", "name": "Madhur & Swara (Male Q + Female A)", "gender": "dual", "lang": "hindi", "accent": "Indian", "tag": "Dual Hinglish Male+Female", "label": "🗣️🇮🇳 Dual Hinglish (👨 M + 👩 F): Madhur (Interviewer) + Swara (Candidate)"},
+        {"id": "dual:hi-IN-MadhurNeural+en-IN-PrabhatNeural|hinglish", "name": "Madhur & Prabhat (Male + Male)", "gender": "dual", "lang": "hindi", "accent": "Indian", "tag": "Dual Hinglish Male+Male", "label": "🗣️🇮🇳 Dual Hinglish (👨 M + 👨 M): Madhur (Interviewer) + Prabhat (Candidate)"},
+        {"id": "dual:hi-IN-MadhurNeural+en-US-AndrewMultilingualNeural|hi", "name": "Madhur & Andrew (Male + Male)", "gender": "dual", "lang": "hindi", "accent": "Multilingual", "tag": "Dual Hinglish Male+Male", "label": "🗣️🇮🇳 Dual Hinglish (👨 M + 👨 M): Madhur (Interviewer) + Andrew (Candidate)"},
+        {"id": "dual:en-IN-PrabhatNeural|hinglish+en-IN-NeerjaExpressiveNeural|hinglish", "name": "Prabhat & Neerja (Male Q + Female A)", "gender": "dual", "lang": "hindi", "accent": "Indian", "tag": "Dual Indian Hinglish Male+Female", "label": "🗣️🇮🇳 Dual Indian Hinglish (👨 M + 👩 F): Prabhat + Neerja"},
+        {"id": "dual:en-IN-NeerjaExpressiveNeural|hinglish+en-IN-PrabhatNeural|hinglish", "name": "Neerja & Prabhat (Female Q + Male A)", "gender": "dual", "lang": "hindi", "accent": "Indian", "tag": "Dual Indian Hinglish Female+Male", "label": "🗣️🇮🇳 Dual Indian Hinglish (👩 F + 👨 M): Neerja + Prabhat"},
+        {"id": "dual:en-US-AndrewMultilingualNeural|hi+en-US-EmmaMultilingualNeural|hi", "name": "Andrew & Emma (Male Q + Female A)", "gender": "dual", "lang": "hindi", "accent": "Multilingual", "tag": "Dual Hindi/EN Male+Female", "label": "🗣️🎙️ Dual Hindi/EN (👨 M + 👩 F): Andrew + Emma"},
+        {"id": "dual:en-US-AndrewMultilingualNeural|hi+en-US-BrianMultilingualNeural|hi", "name": "Andrew & Brian (Male + Male)", "gender": "dual", "lang": "hindi", "accent": "Multilingual", "tag": "Dual Hindi/EN Male+Male", "label": "🗣️🎙️ Dual Hindi/EN (👨 M + 👨 M): Andrew + Brian"},
+        {"id": "dual:en-US-EmmaMultilingualNeural|hi+en-US-AndrewMultilingualNeural|hi", "name": "Emma & Andrew (Dual Multilingual)", "gender": "dual", "lang": "hindi", "accent": "Multilingual", "tag": "Dual Expressive Hindi/EN", "label": "🗣️🎙️ Dual Hindi/EN (👩 F + 👨 M): Emma + Andrew"},
+        {"id": "dual:en-US-AvaMultilingualNeural|hi+en-US-BrianMultilingualNeural|hi", "name": "Ava & Brian (Dual Multilingual)", "gender": "dual", "lang": "hindi", "accent": "Multilingual", "tag": "Dual Caring Hindi/EN", "label": "🗣️🎙️ Dual Hindi/EN (👩 F + 👨 M): Ava + Brian"},
+        {"id": "dual:hi-IN-SwaraNeural+en-IN-NeerjaExpressiveNeural|hinglish", "name": "Swara & Neerja (Female + Female)", "gender": "dual", "lang": "hindi", "accent": "Indian", "tag": "Dual Hinglish Female+Female", "label": "🗣️🇮🇳 Dual Hinglish (👩 F + 👩 F): Swara + Neerja"},
+        {"id": "dual:mr-IN-AarohiNeural+mr-IN-ManoharNeural", "name": "Aarohi & Manohar (Dual Marathi)", "gender": "dual", "lang": "marathi", "accent": "Indian", "tag": "Dual Marathi Q&A Dialogue", "label": "🗣️🇮🇳 Dual Marathi (👩 F + 👨 M): Aarohi + Manohar"},
+        {"id": "dual:mr-IN-ManoharNeural+mr-IN-AarohiNeural", "name": "Manohar & Aarohi (Male Q + Female A)", "gender": "dual", "lang": "marathi", "accent": "Indian", "tag": "Dual Marathi Male+Female", "label": "🗣️🇮🇳 Dual Marathi (👨 M + 👩 F): Manohar + Aarohi"},
+        {"id": "dual:en-US-ChristopherNeural+en-US-JennyNeural", "name": "Christopher & Jenny (Male Q + Female A)", "gender": "dual", "lang": "english", "accent": "American", "tag": "Dual Tech English Male+Female", "label": "🗣️🇺🇸 Dual English (👨 M + 👩 F): Christopher + Jenny"},
+        {"id": "dual:en-US-ChristopherNeural+en-US-GuyNeural", "name": "Christopher & Guy (Male + Male)", "gender": "dual", "lang": "english", "accent": "American", "tag": "Dual Tech English Male+Male", "label": "🗣️🇺🇸 Dual English (👨 M + 👨 M): Christopher + Guy"},
+        {"id": "dual:en-US-JennyNeural+en-US-ChristopherNeural", "name": "Jenny & Christopher (Dual English)", "gender": "dual", "lang": "english", "accent": "American", "tag": "Dual Tech English Q&A", "label": "🗣️🇺🇸 Dual English (👩 F + 👨 M): Jenny + Christopher"},
         # Hindi & Hinglish Male (Verified Live Synthesis)
         {"id": "hi-IN-MadhurNeural", "name": "Madhur", "gender": "male", "lang": "hindi", "accent": "Indian", "tag": "Native Hindi / Hinglish Tech", "label": "🇮🇳 Madhur — Native Hindi / Hinglish Tech (Male)"},
         {"id": "en-US-AndrewMultilingualNeural|hi", "name": "Andrew Multilingual (Hindi/EN)", "gender": "male", "lang": "hindi", "accent": "Multilingual", "tag": "Warm Confident Hindi/Hinglish", "label": "🎙️ Andrew — Warm Mentor Multilingual Hindi/EN (Male)"},
@@ -1148,13 +1158,17 @@ async def _synthesize_dual_dialogue_scene(
         if not isinstance(item, dict):
             continue
         spk_raw = str(item.get("speaker") or "male").strip().lower()
-        spk = "female" if spk_raw in ("female", "f", "she", "questioner", "curious", "girl", "student") else "male"
+        # Slot A (fem_voice) = Speaker 1 / Interviewer; Slot B (male_voice) = Speaker 2 / Candidate
+        spk = "female" if spk_raw in ("female", "f", "she", "questioner", "curious", "girl", "student", "interviewer", "speaker_a", "a", "1") else "male"
         raw_t = re.sub(
-            r"^\s*(?:female|male|she|he|questioner|solver|mentor|dost|host)\s*:\s*",
+            r"^\s*(?:female|male|she|he|questioner|solver|mentor|dost|host|interviewer|candidate)\s*:\s*",
             "",
             str(item.get("text") or "").strip(),
             flags=re.IGNORECASE,
         )
+        raw_t = re.sub(r"\b(?:sir|ma+['’]a*m|ma+am|madam)\b(?:\s*,\s*)?", "", raw_t, flags=re.IGNORECASE)
+        raw_t = re.sub(r"\s+([,.!?])", r"\1", raw_t)
+        raw_t = re.sub(r"^\s*[,;:\s]+|\s{2,}", " ", raw_t).strip()
         v_id_guess = clean_fem if spk == "female" else clean_male
         # Preserve `...` and conversational cues (`Accha`, `Dekho`, `Ruko`, `Socho`) as real breath pauses!
         txt_with_pauses = _clean_tts_text(raw_t, preserve_pauses=True, voice=v_id_guess)
@@ -1275,10 +1289,12 @@ def _synthesize_single_scene(
       into alternating turns whenever explicit `dialogue` turns are absent).
     Returns `dialogue_spans` (empty list for single-speaker scenes).
     """
+    raw_v = str(voice or "").strip()
     has_dialogue = isinstance(dialogue, list) and len(dialogue) >= 1
-    wants_dual = voice.startswith("dual:") or (has_dialogue and (is_dual_tone(tone) or len(dialogue) >= 2))
-    if is_dual_tone(tone) and not wants_dual:
-        wants_dual = True
+    explicit_single = bool(raw_v and not raw_v.startswith("dual:"))
+    wants_dual = raw_v.startswith("dual:") or (
+        not explicit_single and ((has_dialogue and (is_dual_tone(tone) or len(dialogue) >= 2)) or is_dual_tone(tone))
+    )
 
     if wants_dual:
         eff_dialogue: List[Dict[str, Any]] = []

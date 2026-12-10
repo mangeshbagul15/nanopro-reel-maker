@@ -45,6 +45,7 @@ from core.studio_mock_svg_widgets import (
     build_domain_svg_fallback,
     highlight_code_html,
     render_center_widget_html,
+    render_opening_hook_visual_html,
     sanitize_custom_svg,
 )
 
@@ -106,8 +107,9 @@ def _voice_is_female(voice_id: str) -> bool:
     if not v:
         return False
     return any(tok in v for tok in (
-        "swara", "neerja", "jenny", "aria", "ava", "emma", "sonia", "libby", "natasha",
-        "clara", "female", "woman", "girl", "ananya", "kavana", "sapna", "rachel", "sarah",
+        "swara", "neerja", "aarohi", "vivienne", "jenny", "aria", "ava", "emma", "sonia",
+        "libby", "natasha", "clara", "female", "woman", "girl", "ananya", "kavana",
+        "sapna", "rachel", "sarah", "alice", "lily", "matilda", "bella", "laura", "jessica",
     ))
 
 
@@ -117,11 +119,23 @@ def _resolve_avatar_genders(voice: str = "", tone: str = "") -> Tuple[str, str]:
     if v.lower().startswith("dual:") and "+" in v:
         v_first, v_second = v.split(":", 1)[1].split("+", 1)
         return ("female" if _voice_is_female(v_first) else "male", "female" if _voice_is_female(v_second) else "male")
+    if v:
+        g_single = "female" if _voice_is_female(v) else "male"
+        return (g_single, g_single)
     if is_dual_tone(tone):
         return ("female", "male")
-    if _voice_is_female(v):
-        return ("female", "female")
     return ("male", "male")
+
+
+def _strip_honorifics(text: str) -> str:
+    """Removes 'sir', 'ma'am', 'maa'am', 'maam', 'madam' cleanly while preserving punctuation."""
+    s = str(text or "")
+    if not s:
+        return ""
+    s = re.sub(r"\b(?:sir|ma+['’]a*m|ma+am|madam)\b(?:\s*,\s*)?", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"\s+([,.!?])", r"\1", s)
+    s = re.sub(r"^\s*[,;:\s]+|\s{2,}", " ", s)
+    return s.strip()
 
 
 def _extract_json_obj(text: str) -> Optional[Dict[str, Any]]:
@@ -574,11 +588,9 @@ def _generate_mock_interview_llm(
     theme = _resolve_domain_theme(topic)
     wm_handle = _watermark_handle(watermark)
     cta_tail = f"End beat 4 spoken text with: comment '{cta_keyword.strip().upper()}'!" if cta_style == "comment_keyword" and cta_keyword.strip() else f"End beat 4 spoken text with short natural Hinglish CTA mentioning {wm_handle}."
-    is_fem_int = str(int_gender or "").lower() == "female"
     gender_rule = (
-        'INTERVIEWER IS FEMALE (Swara): NEVER address her as "Sir"! Use "Ma\'am" naturally only once if helpful, or speak directly.'
-        if is_fem_int
-        else 'INTERVIEWER IS MALE: Candidate can speak naturally or say "Sir" casually without stiffness.'
+        'PEER DIALOGUE RULE: NEVER use honorifics like "Sir", "Ma\'am", "Maa\'am", "Maam", or "Madam" '
+        'anywhere in q_text, answer_intro, followup_q, followup_a, or beat_spoken! Both engineers talk naturally as modern peers ("Haan dekho", "Bilkul", "Good question").'
     )
     tone_dir = get_tone_directive(tone)
     mood_dir = mood_prompt_directive(mood_arc or "Curiosity Hook + Calm Breakdown", allow_secret_whisper=allow_secret_whisper) if mood_arc else ""
@@ -632,7 +644,7 @@ CREATIVE DIRECTOR RULES (NEVER make every video look identical!):
 5. UNIQUE, NON-REPETITIVE HUMAN HINGLISH VOICE (`beat_spoken`):
    - EVERY `beat_spoken` line MUST be natural conversational Roman HINGLISH (spoken Hindi verbs/grammar like "kya hota hai", "kyun fail hoti hai", "dekhte hain", "samjho" mixed naturally with English tech nouns — NEVER pure formal English!).
    - NEVER include speaker labels or names (`"Swara:"`, `"Madhur:"`, `"Swara, tell me"`) inside `beat_spoken`.
-   - STRICTLY FORBIDDEN REPETITIVE OPENERS: NEVER reuse fixed phrases like `"Accha, ek real scenario socho"` or `"Haan bilkul Ma'am, dekho"` across topics! Invent a FRESH, organic conversational opener every time matching the HOOK ANGLE and SCRIPT TONE above, with natural `...` breath cues.
+   - STRICTLY FORBIDDEN REPETITIVE OPENERS & HONORIFICS: NEVER reuse fixed phrases like `"Accha, ek real scenario socho"` or `"Haan bilkul"` crutches across topics, and NEVER say "Sir", "Ma'am", or "Madam"! Invent a FRESH, organic conversational opener every time matching the HOOK ANGLE and SCRIPT TONE above, with natural `...` breath cues.
 6. MANDATORY NON-EMPTY ON-SCREEN CARDS (`<= 115 chars` each):
    - EVERY card field (`q_text`, `answer_intro`, `followup_q`, `followup_a`, `verdict_hook`) MUST be non-empty (`>= 20 chars`). NEVER leave `followup_q` or `followup_a` blank!
 7. Provide EXACTLY 4 `beat_spoken` lines matching the 4 beats with `, ... ` breath cues.
@@ -651,6 +663,7 @@ Return ONLY valid JSON matching:
     "dialogue_labels": ["1. HOOK LABEL", "2. VISUAL ANSWER LABEL", "3. TRAP CHECK", "4. FINAL RULE"],
     "voice_mood_style": "steady_interview|incident_focused|analytical_debate|quiz_playful",
     "q_text": "Short Interviewer Hinglish question (<=125 chars)",
+    "hook_visual": {{"archetype": "pruning|pipeline|sql|lakehouse|code", "title": "Opening visual hook title (<=42 chars)", "subtitle": "1-line visual concept teaser for Beat 1 (<=75 chars)", "shapes": ["Shape Concept 1", "Shape Concept 2", "Shape Concept 3"]}},
     "answer_intro": "1-line Candidate transition comment (<=95 chars)",
     "svg_title": "For custom_svg: crisp 3-4 word diagram title",
     "svg_nodes": [{{"title": "NODE 1", "sub1": "Short line 1", "sub2": "Short line 2"}}, {{"title": "NODE 2", "sub1": "Short line 1", "sub2": "Short line 2"}}, {{"title": "NODE 3", "sub1": "Short line 1", "sub2": "Short line 2"}}],
@@ -784,11 +797,26 @@ def generate_mock_interview_4k_timeline(
     if len(str(card.get("verdict_hook") or "").strip()) < 6:
         card["verdict_hook"] = _summarize_beat_for_card(card["followup_a"], 52) or "Validate Early + Idempotent State + Fast Rollback"
 
-    if int_g == "female":
-        for _fk in ("q_text", "answer_intro", "followup_q", "followup_a"):
-            if card.get(_fk):
-                card[_fk] = re.sub(r"\bSir\b", "Ma'am", str(card[_fk]), flags=re.IGNORECASE)
-        card["beat_spoken"] = [re.sub(r"\bSir\b", "Ma'am", str(b), flags=re.IGNORECASE) for b in card["beat_spoken"]]
+    for _fk in ("q_text", "answer_intro", "followup_q", "followup_a", "verdict_hook", "why_selected", "versus_winner"):
+        if card.get(_fk):
+            card[_fk] = _strip_honorifics(str(card[_fk]))
+    for _lk in ("theory_points", "flow_steps", "memory_keywords"):
+        _arr = card.get(_lk)
+        if isinstance(_arr, list):
+            for _item in _arr:
+                if isinstance(_item, dict):
+                    for _subk in ("title", "desc", "key", "note"):
+                        if _item.get(_subk):
+                            _item[_subk] = _strip_honorifics(str(_item[_subk]))
+    if isinstance(card.get("mcq_options"), list):
+        card["mcq_options"] = [_strip_honorifics(str(o)) for o in card["mcq_options"]]
+    if isinstance(card.get("hook_visual"), dict):
+        for _hk in ("title", "subtitle"):
+            if card["hook_visual"].get(_hk):
+                card["hook_visual"][_hk] = _strip_honorifics(str(card["hook_visual"][_hk]))
+        if isinstance(card["hook_visual"].get("shapes"), list):
+            card["hook_visual"]["shapes"] = [_strip_honorifics(str(s)) for s in card["hook_visual"]["shapes"]]
+    card["beat_spoken"] = [_strip_honorifics(str(b)) for b in card["beat_spoken"]]
     round_hint, round_explicit = _extract_round_number(topic)
     if round_explicit or not str(card.get("round_label") or "").strip():
         card["round_label"] = round_hint
@@ -805,7 +833,8 @@ def generate_mock_interview_4k_timeline(
 
     roles = ["hook", "solution", "problem", "cta"]
     sfx_map = ["alert_ping", "switch_pop", "click_snap", "success_chime"]
-    want_dual = is_dual_tone(tone) or str(voice or "").startswith("dual:")
+    _v_str = str(voice or "").strip()
+    want_dual = _v_str.startswith("dual:") or (not _v_str and is_dual_tone(tone))
 
     scenes: List[Dict[str, Any]] = []
     ans_mode_est = str(card.get("answer_mode") or "theory").lower()
@@ -819,7 +848,7 @@ def generate_mock_interview_4k_timeline(
         wc = max(8, len(nar.split()))
         extra_s = 2.0 if (idx == 0 and ans_mode_est == "mcq") else 0.6
         dur = max(4.2, min(48.0, round(wc / 2.15 + extra_s, 2)))
-        spk_role = "female" if idx in (0, 2) else "male"
+        spk_role = "interviewer" if idx in (0, 2) else "candidate"
         sc_obj: Dict[str, Any] = {
             "scene_id": idx + 1,
             "role": roles[idx],
@@ -894,6 +923,7 @@ def _build_mock_interview_4k_html(
     platform_safe_zone: str = "instagram_reels",
     mcq_countdown_step: int = -1,
     caption_style: str = "karaoke_pop",
+    hook_phase: float = 0.62,
 ) -> str:
     theme = dict(card.get("theme") or _resolve_domain_theme(card.get("domain_label") or ""))
     acc = theme.get("accent", "#38BDF8")
@@ -976,6 +1006,7 @@ def _build_mock_interview_4k_html(
             f'<div class="b-head bh-i"><span>{lbl_q}</span><span>Interviewer</span></div>'
             f'<div class="msg{" big" if beat_idx == 0 else ""}">{q_txt}</div></div></div>'
         )
+        open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase) if beat_idx == 0 else ""
         n_a = (
             f'<div class="t-row{dim_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
             f'<div class="t-dot d-c"></div>'
@@ -1008,17 +1039,19 @@ def _build_mock_interview_4k_html(
             f'<div><div class="v-lbl">&#127919; Key Takeaway</div><div class="v-txt">{verdict}</div></div>'
             f'<div class="v-badge">SAVE REEL</div></div>'
         ) if beat_idx >= 3 else ""
-        stage_body = f'<div class="timeline">{n_q}{n_a}{n_fq}{n_fa}</div>{verdict_html}'
+        stage_body = f'<div class="timeline">{n_q}{open_hook_html}{n_a}{n_fq}{n_fa}</div>{verdict_html}'
 
     # --- LAYOUT B: HERO STAGE SPOTLIGHT (Architecture SVG / Diff / Matrix / Table / Benchmark) ---
     elif layout_mode == "stage_spotlight" and ans_mode != "mcq":
         if beat_idx == 0:
+            open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase)
             stage_body = (
                 f'<div class="row-l"{_anim_style(True, anim_eased)}>'
                 f'{_avatar_html("interviewer", True, "Interviewer", gender=int_g)}'
                 f'<div class="glass-tile gt-i is-active"><div class="glint"></div>'
                 f'<div class="b-head bh-i"><span>{lbl_q}</span><span>Interviewer</span></div>'
                 f'<div class="msg big">{q_txt}</div></div></div>'
+                f'{open_hook_html}'
             )
         else:
             q_strip = (
@@ -1033,7 +1066,7 @@ def _build_mock_interview_4k_html(
             hero_stage = (
                 f'<div class="hero-stage gt-c{dim_cls(is_b1)}{act_cls(is_b1)}"{_anim_style(is_b1, anim_eased)}>'
                 f'<div class="glint"></div>'
-                f'<div class="hs-head"><div class="hs-l">{_avatar_html("candidate", is_b1, "Candidate", gender=cand_g)}<span class="hs-lbl">{lbl_a}</span></div>{think_tag}</div>'
+                f'<div class="hs-head"><div class="hs-l">{_avatar_html("candidate", False, "Candidate", gender=cand_g)}<span class="hs-lbl">{lbl_a}</span></div>{think_tag}</div>'
                 f'<div class="hs-body">{ans_inner}</div>'
                 f'</div>'
             )
@@ -1089,6 +1122,7 @@ def _build_mock_interview_4k_html(
             f'<div class="b-head bh-i"><span>{lbl_q}</span><span>{q_sub_hdr}</span></div>'
             f'<div class="{q_msg_cls}">{q_txt}</div>{q_extra}</div></div>'
         )
+        open_hook_html = render_opening_hook_visual_html(card, phase=hook_phase) if (beat_idx == 0 and ans_mode != "mcq") else ""
         row_a = ""
         if beat_idx >= 1:
             ans_inner, ans_tag = _build_ans_inner()
@@ -1119,7 +1153,7 @@ def _build_mock_interview_4k_html(
             f'<div><div class="v-lbl">&#127919; Key Takeaway &amp; Memory Hook</div><div class="v-txt">{verdict}</div></div>'
             f'<div class="v-badge">SAVE REEL</div></div>'
         ) if beat_idx >= 3 else ""
-        stage_body = f"{row_q}{row_a}{row_fq}{row_fa}{verdict_html}"
+        stage_body = f"{row_q}{open_hook_html}{row_a}{row_fq}{row_fa}{verdict_html}"
 
     hook_pill_html = f'<span class="phook">&#128293; {hook_badge}</span>' if hook_badge else ""
     c_style = str(caption_style or "karaoke_pop").lower().strip()
@@ -1390,12 +1424,13 @@ def render_mock_interview_4k_scene_frames(
                     anim_eased = 1.0 - (1.0 - anim_raw) ** 3
                     anim_step = 6 if anim_raw >= 0.99 else min(5, max(0, int(round(anim_eased * 6))))
                     show_thinking = (beat_idx == 1 and el_t <= 0.45)
+                    hook_step = min(16, int(lin_p * 16)) if beat_idx == 0 else -1
                     cd_step = -1
                     if beat_idx == 0 and str(card.get("answer_mode") or "").lower() == "mcq":
                         rem_t = max(0.0, duration - el_t)
                         if el_t >= max(1.2, duration - 2.35):
                             cd_step = 3 if rem_t <= 0.35 else (2 if rem_t <= 1.0 else (1 if rem_t <= 1.65 else 0))
-                    geom_key = f"{anim_step}:{int(show_thinking)}:{cd_step}"
+                    geom_key = f"{anim_step}:{int(show_thinking)}:{cd_step}:{hook_step}"
 
                     if hide_subs or not nar_words:
                         kara_html = ""
@@ -1435,8 +1470,9 @@ def render_mock_interview_4k_scene_frames(
 
                     if geom_key != last_geom_key:
                         e_val = 1.0 if anim_step == 6 else (anim_step / 6.0)
+                        h_phase = (hook_step / 16.0) if hook_step >= 0 else 0.62
                         html_doc = _build_mock_interview_4k_html(
-                            card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone, mcq_countdown_step=cd_step, caption_style=c_style
+                            card, w, h, beat_idx=beat_idx, anim_eased=e_val, show_thinking=show_thinking, hide_subs=hide_subs, platform_safe_zone=platform_safe_zone, mcq_countdown_step=cd_step, caption_style=c_style, hook_phase=h_phase
                         )
                         pg.set_content(html_doc, wait_until="domcontentloaded", timeout=45000)
                         last_geom_key = geom_key
@@ -1515,16 +1551,15 @@ def generate_mock_interview_portrait_thumbnail(
     style_name = style_names[v_idx]
 
     if v_idx == 0:
+        _open_hook = render_opening_hook_visual_html(c_data, phase=0.62)
         inner = f"""
         <div class="hdr"><div class="wl"><span class="at">@</span><span class="wt">{brand_a}<span>{brand_b}</span></span></div><span class="tg">MOCK INTERVIEW</span></div>
         <div class="pr"><span class="p1">{r_lbl}</span><span class="p2">{d_lbl}</span><span class="p3">{m_bdg}</span></div>
-        <div class="duo-row">
-          <div class="avbox blue"><img src="{int_uri}"/><span>INTERVIEWER</span></div>
-          <div class="vs-m">VS</div>
-          <div class="avbox green"><img src="{cand_uri}"/><span>CANDIDATE</span></div>
+        <div class="qcard">
+          <div class="inline-av"><img src="{int_uri}"/><div><div class="qt-h">1. INTERVIEWER ASKS</div><div class="qt-b">{q_txt}</div></div></div>
         </div>
-        <div class="qcard"><div class="qt-h">1. INTERVIEWER ASKS</div><div class="qt-b">{q_txt}</div></div>
-        <div class="cta"><span>Answer + Follow-up Inside</span><span class="btn">WATCH REEL &#9654;</span></div>
+        {_open_hook}
+        <div class="cta"><span>{_ig.upper()} INTERVIEWER &bull; {_cg.upper()} CANDIDATE</span><span class="btn">WATCH REEL &#9654;</span></div>
         """
     elif v_idx == 1:
         inner = f"""
@@ -1588,6 +1623,7 @@ html,body{{width:1080px;height:1920px;overflow:hidden;font-family:'Segoe UI','Ar
 .cta{{background:#151A24;border:1px solid rgba(148,163,184,0.22);border-radius:18px;padding:16px 22px;display:flex;justify-content:space-between;align-items:center;color:#D2D9E3;font-size:22px;font-weight:400}}
 .cta.glow{{border-color:{acc}}}
 .btn{{background:#172536;border:1px solid {acc};color:#C8D7E6;padding:9px 19px;border-radius:11px;font-size:19.5px;font-weight:400}}
+{WIDGET_CSS}
 </style></head>
 <body><div class="safe">{inner}</div></body></html>"""
 

@@ -9,6 +9,7 @@ and simple readable code snippets.
 from __future__ import annotations
 
 import html
+import math
 import re
 from typing import Any, Dict, List, Optional
 
@@ -352,6 +353,187 @@ def render_center_widget_html(card: Dict[str, Any], beat_idx: int, topic_hint: s
     return f'{intro_html}<div class="pts">{pt_html}</div>{m_html}'
 
 
+def _detect_hook_archetype(hint: str) -> str:
+    low = f" {str(hint or '').lower()} "
+    if any(k in low for k in ("snowflake", "micro-partition", "prun", "cluster", "cache", "warehouse")):
+        return "pruning"
+    if any(k in low for k in ("sql", "join", "window", "cte", "rank", "having", "group", "index", "query")):
+        return "sql"
+    if any(k in low for k in ("ci/cd", "cicd", "airflow", "dag", "batch", "eod", "bod", "sla", "rollback", "checkpoint", "restart", "etl", "pipeline")):
+        return "pipeline"
+    if any(k in low for k in ("aws", "s3", "glue", "athena", "lake", "spark", "kafka", "stream", "iceberg", "delta")):
+        return "lakehouse"
+    return "code"
+
+
+def render_opening_hook_visual_html(card: Dict[str, Any], phase: float = 0.62) -> str:
+    """
+    Renders an animated, topic-specific visual hook (objects, geometric shapes, moving pulse,
+    and highlight pills) ONLY during Beat 0 when the Interviewer introduces the question,
+    and also drives the Beat-0 Portrait Thumbnail cover.
+    """
+    ph = max(0.0, min(1.0, float(phase)))
+    hv = card.get("hook_visual") if isinstance(card.get("hook_visual"), dict) else {}
+    topic_ctx = " ".join([
+        str(card.get("domain_label") or ""),
+        str(card.get("q_text") or ""),
+        str(hv.get("title") or ""),
+        str(hv.get("archetype") or ""),
+    ])
+    arch = str(hv.get("archetype") or "").strip().lower()
+    if arch not in ("pruning", "pipeline", "sql", "lakehouse", "code"):
+        arch = _detect_hook_archetype(topic_ctx)
+
+    defaults = {
+        "pruning": {
+            "title": "Micro-Partition Pruning Engine",
+            "sub": "Skips cold partitions & targets exact header range",
+            "shapes": ["Header Min/Max", "90% Scan Skip", "Target Block Hit"],
+        },
+        "pipeline": {
+            "title": "Fault-Tolerant Pipeline Architecture",
+            "sub": "Checkpoint gates protect state & enable fast rollback",
+            "shapes": ["Validation Gate", "Checkpoint Lock", "Safe Recovery"],
+        },
+        "sql": {
+            "title": "SQL Execution & Key Matching",
+            "sub": "Filter early & compute grouped window frames cleanly",
+            "shapes": ["Row Filter Path", "Key Hash Match", "Ranked Output"],
+        },
+        "lakehouse": {
+            "title": "Layered Lakehouse Data Flow",
+            "sub": "Streams raw events cleanly into governed gold tables",
+            "shapes": ["Bronze Raw", "Silver Clean", "Gold ACID Serve"],
+        },
+        "code": {
+            "title": "Core System Architecture",
+            "sub": "Decoupled execution & fault isolation under load",
+            "shapes": ["Fast Execution", "Memory Guard", "Scale Ready"],
+        },
+    }[arch]
+
+    hv_title = _esc(str(hv.get("title") or defaults["title"])[:46])
+    hv_sub = _esc(str(hv.get("subtitle") or defaults["sub"])[:84])
+    raw_shapes = [str(x).strip() for x in (hv.get("shapes") or defaults["shapes"]) if str(x).strip()][:3]
+    while len(raw_shapes) < 3:
+        raw_shapes.append(defaults["shapes"][len(raw_shapes)])
+
+    # Animated geometric coordinates driven smoothly by phase [0.0 .. 1.0]
+    sweep_x = int(76 + 650 * (0.5 - 0.5 * math.cos(ph * math.pi)))
+    orb_x = int(156 + 548 * ph)
+    pulse_r = round(10 + 10 * abs(math.sin(ph * math.pi * 2)), 1)
+    bob_y = round(6 * math.sin(ph * math.pi * 2), 1)
+    flow_t1 = (ph * 1.2) % 1.0
+    flow_t2 = (ph * 1.2 + 0.35) % 1.0
+
+    if arch == "pruning":
+        svg = (
+            '<svg viewBox="0 0 860 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
+            'style="display:block;max-height:260px;font-family:\'Arial\',\'Roboto\',sans-serif;">'
+            '<rect x="28" y="24" width="804" height="202" rx="18" fill="#10151E" stroke="#293E54" stroke-width="1.5"/>'
+            '<rect x="64" y="64" width="144" height="122" rx="14" fill="#151B26" stroke="#2D384A" stroke-width="1.5"/>'
+            '<text x="136" y="114" text-anchor="middle" fill="#8D9BB0" font-size="22" font-weight="400">PART 01</text>'
+            '<text x="136" y="152" text-anchor="middle" fill="#6F7D91" font-size="19" font-weight="400">SKIPPED</text>'
+            '<rect x="234" y="64" width="144" height="122" rx="14" fill="#151B26" stroke="#2D384A" stroke-width="1.5"/>'
+            '<text x="306" y="114" text-anchor="middle" fill="#8D9BB0" font-size="22" font-weight="400">PART 02</text>'
+            '<text x="306" y="152" text-anchor="middle" fill="#6F7D91" font-size="19" font-weight="400">SKIPPED</text>'
+            '<rect x="404" y="64" width="144" height="122" rx="14" fill="#151B26" stroke="#2D384A" stroke-width="1.5"/>'
+            '<text x="476" y="114" text-anchor="middle" fill="#8D9BB0" font-size="22" font-weight="400">PART 03</text>'
+            '<text x="476" y="152" text-anchor="middle" fill="#6F7D91" font-size="19" font-weight="400">SKIPPED</text>'
+            f'<rect x="588" y="{54 + bob_y}" width="212" height="140" rx="16" fill="#13241E" stroke="#3D856B" stroke-width="2"/>'
+            f'<line x1="{sweep_x}" y1="36" x2="{sweep_x}" y2="214" stroke="#4D85A6" stroke-width="2" stroke-dasharray="6 5" opacity="0.72"/>'
+            f'<circle cx="{sweep_x}" cy="125" r="{pulse_r}" fill="rgba(83,145,181,0.16)" stroke="#5F98BA" stroke-width="1.5"/>'
+            f'<text x="694" y="{108 + bob_y}" text-anchor="middle" fill="#8AC4AD" font-size="25" font-weight="400">TARGET P10</text>'
+            f'<text x="694" y="{148 + bob_y}" text-anchor="middle" fill="#D2D9E3" font-size="20" font-weight="400">ACTIVE HIT</text>'
+            '</svg>'
+        )
+    elif arch == "pipeline":
+        svg = (
+            '<svg viewBox="0 0 860 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
+            'style="display:block;max-height:260px;font-family:\'Arial\',\'Roboto\',sans-serif;">'
+            '<rect x="28" y="24" width="804" height="202" rx="18" fill="#10151E" stroke="#293E54" stroke-width="1.5"/>'
+            '<line x1="156" y1="126" x2="704" y2="126" stroke="#2C4259" stroke-width="4" stroke-dasharray="10 7"/>'
+            '<circle cx="156" cy="126" r="46" fill="#17202E" stroke="#4D88AD" stroke-width="2"/>'
+            '<text x="156" y="133" text-anchor="middle" fill="#B8CEE0" font-size="21" font-weight="400">SOURCE</text>'
+            f'<polygon points="430,{64 + bob_y} 494,{126 + bob_y} 430,{188 + bob_y} 366,{126 + bob_y}" fill="#1E1B16" stroke="#8F783D" stroke-width="2"/>'
+            f'<text x="430" y="{133 + bob_y}" text-anchor="middle" fill="#D2BC7E" font-size="21" font-weight="400">GATE</text>'
+            '<rect x="634" y="76" width="142" height="100" rx="16" fill="#13231E" stroke="#3C7D66" stroke-width="2"/>'
+            '<text x="705" y="133" text-anchor="middle" fill="#8AC4AD" font-size="21" font-weight="400">SAFE SLA</text>'
+            f'<circle cx="{orb_x}" cy="126" r="{pulse_r}" fill="rgba(100,164,201,0.22)" stroke="#6FAACC" stroke-width="2"/>'
+            f'<circle cx="{orb_x}" cy="126" r="7" fill="#9AC7E0"/>'
+            '</svg>'
+        )
+    elif arch == "sql":
+        dx = int(12 * math.sin(ph * math.pi * 2))
+        svg = (
+            '<svg viewBox="0 0 860 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
+            'style="display:block;max-height:260px;font-family:\'Arial\',\'Roboto\',sans-serif;">'
+            '<rect x="28" y="24" width="804" height="202" rx="18" fill="#10151E" stroke="#293E54" stroke-width="1.5"/>'
+            f'<circle cx="{216 + dx}" cy="125" r="72" fill="rgba(53,93,122,0.26)" stroke="#4D88AD" stroke-width="2"/>'
+            f'<text x="{192 + dx}" y="132" text-anchor="middle" fill="#B8CEE0" font-size="22" font-weight="400">TABLE A</text>'
+            f'<circle cx="{328 - dx}" cy="125" r="72" fill="rgba(52,114,91,0.26)" stroke="#448A70" stroke-width="2"/>'
+            f'<text x="{352 - dx}" y="132" text-anchor="middle" fill="#9CC8B7" font-size="22" font-weight="400">TABLE B</text>'
+            '<line x1="420" y1="125" x2="532" y2="125" stroke="#4D88AD" stroke-width="2.5"/>'
+            '<polygon points="532,116 548,125 532,134" fill="#6FAACC"/>'
+            f'<circle cx="{430 + int(96 * flow_t1)}" cy="125" r="6" fill="#D2BC7E"/>'
+            f'<rect x="562" y="{66 + bob_y}" width="228" height="118" rx="16" fill="#161D2A" stroke="#7D6C3B" stroke-width="2"/>'
+            f'<text x="676" y="{115 + bob_y}" text-anchor="middle" fill="#D2BC7E" font-size="23" font-weight="400">RESULT SET</text>'
+            f'<text x="676" y="{152 + bob_y}" text-anchor="middle" fill="#D2D9E3" font-size="20" font-weight="400">FAST KEY PLAN</text>'
+            '</svg>'
+        )
+    elif arch == "lakehouse":
+        p1x, p2x = int(170 + 180 * flow_t1), int(170 + 180 * flow_t2)
+        svg = (
+            '<svg viewBox="0 0 860 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
+            'style="display:block;max-height:260px;font-family:\'Arial\',\'Roboto\',sans-serif;">'
+            '<rect x="28" y="24" width="804" height="202" rx="18" fill="#10151E" stroke="#293E54" stroke-width="1.5"/>'
+            '<rect x="66" y="70" width="128" height="110" rx="16" fill="#1A1614" stroke="#855E3D" stroke-width="1.8"/>'
+            '<text x="130" y="132" text-anchor="middle" fill="#D4A47D" font-size="22" font-weight="400">EVENTS</text>'
+            '<line x1="202" y1="108" x2="342" y2="108" stroke="#396D8C" stroke-width="2"/>'
+            '<line x1="202" y1="142" x2="342" y2="142" stroke="#34725B" stroke-width="2"/>'
+            f'<circle cx="{p1x}" cy="108" r="6" fill="#6FAACC"/>'
+            f'<circle cx="{p2x}" cy="142" r="6" fill="#60B092"/>'
+            f'<rect x="352" y="{54 + bob_y}" width="212" height="142" rx="18" fill="#151D29" stroke="#4D88AD" stroke-width="2"/>'
+            f'<text x="458" y="{105 + bob_y}" text-anchor="middle" fill="#9AC7E0" font-size="23" font-weight="400">SILVER / ACID</text>'
+            f'<text x="458" y="{146 + bob_y}" text-anchor="middle" fill="#D2D9E3" font-size="20" font-weight="400">COMPACTED</text>'
+            '<line x1="572" y1="125" x2="626" y2="125" stroke="#448A70" stroke-width="2.5"/>'
+            '<rect x="634" y="68" width="160" height="114" rx="16" fill="#13231E" stroke="#3D856B" stroke-width="2"/>'
+            '<text x="714" y="120" text-anchor="middle" fill="#8AC4AD" font-size="23" font-weight="400">GOLD BI</text>'
+            '<text x="714" y="152" text-anchor="middle" fill="#D2D9E3" font-size="19" font-weight="400">SUB-SECOND</text>'
+            '</svg>'
+        )
+    else:
+        ang = ph * math.pi * 2
+        ox = round(430 + 132 * math.cos(ang), 1)
+        oy = round(125 + 62 * math.sin(ang), 1)
+        svg = (
+            '<svg viewBox="0 0 860 250" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" '
+            'style="display:block;max-height:260px;font-family:\'Arial\',\'Roboto\',sans-serif;">'
+            '<rect x="28" y="24" width="804" height="202" rx="18" fill="#10151E" stroke="#293E54" stroke-width="1.5"/>'
+            '<ellipse cx="430" cy="125" rx="136" ry="64" fill="none" stroke="#2D4A63" stroke-width="1.8" stroke-dasharray="7 6"/>'
+            f'<circle cx="430" cy="125" r="{46 + pulse_r * 0.45:.1f}" fill="rgba(77,136,173,0.14)" stroke="#4D88AD" stroke-width="1.5"/>'
+            '<polygon points="430,72 486,104 486,148 430,180 374,148 374,104" fill="#161E2B" stroke="#5391B5" stroke-width="2"/>'
+            '<text x="430" y="132" text-anchor="middle" fill="#DCE2EC" font-size="21" font-weight="400">CORE</text>'
+            '<rect x="64" y="84" width="136" height="82" rx="14" fill="#151B26" stroke="#396D8C" stroke-width="1.5"/>'
+            '<text x="132" y="132" text-anchor="middle" fill="#9AC7E0" font-size="20" font-weight="400">INPUT</text>'
+            '<rect x="660" y="84" width="136" height="82" rx="14" fill="#13231E" stroke="#3D856B" stroke-width="1.5"/>'
+            '<text x="728" y="132" text-anchor="middle" fill="#8AC4AD" font-size="20" font-weight="400">OUTPUT</text>'
+            f'<circle cx="{ox}" cy="{oy}" r="9" fill="#D2BC7E"/>'
+            '</svg>'
+        )
+
+    pills = "".join(f'<span class="hv-pill">&#9670; {_esc(s[:24])}</span>' for s in raw_shapes)
+    return (
+        f'<div class="hook-stage">'
+        f'<div class="hv-hdr"><span>TOPIC VISUAL HOOK</span><span>CONCEPT PREVIEW</span></div>'
+        f'<div class="hv-title">{hv_title}</div>'
+        f'<div class="hv-sub">{hv_sub}</div>'
+        f'<div class="hv-svg">{svg}</div>'
+        f'<div class="hv-shapes">{pills}</div>'
+        f'</div>'
+    )
+
+
 WIDGET_CSS = """
 .svg-stage{background:#10141C;border:1px solid rgba(148,163,184,0.22);border-radius:16px;overflow:hidden}
 .svg-hdr{background:#181F2C;padding:9px 18px;display:flex;justify-content:space-between;align-items:center;font-size:18.5px;font-weight:400;color:#9FB0C7;border-bottom:1px solid rgba(148,163,184,0.16)}
@@ -384,4 +566,11 @@ table.v-tbl tr:last-child td{border-bottom:none}
 .inc-box{background:#191115;border:1px solid #693542;border-radius:14px;overflow:hidden}
 .inc-hdr{background:#26151B;color:#D4A5AE;padding:9px 15px;font-size:18.5px;font-weight:400}
 .inc-logs{padding:11px 15px;font-family:'Consolas',monospace;font-size:22.5px;font-weight:400;color:#D2D9E3;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
+.hook-stage{background:#131822;border:1px solid #2C4D66;border-radius:20px;padding:14px 18px;display:flex;flex-direction:column;gap:9px}
+.hv-hdr{display:flex;justify-content:space-between;align-items:center;font-size:18px;font-weight:400;color:#9AA9BF;letter-spacing:.4px}
+.hv-title{font-size:30px;font-weight:400;color:#DCE2EC;line-height:1.2}
+.hv-sub{font-size:21px;font-weight:400;color:#9AA9BF;line-height:1.3}
+.hv-svg{background:#0E131B;border:1px solid rgba(148,163,184,0.18);border-radius:14px;padding:6px}
+.hv-shapes{display:flex;flex-wrap:wrap;gap:9px;padding-top:2px}
+.hv-pill{background:#19202B;border:1px solid #355D7A;border-radius:999px;padding:6px 14px;font-size:19.5px;font-weight:400;color:#B8CEE0}
 """
