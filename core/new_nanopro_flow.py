@@ -1,0 +1,146 @@
+"""Pure helpers for the New NanoPro flow.
+
+These helpers deliberately avoid API calls and shared Classic Studio behavior.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
+
+
+def new_export_quality_options(options: Iterable[Tuple[str, str]], profiles: Mapping[str, Mapping[str, Any]]) -> List[Tuple[str, str]]:
+    """Return concise New-only quality labels, keeping one option per resolution/FPS pair."""
+    result: List[Tuple[str, str]] = []
+    seen = set()
+    for key, _ in options:
+        profile = profiles.get(key, {})
+        pair = (round(float(profile.get("res_scale", 1.0)), 3), int(profile.get("fps") or 0))
+        if key == "auto_hardware":
+            label = "Auto (RTX 1080p 60fps / Cloud 30fps) [Recommended]"
+        else:
+            resolution = "4K" if pair[0] >= 2 else "1080p"
+            label = f"{resolution} · {pair[1]} FPS"
+        if pair in seen:
+            continue
+        seen.add(pair)
+        result.append((key, label))
+    return result
+
+
+def _num(value: Any, default: float = 0.0) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def rebuild_audio_timeline(scenes: Sequence[Mapping[str, Any]], audio_duration_sec: float) -> List[Dict[str, Any]]:
+    """Build sequential scene bounds from measured per-scene durations and actual total audio."""
+    out: List[Dict[str, Any]] = []
+    total = max(0.0, _num(audio_duration_sec))
+    cursor = 0.0
+    for idx, scene in enumerate(scenes):
+        copy = dict(scene)
+        measured = max(0.05, _num(scene.get("audio_duration_sec"), _num(scene.get("duration"), 1.5)))
+        remaining = max(0.05, total - cursor) if total > 0 else measured
+        duration = remaining if idx == len(scenes) - 1 and total > 0 else min(measured, remaining) if total > 0 else measured
+        start = cursor
+        end = start + max(0.05, duration)
+        copy.update({"start_time": round(start, 6), "end_time": round(end, 6), "duration": round(end - start, 6), "audio_duration_sec": round(end - start, 6)})
+        out.append(copy)
+        cursor = end
+    if out and total > 0:
+        out[-1]["end_time"] = round(total, 6)
+        out[-1]["duration"] = round(max(0.05, total - out[-1]["start_time"]), 6)
+        out[-1]["audio_duration_sec"] = out[-1]["duration"]
+    return out
+
+
+def normalize_word_timestamps(words: Sequence[Mapping[str, Any]], scenes: Sequence[Mapping[str, Any]], epsilon: float = 0.001) -> List[Dict[str, Any]]:
+    """Clamp words to scene bounds and ensure every word starts after the prior word ends."""
+    bounds = [(int(s.get("scene_id", i + 1)), _num(s.get("start_time")), _num(s.get("end_time"))) for i, s in enumerate(scenes)]
+    out: List[Dict[str, Any]] = []
+    previous_end = 0.0
+    for raw in words:
+        word = dict(raw)
+        original_start = _num(word.get("start"))
+        match = next(((sid, lo, hi) for sid, lo, hi in bounds if lo - epsilon <= original_start <= hi + epsilon), None)
+        scene_id, start, end = match if match else ((bounds[0] if bounds else (None, 0.0, max(original_start + 0.01, _num(word.get("end"))))) if bounds else (None, 0.0, max(original_start + 0.01, _num(word.get("end")))))
+        raw_end = max(original_start + epsilon, _num(word.get("end"), original_start + epsilon))
+        new_start = max(start, previous_end + epsilon, original_start)
+        new_start = min(new_start, max(start, end - epsilon))
+        new_end = min(end, max(new_start + epsilon, raw_end))
+        if new_end > end:
+            new_end = end
+            new_start = max(start, new_end - epsilon)
+        word.update({"start": round(new_start, 6), "end": round(new_end, 6)})
+        if scene_id is not None:
+            word["scene_id"] = scene_id
+        out.append(word)
+        previous_end = new_end
+    return out
+
+
+def dynamic_flow_labels(scene: Mapping[str, Any]) -> List[str]:
+    """Extract concise edge labels from the scene's actual visual/data payload."""
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    labels: List[str] = []
+    for key in ("nodes", "steps", "bars", "items", "bullets", "points", "columns"):
+        values = data.get(key)
+        if isinstance(values, list):
+            for value in values:
+                item = value if isinstance(value, Mapping) else {"label": value}
+                text = item.get("label") or item.get("title") or item.get("name") or item.get("display") or item.get("text")
+                if text:
+                    labels.append(str(text).strip())
+    edges = data.get("edges")
+    if isinstance(edges, list):
+        for edge in edges:
+            if isinstance(edge, Mapping):
+                text = edge.get("label") or edge.get("name") or edge.get("text")
+                if text:
+                    labels.append(str(text).strip())
+    return list(dict.fromkeys(x for x in labels if x))[:12]
+
+
+def variation_seed(scene: Mapping[str, Any], scene_index: int, base_seed: str = "") -> int:
+    """Derive a different stable seed for each scene from its actual content."""
+    payload = {"base": base_seed, "index": scene_index, "id": scene.get("scene_id"), "type": scene.get("visual_type"), "data": scene.get("visual_data")}
+    digest = hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
+    return int(digest[:8], 16)
+
+
+def risk_alerts(scene: Mapping[str, Any]) -> List[str]:
+    """Return only actionable risks; normal metadata never becomes an alert."""
+    alerts: List[str] = []
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    if scene.get("risk_alert"):
+        alerts.append(str(scene["risk_alert"]))
+    if data.get("risk_alert"):
+        alerts.append(str(data["risk_alert"]))
+    if len(dynamic_flow_labels(scene)) > 10:
+        alerts.append("Many flow labels may require compact wrapping")
+    return list(dict.fromkeys(alerts))
+
+
+def enrich_scene_metadata(scene: Mapping[str, Any], scene_index: int, base_seed: str = "") -> Dict[str, Any]:
+    """Attach neutral continuous-canvas, camera, flow, seed, and risk metadata."""
+    copy = dict(scene)
+    data = copy.get("visual_data") if isinstance(copy.get("visual_data"), Mapping) else {}
+    focus = data.get("focus_coordinates") or copy.get("focus_coordinates") or {"x": 0.5, "y": 0.5}
+    copy["canvas_metadata"] = {"format_ratio": "9:16", "layout": data.get("layout") or copy.get("layout") or "auto", "focus_coordinates": focus}
+    copy["focus_coordinates"] = focus
+    copy["zoom_direction"] = copy.get("zoom_direction") or ("in" if scene_index % 2 else "out")
+    copy["zoom_start"] = _num(copy.get("zoom_start"), 1.0)
+    copy["zoom_end"] = _num(copy.get("zoom_end"), 1.08 if copy["zoom_direction"] == "in" else 0.94)
+    copy["variation_seed"] = variation_seed(copy, scene_index, base_seed)
+    copy["edge_labels"] = dynamic_flow_labels(copy)
+    copy["risk_alerts"] = risk_alerts(copy)
+    return copy
+
+
+def sync_status(words: Sequence[Mapping[str, Any]], scenes: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
+    """Produce the compact UI sync summary."""
+    non_overlapping = all(_num(b.get("start")) >= _num(a.get("end")) for a, b in zip(words, words[1:]))
+    return {"audio_measured": bool(scenes and all(_num(s.get("audio_duration_sec")) > 0 for s in scenes)), "timestamps_non_overlapping": non_overlapping, "risk_alerts": sum((list(s.get("risk_alerts") or []) for s in scenes), [])}

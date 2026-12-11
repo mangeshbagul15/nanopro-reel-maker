@@ -1,0 +1,52 @@
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from core.new_nanopro_flow import (
+    dynamic_flow_labels, enrich_scene_metadata, new_export_quality_options,
+    normalize_word_timestamps, rebuild_audio_timeline, risk_alerts, variation_seed,
+)
+
+
+def test_new_quality_labels_are_short_and_deduped_by_resolution_fps():
+    options = [("auto_hardware", "long auto"), ("4k_60fps_ultra", "long 4k60"), ("4k_30fps_ultra", "long 4k30"), ("1080p_60fps_png", "long 1080p60"), ("1080p_60fps_lossless", "duplicate 1080p60"), ("1080p_30fps_fast", "long 1080p30")]
+    profiles = {"auto_hardware": {}, "4k_60fps_ultra": {"res_scale": 2, "fps": 60}, "4k_30fps_ultra": {"res_scale": 2, "fps": 30}, "1080p_60fps_png": {"res_scale": 1, "fps": 60}, "1080p_60fps_lossless": {"res_scale": 1, "fps": 60}, "1080p_30fps_fast": {"res_scale": 1, "fps": 30}}
+    opts = new_export_quality_options(options, profiles)
+    labels = [label for _, label in opts]
+    assert len(labels) == len(set(labels))
+    assert sum("1080p · 60 FPS" == label for label in labels) == 1
+    assert labels[0].startswith("Auto (RTX 1080p 60fps / Cloud 30fps)")
+    assert all(len(label) < 70 for label in labels)
+
+
+def test_timestamps_are_monotonic_and_inside_scene_bounds():
+    scenes = [{"scene_id": 1, "start_time": 0, "end_time": 2}, {"scene_id": 2, "start_time": 2, "end_time": 4}]
+    words = [{"word": "a", "start": 0.2, "end": 1.2}, {"word": "b", "start": 0.8, "end": 2.8}, {"word": "c", "start": 3.9, "end": 5}]
+    got = normalize_word_timestamps(words, scenes)
+    assert all(w["start"] < w["end"] for w in got)
+    assert all(a["end"] <= b["start"] + 1e-6 for a, b in zip(got, got[1:]))
+    assert got[-1]["end"] <= 4
+
+
+def test_audio_timeline_is_sequential_and_measured():
+    scenes = rebuild_audio_timeline([{"scene_id": 1, "duration": 2}, {"scene_id": 2, "duration": 3}], 4.5)
+    assert scenes[0]["start_time"] == 0
+    assert scenes[0]["end_time"] <= scenes[1]["start_time"]
+    assert scenes[-1]["end_time"] == 4.5
+    assert all("audio_duration_sec" in s for s in scenes)
+
+
+def test_flow_labels_and_seeds_follow_scene_data():
+    scene = {"scene_id": 1, "visual_type": "architecture_flow", "visual_data": {"nodes": [{"label": "API"}, {"label": "DB"}], "edges": [{"label": "reads"}]}}
+    assert dynamic_flow_labels(scene) == ["API", "DB", "reads"]
+    assert variation_seed(scene, 1) != variation_seed(dict(scene, scene_id=2), 2)
+    enriched = enrich_scene_metadata(scene, 1)
+    assert enriched["canvas_metadata"]["format_ratio"] == "9:16"
+    assert enriched["edge_labels"] == ["API", "DB", "reads"]
+
+
+def test_risk_alerts_are_risk_only():
+    clean = {"visual_data": {"nodes": [{"label": "A"}]}}
+    risky = {"risk_alert": "overflow", "visual_data": {"nodes": [{"label": str(i)} for i in range(12)]}}
+    assert risk_alerts(clean) == []
+    assert risk_alerts(risky)

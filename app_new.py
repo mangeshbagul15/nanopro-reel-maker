@@ -27,7 +27,11 @@ from core.renderer import render_final_reel
 from core.storyboard_summary import build_universal_tech_matrix, format_scene_storyboard_md
 from core.subtitles import generate_ass_subtitles
 from core.tone_engine import DEFAULT_TONE_KEY, collect_sfx_timeline
-from core.voice import ELEVENLABS_MODELS, VOICE_CATALOG, generate_voiceover, get_elevenlabs_usage
+from core.voice import ELEVENLABS_MODELS, VOICE_CATALOG, generate_voiceover, get_elevenlabs_usage, get_audio_duration
+from core.new_nanopro_flow import (
+    enrich_scene_metadata, new_export_quality_options, normalize_word_timestamps,
+    rebuild_audio_timeline, sync_status,
+)
 from core.web_generative_engine import begin_studio_browser_pool, end_studio_browser_pool, detect_web_engine
 
 st.set_page_config(
@@ -138,18 +142,18 @@ with st.sidebar:
         )
         chosen_voice, voice_label = edge_pick[0], edge_pick[1]
 
-    st.session_state.setdefault("uni_format", "9:16")
-    chosen_format = st.selectbox(
-        "Format",
-        ["9:16", "16:9", "1:1"],
-        key="uni_format",
-    )
+    # New NanoPro is always a continuous vertical canvas; keep this visible but locked.
+    st.session_state["uni_format"] = "9:16"
+    chosen_format = "9:16"
+    st.caption("Format: continuous 9:16 canvas")
 
     st.session_state.setdefault("uni_export_quality", "auto_hardware")
-    exp_map = dict(EXPORT_QUALITY_OPTIONS)
+    from core.config import EXPORT_QUALITY_PROFILES
+    new_quality_options = new_export_quality_options(EXPORT_QUALITY_OPTIONS, EXPORT_QUALITY_PROFILES)
+    exp_map = dict(new_quality_options)
     chosen_export_key = st.selectbox(
-        "🎞️ Export Quality & Resolution / FPS",
-        [k for k, _ in EXPORT_QUALITY_OPTIONS],
+        "🎞️ Export Quality",
+        [k for k, _ in new_quality_options],
         format_func=lambda k: exp_map.get(k, str(k)),
         key="uni_export_quality",
     )
@@ -205,7 +209,7 @@ if generate_clicked:
             if "visual_history" not in st.session_state:
                 st.session_state["visual_history"] = {}
 
-            # 1. AI Director Smart Routing (NO Studio V2-V41 lock)
+            # 1. AI Director Smart Routing with dynamic scene selection
             status_box.info("🧠 Step 1/4: AI Director planning universal topic scenes & dynamic layout routing...")
             progress_bar.progress(12)
             timeline = generate_timeline(
@@ -220,8 +224,11 @@ if generate_clicked:
                 hook_style="ai_auto",
                 cta_style="save_share",
             )
+            timeline["scenes"] = [
+                enrich_scene_metadata(sc, i + 1, base_seed=user_topic.strip())
+                for i, sc in enumerate(timeline.get("scenes", []))
+            ]
             for _sc in timeline.get("scenes", []):
-                # Keep camera zoom-in/out + motion actions active on continuous 9:16 canvas
                 _sc["_disable_camera_actions"] = False
                 _sc["_disable_actions_overlay"] = False
 
@@ -237,7 +244,18 @@ if generate_clicked:
                         "Motion & Zoom": f"Camera Zoom + {_sc.get('backdrop', 'auto')}",
                     })
                 if _route_rows:
-                    st.dataframe(_route_rows, width="stretch", hide_index=True)
+                    st.dataframe(
+                    _route_rows,
+                    width="stretch",
+                    hide_index=True,
+                    column_config={
+                        "Scene": st.column_config.TextColumn(width="small"),
+                        "Selected Engine": st.column_config.TextColumn(width="medium"),
+                        "Visual Block / Layout": st.column_config.TextColumn(width="medium"),
+                        "Tone & SFX": st.column_config.TextColumn(width="medium"),
+                        "Motion & Zoom": st.column_config.TextColumn(width="medium"),
+                    },
+                )
 
             with st.expander("📄 View Raw AI Director Blueprint (JSON)", expanded=False):
                 st.json(timeline)
@@ -261,8 +279,18 @@ if generate_clicked:
                 if word_timestamps:
                     st.json(word_timestamps[:40])
 
+            # Rebuild all bounds from measured audio and normalize Whisper words before rendering.
+            audio_duration_sec = get_audio_duration(audio_path)
+            aligned_scenes = rebuild_audio_timeline(
+                [dict(sc, audio_duration_sec=float(sc.get("duration", 1.5))) for sc in aligned_scenes],
+                audio_duration_sec,
+            )
+            word_timestamps = normalize_word_timestamps(word_timestamps, aligned_scenes)
+            timeline["audio_duration_sec"] = audio_duration_sec
+            timeline["scenes"] = aligned_scenes
+
             # 3. Render Continuous 9:16 Dynamic Canvas + Camera Zoom Frames
-            status_box.info("🎨 Step 3/4: Rendering continuous canvas blocks & smooth camera zoom frames...")
+            status_box.info("🎨 Step 3/4: Rendering continuous 9:16 canvas blocks & smooth camera zoom frames...")
             progress_bar.progress(52)
             for old_dir in OUTPUT_DIR.glob("scene_*_frames"):
                 shutil.rmtree(old_dir, ignore_errors=True)
@@ -285,7 +313,7 @@ if generate_clicked:
                     idx_i + 1,
                     total_scenes=total_sc,
                     engine_style="omni_smart_director",
-                    format_ratio=chosen_format,
+                    format_ratio="9:16",
                     watermark=DEFAULT_WATERMARK,
                     scene_words=sc_words,
                     tone=DEFAULT_TONE_KEY,
@@ -308,6 +336,13 @@ if generate_clicked:
             finally:
                 end_studio_browser_pool()
 
+            sync = sync_status(word_timestamps, aligned_scenes)
+            sync_risk = f" · risks: {len(sync['risk_alerts'])}" if sync["risk_alerts"] else ""
+            st.caption(
+                f"Sync: audio measured {'✅' if sync['audio_measured'] else '⚠️'} · "
+                f"timestamps non-overlapping {'✅' if sync['timestamps_non_overlapping'] else '⚠️'}{sync_risk}"
+            )
+
             with st.expander("🎞️ Scene-by-Scene Visual Preview Strip (Rendered Keyframes)", expanded=True):
                 prev_cols = st.columns(min(4, max(1, len(all_scene_frame_dirs))))
                 for si, sdir in enumerate(all_scene_frame_dirs):
@@ -319,9 +354,9 @@ if generate_clicked:
                             st.image(str(mid_f), caption=f"S{si + 1}: {sc_m.get('visual_type', 'scene')}", width="stretch")
 
             # 4. Exact Voice-Synced Subtitles + Subtle BGM/SFX Mix + MP4 Encode
-            status_box.info(f"⚡ Step 4/4: Syncing captions, subtle BGM/SFX & encoding {chosen_format} MP4...")
+            status_box.info("⚡ Step 4/4: Syncing captions, neutral/auto audio bed & encoding continuous 9:16 MP4...")
             progress_bar.progress(82)
-            art_style_val = timeline.get("art_style", "editorial_dark") if isinstance(timeline, dict) else "editorial_dark"
+            art_style_val = timeline.get("art_style", "") if isinstance(timeline, dict) else ""
             subtitles_path = generate_ass_subtitles(
                 word_timestamps,
                 format_ratio=chosen_format,
@@ -341,8 +376,8 @@ if generate_clicked:
                 subtitles_path=subtitles_path,
                 output_filename=out_name,
                 sfx_events=sfx_events,
-                bgm_style="lofi_cyber",
-                bgm_volume=0.09,
+                bgm_style="none",
+                bgm_volume=0.0,
                 fps=export_fps,
                 export_spec=active_export,
             )
@@ -386,7 +421,7 @@ if generate_clicked:
    - **Dynamic Scene Flow:** `{" → ".join(str(s.get("visual_type", "scene")) for s in aligned_scenes)}`
 4. **🔊 Step 4 — Auto-Synced Captions & Subtle Audio Mix:**
    - **Subtitles:** `clean_minimal` (exact Whisper timestamp sync)
-   - **Background Bed:** Auto subtle `lofi_cyber` BGM (`9%` under voice) + `{len(sfx_events)}` gentle Micro-SFX accents (`<= 0.22` gain)
+   - **Background Bed:** Neutral/auto audio bed (no fixed named BGM) + `{len(sfx_events)}` gentle Micro-SFX accents (`<= 0.22` gain)
    - **Output File:** `{final_video_path}` (`{elapsed_s:.1f}s` build time)
 """)
 
