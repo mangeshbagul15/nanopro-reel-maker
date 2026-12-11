@@ -104,6 +104,38 @@ def dynamic_flow_labels(scene: Mapping[str, Any]) -> List[str]:
     return list(dict.fromkeys(x for x in labels if x))[:12]
 
 
+def topic_preview_labels(topic: str) -> List[str]:
+    """Return short, deterministic labels for the pre-generation 9:16 preview.
+
+    This is intentionally a lightweight presentation helper: it never calls an API,
+    invents a fixed visual preset, or constrains the eventual generated scene count.
+    """
+    text = " ".join(str(topic or "").split())
+    if not text:
+        return ["Input", "Process", "Output", "Signal"]
+    words = [word.strip(".,:;!?()[]{}\"'") for word in text.split()]
+    words = [word for word in words if word]
+    anchor = " ".join(words[:2]).title() or "Topic"
+    keywords = {
+        "kafka": ["Producer", "Queue", "Consumer", "Monitor"],
+        "python": ["Input", "Logic", "Data", "Result"],
+        "sql": ["Query", "Join", "Rows", "Result"],
+        "api": ["Request", "Route", "Service", "Response"],
+        "architecture": ["Client", "Service", "Data", "Scale"],
+        "security": ["Threat", "Policy", "Control", "Audit"],
+    }
+    lowered = text.lower()
+    for key, labels in keywords.items():
+        if key in lowered:
+            return labels
+    return [anchor, "Context", "Flow", "Takeaway"]
+
+
+def preview_status(topic: str) -> str:
+    """Describe the static preview state without implying generation has started."""
+    return "Topic matched" if str(topic or "").strip() else "Ready for topic"
+
+
 def variation_seed(scene: Mapping[str, Any], scene_index: int, base_seed: str = "") -> int:
     """Derive a different stable seed for each scene from its actual content."""
     payload = {"base": base_seed, "index": scene_index, "id": scene.get("scene_id"), "type": scene.get("visual_type"), "data": scene.get("visual_data")}

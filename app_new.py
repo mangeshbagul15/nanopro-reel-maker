@@ -4,6 +4,7 @@ import os
 import shutil
 import sys
 import time
+from html import escape
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any, Dict, List
@@ -30,7 +31,7 @@ from core.tone_engine import DEFAULT_TONE_KEY, collect_sfx_timeline
 from core.voice import ELEVENLABS_MODELS, VOICE_CATALOG, generate_voiceover, get_elevenlabs_usage, get_audio_duration
 from core.new_nanopro_flow import (
     enrich_scene_metadata, new_export_quality_options, normalize_word_timestamps,
-    rebuild_audio_timeline, sync_status,
+    preview_status, rebuild_audio_timeline, sync_status, topic_preview_labels,
 )
 from core.web_generative_engine import begin_studio_browser_pool, end_studio_browser_pool, detect_web_engine
 
@@ -46,19 +47,56 @@ is_local_machine = (sys.platform == "win32")
 st.markdown(
     """
 <style>
-.stApp { background-color: #0B0E14; color: #F1F5F9; }
-.uni-hdr {
-    font-size: 2.15rem; font-weight: 800; letter-spacing: -0.02em;
-    background: linear-gradient(90deg, #38BDF8, #34D399, #A78BFA);
-    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-    margin-bottom: 0.15rem;
-}
-.uni-sub { color: #94A3B8; font-size: 0.98rem; margin-bottom: 1.2rem; }
-div[data-testid="stSidebar"] { background-color: #111622; }
+.stApp { background: #08111f; color: #e7eef8; }
+header[data-testid="stHeader"] { background: #0b1728; }
+div[data-testid="stSidebar"] { background: #0d1b2e; border-right: 1px solid #203554; }
+div[data-testid="stSidebar"] > div:first-child { padding-top: 1.2rem; }
+.uni-topbar { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #203554; padding:0.35rem 0 0.85rem; margin-bottom:1.25rem; }
+.uni-brand { font-size:1.15rem; font-weight:800; letter-spacing:-.02em; color:#dbeafe; }
+.uni-brand b { color:#32aaff; }
+.uni-ready { color:#a7b8cf; font-size:.82rem; }
+.uni-ready i { display:inline-block; width:9px; height:9px; border-radius:50%; background:#36e0ae; margin-right:7px; }
+.uni-title { font-size:2.05rem; line-height:1.1; font-weight:800; letter-spacing:-.035em; margin-bottom:.3rem; }
+.uni-sub { color:#92a6c1; font-size:.95rem; margin-bottom:1rem; }
+.uni-stage { border:1px solid #294262; border-radius:10px; min-height:440px; background:#07101d; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.uni-stage svg { width:100%; height:440px; display:block; }
+.uni-stage-meta { color:#cfdded; font-size:.78rem; background:#14253b; border:1px solid #3a5576; border-radius:18px; padding:7px 13px; }
+.uni-matrix, .uni-sync { border:1px solid #294262; border-radius:10px; background:#0d1b2e; overflow:hidden; margin-top:.8rem; }
+.uni-matrix-head, .uni-sync { color:#c5d4e8; font-size:.82rem; }
+.uni-sync { display:grid; grid-template-columns:repeat(4,1fr); padding:.75rem 1rem; gap:.5rem; }
+.uni-sync-item { border-right:1px solid #294262; padding:0 .7rem; white-space:normal; }
+.uni-sync-item:last-child { border-right:0; }
+.uni-check { color:#35e4b2; font-weight:700; margin-right:.35rem; }
+.uni-sidebar-label { color:#a9bdd6; font-size:.78rem; text-transform:uppercase; letter-spacing:.08em; }
+.uni-section-card { border:1px solid #294262; background:#0c1b2e; border-radius:10px; padding:1rem; margin:.8rem 0; }
+div[data-testid="stTextInput"] input { background:#12243a; border:1px solid #365272; color:#eef6ff; }
+button[kind="primary"] { background:linear-gradient(100deg,#18b9e8,#8750f5); border:0; }
 </style>
 """,
     unsafe_allow_html=True,
 )
+
+
+def _preview_html(topic: str) -> str:
+    """Build the deterministic, asset-free 9:16 preview card."""
+    labels = topic_preview_labels(topic)
+    safe = [escape(label[:18]) for label in labels]
+    cards = []
+    x_positions = [55, 145, 235, 325]
+    colors = ["#178de0", "#a45cff", "#16bfae", "#3475b7"]
+    for idx, (label, x, color) in enumerate(zip(safe, x_positions, colors)):
+        glow = "filter=\"url(#glow)\"" if idx == 1 else ""
+        cards.append(f'<g {glow}><rect x="{x}" y="150" width="62" height="70" rx="9" fill="{color}" fill-opacity=".24" stroke="{color}"/><text x="{x + 31}" y="190" text-anchor="middle" fill="#e8f2ff" font-size="11">{label}</text><text x="{x + 31}" y="207" text-anchor="middle" fill="#a9bfd9" font-size="8">Step {idx + 1}</text></g>')
+    arrows = "".join(f'<path d="M{x_positions[i] + 64} 185 L{x_positions[i + 1] - 4} 185" stroke="#dceaff" stroke-width="2" marker-end="url(#arrow)"/>' for i in range(3))
+    status = escape(preview_status(topic))
+    return f'''<div class="uni-stage"><svg viewBox="0 0 440 440" role="img" aria-label="{status} 9:16 preview">
+<defs><filter id="glow"><feGaussianBlur stdDeviation="7" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="#dceaff"/></marker></defs>
+<rect width="440" height="440" fill="#07101d"/><rect x="1" y="1" width="438" height="438" fill="none" stroke="#294262"/>
+<rect x="132" y="12" width="176" height="30" rx="15" fill="#14253b" stroke="#3a5576"/><text x="220" y="32" text-anchor="middle" fill="#cfdded" font-size="12">{status} · Zoom 112%</text>
+<path d="M220 50 C182 100 160 125 220 170 C280 125 258 100 220 50Z" fill="#6d42bc" opacity=".18"/>{arrows}{''.join(cards)}
+<text x="220" y="272" text-anchor="middle" fill="#a9bfd9" font-size="11">one focused primary block · softly dim surroundings</text>
+<path d="M72 357 C145 327 188 375 220 348 S300 326 368 357" fill="none" stroke="#6486c8" stroke-width="2"/><circle cx="220" cy="348" r="7" fill="#d08aff" stroke="#fff"/><circle cx="72" cy="357" r="4" fill="#6486c8"/><circle cx="368" cy="357" r="4" fill="#6486c8"/><text x="72" y="382" fill="#cfdded" font-size="10">Zoom In</text><text x="338" y="382" fill="#cfdded" font-size="10">Zoom Out</text>
+</svg></div>'''
 
 
 def _edge_voice_pool(lang_label: str, mode_label: str) -> List[Dict[str, Any]]:
@@ -91,8 +129,8 @@ def _edge_voice_pool(lang_label: str, mode_label: str) -> List[Dict[str, Any]]:
 
 
 with st.sidebar:
-    st.markdown("## 🎬 New NanoPro Settings")
-    st.caption("Universal 9:16 Reel Maker • Defaults unlocked for flexible experimentation.")
+    st.markdown("## ⚙️ New NanoPro Settings")
+    st.caption("Universal 9:16 Reel Maker • Flexible topic-matched flow.")
 
     st.session_state.setdefault("uni_voice_engine", "Edge-TTS (Free)")
     voice_engine = st.radio(
@@ -145,7 +183,7 @@ with st.sidebar:
     # New NanoPro is always a continuous vertical canvas; keep this visible but locked.
     st.session_state["uni_format"] = "9:16"
     chosen_format = "9:16"
-    st.caption("Format: continuous 9:16 canvas")
+    st.markdown('<div class="uni-sidebar-label">Format</div><div style="padding:.45rem 0 1rem;color:#e7eef8">9:16 · Continuous canvas</div>', unsafe_allow_html=True)
 
     st.session_state.setdefault("uni_export_quality", "auto_hardware")
     from core.config import EXPORT_QUALITY_PROFILES
@@ -183,20 +221,25 @@ with st.sidebar:
     st.link_button("↩️ Open Classic Studio (:8501)", "http://localhost:8501", width="stretch", type="secondary")
 
 
-st.markdown('<div class="uni-hdr">🎬 New NanoPro — Universal Reel Maker</div>', unsafe_allow_html=True)
+st.markdown('<div class="uni-topbar"><div class="uni-brand">🔷 <b>New NanoPro</b> — Universal Reel Maker</div><div class="uni-ready"><i></i>Ready &nbsp; · &nbsp; Create · Visualize · Share</div></div>', unsafe_allow_html=True)
+st.markdown('<div class="uni-title">Universal Reel Maker</div>', unsafe_allow_html=True)
 st.markdown(
-    f'<div class="uni-sub">AI Director Smart Routing • Continuous <b>{chosen_format}</b> Canvas • Camera Zoom-In/Out • Voice-Synced Captions & Subtle Auto BGM</div>',
+    f'<div class="uni-sub">Dynamic topic-matched scenes • voice-synced camera • one focused block per step • continuous <b>{chosen_format}</b></div>',
     unsafe_allow_html=True,
 )
 
-user_topic = st.text_area(
-    "Topic or Scenario",
-    height=120,
-    placeholder="Enter any topic, technical scenario, SQL/Python problem, architecture breakdown, or story idea...",
-    key="uni_topic_input",
-)
+composer_col, action_col = st.columns([3.7, 1.05], gap="small")
+with composer_col:
+    user_topic = st.text_input(
+        "Topic or Scenario",
+        placeholder="Enter any topic, technical scenario, architecture breakdown, or story idea...",
+        key="uni_topic_input",
+        label_visibility="collapsed",
+    )
+with action_col:
+    generate_clicked = st.button(f"Generate {chosen_format} Reel", type="primary", width="stretch")
 
-generate_clicked = st.button(f"🚀 Generate {chosen_format} Universal Reel", type="primary", width="stretch")
+st.markdown(_preview_html(user_topic), unsafe_allow_html=True)
 
 if generate_clicked:
     if not user_topic.strip():
@@ -232,7 +275,7 @@ if generate_clicked:
                 _sc["_disable_camera_actions"] = False
                 _sc["_disable_actions_overlay"] = False
 
-            with st.expander("🧠 Scene-by-Scene Best Engine, 2026 Tone & Layout Selection", expanded=True):
+            with st.expander("🧠 Scene Flow Summary · Best Engine, Tone & Layout", expanded=True):
                 _route_rows = []
                 for _sc in timeline.get("scenes", []):
                     _vd = _sc.get("visual_data") or {}
@@ -338,9 +381,18 @@ if generate_clicked:
 
             sync = sync_status(word_timestamps, aligned_scenes)
             sync_risk = f" · risks: {len(sync['risk_alerts'])}" if sync["risk_alerts"] else ""
-            st.caption(
-                f"Sync: audio measured {'✅' if sync['audio_measured'] else '⚠️'} · "
-                f"timestamps non-overlapping {'✅' if sync['timestamps_non_overlapping'] else '⚠️'}{sync_risk}"
+            audio_ok = bool(sync["audio_measured"])
+            timing_ok = bool(sync["timestamps_non_overlapping"])
+            risk_ok = not sync["risk_alerts"]
+            risk_label = "No risk alert in this step" if risk_ok else f"{len(sync['risk_alerts'])} risk alert(s)"
+            st.markdown(
+                f'''<div class="uni-sync">
+<div class="uni-sync-item"><span class="uni-check">{'✓' if audio_ok else '!'}</span>Audio duration measured</div>
+<div class="uni-sync-item"><span class="uni-check">{'✓' if timing_ok else '!'}</span>Timestamps non-overlapping</div>
+<div class="uni-sync-item"><span class="uni-check">{'✓' if risk_ok else '!'}</span>{risk_label}</div>
+<div class="uni-sync-item"><span class="uni-check">✓</span>Engine → JSON → Voice → Flow</div>
+</div>''',
+                unsafe_allow_html=True,
             )
 
             with st.expander("🎞️ Scene-by-Scene Visual Preview Strip (Rendered Keyframes)", expanded=True):
