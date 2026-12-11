@@ -176,3 +176,123 @@ def sync_status(words: Sequence[Mapping[str, Any]], scenes: Sequence[Mapping[str
     """Produce the compact UI sync summary."""
     non_overlapping = all(_num(b.get("start")) >= _num(a.get("end")) for a, b in zip(words, words[1:]))
     return {"audio_measured": bool(scenes and all(_num(s.get("audio_duration_sec")) > 0 for s in scenes)), "timestamps_non_overlapping": non_overlapping, "risk_alerts": sum((list(s.get("risk_alerts") or []) for s in scenes), [])}
+
+
+# New NanoPro strict isolation -------------------------------------------------
+# This pipeline intentionally does not import core.director, semantic_router,
+# studio_v* engines, specialist catalogs, or Classic Studio fallbacks.
+NEW_ENGINE_STYLE = "auto_topic_matched"
+LEGACY_MARKERS = (
+    "classic nanopro", "1,221", "1221", "specialist mode", "specialist_modes",
+    "studio v", "studio_v", "lofi_cyber", "hologram", "v41_", "v40_",
+    "option 1", "option1", "all_in_one_tech_canvas",
+)
+
+
+def _topic_terms(topic: str) -> List[str]:
+    raw = " ".join(str(topic or "").split())
+    terms = []
+    for token in raw.replace("/", " ").replace("-", " ").split():
+        cleaned = "".join(ch for ch in token if ch.isalnum() or ch in "+.#_")
+        if len(cleaned) >= 3 and cleaned.lower() not in {"the", "and", "for", "with", "from", "how", "what", "into"}:
+            if cleaned.lower() not in {x.lower() for x in terms}:
+                terms.append(cleaned)
+    return terms or ["your topic"]
+
+
+def _topic_risk(topic: str, terms: Sequence[str]) -> str:
+    lowered = str(topic or "").lower()
+    risk_words = ("failure", "fail", "risk", "pitfall", "bottleneck", "latency", "timeout", "duplicate", "loss", "security", "incident", "outage")
+    found = next((word for word in risk_words if word in lowered), "")
+    return f"Check {found} before production rollout" if found else ""
+
+
+def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = "hi-IN-MadhurNeural", format_ratio: str = "9:16") -> Dict[str, Any]:
+    """Create a New-only, topic-derived blueprint with no legacy router fallback.
+
+    The number of stages is derived from topic complexity. Every visual is a
+    neutral topic block on one continuous canvas; no named style/preset catalog
+    is consulted. If this function cannot form a valid blueprint it raises,
+    allowing the UI to show an in-pipeline error instead of changing engines.
+    """
+    text = " ".join(str(topic or "").split())
+    if not text:
+        raise ValueError("New NanoPro requires a non-empty topic")
+    terms = _topic_terms(text)
+    complexity = len(terms) + (2 if any(k in text.lower() for k in ("architecture", "pipeline", "distributed", "data engineering")) else 0)
+    stage_count = max(3, min(8, 2 + (complexity + 1) // 2))
+    stage_names = ["Context", "Input", "Transform", "Validate", "Output", "Observe", "Scale", "Takeaway"]
+    risk = _topic_risk(text, terms)
+    scenes: List[Dict[str, Any]] = []
+    for idx in range(stage_count):
+        lead = terms[idx % len(terms)]
+        secondary = terms[(idx + 1) % len(terms)] if len(terms) > 1 else "signal"
+        stage = stage_names[idx] if idx < len(stage_names) else f"Stage {idx + 1}"
+        narration = (
+            f"{stage}: {lead} moves through the topic flow. "
+            f"We connect {secondary} with the next decision, then verify the result before continuing."
+        )
+        scene_risk = risk if (risk and idx == min(2, stage_count - 1)) else ""
+        focus = {"x": round(0.30 + (idx % 3) * 0.20, 3), "y": round(0.22 + (idx % 4) * 0.18, 3)}
+        labels = [lead, secondary, stage]
+        scenes.append({
+            "scene_id": idx + 1,
+            "role": "hook" if idx == 0 else ("summary" if idx == stage_count - 1 else "content"),
+            "visual_type": "topic_block",
+            "routed_engine": "Auto (Topic-Matched)",
+            "scene_tone": "auto_2026_director",
+            "narration": narration,
+            "narration_hinglish": narration,
+            "duration": 1.5,
+            "audio_duration_sec": 0.0,
+            "focus_coordinates": focus,
+            "zoom_direction": "in" if idx % 2 == 0 else "out",
+            "zoom_start": 1.0 if idx % 2 == 0 else 1.08,
+            "zoom_end": 1.08 if idx % 2 == 0 else 1.0,
+            "visual_data": {
+                "layout": "continuous_topic_canvas",
+                "title": lead[:42],
+                "subtitle": f"{stage} · {secondary[:30]}",
+                "nodes": [{"label": value} for value in labels],
+                "blocks": [{"label": value, "text": value} for value in labels],
+                "focus_coordinates": focus,
+                "risk_alert": scene_risk,
+            },
+            "risk_alerts": [scene_risk] if scene_risk else [],
+        })
+    timeline = {
+        "engine": NEW_ENGINE_STYLE,
+        "meta_director": {
+            "engine_style": NEW_ENGINE_STYLE,
+            "pipeline": "New NanoPro Dynamic Topic-Matched",
+            "topic": text,
+            "voice": voice,
+            "format_ratio": format_ratio,
+            "duration_mode": duration_mode,
+        },
+        "topic": text,
+        "format_ratio": format_ratio,
+        "art_style": "topic_continuous_canvas",
+        "scenes": scenes,
+    }
+    validate_new_timeline(timeline)
+    return timeline
+
+
+def validate_new_timeline(timeline: Mapping[str, Any]) -> None:
+    """Reject legacy engine/preset identifiers anywhere in a New blueprint."""
+    encoded = json.dumps(timeline, ensure_ascii=False, default=str).lower()
+    for marker in LEGACY_MARKERS:
+        if marker.lower() in encoded:
+            raise ValueError(f"New NanoPro rejected legacy marker: {marker}")
+    meta = timeline.get("meta_director") if isinstance(timeline, Mapping) else None
+    if not isinstance(meta, Mapping) or meta.get("engine_style") != NEW_ENGINE_STYLE:
+        raise ValueError("New NanoPro blueprint is missing the strict dynamic engine marker")
+    scenes = timeline.get("scenes") if isinstance(timeline, Mapping) else None
+    if not isinstance(scenes, list) or not scenes:
+        raise ValueError("New NanoPro blueprint has no scenes")
+    for scene in scenes:
+        if scene.get("routed_engine") != "Auto (Topic-Matched)":
+            raise ValueError("New NanoPro scene contains a non-dynamic routed engine")
+        if scene.get("visual_type") != "topic_block":
+            raise ValueError("New NanoPro scene contains a non-isolated visual type")

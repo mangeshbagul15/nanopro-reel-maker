@@ -3,8 +3,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from core.new_nanopro_flow import (
-    dynamic_flow_labels, enrich_scene_metadata, new_export_quality_options,
-    normalize_word_timestamps, rebuild_audio_timeline, risk_alerts, variation_seed,
+    dynamic_flow_labels, enrich_scene_metadata, generate_new_timeline,
+    new_export_quality_options, normalize_word_timestamps, rebuild_audio_timeline,
+    risk_alerts, validate_new_timeline, variation_seed,
 )
 
 
@@ -50,3 +51,23 @@ def test_risk_alerts_are_risk_only():
     risky = {"risk_alert": "overflow", "visual_data": {"nodes": [{"label": str(i)} for i in range(12)]}}
     assert risk_alerts(clean) == []
     assert risk_alerts(risky)
+
+
+def test_new_timeline_is_strictly_topic_matched_and_legacy_free():
+    timeline = generate_new_timeline("Data Engineering SQL pipeline with latency risk")
+    validate_new_timeline(timeline)
+    assert timeline["meta_director"]["engine_style"] == "auto_topic_matched"
+    assert all(scene["routed_engine"] == "Auto (Topic-Matched)" for scene in timeline["scenes"])
+    assert all(scene["visual_type"] == "topic_block" for scene in timeline["scenes"])
+    assert any("Data" in str(scene["visual_data"]) or "SQL" in str(scene["visual_data"]) for scene in timeline["scenes"])
+
+
+def test_new_timeline_rejects_legacy_engine_markers():
+    timeline = generate_new_timeline("stream processing")
+    timeline["meta_director"]["engine_style"] = "Studio V41"
+    try:
+        validate_new_timeline(timeline)
+    except ValueError as exc:
+        assert "legacy" in str(exc).lower() or "dynamic engine" in str(exc).lower()
+    else:
+        raise AssertionError("legacy engine marker was not rejected")

@@ -1,4 +1,4 @@
-"""New NanoPro (:8502) — Clean Universal AI Reel Maker powered by omni_smart_director."""
+"""New NanoPro (:8502) — isolated Universal Reel Maker with Auto Topic-Matched flow."""
 
 import os
 import shutil
@@ -14,7 +14,6 @@ from dotenv import load_dotenv
 
 load_dotenv(override=True)
 
-from core.animator import render_scene_frames
 from core.config import (
     DEFAULT_WATERMARK,
     EXPORT_QUALITY_OPTIONS,
@@ -23,17 +22,18 @@ from core.config import (
     VIDEO_FPS,
     resolve_export_quality,
 )
-from core.director import generate_timeline
 from core.renderer import render_final_reel
 from core.storyboard_summary import build_universal_tech_matrix, format_scene_storyboard_md
 from core.subtitles import generate_ass_subtitles
 from core.tone_engine import DEFAULT_TONE_KEY, collect_sfx_timeline
 from core.voice import ELEVENLABS_MODELS, VOICE_CATALOG, generate_voiceover, get_elevenlabs_usage, get_audio_duration
 from core.new_nanopro_flow import (
-    enrich_scene_metadata, new_export_quality_options, normalize_word_timestamps,
-    preview_status, rebuild_audio_timeline, sync_status, topic_preview_labels,
+    enrich_scene_metadata, generate_new_timeline, new_export_quality_options,
+    normalize_word_timestamps, preview_status, rebuild_audio_timeline, sync_status,
+    topic_preview_labels, validate_new_timeline,
 )
-from core.web_generative_engine import begin_studio_browser_pool, end_studio_browser_pool, detect_web_engine
+from core.new_nanopro_renderer import render_new_scene_frames
+from core.web_generative_engine import detect_web_engine
 
 st.set_page_config(
     page_title="New NanoPro — Universal Reel Maker",
@@ -249,28 +249,21 @@ if generate_clicked:
         progress_bar = st.progress(0)
         try:
             gen_t0 = time.perf_counter()
-            if "visual_history" not in st.session_state:
-                st.session_state["visual_history"] = {}
-
-            # 1. AI Director Smart Routing with dynamic scene selection
-            status_box.info("🧠 Step 1/4: AI Director planning universal topic scenes & dynamic layout routing...")
+            # 1. Strict New-only Auto (Topic-Matched) planning.
+            status_box.info("🧠 Step 1/4: New NanoPro Auto (Topic-Matched) planning dynamic canvas stages...")
             progress_bar.progress(12)
-            timeline = generate_timeline(
+            timeline = generate_new_timeline(
                 topic=user_topic.strip(),
-                tone=DEFAULT_TONE_KEY,
-                engine_style="omni_smart_director",
                 duration_mode=duration_choice[0],
                 voice=chosen_voice,
                 format_ratio=chosen_format,
-                visual_history=st.session_state["visual_history"],
-                audience_level="working_dev",
-                hook_style="ai_auto",
-                cta_style="save_share",
             )
+            validate_new_timeline(timeline)
             timeline["scenes"] = [
                 enrich_scene_metadata(sc, i + 1, base_seed=user_topic.strip())
                 for i, sc in enumerate(timeline.get("scenes", []))
             ]
+            validate_new_timeline(timeline)
             for _sc in timeline.get("scenes", []):
                 _sc["_disable_camera_actions"] = False
                 _sc["_disable_actions_overlay"] = False
@@ -281,8 +274,8 @@ if generate_clicked:
                     _vd = _sc.get("visual_data") or {}
                     _route_rows.append({
                         "Scene": f"Scene {_sc.get('scene_id', '?')} ({_sc.get('role', 'content')})",
-                        "Selected Engine": _sc.get("routed_engine") or "AI Smart Director",
-                        "Visual Block / Layout": _sc.get("visual_type", "custom_scene"),
+                        "Selected Engine": _sc.get("routed_engine") or "Auto (Topic-Matched)",
+                        "Visual Block / Layout": _sc.get("visual_type", "topic_block"),
                         "Tone & SFX": f"{_sc.get('scene_tone') or DEFAULT_TONE_KEY} • {_sc.get('sfx_cue') or 'whoosh'}",
                         "Motion & Zoom": f"Camera Zoom + {_sc.get('backdrop', 'auto')}",
                     })
@@ -351,15 +344,12 @@ if generate_clicked:
                 ]
                 sc_obj["_disable_camera_actions"] = False
                 sc_obj["_disable_actions_overlay"] = False
-                render_scene_frames(
+                render_new_scene_frames(
                     sc_obj,
                     idx_i + 1,
                     total_scenes=total_sc,
-                    engine_style="omni_smart_director",
                     format_ratio="9:16",
-                    watermark=DEFAULT_WATERMARK,
                     scene_words=sc_words,
-                    tone=DEFAULT_TONE_KEY,
                     fps=export_fps,
                     res_scale=export_scale,
                     frame_ext=export_ext,
@@ -367,17 +357,13 @@ if generate_clicked:
                 return idx_i + 1
 
             par_cap = (4 if (os.cpu_count() or 4) >= 8 else 2) if is_local_machine else 1
-            begin_studio_browser_pool()
-            try:
-                with ThreadPoolExecutor(max_workers=min(par_cap, max(1, total_sc))) as pool_r:
-                    futs = [pool_r.submit(_render_one, (i, sc)) for i, sc in enumerate(aligned_scenes)]
-                    done_n = 0
-                    for fut in as_completed(futs):
-                        fut.result()
-                        done_n += 1
-                        progress_bar.progress(52 + int(26 * done_n / max(1, total_sc)))
-            finally:
-                end_studio_browser_pool()
+            with ThreadPoolExecutor(max_workers=min(par_cap, max(1, total_sc))) as pool_r:
+                futs = [pool_r.submit(_render_one, (i, sc)) for i, sc in enumerate(aligned_scenes)]
+                done_n = 0
+                for fut in as_completed(futs):
+                    fut.result()
+                    done_n += 1
+                    progress_bar.progress(52 + int(26 * done_n / max(1, total_sc)))
 
             sync = sync_status(word_timestamps, aligned_scenes)
             sync_risk = f" · risks: {len(sync['risk_alerts'])}" if sync["risk_alerts"] else ""
@@ -462,7 +448,7 @@ if generate_clicked:
                 st.markdown(f"""
 1. **🧠 Step 1 — AI Director & Smart Layout Routing:**
    - **Topic Entered:** *"{user_topic.strip()}"*
-   - **Visual Engine:** `omni_smart_director` (Continuous `{chosen_format}` Canvas • Camera Zoom-In/Out • Zero Fixed Preset Lock)
+   - **Visual Engine:** `auto_topic_matched` / `Auto (Topic-Matched)` (Continuous `{chosen_format}` Canvas • Camera Zoom-In/Out • Zero Legacy Fallback)
    - **Duration Strategy:** `{duration_choice[1]}` -> Planned **{len(aligned_scenes)} scenes** (`{total_duration:.1f}s`)
 2. **🎙️ Step 2 — Fluent TTS & Word Alignment:**
    - **Voice Engine / Language / Mode:** `{voice_engine}` / `{chosen_language}` / `{chosen_voice_mode}`
