@@ -944,12 +944,17 @@ with st.sidebar:
     if is_local_machine:
         st.success("🟢 Active: **Local RTX 3050 Studio**")
         st.caption(f"💻 Hardware: NVIDIA RTX 3050 NVENC • 16GB RAM • Auto Export: **{export_w}×{export_h} @ {export_fps} FPS ({export_ext.upper()})**")
+        st.link_button("🚀 Open New NanoPro (Universal :8502)", "http://localhost:8502", width='stretch', type="primary")
         st.link_button("🌐 Switch to Online Cloud Studio", "https://nanopro-reel-maker.streamlit.app", width='stretch', type="secondary")
     else:
         st.info("☁️ Active: **Online Cloud Studio**")
         st.caption(f"Running in Cloud • Auto Export: **{export_w}×{export_h} @ {export_fps} FPS ({export_ext.upper()})**. Switch to your laptop's GPU for 4K.")
-        st.link_button("⚡ Switch to Local RTX GPU Studio", "http://localhost:8501", width='stretch', type="primary")
-        st.caption("⚡ Your laptop's Local Studio **auto-starts at login** (run `install-autostart.bat` once to enable). If it isn't running, double-click `Start-Studio.bat` in the project folder, then click the button above.")
+        c_sw1, c_sw2 = st.columns(2)
+        with c_sw1:
+            st.link_button("⚡ Local Studio (:8501)", "http://localhost:8501", width='stretch', type="primary")
+        with c_sw2:
+            st.link_button("🚀 New NanoPro (:8502)", "http://localhost:8502", width='stretch', type="secondary")
+        st.caption("⚡ Your laptop's Local Studio **auto-starts at login** (run `install-autostart.bat` once to enable). If it isn't running, double-click `Start-Studio.bat` in the project folder, then click either button above.")
     
     st.markdown("---")
     with st.expander("☁️ Cloudflare R2 Storage (On-Demand)", expanded=False):

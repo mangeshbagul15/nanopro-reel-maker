@@ -38,7 +38,15 @@ if errorlevel 1 goto :pip_failed
 python -c "import streamlit" >nul 2>nul
 if errorlevel 1 goto :pip_failed
 
-rem --- 3) If a Studio is already running, just open the browser -----
+rem --- Ensure New NanoPro Universal Studio (:8502) is also listening ---
+set "HAS_8502=0"
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":8502" ^| findstr "LISTENING"') do set "HAS_8502=1"
+if "%HAS_8502%"=="0" (
+    echo [i] Starting New NanoPro ^(Universal Reel Maker^) on http://localhost:8502 ...
+    start /b "" python -m streamlit run app_new.py --server.port 8502 --server.headless true --server.enableCORS false > "%TEMP%\nanopro_studio_8502.log" 2>&1
+)
+
+rem --- 3) If Classic Studio is already running, just open the browser -----
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":8501" ^| findstr "LISTENING"') do (
     echo [i] A Studio is already running on port 8501 (PID %%p).
     echo     Opening http://localhost:8501 in your browser ...

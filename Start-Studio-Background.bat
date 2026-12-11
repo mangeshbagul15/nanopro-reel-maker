@@ -9,10 +9,15 @@ rem ------------------------------------------------------------------
 cd /d "%~dp0"
 
 set "LOG=%TEMP%\nanopro_studio.log"
+set "LOG_NEW=%TEMP%\nanopro_studio_8502.log"
 
-rem --- If a Studio is already listening on 8501, do nothing ----------
-for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":8501" ^| findstr "LISTENING"') do (
-    echo [%date% %time%] Studio already running on port 8501 ^(PID %%p^). >> "%LOG%"
+set "HAS_8501=0"
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":8501" ^| findstr "LISTENING"') do set "HAS_8501=1"
+set "HAS_8502=0"
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":8502" ^| findstr "LISTENING"') do set "HAS_8502=1"
+
+if "%HAS_8501%"=="1" if "%HAS_8502%"=="1" (
+    echo [%date% %time%] Both Studios already running on 8501 and 8502. >> "%LOG%"
     exit /b 0
 )
 
@@ -34,6 +39,16 @@ python -c "import streamlit" >nul 2>nul
 if errorlevel 1 (
     echo [%date% %time%] Installing dependencies... >> "%LOG%"
     python -m pip install --disable-pip-version-check -r requirements.txt >> "%LOG%" 2>&1
+)
+
+if "%HAS_8502%"=="0" (
+    echo [%date% %time%] Starting New NanoPro on http://localhost:8502 ... >> "%LOG_NEW%"
+    start /b "" python -m streamlit run app_new.py --server.port 8502 --server.headless true --server.enableCORS false >> "%LOG_NEW%" 2>&1
+)
+
+if "%HAS_8501%"=="1" (
+    echo [%date% %time%] Classic Studio already running on port 8501; New NanoPro ensured on 8502. >> "%LOG%"
+    exit /b 0
 )
 
 echo [%date% %time%] Starting Studio on http://localhost:8501 ... >> "%LOG%"
