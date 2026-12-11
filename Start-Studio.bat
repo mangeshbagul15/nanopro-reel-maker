@@ -43,7 +43,7 @@ set "HAS_8502=0"
 for /f "tokens=5" %%p in ('netstat -ano ^| findstr ":8502" ^| findstr "LISTENING"') do set "HAS_8502=1"
 if "%HAS_8502%"=="0" (
     echo [i] Starting New NanoPro ^(Universal Reel Maker^) on http://localhost:8502 ...
-    start /b "" python -m streamlit run app_new.py --server.port 8502 --server.headless true --server.enableCORS false > "%TEMP%\nanopro_studio_8502.log" 2>&1
+    powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command "Start-Process -FilePath 'python' -ArgumentList '-m','streamlit','run','app_new.py','--server.port','8502','--server.headless','true','--server.enableCORS','false' -WorkingDirectory '%CD%' -WindowStyle Hidden -RedirectStandardOutput '%TEMP%\nanopro_studio_8502.log' -RedirectStandardError '%TEMP%\nanopro_studio_8502_err.log'"
 )
 
 rem --- 3) If Classic Studio is already running, just open the browser -----
