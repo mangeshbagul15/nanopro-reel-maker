@@ -501,6 +501,31 @@ if(S.style === 'v33_spline_3d_world' || S.style === 'banking_pastel_etl'){
     const aws = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.9, 1.0), new THREE.MeshStandardMaterial({color:0x1f2937, metalness:0.5, roughness:0.35}));
     aws.position.set(2.9, 1.4, -2.0); aws.castShadow = true; scene.add(aws);
 
+    // Banking ETL glass routes: transparent tubes, luminous checkpoints and
+    // records travelling through each route independently.
+    const pipePaths = [
+      new THREE.CatmullRomCurve3([new THREE.Vector3(-3.0,1.0,-0.9), new THREE.Vector3(-1.7,1.8,-0.4), new THREE.Vector3(-0.2,1.4,0.0), new THREE.Vector3(2.6,1.5,1.0)]),
+      new THREE.CatmullRomCurve3([new THREE.Vector3(-2.8,0.45,-1.2), new THREE.Vector3(-1.4,0.8,0.2), new THREE.Vector3(0.5,0.72,0.4), new THREE.Vector3(2.4,1.05,-1.1)])
+    ];
+    const pipeColors = [0x22d3ee, 0xa78bfa];
+    const pipePackets = [];
+    pipePaths.forEach((curve, pi) => {
+      const tube = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 40, 0.075, 10, false),
+        new THREE.MeshPhysicalMaterial({color:pipeColors[pi], emissive:pipeColors[pi], emissiveIntensity:0.7, transparent:true, opacity:0.34, roughness:0.12, metalness:0.08, transmission:0.35})
+      );
+      scene.add(tube);
+      for(let n=0;n<4;n++){
+        const packet = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 12), new THREE.MeshBasicMaterial({color:pipeColors[pi]}));
+        scene.add(packet); pipePackets.push({mesh:packet, curve, offset:n*0.23, pi});
+      }
+      [0.22,0.52,0.82].forEach((u) => {
+        const node = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 16), new THREE.MeshBasicMaterial({color:pipeColors[pi]}));
+        node.position.copy(curve.getPointAt(u)); scene.add(node);
+        addGlowSprite(node.position.x,node.position.y,node.position.z,0.42,pi===0?'#22D3EE':'#A78BFA',0.34);
+      });
+    });
+
     dynamicHooks.push((P) => {
       const fly = easeOut(segP(P, 0, 0.45));
       const camTight = pastelBanking ? 0.78 : 1.0;
@@ -511,6 +536,11 @@ if(S.style === 'v33_spline_3d_world' || S.style === 'banking_pastel_etl'){
         const u = ((P*1.3 + k*0.20) % 1) * 0.48;
         cb.position.set(lerp(-3.2, 3.4, u), 1.12, lerp(-1.2, 1.4, u));
         cb.rotation.y = P*2.4 + k;
+      });
+      pipePackets.forEach((item, k) => {
+        const u = (P*1.35 + item.offset + item.pi*0.16) % 1;
+        item.mesh.position.copy(item.curve.getPointAt(u));
+        item.mesh.scale.setScalar(0.72 + 0.28*Math.sin(P*Math.PI*2 + k));
       });
       const shPop = easeOut(segP(P, 0.22, 0.52));
       shield.scale.set(1, shPop, 1);
@@ -924,8 +954,11 @@ function drawHud(P, Wp){
 }
 
 window.__setStudioProgress = function(wp, lp){
-  const P = clamp(Number(lp)||0, 0, 1);
-  const Wp = clamp(Number(wp)||0, 0, 1);
+  // The browser renderer passes measured voice/word progress first and
+  // absolute scene time second. Drive object choreography from the former so
+  // packets, gates and camera beats land on the spoken narration.
+  const P = clamp(Number(wp)||0, 0, 1);
+  const Wp = P;
   dynamicHooks.forEach(fn => fn(P));
   renderer.render(scene, cam);
   drawHud(P, Wp);
