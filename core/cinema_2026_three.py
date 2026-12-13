@@ -965,20 +965,33 @@ function drawHud(P, Wp){
   hctx.fillText((S.hw + ' ' + S.ha).toUpperCase(), W*0.5, topY + 68, W*0.90);
   hctx.restore();
 
-  // Draw Projected 3D Pill Callouts Glued to Three.js World Objects
+  // Draw projected callouts with a deterministic mobile-safe layout pass.
+  const occupied = [];
   labelSpecs.forEach((sp) => {
     const sc = sp.sc === undefined ? 1 : sp.sc;
     if(sc < 0.05) return;
     hctx.save();
-    hctx.translate(sp.x, sp.y);
     hctx.scale(sc, sc);
     hctx.font = '900 ' + Math.max(18, Math.round(W*0.022)) + 'px Segoe UI';
-    const tw = Math.min(W*0.62, hctx.measureText(sp.txt).width + 38);
-    hctx.beginPath(); hctx.roundRect(-tw*0.5, -22, tw, 44, 14);
+    const maxW = W*0.42;
+    const raw = String(sp.txt || '').replace(/\s+/g,' ').trim();
+    const words = raw.split(' '); const lines=[]; let line='';
+    words.forEach((word) => { const test=line ? line+' '+word : word; if(hctx.measureText(test).width > maxW-34 && line){ lines.push(line); line=word; } else line=test; });
+    if(line) lines.push(line);
+    while(lines.length>2){ lines[1]=lines[1].slice(0, Math.max(4, lines[1].length-1))+'…'; lines.pop(); }
+    const tw = Math.min(maxW, Math.max(110, Math.max(...lines.map(x=>hctx.measureText(x).width))+34));
+    const th = lines.length>1 ? 58 : 44;
+    let px = Math.max(tw*0.5+8, Math.min(W-tw*0.5-8, Number(sp.x)||W*0.5));
+    let py = Math.max(th*0.5+86, Math.min(H*0.70, Number(sp.y)||H*0.5));
+    let tries=0;
+    while(occupied.some((r)=>Math.abs(px-r.x)<(tw+r.w)*0.5+10 && Math.abs(py-r.y)<(th+r.h)*0.5+10) && tries<8){ py += th+12; if(py>H*0.70) py=H*0.70; tries++; }
+    occupied.push({x:px,y:py,w:tw,h:th});
+    hctx.translate(px, py);
+    hctx.beginPath(); hctx.roundRect(-tw*0.5, -th*0.5, tw, th, 14);
     hctx.fillStyle = sp.bg; hctx.fill();
     hctx.strokeStyle = sp.bd; hctx.lineWidth = 2.2; hctx.stroke();
     hctx.fillStyle = sp.fg; hctx.textAlign = 'center';
-    hctx.fillText(sp.txt, 0, 8, tw - 20);
+    lines.forEach((txt,i)=>hctx.fillText(txt, 0, lines.length===1 ? 8 : (-8+i*19), tw-20));
     hctx.restore();
   });
 

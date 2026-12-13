@@ -412,8 +412,9 @@ def _render_banking_three_frames(
     cannot break the app.
     """
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
-    if not str(vd.get("topic_family") or "").startswith("banking_"):
-        return None
+    # New NanoPro is the universal Data Engineer route. Keep the real
+    # component-level Three.js world even when reference images are disabled;
+    # the legacy flat topic-card renderer must not be used for this flow.
     try:
         from core.cinema_2026_three import build_three_cinema_html
         from core.web_generative_engine import render_web_generative_frames
@@ -494,16 +495,20 @@ def _render_banking_three_frames(
         # central processor remain visible in every reel.
         if profile_key:
             stage_kind = "pipeline_trap"
+        universal_canvas = vd.get("layout") == "continuous_topic_canvas"
+        generic_blocks = [str((b.get("label") if isinstance(b, dict) else b) or "") for b in (vd.get("blocks") or [])]
+        generic_blocks = [x for x in generic_blocks if x]
+        generic_title = str(vd.get("title") or "DATA FLOW")
         state_vd.update({
             "style_key": "banking_reference_world",
             "stage_kind": stage_kind,
             "accent_color": ["cyan", "purple", "mint", "amber"][max(0, scene_idx - 1) % 4],
-            "kicker": "BANKING DATA ENGINEERING · LIVE ETL",
-            "headline_white": "DATA",
-            "headline_accent": "FLOW",
-            "left_label": left_label,
-            "mid_label": mid_label,
-            "right_label": right_label,
+            "kicker": "UNIVERSAL DATA ENGINEER · LIVE FLOW" if universal_canvas else "BANKING DATA ENGINEERING · LIVE ETL",
+            "headline_white": generic_title[:22] if universal_canvas else "DATA",
+            "headline_accent": "FLOW" if universal_canvas else "FLOW",
+            "left_label": (generic_blocks[0][:22] if universal_canvas and len(generic_blocks) > 0 else left_label),
+            "mid_label": (generic_blocks[1][:22] if universal_canvas and len(generic_blocks) > 1 else mid_label),
+            "right_label": (generic_blocks[2][:22] if universal_canvas and len(generic_blocks) > 2 else right_label),
             "fault_label": str(vd.get("motion_profile") or "VALIDATION GATE").replace("_", " ").upper(),
             "asset_kind": asset_map.get(profile, "pipeline"),
             "asset_label": asset_map.get(profile, "pipeline").upper(),
