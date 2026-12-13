@@ -472,6 +472,21 @@ def _render_banking_three_frames(
             "bank_warehouse": "warehouse", "bank_reporting": "comparison", "bank_reconcile": "reconcile", "bank_ship": "save",
             "sql_select": "code", "sql_filter": "filter", "sql_join": "join", "sql_group": "aggregate",
             "sql_null": "warning", "sql_distinct": "schema", "sql_validate": "reconcile", "sql_ship": "save",
+            "view_select": "materialized_view", "view_mask": "pii_mask", "stored_proc": "stored_procedure",
+            "trigger_caution": "trigger", "view_ship": "share", "join_inner": "hash_join", "join_left": "merge_join",
+            "join_where": "nested_loop", "join_group": "hash_join", "join_having": "merge_join",
+            "type_pk": "constraint", "type_fk": "fk_chain", "type_unique": "validator", "type_money": "transaction",
+            "null_sum": "schema_drift", "null_count": "dedup", "null_notin": "trap", "null_ship": "protip",
+            "error_quarantine": "dlq", "error_stage": "scheduler", "error_idempotent": "dedup", "error_retry": "replay",
+            "error_audit": "audit", "error_ship": "reconcile_report", "rca_requirement": "interview",
+            "rca_mapping": "lineage", "rca_rules": "audit", "rca_trace": "lineage", "rca_compare": "reconcile_report",
+            "rca_cause": "trap", "rca_fix": "protip", "rca_ship": "share",
+            "bank_oltp": "transaction", "bank_acid": "constraint", "bank_staging": "scheduler",
+            "bank_aggregate": "query_cache", "bank_warehouse": "data_warehouse", "bank_reporting": "lineage",
+            "bank_reconcile": "reconcile_report", "bank_ship": "share", "etl_cdc": "kafka_stream",
+            "etl_watermark": "sequence", "etl_validate": "validator", "etl_load": "data_warehouse",
+            "batch_sod": "scheduler", "batch_bod": "sla_stopwatch", "batch_rows": "validator",
+            "batch_amounts": "reconcile_report", "batch_retry": "replay", "batch_eod": "share",
         }
         # The banking reference composition is the stable visual anchor. Topic
         # variation is carried by labels, accents and the scene-specific
