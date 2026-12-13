@@ -876,10 +876,40 @@ else {
 }
 
 // =========================================================================
+// SCREEN-SPACE HIGH-DPI TYPOGRAPHY & BANKING ASSET COMPONENTS
+// =========================================================================
+function drawBankingAsset(P){
+  const kind = S.asset_kind || 'pipeline';
+  const x = W*0.50, y = H*0.285, s = Math.min(W,H)*0.145;
+  const pulse = 1 + 0.06*Math.sin(P*Math.PI*2);
+  hctx.save(); hctx.translate(x,y); hctx.scale(pulse,pulse);
+  hctx.lineWidth = Math.max(4, W*0.006); hctx.lineJoin='round'; hctx.lineCap='round';
+  const cyan='#38DDF4', mint='#55E0B1', violet='#A78BFA', amber='#F7B84B', ink='#19324B', red='#F06B67';
+  hctx.fillStyle='rgba(255,255,255,.72)'; hctx.strokeStyle='rgba(64,107,137,.35)';
+  hctx.beginPath(); hctx.roundRect(-s*1.25,-s*0.88,s*2.5,s*1.76,s*0.22); hctx.fill(); hctx.stroke();
+  const cyl = (cx,cy,col) => { hctx.fillStyle=col; hctx.strokeStyle=ink; hctx.beginPath(); hctx.ellipse(cx,cy-s*.28,s*.38,s*.12,0,0,Math.PI*2); hctx.fill(); hctx.stroke(); hctx.beginPath(); hctx.rect(cx-s*.38,cy-s*.28,s*.76,s*.56); hctx.fill(); hctx.stroke(); hctx.beginPath(); hctx.ellipse(cx,cy+s*.28,s*.38,s*.12,0,0,Math.PI*2); hctx.fill(); hctx.stroke(); };
+  if(kind==='database'||kind==='staging'){ cyl(-s*.42,0,kind==='staging'?mint:cyan); }
+  else if(kind==='schema'||kind==='join'||kind==='mapping'){
+    hctx.strokeStyle=violet; for(let i=0;i<4;i++){ const a=i*Math.PI/2+P*.5; const nx=Math.cos(a)*s*.62, ny=Math.sin(a)*s*.48; hctx.beginPath();hctx.moveTo(0,0);hctx.lineTo(nx,ny);hctx.stroke();hctx.fillStyle=cyan;hctx.fillRect(nx-s*.11,ny-s*.11,s*.22,s*.22); } hctx.fillStyle=amber;hctx.fillRect(-s*.16,-s*.16,s*.32,s*.32);
+  }
+  else if(kind==='index'||kind==='filter'){ hctx.strokeStyle=cyan; for(let i=0;i<4;i++){ hctx.beginPath(); hctx.moveTo(-s*.72,-s*.42+i*s*.28); hctx.lineTo(s*.55,-s*.42+i*s*.28); hctx.stroke(); } hctx.fillStyle=amber; hctx.beginPath();hctx.moveTo(s*.58,-s*.18);hctx.lineTo(s*.88,0);hctx.lineTo(s*.58,s*.18);hctx.closePath();hctx.fill(); }
+  else if(kind==='aggregate'||kind==='reconcile'){ hctx.strokeStyle=ink; for(let i=0;i<5;i++){ const bh=s*(.18+.1*(.5+.5*Math.sin(P*Math.PI*2+i))); hctx.fillStyle=i%2?mint:cyan;hctx.fillRect(-s*.72+i*s*.30,s*.45-bh,s*.18,bh); } hctx.strokeStyle=amber;hctx.beginPath();hctx.moveTo(-s*.75,s*.15);hctx.lineTo(-s*.25,s*.03);hctx.lineTo(s*.1,s*.2);hctx.lineTo(s*.72,-s*.28);hctx.stroke(); }
+  else if(kind==='retry'){ hctx.strokeStyle=cyan;hctx.beginPath();hctx.arc(0,0,s*.55,P*.4,Math.PI*1.8+P*.4);hctx.stroke();hctx.fillStyle=cyan;hctx.beginPath();hctx.moveTo(s*.45,-s*.22);hctx.lineTo(s*.78,-s*.22);hctx.lineTo(s*.62,s*.04);hctx.fill(); }
+  else if(kind==='warning'||kind==='trap'){ hctx.fillStyle=kind==='trap'?amber:'#FFD36B';hctx.strokeStyle=red;hctx.beginPath();hctx.moveTo(0,-s*.6);hctx.lineTo(s*.62,s*.5);hctx.lineTo(-s*.62,s*.5);hctx.closePath();hctx.fill();hctx.stroke();hctx.fillStyle=ink;hctx.font='900 '+Math.round(s*.5)+'px Segoe UI';hctx.textAlign='center';hctx.fillText('!',0,s*.26); }
+  else if(kind==='code'||kind==='view'||kind==='mask'||kind==='logs'){ hctx.fillStyle='#DCEBFA';hctx.strokeStyle=ink;hctx.fillRect(-s*.66,-s*.52,s*1.32,s*1.04);hctx.strokeRect(-s*.66,-s*.52,s*1.32,s*1.04);hctx.fillStyle=kind==='code'?violet:cyan;for(let i=0;i<4;i++)hctx.fillRect(-s*.48,-s*.28+i*s*.2,s*(.55+.15*Math.sin(P*3+i)),s*.07); }
+  else if(kind==='question'||kind==='protip'||kind==='save'){ hctx.fillStyle=kind==='save'?violet:amber;hctx.strokeStyle=ink;hctx.beginPath();hctx.arc(0,0,s*.52,0,Math.PI*2);hctx.fill();hctx.stroke();hctx.fillStyle='white';hctx.font='900 '+Math.round(s*.55)+'px Segoe UI';hctx.textAlign='center';hctx.fillText(kind==='question'?'?':kind==='save'?'✓':'i',0,s*.2); }
+  else { hctx.strokeStyle=mint;hctx.beginPath();hctx.moveTo(-s*.72,0);hctx.lineTo(s*.72,0);hctx.stroke(); }
+  hctx.fillStyle=ink; hctx.font='800 '+Math.round(s*.17)+'px Segoe UI'; hctx.textAlign='center'; hctx.fillText((S.asset_label||kind).slice(0,26),0,s*.78);
+  hctx.restore();
+}
+
+// =========================================================================
 // SCREEN-SPACE HIGH-DPI TYPOGRAPHY & CIRCUIT BLUEPRINT HUD OVERLAY
 // =========================================================================
 function drawHud(P, Wp){
   hctx.clearRect(0, 0, W, H);
+
+  if(S.style === 'banking_reference_world') drawBankingAsset(P);
 
   // V38 Radiating 45-Degree Bundled Gold & Cyan PCB Traces Under 3D Cube
   if(S.style === 'v38_xray_circuit'){
@@ -1030,6 +1060,8 @@ def build_three_cinema_html(
         "mid": str(vd.get("mid_label") or "AWS GLUE"),
         "right": str(vd.get("right_label") or "SNOWFLAKE"),
         "fault": str(vd.get("fault_label") or "MISSING FILE"),
+        "asset_kind": str(vd.get("asset_kind") or "pipeline"),
+        "asset_label": str(vd.get("asset_label") or "DATA ENGINEERING"),
         "p_from": float(vd.get("progress_from", 60)),
         "p_to": float(vd.get("progress_to", 100)),
         "action": str(vd.get("action_label") or "MERGE"),

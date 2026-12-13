@@ -453,6 +453,18 @@ def _render_banking_three_frames(
         stage_kind, left_label, mid_label, right_label = family_style.get(
             profile_key, ("pipeline_trap", "OLTP / SOURCE", "ETL PROCESSOR", "WAREHOUSE / REPORTS")
         )
+        asset_map = {
+            "view_select": "view", "view_mask": "mask", "index_scan": "index", "index_btree": "index",
+            "index_composite": "index", "stored_proc": "code", "trigger_caution": "trap", "view_ship": "save",
+            "join_grain": "schema", "join_inner": "join", "join_left": "join", "join_where": "filter",
+            "join_group": "aggregate", "join_having": "aggregate", "join_reconcile": "reconcile", "join_ship": "save",
+            "type_pk": "database", "type_fk": "schema", "type_unique": "key", "type_money": "code",
+            "null_sum": "warning", "null_count": "warning", "null_notin": "trap", "null_ship": "protip",
+            "error_quarantine": "staging", "error_stage": "staging", "error_idempotent": "retry", "error_retry": "retry",
+            "recon_rows": "reconcile", "recon_amounts": "reconcile", "error_audit": "logs", "error_ship": "save",
+            "rca_requirement": "question", "rca_mapping": "mapping", "rca_rules": "code", "rca_trace": "lookup",
+            "rca_compare": "aggregate", "rca_cause": "trap", "rca_fix": "protip", "rca_ship": "save",
+        }
         # The banking reference composition is the stable visual anchor. Topic
         # variation is carried by labels, accents and the scene-specific
         # packets/gates, while the cylinders, raised platforms, glass routes and
@@ -470,6 +482,8 @@ def _render_banking_three_frames(
             "mid_label": mid_label,
             "right_label": right_label,
             "fault_label": str(vd.get("motion_profile") or "VALIDATION GATE").replace("_", " ").upper(),
+            "asset_kind": asset_map.get(profile, "pipeline"),
+            "asset_label": asset_map.get(profile, "pipeline").upper(),
             "badge": f"SCENE {scene_idx}/{total_scenes}",
             "watermark": "NANOPRO · BANKING",
             "_scene_idx": scene_idx - 1,
