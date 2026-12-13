@@ -928,6 +928,43 @@ function drawHud(P, Wp){
 
   if(S.style === 'banking_reference_world') drawBankingAsset(P);
 
+  // Lower component board keeps the vertical reel visually dense and makes the
+  // topic flow readable instead of leaving a large empty lower half.
+  if(S.style === 'banking_reference_world'){
+    const by = H*0.705, bh = H*0.145, bw = W*0.86, bx = (W-bw)*0.5;
+    hctx.save();
+    hctx.globalAlpha = 0.96;
+    hctx.beginPath(); hctx.roundRect(bx, by, bw, bh, 22);
+    hctx.fillStyle = 'rgba(235,246,252,0.92)'; hctx.fill();
+    hctx.strokeStyle = S.acc + 'AA'; hctx.lineWidth = 3; hctx.stroke();
+    hctx.fillStyle = '#12304D'; hctx.font = '900 '+Math.round(W*0.019)+'px Segoe UI';
+    hctx.textAlign = 'left'; hctx.fillText((S.asset_label || 'DATA FLOW').slice(0,24), bx+24, by+34);
+    const labs = [String(S.left||'SOURCE'), String(S.mid||'TRANSFORM'), String(S.right||'TARGET')];
+    const cols = ['#28BEDC','#8A5DE5','#36C39D'];
+    const cy = by + bh*0.62, gap = bw/3;
+    for(let i=0;i<3;i++){
+      const cx = bx + gap*(i+0.5), lift = Math.sin((P*6.283)+i*1.7)*7;
+      const cw = gap*0.72, ch = bh*0.42;
+      hctx.save(); hctx.translate(cx, cy+lift);
+      hctx.beginPath(); hctx.roundRect(-cw/2,-ch/2,cw,ch,14);
+      hctx.fillStyle = '#FFFFFF'; hctx.fill(); hctx.strokeStyle = cols[i]; hctx.lineWidth = 3; hctx.stroke();
+      hctx.fillStyle = cols[i] + '33'; hctx.fillRect(-cw/2+10,-ch/2+10,cw-20,8);
+      hctx.fillStyle = '#183650'; hctx.font = '900 '+Math.round(W*0.017)+'px Segoe UI'; hctx.textAlign='center';
+      hctx.fillText(labs[i].slice(0,18),0,7);
+      hctx.fillStyle = '#6C8298'; hctx.font = '700 '+Math.round(W*0.012)+'px Consolas';
+      hctx.fillText(i===0?'INGEST':(i===1?'VALIDATE':'DELIVER'),0,ch/2-10);
+      hctx.restore();
+      if(i<2){
+        const x0=bx+gap*(i+0.86), x1=bx+gap*(i+1.14), ay=cy;
+        hctx.strokeStyle=cols[i]+'CC'; hctx.lineWidth=5; hctx.beginPath(); hctx.moveTo(x0,ay); hctx.lineTo(x1,ay); hctx.stroke();
+        const q=(P*1.3+i*.31)%1, px=x0+(x1-x0)*q;
+        hctx.fillStyle='#FFFFFF'; hctx.strokeStyle=cols[i]; hctx.lineWidth=3; hctx.beginPath(); hctx.arc(px,ay,8,0,Math.PI*2); hctx.fill(); hctx.stroke();
+        hctx.fillStyle=cols[i]; hctx.beginPath(); hctx.moveTo(x1,ay); hctx.lineTo(x1-14,ay-8); hctx.lineTo(x1-14,ay+8); hctx.closePath(); hctx.fill();
+      }
+    }
+    hctx.restore();
+  }
+
   // V38 Radiating 45-Degree Bundled Gold & Cyan PCB Traces Under 3D Cube
   if(S.style === 'v38_xray_circuit'){
     const cx = W*0.5, cy = H*0.50;

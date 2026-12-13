@@ -225,11 +225,12 @@ def _apply_voice_language(scenes: List[Dict[str, Any]], topic: str, voice: str) 
         blocks = [x for x in blocks if x]
         lead = blocks[0] if blocks else str(data.get("title") or "data flow")
         secondary = blocks[1] if len(blocks) > 1 else "next step"
-        stage = str(scene.get("role") or "process").replace("_", " ")
-        opening = f"आजचा topic आहे {topic_short}. " if idx == 0 else ""
+        stage_map = {"hook": "शुरुआत", "content": "मुख्य भाग", "summary": "निष्कर्ष"}
+        stage = stage_map.get(str(scene.get("role") or "content"), "प्रक्रिया")
+        opening = f"आज का topic है {topic_short}. " if idx == 0 else ""
         scene["narration"] = (
-            f"{opening}{stage} मध्ये {lead} पासून data flow सुरू होतो. "
-            f"मग {secondary} सोबत records process होतात, validation होते, आणि result सुरक्षितपणे पुढच्या step कडे जातो."
+            f"{opening}{stage} में {lead} से डेटा फ्लो शुरू होता है। "
+            f"फिर {secondary} के साथ रिकॉर्ड्स प्रोसेस होते हैं, वैलिडेशन होती है, और रिज़ल्ट सुरक्षित रूप से अगले स्टेप पर जाता है।"
         )
         scene["narration_hinglish"] = scene["narration"]
     return scenes
