@@ -464,6 +464,14 @@ def _render_banking_three_frames(
             "recon_rows": "reconcile", "recon_amounts": "reconcile", "error_audit": "logs", "error_ship": "save",
             "rca_requirement": "question", "rca_mapping": "mapping", "rca_rules": "code", "rca_trace": "lookup",
             "rca_compare": "aggregate", "rca_cause": "trap", "rca_fix": "protip", "rca_ship": "save",
+            "etl_extract": "extract", "etl_stage": "staging", "etl_watermark": "badge", "etl_cdc": "cdc",
+            "etl_transform": "gears", "etl_validate": "reconcile", "etl_load": "load", "etl_ship": "save",
+            "batch_sod": "badge", "batch_bod": "staging", "batch_process": "extract", "batch_rows": "reconcile",
+            "batch_amounts": "reconcile", "batch_logs": "logs", "batch_retry": "retry", "batch_eod": "save",
+            "bank_oltp": "database", "bank_staging": "staging", "bank_aggregate": "aggregate",
+            "bank_warehouse": "warehouse", "bank_reporting": "comparison", "bank_reconcile": "reconcile", "bank_ship": "save",
+            "sql_select": "code", "sql_filter": "filter", "sql_join": "join", "sql_group": "aggregate",
+            "sql_null": "warning", "sql_distinct": "schema", "sql_validate": "reconcile", "sql_ship": "save",
         }
         # The banking reference composition is the stable visual anchor. Topic
         # variation is carried by labels, accents and the scene-specific
