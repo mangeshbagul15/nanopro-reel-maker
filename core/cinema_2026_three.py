@@ -45,7 +45,7 @@ _THREE_TEMPLATE = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:__W__px;height:__H__px;overflow:hidden;background:#050811;color:#F8FAFC;font-family:'Segoe UI',Inter,-apple-system,sans-serif;position:relative}
+html,body{width:__W__px;height:__H__px;overflow:hidden;background:__BODY_BG__;color:#F8FAFC;font-family:'Segoe UI',Inter,-apple-system,sans-serif;position:relative}
 #glCv,#hudCv{position:absolute;inset:0;width:100%;height:100%;display:block}
 #hudCv{z-index:3;pointer-events:none}
 .top-hud{position:absolute;top:__TOP_PAD__px;left:__SIDE_PAD__px;right:__SIDE_PAD__px;z-index:10;pointer-events:none;display:flex;flex-direction:column;gap:__GAP__px}
@@ -164,19 +164,20 @@ let labelSpecs = [];
 // =========================================================================
 // 1. V33 — PIXAR / SPLINE 3D ISOMETRIC WORLD (REAL 3D SCENE + MICROSTEPS)
 // =========================================================================
-if(S.style === 'v33_spline_3d_world'){
-  scene.background = new THREE.Color(0x060b16);
-  scene.fog = new THREE.FogExp2(0x060b16, 0.022);
-  scene.add(new THREE.AmbientLight(0x88b4ff, 0.72));
-  const key = new THREE.DirectionalLight(0xffffff, 1.45);
+if(S.style === 'v33_spline_3d_world' || S.style === 'banking_pastel_etl'){
+  const pastelBanking = S.style === 'banking_pastel_etl';
+  scene.background = new THREE.Color(pastelBanking ? 0xf5f9ff : 0x060b16);
+  scene.fog = new THREE.FogExp2(pastelBanking ? 0xeaf4ff : 0x060b16, pastelBanking ? 0.010 : 0.022);
+  scene.add(new THREE.AmbientLight(pastelBanking ? 0xdceeff : 0x88b4ff, pastelBanking ? 1.25 : 0.72));
+  const key = new THREE.DirectionalLight(0xffffff, pastelBanking ? 2.15 : 1.45);
   key.position.set(8, 14, 9); key.castShadow = true;
   key.shadow.mapSize.set(1024,1024);
   scene.add(key);
 
-  // Glossy Dark Studio Floor (silky Pixar reflection)
+  // Glossy studio floor; banking mode uses the supplied white/pastel reference language.
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(42, 42),
-    new THREE.MeshStandardMaterial({ color: 0x09101f, metalness: 0.52, roughness: 0.48 })
+    new THREE.MeshStandardMaterial({ color: pastelBanking ? 0xe8f2fb : 0x09101f, metalness: pastelBanking ? 0.18 : 0.52, roughness: pastelBanking ? 0.34 : 0.48 })
   );
   floor.rotation.x = -Math.PI/2; floor.position.y = -0.02; floor.receiveShadow = true;
   scene.add(floor);
@@ -502,7 +503,8 @@ if(S.style === 'v33_spline_3d_world'){
 
     dynamicHooks.push((P) => {
       const fly = easeOut(segP(P, 0, 0.45));
-      cam.position.set(lerp(-0.8, 0.0, fly), lerp(6.6, 5.2, fly), lerp(12.8*zMul, 10.6*zMul, fly));
+      const camTight = pastelBanking ? 0.78 : 1.0;
+      cam.position.set(lerp(-0.8, 0.0, fly), lerp(6.6, 5.2, fly), lerp(12.8*zMul*camTight, 10.6*zMul*camTight, fly));
       cam.lookAt(0.1, 1.15, 0.0);
 
       cubes.forEach((cb, k) => {
@@ -865,7 +867,7 @@ function drawHud(P, Wp){
   hctx.fillStyle = S.acc;
   hctx.font = '800 ' + Math.round(W*0.022) + 'px Consolas';
   hctx.fillText(S.kicker.toUpperCase(), W*0.5, topY + 12, W*0.88);
-  hctx.fillStyle = '#FFFFFF';
+  hctx.fillStyle = S.style === 'banking_pastel_etl' ? '#12304D' : '#FFFFFF';
   hctx.font = '900 ' + Math.round(W*0.058) + 'px Segoe UI';
   hctx.fillText((S.hw + ' ' + S.ha).toUpperCase(), W*0.5, topY + 68, W*0.90);
   hctx.restore();
@@ -991,6 +993,7 @@ def build_three_cinema_html(
     repls = {
         "__W__": str(w),
         "__H__": str(h),
+        "__BODY_BG__": "#f5f9ff" if style_key == "banking_pastel_etl" else "#050811",
         "__TOP_PAD__": str(int(26 * sc_ratio)),
         "__SIDE_PAD__": str(int(36 * sc_ratio)),
         "__GAP__": str(int(10 * sc_ratio)),

@@ -395,6 +395,72 @@ def _draw_motion_overlays(img: Image.Image, profile: str, progress: float, scene
     return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
 
 
+def _render_banking_three_frames(
+    scene: Dict[str, Any],
+    scene_idx: int,
+    total_scenes: int,
+    format_ratio: str,
+    fps: int,
+    res_scale: float,
+    frame_ext: str,
+    scene_words: Optional[List[Dict[str, Any]]],
+) -> Optional[List[Path]]:
+    """Render banking scenes as actual animated Three.js/WebGL frames.
+
+    This is intentionally scoped to the New NanoPro banking route. The existing
+    generic renderer remains the fallback so a missing browser/WebGL dependency
+    cannot break the app.
+    """
+    vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    if vd.get("topic_family") != "banking_data_engineering":
+        return None
+    try:
+        from core.cinema_2026_three import build_three_cinema_html
+        from core.web_generative_engine import render_web_generative_frames
+
+        spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
+        scale = max(1.0, float(res_scale or 1.0))
+        width = int(round(spec["width"] * scale))
+        height = int(round(spec["height"] * scale))
+
+        # Map the banking explainer vocabulary onto the proven cinematic 3D
+        # pipeline world: source/transform/validation/reporting labels are
+        # projected onto independently animated meshes and HUD callouts.
+        state = dict(scene)
+        state_vd = dict(vd)
+        state_vd.update({
+            "style_key": "banking_pastel_etl",
+            "stage_kind": "pipeline_trap",
+            "accent_color": ["cyan", "violet", "mint", "amber"][max(0, scene_idx - 1) % 4],
+            "kicker": "BANKING DATA ENGINEERING · LIVE ETL",
+            "headline_white": "DATA",
+            "headline_accent": "FLOW",
+            "left_label": "OLTP / SOURCE",
+            "mid_label": "ETL PROCESSOR",
+            "right_label": "WAREHOUSE / REPORTS",
+            "fault_label": str(vd.get("motion_profile") or "VALIDATION GATE").replace("_", " ").upper(),
+            "badge": f"SCENE {scene_idx}/{total_scenes}",
+            "watermark": "NANOPRO · BANKING",
+            "_scene_idx": scene_idx - 1,
+            "_total_scenes": total_scenes,
+        })
+        state["visual_data"] = state_vd
+        state_vd["html"] = build_three_cinema_html(state, width, height)
+        return render_web_generative_frames(
+            state,
+            scene_idx=scene_idx,
+            total_scenes=total_scenes,
+            format_ratio=format_ratio,
+            fps=fps,
+            res_scale=res_scale,
+            frame_ext=frame_ext,
+            scene_words=scene_words,
+            tone="auto_2026_director",
+        )
+    except Exception:
+        return None
+
+
 def render_new_scene_frames(
     scene: Dict[str, Any],
     scene_idx: int,
@@ -407,6 +473,11 @@ def render_new_scene_frames(
 ) -> List[Path]:
     if format_ratio != "9:16":
         raise ValueError("New NanoPro renderer only supports its continuous 9:16 canvas")
+    three_frames = _render_banking_three_frames(
+        scene, scene_idx, total_scenes, format_ratio, fps, res_scale, frame_ext, scene_words
+    )
+    if three_frames:
+        return three_frames
     spec = FORMAT_SPECS["9:16"]
     width = int(round(spec["width"] * max(1.0, float(res_scale or 1.0))))
     height = int(round(spec["height"] * max(1.0, float(res_scale or 1.0))))
