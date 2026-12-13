@@ -81,6 +81,56 @@ BANKING_SCENE_SETS = {
         ("Retry safely", "A failed step loops back to its checkpoint without duplicating completed work.", "corporate.png", "batch_retry"),
         ("End of Day", "EOD closes the cycle only after controls pass and the final batch is released.", "cinematic.png", "batch_eod"),
     ],
+    "views_indexes": [
+        ("Build a clean banking view", "A view presents trusted customer and account fields without copying the source tables.", "pipeline.png", "view_select"),
+        ("Mask sensitive columns", "Reporting views expose only approved fields while hiding sensitive banking attributes.", "corporate.png", "view_mask"),
+        ("Read the index path", "An index helps the database locate account and transaction rows without scanning everything.", "cinematic.png", "index_scan"),
+        ("B-tree lookup", "A B-tree index narrows a selective date or account lookup through ordered branches.", "pipeline.png", "index_btree"),
+        ("Composite index order", "Column order matters when a composite index supports the real banking filter pattern.", "corporate.png", "index_composite"),
+        ("Stored procedure control", "A stored procedure packages repeatable validation or posting logic behind one call.", "pipeline.png", "stored_proc"),
+        ("Trigger with caution", "Triggers can enforce a local rule, but hidden side effects must be documented and tested.", "corporate.png", "trigger_caution"),
+        ("Publish governed reporting", "The final view and access path are clear, explainable and ready for controlled reporting.", "cinematic.png", "view_ship"),
+    ],
+    "joins_aggregations": [
+        ("Set the row grain", "Decide whether the result is one row per customer, account or transaction before joining.", "cinematic.png", "join_grain"),
+        ("INNER JOIN match", "Only customer and account records with a valid relationship continue through the matched path.", "pipeline.png", "join_inner"),
+        ("LEFT JOIN preserve", "A LEFT JOIN keeps the customer even when no transaction exists for the selected period.", "corporate.png", "join_left"),
+        ("Filter before totals", "Use WHERE for row-level date and status filters before the aggregation stage.", "pipeline.png", "join_where"),
+        ("GROUP BY account", "Group transactions at the correct account grain before calculating daily totals.", "cinematic.png", "join_group"),
+        ("HAVING the groups", "HAVING filters aggregated results such as accounts whose daily total exceeds a threshold.", "pipeline.png", "join_having"),
+        ("SUM and COUNT controls", "Compare amount sums and row counts so a join does not silently double-count money.", "corporate.png", "join_reconcile"),
+        ("Publish the query", "The final join plan is readable, tested and safe for a banking report.", "cinematic.png", "join_ship"),
+    ],
+    "types_keys_nulls": [
+        ("Protect the primary key", "A stable primary key identifies each customer, account and transaction record.", "cinematic.png", "type_pk"),
+        ("Connect the foreign key", "Foreign keys preserve valid relationships between banking tables.", "pipeline.png", "type_fk"),
+        ("Block duplicate business keys", "Unique constraints stop duplicate account or transaction identifiers before posting.", "corporate.png", "type_unique"),
+        ("Keep money exact", "NUMBER precision and scale preserve currency values without floating-point drift.", "pipeline.png", "type_money"),
+        ("NULL in SUM", "NULL values can change an aggregate result unless the expression handles missing balances explicitly.", "cinematic.png", "null_sum"),
+        ("NULL in COUNT", "COUNT of a column and COUNT star answer different questions about missing banking fields.", "pipeline.png", "null_count"),
+        ("NOT IN trap", "A NULL inside a NOT IN subquery can remove every expected row, so validate the predicate first.", "corporate.png", "null_notin"),
+        ("COALESCE and NVL", "Normalize missing values deliberately before the clean result moves to reporting.", "cinematic.png", "null_ship"),
+    ],
+    "etl_errors_reconcile": [
+        ("Quarantine bad rows", "Invalid account codes and malformed amounts move to an isolated error table instead of failing the batch silently.", "pipeline.png", "error_quarantine"),
+        ("Stage before target", "Staging checks protect the target tables from partial or malformed loads.", "cinematic.png", "error_stage"),
+        ("Make the load idempotent", "A rerun with the same batch key must not create duplicate postings.", "corporate.png", "error_idempotent"),
+        ("Retry from checkpoint", "A failed step retries from its last safe checkpoint rather than repeating completed work.", "pipeline.png", "error_retry"),
+        ("Compare row counts", "Source and target row counts are compared at the batch boundary.", "cinematic.png", "recon_rows"),
+        ("Compare amount sums", "Debit, credit and balance totals reconcile before the batch is marked complete.", "pipeline.png", "recon_amounts"),
+        ("Write an audit trail", "Batch IDs, errors, retries and controls create an explainable operational history.", "corporate.png", "error_audit"),
+        ("Release only when green", "The target load completes only after bad rows, retries and reconciliation controls are resolved.", "cinematic.png", "error_ship"),
+    ],
+    "requirements_mapping_rca": [
+        ("Read the requirement", "Translate the business question into a measurable banking data outcome.", "cinematic.png", "rca_requirement"),
+        ("Map source to target", "Connect each source field to its target column, rule and transformation.", "pipeline.png", "rca_mapping"),
+        ("Mark the business rule", "Document defaults, code mappings, date logic and money precision in the mapping.", "corporate.png", "rca_rules"),
+        ("Trace the failed record", "Follow one rejected transaction from target output back through staging to its source.", "pipeline.png", "rca_trace"),
+        ("Compare expected vs actual", "Use counts, samples and control totals to narrow the root-cause branch.", "cinematic.png", "rca_compare"),
+        ("Separate symptom from cause", "A missing report row may be a join, filter, null or upstream load problem.", "pipeline.png", "rca_cause"),
+        ("Record the corrective action", "Update the mapping, test case and ownership note once the cause is confirmed.", "corporate.png", "rca_fix"),
+        ("Close the feedback loop", "The approved requirement and source-to-target mapping become reusable delivery evidence.", "cinematic.png", "rca_ship"),
+    ],
 }
 
 
@@ -94,6 +144,16 @@ def default_reference_paths() -> List[str]:
 
 def _banking_profile(topic: str) -> str | None:
     lowered = " ".join(str(topic or "").lower().split())
+    if any(token in lowered for token in ("view", "index", "stored procedure", "trigger", "btree", "b-tree")):
+        return "views_indexes"
+    if any(token in lowered for token in ("inner join", "left join", "where vs", "having", "daily totals", "joins", "aggregations")):
+        return "joins_aggregations"
+    if any(token in lowered for token in ("data types", "null trap", "not in", "number(p,s)", "exact decimals")):
+        return "types_keys_nulls"
+    if any(token in lowered for token in ("error handling", "bad rows", "rerun", "re-run", "reconciliation", "idempotent")):
+        return "etl_errors_reconcile"
+    if any(token in lowered for token in ("requirements", "data mapping", "source-to-target", "root cause", "rca")):
+        return "requirements_mapping_rca"
     if any(token in lowered for token in ("sod", "bod", "eod", "start of day", "beginning of day", "end of day", "batch")):
         return "batch_basics"
     if any(token in lowered for token in ("staging", "incremental", "watermark", "cdc", "full load", "data flow")):
@@ -147,7 +207,7 @@ def fixed_etl_scenes(topic: str, reference_paths: Sequence[str | Path]) -> List[
                 "reference_asset": selected,
                 "reference_asset_name": Path(selected).name,
                 "motion_profile": motion_profile,
-                "topic_family": "banking_data_engineering" if profile else "etl_change_management",
+                "topic_family": f"banking_{profile}" if profile else "etl_change_management",
                 "palette": ["#07101d", "#18b9e8", "#19c5af", "#8a5cf6", "#f6b84a"],
                 "style_lock": "pastel enterprise 3D; white studio with cyan violet blue and amber data motion",
             },

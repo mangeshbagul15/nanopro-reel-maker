@@ -412,7 +412,7 @@ def _render_banking_three_frames(
     cannot break the app.
     """
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
-    if vd.get("topic_family") != "banking_data_engineering":
+    if not str(vd.get("topic_family") or "").startswith("banking_"):
         return None
     try:
         from core.cinema_2026_three import build_three_cinema_html
@@ -428,16 +428,41 @@ def _render_banking_three_frames(
         # projected onto independently animated meshes and HUD callouts.
         state = dict(scene)
         state_vd = dict(vd)
+        profile = str(vd.get("motion_profile") or "")
+        family_style = {
+            "views_indexes": ("decision_matrix", "INDEX / VIEW", "SQL PLAN", "REPORT MASK"),
+            "joins_aggregations": ("parallel_victory", "CUSTOMER", "JOIN GRAPH", "DAILY TOTALS"),
+            "types_keys_nulls": ("checkpoint_lab", "KEYS / TYPES", "NULL GATE", "CLEAN ROWS"),
+            "etl_errors_reconcile": ("snapshot_rollback", "BAD ROWS", "RETRY LOOP", "RECONCILE"),
+            "requirements_mapping_rca": ("breach_clock", "REQUIREMENT", "FIELD MAP", "RCA TRACE"),
+        }
+        profile_key = next((key for key in family_style if profile.startswith(key.split("_")[0])), None)
+        # Use explicit topic-family metadata when available; the prefix fallback
+        # keeps this compatible with the stable scene dictionaries.
+        topic_family = str(vd.get("topic_family") or "")
+        if "views_indexes" in topic_family or profile.startswith(("view_", "index_", "stored_", "trigger_")):
+            profile_key = "views_indexes"
+        elif "joins_aggregations" in topic_family or profile.startswith("join_"):
+            profile_key = "joins_aggregations"
+        elif "types_keys_nulls" in topic_family or profile.startswith(("type_", "null_")):
+            profile_key = "types_keys_nulls"
+        elif "etl_errors_reconcile" in topic_family or profile.startswith(("error_", "recon_")):
+            profile_key = "etl_errors_reconcile"
+        elif "requirements_mapping_rca" in topic_family or profile.startswith("rca_"):
+            profile_key = "requirements_mapping_rca"
+        stage_kind, left_label, mid_label, right_label = family_style.get(
+            profile_key, ("pipeline_trap", "OLTP / SOURCE", "ETL PROCESSOR", "WAREHOUSE / REPORTS")
+        )
         state_vd.update({
             "style_key": "banking_pastel_etl",
-            "stage_kind": "pipeline_trap",
-            "accent_color": ["cyan", "violet", "mint", "amber"][max(0, scene_idx - 1) % 4],
+            "stage_kind": stage_kind,
+            "accent_color": ["cyan", "purple", "mint", "amber"][max(0, scene_idx - 1) % 4],
             "kicker": "BANKING DATA ENGINEERING · LIVE ETL",
             "headline_white": "DATA",
             "headline_accent": "FLOW",
-            "left_label": "OLTP / SOURCE",
-            "mid_label": "ETL PROCESSOR",
-            "right_label": "WAREHOUSE / REPORTS",
+            "left_label": left_label,
+            "mid_label": mid_label,
+            "right_label": right_label,
             "fault_label": str(vd.get("motion_profile") or "VALIDATION GATE").replace("_", " ").upper(),
             "badge": f"SCENE {scene_idx}/{total_scenes}",
             "watermark": "NANOPRO · BANKING",
