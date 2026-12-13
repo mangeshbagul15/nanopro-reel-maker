@@ -184,6 +184,130 @@ def _banking_vector_canvas(scene: Dict[str, Any], progress: float, scene_idx: in
     return bg
 
 
+def _banking_3d_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_scenes: int, width: int, height: int) -> Image.Image:
+    """Procedural 3D-style ETL stage: independent objects, depth layers and pipes."""
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    profile = str(data.get("motion_profile") or "etl_extract")
+    labels = [str((b.get("label") if isinstance(b, dict) else b) or "") for b in (data.get("blocks") or [])]
+    labels = [x for x in labels if x][:4] or ["Source", "Stage", "Transform", "Target"]
+    p = float(progress)
+    phase = (p + scene_idx * .091) % 1.0
+    cyan, violet, mint, amber = (35, 195, 231), (128, 82, 226), (55, 194, 157), (239, 158, 48)
+    navy, ink, white = (19, 39, 70), (37, 61, 91), (249, 253, 255)
+    bg = Image.new("RGB", (width, height), (239, 247, 252))
+    d = ImageDraw.Draw(bg)
+    for yy in range(height):
+        t = yy / max(1, height-1)
+        d.line((0, yy, width, yy), fill=(244-int(22*t), 249-int(18*t), 253-int(9*t)))
+
+    def glow(x, y, r, color):
+        layer = Image.new("RGBA", (width, height), (0,0,0,0)); ld = ImageDraw.Draw(layer)
+        ld.ellipse((x-r*5, y-r*5, x+r*5, y+r*5), fill=(*color, 72))
+        layer = layer.filter(ImageFilter.GaussianBlur(max(8, r*2)))
+        bg.paste(layer, (0,0), layer); ImageDraw.Draw(bg).ellipse((x-r,y-r,x+r,y+r), fill=color)
+
+    def platform(x, y, w, h, accent, lift=0):
+        dy = int(7 * math.sin(2*math.pi*(phase+lift)))
+        x1, x2 = int(x-w/2), int(x+w/2); y1, y2 = int(y-h/2+dy), int(y+h/2+dy)
+        # cast shadow and three dimensional base
+        d.rounded_rectangle((x1+12,y1+18,x2+15,y2+24), radius=18, fill=(63,93,126))
+        d.polygon([(x1,y2),(x2,y2),(x2+10,y2+18),(x1+10,y2+18)], fill=tuple(max(0,c-35) for c in accent))
+        d.polygon([(x2,y1+18),(x2+10,y1+35),(x2+10,y2+18),(x2,y2)], fill=tuple(max(0,c-55) for c in accent))
+        d.rounded_rectangle((x1,y1,x2,y2), radius=18, fill=white, outline=accent, width=4)
+        d.line((x1+12,y1+12,x2-12,y1+12), fill=(*accent,130), width=3)
+        return y1, y2
+
+    def pipe(points, color, speed=1.0):
+        # translucent tube, dark rim and specular highlight
+        d.line(points, fill=(*color,65), width=max(22,int(width*.022)), joint="curve")
+        d.line(points, fill=(*color,180), width=max(12,int(width*.012)), joint="curve")
+        d.line([(x,y-3) for x,y in points], fill=(225,255,255), width=max(2,int(width*.003)), joint="curve")
+        for j in range(3):
+            t=(phase*speed + j*.31) % 1.0; seg=min(len(points)-2,int(t*(len(points)-1))); local=t*(len(points)-1)-seg
+            x=int(points[seg][0]+(points[seg+1][0]-points[seg][0])*local); y=int(points[seg][1]+(points[seg+1][1]-points[seg][1])*local)
+            glow(x,y,max(8,int(width*.009)),color)
+
+    def db(x, y, s, color, label, lift):
+        y += int(8*math.sin(2*math.pi*(phase+lift))); w=int(width*.12*s); h=int(height*.095*s)
+        platform(x,y+int(h*.22),w*1.15,h*.30,color,lift)
+        x1,x2=int(x-w/2),int(x+w/2); y1,y2=int(y-h/2),int(y+h/2)
+        d.rounded_rectangle((x1,y1+16,x2,y2-16),radius=12,fill=(217,238,250),outline=color,width=4)
+        d.ellipse((x1,y1,x2,y1+32),fill=(235,250,255),outline=color,width=4)
+        d.ellipse((x1+8,y1+25,x2-8,y1+48),fill=(*color,70),outline=(*color,160),width=2)
+        d.text((x,y+4),_fit(label,13),anchor="mm",font=_font(max(13,int(width*.013)),bold=True),fill=ink)
+
+    def module(x,y,s,color,label,lift):
+        y += int(9*math.sin(2*math.pi*(phase*.8+lift))); w=int(width*.11*s); h=int(height*.09*s)
+        platform(x,y+int(h*.25),w*1.2,h*.30,color,lift)
+        x1,x2=int(x-w/2),int(x+w/2); y1,y2=int(y-h/2),int(y+h/2)
+        d.rounded_rectangle((x1,y1,x2,y2),radius=14,fill=white,outline=color,width=4)
+        d.rounded_rectangle((x1+12,y1+12,x2-12,y1+38),radius=7,fill=(*color,200))
+        for k in range(3): d.line((x1+18,y1+55+k*18,x2-18,y1+55+k*18),fill=(*color,145),width=4)
+        d.text((x,y2-19),_fit(label,12),anchor="mm",font=_font(max(12,int(width*.012)),bold=True),fill=ink)
+
+    # studio frame and soft floor grid
+    d.rounded_rectangle((int(width*.055),int(height*.045),int(width*.945),int(height*.95)),radius=34,outline=(126,178,199),width=3)
+    for gx in range(int(width*.08),int(width*.94),int(width*.11)):
+        d.line((gx,int(height*.73),int(width*.5+(gx-width*.5)*.6),int(height*.91)),fill=(194,220,232),width=2)
+    d.text((int(width*.095),int(height*.075)),"BANKING ETL · 3D COMPONENT PIPELINE",font=_font(max(16,int(width*.017)),bold=True),fill=(33,142,165))
+    d.text((int(width*.095),int(height*.115)),_fit(str(data.get("title") or "Banking data flow"),32),font=_font(max(24,int(width*.03)),bold=True),fill=ink)
+    d.text((int(width*.095),int(height*.16)),_fit(str(data.get("subtitle") or "Independent objects · live records · controlled flow"),52),font=_font(max(15,int(width*.018))),fill=(80,116,145))
+
+    # back layer: source, staging and reporting platforms
+    db(int(width*.20),int(height*.31),.95,cyan,labels[0],.11)
+    db(int(width*.80),int(height*.29),.88,violet,labels[3],.32)
+    module(int(width*.35),int(height*.30),.72,violet,labels[1],.23)
+    module(int(width*.66),int(height*.30),.72,mint,labels[2],.41)
+
+    # central processor is a substantial independent object
+    cx, cy = int(width*.51), int(height*.43 + 10*math.sin(2*math.pi*(phase*.55)))
+    pw, ph = int(width*.25), int(height*.18)
+    d.rounded_rectangle((cx-pw//2+16,cy-ph//2+20,cx+pw//2+20,cy+ph//2+26),radius=28,fill=(64,84,120))
+    d.polygon([(cx+pw//2,cy-ph//2+22),(cx+pw//2+20,cy-ph//2+42),(cx+pw//2+20,cy+ph//2+26),(cx+pw//2,cy+ph//2)],fill=(31,52,90))
+    d.rounded_rectangle((cx-pw//2,cy-ph//2,cx+pw//2,cy+ph//2),radius=28,fill=(24,48,85),outline=(88,128,183),width=5)
+    d.rounded_rectangle((cx-pw//2+22,cy-ph//2+22,cx+pw//2-22,cy+ph//2-24),radius=14,fill=(10,28,54),outline=(77,192,221),width=3)
+    # processor screen icons animate on independent phases
+    d.ellipse((cx-38,cy-30,cx-18,cy-10),outline=cyan,width=4); d.line((cx-28,cy-10,cx-28,cy+12),fill=cyan,width=4)
+    d.line((cx-52,cy+35,cx-15,cy+35),fill=mint,width=5); d.line((cx-52,cy+49,cx-5,cy+49),fill=violet,width=5)
+    d.ellipse((cx+15,cy-18,cx+55,cy+22),outline=mint,width=4); d.line((cx+21,cy+3,cx+32,cy+14),fill=mint,width=4); d.line((cx+32,cy+14,cx+50,cy-8),fill=mint,width=4)
+    for k in range(5):
+        indicator_color = cyan if k % 2 == 0 else mint
+        d.rounded_rectangle((cx-55+k*27,cy+ph//2-17,cx-42+k*27,cy+ph//2-7),radius=3,fill=(*indicator_color,220))
+    glow(cx,cy,max(8,int(width*.012)),cyan)
+
+    # curved transparent routes connect actual modules to the processor
+    pipe([(int(width*.26),int(height*.34)),(int(width*.34),int(height*.37)),(cx-int(width*.13),cy-int(height*.02))],cyan,1.05)
+    pipe([(int(width*.39),int(height*.35)),(int(width*.45),int(height*.39)),(cx-int(width*.12),cy+int(height*.02))],violet,1.2)
+    pipe([(cx+int(width*.13),cy-int(height*.01)),(int(width*.62),int(height*.37)),(int(width*.73),int(height*.32))],mint,.9)
+    pipe([(cx+int(width*.12),cy+int(height*.03)),(int(width*.65),int(height*.43)),(int(width*.77),int(height*.36))],violet,1.15)
+
+    # foreground conveyor with independently moving record blocks
+    fy=int(height*.68); d.line((int(width*.12),fy,int(width*.88),fy+int(height*.04)),fill=(82,123,166),width=max(12,int(width*.012)))
+    d.line((int(width*.12),fy-16,int(width*.88),fy+int(height*.04)-16),fill=(236,250,255),width=max(5,int(width*.005)))
+    for i in range(5):
+        t=(phase*1.1+i*.21)%1.0; rx=int(width*(.14+.72*t)); ry=fy+int((rx-width*.12)*.055)
+        col=(amber,violet,cyan,mint,amber)[i]
+        d.rounded_rectangle((rx-45,ry-24,rx+45,ry+24),radius=12,fill=(*col,220),outline=white,width=3)
+        d.rounded_rectangle((rx-25,ry-16,rx+25,ry+2),radius=5,fill=(255,255,255),outline=(*col,200),width=2)
+        d.line((rx-24,ry+11,rx+28,ry+11),fill=navy,width=4)
+        glow(rx,ry,7,col)
+
+    # scene mechanic in a separate lower-right station
+    sx, sy=int(width*.72),int(height*.77)
+    if profile in {"etl_validate","bank_reconcile","batch_rows","batch_amounts","key_check","key_notnull","key_unique"}:
+        d.rounded_rectangle((sx-86,sy-48,sx+86,sy+48),radius=16,fill=(234,251,247),outline=mint,width=4)
+        d.ellipse((sx-24,sy-22,sx+24,sy+26),outline=mint,width=6); d.line((sx-12,sy+1,sx-2,sy+13),fill=mint,width=6); d.line((sx-2,sy+13,sx+17,sy-13),fill=mint,width=6)
+    elif profile in {"etl_cdc","etl_watermark","batch_retry"}:
+        d.rounded_rectangle((sx-86,sy-48,sx+86,sy+48),radius=16,fill=(255,248,231),outline=amber,width=4)
+        d.arc((sx-30,sy-29,sx+30,sy+31),25,335,fill=amber,width=7)
+    else:
+        for k in range(5):
+            bh=int(height*(.025+.035*(.5+.5*math.sin(2*math.pi*(phase+k*.2))))); bx=sx-70+k*30
+            d.rounded_rectangle((bx,sy-bh,bx+18,sy),radius=5,fill=amber,outline=white,width=2)
+    d.text((int(width*.095),int(height*.895)),f"Scene {scene_idx}/{total_scenes} · depth layers + independent objects · {profile}",font=_font(max(14,int(width*.015))),fill=(65,114,141))
+    return bg
+
+
 def _draw_motion_overlays(img: Image.Image, profile: str, progress: float, scene_idx: int, width: int, height: int) -> Image.Image:
     """Add visible component-level motion without altering the approved reference art."""
     layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -313,7 +437,7 @@ def render_new_scene_frames(
         reference = _reference_image(reference_path) if reference_path else None
         is_banking_vector = str(data.get("topic_family") or "") == "banking_data_engineering"
         if is_banking_vector:
-            img = _banking_vector_canvas(scene, p, scene_idx, total_scenes, width, height)
+            img = _banking_3d_canvas(scene, p, scene_idx, total_scenes, width, height)
         elif reference is not None:
             img = _reference_canvas(reference, width, height, p, focus)
         else:
