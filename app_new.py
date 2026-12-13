@@ -33,6 +33,7 @@ from core.new_nanopro_flow import (
     topic_preview_labels, validate_new_timeline,
 )
 from core.new_nanopro_renderer import render_new_scene_frames
+from core.reference_locked import default_reference_paths
 from core.web_generative_engine import detect_web_engine
 
 st.set_page_config(
@@ -218,6 +219,34 @@ with st.sidebar:
     )
 
     st.markdown("---")
+    st.markdown("### 🎨 Reference-Locked Visual Style")
+    st.caption("Use the approved ETL concept look instead of generic topic cards.")
+    st.session_state.setdefault("uni_reference_locked", True)
+    reference_locked = st.checkbox(
+        "Use cinematic ETL reference style",
+        key="uni_reference_locked",
+        help="Keeps the approved concept images as scene keyframes and animates them with zoom/pan.",
+    )
+    reference_paths = default_reference_paths() if reference_locked else []
+    uploaded_reference_files = st.file_uploader(
+        "Optional: add your own reference images",
+        type=["png", "jpg", "jpeg", "webp"],
+        accept_multiple_files=True,
+        key="uni_reference_uploads",
+        disabled=not reference_locked,
+    )
+    if reference_locked and uploaded_reference_files:
+        upload_dir = OUTPUT_DIR / "reference_uploads"
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        for upload in uploaded_reference_files[:3]:
+            target = upload_dir / Path(upload.name).name
+            target.write_bytes(upload.getbuffer())
+            if str(target) not in reference_paths:
+                reference_paths.append(str(target))
+    if reference_locked:
+        st.success(f"{len(reference_paths)} reference image(s) locked to the ETL scene flow.")
+
+    st.markdown("---")
     st.link_button("↩️ Open Classic Studio (:8501)", "http://localhost:8501", width="stretch", type="secondary")
 
 
@@ -257,6 +286,7 @@ if generate_clicked:
                 duration_mode=duration_choice[0],
                 voice=chosen_voice,
                 format_ratio=chosen_format,
+                reference_paths=reference_paths,
             )
             validate_new_timeline(timeline)
             timeline["scenes"] = [
@@ -448,7 +478,7 @@ if generate_clicked:
                 st.markdown(f"""
 1. **🧠 Step 1 — AI Director & Smart Layout Routing:**
    - **Topic Entered:** *"{user_topic.strip()}"*
-   - **Visual Engine:** `auto_topic_matched` / `Auto (Topic-Matched)` (Continuous `{chosen_format}` Canvas • Camera Zoom-In/Out • Zero Legacy Fallback)
+   - **Visual Engine:** `{"reference_locked_etl" if timeline.get("reference_locked") else "auto_topic_matched"}` / `{("Reference-Locked ETL Explainer" if timeline.get("reference_locked") else "Auto (Topic-Matched)")}` (Continuous `{chosen_format}` Canvas • Camera Zoom-In/Out)
    - **Duration Strategy:** `{duration_choice[1]}` -> Planned **{len(aligned_scenes)} scenes** (`{total_duration:.1f}s`)
 2. **🎙️ Step 2 — Fluent TTS & Word Alignment:**
    - **Voice Engine / Language / Mode:** `{voice_engine}` / `{chosen_language}` / `{chosen_voice_mode}`

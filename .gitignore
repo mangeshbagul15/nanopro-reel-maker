@@ -17,6 +17,8 @@ assets/icons_cache/
 *.mp3
 *.ass
 *.png
+!assets/reference_etl/
+!assets/reference_etl/*.png
 
 # Streamlit
 .streamlit/secrets.toml

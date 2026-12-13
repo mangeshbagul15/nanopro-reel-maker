@@ -8,6 +8,8 @@ import hashlib
 import json
 from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
 
+from core.reference_locked import fixed_etl_scenes
+
 
 def new_export_quality_options(options: Iterable[Tuple[str, str]], profiles: Mapping[str, Mapping[str, Any]]) -> List[Tuple[str, str]]:
     """Return concise New-only quality labels, keeping one option per resolution/FPS pair."""
@@ -207,7 +209,7 @@ def _topic_risk(topic: str, terms: Sequence[str]) -> str:
     return f"Check {found} before production rollout" if found else ""
 
 
-def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = "hi-IN-MadhurNeural", format_ratio: str = "9:16") -> Dict[str, Any]:
+def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = "hi-IN-MadhurNeural", format_ratio: str = "9:16", reference_paths: Sequence[str] | None = None) -> Dict[str, Any]:
     """Create a New-only, topic-derived blueprint with no legacy router fallback.
 
     The number of stages is derived from topic complexity. Every visual is a
@@ -218,6 +220,28 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     text = " ".join(str(topic or "").split())
     if not text:
         raise ValueError("New NanoPro requires a non-empty topic")
+    if reference_paths:
+        scenes = fixed_etl_scenes(text, reference_paths)
+        timeline = {
+            "engine": "reference_locked_etl",
+            "meta_director": {
+                "engine_style": "reference_locked_etl",
+                "pipeline": "Reference-Locked ETL Explainer",
+                "topic": text,
+                "voice": voice,
+                "format_ratio": format_ratio,
+                "duration_mode": duration_mode,
+                "reference_paths": list(reference_paths),
+            },
+            "topic": text,
+            "format_ratio": format_ratio,
+            "art_style": "cinematic_enterprise_3d_reference_locked",
+            "reference_locked": True,
+            "scenes": scenes,
+        }
+        validate_new_timeline(timeline)
+        return timeline
+
     terms = _topic_terms(text)
     complexity = len(terms) + (2 if any(k in text.lower() for k in ("architecture", "pipeline", "distributed", "data engineering")) else 0)
     stage_count = max(3, min(8, 2 + (complexity + 1) // 2))
@@ -286,13 +310,25 @@ def validate_new_timeline(timeline: Mapping[str, Any]) -> None:
         if marker.lower() in encoded:
             raise ValueError(f"New NanoPro rejected legacy marker: {marker}")
     meta = timeline.get("meta_director") if isinstance(timeline, Mapping) else None
-    if not isinstance(meta, Mapping) or meta.get("engine_style") != NEW_ENGINE_STYLE:
-        raise ValueError("New NanoPro blueprint is missing the strict dynamic engine marker")
+    reference_locked = bool(timeline.get("reference_locked")) if isinstance(timeline, Mapping) else False
+    allowed_engine = {NEW_ENGINE_STYLE, "reference_locked_etl"}
+    if not isinstance(meta, Mapping) or meta.get("engine_style") not in allowed_engine:
+        raise ValueError("New NanoPro blueprint is missing a supported engine marker")
     scenes = timeline.get("scenes") if isinstance(timeline, Mapping) else None
     if not isinstance(scenes, list) or not scenes:
         raise ValueError("New NanoPro blueprint has no scenes")
+    reference_locked = bool(timeline.get("reference_locked"))
     for scene in scenes:
-        if scene.get("routed_engine") != "Auto (Topic-Matched)":
-            raise ValueError("New NanoPro scene contains a non-dynamic routed engine")
-        if scene.get("visual_type") != "topic_block":
-            raise ValueError("New NanoPro scene contains a non-isolated visual type")
+        if reference_locked:
+            if scene.get("routed_engine") != "Reference-Locked ETL Explainer":
+                raise ValueError("Reference mode contains a non-reference routed engine")
+            if scene.get("visual_type") != "reference_scene":
+                raise ValueError("Reference mode contains a generic visual block")
+            data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+            if not data.get("reference_asset"):
+                raise ValueError("Reference mode scene is missing its reference asset")
+        else:
+            if scene.get("routed_engine") != "Auto (Topic-Matched)":
+                raise ValueError("New NanoPro scene contains a non-dynamic routed engine")
+            if scene.get("visual_type") != "topic_block":
+                raise ValueError("New NanoPro scene contains a non-isolated visual type")
