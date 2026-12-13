@@ -54,6 +54,136 @@ def _reference_canvas(reference: Image.Image, width: int, height: int, progress:
     return canvas
 
 
+def _banking_vector_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_scenes: int, width: int, height: int) -> Image.Image:
+    """Draw the banking ETL scene from independent animated primitives.
+
+    The supplied reference is used only as a style constraint; no reference pixels
+    are pasted into this canvas. Pipes, databases, cards, nodes, checks, bars and
+    stage lights are separate shapes with their own animation phase.
+    """
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    profile = str(data.get("motion_profile") or "etl_extract")
+    labels = [str((b.get("label") if isinstance(b, dict) else b) or "") for b in (data.get("blocks") or [])]
+    labels = [x for x in labels if x][:4] or ["Source", "Stage", "Transform", "Target"]
+    p = float(progress)
+    phase = (p + scene_idx * 0.083) % 1.0
+    cyan = (40, 190, 220)
+    violet = (132, 92, 226)
+    mint = (42, 184, 144)
+    amber = (234, 157, 48)
+    ink = (28, 53, 79)
+    bg = Image.new("RGB", (width, height), (239, 246, 250))
+    d = ImageDraw.Draw(bg)
+    for y in range(height):
+        t = y / max(1, height - 1)
+        d.line((0, y, width, y), fill=(239 - int(16 * t), 247 - int(12 * t), 251 - int(7 * t)))
+
+    def shadow_box(box, radius=24):
+        shadow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(shadow)
+        x1, y1, x2, y2 = box
+        sd.rounded_rectangle((x1 + 10, y1 + 14, x2 + 10, y2 + 14), radius=radius, fill=(63, 94, 120, 35))
+        shadow = shadow.filter(ImageFilter.GaussianBlur(14))
+        bg.paste(shadow, (0, 0), shadow)
+
+    def glow(x, y, r, color):
+        gl = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(gl)
+        gd.ellipse((x - r * 4, y - r * 4, x + r * 4, y + r * 4), fill=(*color, 75))
+        gl = gl.filter(ImageFilter.GaussianBlur(max(6, r * 2)))
+        bg.paste(gl, (0, 0), gl)
+        ImageDraw.Draw(bg).ellipse((x-r, y-r, x+r, y+r), fill=color)
+
+    def database(cx, cy, w, h, color, label, lift):
+        cx += int(8 * math.sin(2 * math.pi * (phase + lift)))
+        cy += int(7 * math.sin(2 * math.pi * (phase * .7 + lift)))
+        x1, x2 = cx - w // 2, cx + w // 2
+        y1, y2 = cy - h // 2, cy + h // 2
+        shadow_box((x1, y1, x2, y2), 18)
+        d.rounded_rectangle((x1, y1 + 18, x2, y2 - 18), radius=14, fill=(255, 255, 255), outline=(*color, 205), width=4)
+        d.ellipse((x1, y1, x2, y1 + 36), fill=(255, 255, 255), outline=(*color, 220), width=4)
+        d.arc((x1, y2 - 36, x2, y2), 0, 180, fill=(*color, 200), width=3)
+        d.text((cx, cy + 3), _fit(label, 15), anchor="mm", font=_font(max(14, int(width*.015)), bold=True), fill=ink)
+
+    def card(cx, cy, w, h, color, label, lift):
+        dy = int(10 * math.sin(2 * math.pi * (phase + lift)))
+        cx += int(7 * math.cos(2 * math.pi * (phase * .8 + lift)))
+        box = (cx-w//2, cy-h//2+dy, cx+w//2, cy+h//2+dy)
+        shadow_box(box, 18)
+        d.rounded_rectangle(box, radius=18, fill=(255,255,255), outline=(*color, 220), width=4)
+        d.rounded_rectangle((box[0]+12, box[1]+12, box[2]-12, box[1]+30), radius=7, fill=(*color, 55))
+        d.text((cx, cy+dy), _fit(label, 16), anchor="mm", font=_font(max(14, int(width*.014)), bold=True), fill=ink)
+        d.line((box[0]+18, box[3]-22, box[2]-18, box[3]-22), fill=(*color, 150), width=3)
+
+    def pipe(points, color, dash_phase):
+        d.line(points, fill=(*color, 105), width=max(8, int(width*.012)), joint="curve")
+        d.line(points, fill=(*color, 210), width=max(3, int(width*.004)), joint="curve")
+        # independent packets travel along each segment
+        for j in range(3):
+            t = (phase * (1.15 + .08*j) + dash_phase + j*.29) % 1.0
+            seg = min(len(points)-2, int(t*(len(points)-1)))
+            local = t*(len(points)-1)-seg
+            x = int(points[seg][0] + (points[seg+1][0]-points[seg][0])*local)
+            y = int(points[seg][1] + (points[seg+1][1]-points[seg][1])*local)
+            glow(x, y, max(7, int(width*.009)), color)
+
+    d.rounded_rectangle((int(width*.07), int(height*.055), int(width*.93), int(height*.945)), radius=30, outline=(116, 166, 190), width=3)
+    d.text((int(width*.11), int(height*.085)), "REFERENCE-STYLE BANKING ETL · LIVE COMPONENTS", font=_font(max(16,int(width*.017)), bold=True), fill=(39, 143, 164))
+    d.text((int(width*.11), int(height*.125)), _fit(str(data.get("title") or "Banking data flow"), 34), font=_font(max(25,int(width*.031)), bold=True), fill=ink)
+    d.text((int(width*.11), int(height*.17)), _fit(str(data.get("subtitle") or "Independent components · animated records · controlled flow"), 52), font=_font(max(16,int(width*.019)),), fill=(83, 119, 148))
+
+    y = int(height*.38)
+    xs = [int(width*v) for v in (.19, .40, .61, .81)]
+    colors = [cyan, violet, mint, amber]
+    for i in range(3):
+        pipe([(xs[i]+int(width*.06), y), (xs[i]+int(width*.09), y), (xs[i+1]-int(width*.09), y), (xs[i+1]-int(width*.06), y)], colors[i], i*.17)
+    for i, x in enumerate(xs):
+        if i % 2 == 0:
+            database(x, y, int(width*.14), int(height*.12), colors[i], labels[i], i*.21)
+        else:
+            card(x, y, int(width*.16), int(height*.11), colors[i], labels[i], i*.17)
+        glow(x, y, max(6, int(width*.008)), colors[i])
+
+    # Actual records/cards move on a separate lower route, not with the camera.
+    route_y = int(height*.57)
+    d.line((int(width*.15), route_y, int(width*.85), route_y), fill=(96, 151, 176, 115), width=max(5,int(width*.006)))
+    for i in range(5):
+        t = (phase*1.2 + i*.2) % 1.0
+        rx = int(width*(.16 + .68*t))
+        ry = route_y + int(16*math.sin(2*math.pi*(phase+i*.13)))
+        packet_color = cyan if i % 2 == 0 else violet
+        d.rounded_rectangle((rx-32, ry-20, rx+32, ry+20), radius=8, fill=(255,255,255), outline=(*packet_color, 220), width=3)
+        d.line((rx-18,ry-5,rx+18,ry-5), fill=(*mint,210), width=3)
+        d.line((rx-12,ry+6,rx+12,ry+6), fill=(*amber,190), width=3)
+
+    # Per-scene mechanics are actual shapes with independent timing.
+    if profile in {"etl_validate","bank_reconcile","batch_rows","batch_amounts","key_check","key_notnull","key_unique"}:
+        cx, cy = int(width*.72), int(height*.68)
+        r = int(width*(.035 + .012*(.5+.5*math.sin(2*math.pi*phase))))
+        d.ellipse((cx-r,cy-r,cx+r,cy+r), outline=(*mint,230), width=6)
+        d.line((cx-r//2,cy,cx-4,cy+r//2), fill=(*mint,245), width=6)
+        d.line((cx-4,cy+r//2,cx+r//2,cy-r//2), fill=(*mint,245), width=6)
+    elif profile in {"batch_retry","etl_watermark","etl_cdc"}:
+        cx, cy = int(width*.27), int(height*.69)
+        rr = int(width*.043)
+        d.arc((cx-rr,cy-rr,cx+rr,cy+rr), 25, 335, fill=(*amber,235), width=7)
+        d.polygon([(cx+rr-8,cy-rr+12),(cx+rr+14,cy-rr+5),(cx+rr+4,cy-rr+27)], fill=(*amber,235))
+    else:
+        for i in range(5):
+            bar_h = int(height*(.035 + .04*(.5+.5*math.sin(2*math.pi*(phase+i*.18)))))
+            bx = int(width*(.32+i*.07)); by = int(height*.70)
+            d.rounded_rectangle((bx,by-bar_h,bx+24,by), radius=6, fill=(*amber,205), outline=(*ink,100), width=2)
+
+    # Stage lights and scene progress animate independently from every other part.
+    for i, color in enumerate((cyan, mint, violet)):
+        lx = int(width*(.35+i*.15)); ly = int(height*.80)
+        active = (phase*1.4 + i*.28) % 1.0 < .45
+        d.rounded_rectangle((lx-32,ly-18,lx+32,ly+18), radius=10, fill=(*color,180 if active else 50), outline=(*color,220), width=3)
+        if active: glow(lx,ly,7,color)
+    d.text((int(width*.11), int(height*.895)), f"Scene {scene_idx}/{total_scenes} · vector components animate independently · {profile}", font=_font(max(14,int(width*.015))), fill=(65, 114, 141))
+    return bg
+
+
 def _draw_motion_overlays(img: Image.Image, profile: str, progress: float, scene_idx: int, width: int, height: int) -> Image.Image:
     """Add visible component-level motion without altering the approved reference art."""
     layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
@@ -181,7 +311,10 @@ def render_new_scene_frames(
         zoom = zoom_a + (zoom_b - zoom_a) * (0.5 - 0.5 * math.cos(math.pi * p))
         reference_path = str(data.get("reference_asset") or "")
         reference = _reference_image(reference_path) if reference_path else None
-        if reference is not None:
+        is_banking_vector = str(data.get("topic_family") or "") == "banking_data_engineering"
+        if is_banking_vector:
+            img = _banking_vector_canvas(scene, p, scene_idx, total_scenes, width, height)
+        elif reference is not None:
             img = _reference_canvas(reference, width, height, p, focus)
         else:
             img = Image.new("RGB", (width, height), (6, 15, 29))
@@ -190,15 +323,24 @@ def render_new_scene_frames(
                 mix = y / max(1, height - 1)
                 ImageDraw.Draw(img).line((0, y, width, y), fill=(7, int(17 + 14 * mix), int(34 + 23 * mix)))
         draw = ImageDraw.Draw(img)
+        if is_banking_vector:
+            target = out_dir / f"frame_{frame_no:05d}.{ext}"
+            if ext == "jpg":
+                img.save(target, quality=92)
+            else:
+                img.save(target)
+            frames.append(target)
+            continue
         rail = int(width * 0.08)
         draw.rounded_rectangle((rail, int(height * .06), width - rail, int(height * .94)), radius=28, outline=(37, 72, 111), width=3)
         mode_label = "REFERENCE-LOCKED ETL EXPLAINER" if reference is not None else "NEW NANOPRO · AUTO TOPIC-MATCHED"
         draw.text((rail + 26, int(height * .085)), mode_label, font=small_font, fill=(125, 218, 225))
         draw.text((rail + 26, int(height * .125)), _fit(str(data.get("title") or "Topic flow"), 34), font=title_font, fill=(228, 241, 255))
         draw.text((rail + 26, int(height * .17)), _fit(str(data.get("subtitle") or "Continuous canvas"), 48), font=body_font, fill=(147, 178, 214))
-        # Reference scenes keep the approved visual as the anchor while motion overlays
-        # animate data pulses, nodes, records, checks, bars and stage transitions.
-        if reference is not None:
+        # Legacy reference scenes keep the approved visual as the anchor while motion overlays
+        # animate data pulses, nodes, records, checks, bars and stage transitions. Banking scenes
+        # use the vector canvas above so the approved image is never the moving subject.
+        if reference is not None and not is_banking_vector:
             img = _draw_motion_overlays(img, str(data.get("motion_profile") or "etl_signal"), p, scene_idx, width, height)
             draw = ImageDraw.Draw(img)
             draw.rounded_rectangle((rail + 18, int(height * .72), width - rail - 18, int(height * .84)), radius=18, fill=(3, 12, 24), outline=(52, 127, 158), width=2)
@@ -206,7 +348,7 @@ def render_new_scene_frames(
             draw.text((rail + 42, int(height * .795)), _fit(str(data.get("subtitle") or "Controlled impact assessment"), 58), font=small_font, fill=(164, 218, 235))
 
         # Surrounding blocks stay visible but dimmed in the generic mode.
-        if reference is not None:
+        if reference is not None and not is_banking_vector:
             draw.text((rail + 26, int(height * .895)), f"Scene {scene_idx}/{total_scenes} · reference locked · camera zoom synced", font=small_font, fill=(104, 190, 210))
             target = out_dir / f"frame_{frame_no:05d}.{ext}"
             if ext == "jpg":
