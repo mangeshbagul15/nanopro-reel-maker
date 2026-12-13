@@ -209,6 +209,32 @@ def _topic_risk(topic: str, terms: Sequence[str]) -> str:
     return f"Check {found} before production rollout" if found else ""
 
 
+def _apply_voice_language(scenes: List[Dict[str, Any]], topic: str, voice: str) -> List[Dict[str, Any]]:
+    """Create natural language narration instead of merely changing the TTS voice.
+
+    Edge-TTS does not translate English text when a Hindi voice is selected.  The
+    New NanoPro planner therefore emits a compact Hindi/Hinglish technical script
+    for Hindi voices while retaining product names, SQL keywords and data terms.
+    """
+    if not str(voice or "").lower().startswith(("hi-", "hindi")):
+        return scenes
+    topic_short = " ".join(str(topic).split())[:110]
+    for idx, scene in enumerate(scenes):
+        data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+        blocks = [str((b.get("label") if isinstance(b, dict) else b) or "") for b in (data.get("blocks") or [])]
+        blocks = [x for x in blocks if x]
+        lead = blocks[0] if blocks else str(data.get("title") or "data flow")
+        secondary = blocks[1] if len(blocks) > 1 else "next step"
+        stage = str(scene.get("role") or "process").replace("_", " ")
+        opening = f"आजचा topic आहे {topic_short}. " if idx == 0 else ""
+        scene["narration"] = (
+            f"{opening}{stage} मध्ये {lead} पासून data flow सुरू होतो. "
+            f"मग {secondary} सोबत records process होतात, validation होते, आणि result सुरक्षितपणे पुढच्या step कडे जातो."
+        )
+        scene["narration_hinglish"] = scene["narration"]
+    return scenes
+
+
 def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = "hi-IN-MadhurNeural", format_ratio: str = "9:16", reference_paths: Sequence[str] | None = None) -> Dict[str, Any]:
     """Create a New-only, topic-derived blueprint with no legacy router fallback.
 
@@ -222,6 +248,10 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         raise ValueError("New NanoPro requires a non-empty topic")
     if reference_paths:
         scenes = fixed_etl_scenes(text, reference_paths)
+        for scene in scenes:
+            data = scene.setdefault("visual_data", {})
+            data["topic"] = text
+        _apply_voice_language(scenes, text, voice)
         timeline = {
             "engine": "reference_locked_etl",
             "meta_director": {
@@ -275,6 +305,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             "zoom_end": 1.08 if idx % 2 == 0 else 1.0,
             "visual_data": {
                 "layout": "continuous_topic_canvas",
+                "topic": text,
                 "title": lead[:42],
                 "subtitle": f"{stage} · {secondary[:30]}",
                 "nodes": [{"label": value} for value in labels],
@@ -299,6 +330,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         "art_style": "topic_continuous_canvas",
         "scenes": scenes,
     }
+    _apply_voice_language(scenes, text, voice)
     validate_new_timeline(timeline)
     return timeline
 
