@@ -164,8 +164,9 @@ let labelSpecs = [];
 // =========================================================================
 // 1. V33 — PIXAR / SPLINE 3D ISOMETRIC WORLD (REAL 3D SCENE + MICROSTEPS)
 // =========================================================================
-if(S.style === 'v33_spline_3d_world' || S.style === 'banking_pastel_etl'){
-  const pastelBanking = S.style === 'banking_pastel_etl';
+if(S.style === 'v33_spline_3d_world' || S.style === 'banking_pastel_etl' || S.style === 'banking_reference_world'){
+  const pastelBanking = S.style === 'banking_pastel_etl' || S.style === 'banking_reference_world';
+  const referenceBanking = S.style === 'banking_reference_world';
   scene.background = new THREE.Color(pastelBanking ? 0xf5f9ff : 0x060b16);
   scene.fog = new THREE.FogExp2(pastelBanking ? 0xeaf4ff : 0x060b16, pastelBanking ? 0.010 : 0.022);
   scene.add(new THREE.AmbientLight(pastelBanking ? 0xdceeff : 0x88b4ff, pastelBanking ? 1.25 : 0.72));
@@ -479,6 +480,21 @@ if(S.style === 'v33_spline_3d_world' || S.style === 'banking_pastel_etl'){
       col.position.set(0.2 + p*1.65*Math.cos(-0.35), 0.35, 0.1 - p*1.65*Math.sin(-0.35)); scene.add(col);
     }
 
+    if(referenceBanking){
+      const platformMat = new THREE.MeshStandardMaterial({color:0xdbeafe, roughness:0.28, metalness:0.12});
+      [[-3.35,0.12,-1.55],[3.15,0.12,1.25],[0.35,0.16,0.05]].forEach((pos, pi) => {
+        const platform = new THREE.Mesh(new THREE.BoxGeometry(pi===2?2.15:1.8, 0.24, pi===2?1.55:1.35), platformMat);
+        platform.position.set(pos[0],pos[1],pos[2]); platform.castShadow=true; platform.receiveShadow=true; scene.add(platform);
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(pi===2?2.0:1.65, 0.035, pi===2?1.42:1.22), new THREE.MeshBasicMaterial({color:[0x22d3ee,0xa78bfa,0x34d399][pi]}));
+        edge.position.set(pos[0],pos[1]+0.14,pos[2]); scene.add(edge);
+      });
+      const processor = new THREE.Mesh(new THREE.BoxGeometry(1.55,1.65,1.28), new THREE.MeshStandardMaterial({color:0x172033, metalness:0.72, roughness:0.22, emissive:0x0b3150, emissiveIntensity:0.65}));
+      processor.position.set(0.35,1.55,0.2); processor.castShadow=true; scene.add(processor);
+      const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.82,0.48), new THREE.MeshBasicMaterial({color:0x67e8f9, transparent:true, opacity:0.9}));
+      screen.position.set(0.35,1.7,0.86); screen.rotation.y=0.08; scene.add(screen);
+      addGlowSprite(0.35,1.7,0.9,1.25,'#22D3EE',0.42);
+    }
+
     const cubes = [];
     for(let k=0;k<5;k++){
       const cb = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), new THREE.MeshStandardMaterial({color:0x22d3ee, emissive:0x0ea5e9, emissiveIntensity:1.15, transparent:true, opacity:0.9, roughness:0.15}));
@@ -528,9 +544,9 @@ if(S.style === 'v33_spline_3d_world' || S.style === 'banking_pastel_etl'){
 
     dynamicHooks.push((P) => {
       const fly = easeOut(segP(P, 0, 0.45));
-      const camTight = pastelBanking ? 0.78 : 1.0;
-      cam.position.set(lerp(-0.8, 0.0, fly), lerp(6.6, 5.2, fly), lerp(12.8*zMul*camTight, 10.6*zMul*camTight, fly));
-      cam.lookAt(0.1, 1.15, 0.0);
+      const camTight = referenceBanking ? 0.82 : (pastelBanking ? 0.78 : 1.0);
+      cam.position.set(lerp(-0.8, 0.0, fly), lerp(referenceBanking ? 5.4 : 6.6, referenceBanking ? 4.5 : 5.2, fly), lerp(12.8*zMul*camTight, 10.6*zMul*camTight, fly));
+      cam.lookAt(0.1, referenceBanking ? 0.25 : 1.15, 0.0);
 
       cubes.forEach((cb, k) => {
         const u = ((P*1.3 + k*0.20) % 1) * 0.48;
@@ -897,7 +913,7 @@ function drawHud(P, Wp){
   hctx.fillStyle = S.acc;
   hctx.font = '800 ' + Math.round(W*0.022) + 'px Consolas';
   hctx.fillText(S.kicker.toUpperCase(), W*0.5, topY + 12, W*0.88);
-  hctx.fillStyle = S.style === 'banking_pastel_etl' ? '#12304D' : '#FFFFFF';
+  hctx.fillStyle = (S.style === 'banking_pastel_etl' || S.style === 'banking_reference_world') ? '#12304D' : '#FFFFFF';
   hctx.font = '900 ' + Math.round(W*0.058) + 'px Segoe UI';
   hctx.fillText((S.hw + ' ' + S.ha).toUpperCase(), W*0.5, topY + 68, W*0.90);
   hctx.restore();
@@ -1026,7 +1042,7 @@ def build_three_cinema_html(
     repls = {
         "__W__": str(w),
         "__H__": str(h),
-        "__BODY_BG__": "#f5f9ff" if style_key == "banking_pastel_etl" else "#050811",
+        "__BODY_BG__": "#f5f9ff" if style_key in {"banking_pastel_etl", "banking_reference_world"} else "#050811",
         "__TOP_PAD__": str(int(26 * sc_ratio)),
         "__SIDE_PAD__": str(int(36 * sc_ratio)),
         "__GAP__": str(int(10 * sc_ratio)),

@@ -453,8 +453,14 @@ def _render_banking_three_frames(
         stage_kind, left_label, mid_label, right_label = family_style.get(
             profile_key, ("pipeline_trap", "OLTP / SOURCE", "ETL PROCESSOR", "WAREHOUSE / REPORTS")
         )
+        # The banking reference composition is the stable visual anchor. Topic
+        # variation is carried by labels, accents and the scene-specific
+        # packets/gates, while the cylinders, raised platforms, glass routes and
+        # central processor remain visible in every reel.
+        if profile_key:
+            stage_kind = "pipeline_trap"
         state_vd.update({
-            "style_key": "banking_pastel_etl",
+            "style_key": "banking_reference_world",
             "stage_kind": stage_kind,
             "accent_color": ["cyan", "purple", "mint", "amber"][max(0, scene_idx - 1) % 4],
             "kicker": "BANKING DATA ENGINEERING · LIVE ETL",
