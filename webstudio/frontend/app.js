@@ -2,7 +2,7 @@
 const API = "";
 let STATE = {
   options: null,
-  manifest: { assets: [], folders: [] },
+  manifest: { assets: [], categories: {} },
   config: {},
   blueprint: null,        // current timeline
   blueprintId: null,
@@ -243,22 +243,43 @@ function highlightJson(text) {
 }
 
 /* ------------------------------ assets ------------------------------ */
+/* Manifest v3.0 (categories dict + category/semantic_tags/asset_id) with
+   fallback to the legacy folders/kind/tags/name schema. */
+const FOLDER_ICONS = { icons: "◈", "3d_motion": "❖", sfx: "♪", fonts: "T",
+  theme_palettes: "◐", captions_ui: "▭", backgrounds: "▦" };
+const KIND_GLYPHS = { sfx: "♪", fonts: "T", theme_palettes: "◐", "3d_motion": "❖",
+  icons: "▦", captions_ui: "▭", backgrounds: "▧" };
+
+function manifestFolders() {
+  const cats = STATE.manifest.categories;
+  if (cats && typeof cats === "object" && Object.keys(cats).length) {
+    return Object.keys(cats).map((c) => ({ id: c, label: c + "/", kind: c, icon: FOLDER_ICONS[c] || "▸" }));
+  }
+  return STATE.manifest.folders || [];
+}
+function assetKind(a) { return a.category || a.kind || ""; }
+function assetTags(a) { return a.semantic_tags || a.tags || []; }
+function assetName(a) {
+  if (a.name) return a.name;
+  const stem = (a.path || "").split("/").pop().split(".")[0];
+  return stem.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim();
+}
+
 function renderAssetsTree() {
-  const folders = STATE.manifest.folders || [];
+  const folders = manifestFolders();
   const byKind = {};
   STATE.manifest.assets.forEach((a) => {
-    const f = folders.find((x) => x.kind === a.kind);
-    const key = f ? f.id : a.kind;
-    (byKind[key] = byKind[key] || []).push(a);
+    const kind = assetKind(a);
+    (byKind[kind] = byKind[kind] || []).push(a);
   });
   $("#assetsTree").innerHTML = folders.map((f) => {
-    const items = byKind[f.id] || [];
+    const items = byKind[f.kind] || byKind[f.id] || [];
     return `
       <div class="tree-folder" data-folder="${f.id}">
         <div class="tree-folder-head"><span class="caret">▶</span><span class="ic">${f.icon || "▸"}</span>${f.label}
           <span class="chip-mini" style="margin-left:auto">${items.length}</span></div>
         <div class="tree-items">${items.slice(0, 40).map((a) =>
-          `<div class="tree-item"><span class="ic">${a.kind === "font" ? "T" : "•"}</span>${esc(a.name)}</div>`).join("")}</div>
+          `<div class="tree-item"><span class="ic">${assetKind(a) === "fonts" ? "T" : "•"}</span>${esc(assetName(a))}</div>`).join("")}</div>
       </div>`;
   }).join("");
   $$(".tree-folder-head").forEach((h) =>
@@ -268,23 +289,24 @@ function renderAssetsTree() {
 
 let assetFilter = "all", assetQuery = "";
 function renderAssetGrid() {
-  const kinds = ["all", ...new Set(STATE.manifest.assets.map((a) => a.kind))];
+  const kinds = ["all", ...new Set(STATE.manifest.assets.map((a) => assetKind(a)))];
   $("#assetFilters").innerHTML = kinds.map((k) =>
     `<button class="filter-btn ${k === assetFilter ? "active" : ""}" data-kind="${k}">${k}</button>`).join("");
   $$(".filter-btn").forEach((b) => b.addEventListener("click", () => {
     assetFilter = b.dataset.kind; renderAssetGrid();
   }));
   const list = STATE.manifest.assets.filter((a) =>
-    (assetFilter === "all" || a.kind === assetFilter) &&
-    (!assetQuery || (a.name + " " + a.tags.join(" ") + " " + a.path).toLowerCase().includes(assetQuery)));
+    (assetFilter === "all" || assetKind(a) === assetFilter) &&
+    (!assetQuery || (assetName(a) + " " + assetTags(a).join(" ") + " " + a.path).toLowerCase().includes(assetQuery)));
   $("#assetGrid").innerHTML = list.map((a) => {
+    const kind = assetKind(a);
     const isSvg = a.path.endsWith(".svg");
     const thumb = isSvg
-      ? `<img src="/api/assets/file?path=${encodeURIComponent(a.path)}" alt="${esc(a.name)}" loading="lazy"/>`
-      : `<span class="ph">${a.kind === "sfx" ? "♪" : a.kind === "font" ? "T" : a.kind === "palette" ? "◐" : "▦"}</span>`;
+      ? `<img src="/api/assets/file?path=${encodeURIComponent(a.path)}" alt="${esc(assetName(a))}" loading="lazy"/>`
+      : `<span class="ph">${KIND_GLYPHS[kind] || "▦"}</span>`;
     return `<div class="asset-tile"><div class="thumb">${thumb}</div>
-      <div class="name">${esc(a.name)}</div>
-      <div class="tags">${a.tags.slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
+      <div class="name">${esc(assetName(a))}</div>
+      <div class="tags">${assetTags(a).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join("")}</div>
       <div class="path">${esc(a.path)}</div></div>`;
   }).join("") || `<div class="qempty">No assets match the search.</div>`;
 }

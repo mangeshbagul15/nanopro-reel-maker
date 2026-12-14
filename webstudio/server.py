@@ -159,7 +159,7 @@ def get_config() -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 @app.get("/api/assets/manifest")
 def asset_manifest() -> Dict[str, Any]:
-    data = _read_json(ASSETS_DIR / "manifest.json", {"assets": [], "folders": []})
+    data = _read_json(ASSETS_DIR / "manifest.json", {"assets": [], "categories": {}})
     return data
 
 

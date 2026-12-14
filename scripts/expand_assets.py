@@ -1347,70 +1347,18 @@ def build_backgrounds() -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# 8. MANIFEST
+# 8. MANIFEST  (delegated to build_manifest.py — the zero-hardcode indexer)
 # ---------------------------------------------------------------------------
-def finalize(entries: list[dict]) -> list[dict]:
-    """Guarantee every asset carries the full metadata contract + a safe fallback."""
-    for e in entries:
-        e.setdefault("role", "node")
-        e.setdefault("mood", "neutral")
-        e.setdefault("category", e.get("kind", "asset"))
-        e.setdefault("use_when", [])
-        e.setdefault("avoid_with", [])
-    neutral: dict[str, str] = {}
-    for e in entries:
-        if e["kind"] not in neutral and e["mood"] == "neutral":
-            neutral[e["kind"]] = e["id"]
-    for e in entries:
-        if e["kind"] not in neutral:
-            neutral[e["kind"]] = e["id"]
-        e["fallback_id"] = neutral[e["kind"]]
-    return entries
-
-
-def rebuild_manifest(groups: dict[str, list[dict]]) -> None:
-    folders = [
-        {"id": "icons", "label": "icons/", "path": "assets/icons", "kind": "icon", "icon": "◈"},
-        {"id": "3d_motion", "label": "3d_motion/", "path": "assets/3d_motion", "kind": "motion", "icon": "❖"},
-        {"id": "sfx", "label": "sfx/", "path": "assets/sfx", "kind": "sfx", "icon": "♪"},
-        {"id": "fonts", "label": "fonts/", "path": "assets/fonts", "kind": "font", "icon": "T"},
-        {"id": "theme_palettes", "label": "theme_palettes/", "path": "assets/theme_palettes", "kind": "palette", "icon": "◐"},
-        {"id": "captions_ui", "label": "captions_ui/", "path": "assets/captions_ui", "kind": "caption", "icon": "▭"},
-        {"id": "backgrounds", "label": "backgrounds/", "path": "assets/backgrounds", "kind": "background", "icon": "▦"},
-    ]
-    assets: list[dict] = []
-    for kind in ("icon", "motion", "sfx", "font", "palette", "caption", "background"):
-        assets.extend(groups.get(kind, []))
-    manifest = {
-        "version": "2.5.0",
-        "edition": "Enterprise",
-        "app": "NanoPro Reel Maker",
-        "description": "Asset registry for NanoPro Reel Maker v2.5 — icons, 3D motion, SFX, fonts, theme palettes, caption/UI overlays and backgrounds, each tagged with role/mood/use_when/avoid_with/fallback_id for the blueprint matcher.",
-        "metadata_contract": ["id", "kind", "name", "path", "tags", "role", "mood", "category", "use_when", "avoid_with", "fallback_id"],
-        "roles": ["node", "connector", "badge", "effect", "sfx", "text", "theme", "background"],
-        "moods": ["neutral", "success", "warning", "alert"],
-        "folders": folders,
-        "assets": assets,
-    }
-    (ASSETS / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    counts: dict[str, int] = {}
-    for a in assets:
-        counts[a["kind"]] = counts.get(a["kind"], 0) + 1
-    print(f"[manifest] total {len(assets)} -> {counts}")
-    for kind in ("icon", "motion", "sfx", "font", "palette", "caption", "background"):
-        if counts.get(kind, 0) < TARGET:
-            print(f"[manifest] WARNING: {kind} has {counts.get(kind, 0)} (<{TARGET})")
-
-
 if __name__ == "__main__":
-    groups = {
-        "icon": finalize(build_icons()),
-        "motion": finalize(build_motion()),
-        "sfx": finalize(build_sfx()),
-        "font": finalize(build_fonts()),
-        "palette": finalize(build_palettes()),
-        "caption": finalize(build_captions()),
-        "background": finalize(build_backgrounds()),
-    }
-    rebuild_manifest(groups)
+    # 1) synthesise / refresh every asset file on disk ...
+    build_icons()
+    build_motion()
+    build_sfx()
+    build_fonts()
+    build_palettes()
+    build_captions()
+    build_backgrounds()
+    # 2) ... then scan assets/ and (re)write manifest.json v3.0 + manifest_compact.json
+    from build_manifest import build_manifests  # sibling module in scripts/
+    build_manifests()
     print("DONE")

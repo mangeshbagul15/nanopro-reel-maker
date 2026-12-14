@@ -1,0 +1,280 @@
+"""Zero-hardcode asset indexer for NanoPro Reel Maker.
+
+Scans every file under ``assets/<category>/`` on disk and writes two manifests:
+
+  * ``assets/manifest.json``          — full v3.0 manifest (schema documented below)
+  * ``assets/manifest_compact.json``  — a tiny ``[id, cat, role, intent, tags]`` list
+                                        meant for LLM prompts / pre-filtering.
+
+Nothing about any *topic* is hardcoded: ``asset_id``, ``semantic_tags`` and
+``intent`` are all derived from the file name (plus, for theme palettes, the
+palette JSON's own ``name``/colours). This keeps the index reproducible after
+any new asset is dropped into a folder — just re-run the script.
+
+Manifest v3.0 asset schema::
+
+    {
+      "asset_id": "icons_0001_lucide_git_branch",
+      "category": "icons",
+      "path": "icons_cache/lucide_git-branch.svg",
+      "role": "node",
+      "layer_fit": [2, 4],
+      "intent": "neutral",
+      "semantic_tags": ["lucide", "git", "branch"],
+      "render" | "audio" | "typo" | "colors": { ... }   # category specific
+    }
+
+Run::
+
+    python3 scripts/build_manifest.py
+    python3 scripts/build_manifest.py --role ui_overlay --intent alert --layer 5 --limit 8
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+ASSETS_DIR = BASE_DIR / "assets"
+
+# category -> scanning config. ``dirs`` lets one category span multiple folders
+# (icons live in both ``icons/`` for the avatar PNGs and ``icons_cache/`` for the
+# Iconify SVGs).
+CATEGORIES: dict[str, dict] = {
+    "icons": {"role": "node", "layers": [2, 4], "exts": {".png", ".svg", ".webp"}, "dirs": ["icons", "icons_cache"]},
+    "3d_motion": {"role": "motion_fx", "layers": [3], "exts": {".svg", ".png", ".webp", ".mp4", ".mov", ".webm"}, "dirs": ["3d_motion", "reference_etl"]},
+    "sfx": {"role": "sfx", "layers": [3], "exts": {".wav", ".mp3", ".ogg"}, "dirs": ["sfx"]},
+    "fonts": {"role": "typography", "layers": [4, 5], "exts": {".ttf", ".otf", ".woff2"}, "dirs": ["fonts"]},
+    "theme_palettes": {"role": "palette", "layers": [1, 2, 3, 4, 5], "exts": {".json"}, "dirs": ["theme_palettes"]},
+    "captions_ui": {"role": "ui_overlay", "layers": [4, 5], "exts": {".svg", ".png", ".webp"}, "dirs": ["captions_ui"]},
+    "backgrounds": {"role": "bg_ambient", "layers": [1], "exts": {".svg", ".png", ".jpg", ".jpeg", ".webp", ".mp4"}, "dirs": ["backgrounds"]},
+}
+
+# files that live inside an asset folder but must never be indexed
+SKIP_NAMES = {"generate_sfx.py", "manifest.json", "manifest_compact.json", ".ds_store"}
+
+ALERT_WORDS = {"alert", "warning", "warn", "trap", "error", "fail", "crash", "drift",
+               "corrupt", "spike", "deadlock", "danger", "red", "crimson"}
+SUCCESS_WORDS = {"success", "valid", "shield", "check", "pass", "healthy", "clean",
+                 "done", "green", "emerald", "lime", "teal"}
+WARNING_WORDS = {"caution", "amber", "gold", "orange", "yellow"}
+
+# leading tokens the generator prepends to file names (icon_0001_..., fx_0001_...)
+NAME_PREFIX = re.compile(r"^(?:icon|fx|sfx|font|palette|ui|bg)_?\d*_?")
+
+
+def infer_intent(tokens: list[str]) -> str:
+    token_set = set(tokens)
+    if token_set & ALERT_WORDS:
+        return "alert"
+    if token_set & SUCCESS_WORDS:
+        return "success"
+    if token_set & WARNING_WORDS:
+        return "warning"
+    return "neutral"
+
+
+def extract_tags(stem: str) -> list[str]:
+    clean = NAME_PREFIX.sub("", stem.lower())
+    parts = [p for p in re.split(r"[^a-z0-9]+", clean) if len(p) > 1]
+    seen = list(dict.fromkeys(parts))[:8]
+    return seen or ["general"]
+
+
+def _palette_extra(stem: str) -> tuple[list[str], dict | None]:
+    """Read a palette JSON for richer tags + the ``colors`` block."""
+    path = ASSETS_DIR / "theme_palettes" / f"{stem}.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return [], None
+    extra = [t for t in re.split(r"[^a-z0-9]+", str(data.get("name", "")).lower()) if len(t) > 1]
+    colors = {
+        "bg": data.get("base"),
+        "surface": data.get("surface"),
+        "primary": data.get("primary"),
+        "secondary": data.get("secondary"),
+        "success": data.get("success"),
+        "alert": data.get("warning") or data.get("danger"),
+        "text": data.get("text"),
+    }
+    return extra, {k: v for k, v in colors.items() if v}
+
+
+def _font_style(tags: list[str]) -> str:
+    if {"mono", "code"} & set(tags):
+        return "code"
+    if {"display", "poster", "script", "handwritten", "heading"} & set(tags):
+        return "display"
+    return "body"
+
+
+def _category_block(cat: str, stem: str, tags: list[str], intent: str) -> dict:
+    if cat in {"icons", "3d_motion", "captions_ui", "backgrounds"}:
+        return {"render": {
+            "anchor": "top_left" if cat == "backgrounds" else "center",
+            "scale": 1.0,
+            "blend": "screen" if cat == "3d_motion" else "normal",
+            "safe_zone": cat != "backgrounds",
+        }}
+    if cat == "sfx":
+        return {"audio": {"gain_db": -8.0 if intent == "alert" else -6.0, "duck_vo": intent == "alert"}}
+    if cat == "fonts":
+        return {"typo": {"style": _font_style(tags), "supports_devanagari": "devanagari" in stem.lower()}}
+    return {}
+
+
+def build_manifests() -> dict:
+    assets_list: list[dict] = []
+    compact_list: list[dict] = []
+
+    for cat, cfg in CATEGORIES.items():
+        files: list[Path] = []
+        for sub in cfg["dirs"]:
+            folder = ASSETS_DIR / sub
+            if folder.exists():
+                files.extend(p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in cfg["exts"])
+        files = sorted({p.resolve() for p in files})
+
+        for idx, file_path in enumerate(files, start=1):
+            if file_path.name.lower() in SKIP_NAMES:
+                continue
+            rel_path = file_path.relative_to(ASSETS_DIR).as_posix()
+            stem = file_path.stem
+            tags = extract_tags(stem)
+            intent = infer_intent(tags)
+            block: dict = {}
+
+            if cat == "theme_palettes":
+                extra, colors = _palette_extra(stem)
+                if extra:
+                    tags = list(dict.fromkeys(tags + extra))[:8]
+                    intent = infer_intent(tags)
+                if colors:
+                    block["colors"] = colors
+            else:
+                block = _category_block(cat, stem, tags, intent)
+
+            asset_id = f"{cat}_{idx:04d}_{re.sub(r'[^a-z0-9]+', '_', stem.lower()).strip('_')}"
+            entry = {
+                "asset_id": asset_id,
+                "category": cat,
+                "path": rel_path,
+                "role": cfg["role"],
+                "layer_fit": cfg["layers"],
+                "intent": intent,
+                "semantic_tags": tags,
+            }
+            entry.update(block)
+            assets_list.append(entry)
+            compact_list.append({"id": asset_id, "cat": cat, "role": cfg["role"], "intent": intent, "tags": tags})
+
+    full_manifest = {
+        "manifest_version": "3.0",
+        "project": "NanoPro Reel Maker",
+        "handle": "@MangeshDataAI",
+        "base_dir": "assets/",
+        "total_assets_target": 3500,
+        "per_category_capacity": 500,
+        "total_indexed": len(assets_list),
+        "selection_policy": {
+            "hardcode_topics": False,
+            "match_strategy": "role_plus_intent_plus_semantic_tags",
+            "max_candidates_per_slot": 8,
+            "avoid_repeat_within_reel": True,
+            "fallback_order": ["role_default", "category_first_active", "system_safe_default"],
+        },
+        "defaults": {
+            "icons": "icon_default_node",
+            "3d_motion": "fx_default_stream",
+            "sfx": "sfx_default_pop",
+            "fonts": "font_default_ui",
+            "theme_palettes": "palette_default_dark_neon",
+            "captions_ui": "ui_default_pill",
+            "backgrounds": "bg_default_dark_grid",
+        },
+        "categories": {
+            "icons": {"count_expected": 500, "default_role": "node", "default_layers": [2, 4]},
+            "3d_motion": {"count_expected": 500, "default_role": "motion_fx", "default_layers": [3]},
+            "sfx": {"count_expected": 500, "default_role": "sfx", "default_layers": [3]},
+            "fonts": {"count_expected": 500, "default_role": "typography", "default_layers": [4, 5]},
+            "theme_palettes": {"count_expected": 500, "default_role": "palette", "default_layers": [1, 2, 3, 4, 5]},
+            "captions_ui": {"count_expected": 500, "default_role": "ui_overlay", "default_layers": [4, 5]},
+            "backgrounds": {"count_expected": 500, "default_role": "bg_ambient", "default_layers": [1]},
+        },
+        "assets": assets_list,
+    }
+
+    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    (ASSETS_DIR / "manifest.json").write_text(
+        json.dumps(full_manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (ASSETS_DIR / "manifest_compact.json").write_text(
+        json.dumps(compact_list, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+
+    counts: dict[str, int] = {}
+    for a in assets_list:
+        counts[a["category"]] = counts.get(a["category"], 0) + 1
+    print(f"[manifest] indexed {len(assets_list)} assets -> {counts}")
+    for cat in CATEGORIES:
+        if counts.get(cat, 0) < 500:
+            print(f"[manifest] WARNING: {cat} has {counts.get(cat, 0)} (<500)")
+    return full_manifest
+
+
+def prefilter(
+    assets: list[dict],
+    *,
+    role: str | None = None,
+    category: str | None = None,
+    intent: str | None = None,
+    layer: int | None = None,
+    search: str | None = None,
+    limit: int = 8,
+) -> list[dict]:
+    """Return at most ``limit`` candidates for a single slot.
+
+    This is the "give the LLM ~15-30 relevant assets, not all 3500" step: filter
+    by role / category / intent / layer, then rank by how many ``search`` tokens
+    appear in the asset's ``semantic_tags``.
+    """
+    want = [t for t in re.split(r"[^a-z0-9]+", (search or "").lower()) if t]
+    scored: list[tuple[int, dict]] = []
+    for a in assets:
+        if role and a["role"] != role:
+            continue
+        if category and a["category"] != category:
+            continue
+        if intent and a["intent"] != intent:
+            continue
+        if layer is not None and layer not in a["layer_fit"]:
+            continue
+        score = sum(1 for t in want if t in a["semantic_tags"])
+        if want and score == 0:
+            continue
+        scored.append((score, a))
+    scored.sort(key=lambda s: -s[0])
+    return [a for _, a in scored[:limit]]
+
+
+def _cli() -> None:
+    ap = argparse.ArgumentParser(description="Index assets/ into manifest.json (v3.0) + manifest_compact.json")
+    ap.add_argument("--role")
+    ap.add_argument("--category")
+    ap.add_argument("--intent")
+    ap.add_argument("--layer", type=int)
+    ap.add_argument("--search")
+    ap.add_argument("--limit", type=int, default=8)
+    args = ap.parse_args()
+
+    manifest = build_manifests()
+    if any([args.role, args.category, args.intent, args.layer is not None, args.search]):
+        picks = prefilter(manifest["assets"], role=args.role, category=args.category, intent=args.intent,
+                          layer=args.layer, search=args.search, limit=args.limit)
+        print(json.dumps([{"id": p["asset_id"], "role": p["role"], "intent": p["intent"],
+                           "tags": p["semantic_tags"]} for p in picks], indent=2, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    _cli()

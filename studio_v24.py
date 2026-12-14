@@ -87,7 +87,40 @@ def load_manifest() -> Dict[str, Any]:
     try:
         return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     except Exception:
-        return {"folders": [], "assets": []}
+        return {"categories": {}, "assets": []}
+
+
+FOLDER_ICONS: Dict[str, str] = {
+    "icons": "◈", "3d_motion": "❖", "sfx": "♪", "fonts": "T",
+    "theme_palettes": "◐", "captions_ui": "▭", "backgrounds": "▦",
+}
+KIND_GLYPHS: Dict[str, str] = {
+    "sfx": "♪", "fonts": "T", "theme_palettes": "◐", "3d_motion": "❖",
+    "icons": "▦", "captions_ui": "▭", "backgrounds": "▧",
+}
+
+
+def manifest_folders(manifest: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Support manifest v3.0 (``categories`` dict) and legacy (``folders`` list)."""
+    cats = manifest.get("categories")
+    if isinstance(cats, dict) and cats:
+        return [{"id": c, "label": f"{c}/", "kind": c, "icon": FOLDER_ICONS.get(c, "▸")} for c in cats]
+    return manifest.get("folders", [])
+
+
+def asset_kind(a: Dict[str, Any]) -> str:
+    return str(a.get("category") or a.get("kind") or "")
+
+
+def asset_tags(a: Dict[str, Any]) -> List[str]:
+    return a.get("semantic_tags") or a.get("tags") or []
+
+
+def asset_name(a: Dict[str, Any]) -> str:
+    if a.get("name"):
+        return str(a["name"])
+    stem = str(a.get("path", "")).rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    return stem.replace("_", " ").replace("-", " ").strip().title()
 
 
 @st.cache_data(show_spinner=False)
@@ -286,13 +319,13 @@ def timeline_html(rows: List[Dict[str, Any]]) -> str:
 
 
 def assets_tree_html(manifest: Dict[str, Any]) -> str:
-    folders = manifest.get("folders", [])
+    folders = manifest_folders(manifest)
     assets = manifest.get("assets", [])
     out: List[str] = ['<div class="np-tree">']
     for f in folders:
-        items = [a for a in assets if a.get("kind") == f.get("kind")]
+        items = [a for a in assets if asset_kind(a) == f.get("kind")]
         rows = "".join(
-            f'<div class="np-tree-item"><span class="np-ic">{"T" if a.get("kind") == "font" else "•"}</span>{esc(a.get("name"))}</div>'
+            f'<div class="np-tree-item"><span class="np-ic">{"T" if asset_kind(a) == "fonts" else "•"}</span>{esc(asset_name(a))}</div>'
             for a in items[:40]
         )
         open_attr = " open" if f.get("id") in ("icons", "3d_motion") else ""
@@ -308,22 +341,21 @@ def assets_tree_html(manifest: Dict[str, Any]) -> str:
 def asset_grid_html(assets: List[Dict[str, Any]], limit: int = 48) -> str:
     if not assets:
         return '<div class="np-empty">No assets match the search.</div>'
-    glyphs = {"sfx": "♪", "font": "T", "palette": "◐", "motion": "❖", "icon": "▦"}
     out: List[str] = ['<div class="np-grid">']
     for a in assets[:limit]:
         path = a.get("path", "")
-        thumb = glyphs.get(a.get("kind"), "▦")
+        thumb = KIND_GLYPHS.get(asset_kind(a), "▦")
         if path.endswith(".svg"):
             try:
-                svg = (BASE_DIR / path).read_text(encoding="utf-8")
+                svg = (BASE_DIR / "assets" / path).read_text(encoding="utf-8")
                 if len(svg) < 12000:
                     thumb = svg
             except Exception:
                 pass
-        tags = "".join(f'<span class="np-tag">{esc(t)}</span>' for t in (a.get("tags") or [])[:3])
+        tags = "".join(f'<span class="np-tag">{esc(t)}</span>' for t in asset_tags(a)[:3])
         out.append(
             f'<div class="np-tile"><div class="np-tile-thumb">{thumb}</div>'
-            f'<div class="np-tile-name">{esc(a.get("name"))}</div><div class="np-tags">{tags}</div>'
+            f'<div class="np-tile-name">{esc(asset_name(a))}</div><div class="np-tags">{tags}</div>'
             f'<div class="np-tile-path">{esc(path)}</div></div>'
         )
     out.append("</div>")
@@ -696,13 +728,13 @@ with center:
         with c1:
             q = st.text_input("Search assets by tag", placeholder="git, kafka, whoosh…", key="np_asset_q")
         with c2:
-            kinds = ["all"] + sorted({a.get("kind", "") for a in manifest.get("assets", [])})
+            kinds = ["all"] + sorted({asset_kind(a) for a in manifest.get("assets", [])})
             kind = st.selectbox("Kind", kinds, key="np_asset_kind")
         ql = (q or "").lower().strip()
         filtered = [
             a for a in manifest.get("assets", [])
-            if (kind == "all" or a.get("kind") == kind)
-            and (not ql or ql in (str(a.get("name", "")) + " " + " ".join(a.get("tags") or []) + " " + str(a.get("path", ""))).lower())
+            if (kind == "all" or asset_kind(a) == kind)
+            and (not ql or ql in (str(asset_name(a)) + " " + " ".join(asset_tags(a)) + " " + str(a.get("path", ""))).lower())
         ]
         st.caption(f"{len(filtered)} assets · showing first 48")
         st.markdown(asset_grid_html(filtered), unsafe_allow_html=True)
