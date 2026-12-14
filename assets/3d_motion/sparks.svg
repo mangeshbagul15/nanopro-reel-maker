@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="Glowing spark particles overlay">
+  <defs>
+    <radialGradient id="spark" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7DE3FF" stop-opacity="0.95"/>
+      <stop offset="60%" stop-color="#38BDF8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <g fill="url(#spark)">
+    <circle cx="60" cy="90" r="14"/>
+    <circle cx="140" cy="60" r="9"/>
+    <circle cx="220" cy="110" r="18"/>
+    <circle cx="95" cy="180" r="7"/>
+    <circle cx="180" cy="200" r="12"/>
+    <circle cx="250" cy="230" r="6"/>
+    <circle cx="45" cy="240" r="10"/>
+    <circle cx="150" cy="150" r="22"/>
+  </g>
+</svg>

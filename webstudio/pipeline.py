@@ -1,0 +1,257 @@
+"""Pipeline orchestration for the NanoPro Web Studio.
+
+Re-uses the existing offline-capable engines in ``core/`` (the same ones the
+Streamlit studio uses) and exposes them as two honest background actions:
+
+* :func:`build_blueprint` — AI Director: topic -> scene timeline JSON.
+* :func:`render_reel`     — Voice -> frames -> captions -> FFmpeg MP4.
+"""
+from __future__ import annotations
+
+import shutil
+import sys
+import time
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from core.config import (  # noqa: E402
+    OUTPUT_DIR,
+    VIDEO_FPS,
+    FORMAT_SPECS,
+    resolve_export_quality,
+)
+from core.new_nanopro_flow import (  # noqa: E402
+    enrich_scene_metadata,
+    generate_new_timeline,
+    normalize_word_timestamps,
+    rebuild_audio_timeline,
+    validate_new_timeline,
+)
+from core.new_nanopro_renderer import render_new_scene_frames  # noqa: E402
+from core.renderer import render_final_reel  # noqa: E402
+from core.subtitles import generate_ass_subtitles  # noqa: E402
+from core.tone_engine import DEFAULT_TONE_KEY, collect_sfx_timeline  # noqa: E402
+from core.voice import generate_voiceover, get_audio_duration  # noqa: E402
+
+Emit = Callable[..., None]
+
+
+# ---------------------------------------------------------------------------
+# Blueprint (AI Director)
+# ---------------------------------------------------------------------------
+def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Flatten a timeline into the storyboard cards the UI renders."""
+    rows: List[Dict[str, Any]] = []
+    for idx, sc in enumerate(timeline.get("scenes", []), 1):
+        vd = sc.get("visual_data") if isinstance(sc.get("visual_data"), dict) else {}
+        rows.append(
+            {
+                "scene_id": sc.get("scene_id", idx),
+                "index": idx,
+                "title": str(vd.get("title") or sc.get("title") or f"Scene {idx}"),
+                "role": str(sc.get("role") or "content"),
+                "start_time": round(float(sc.get("start_time", 0.0)), 2),
+                "end_time": round(float(sc.get("end_time", float(sc.get("duration", 5.0)))), 2),
+                "duration": round(float(sc.get("duration", 5.0)), 2),
+                "narration": str(sc.get("narration") or ""),
+                "engine": str(sc.get("routed_engine") or timeline.get("engine") or "Auto (Topic-Matched)"),
+                "visual_type": str(sc.get("visual_type") or vd.get("layout") or "topic_block"),
+                "sfx_cue": str(sc.get("sfx_cue") or "whoosh"),
+                "subtitle": str(vd.get("subtitle") or vd.get("layer_2_diagram") or ""),
+                "code_line": str(vd.get("code_line") or ""),
+                "blocks": [
+                    str((b.get("label") if isinstance(b, dict) else b) or "")
+                    for b in (vd.get("blocks") or [])
+                ],
+            }
+        )
+    return rows
+
+
+def build_blueprint(
+    emit: Emit,
+    topic: str,
+    duration_mode: str = "auto",
+    voice: str = "hi-IN-MadhurNeural",
+    format_ratio: str = "9:16",
+    model: str = "auto_topic_matched",
+) -> Dict[str, Any]:
+    topic = " ".join(str(topic or "").split())
+    if not topic:
+        raise ValueError("Please enter a topic or scenario first.")
+
+    emit(stage="blueprint", progress=8, message="Routing topic to the best visual engine...")
+    t0 = time.perf_counter()
+    timeline = generate_new_timeline(
+        topic=topic,
+        duration_mode=duration_mode,
+        voice=voice,
+        format_ratio=format_ratio,
+    )
+    validate_new_timeline(timeline)
+    timeline["scenes"] = [
+        enrich_scene_metadata(sc, i + 1, base_seed=topic)
+        for i, sc in enumerate(timeline.get("scenes", []))
+    ]
+    validate_new_timeline(timeline)
+
+    total = sum(float(sc.get("duration", 0.0)) for sc in timeline.get("scenes", []))
+    timeline["total_duration_sec"] = round(total, 2)
+    timeline["storyboard"] = scene_storyboard(timeline)
+    emit(
+        stage="blueprint",
+        progress=15,
+        message=f"Blueprint ready · {len(timeline['scenes'])} scenes · {total:.1f}s · {time.perf_counter() - t0:.2f}s",
+    )
+    return timeline
+
+
+# ---------------------------------------------------------------------------
+# Render (voice -> frames -> captions -> MP4)
+# ---------------------------------------------------------------------------
+def render_reel(
+    emit: Emit,
+    timeline: Dict[str, Any],
+    *,
+    voice: str = "hi-IN-MadhurNeural",
+    elevenlabs_model: str = "eleven_flash_v2_5",
+    format_ratio: str = "9:16",
+    export_key: str = "1080p_30fps_fast",
+    is_local: bool = False,
+    caption_style: str = "clean_minimal",
+    platform_safe_zone: str = "instagram_reels",
+    bgm_style: str = "none",
+    bgm_volume: float = 0.0,
+) -> Dict[str, Any]:
+    t0 = time.perf_counter()
+    scenes = [dict(sc) for sc in timeline.get("scenes", [])]
+    if not scenes:
+        raise ValueError("No scenes found in the blueprint. Generate a blueprint first.")
+
+    spec = resolve_export_quality(export_key, is_local=is_local)
+    fps = int(spec.get("fps") or VIDEO_FPS)
+    res_scale = float(spec.get("res_scale") or 1.0)
+    frame_ext = str(spec.get("frame_ext") or "jpg")
+    fmt_spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
+    out_w = int(round(fmt_spec["width"] * res_scale))
+    out_h = int(round(fmt_spec["height"] * res_scale))
+
+    # --- 1. Voiceover + word alignment --------------------------------------
+    emit(stage="voice", progress=20, message="Synthesizing voiceover & word-level timestamps...")
+    audio_path, word_timestamps, aligned_scenes = generate_voiceover(
+        scenes,
+        voice=voice,
+        elevenlabs_model=elevenlabs_model,
+        tone=DEFAULT_TONE_KEY,
+        allow_elevenlabs=str(voice).startswith("elevenlabs:"),
+        mood_arc="",
+        allow_secret_whisper=False,
+    )
+    audio_duration = float(get_audio_duration(audio_path) or 0.0)
+    aligned_scenes = rebuild_audio_timeline(
+        [dict(sc, audio_duration_sec=float(sc.get("duration", 1.5))) for sc in aligned_scenes],
+        audio_duration,
+    )
+    word_timestamps = normalize_word_timestamps(word_timestamps, aligned_scenes)
+    emit(
+        stage="voice",
+        progress=40,
+        message=f"Voice ready · {audio_duration:.1f}s · {len(word_timestamps)} words aligned",
+    )
+
+    # --- 2. Render continuous 9:16 frames -----------------------------------
+    for old_dir in OUTPUT_DIR.glob("scene_*_frames"):
+        shutil.rmtree(old_dir, ignore_errors=True)
+    total_scenes = len(aligned_scenes)
+    frame_dirs = [OUTPUT_DIR / f"scene_{i + 1:02d}_frames" for i in range(total_scenes)]
+    emit(stage="frames", progress=42, message=f"Rendering {total_scenes} scenes @ {fps} FPS...")
+
+    for i, sc in enumerate(aligned_scenes):
+        sc_start = float(sc.get("start_time", 0.0))
+        sc_end = float(sc.get("end_time", sc_start + float(sc.get("duration", 5.0))))
+        sc_words = [
+            w for w in word_timestamps
+            if sc_start - 0.1 <= float(w.get("start", 0.0)) <= sc_end + 0.1
+        ]
+        render_new_scene_frames(
+            sc,
+            i + 1,
+            total_scenes=total_scenes,
+            format_ratio="9:16",
+            scene_words=sc_words,
+            fps=fps,
+            res_scale=res_scale,
+            frame_ext=frame_ext,
+        )
+        pct = 42 + int(38 * (i + 1) / max(1, total_scenes))
+        emit(stage="frames", progress=pct, message=f"Rendered scene {i + 1}/{total_scenes}")
+
+    # --- 3. Captions + SFX + MP4 encode -------------------------------------
+    emit(stage="encode", progress=82, message="Syncing captions, SFX mix & encoding MP4...")
+    subtitles_path = generate_ass_subtitles(
+        word_timestamps,
+        format_ratio=format_ratio,
+        tone=DEFAULT_TONE_KEY,
+        aligned_scenes=aligned_scenes,
+        art_style=str(timeline.get("art_style") or ""),
+        caption_style=caption_style,
+        platform_safe_zone=platform_safe_zone,
+    )
+    raw_sfx = collect_sfx_timeline(aligned_scenes, word_timestamps=word_timestamps, tone=DEFAULT_TONE_KEY)
+    sfx_events = [
+        {**ev, "gain": round(min(0.22, float(ev.get("gain", 0.20)) * 0.62), 3)}
+        for ev in raw_sfx
+    ]
+
+    out_name = f"nanopro_{format_ratio.replace(':', 'x')}_{int(time.time())}.mp4"
+    final_video = render_final_reel(
+        all_scene_frame_dirs=frame_dirs,
+        audio_path=audio_path,
+        subtitles_path=subtitles_path,
+        output_filename=out_name,
+        sfx_events=sfx_events,
+        bgm_style=bgm_style,
+        bgm_volume=bgm_volume,
+        fps=fps,
+        export_spec=spec,
+    )
+    emit(stage="encode", progress=100, message=f"Reel ready in {time.perf_counter() - t0:.1f}s")
+
+    timeline["scenes"] = aligned_scenes
+    timeline["audio_duration_sec"] = round(audio_duration, 2)
+    timeline["storyboard"] = scene_storyboard(timeline)
+
+    return {
+        "video_filename": Path(final_video).name,
+        "video_path": str(final_video),
+        "video_url": f"/api/media/{Path(final_video).name}",
+        "audio_filename": Path(audio_path).name,
+        "duration_sec": round(audio_duration, 2),
+        "scenes": total_scenes,
+        "words": len(word_timestamps),
+        "resolution": f"{out_w}x{out_h}",
+        "fps": fps,
+        "elapsed_sec": round(time.perf_counter() - t0, 1),
+        "timeline": timeline,
+        "frame_dirs": [d.name for d in frame_dirs],
+    }
+
+
+def list_outputs() -> List[Dict[str, Any]]:
+    """List generated MP4 reels (newest first)."""
+    items: List[Dict[str, Any]] = []
+    for p in sorted(OUTPUT_DIR.glob("*.mp4"), key=lambda x: x.stat().st_mtime, reverse=True):
+        st = p.stat()
+        items.append(
+            {
+                "name": p.name,
+                "url": f"/api/media/{p.name}",
+                "size_mb": round(st.st_size / (1024 * 1024), 2),
+                "modified": int(st.st_mtime),
+            }
+        )
+    return items

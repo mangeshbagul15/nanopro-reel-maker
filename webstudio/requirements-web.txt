@@ -1,0 +1,18 @@
+# NanoPro Reel Maker v2.4 (Enterprise Edition) — Custom Web Studio backend
+# Python 3.10+
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.9
+
+# ---- Pipeline engines (shared with the Streamlit studio) ----
+edge-tts>=6.1.12
+groq>=0.9.0
+google-genai>=0.1.1
+pillow>=10.3.0
+numpy>=1.26.0
+resvg-py>=0.5.0
+boto3>=1.34.0
+imageio-ffmpeg>=0.5.1
+python-dotenv>=1.0.1
+requests>=2.31.0
+playwright>=1.45.0

@@ -1,0 +1,17 @@
+{
+  "id": "warning_amber",
+  "name": "Warning Amber",
+  "base": "#120C02",
+  "surface": "#1E1505",
+  "surface_alt": "#2B1F08",
+  "primary": "#F59E0B",
+  "secondary": "#FB923C",
+  "accent": "#FCD34D",
+  "success": "#84CC16",
+  "warning": "#FBBF24",
+  "danger": "#EF4444",
+  "text": "#FEF3C7",
+  "text_muted": "#D6B98C",
+  "grid": "#3A2C10",
+  "glow": "#F59E0B"
+}

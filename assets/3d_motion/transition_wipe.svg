@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="Diagonal transition wipe overlay">
+  <defs>
+    <linearGradient id="wipe" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.0"/>
+      <stop offset="45%" stop-color="#38BDF8" stop-opacity="0.55"/>
+      <stop offset="55%" stop-color="#A855F7" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#A855F7" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+  <path d="M-40 320 L160 -40 L220 -40 L20 320 Z" fill="url(#wipe)"/>
+  <path d="M60 320 L260 -40 L300 -40 L100 320 Z" fill="url(#wipe)" opacity="0.6"/>
+</svg>

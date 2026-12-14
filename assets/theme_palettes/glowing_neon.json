@@ -1,0 +1,17 @@
+{
+  "id": "glowing_neon",
+  "name": "Glowing Neon",
+  "base": "#06060F",
+  "surface": "#0D0D1F",
+  "surface_alt": "#161630",
+  "primary": "#22D3EE",
+  "secondary": "#A855F7",
+  "accent": "#F472B6",
+  "success": "#4ADE80",
+  "warning": "#FACC15",
+  "danger": "#FB7185",
+  "text": "#EAF6FF",
+  "text_muted": "#8E9BB8",
+  "grid": "#20204A",
+  "glow": "#A855F7"
+}

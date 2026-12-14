@@ -1,0 +1,242 @@
+{
+  "project": "DE_CICD_60s_Reel",
+  "engine": "auto_topic_matched",
+  "format": "9:16",
+  "width": 1080,
+  "height": 1920,
+  "fps": 30,
+  "duration_sec": 60,
+  "layers": [
+    { "id": 1, "name": "Ambient BG", "gpu": true },
+    { "id": 2, "name": "3D Data Assets", "gpu": true },
+    { "id": 3, "name": "Motion & VFX", "gpu": true },
+    { "id": 4, "name": "Code & Callouts", "gpu": false },
+    { "id": 5, "name": "Word-Sync Captions", "gpu": false }
+  ],
+  "scenes": [
+    {
+      "scene_id": 1,
+      "title": "Hook & Overview",
+      "role": "hook",
+      "start_time": 0,
+      "end_time": 7,
+      "narration": "Data Engineering CI/CD pipeline — from git commit all the way to the production warehouse.",
+      "on_screen_text": "DE: CI/CD PIPELINE",
+      "engine": "Auto (Topic-Matched)",
+      "sfx_cue": "whoosh",
+      "layers": {
+        "1_ambient_bg": { "style": "dark_gradient_grid", "palette": "dark_mode" },
+        "2_3d_data_assets": { "assets": ["icons.git", "motion.isometric_grid"], "layout": "left_to_right_flow" },
+        "3_motion_vfx": { "assets": ["motion.sparks"], "profile": "cyan-violet arrows, packets" },
+        "4_code_callouts": { "code_line": "git commit -m \"feat: pipeline\"", "callout": "PUSH -> TEST -> DEPLOY" },
+        "5_word_sync_captions": { "text": "CI/CD pipeline overview", "style": "clean_minimal" }
+      },
+      "layout_zones": [
+        { "id": "z_title", "x": 0.08, "y": 0.2, "w": 0.84, "h": 0.12 },
+        { "id": "z_flow", "x": 0.08, "y": 0.38, "w": 0.84, "h": 0.3 }
+      ],
+      "keyframes": [
+        { "t": 0.0, "zoom": 1.0, "opacity": 0.0 },
+        { "t": 0.35, "zoom": 1.03, "opacity": 1.0 },
+        { "t": 1.0, "zoom": 1.04, "opacity": 1.0 }
+      ],
+      "easing": "easeInOutCubic"
+    },
+    {
+      "scene_id": 2,
+      "title": "CI Lint & Unit Tests",
+      "role": "content",
+      "start_time": 7,
+      "end_time": 15,
+      "narration": "In CI we run lint checks and unit tests so that faulty code never reaches staging.",
+      "on_screen_text": "CI LINT + UNIT TESTS",
+      "engine": "Auto (Topic-Matched)",
+      "sfx_cue": "key_tick",
+      "layers": {
+        "1_ambient_bg": { "style": "dark_gradient_grid", "palette": "dark_mode" },
+        "2_3d_data_assets": { "assets": ["icons.python", "icons.jest", "icons.sonarqube"], "layout": "terminal_row" },
+        "3_motion_vfx": { "assets": ["motion.waves"], "profile": "scan line, tick pulses" },
+        "4_code_callouts": { "code_line": "pytest -q && ruff check . && sqlfluff lint", "callout": "ALL CHECKS PASSED" },
+        "5_word_sync_captions": { "text": "Lint + unit tests pass", "style": "clean_minimal" }
+      },
+      "layout_zones": [
+        { "id": "z_title", "x": 0.08, "y": 0.16, "w": 0.84, "h": 0.1 },
+        { "id": "z_terminal", "x": 0.08, "y": 0.32, "w": 0.84, "h": 0.4 }
+      ],
+      "keyframes": [
+        { "t": 0.0, "zoom": 1.0, "opacity": 0.0 },
+        { "t": 0.3, "zoom": 1.02, "opacity": 1.0 },
+        { "t": 1.0, "zoom": 1.05, "opacity": 1.0 }
+      ],
+      "easing": "easeOutQuint"
+    },
+    {
+      "scene_id": 3,
+      "title": "Schema Contract Checks",
+      "role": "content",
+      "start_time": 15,
+      "end_time": 23,
+      "narration": "A schema contract validates that the output columns match what downstream consumers expect.",
+      "on_screen_text": "SCHEMA CONTRACT",
+      "engine": "Auto (Topic-Matched)",
+      "sfx_cue": "pop_snap",
+      "layers": {
+        "1_ambient_bg": { "style": "dark_gradient_grid", "palette": "dark_mode" },
+        "2_3d_data_assets": { "assets": ["icons.dbt", "icons.postgres"], "layout": "contract_card" },
+        "3_motion_vfx": { "assets": ["motion.sparks"], "profile": "verify pulses on mismatch" },
+        "4_code_callouts": { "code_line": "expect columns == contract.schema", "callout": "CONTRACT VALID" },
+        "5_word_sync_captions": { "text": "Schema contract verified", "style": "clean_minimal" }
+      },
+      "layout_zones": [
+        { "id": "z_title", "x": 0.08, "y": 0.18, "w": 0.84, "h": 0.1 },
+        { "id": "z_contract", "x": 0.1, "y": 0.34, "w": 0.8, "h": 0.36 }
+      ],
+      "keyframes": [
+        { "t": 0.0, "zoom": 1.0, "opacity": 0.0 },
+        { "t": 0.4, "zoom": 1.03, "opacity": 1.0 },
+        { "t": 1.0, "zoom": 1.05, "opacity": 1.0 }
+      ],
+      "easing": "easeInOutQuad"
+    },
+    {
+      "scene_id": 4,
+      "title": "CD Staging Deploy",
+      "role": "content",
+      "start_time": 23,
+      "end_time": 31,
+      "narration": "Once checks pass, the pipeline deploys to an isolated dev and staging environment first.",
+      "on_screen_text": "CD: DEV -> STAGING",
+      "engine": "Auto (Topic-Matched)",
+      "sfx_cue": "whoosh",
+      "layers": {
+        "1_ambient_bg": { "style": "dark_gradient_grid", "palette": "dark_mode" },
+        "2_3d_data_assets": { "assets": ["icons.kubernetes", "icons.airflow", "icons.docker"], "layout": "isometric_stack" },
+        "3_motion_vfx": { "assets": ["motion.waves", "motion.sparks"], "profile": "deploy packets moving right" },
+        "4_code_callouts": { "code_line": "argo rollouts --env staging", "callout": "DEPLOY -> STAGING" },
+        "5_word_sync_captions": { "text": "Deploy to isolated dev and staging", "style": "clean_minimal" }
+      },
+      "layout_zones": [
+        { "id": "z_title", "x": 0.08, "y": 0.16, "w": 0.84, "h": 0.1 },
+        { "id": "z_stack", "x": 0.08, "y": 0.32, "w": 0.84, "h": 0.42 }
+      ],
+      "keyframes": [
+        { "t": 0.0, "zoom": 1.0, "opacity": 0.0 },
+        { "t": 0.35, "zoom": 1.04, "opacity": 1.0 },
+        { "t": 1.0, "zoom": 1.06, "opacity": 1.0 }
+      ],
+      "easing": "easeInOutCubic"
+    },
+    {
+      "scene_id": 5,
+      "title": "Production Release",
+      "role": "content",
+      "start_time": 31,
+      "end_time": 39,
+      "narration": "After staging is verified, the release is promoted to production and the warehouse is updated.",
+      "on_screen_text": "PRODUCTION RELEASE",
+      "engine": "Auto (Topic-Matched)",
+      "sfx_cue": "success_chime",
+      "layers": {
+        "1_ambient_bg": { "style": "dark_gradient_grid", "palette": "dark_mode" },
+        "2_3d_data_assets": { "assets": ["icons.snowflake", "icons.aws_s3"], "layout": "warehouse_card" },
+        "3_motion_vfx": { "assets": ["motion.sparks"], "profile": "success glow burst" },
+        "4_code_callouts": { "code_line": "dbt run --target prod", "callout": "RELEASE COMPLETE" },
+        "5_word_sync_captions": { "text": "Production release complete", "style": "clean_minimal" }
+      },
+      "layout_zones": [
+        { "id": "z_title", "x": 0.08, "y": 0.18, "w": 0.84, "h": 0.1 },
+        { "id": "z_warehouse", "x": 0.1, "y": 0.34, "w": 0.8, "h": 0.36 }
+      ],
+      "keyframes": [
+        { "t": 0.0, "zoom": 1.0, "opacity": 0.0 },
+        { "t": 0.3, "zoom": 1.02, "opacity": 1.0 },
+        { "t": 1.0, "zoom": 1.04, "opacity": 1.0 }
+      ],
+      "easing": "easeOutBack"
+    },
+    {
+      "scene_id": 6,
+      "title": "Trap: Schema Drift",
+      "role": "content",
+      "start_time": 39,
+      "end_time": 47,
+      "narration": "Beware the schema drift trap — a column changes and downstream jobs silently break.",
+      "on_screen_text": "TRAP: SCHEMA DRIFT",
+      "engine": "Auto (Topic-Matched)",
+      "sfx_cue": "alert_ping",
+      "layers": {
+        "1_ambient_bg": { "style": "dark_gradient_grid", "palette": "warning_amber" },
+        "2_3d_data_assets": { "assets": ["icons.postgres"], "layout": "broken_column_card" },
+        "3_motion_vfx": { "assets": ["motion.waves"], "profile": "shake + red alert pulse" },
+        "4_code_callouts": { "code_line": "ALTER TABLE ... DROP COLUMN", "callout": "DOWNSTREAM BREAK" },
+        "5_word_sync_captions": { "text": "Schema drift breaks downstream", "style": "clean_minimal" }
+      },
+      "layout_zones": [
+        { "id": "z_title", "x": 0.08, "y": 0.18, "w": 0.84, "h": 0.1 },
+        { "id": "z_alert", "x": 0.1, "y": 0.34, "w": 0.8, "h": 0.36 }
+      ],
+      "keyframes": [
+        { "t": 0.0, "zoom": 1.02, "opacity": 1.0 },
+        { "t": 0.5, "zoom": 1.05, "opacity": 1.0 },
+        { "t": 1.0, "zoom": 1.03, "opacity": 1.0 }
+      ],
+      "easing": "easeInOutQuad"
+    },
+    {
+      "scene_id": 7,
+      "title": "Quality & Rollback",
+      "role": "content",
+      "start_time": 47,
+      "end_time": 54,
+      "narration": "Add quality gates and rollback so a failed release can be reverted safely and fast.",
+      "on_screen_text": "QUALITY & ROLLBACK",
+      "engine": "Auto (Topic-Matched)",
+      "sfx_cue": "key_tick",
+      "layers": {
+        "1_ambient_bg": { "style": "dark_gradient_grid", "palette": "dark_mode" },
+        "2_3d_data_assets": { "assets": ["icons.shield", "icons.grafana", "icons.prometheus"], "layout": "gate_timeline" },
+        "3_motion_vfx": { "assets": ["motion.transition_wipe"], "profile": "revert arrow sweep" },
+        "4_code_callouts": { "code_line": "if !quality_gate then rollback()", "callout": "AUTO ROLLBACK ARMED" },
+        "5_word_sync_captions": { "text": "Quality gate + rollback", "style": "clean_minimal" }
+      },
+      "layout_zones": [
+        { "id": "z_title", "x": 0.08, "y": 0.18, "w": 0.84, "h": 0.1 },
+        { "id": "z_gate", "x": 0.1, "y": 0.34, "w": 0.8, "h": 0.36 }
+      ],
+      "keyframes": [
+        { "t": 0.0, "zoom": 1.0, "opacity": 0.0 },
+        { "t": 0.4, "zoom": 1.03, "opacity": 1.0 },
+        { "t": 1.0, "zoom": 1.05, "opacity": 1.0 }
+      ],
+      "easing": "easeInOutCubic"
+    },
+    {
+      "scene_id": 8,
+      "title": "Summary Checklist",
+      "role": "summary",
+      "start_time": 54,
+      "end_time": 60,
+      "narration": "That's the full CI/CD checklist — commit, test, contract, deploy, verify, then ship with confidence.",
+      "on_screen_text": "SUMMARY CHECKLIST",
+      "engine": "Auto (Topic-Matched)",
+      "sfx_cue": "success_chime",
+      "layers": {
+        "1_ambient_bg": { "style": "dark_gradient_grid", "palette": "dark_mode" },
+        "2_3d_data_assets": { "assets": ["icons.rocket", "icons.share"], "layout": "checklist" },
+        "3_motion_vfx": { "assets": ["motion.sparks"], "profile": "check ticks + confetti" },
+        "4_code_callouts": { "code_line": "pipeline: GREEN", "callout": "SAVE + FOLLOW" },
+        "5_word_sync_captions": { "text": "Ship with confidence", "style": "clean_minimal" }
+      },
+      "layout_zones": [
+        { "id": "z_title", "x": 0.08, "y": 0.2, "w": 0.84, "h": 0.1 },
+        { "id": "z_checklist", "x": 0.1, "y": 0.36, "w": 0.8, "h": 0.34 }
+      ],
+      "keyframes": [
+        { "t": 0.0, "zoom": 1.0, "opacity": 0.0 },
+        { "t": 0.35, "zoom": 1.04, "opacity": 1.0 },
+        { "t": 1.0, "zoom": 1.06, "opacity": 1.0 }
+      ],
+      "easing": "easeOutQuint"
+    }
+  ]
+}

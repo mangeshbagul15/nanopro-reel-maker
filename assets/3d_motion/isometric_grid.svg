@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="Isometric grid backdrop overlay">
+  <defs>
+    <linearGradient id="iso" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1E293B" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#0A0E17" stop-opacity="0.95"/>
+    </linearGradient>
+  </defs>
+  <rect width="300" height="300" fill="url(#iso)"/>
+  <g stroke="#38BDF8" stroke-opacity="0.28" stroke-width="1">
+    <path d="M0 150 L150 75 L300 150 L150 225 Z"/>
+    <path d="M0 100 L150 25 L300 100"/>
+    <path d="M0 200 L150 125 L300 200"/>
+    <path d="M0 250 L150 175 L300 250"/>
+    <path d="M75 187 L75 112"/>
+    <path d="M150 225 L150 150"/>
+    <path d="M225 187 L225 112"/>
+  </g>
+</svg>

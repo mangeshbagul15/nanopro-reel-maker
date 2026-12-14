@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NanoPro Reel Maker v2.4 (Enterprise Edition) · AI Video Generation Studio</title>
+<link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+<div class="app">
+
+  <!-- ================= TITLE BAR ================= -->
+  <header class="titlebar">
+    <div class="traffic"><span class="dot red"></span><span class="dot amber"></span><span class="dot green"></span></div>
+    <div class="titlebar-title">NanoPro Reel Maker v2.4 (Enterprise Edition) — AI Video Generation Studio</div>
+    <div class="titlebar-right"><span id="connDot" class="conn-dot"></span><span id="connText">connecting…</span></div>
+  </header>
+
+  <div class="body">
+
+    <!-- ================= LEFT SIDEBAR ================= -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">🎬</div>
+        <div class="brand-text"><span class="brand-name">NanoPro</span><span class="brand-sub">Reel Maker</span></div>
+      </div>
+
+      <div class="side-block">
+        <label class="field-label">Enter Topic / Scenario</label>
+        <textarea id="topicInput" class="field" rows="3" placeholder="Data Engineering CI/CD topic…">Data Engineering CI/CD Pipeline (Code to Warehouse)</textarea>
+      </div>
+
+      <div class="side-block">
+        <label class="field-label">Format</label>
+        <select id="formatSel" class="field"></select>
+      </div>
+
+      <div class="side-block">
+        <label class="field-label">Duration</label>
+        <select id="durationSel" class="field"></select>
+      </div>
+
+      <div class="side-block">
+        <label class="field-label">Language</label>
+        <select id="languageSel" class="field"></select>
+      </div>
+
+      <div class="side-block">
+        <label class="field-label">AI Model</label>
+        <select id="modelSel" class="field"></select>
+      </div>
+
+      <button id="generateBtn" class="primary-btn big">
+        <span class="spinner" id="genSpinner" hidden></span>
+        Generate AI Video Blueprint (JSON)
+      </button>
+
+      <div class="assets-head">
+        <span class="field-label">Assets Tree (manifest.json)</span>
+        <span id="assetCount" class="chip-mini">0</span>
+      </div>
+      <div id="assetsTree" class="assets-tree"></div>
+    </aside>
+
+    <!-- ================= MAIN ================= -->
+    <section class="main">
+
+      <!-- top header row -->
+      <div class="topbar">
+        <div class="crumbs">
+          <span class="crumb-muted">Projects</span>
+          <span class="crumb-sep">/</span>
+          <span class="crumb-muted">@MangeshDataAI</span>
+          <span class="crumb-sep">/</span>
+          <span id="projectName" class="crumb-active">DE_CICD_60s_Reel</span>
+        </div>
+        <div class="chips">
+          <span class="chip" id="chipScenes">8 Scenes</span>
+          <span class="chip" id="chipDuration">60.0s</span>
+          <span class="chip" id="chipRes">1080x1920</span>
+          <span class="chip ok" id="chipGpu"><span class="dotmini"></span>NVENC GPU Active</span>
+          <span class="chip" id="chipAssets">Manifest: 0 Assets Loaded</span>
+        </div>
+      </div>
+
+      <div class="columns">
+
+        <!-- ================= CENTER ================= -->
+        <div class="center">
+          <nav class="tabs">
+            <button class="tab active" data-tab="storyboard">▤ AI Storyboard <span id="tabSceneBadge" class="tab-badge">8</span></button>
+            <button class="tab" data-tab="json">{ } JSON Editor</button>
+            <button class="tab" data-tab="assets">◍ Asset Mapper</button>
+            <button class="tab" data-tab="queue">≡ Render Queue</button>
+          </nav>
+
+          <div class="tab-body">
+            <!-- Storyboard -->
+            <div class="panel active" id="panel-storyboard">
+              <div id="storyboardList" class="storyboard"></div>
+            </div>
+
+            <!-- JSON editor -->
+            <div class="panel" id="panel-json">
+              <div class="json-toolbar">
+                <span class="muted">config.json + scenes.json blueprint</span>
+                <button id="copyJsonBtn" class="ghost-btn">⧉ Copy</button>
+              </div>
+              <pre id="jsonView" class="json-view">{ }</pre>
+            </div>
+
+            <!-- Asset mapper -->
+            <div class="panel" id="panel-assets">
+              <div class="asset-toolbar">
+                <input id="assetSearch" class="field search" placeholder="Search assets by tag (git, kafka, whoosh…)" />
+                <div id="assetFilters" class="asset-filters"></div>
+              </div>
+              <div id="assetGrid" class="asset-grid"></div>
+            </div>
+
+            <!-- Render queue -->
+            <div class="panel" id="panel-queue">
+              <div id="queueList" class="queue-list"></div>
+              <div class="log-head">Pipeline Log</div>
+              <pre id="logView" class="log-view">Waiting for a job…</pre>
+            </div>
+          </div>
+
+          <!-- Timeline -->
+          <div class="timeline">
+            <div class="timeline-top">
+              <span class="tl-title">Timeline</span>
+              <div class="tl-legend">
+                <span class="lg"><i style="background:#a855f7"></i>Assets</span>
+                <span class="lg"><i style="background:#38bdf8"></i>Motion</span>
+                <span class="lg"><i style="background:#f59e0b"></i>Code</span>
+                <span class="lg"><i style="background:#34d399"></i>Captions</span>
+              </div>
+            </div>
+            <div class="tl-grid">
+              <div class="tl-labels" id="tlLabels"></div>
+              <div class="tl-trackwrap">
+                <div class="tl-ruler" id="tlRuler"></div>
+                <div class="tl-tracks" id="tlTracks">
+                  <div class="playhead" id="playhead"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ================= RIGHT ================= -->
+        <div class="right">
+          <div class="panel-card preview-card">
+            <div class="card-head"><span>9:16 Real-time Video Preview</span><span class="head-icons">⎙ ⛶</span></div>
+            <div class="phone">
+              <div class="phone-notch"></div>
+              <div class="phone-screen" id="phoneScreen">
+                <canvas id="previewCanvas" width="360" height="640"></canvas>
+                <img id="previewFrame" alt="rendered frame" hidden />
+              </div>
+            </div>
+            <div class="transport">
+              <button class="tbtn" id="playBtn">▶</button>
+              <button class="tbtn">⏮</button>
+              <button class="tbtn">⏭</button>
+              <button class="tbtn">🔊</button>
+              <span class="timecode" id="timecode">00:00.00 / 01:00.00</span>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="card-head"><span>⚙ Render Engine Status</span></div>
+            <div class="status-list" id="engineStatus">
+              <div class="status-row"><span class="s-key">✓ Canvas Engine</span><span class="s-val">Active (Pillow / Playwright)</span></div>
+              <div class="status-row"><span class="s-key">◐ Motion Engine</span><span class="s-val">Easing &amp; Interpolation Active</span></div>
+              <div class="status-row"><span class="s-key">⚡ Hardware Acceleration</span><span class="s-val">NVENC GPU (CUDA Enabled)</span></div>
+              <div class="status-row"><span class="s-key">◉ FPS</span><span class="s-val">30 | Target: 1080x1920</span></div>
+            </div>
+          </div>
+
+          <button id="renderBtn" class="primary-btn render-btn">
+            <span class="spinner" id="renderSpinner" hidden></span>
+            RENDER FINAL 9:16 REEL (.MP4)
+          </button>
+          <div class="progress-wrap">
+            <div class="progress-bar"><div class="progress-fill" id="renderProgressBar"></div></div>
+            <div class="progress-label" id="renderProgressLabel">Idle — waiting for render</div>
+          </div>
+
+          <div id="resultCard" class="result-card" hidden>
+            <video id="resultVideo" controls playsinline></video>
+            <div class="result-meta" id="resultMeta"></div>
+            <a id="downloadLink" class="primary-btn small" download>⬇ Download MP4</a>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

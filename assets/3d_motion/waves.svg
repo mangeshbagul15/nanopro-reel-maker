@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300" width="300" height="300" role="img" aria-label="Flowing energy waves overlay">
+  <defs>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.1"/>
+      <stop offset="50%" stop-color="#A855F7" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0.1"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#wave)" stroke-width="2.4">
+    <path d="M0 90 C 60 60, 120 120, 180 90 S 300 60, 300 90"/>
+    <path d="M0 140 C 60 110, 120 170, 180 140 S 300 110, 300 140"/>
+    <path d="M0 190 C 60 160, 120 220, 180 190 S 300 160, 300 190"/>
+    <path d="M0 240 C 60 210, 120 270, 180 240 S 300 210, 300 240"/>
+  </g>
+</svg>
