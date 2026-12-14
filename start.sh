@@ -20,7 +20,9 @@ else
   echo "[auth] Google OAuth env vars not set - login gate stays disabled."
 fi
 
-exec streamlit run app.py \
+# Fresh NanoPro Reel Maker v2.4 Enterprise dashboard (studio_v24.py).
+# The legacy app.py / app_new.py are left in the repo untouched for reference.
+exec streamlit run studio_v24.py \
   --server.port "${PORT:-8501}" \
   --server.address 0.0.0.0 \
   --server.headless true \

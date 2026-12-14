@@ -1,0 +1,818 @@
+"""NanoPro Reel Maker v2.4 (Enterprise Edition) — Streamlit dashboard.
+
+A fresh, standalone Streamlit front-end that mirrors the 3-panel enterprise
+studio (left config rail · centre storyboard + timeline · right 9:16 preview)
+and drives the *real* generation pipeline exposed by ``webstudio.pipeline``:
+
+    topic -> AI blueprint (JSON) -> voiceover + word sync -> 9:16 frames
+          -> captions + SFX -> FFmpeg MP4
+
+This file is intentionally self-contained: it never imports or edits the legacy
+``app.py`` / ``app_new.py``. It re-uses the same ``core/`` engines they use and
+the same orchestration the FastAPI web studio uses.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import sys
+import time
+from html import escape
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import streamlit as st
+
+BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+# Route Edge-TTS through the sandbox egress proxy when one is present (no-op locally).
+from webstudio.net import enable_egress_proxy  # noqa: E402
+
+enable_egress_proxy()
+
+from core.config import (  # noqa: E402
+    EXPORT_QUALITY_OPTIONS,
+    EXPORT_QUALITY_PROFILES,
+    FORMAT_SPECS,
+    OUTPUT_DIR,
+    VIDEO_FPS,
+    resolve_export_quality,
+)
+from core.new_nanopro_flow import (  # noqa: E402
+    new_export_quality_options,
+    preview_status,
+    topic_preview_labels,
+)
+from core.voice import ELEVENLABS_MODELS, VOICE_CATALOG, get_elevenlabs_usage  # noqa: E402
+from webstudio.pipeline import build_blueprint, render_reel, scene_storyboard  # noqa: E402
+
+IS_LOCAL = sys.platform == "win32"
+MANIFEST_PATH = BASE_DIR / "assets" / "manifest.json"
+CONFIG_PATH = BASE_DIR / "config.json"
+SAMPLE_PATH = BASE_DIR / "scenes.json"
+
+TIMELINE_LANES: List[Tuple[str, str]] = [
+    ("▤", "Layer 1: Ambient BG"),
+    ("▦", "Layer 2: 3D Data Assets"),
+    ("✧", "Layer 3: Motion & VFX"),
+    ("</>", "Layer 4: Code & Callouts"),
+    ("T", "Layer 5: Word-Sync Captions"),
+    ("♪", "Audio: TTS Voiceover"),
+    ("♫", "Audio: SFX & Ducking"),
+]
+
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+def esc(v: Any) -> str:
+    return escape(str("" if v is None else v))
+
+
+def trunc(v: Any, n: int) -> str:
+    s = str("" if v is None else v)
+    return s if len(s) <= n else s[: max(0, n - 1)] + "…"
+
+
+def fmt(v: Any) -> str:
+    try:
+        return f"{float(v):.2f}"
+    except (TypeError, ValueError):
+        return "0.00"
+
+
+@st.cache_data(show_spinner=False)
+def load_manifest() -> Dict[str, Any]:
+    try:
+        return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {"folders": [], "assets": []}
+
+
+@st.cache_data(show_spinner=False)
+def load_config() -> Dict[str, Any]:
+    try:
+        return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+@st.cache_data(show_spinner=False)
+def load_sample() -> Dict[str, Any]:
+    try:
+        return json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {"scenes": []}
+
+
+def normalize_scene(sc: Dict[str, Any], i: int) -> Dict[str, Any]:
+    vd = sc.get("visual_data") if isinstance(sc.get("visual_data"), dict) else {}
+    start = float(sc.get("start_time", 0) or 0)
+    dur = float(sc.get("duration", 0) or (float(sc.get("end_time", 0) or 0) - start) or 7.0)
+    blocks = vd.get("blocks") or sc.get("blocks") or []
+    return {
+        "index": i + 1,
+        "scene_id": sc.get("scene_id", i + 1),
+        "title": str(vd.get("title") or sc.get("title") or f"Scene {i + 1}"),
+        "role": str(sc.get("role") or "content"),
+        "start_time": start,
+        "end_time": float(sc.get("end_time", start + dur) or (start + dur)),
+        "duration": dur,
+        "narration": str(sc.get("narration") or ""),
+        "engine": str(sc.get("routed_engine") or sc.get("engine") or "Auto (Topic-Matched)"),
+        "visual_type": str(sc.get("visual_type") or vd.get("layout") or "topic_block"),
+        "sfx_cue": str(sc.get("sfx_cue") or "whoosh"),
+        "subtitle": str(vd.get("subtitle") or ""),
+        "code_line": str(vd.get("code_line") or ""),
+        "blocks": [str((b.get("label") if isinstance(b, dict) else b) or "") for b in blocks],
+    }
+
+
+def rows_from_timeline(timeline: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    if not timeline:
+        return []
+    sb = timeline.get("storyboard")
+    if sb:
+        return sb
+    return [normalize_scene(sc, i) for i, sc in enumerate(timeline.get("scenes", []))]
+
+
+def to_data_uri(path: Path, width: int = 360) -> Optional[str]:
+    """Downscale a rendered frame to a small JPEG data-URI for the phone preview."""
+    try:
+        from PIL import Image
+
+        with Image.open(path) as im:
+            im = im.convert("RGB")
+            h = max(1, int(im.height * width / im.width))
+            im = im.resize((width, h))
+            buf = __import__("io").BytesIO()
+            im.save(buf, format="JPEG", quality=82)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    except Exception:
+        return None
+
+
+def first_frame(scene_idx: int) -> Optional[Path]:
+    d = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"
+    if not d.exists():
+        return None
+    frames = sorted(d.glob("frame_*.*"))
+    return frames[int(len(frames) * 0.7)] if frames else None
+
+
+# ---------------------------------------------------------------------------
+# HTML builders
+# ---------------------------------------------------------------------------
+def svg_preview(topic: str) -> str:
+    labels = [trunc(lbl, 14) for lbl in topic_preview_labels(topic)][:4]
+    status = esc(preview_status(topic))
+    colors = ["#178de0", "#a45cff", "#16bfae", "#3475b7"]
+    cards = ""
+    xs = [42, 148, 254, 360]
+    for i, (lbl, x, col) in enumerate(zip(labels, xs, colors)):
+        glow = ' filter="url(#g)"' if i == 1 else ""
+        cards += (
+            f'<g{glow}><rect x="{x}" y="330" width="72" height="86" rx="10" '
+            f'fill="{col}" fill-opacity=".22" stroke="{col}"/>'
+            f'<text x="{x + 36}" y="372" text-anchor="middle" fill="#e8f2ff" font-size="12">{esc(lbl)}</text>'
+            f'<text x="{x + 36}" y="392" text-anchor="middle" fill="#a9bfd9" font-size="9">Step {i + 1}</text></g>'
+        )
+    arrows = "".join(
+        f'<path d="M{xs[i] + 76} 372 L{xs[i + 1] - 6} 372" stroke="#dceaff" stroke-width="2" marker-end="url(#a)"/>'
+        for i in range(3)
+    )
+    return f'''<svg viewBox="0 0 480 853" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" role="img">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1730"/><stop offset="0.5" stop-color="#0a1120"/><stop offset="1" stop-color="#060a14"/></linearGradient>
+<filter id="g"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<marker id="a" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="#dceaff"/></marker>
+</defs>
+<rect width="480" height="853" fill="url(#bg)"/>
+<g stroke="rgba(56,189,248,0.06)">{''.join(f'<line x1="{x}" y1="0" x2="{x}" y2="853"/>' for x in range(0, 481, 40))}{''.join(f'<line x1="0" y1="{y}" x2="480" y2="{y}"/>' for y in range(0, 854, 40))}</g>
+<rect x="120" y="40" width="240" height="34" rx="17" fill="#14253b" stroke="#3a5576"/>
+<text x="240" y="62" text-anchor="middle" fill="#cfdded" font-size="13">{status} · 9:16</text>
+<path d="M240 96 C197 150 172 178 240 228 C308 178 283 150 240 96Z" fill="#6d42bc" opacity=".18"/>
+{arrows}{cards}
+<text x="240" y="470" text-anchor="middle" fill="#a9bfd9" font-size="12">one focused primary block · softly dim surroundings</text>
+<path d="M60 640 C150 604 200 662 240 630 S330 600 420 640" fill="none" stroke="#6486c8" stroke-width="2"/>
+<circle cx="240" cy="630" r="7" fill="#d08aff" stroke="#fff"/><circle cx="60" cy="640" r="4" fill="#6486c8"/><circle cx="420" cy="640" r="4" fill="#6486c8"/>
+<rect x="70" y="700" width="340" height="40" rx="10" fill="rgba(6,12,24,0.85)" stroke="rgba(255,255,255,0.14)"/>
+<text x="240" y="725" text-anchor="middle" fill="#eaf2ff" font-size="13">{esc(trunc(status, 40))}</text>
+<text x="24" y="34" fill="#7dd3fc" font-size="11">AUTO TOPIC-MATCHED · 9:16</text>
+<text x="24" y="828" fill="#7dd3fc" font-size="11">NANOPRO v2.4 · ENTERPRISE</text>
+</svg>'''
+
+
+def phone_html(topic: str, frame_uri: Optional[str]) -> str:
+    inner = (
+        f'<img src="{frame_uri}" alt="rendered frame"/>'
+        if frame_uri
+        else svg_preview(topic)
+    )
+    return (
+        '<div class="np-phone"><div class="np-notch"></div>'
+        f'<div class="np-screen">{inner}</div></div>'
+    )
+
+
+def storyboard_html(rows: List[Dict[str, Any]]) -> str:
+    if not rows:
+        return '<div class="np-empty">No blueprint yet — enter a topic and click <b>Generate AI Video Blueprint</b>.</div>'
+    icons = {
+        "hook": "🪝", "content": "◆", "summary": "✅",
+    }
+    out: List[str] = ['<div class="np-story">']
+    for r in rows:
+        end = r.get("end_time") or (float(r.get("start_time", 0)) + float(r.get("duration", 0)))
+        role = r.get("role", "content")
+        ico = icons.get(role, "◆")
+        if "test" in (r.get("title", "") + r.get("visual_type", "")).lower():
+            ico = "🧪"
+        out.append(
+            f'''<div class="np-scene">
+  <div class="np-thumb">{ico}</div>
+  <div class="np-scene-info">
+    <div class="np-scene-title">SCENE {esc(r.get("scene_id"))} ({fmt(r.get("start_time"))}-{fmt(end)}s): {esc(r.get("title"))}
+      <span class="np-role np-role-{esc(role)}">{esc(role)}</span></div>
+    <div class="np-scene-line"><span class="np-k">⏱ {fmt(r.get("start_time"))}-{fmt(end)}s</span>
+      <span class="np-k">🎙 Voiceover:</span> <span>{esc(trunc(r.get("narration"), 110))}</span></div>
+    <div class="np-scene-meta"><span class="np-k">⚙ {esc(r.get("engine"))}</span>
+      <span class="np-k">▦ {esc(r.get("visual_type"))}</span>
+      <span class="np-k">♪ {esc(r.get("sfx_cue"))}</span></div>
+  </div>
+</div>'''
+        )
+    out.append("</div>")
+    return "".join(out)
+
+
+def timeline_html(rows: List[Dict[str, Any]]) -> str:
+    total = sum(float(r.get("duration", 0) or 0) for r in rows) or 1.0
+    step = 5 if total <= 30 else (10 if total <= 90 else 20)
+    ruler = ""
+    t = 0.0
+    while t <= total + 0.001:
+        left = (t / total) * 100
+        ruler += f'<div class="np-tick" style="left:{left}%"></div><div class="np-tlabel" style="left:{left}%">{int(t)}s</div>'
+        t += step
+
+    def blk(r: Dict[str, Any], cls: str, label: str) -> str:
+        l = (float(r.get("start_time", 0) or 0) / total) * 100
+        w = max(3.0, (float(r.get("duration", 0) or 0) / total) * 100)
+        return f'<div class="np-block {cls}" style="left:{l:.2f}%;width:{w:.2f}%">{esc(label)}</div>'
+
+    lanes: List[str] = []
+    lanes.append('<div class="np-lane"><div class="np-block np-b-bg" style="left:0;width:100%">Continuous 9:16 Canvas</div></div>')
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-assets", (r.get("blocks") or [r.get("title", "")])[0]) for r in rows) + "</div>")
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-motion", "✦") for r in rows) + "</div>")
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-code", r.get("code_line") or "</>") for r in rows) + "</div>")
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-caption", r.get("subtitle") or r.get("title", "")) for r in rows) + "</div>")
+    lanes.append('<div class="np-lane"><div class="np-wave np-wave-voice" style="left:0;width:100%"></div></div>')
+    lanes.append('<div class="np-lane">' + "".join(
+        f'<div class="np-wave np-wave-sfx" style="left:{(float(r.get("start_time",0) or 0)/total)*100:.2f}%;width:{max(3.0,(float(r.get("duration",0) or 0)/total)*100):.2f}%"></div>'
+        for r in rows
+    ) + "</div>")
+
+    labels = "".join(
+        f'<div class="np-tl-label"><span class="np-lic">{ico}</span>{esc(name)}</div>' for ico, name in TIMELINE_LANES
+    )
+    head = "".join(f'<div class="np-lane nh"></div>' for _ in TIMELINE_LANES)
+    return f'''<div class="np-timeline">
+  <div class="np-timeline-top"><span class="np-tl-title">Timeline</span>
+    <div class="np-tl-legend"><span class="np-lg"><i style="background:#a855f7"></i>Assets</span><span class="np-lg"><i style="background:#38bdf8"></i>Motion</span><span class="np-lg"><i style="background:#f59e0b"></i>Code</span><span class="np-lg"><i style="background:#34d399"></i>Captions</span></div>
+  </div>
+  <div class="np-tl-grid">
+    <div class="np-tl-labels">{labels}</div>
+    <div class="np-tl-trackwrap">
+      <div class="np-tl-ruler">{ruler}</div>
+      <div class="np-tl-tracks">{head}{''.join(lanes)}</div>
+    </div>
+  </div>
+</div>'''
+
+
+def assets_tree_html(manifest: Dict[str, Any]) -> str:
+    folders = manifest.get("folders", [])
+    assets = manifest.get("assets", [])
+    out: List[str] = ['<div class="np-tree">']
+    for f in folders:
+        items = [a for a in assets if a.get("kind") == f.get("kind")]
+        rows = "".join(
+            f'<div class="np-tree-item"><span class="np-ic">{"T" if a.get("kind") == "font" else "•"}</span>{esc(a.get("name"))}</div>'
+            for a in items[:40]
+        )
+        open_attr = " open" if f.get("id") in ("icons", "3d_motion") else ""
+        out.append(
+            f'<details class="np-tree-folder"{open_attr}><summary><span class="np-caret">▶</span>'
+            f'<span class="np-ic">{esc(f.get("icon", "▸"))}</span>{esc(f.get("label"))}'
+            f'<span class="np-chip-mini">{len(items)}</span></summary><div class="np-tree-items">{rows}</div></details>'
+        )
+    out.append("</div>")
+    return "".join(out)
+
+
+def asset_grid_html(assets: List[Dict[str, Any]], limit: int = 48) -> str:
+    if not assets:
+        return '<div class="np-empty">No assets match the search.</div>'
+    glyphs = {"sfx": "♪", "font": "T", "palette": "◐", "motion": "❖", "icon": "▦"}
+    out: List[str] = ['<div class="np-grid">']
+    for a in assets[:limit]:
+        path = a.get("path", "")
+        thumb = glyphs.get(a.get("kind"), "▦")
+        if path.endswith(".svg"):
+            try:
+                svg = (BASE_DIR / path).read_text(encoding="utf-8")
+                if len(svg) < 12000:
+                    thumb = svg
+            except Exception:
+                pass
+        tags = "".join(f'<span class="np-tag">{esc(t)}</span>' for t in (a.get("tags") or [])[:3])
+        out.append(
+            f'<div class="np-tile"><div class="np-tile-thumb">{thumb}</div>'
+            f'<div class="np-tile-name">{esc(a.get("name"))}</div><div class="np-tags">{tags}</div>'
+            f'<div class="np-tile-path">{esc(path)}</div></div>'
+        )
+    out.append("</div>")
+    return "".join(out)
+
+
+def engine_status_html(export_fps: int, out_w: int, out_h: int, scenes: int) -> str:
+    rows = [
+        ("✓ Canvas Engine", "Active (Pillow / WebGL)"),
+        ("◐ Motion Engine", "Easing & Interpolation Active"),
+        ("⚡ Hardware Acceleration", "FFmpeg · h264 (NVENC when available)"),
+        ("◉ FPS", f"{export_fps} | Target: {out_w}x{out_h}"),
+        ("▦ Scenes", f"{scenes} continuous blocks"),
+    ]
+    return '<div class="np-status">' + "".join(
+        f'<div class="np-status-row"><span class="np-s-key">{esc(k)}</span><span class="np-s-val">{esc(v)}</span></div>'
+        for k, v in rows
+    ) + "</div>"
+
+
+# ---------------------------------------------------------------------------
+# Voice helpers
+# ---------------------------------------------------------------------------
+def edge_voice_pool(lang_label: str, mode_label: str) -> List[Dict[str, Any]]:
+    catalog = list(VOICE_CATALOG.get("edge_tts", []))
+    l_key = "all" if lang_label == "All" else ("hindi" if "Hindi" in lang_label else ("marathi" if "Marathi" in lang_label else "english"))
+    g_key = "all" if mode_label == "All" else ("dual" if "Dual" in mode_label else ("male" if "Male" in mode_label else "female"))
+    filtered = [
+        v for v in catalog
+        if (l_key == "all" or v.get("lang") == l_key) and (g_key == "all" or v.get("gender") == g_key)
+    ] or catalog
+
+    def prio(v: Dict[str, Any]) -> Tuple[int, str]:
+        vid = str(v.get("id") or "")
+        if vid == "hi-IN-MadhurNeural":
+            return (0, vid)
+        if vid.startswith("en-IN-PrabhatNeural"):
+            return (1, vid)
+        return (2, vid)
+
+    return sorted(filtered, key=prio)
+
+
+# ---------------------------------------------------------------------------
+# Page
+# ---------------------------------------------------------------------------
+st.set_page_config(
+    page_title="NanoPro Reel Maker v2.4 (Enterprise Edition)",
+    page_icon="🎬",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+st.markdown(
+    """
+<style>
+:root{
+  --bg:#070a12; --panel:#0e1626; --panel-2:#121c30; --border:rgba(255,255,255,.08);
+  --text:#e7eef8; --muted:#8da0bd; --cyan:#38bdf8; --purple:#a855f7; --green:#34d399; --amber:#f59e0b;
+}
+.stApp{ background:radial-gradient(1200px 700px at 20% -10%, #0e1a30 0%, var(--bg) 55%); color:var(--text); }
+header[data-testid="stHeader"]{ background:transparent; }
+.block-container{ padding:.55rem 1.1rem 2.4rem; max-width:100%; }
+div[data-testid="stSidebar"]{ background:linear-gradient(180deg,#0c1424,#0a101d); border-right:1px solid var(--border); }
+div[data-testid="stSidebar"] .block-container{ padding-top:1rem; }
+
+/* title bar */
+.np-titlebar{ display:flex; align-items:center; gap:12px; padding:8px 14px; margin-bottom:12px;
+  background:linear-gradient(180deg,#0d1526,#0a1120); border:1px solid var(--border); border-radius:12px; }
+.np-traffic{ display:flex; gap:8px; } .np-dot{ width:12px; height:12px; border-radius:50%; display:inline-block; }
+.np-dot.red{background:#ff5f57}.np-dot.amber{background:#febc2e}.np-dot.green{background:#28c840}
+.np-tb-title{ flex:1; text-align:center; font-size:12.5px; font-weight:600; color:#cfdcef; letter-spacing:.2px; }
+.np-conn{ display:flex; align-items:center; gap:7px; font-size:11.5px; color:var(--muted); }
+.np-conn i{ width:8px;height:8px;border-radius:50%;background:var(--green); box-shadow:0 0 8px var(--green); display:inline-block; }
+
+/* top bar chips */
+.np-topbar{ display:flex; align-items:center; gap:14px; padding:10px 14px; border:1px solid var(--border);
+  border-radius:12px; background:rgba(10,17,32,.5); margin-bottom:12px; flex-wrap:wrap; }
+.np-crumbs{ display:flex; align-items:center; gap:8px; font-size:12.5px; }
+.np-crumb-muted{ color:var(--muted); } .np-sep{ color:#3d4d68; } .np-crumb-active{ font-weight:700; color:var(--cyan); }
+.np-chips{ margin-left:auto; display:flex; gap:8px; flex-wrap:wrap; }
+.np-chip{ font-size:11px; color:#c4d2e6; background:#0e1830; border:1px solid var(--border);
+  padding:5px 11px; border-radius:8px; white-space:nowrap; }
+.np-chip.ok{ color:#9ff0d0; border-color:rgba(52,211,153,.35); background:rgba(52,211,153,.08); }
+.np-chip.ok i{ width:7px;height:7px;border-radius:50%;background:var(--green); display:inline-block; margin-right:6px; box-shadow:0 0 8px var(--green);}
+
+/* cards */
+.np-card{ background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:13px; margin-bottom:12px; }
+.np-head{ display:flex; align-items:center; justify-content:space-between; font-size:12.5px; font-weight:700; color:#dbe7f8; margin-bottom:10px; }
+
+/* storyboard */
+.np-story{ display:flex; flex-direction:column; gap:10px; }
+.np-scene{ display:flex; gap:12px; align-items:center; background:var(--panel); border:1px solid var(--border);
+  border-radius:12px; padding:11px 13px; transition:.15s; }
+.np-scene:hover{ border-color:rgba(56,189,248,.4); background:var(--panel-2); }
+.np-thumb{ width:74px;height:46px;flex:0 0 74px;border-radius:8px;border:1px solid var(--border);
+  background:radial-gradient(60% 60% at 40% 30%, #1a2b4a, #0a1120); display:grid; place-items:center; font-size:20px; }
+.np-scene-info{ min-width:0; flex:1; }
+.np-scene-title{ font-size:13px; font-weight:700; color:#eaf2ff; margin-bottom:4px; }
+.np-role{ font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;padding:1px 6px;border-radius:5px;margin-left:7px; }
+.np-role-hook{color:#fcd34d;background:rgba(252,211,77,.12)}
+.np-role-content{color:#7dd3fc;background:rgba(125,211,252,.12)}
+.np-role-summary{color:#86efac;background:rgba(134,239,172,.12)}
+.np-scene-line{ font-size:11.5px; color:var(--muted); display:flex; gap:8px; flex-wrap:wrap; }
+.np-scene-meta{ font-size:11px; color:#7f93b3; display:flex; gap:12px; flex-wrap:wrap; margin-top:3px; }
+.np-k{ color:#b9c8e0; }
+
+/* phone */
+.np-phone{ width:236px; margin:0 auto; border-radius:30px; padding:10px; position:relative;
+  background:linear-gradient(160deg,#1c2b47,#0a1120); border:2px solid #2a3b5c;
+  box-shadow:0 18px 46px rgba(0,0,0,.5), inset 0 0 0 2px rgba(255,255,255,.03); }
+.np-notch{ position:absolute; top:6px; left:50%; transform:translateX(-50%); width:66px; height:7px; border-radius:6px; background:#060a12; z-index:3; }
+.np-screen{ width:100%; aspect-ratio:9/16; border-radius:22px; overflow:hidden; background:#05080f; position:relative; }
+.np-screen svg, .np-screen img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
+
+/* status */
+.np-status{ display:flex; flex-direction:column; }
+.np-status-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 2px;
+  border-bottom:1px solid rgba(255,255,255,.05); font-size:11.5px; }
+.np-status-row:last-child{ border-bottom:0; }
+.np-s-key{ color:#cfe0f7; font-weight:600; } .np-s-val{ color:var(--muted); text-align:right; }
+
+/* timeline */
+.np-timeline{ border:1px solid var(--border); border-radius:12px; background:#0a1120; padding:8px 12px 12px; margin-top:12px; }
+.np-timeline-top{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.np-tl-title{ font-size:11.5px; font-weight:700; color:#c4d2e6; letter-spacing:.3px; }
+.np-tl-legend{ display:flex; gap:12px; font-size:10.5px; color:var(--muted); }
+.np-lg{ display:inline-flex; align-items:center; gap:5px; } .np-lg i{ width:10px;height:10px;border-radius:3px;display:inline-block; }
+.np-tl-grid{ display:flex; gap:8px; }
+.np-tl-labels{ width:172px; flex:0 0 172px; display:flex; flex-direction:column; padding-top:18px; }
+.np-tl-label{ display:flex; align-items:center; gap:7px; height:24px; font-size:11px; color:#c4d2e6; }
+.np-lic{ font-size:11px; color:var(--muted); }
+.np-tl-trackwrap{ flex:1; min-width:0; position:relative; }
+.np-tl-ruler{ height:18px; position:relative; border-bottom:1px solid var(--border); }
+.np-tick{ position:absolute; top:0; bottom:0; border-left:1px solid rgba(255,255,255,.06); }
+.np-tlabel{ position:absolute; top:1px; font-size:9.5px; color:#6f819f; transform:translateX(3px); }
+.np-tl-tracks{ position:relative; }
+.np-lane{ position:relative; height:16px; margin:4px 0; border-radius:5px; background:rgba(255,255,255,.025); }
+.np-lane.nh{ height:16px; }
+.np-block{ position:absolute; top:0; height:16px; border-radius:5px; font-size:9.5px; font-weight:700; padding:0 6px;
+  display:flex; align-items:center; overflow:hidden; white-space:nowrap; color:#04121f; }
+.np-b-bg{ background:linear-gradient(90deg,#312e81,#4f46e5); color:#e0e7ff; }
+.np-b-assets{ background:linear-gradient(90deg,#7c3aed,#a855f7); color:#fff; }
+.np-b-motion{ background:linear-gradient(90deg,#0ea5e9,#38bdf8); }
+.np-b-code{ background:linear-gradient(90deg,#d97706,#f59e0b); }
+.np-b-caption{ background:linear-gradient(90deg,#10b981,#34d399); }
+.np-wave{ position:absolute; top:0; height:16px; border-radius:5px; opacity:.85; }
+.np-wave-voice{ background:repeating-linear-gradient(90deg,#38bdf8 0 2px,#0ea5e9 2px 4px); }
+.np-wave-sfx{ background:repeating-linear-gradient(90deg,#34d399 0 2px,#10b981 2px 4px); }
+
+/* assets */
+.np-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
+.np-tile{ background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+.np-tile-thumb{ height:48px; border-radius:7px; background:#0a1120; display:grid; place-items:center; overflow:hidden; font-size:20px; }
+.np-tile-thumb svg{ width:30px; height:30px; }
+.np-tile-name{ font-size:11.5px; font-weight:600; color:#dbe7f8; }
+.np-tags{ display:flex; gap:4px; flex-wrap:wrap; }
+.np-tag{ font-size:9.5px; color:#93a8c8; background:#0e1830; border:1px solid var(--border); border-radius:5px; padding:1px 6px; }
+.np-tile-path{ font-size:9.5px; color:#6f819f; word-break:break-all; }
+
+/* tree */
+.np-tree-folder{ border-bottom:1px solid rgba(255,255,255,.05); }
+.np-tree-folder summary{ display:flex; align-items:center; gap:8px; padding:7px 6px; cursor:pointer; color:#cdd9ee; font-weight:600; font-size:12px; list-style:none; }
+.np-tree-folder summary::-webkit-details-marker{ display:none; }
+.np-caret{ color:var(--muted); font-size:10px; } .np-ic{ opacity:.85; }
+.np-chip-mini{ margin-left:auto; font-size:10.5px; color:var(--cyan); background:rgba(56,189,248,.12); border:1px solid rgba(56,189,248,.3); padding:1px 8px; border-radius:20px; }
+.np-tree-items{ padding:2px 0 8px 22px; }
+.np-tree-item{ display:flex; gap:7px; padding:3px 4px; color:#9fb0cc; font-size:11.5px; }
+
+.np-empty{ color:var(--muted); font-size:12px; padding:14px 4px; }
+
+/* tighten streamlit widgets a touch */
+div[data-testid="stSidebar"] .stRadio label, div[data-testid="stSidebar"] .stSelectbox label,
+div[data-testid="stSidebar"] .stTextArea label, div[data-testid="stSidebar"] .stTextInput label{ font-size:12px; color:#a9bdd6; }
+.stButton>button[kind="primary"]{ background:linear-gradient(100deg,#22d3ee,#38bdf8 45%,#7c8cff); border:0; color:#04121f; font-weight:700; }
+.stButton>button{ border-radius:9px; }
+.stTabs [data-baseweb="tab-list"]{ gap:6px; }
+</style>
+""",
+    unsafe_allow_html=True,
+)
+
+manifest = load_manifest()
+config = load_config()
+project = config.get("project", {})
+project_name = project.get("name", "DE_CICD_60s_Reel")
+
+st.session_state.setdefault("timeline", None)
+st.session_state.setdefault("result", None)
+st.session_state.setdefault("logs", [])
+
+st.markdown(
+    f'<div class="np-titlebar"><div class="np-traffic"><span class="np-dot red"></span>'
+    f'<span class="np-dot amber"></span><span class="np-dot green"></span></div>'
+    f'<div class="np-tb-title">NanoPro Reel Maker v2.4 (Enterprise Edition) — AI Video Generation Studio</div>'
+    f'<div class="np-conn"><i></i>pipeline ready</div></div>',
+    unsafe_allow_html=True,
+)
+
+# ---------------------------------------------------------------------------
+# LEFT RAIL — configuration (sidebar)
+# ---------------------------------------------------------------------------
+with st.sidebar:
+    st.markdown('<div style="font-size:20px;font-weight:800;font-style:italic;color:#eaf2ff">🎬 NanoPro</div>'
+                '<div style="font-size:13px;font-weight:700;color:#cdd9ee;margin-bottom:8px">Reel Maker · v2.4 Enterprise</div>',
+                unsafe_allow_html=True)
+
+    topic = st.text_area(
+        "Enter Topic / Scenario",
+        value="Data Engineering CI/CD Pipeline (Code to Warehouse)",
+        height=90,
+        key="np_topic",
+    )
+
+    chosen_format = st.selectbox("Format", ["9:16", "16:9", "1:1"], index=0, key="np_format")
+
+    duration_opts = [
+        ("auto", "⚡ Dynamic / Auto (Zero Scene Limit • AI Decides)"),
+        ("short", "⏱️ Quick Pacing (~30-45 sec)"),
+        ("standard", "🎬 Standard Pacing (~60-90 sec)"),
+        ("deep_dive", "🧠 Deep-Dive Architecture (~90-240+ sec)"),
+    ]
+    dur_pick = st.selectbox("Duration", duration_opts, format_func=lambda x: x[1], key="np_duration")
+
+    language = st.selectbox("Language", ["🇮🇳 Hindi", "All", "🇺🇸 English", "🇮🇳 Marathi"], key="np_language")
+
+    model_opts = [
+        ("auto_topic_matched", "Auto (Topic-Matched)"),
+        ("reference_locked_etl", "Reference-Locked ETL Explainer"),
+    ]
+    model_pick = st.selectbox("AI Model", model_opts, format_func=lambda x: x[1], key="np_model")
+
+    voice_engine = st.radio("Voice Engine", ["Edge-TTS (Free)", "ElevenLabs AI"], key="np_voice_engine")
+    voice_mode = st.selectbox("Voice Mode", ["👨 Male", "🗣️ Dual Pair", "👩 Female", "All"], key="np_voice_mode")
+
+    elevenlabs_model_id = "eleven_flash_v2_5"
+    if voice_engine == "ElevenLabs AI":
+        usage = get_elevenlabs_usage()
+        st.caption(f"💳 Remaining credits: `{usage.get('remaining')}` / `{usage.get('character_limit')}`")
+        el_models = list(ELEVENLABS_MODELS.items()) if isinstance(ELEVENLABS_MODELS, dict) else [
+            ("eleven_flash_v2_5", "⚡ Eleven Flash v2.5"),
+            ("eleven_multilingual_v2", "🎭 Eleven Multilingual v2"),
+        ]
+        el_m = st.selectbox("ElevenLabs Model", el_models, format_func=lambda x: x[1], key="np_el_model")
+        elevenlabs_model_id = el_m[0]
+        pool = [(v["id"], v["label"]) for v in VOICE_CATALOG.get("elevenlabs", [])]
+        pick = st.selectbox("ElevenLabs Voice", pool, format_func=lambda x: x[1], key="np_el_voice")
+        chosen_voice, voice_label = pick[0], pick[1]
+    else:
+        pool = [(v["id"], v["label"]) for v in edge_voice_pool(language, voice_mode)]
+        if st.session_state.get("np_edge_voice") not in pool:
+            st.session_state["np_edge_voice"] = pool[0]
+        pick = st.selectbox("Edge-TTS Voice", pool, format_func=lambda x: x[1], key="np_edge_voice")
+        chosen_voice, voice_label = pick[0], pick[1]
+
+    quality_opts = new_export_quality_options(EXPORT_QUALITY_OPTIONS, EXPORT_QUALITY_PROFILES)
+    q_map = dict(quality_opts)
+    export_key = st.selectbox("🎞️ Export Quality", [k for k, _ in quality_opts],
+                              format_func=lambda k: q_map.get(k, str(k)), key="np_export")
+
+    generate_clicked = st.button("Generate AI Video Blueprint (JSON)", type="primary", use_container_width=True)
+
+    st.markdown("---")
+    st.markdown('<div class="field-label" style="font-size:11.5px;font-weight:600;color:#8da0bd">'
+                f'Assets Tree (manifest.json) · <span class="np-chip-mini">{len(manifest.get("assets", []))}</span></div>',
+                unsafe_allow_html=True)
+    st.markdown(assets_tree_html(manifest), unsafe_allow_html=True)
+
+# derived export spec
+is_local_machine = IS_LOCAL
+export_spec = resolve_export_quality(export_key, is_local=is_local_machine)
+export_fps = int(export_spec.get("fps") or VIDEO_FPS)
+export_scale = float(export_spec.get("res_scale") or 1.0)
+export_ext = str(export_spec.get("frame_ext") or "jpg")
+fmt_spec = FORMAT_SPECS.get(chosen_format, FORMAT_SPECS["9:16"])
+out_w = int(round(fmt_spec["width"] * export_scale))
+out_h = int(round(fmt_spec["height"] * export_scale))
+
+# ---------------------------------------------------------------------------
+# ACTIONS
+# ---------------------------------------------------------------------------
+if generate_clicked:
+    if not topic.strip():
+        st.warning("Please enter a topic first.")
+    else:
+        status = st.empty()
+        bar = st.progress(0)
+
+        def emit(stage: str = "", progress: Optional[int] = None, message: str = "", **_kw: Any) -> None:
+            if progress is not None:
+                bar.progress(min(100, max(0, int(progress))))
+            if message:
+                status.markdown(f":blue[**{stage or 'blueprint'}**] · {message}")
+                st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] {stage}: {message}")
+
+        try:
+            tl = build_blueprint(
+                emit,
+                topic=topic.strip(),
+                duration_mode=dur_pick[0],
+                voice=chosen_voice,
+                format_ratio=chosen_format,
+                model=model_pick[0],
+            )
+            st.session_state.timeline = tl
+            st.session_state.result = None
+            bar.progress(100)
+            status.success(f"Blueprint ready · {len(tl.get('scenes', []))} scenes · {tl.get('total_duration_sec')}s")
+            st.toast("Blueprint ready", icon="✅")
+        except Exception as exc:  # noqa: BLE001
+            status.error(f"Blueprint failed: {exc}")
+
+# current state
+timeline = st.session_state.get("timeline")
+rows = rows_from_timeline(timeline) or rows_from_timeline(load_sample())
+
+if st.session_state.get("result"):
+    frame_uri = None
+    preview_scene = 1
+else:
+    preview_scene = 1
+    frame_uri = None
+
+total_duration = sum(float(r.get("duration", 0) or 0) for r in rows)
+res_label = f"{out_w}x{out_h}"
+
+# ---------------------------------------------------------------------------
+# CENTER + RIGHT
+# ---------------------------------------------------------------------------
+center, right = st.columns([2.25, 1.35], gap="medium")
+
+with center:
+    st.markdown(
+        f'''<div class="np-topbar">
+  <div class="np-crumbs"><span class="np-crumb-muted">Projects</span><span class="np-sep">/</span>
+  <span class="np-crumb-muted">{esc(project.get("workspace", "@MangeshDataAI"))}</span><span class="np-sep">/</span>
+  <span class="np-crumb-active">{esc(project_name)}</span></div>
+  <div class="np-chips">
+    <span class="np-chip">{len(rows)} Scenes</span>
+    <span class="np-chip">{total_duration:.1f}s</span>
+    <span class="np-chip">{res_label}</span>
+    <span class="np-chip ok"><i></i>FFmpeg Render Ready</span>
+    <span class="np-chip">Manifest: {len(manifest.get("assets", []))} Assets</span>
+  </div>
+</div>''',
+        unsafe_allow_html=True,
+    )
+
+    tab_story, tab_json, tab_assets, tab_queue = st.tabs(
+        ["▤ AI Storyboard", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
+    )
+
+    with tab_story:
+        st.markdown(storyboard_html(rows), unsafe_allow_html=True)
+        st.markdown(timeline_html(rows), unsafe_allow_html=True)
+
+    with tab_json:
+        payload = {"config": config, "timeline": timeline or load_sample()}
+        st.caption("config.json + scenes.json / live blueprint (JSON)")
+        st.code(json.dumps(payload, indent=2, ensure_ascii=False), language="json")
+
+    with tab_assets:
+        c1, c2 = st.columns([2, 1])
+        with c1:
+            q = st.text_input("Search assets by tag", placeholder="git, kafka, whoosh…", key="np_asset_q")
+        with c2:
+            kinds = ["all"] + sorted({a.get("kind", "") for a in manifest.get("assets", [])})
+            kind = st.selectbox("Kind", kinds, key="np_asset_kind")
+        ql = (q or "").lower().strip()
+        filtered = [
+            a for a in manifest.get("assets", [])
+            if (kind == "all" or a.get("kind") == kind)
+            and (not ql or ql in (str(a.get("name", "")) + " " + " ".join(a.get("tags") or []) + " " + str(a.get("path", ""))).lower())
+        ]
+        st.caption(f"{len(filtered)} assets · showing first 48")
+        st.markdown(asset_grid_html(filtered), unsafe_allow_html=True)
+
+    with tab_queue:
+        res = st.session_state.get("result")
+        if res:
+            st.markdown(
+                f'<div class="np-scene" style="cursor:default"><div class="np-thumb">🎞</div>'
+                f'<div class="np-scene-info"><div class="np-scene-title">{esc(res.get("video_filename"))} '
+                f'<span class="np-role np-role-summary">done</span></div>'
+                f'<div class="np-scene-line"><span class="np-k">◉ {esc(res.get("resolution"))} @ {res.get("fps")} FPS · '
+                f'{res.get("duration_sec")}s · {res.get("scenes")} scenes · {res.get("words")} words · '
+                f'encoded in {res.get("elapsed_sec")}s</span></div></div></div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown('<div class="np-empty">No render job yet. Generate a blueprint, then hit '
+                        '<b>Render Final 9:16 Reel</b> in the right panel.</div>', unsafe_allow_html=True)
+        st.markdown('<div class="np-head" style="margin-top:12px">Pipeline Log</div>', unsafe_allow_html=True)
+        logs = st.session_state.get("logs") or ["Waiting for a job…"]
+        st.code("\n".join(logs[-80:]), language="log")
+
+with right:
+    st.markdown('<div class="np-card"><div class="np-head"><span>9:16 Real-time Video Preview</span>'
+                '<span class="head-icons" style="color:#8da0bd">⎙ ⛶</span></div>',
+                unsafe_allow_html=True)
+    result = st.session_state.get("result")
+    frame_options = []
+    if result:
+        frame_options = [i + 1 for i in range(int(result.get("scenes", 0) or 0))]
+    if frame_options:
+        preview_scene = st.selectbox("Preview scene frame", frame_options, key="np_preview_scene")
+        fp = first_frame(preview_scene)
+        frame_uri = to_data_uri(fp) if fp else None
+    else:
+        preview_scene, frame_uri = 1, None
+    st.markdown(phone_html(topic, frame_uri), unsafe_allow_html=True)
+    st.markdown('<div style="text-align:center;font-size:11px;color:#8da0bd;margin-top:8px">'
+                f'Preview: {("rendered keyframe S" + str(preview_scene)) if frame_uri else "vector blueprint (9:16)"}</div></div>',
+                unsafe_allow_html=True)
+
+    st.markdown(
+        '<div class="np-card"><div class="np-head"><span>⚙ Render Engine Status</span></div>'
+        + engine_status_html(export_fps, out_w, out_h, len(rows)) + "</div>",
+        unsafe_allow_html=True,
+    )
+
+    render_clicked = st.button("RENDER FINAL 9:16 REEL (.MP4)", type="primary", use_container_width=True)
+
+    if render_clicked:
+        if not timeline or not timeline.get("scenes"):
+            st.error("Generate a blueprint first.")
+        else:
+            prog = st.progress(0)
+            rstatus = st.empty()
+            st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] render: starting pipeline")
+
+            def remit(stage: str = "", progress: Optional[int] = None, message: str = "", **_kw: Any) -> None:
+                if progress is not None:
+                    prog.progress(min(100, max(0, int(progress))))
+                if message:
+                    rstatus.markdown(f":violet[**{stage or 'render'}**] · {message}")
+                    st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] {stage}: {message}")
+
+            try:
+                out = render_reel(
+                    remit,
+                    timeline,
+                    voice=chosen_voice,
+                    elevenlabs_model=elevenlabs_model_id,
+                    format_ratio=chosen_format,
+                    export_key=export_key,
+                    is_local=is_local_machine,
+                    caption_style="clean_minimal",
+                    platform_safe_zone="instagram_reels",
+                    bgm_style="none",
+                    bgm_volume=0.0,
+                )
+                st.session_state.result = out
+                if out.get("timeline"):
+                    st.session_state.timeline = out["timeline"]
+                prog.progress(100)
+                rstatus.success(f"Reel ready in {out.get('elapsed_sec')}s 🎉")
+                st.toast("Reel rendered", icon="🎉")
+            except Exception as exc:  # noqa: BLE001
+                rstatus.error(f"Render failed: {exc}")
+
+    result = st.session_state.get("result")
+    if result:
+        st.markdown(
+            f'<div class="np-card" style="border-color:rgba(52,211,153,.3)">'
+            f'<div class="np-head"><span>⬇ {esc(result.get("video_filename"))}</span></div>',
+            unsafe_allow_html=True,
+        )
+        st.video(result["video_path"])
+        st.caption(
+            f'{result.get("resolution")} @ {result.get("fps")} FPS · {result.get("duration_sec")}s · '
+            f'{result.get("scenes")} scenes · {result.get("words")} words · encoded in {result.get("elapsed_sec")}s'
+        )
+        with open(result["video_path"], "rb") as vf:
+            st.download_button(
+                "⬇ Download MP4",
+                data=vf.read(),
+                file_name=Path(result["video_path"]).name,
+                mime="video/mp4",
+                type="primary",
+                use_container_width=True,
+            )
+        st.markdown("</div>", unsafe_allow_html=True)
