@@ -99,13 +99,16 @@ COLORS: list[tuple[str, str, str, list[str]]] = [
 
 
 # ---------------------------------------------------------------------------
-# Data-engineering scenes (topic priority).
-# Every generated motion / caption / background is crossed with these scenes so
-# the library is genuinely rich in the topics the reels actually talk about
-# (pipelines, warehouses, streaming, ML, governance ...). Scene tags flow into
-# the manifest, so the matcher prefers topic-relevant artwork (zero hardcode).
+# Topic taxonomy (topic priority).
+# Every generated motion / caption / background is crossed with these topics so
+# the library is genuinely rich in the subjects the reels actually talk about.
+# Topic tags flow into the manifest, so the matcher prefers topic-relevant
+# artwork (zero hardcode). Tags[0] is the topic's *primary* key — it becomes the
+# file-name prefix, so the filename-indexed manifest always tags those assets
+# under that key.
 # ---------------------------------------------------------------------------
-DE_SCENES: list[tuple[str, list[str]]] = [
+TOPICS: list[tuple[str, list[str]]] = [
+    # --- data-engineering scenes (kept, unchanged) ---
     ("pipeline", ["pipeline", "etl", "workflow", "dag"]),
     ("ingestion", ["ingestion", "ingest", "source", "connector"]),
     ("warehouse", ["warehouse", "snowflake", "redshift", "bigquery"]),
@@ -131,10 +134,37 @@ DE_SCENES: list[tuple[str, list[str]]] = [
     ("analytics", ["analytics", "bi", "dashboard", "reporting"]),
     ("forecasting", ["forecasting", "timeseries", "prediction", "trend"]),
     ("security", ["security", "pii", "rbac", "encryption"]),
+    # --- technologies & platforms ---
+    ("aws", ["aws", "s3", "lambda", "ec2", "cloud"]),
+    ("snowflake", ["snowflake", "warehouse", "sql", "cloud"]),
+    ("docker", ["docker", "container", "image", "devops"]),
+    ("kubernetes", ["kubernetes", "k8s", "helm", "pod", "cluster"]),
+    ("postman", ["postman", "rest", "api", "testing"]),
+    ("git", ["git", "versioncontrol", "commit", "branch", "merge"]),
+    ("github", ["github", "git", "repository", "actions"]),
+    ("data_engineering", ["data", "engineering", "etl", "pipeline", "warehouse"]),
+    ("software_engineering", ["software", "engineer", "engineering", "sdlc", "developer"]),
+    ("ai", ["ai", "artificial", "intelligence", "genai", "llm"]),
+    ("agent", ["agent", "aiagent", "agentic", "autonomous", "ai"]),
+    ("agentic", ["agentic", "autonomous", "multiagent", "workflow", "ai"]),
+    ("claude", ["claude", "anthropic", "ai", "llm", "assistant"]),
+    ("gemini", ["gemini", "google", "ai", "llm", "assistant"]),
+    ("openai", ["openai", "gpt", "chatgpt", "ai", "llm"]),
+    ("dashboard", ["dashboard", "bi", "kpi", "reporting", "metrics"]),
+    ("powerbi", ["powerbi", "bi", "report", "dashboard", "analytics"]),
+    ("tips", ["tips", "tricks", "hacks", "shortcuts"]),
+    # --- content formats ---
+    ("coding", ["coding", "code", "programming", "developer"]),
+    ("theory", ["theory", "concept", "explained", "fundamentals"]),
+    ("mcq", ["mcq", "quiz", "question", "interview"]),
+    ("guide", ["guide", "tutorial", "howto", "steps"]),
+    ("flow", ["flow", "flowchart", "diagram", "process"]),
+    ("news", ["news", "technews", "update", "announcement"]),
+    ("animation", ["animation", "motion", "animated", "kinetic"]),
 ]
 
 # Six accent colours (spread across success / warning / alert moods) crossed with
-# the 25 scenes x 20 archetypes yields a balanced, exactly-3000 palette.
+# every topic x 20 archetypes yields a balanced, exactly-(topics x 6 x 20) set.
 SCENE_COLOR_SLUGS = ["azure", "indigo", "violet", "amber", "crimson", "emerald"]
 SCENE_COLORS = [c for c in COLORS if c[0] in SCENE_COLOR_SLUGS]
 
@@ -341,6 +371,33 @@ ICON_SCENE_EXTRA: dict[str, list[str]] = {
     "cdc": ["sync", "replication", "exchange", "arrows", "refresh", "database", "copy", "swap", "transfer", "repeat"],
     "forecasting": ["chart", "trend", "graph", "growth", "analytics", "prediction", "probability", "target", "indicator", "line"],
     "vector_db": ["vector", "database", "node", "network", "graph", "search", "points"],
+    # technologies & platforms
+    "aws": ["aws", "server", "cloud", "database", "storage", "compute", "network", "bucket"],
+    "snowflake": ["snow", "database", "warehouse", "cloud", "analytics", "chart", "diamond"],
+    "docker": ["docker", "container", "box", "cube", "package", "ship", "whale", "layers"],
+    "kubernetes": ["kubernetes", "container", "cluster", "hexagon", "ship", "helm", "node", "network"],
+    "postman": ["postman", "mail", "send", "api", "request", "letter", "envelope", "collection", "request"],
+    "git": ["git", "branch", "merge", "commit", "code", "version", "source", "fork"],
+    "github": ["github", "git", "repository", "code", "branch", "actions", "octocat"],
+    "data_engineering": ["data", "database", "pipeline", "server", "etl", "chart", "network", "flow", "storage"],
+    "software_engineering": ["software", "code", "developer", "engineer", "terminal", "bug", "wrench", "laptop", "settings"],
+    "ai": ["ai", "brain", "robot", "chip", "cpu", "neural", "sparkles", "magic", "network"],
+    "agent": ["robot", "agent", "bot", "android", "automation", "sparkles", "network", "cpu"],
+    "agentic": ["robot", "network", "automation", "workflow", "nodes", "hub", "orbit", "sitemap"],
+    "claude": ["anthropic", "sparkle", "star", "ai", "assistant", "chat", "brain", "message"],
+    "gemini": ["gemini", "star", "sparkle", "ai", "assistant", "chat", "twin", "zodiac"],
+    "openai": ["openai", "chat", "ai", "assistant", "sparkle", "brain", "message", "robot"],
+    "dashboard": ["dashboard", "chart", "graph", "gauge", "analytics", "kpi", "grid", "panel", "speedometer"],
+    "powerbi": ["chart", "bar", "analytics", "dashboard", "report", "graph", "kpi", "presentation"],
+    "tips": ["lightbulb", "idea", "star", "wand", "magic", "sparkle", "key", "thumb", "bulb"],
+    # content formats
+    "coding": ["code", "terminal", "brackets", "programming", "laptop", "keyboard", "braces", "function", "script"],
+    "theory": ["book", "idea", "lightbulb", "graduation", "academic", "read", "concept", "puzzle", "school"],
+    "mcq": ["quiz", "question", "checklist", "exam", "faq", "survey", "pencil", "test", "help"],
+    "guide": ["book", "map", "compass", "list", "steps", "tutorial", "route", "checklist", "navigation"],
+    "flow": ["flowchart", "diagram", "process", "sitemap", "hierarchy", "network", "route", "arrows", "git-branch"],
+    "news": ["news", "newspaper", "rss", "megaphone", "broadcast", "announcement", "feed", "speaker", "bullhorn"],
+    "animation": ["play", "film", "video", "motion", "frame", "camera", "clapper", "movie", "cinema"],
 }
 
 # Within one scene a base glyph may repeat at most this many times (preferring
@@ -485,7 +542,7 @@ def build_icons() -> list[dict]:
     # instead of six weights of the same drawing.
     from build_manifest import extract_tags
 
-    fill_keys = {tags[0] for _, tags in DE_SCENES}
+    fill_keys = {tags[0] for _, tags in TOPICS}
     for p in list(ICONS_CACHE.glob("*.svg")):
         if p.stem.split("_", 1)[0] in fill_keys:
             p.unlink()
@@ -504,7 +561,7 @@ def build_icons() -> list[dict]:
                 out[g] = out.get(g, 0) + 1
         return out
 
-    for scene_name, scene_tags in DE_SCENES:
+    for scene_name, scene_tags in TOPICS:
         have = scene_have(scene_tags)
         need = PER_TOPIC_ICON_TARGET - have
         if need <= 0:
@@ -856,26 +913,18 @@ def build_motion() -> list[dict]:
     # wipe previously generated overlays so the manifest count stays exact
     for p in MOTION_DIR.glob("*.svg"):
         p.unlink()
-    stop = False
     for slug, label, tags, fn in MOTION_ARCHETYPES:
-        if stop:
-            break
         for elt in SCENE_COLORS:  # 6 accent colours
-            if stop:
-                break
             cslug, chex, cmood, ctags = elt
             alt = COLORS[(COLORS.index(elt) + 8) % len(COLORS)][1]
-            for sc_slug, sc_tags in DE_SCENES:  # 25 data-engineering scenes
-                if len(entries) >= MOTION_TARGET:
-                    stop = True
-                    break
+            for sc_slug, sc_tags in TOPICS:  # every topic x colour x archetype
                 svg = _decorate(fn(chex, alt), sc_slug.upper(), chex, _seed(slug, cslug, sc_slug))
                 (MOTION_DIR / f"{slug}_{cslug}_{sc_slug}.svg").write_text(svg, encoding="utf-8")
                 entries.append({
                     "id": f"motion.{slug}_{cslug}_{sc_slug}", "kind": "motion",
                     "name": f"{label} {pretty(sc_slug)} {cslug.title()}",
                     "path": f"assets/3d_motion/{slug}_{cslug}_{sc_slug}.svg",
-                    "tags": sorted(set(tags) | set(ctags) | set(sc_tags) | {"3d", "overlay", "motion", "de_scene"}),
+                    "tags": sorted(set(tags) | set(ctags) | set(sc_tags) | {"3d", "overlay", "motion", "topic"}),
                     "role": "effect", "mood": cmood, "category": "motion",
                     "use_when": sorted(set(tags) | set(sc_tags))[:6],
                     "avoid_with": ["dense_code", "caption_dense"] if slug in _BUSY_MOTION else [],
@@ -1094,7 +1143,7 @@ def build_sfx() -> list[dict]:
         add(slug, label, tags, fn)
 
     # 3) data-engineering scene cues (topic priority: 25 scenes x 6 events)
-    for sc_slug, sc_tags in DE_SCENES:
+    for sc_slug, sc_tags in TOPICS:
         for ev, evtags, fn in DE_SFX_EVENTS:
             add(f"de_{sc_slug}_{ev}", f"{pretty(sc_slug)} {pretty(ev)}",
                 ["sfx", "de_scene", sc_slug] + evtags, fn)
@@ -1517,17 +1566,9 @@ def build_captions() -> list[dict]:
     # wipe previously generated overlays so the manifest count stays exact
     for p in CAPTION_DIR.glob("*.svg"):
         p.unlink()
-    stop = False
     for slug, label, role, mood, use_when, avoid_with, fn in CAPTION_TYPES:
-        if stop:
-            break
         for cslug, chex, cmood, ctags in SCENE_COLORS:
-            if stop:
-                break
-            for sc_slug, sc_tags in DE_SCENES:
-                if len(entries) >= CAPTION_TARGET:
-                    stop = True
-                    break
+            for sc_slug, sc_tags in TOPICS:
                 svg = _decorate(fn(chex), sc_slug.upper(), chex, _seed(slug, cslug, sc_slug))
                 (CAPTION_DIR / f"{slug}_{cslug}_{sc_slug}.svg").write_text(svg, encoding="utf-8")
                 entries.append({
@@ -1743,17 +1784,9 @@ def build_backgrounds() -> list[dict]:
     # wipe previously generated backdrops so the manifest count stays exact
     for p in BG_DIR.glob("*.svg"):
         p.unlink()
-    stop = False
     for slug, label, use_when, fn in BG_TYPES:
-        if stop:
-            break
         for cslug, chex, cmood, ctags in SCENE_COLORS:
-            if stop:
-                break
-            for sc_slug, sc_tags in DE_SCENES:
-                if len(entries) >= BG_TARGET:
-                    stop = True
-                    break
+            for sc_slug, sc_tags in TOPICS:
                 svg = _decorate(fn(chex), sc_slug.upper(), chex, _seed(slug, cslug, sc_slug))
                 (BG_DIR / f"{slug}_{cslug}_{sc_slug}.svg").write_text(svg, encoding="utf-8")
                 entries.append({
