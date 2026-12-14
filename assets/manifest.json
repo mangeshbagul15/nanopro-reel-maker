@@ -4,98 +4,2900 @@
   "app": "NanoPro Reel Maker",
   "description": "Asset registry for NanoPro Reel Maker v2.4 — icons, 3D motion overlays, SFX, fonts and theme palettes consumed by the blueprint matcher.",
   "folders": [
-    { "id": "icons", "label": "icons/", "path": "assets/icons", "kind": "icon", "icon": "◈" },
-    { "id": "3d_motion", "label": "3d_motion/", "path": "assets/3d_motion", "kind": "motion", "icon": "❖" },
-    { "id": "sfx", "label": "sfx/", "path": "assets/sfx", "kind": "sfx", "icon": "♪" },
-    { "id": "fonts", "label": "fonts/", "path": "assets/fonts", "kind": "font", "icon": "T" },
-    { "id": "theme_palettes", "label": "theme_palettes/", "path": "assets/theme_palettes", "kind": "palette", "icon": "◐" }
+    {
+      "id": "icons",
+      "label": "icons/",
+      "path": "assets/icons",
+      "kind": "icon",
+      "icon": "◈"
+    },
+    {
+      "id": "3d_motion",
+      "label": "3d_motion/",
+      "path": "assets/3d_motion",
+      "kind": "motion",
+      "icon": "❖"
+    },
+    {
+      "id": "sfx",
+      "label": "sfx/",
+      "path": "assets/sfx",
+      "kind": "sfx",
+      "icon": "♪"
+    },
+    {
+      "id": "fonts",
+      "label": "fonts/",
+      "path": "assets/fonts",
+      "kind": "font",
+      "icon": "T"
+    },
+    {
+      "id": "theme_palettes",
+      "label": "theme_palettes/",
+      "path": "assets/theme_palettes",
+      "kind": "palette",
+      "icon": "◐"
+    }
   ],
   "assets": [
-    { "id": "icons.python", "kind": "icon", "name": "Python", "path": "assets/icons_cache/logos_python.svg", "tags": ["python", "language", "backend", "data"] },
-    { "id": "icons.git", "kind": "icon", "name": "Git", "path": "assets/icons_cache/logos_git-icon.svg", "tags": ["git", "vcs", "commit", "ci"] },
-    { "id": "icons.docker", "kind": "icon", "name": "Docker", "path": "assets/icons_cache/logos_docker-icon.svg", "tags": ["docker", "container", "devops"] },
-    { "id": "icons.kubernetes", "kind": "icon", "name": "Kubernetes", "path": "assets/icons_cache/logos_kubernetes.svg", "tags": ["kubernetes", "k8s", "orchestration"] },
-    { "id": "icons.airflow", "kind": "icon", "name": "Airflow", "path": "assets/icons_cache/logos_airflow-icon.svg", "tags": ["airflow", "orchestration", "pipeline", "etl"] },
-    { "id": "icons.spark", "kind": "icon", "name": "Apache Spark", "path": "assets/icons_cache/logos_apache-spark.svg", "tags": ["spark", "bigdata", "processing"] },
-    { "id": "icons.kafka", "kind": "icon", "name": "Kafka", "path": "assets/icons_cache/logos_kafka-icon.svg", "tags": ["kafka", "streaming", "events"] },
-    { "id": "icons.dbt", "kind": "icon", "name": "dbt", "path": "assets/icons_cache/logos_dbt-icon.svg", "tags": ["dbt", "transform", "warehouse", "sql"] },
-    { "id": "icons.snowflake", "kind": "icon", "name": "Snowflake", "path": "assets/icons_cache/logos_snowflake-icon.svg", "tags": ["snowflake", "warehouse", "cloud", "sql"] },
-    { "id": "icons.postgres", "kind": "icon", "name": "PostgreSQL", "path": "assets/icons_cache/logos_postgresql.svg", "tags": ["postgres", "database", "sql"] },
-    { "id": "icons.redis", "kind": "icon", "name": "Redis", "path": "assets/icons_cache/logos_redis.svg", "tags": ["redis", "cache", "database"] },
-    { "id": "icons.clickhouse", "kind": "icon", "name": "ClickHouse", "path": "assets/icons_cache/simple-icons_clickhouse.svg", "tags": ["clickhouse", "olap", "analytics"] },
-    { "id": "icons.duckdb", "kind": "icon", "name": "DuckDB", "path": "assets/icons_cache/simple-icons_duckdb.svg", "tags": ["duckdb", "olap", "analytics"] },
-    { "id": "icons.aws", "kind": "icon", "name": "AWS", "path": "assets/icons_cache/logos_aws.svg", "tags": ["aws", "cloud"] },
-    { "id": "icons.aws_s3", "kind": "icon", "name": "AWS S3", "path": "assets/icons_cache/logos_aws-s3.svg", "tags": ["s3", "storage", "aws", "cloud"] },
-    { "id": "icons.aws_lambda", "kind": "icon", "name": "AWS Lambda", "path": "assets/icons_cache/logos_aws-lambda.svg", "tags": ["lambda", "serverless", "aws"] },
-    { "id": "icons.aws_eks", "kind": "icon", "name": "AWS EKS", "path": "assets/icons_cache/logos_aws-eks.svg", "tags": ["eks", "kubernetes", "aws"] },
-    { "id": "icons.aws_rds", "kind": "icon", "name": "AWS RDS", "path": "assets/icons_cache/logos_aws-rds.svg", "tags": ["rds", "database", "aws"] },
-    { "id": "icons.cloudflare", "kind": "icon", "name": "Cloudflare", "path": "assets/icons_cache/logos_cloudflare-icon.svg", "tags": ["cloudflare", "cdn", "edge"] },
-    { "id": "icons.terraform", "kind": "icon", "name": "Terraform", "path": "assets/icons_cache/logos_terraform-icon.svg", "tags": ["terraform", "iac", "devops"] },
-    { "id": "icons.argo", "kind": "icon", "name": "Argo", "path": "assets/icons_cache/logos_argo-icon.svg", "tags": ["argo", "gitops", "cd"] },
-    { "id": "icons.grafana", "kind": "icon", "name": "Grafana", "path": "assets/icons_cache/logos_grafana.svg", "tags": ["grafana", "monitoring", "observability"] },
-    { "id": "icons.prometheus", "kind": "icon", "name": "Prometheus", "path": "assets/icons_cache/logos_prometheus.svg", "tags": ["prometheus", "monitoring", "metrics"] },
-    { "id": "icons.nginx", "kind": "icon", "name": "NGINX", "path": "assets/icons_cache/logos_nginx.svg", "tags": ["nginx", "proxy", "web"] },
-    { "id": "icons.fastapi", "kind": "icon", "name": "FastAPI", "path": "assets/icons_cache/logos_fastapi-icon.svg", "tags": ["fastapi", "api", "python"] },
-    { "id": "icons.react", "kind": "icon", "name": "React", "path": "assets/icons_cache/logos_react.svg", "tags": ["react", "frontend", "javascript"] },
-    { "id": "icons.typescript", "kind": "icon", "name": "TypeScript", "path": "assets/icons_cache/logos_typescript-icon.svg", "tags": ["typescript", "javascript", "frontend"] },
-    { "id": "icons.go", "kind": "icon", "name": "Go", "path": "assets/icons_cache/logos_go.svg", "tags": ["go", "golang", "backend"] },
-    { "id": "icons.java", "kind": "icon", "name": "Java", "path": "assets/icons_cache/logos_java.svg", "tags": ["java", "backend"] },
-    { "id": "icons.scala", "kind": "icon", "name": "Scala", "path": "assets/icons_cache/logos_scala.svg", "tags": ["scala", "bigdata", "backend"] },
-    { "id": "icons.rust", "kind": "icon", "name": "Rust", "path": "assets/icons_cache/simple-icons_rust.svg", "tags": ["rust", "systems"] },
-    { "id": "icons.cpp", "kind": "icon", "name": "C++", "path": "assets/icons_cache/logos_c-plusplus.svg", "tags": ["cpp", "systems"] },
-    { "id": "icons.php", "kind": "icon", "name": "PHP", "path": "assets/icons_cache/logos_php.svg", "tags": ["php", "backend", "web"] },
-    { "id": "icons.jest", "kind": "icon", "name": "Jest", "path": "assets/icons_cache/logos_jest.svg", "tags": ["jest", "testing", "javascript"] },
-    { "id": "icons.playwright", "kind": "icon", "name": "Playwright", "path": "assets/icons_cache/logos_playwright.svg", "tags": ["playwright", "testing", "e2e"] },
-    { "id": "icons.sonarqube", "kind": "icon", "name": "SonarQube", "path": "assets/icons_cache/simple-icons_sonarqube.svg", "tags": ["sonarqube", "codequality", "ci"] },
-    { "id": "icons.postman", "kind": "icon", "name": "Postman", "path": "assets/icons_cache/logos_postman-icon.svg", "tags": ["postman", "api", "testing"] },
-    { "id": "icons.vscode", "kind": "icon", "name": "VS Code", "path": "assets/icons_cache/logos_visual-studio-code.svg", "tags": ["vscode", "ide", "editor"] },
-    { "id": "icons.cisco", "kind": "icon", "name": "Cisco", "path": "assets/icons_cache/simple-icons_cisco.svg", "tags": ["cisco", "network", "infra"] },
-    { "id": "icons.envoy", "kind": "icon", "name": "Envoy", "path": "assets/icons_cache/simple-icons_envoyproxy.svg", "tags": ["envoy", "proxy", "service mesh"] },
-    { "id": "icons.cloud", "kind": "icon", "name": "Cloud", "path": "assets/icons_cache/lucide_cloud.svg", "tags": ["cloud", "infra"] },
-    { "id": "icons.lock", "kind": "icon", "name": "Lock", "path": "assets/icons_cache/lucide_lock.svg", "tags": ["lock", "security", "auth"] },
-    { "id": "icons.shield", "kind": "icon", "name": "Shield Check", "path": "assets/icons_cache/lucide_shield-check.svg", "tags": ["shield", "security", "compliance"] },
-    { "id": "icons.rocket", "kind": "icon", "name": "Rocket", "path": "assets/icons_cache/lucide_rocket.svg", "tags": ["rocket", "launch", "deploy"] },
-    { "id": "icons.router", "kind": "icon", "name": "Router", "path": "assets/icons_cache/lucide_router.svg", "tags": ["router", "network", "flow"] },
-    { "id": "icons.monitor", "kind": "icon", "name": "Monitor", "path": "assets/icons_cache/lucide_monitor.svg", "tags": ["monitor", "display", "ui"] },
-    { "id": "icons.laptop", "kind": "icon", "name": "Laptop", "path": "assets/icons_cache/lucide_laptop.svg", "tags": ["laptop", "developer", "machine"] },
-    { "id": "icons.smartphone", "kind": "icon", "name": "Smartphone", "path": "assets/icons_cache/lucide_smartphone.svg", "tags": ["smartphone", "mobile", "reels"] },
-    { "id": "icons.share", "kind": "icon", "name": "Share", "path": "assets/icons_cache/lucide_share-2.svg", "tags": ["share", "social", "publish"] },
-    { "id": "icons.brain", "kind": "icon", "name": "Brain", "path": "assets/icons_cache/fluent-emoji-flat_brain.svg", "tags": ["brain", "ai", "ml", "llm"] },
-    { "id": "icons.rocket_emoji", "kind": "icon", "name": "Rocket Emoji", "path": "assets/icons_cache/fluent-emoji-flat_rocket.svg", "tags": ["rocket", "launch", "growth"] },
-    { "id": "icons.aws_cloudfront", "kind": "icon", "name": "AWS CloudFront", "path": "assets/icons_cache/logos_aws-cloudfront.svg", "tags": ["cloudfront", "cdn", "aws"] },
-    { "id": "icons.kafka_full", "kind": "icon", "name": "Kafka Stream", "path": "assets/icons_cache/logos_kafka.svg", "tags": ["kafka", "streaming"] },
-    { "id": "icons.avatar_candidate_m", "kind": "icon", "name": "Candidate (M)", "path": "assets/icons/v41_candidate_3d.png", "tags": ["avatar", "candidate", "3d"] },
-    { "id": "icons.avatar_candidate_f", "kind": "icon", "name": "Candidate (F)", "path": "assets/icons/v41_candidate_female_3d.png", "tags": ["avatar", "candidate", "female", "3d"] },
-    { "id": "icons.avatar_interviewer_m", "kind": "icon", "name": "Interviewer (M)", "path": "assets/icons/v41_interviewer_3d.png", "tags": ["avatar", "interviewer", "3d"] },
-    { "id": "icons.avatar_interviewer_f", "kind": "icon", "name": "Interviewer (F)", "path": "assets/icons/v41_interviewer_female_3d.png", "tags": ["avatar", "interviewer", "female", "3d"] },
-
-    { "id": "motion.sparks", "kind": "motion", "name": "Spark Particles", "path": "assets/3d_motion/sparks.svg", "tags": ["spark", "particles", "accent", "3d"] },
-    { "id": "motion.waves", "kind": "motion", "name": "Energy Waves", "path": "assets/3d_motion/waves.svg", "tags": ["waves", "flow", "data", "3d"] },
-    { "id": "motion.transition_wipe", "kind": "motion", "name": "Transition Wipe", "path": "assets/3d_motion/transition_wipe.svg", "tags": ["transition", "wipe", "scene"] },
-    { "id": "motion.isometric_grid", "kind": "motion", "name": "Isometric Grid", "path": "assets/3d_motion/isometric_grid.svg", "tags": ["isometric", "grid", "backdrop"] },
-    { "id": "motion.banking_pipeline", "kind": "motion", "name": "Banking Pipeline Backdrop", "path": "assets/reference_etl/banking_pipeline.png", "tags": ["backdrop", "reference", "etl", "banking"] },
-    { "id": "motion.cinematic", "kind": "motion", "name": "Cinematic Backdrop", "path": "assets/reference_etl/cinematic.png", "tags": ["backdrop", "reference", "cinematic"] },
-    { "id": "motion.corporate", "kind": "motion", "name": "Corporate Backdrop", "path": "assets/reference_etl/corporate.png", "tags": ["backdrop", "reference", "corporate"] },
-    { "id": "motion.pipeline", "kind": "motion", "name": "Pipeline Backdrop", "path": "assets/reference_etl/pipeline.png", "tags": ["backdrop", "reference", "pipeline"] },
-
-    { "id": "sfx.whoosh", "kind": "sfx", "name": "Whoosh", "path": "assets/sfx/whoosh.wav", "tags": ["transition", "whoosh", "swoosh"] },
-    { "id": "sfx.success_chime", "kind": "sfx", "name": "Success Chime", "path": "assets/sfx/success_chime.wav", "tags": ["success", "chime", "reward"] },
-    { "id": "sfx.alert_ping", "kind": "sfx", "name": "Alert Ping", "path": "assets/sfx/alert_ping.wav", "tags": ["alert", "warning", "attention"] },
-    { "id": "sfx.key_tick", "kind": "sfx", "name": "Key Tick", "path": "assets/sfx/key_tick.wav", "tags": ["tick", "typing", "keyboard"] },
-    { "id": "sfx.pop_snap", "kind": "sfx", "name": "Pop Snap", "path": "assets/sfx/pop_snap.wav", "tags": ["pop", "snap", "ui"] },
-    { "id": "sfx.sticky_pop", "kind": "sfx", "name": "Sticky Pop", "path": "assets/sfx/sticky_pop.wav", "tags": ["pop", "sticky", "ui"] },
-    { "id": "sfx.marker_scribble", "kind": "sfx", "name": "Marker Scribble", "path": "assets/sfx/marker_scribble.wav", "tags": ["scribble", "draw", "whiteboard"] },
-    { "id": "sfx.dark_cyber_suspense", "kind": "sfx", "name": "Dark Cyber Suspense", "path": "assets/sfx/dark_cyber_suspense.wav", "tags": ["bgm", "suspense", "tension"] },
-    { "id": "sfx.lofi_cyber_bgm", "kind": "sfx", "name": "Lofi Cyber BGM", "path": "assets/sfx/lofi_cyber_bgm.wav", "tags": ["bgm", "lofi", "calm"] },
-    { "id": "sfx.upbeat_electro_pulse", "kind": "sfx", "name": "Upbeat Electro Pulse", "path": "assets/sfx/upbeat_electro_pulse.wav", "tags": ["bgm", "upbeat", "energetic"] },
-
-    { "id": "fonts.inter", "kind": "font", "name": "DejaVu Sans (UI)", "path": "assets/fonts/DejaVuSans.ttf", "tags": ["sans", "heading", "caption", "ui"] },
-    { "id": "fonts.inter_bold", "kind": "font", "name": "DejaVu Sans Bold", "path": "assets/fonts/DejaVuSans-Bold.ttf", "tags": ["sans", "bold", "heading"] },
-    { "id": "fonts.jetbrains_mono", "kind": "font", "name": "DejaVu Sans Mono (Code)", "path": "assets/fonts/DejaVuSansMono.ttf", "tags": ["mono", "code", "terminal"] },
-
-    { "id": "palette.dark_mode", "kind": "palette", "name": "Dark Mode Studio", "path": "assets/theme_palettes/dark_mode.json", "tags": ["dark", "studio", "default"] },
-    { "id": "palette.isometric_pastel", "kind": "palette", "name": "Isometric Pastel", "path": "assets/theme_palettes/isometric_pastel.json", "tags": ["pastel", "isometric", "light"] },
-    { "id": "palette.warning_amber", "kind": "palette", "name": "Warning Amber", "path": "assets/theme_palettes/warning_amber.json", "tags": ["amber", "warning", "alert"] },
-    { "id": "palette.glowing_neon", "kind": "palette", "name": "Glowing Neon", "path": "assets/theme_palettes/glowing_neon.json", "tags": ["neon", "glow", "vibrant"] }
+    {
+      "id": "icons.ai",
+      "kind": "icon",
+      "name": "Ai",
+      "path": "assets/icons_cache/lucide_bot.svg",
+      "tags": [
+        "ai",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.airbyte",
+      "kind": "icon",
+      "name": "Airbyte",
+      "path": "assets/icons_cache/simple-icons_airbyte.svg",
+      "tags": [
+        "airbyte",
+        "data",
+        "language",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.airflow",
+      "kind": "icon",
+      "name": "Airflow",
+      "path": "assets/icons_cache/logos_airflow-icon.svg",
+      "tags": [
+        "airflow",
+        "data",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.android",
+      "kind": "icon",
+      "name": "Android",
+      "path": "assets/icons_cache/logos_android-icon.svg",
+      "tags": [
+        "android",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.ansible",
+      "kind": "icon",
+      "name": "Ansible",
+      "path": "assets/icons_cache/logos_ansible.svg",
+      "tags": [
+        "ansible",
+        "devops",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.anthropic",
+      "kind": "icon",
+      "name": "Anthropic",
+      "path": "assets/icons_cache/simple-icons_anthropic.svg",
+      "tags": [
+        "ai",
+        "anthropic",
+        "language",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.apple",
+      "kind": "icon",
+      "name": "Apple",
+      "path": "assets/icons_cache/simple-icons_apple.svg",
+      "tags": [
+        "apple",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.argocd",
+      "kind": "icon",
+      "name": "Argocd",
+      "path": "assets/icons_cache/logos_argo-icon.svg",
+      "tags": [
+        "argocd",
+        "devops",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.atom",
+      "kind": "icon",
+      "name": "Atom",
+      "path": "assets/icons_cache/lucide_atom.svg",
+      "tags": [
+        "atom",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.aws",
+      "kind": "icon",
+      "name": "Aws",
+      "path": "assets/icons_cache/logos_aws.svg",
+      "tags": [
+        "aws",
+        "cloud",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.aws_cloudfront",
+      "kind": "icon",
+      "name": "Aws Cloudfront",
+      "path": "assets/icons_cache/logos_aws-cloudfront.svg",
+      "tags": [
+        "aws",
+        "aws_cloudfront",
+        "cloud",
+        "cloudfront",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.aws_dynamodb",
+      "kind": "icon",
+      "name": "Aws Dynamodb",
+      "path": "assets/icons_cache/logos_aws-dynamodb.svg",
+      "tags": [
+        "aws",
+        "aws_dynamodb",
+        "cloud",
+        "dynamodb",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.aws_ec2",
+      "kind": "icon",
+      "name": "Aws Ec2",
+      "path": "assets/icons_cache/logos_aws-ec2.svg",
+      "tags": [
+        "aws",
+        "aws_ec2",
+        "cloud",
+        "ec2",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.aws_eks",
+      "kind": "icon",
+      "name": "Aws Eks",
+      "path": "assets/icons_cache/logos_aws-eks.svg",
+      "tags": [
+        "aws",
+        "aws_eks",
+        "cloud",
+        "eks",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.aws_iam",
+      "kind": "icon",
+      "name": "Aws Iam",
+      "path": "assets/icons_cache/logos_aws-iam.svg",
+      "tags": [
+        "aws",
+        "aws_iam",
+        "cloud",
+        "iam",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.aws_lambda",
+      "kind": "icon",
+      "name": "Aws Lambda",
+      "path": "assets/icons_cache/logos_aws-lambda.svg",
+      "tags": [
+        "aws",
+        "aws_lambda",
+        "cloud",
+        "lambda",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.aws_rds",
+      "kind": "icon",
+      "name": "Aws Rds",
+      "path": "assets/icons_cache/logos_aws-rds.svg",
+      "tags": [
+        "aws",
+        "aws_rds",
+        "cloud",
+        "language",
+        "logos",
+        "rds"
+      ]
+    },
+    {
+      "id": "icons.aws_s3",
+      "kind": "icon",
+      "name": "Aws S3",
+      "path": "assets/icons_cache/logos_aws-s3.svg",
+      "tags": [
+        "aws",
+        "aws_s3",
+        "cloud",
+        "logos",
+        "s3"
+      ]
+    },
+    {
+      "id": "icons.aws_sqs",
+      "kind": "icon",
+      "name": "Aws Sqs",
+      "path": "assets/icons_cache/logos_aws-sqs.svg",
+      "tags": [
+        "aws",
+        "aws_sqs",
+        "cloud",
+        "logos",
+        "sqs"
+      ]
+    },
+    {
+      "id": "icons.azure",
+      "kind": "icon",
+      "name": "Azure",
+      "path": "assets/icons_cache/logos_microsoft-azure.svg",
+      "tags": [
+        "azure",
+        "cloud",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.bank",
+      "kind": "icon",
+      "name": "Bank",
+      "path": "assets/icons_cache/lucide_landmark.svg",
+      "tags": [
+        "bank",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.bash",
+      "kind": "icon",
+      "name": "Bash",
+      "path": "assets/icons_cache/logos_bash-icon.svg",
+      "tags": [
+        "bash",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.bigquery",
+      "kind": "icon",
+      "name": "Bigquery",
+      "path": "assets/icons_cache/logos_google-cloud.svg",
+      "tags": [
+        "bigquery",
+        "data",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.brain",
+      "kind": "icon",
+      "name": "Brain",
+      "path": "assets/icons_cache/lucide_brain.svg",
+      "tags": [
+        "ai",
+        "brain",
+        "language",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.cassandra",
+      "kind": "icon",
+      "name": "Cassandra",
+      "path": "assets/icons_cache/logos_cassandra.svg",
+      "tags": [
+        "cassandra",
+        "data",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.chart",
+      "kind": "icon",
+      "name": "Chart",
+      "path": "assets/icons_cache/lucide_bar-chart-3.svg",
+      "tags": [
+        "chart",
+        "language",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.cisco",
+      "kind": "icon",
+      "name": "Cisco",
+      "path": "assets/icons_cache/simple-icons_cisco.svg",
+      "tags": [
+        "cisco",
+        "network",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.clickhouse",
+      "kind": "icon",
+      "name": "Clickhouse",
+      "path": "assets/icons_cache/simple-icons_clickhouse.svg",
+      "tags": [
+        "clickhouse",
+        "data",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.cloud",
+      "kind": "icon",
+      "name": "Cloud",
+      "path": "assets/icons_cache/lucide_cloud.svg",
+      "tags": [
+        "cloud",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.cloudflare",
+      "kind": "icon",
+      "name": "Cloudflare",
+      "path": "assets/icons_cache/logos_cloudflare-icon.svg",
+      "tags": [
+        "cloud",
+        "cloudflare",
+        "language",
+        "logos",
+        "security"
+      ]
+    },
+    {
+      "id": "icons.code",
+      "kind": "icon",
+      "name": "Code",
+      "path": "assets/icons_cache/lucide_code-2.svg",
+      "tags": [
+        "code",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.cpp",
+      "kind": "icon",
+      "name": "Cpp",
+      "path": "assets/icons_cache/logos_c-plusplus.svg",
+      "tags": [
+        "cpp",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.cpu",
+      "kind": "icon",
+      "name": "Cpu",
+      "path": "assets/icons_cache/lucide_cpu.svg",
+      "tags": [
+        "cpu",
+        "lucide",
+        "network"
+      ]
+    },
+    {
+      "id": "icons.csharp",
+      "kind": "icon",
+      "name": "Csharp",
+      "path": "assets/icons_cache/logos_c-sharp.svg",
+      "tags": [
+        "csharp",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.css3",
+      "kind": "icon",
+      "name": "Css3",
+      "path": "assets/icons_cache/logos_css-3.svg",
+      "tags": [
+        "cloud",
+        "css3",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.cypress",
+      "kind": "icon",
+      "name": "Cypress",
+      "path": "assets/icons_cache/logos_cypress-icon.svg",
+      "tags": [
+        "cypress",
+        "language",
+        "logos",
+        "testing"
+      ]
+    },
+    {
+      "id": "icons.dart",
+      "kind": "icon",
+      "name": "Dart",
+      "path": "assets/icons_cache/logos_dart.svg",
+      "tags": [
+        "dart",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.databricks",
+      "kind": "icon",
+      "name": "Databricks",
+      "path": "assets/icons_cache/simple-icons_databricks.svg",
+      "tags": [
+        "data",
+        "databricks",
+        "language",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.datadog",
+      "kind": "icon",
+      "name": "Datadog",
+      "path": "assets/icons_cache/logos_datadog.svg",
+      "tags": [
+        "datadog",
+        "devops",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.dbt",
+      "kind": "icon",
+      "name": "Dbt",
+      "path": "assets/icons_cache/logos_dbt-icon.svg",
+      "tags": [
+        "data",
+        "dbt",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.desktop",
+      "kind": "icon",
+      "name": "Desktop",
+      "path": "assets/icons_cache/lucide_monitor.svg",
+      "tags": [
+        "desktop",
+        "device",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.dna",
+      "kind": "icon",
+      "name": "Dna",
+      "path": "assets/icons_cache/lucide_dna.svg",
+      "tags": [
+        "dna",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.docker",
+      "kind": "icon",
+      "name": "Docker",
+      "path": "assets/icons_cache/logos_docker-icon.svg",
+      "tags": [
+        "devops",
+        "docker",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.duckdb",
+      "kind": "icon",
+      "name": "Duckdb",
+      "path": "assets/icons_cache/simple-icons_duckdb.svg",
+      "tags": [
+        "data",
+        "duckdb",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.elasticsearch",
+      "kind": "icon",
+      "name": "Elasticsearch",
+      "path": "assets/icons_cache/logos_elasticsearch.svg",
+      "tags": [
+        "data",
+        "elasticsearch",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.emoji_bolt",
+      "kind": "icon",
+      "name": "Emoji Bolt",
+      "path": "assets/icons_cache/fluent-emoji-flat_high-voltage.svg",
+      "tags": [
+        "bolt",
+        "emoji",
+        "emoji_bolt",
+        "fluent-emoji-flat"
+      ]
+    },
+    {
+      "id": "icons.emoji_brain",
+      "kind": "icon",
+      "name": "Emoji Brain",
+      "path": "assets/icons_cache/fluent-emoji-flat_brain.svg",
+      "tags": [
+        "ai",
+        "brain",
+        "emoji",
+        "emoji_brain",
+        "fluent-emoji-flat",
+        "language"
+      ]
+    },
+    {
+      "id": "icons.emoji_chart",
+      "kind": "icon",
+      "name": "Emoji Chart",
+      "path": "assets/icons_cache/fluent-emoji-flat_chart-increasing.svg",
+      "tags": [
+        "chart",
+        "emoji",
+        "emoji_chart",
+        "fluent-emoji-flat",
+        "language"
+      ]
+    },
+    {
+      "id": "icons.emoji_fire",
+      "kind": "icon",
+      "name": "Emoji Fire",
+      "path": "assets/icons_cache/fluent-emoji-flat_fire.svg",
+      "tags": [
+        "emoji",
+        "emoji_fire",
+        "fire",
+        "fluent-emoji-flat",
+        "language"
+      ]
+    },
+    {
+      "id": "icons.emoji_gem",
+      "kind": "icon",
+      "name": "Emoji Gem",
+      "path": "assets/icons_cache/fluent-emoji-flat_gem-stone.svg",
+      "tags": [
+        "emoji",
+        "emoji_gem",
+        "fluent-emoji-flat",
+        "gem"
+      ]
+    },
+    {
+      "id": "icons.emoji_lock",
+      "kind": "icon",
+      "name": "Emoji Lock",
+      "path": "assets/icons_cache/fluent-emoji-flat_locked.svg",
+      "tags": [
+        "emoji",
+        "emoji_lock",
+        "fluent-emoji-flat",
+        "lock",
+        "security"
+      ]
+    },
+    {
+      "id": "icons.emoji_robot",
+      "kind": "icon",
+      "name": "Emoji Robot",
+      "path": "assets/icons_cache/fluent-emoji-flat_robot.svg",
+      "tags": [
+        "emoji",
+        "emoji_robot",
+        "fluent-emoji-flat",
+        "language",
+        "robot"
+      ]
+    },
+    {
+      "id": "icons.emoji_rocket",
+      "kind": "icon",
+      "name": "Emoji Rocket",
+      "path": "assets/icons_cache/fluent-emoji-flat_rocket.svg",
+      "tags": [
+        "emoji",
+        "emoji_rocket",
+        "fluent-emoji-flat",
+        "language",
+        "rocket"
+      ]
+    },
+    {
+      "id": "icons.emoji_sparkles",
+      "kind": "icon",
+      "name": "Emoji Sparkles",
+      "path": "assets/icons_cache/fluent-emoji-flat_sparkles.svg",
+      "tags": [
+        "data",
+        "emoji",
+        "emoji_sparkles",
+        "fluent-emoji-flat",
+        "language",
+        "sparkles"
+      ]
+    },
+    {
+      "id": "icons.emoji_trophy",
+      "kind": "icon",
+      "name": "Emoji Trophy",
+      "path": "assets/icons_cache/fluent-emoji-flat_trophy.svg",
+      "tags": [
+        "emoji",
+        "emoji_trophy",
+        "fluent-emoji-flat",
+        "language",
+        "trophy"
+      ]
+    },
+    {
+      "id": "icons.envoy",
+      "kind": "icon",
+      "name": "Envoy",
+      "path": "assets/icons_cache/simple-icons_envoyproxy.svg",
+      "tags": [
+        "envoy",
+        "simple-icons",
+        "web"
+      ]
+    },
+    {
+      "id": "icons.ethernet",
+      "kind": "icon",
+      "name": "Ethernet",
+      "path": "assets/icons_cache/lucide_cable.svg",
+      "tags": [
+        "ethernet",
+        "language",
+        "lucide",
+        "network"
+      ]
+    },
+    {
+      "id": "icons.etl",
+      "kind": "icon",
+      "name": "Etl",
+      "path": "assets/icons_cache/lucide_workflow.svg",
+      "tags": [
+        "data",
+        "etl",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.fastapi",
+      "kind": "icon",
+      "name": "Fastapi",
+      "path": "assets/icons_cache/logos_fastapi-icon.svg",
+      "tags": [
+        "fastapi",
+        "logos",
+        "web"
+      ]
+    },
+    {
+      "id": "icons.firebase",
+      "kind": "icon",
+      "name": "Firebase",
+      "path": "assets/icons_cache/logos_firebase-icon.svg",
+      "tags": [
+        "firebase",
+        "language",
+        "logos",
+        "web"
+      ]
+    },
+    {
+      "id": "icons.firewall",
+      "kind": "icon",
+      "name": "Firewall",
+      "path": "assets/icons_cache/lucide_brick-wall.svg",
+      "tags": [
+        "firewall",
+        "language",
+        "lucide",
+        "network",
+        "security"
+      ]
+    },
+    {
+      "id": "icons.flask",
+      "kind": "icon",
+      "name": "Flask",
+      "path": "assets/icons_cache/lucide_flask-conical.svg",
+      "tags": [
+        "flask",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.flink",
+      "kind": "icon",
+      "name": "Flink",
+      "path": "assets/icons_cache/simple-icons_apacheflink.svg",
+      "tags": [
+        "data",
+        "flink",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.gcp",
+      "kind": "icon",
+      "name": "Gcp",
+      "path": "assets/icons_cache/logos_google-cloud.svg",
+      "tags": [
+        "cloud",
+        "gcp",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.gemini",
+      "kind": "icon",
+      "name": "Gemini",
+      "path": "assets/icons_cache/simple-icons_googlegemini.svg",
+      "tags": [
+        "ai",
+        "gemini",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.git",
+      "kind": "icon",
+      "name": "Git",
+      "path": "assets/icons_cache/logos_git-icon.svg",
+      "tags": [
+        "devops",
+        "git",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.git_branch",
+      "kind": "icon",
+      "name": "Git Branch",
+      "path": "assets/icons_cache/lucide_git-branch.svg",
+      "tags": [
+        "branch",
+        "devops",
+        "git",
+        "git_branch",
+        "language",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.github",
+      "kind": "icon",
+      "name": "Github",
+      "path": "assets/icons_cache/simple-icons_github.svg",
+      "tags": [
+        "devops",
+        "github",
+        "network",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.gitlab",
+      "kind": "icon",
+      "name": "Gitlab",
+      "path": "assets/icons_cache/logos_gitlab-icon.svg",
+      "tags": [
+        "devops",
+        "gitlab",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.go",
+      "kind": "icon",
+      "name": "Go",
+      "path": "assets/icons_cache/logos_go.svg",
+      "tags": [
+        "go",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.grafana",
+      "kind": "icon",
+      "name": "Grafana",
+      "path": "assets/icons_cache/logos_grafana.svg",
+      "tags": [
+        "devops",
+        "grafana",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.graphql",
+      "kind": "icon",
+      "name": "Graphql",
+      "path": "assets/icons_cache/logos_graphql.svg",
+      "tags": [
+        "graphql",
+        "language",
+        "logos",
+        "web"
+      ]
+    },
+    {
+      "id": "icons.hadoop",
+      "kind": "icon",
+      "name": "Hadoop",
+      "path": "assets/icons_cache/logos_hadoop.svg",
+      "tags": [
+        "data",
+        "hadoop",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.hard_drive",
+      "kind": "icon",
+      "name": "Hard Drive",
+      "path": "assets/icons_cache/lucide_hard-drive.svg",
+      "tags": [
+        "drive",
+        "hard",
+        "hard_drive",
+        "language",
+        "lucide",
+        "network"
+      ]
+    },
+    {
+      "id": "icons.helm",
+      "kind": "icon",
+      "name": "Helm",
+      "path": "assets/icons_cache/logos_helm.svg",
+      "tags": [
+        "devops",
+        "helm",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.html5",
+      "kind": "icon",
+      "name": "Html5",
+      "path": "assets/icons_cache/logos_html-5.svg",
+      "tags": [
+        "ai",
+        "html5",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.hub",
+      "kind": "icon",
+      "name": "Hub",
+      "path": "assets/icons_cache/lucide_share-2.svg",
+      "tags": [
+        "hub",
+        "lucide",
+        "network"
+      ]
+    },
+    {
+      "id": "icons.huggingface",
+      "kind": "icon",
+      "name": "Huggingface",
+      "path": "assets/icons_cache/logos_hugging-face-icon.svg",
+      "tags": [
+        "ai",
+        "huggingface",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.java",
+      "kind": "icon",
+      "name": "Java",
+      "path": "assets/icons_cache/logos_java.svg",
+      "tags": [
+        "java",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.javascript",
+      "kind": "icon",
+      "name": "Javascript",
+      "path": "assets/icons_cache/logos_javascript.svg",
+      "tags": [
+        "javascript",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.jenkins",
+      "kind": "icon",
+      "name": "Jenkins",
+      "path": "assets/icons_cache/logos_jenkins.svg",
+      "tags": [
+        "devops",
+        "jenkins",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.jest",
+      "kind": "icon",
+      "name": "Jest",
+      "path": "assets/icons_cache/logos_jest.svg",
+      "tags": [
+        "jest",
+        "logos",
+        "testing"
+      ]
+    },
+    {
+      "id": "icons.jira",
+      "kind": "icon",
+      "name": "Jira",
+      "path": "assets/icons_cache/logos_jira.svg",
+      "tags": [
+        "devops",
+        "jira",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.k8s",
+      "kind": "icon",
+      "name": "K8S",
+      "path": "assets/icons_cache/logos_kubernetes.svg",
+      "tags": [
+        "devops",
+        "k8s",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.kafka",
+      "kind": "icon",
+      "name": "Kafka",
+      "path": "assets/icons_cache/logos_kafka-icon.svg",
+      "tags": [
+        "data",
+        "kafka",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.kotlin",
+      "kind": "icon",
+      "name": "Kotlin",
+      "path": "assets/icons_cache/logos_kotlin-icon.svg",
+      "tags": [
+        "kotlin",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.kubernetes",
+      "kind": "icon",
+      "name": "Kubernetes",
+      "path": "assets/icons_cache/logos_kubernetes.svg",
+      "tags": [
+        "devops",
+        "kubernetes",
+        "language",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.lakehouse",
+      "kind": "icon",
+      "name": "Lakehouse",
+      "path": "assets/icons_cache/lucide_database-zap.svg",
+      "tags": [
+        "data",
+        "lakehouse",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.laptop",
+      "kind": "icon",
+      "name": "Laptop",
+      "path": "assets/icons_cache/lucide_laptop.svg",
+      "tags": [
+        "device",
+        "laptop",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.latency",
+      "kind": "icon",
+      "name": "Latency",
+      "path": "assets/icons_cache/lucide_timer.svg",
+      "tags": [
+        "latency",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.linux",
+      "kind": "icon",
+      "name": "Linux",
+      "path": "assets/icons_cache/logos_linux-tux.svg",
+      "tags": [
+        "linux",
+        "logos"
+      ]
+    },
+    {
+      "id": "icons.llm",
+      "kind": "icon",
+      "name": "Llm",
+      "path": "assets/icons_cache/lucide_sparkles.svg",
+      "tags": [
+        "ai",
+        "llm",
+        "lucide"
+      ]
+    },
+    {
+      "id": "icons.lock",
+      "kind": "icon",
+      "name": "Lock",
+      "path": "assets/icons_cache/lucide_lock.svg",
+      "tags": [
+        "lock",
+        "lucide",
+        "security"
+      ]
+    },
+    {
+      "id": "icons.looker",
+      "kind": "icon",
+      "name": "Looker",
+      "path": "assets/icons_cache/logos_looker-icon.svg",
+      "tags": [
+        "data",
+        "language",
+        "logos",
+        "looker"
+      ]
+    },
+    {
+      "id": "icons.microscope",
+      "kind": "icon",
+      "name": "Microscope",
+      "path": "assets/icons_cache/lucide_microscope.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "microscope"
+      ]
+    },
+    {
+      "id": "icons.mobile",
+      "kind": "icon",
+      "name": "Mobile",
+      "path": "assets/icons_cache/lucide_smartphone.svg",
+      "tags": [
+        "device",
+        "lucide",
+        "mobile"
+      ]
+    },
+    {
+      "id": "icons.money",
+      "kind": "icon",
+      "name": "Money",
+      "path": "assets/icons_cache/lucide_badge-dollar-sign.svg",
+      "tags": [
+        "lucide",
+        "money"
+      ]
+    },
+    {
+      "id": "icons.mongodb",
+      "kind": "icon",
+      "name": "Mongodb",
+      "path": "assets/icons_cache/logos_mongodb-icon.svg",
+      "tags": [
+        "data",
+        "language",
+        "logos",
+        "mongodb"
+      ]
+    },
+    {
+      "id": "icons.monitor",
+      "kind": "icon",
+      "name": "Monitor",
+      "path": "assets/icons_cache/lucide_monitor.svg",
+      "tags": [
+        "device",
+        "language",
+        "lucide",
+        "monitor"
+      ]
+    },
+    {
+      "id": "icons.mysql",
+      "kind": "icon",
+      "name": "Mysql",
+      "path": "assets/icons_cache/logos_mysql-icon.svg",
+      "tags": [
+        "data",
+        "language",
+        "logos",
+        "mysql"
+      ]
+    },
+    {
+      "id": "icons.network",
+      "kind": "icon",
+      "name": "Network",
+      "path": "assets/icons_cache/lucide_network.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "network"
+      ]
+    },
+    {
+      "id": "icons.neural",
+      "kind": "icon",
+      "name": "Neural",
+      "path": "assets/icons_cache/lucide_network.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "neural"
+      ]
+    },
+    {
+      "id": "icons.nextjs",
+      "kind": "icon",
+      "name": "Nextjs",
+      "path": "assets/icons_cache/logos_nextjs-icon.svg",
+      "tags": [
+        "logos",
+        "nextjs",
+        "web"
+      ]
+    },
+    {
+      "id": "icons.nginx",
+      "kind": "icon",
+      "name": "Nginx",
+      "path": "assets/icons_cache/logos_nginx.svg",
+      "tags": [
+        "logos",
+        "nginx",
+        "web"
+      ]
+    },
+    {
+      "id": "icons.numpy",
+      "kind": "icon",
+      "name": "Numpy",
+      "path": "assets/icons_cache/logos_numpy.svg",
+      "tags": [
+        "data",
+        "logos",
+        "numpy"
+      ]
+    },
+    {
+      "id": "icons.ollama",
+      "kind": "icon",
+      "name": "Ollama",
+      "path": "assets/icons_cache/lucide_bot.svg",
+      "tags": [
+        "ai",
+        "lucide",
+        "ollama"
+      ]
+    },
+    {
+      "id": "icons.openai",
+      "kind": "icon",
+      "name": "Openai",
+      "path": "assets/icons_cache/simple-icons_openai.svg",
+      "tags": [
+        "ai",
+        "openai",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.pandas",
+      "kind": "icon",
+      "name": "Pandas",
+      "path": "assets/icons_cache/logos_pandas-icon.svg",
+      "tags": [
+        "data",
+        "logos",
+        "pandas"
+      ]
+    },
+    {
+      "id": "icons.parquet",
+      "kind": "icon",
+      "name": "Parquet",
+      "path": "assets/icons_cache/lucide_table-2.svg",
+      "tags": [
+        "data",
+        "language",
+        "lucide",
+        "parquet"
+      ]
+    },
+    {
+      "id": "icons.php",
+      "kind": "icon",
+      "name": "Php",
+      "path": "assets/icons_cache/logos_php.svg",
+      "tags": [
+        "language",
+        "logos",
+        "php"
+      ]
+    },
+    {
+      "id": "icons.playwright",
+      "kind": "icon",
+      "name": "Playwright",
+      "path": "assets/icons_cache/logos_playwright.svg",
+      "tags": [
+        "language",
+        "logos",
+        "playwright",
+        "testing"
+      ]
+    },
+    {
+      "id": "icons.postgres",
+      "kind": "icon",
+      "name": "Postgres",
+      "path": "assets/icons_cache/logos_postgresql.svg",
+      "tags": [
+        "data",
+        "language",
+        "logos",
+        "postgres"
+      ]
+    },
+    {
+      "id": "icons.postgresql",
+      "kind": "icon",
+      "name": "Postgresql",
+      "path": "assets/icons_cache/logos_postgresql.svg",
+      "tags": [
+        "data",
+        "language",
+        "logos",
+        "postgresql"
+      ]
+    },
+    {
+      "id": "icons.postman",
+      "kind": "icon",
+      "name": "Postman",
+      "path": "assets/icons_cache/logos_postman-icon.svg",
+      "tags": [
+        "logos",
+        "postman",
+        "testing"
+      ]
+    },
+    {
+      "id": "icons.powerbi",
+      "kind": "icon",
+      "name": "Powerbi",
+      "path": "assets/icons_cache/simple-icons_powerbi.svg",
+      "tags": [
+        "data",
+        "language",
+        "powerbi",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.prometheus",
+      "kind": "icon",
+      "name": "Prometheus",
+      "path": "assets/icons_cache/logos_prometheus.svg",
+      "tags": [
+        "devops",
+        "language",
+        "logos",
+        "prometheus"
+      ]
+    },
+    {
+      "id": "icons.python",
+      "kind": "icon",
+      "name": "Python",
+      "path": "assets/icons_cache/logos_python.svg",
+      "tags": [
+        "language",
+        "logos",
+        "python"
+      ]
+    },
+    {
+      "id": "icons.pytorch",
+      "kind": "icon",
+      "name": "Pytorch",
+      "path": "assets/icons_cache/logos_pytorch-icon.svg",
+      "tags": [
+        "language",
+        "logos",
+        "pytorch"
+      ]
+    },
+    {
+      "id": "icons.r",
+      "kind": "icon",
+      "name": "R",
+      "path": "assets/icons_cache/logos_r-lang.svg",
+      "tags": [
+        "language",
+        "logos",
+        "r"
+      ]
+    },
+    {
+      "id": "icons.rag",
+      "kind": "icon",
+      "name": "Rag",
+      "path": "assets/icons_cache/lucide_brain-circuit.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "rag"
+      ]
+    },
+    {
+      "id": "icons.ray",
+      "kind": "icon",
+      "name": "Ray",
+      "path": "assets/icons_cache/lucide_zap.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "ray"
+      ]
+    },
+    {
+      "id": "icons.react",
+      "kind": "icon",
+      "name": "React",
+      "path": "assets/icons_cache/logos_react.svg",
+      "tags": [
+        "language",
+        "logos",
+        "react",
+        "web"
+      ]
+    },
+    {
+      "id": "icons.redis",
+      "kind": "icon",
+      "name": "Redis",
+      "path": "assets/icons_cache/logos_redis.svg",
+      "tags": [
+        "data",
+        "language",
+        "logos",
+        "redis"
+      ]
+    },
+    {
+      "id": "icons.rocket",
+      "kind": "icon",
+      "name": "Rocket",
+      "path": "assets/icons_cache/lucide_rocket.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "rocket"
+      ]
+    },
+    {
+      "id": "icons.router",
+      "kind": "icon",
+      "name": "Router",
+      "path": "assets/icons_cache/lucide_router.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "network",
+        "router"
+      ]
+    },
+    {
+      "id": "icons.ruby",
+      "kind": "icon",
+      "name": "Ruby",
+      "path": "assets/icons_cache/logos_ruby.svg",
+      "tags": [
+        "language",
+        "logos",
+        "ruby"
+      ]
+    },
+    {
+      "id": "icons.rust",
+      "kind": "icon",
+      "name": "Rust",
+      "path": "assets/icons_cache/simple-icons_rust.svg",
+      "tags": [
+        "language",
+        "rust",
+        "simple-icons"
+      ]
+    },
+    {
+      "id": "icons.scala",
+      "kind": "icon",
+      "name": "Scala",
+      "path": "assets/icons_cache/logos_scala.svg",
+      "tags": [
+        "language",
+        "logos",
+        "scala"
+      ]
+    },
+    {
+      "id": "icons.sdlc",
+      "kind": "icon",
+      "name": "Sdlc",
+      "path": "assets/icons_cache/lucide_refresh-cw.svg",
+      "tags": [
+        "lucide",
+        "sdlc"
+      ]
+    },
+    {
+      "id": "icons.search",
+      "kind": "icon",
+      "name": "Search",
+      "path": "assets/icons_cache/lucide_search.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "search"
+      ]
+    },
+    {
+      "id": "icons.security",
+      "kind": "icon",
+      "name": "Security",
+      "path": "assets/icons_cache/lucide_shield-alert.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "security"
+      ]
+    },
+    {
+      "id": "icons.selenium",
+      "kind": "icon",
+      "name": "Selenium",
+      "path": "assets/icons_cache/logos_selenium.svg",
+      "tags": [
+        "logos",
+        "selenium",
+        "testing"
+      ]
+    },
+    {
+      "id": "icons.sentry",
+      "kind": "icon",
+      "name": "Sentry",
+      "path": "assets/icons_cache/logos_sentry-icon.svg",
+      "tags": [
+        "devops",
+        "language",
+        "logos",
+        "sentry"
+      ]
+    },
+    {
+      "id": "icons.server",
+      "kind": "icon",
+      "name": "Server",
+      "path": "assets/icons_cache/lucide_server.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "network",
+        "server"
+      ]
+    },
+    {
+      "id": "icons.shield",
+      "kind": "icon",
+      "name": "Shield",
+      "path": "assets/icons_cache/lucide_shield-check.svg",
+      "tags": [
+        "lucide",
+        "security",
+        "shield"
+      ]
+    },
+    {
+      "id": "icons.smartphone",
+      "kind": "icon",
+      "name": "Smartphone",
+      "path": "assets/icons_cache/lucide_smartphone.svg",
+      "tags": [
+        "device",
+        "language",
+        "lucide",
+        "smartphone"
+      ]
+    },
+    {
+      "id": "icons.snowflake",
+      "kind": "icon",
+      "name": "Snowflake",
+      "path": "assets/icons_cache/logos_snowflake-icon.svg",
+      "tags": [
+        "data",
+        "logos",
+        "snowflake"
+      ]
+    },
+    {
+      "id": "icons.sonarqube",
+      "kind": "icon",
+      "name": "Sonarqube",
+      "path": "assets/icons_cache/simple-icons_sonarqube.svg",
+      "tags": [
+        "devops",
+        "language",
+        "simple-icons",
+        "sonarqube",
+        "testing"
+      ]
+    },
+    {
+      "id": "icons.spark",
+      "kind": "icon",
+      "name": "Spark",
+      "path": "assets/icons_cache/logos_apache-spark.svg",
+      "tags": [
+        "data",
+        "language",
+        "logos",
+        "spark"
+      ]
+    },
+    {
+      "id": "icons.speed",
+      "kind": "icon",
+      "name": "Speed",
+      "path": "assets/icons_cache/lucide_zap.svg",
+      "tags": [
+        "lucide",
+        "speed"
+      ]
+    },
+    {
+      "id": "icons.sql",
+      "kind": "icon",
+      "name": "Sql",
+      "path": "assets/icons_cache/lucide_database.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "sql"
+      ]
+    },
+    {
+      "id": "icons.sqlite",
+      "kind": "icon",
+      "name": "Sqlite",
+      "path": "assets/icons_cache/logos_sqlite.svg",
+      "tags": [
+        "data",
+        "language",
+        "logos",
+        "sqlite"
+      ]
+    },
+    {
+      "id": "icons.stripe",
+      "kind": "icon",
+      "name": "Stripe",
+      "path": "assets/icons_cache/logos_stripe.svg",
+      "tags": [
+        "language",
+        "logos",
+        "stripe",
+        "web"
+      ]
+    },
+    {
+      "id": "icons.supabase",
+      "kind": "icon",
+      "name": "Supabase",
+      "path": "assets/icons_cache/logos_supabase-icon.svg",
+      "tags": [
+        "logos",
+        "supabase",
+        "web"
+      ]
+    },
+    {
+      "id": "icons.swift",
+      "kind": "icon",
+      "name": "Swift",
+      "path": "assets/icons_cache/logos_swift.svg",
+      "tags": [
+        "language",
+        "logos",
+        "swift"
+      ]
+    },
+    {
+      "id": "icons.switch",
+      "kind": "icon",
+      "name": "Switch",
+      "path": "assets/icons_cache/lucide_network.svg",
+      "tags": [
+        "lucide",
+        "network",
+        "switch"
+      ]
+    },
+    {
+      "id": "icons.tableau",
+      "kind": "icon",
+      "name": "Tableau",
+      "path": "assets/icons_cache/logos_tableau-icon.svg",
+      "tags": [
+        "data",
+        "logos",
+        "tableau"
+      ]
+    },
+    {
+      "id": "icons.tablet",
+      "kind": "icon",
+      "name": "Tablet",
+      "path": "assets/icons_cache/lucide_tablet.svg",
+      "tags": [
+        "device",
+        "lucide",
+        "tablet"
+      ]
+    },
+    {
+      "id": "icons.tensorflow",
+      "kind": "icon",
+      "name": "Tensorflow",
+      "path": "assets/icons_cache/logos_tensorflow.svg",
+      "tags": [
+        "language",
+        "logos",
+        "tensorflow"
+      ]
+    },
+    {
+      "id": "icons.terraform",
+      "kind": "icon",
+      "name": "Terraform",
+      "path": "assets/icons_cache/logos_terraform-icon.svg",
+      "tags": [
+        "devops",
+        "language",
+        "logos",
+        "terraform"
+      ]
+    },
+    {
+      "id": "icons.trino",
+      "kind": "icon",
+      "name": "Trino",
+      "path": "assets/icons_cache/simple-icons_trino.svg",
+      "tags": [
+        "data",
+        "language",
+        "simple-icons",
+        "trino"
+      ]
+    },
+    {
+      "id": "icons.typescript",
+      "kind": "icon",
+      "name": "Typescript",
+      "path": "assets/icons_cache/logos_typescript-icon.svg",
+      "tags": [
+        "language",
+        "logos",
+        "typescript"
+      ]
+    },
+    {
+      "id": "icons.vector",
+      "kind": "icon",
+      "name": "Vector",
+      "path": "assets/icons_cache/lucide_cpu.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "vector"
+      ]
+    },
+    {
+      "id": "icons.vercel",
+      "kind": "icon",
+      "name": "Vercel",
+      "path": "assets/icons_cache/simple-icons_vercel.svg",
+      "tags": [
+        "cloud",
+        "language",
+        "simple-icons",
+        "vercel"
+      ]
+    },
+    {
+      "id": "icons.vllm",
+      "kind": "icon",
+      "name": "Vllm",
+      "path": "assets/icons_cache/lucide_cpu.svg",
+      "tags": [
+        "ai",
+        "lucide",
+        "vllm"
+      ]
+    },
+    {
+      "id": "icons.vpn",
+      "kind": "icon",
+      "name": "Vpn",
+      "path": "assets/icons_cache/lucide_shield-check.svg",
+      "tags": [
+        "lucide",
+        "network",
+        "security",
+        "vpn"
+      ]
+    },
+    {
+      "id": "icons.vscode",
+      "kind": "icon",
+      "name": "Vscode",
+      "path": "assets/icons_cache/logos_visual-studio-code.svg",
+      "tags": [
+        "logos",
+        "vscode",
+        "web"
+      ]
+    },
+    {
+      "id": "icons.wallet",
+      "kind": "icon",
+      "name": "Wallet",
+      "path": "assets/icons_cache/lucide_wallet.svg",
+      "tags": [
+        "lucide",
+        "wallet"
+      ]
+    },
+    {
+      "id": "icons.wireshark",
+      "kind": "icon",
+      "name": "Wireshark",
+      "path": "assets/icons_cache/simple-icons_wireshark.svg",
+      "tags": [
+        "language",
+        "network",
+        "simple-icons",
+        "wireshark"
+      ]
+    },
+    {
+      "id": "icons.workflow",
+      "kind": "icon",
+      "name": "Workflow",
+      "path": "assets/icons_cache/lucide_workflow.svg",
+      "tags": [
+        "language",
+        "lucide",
+        "workflow"
+      ]
+    },
+    {
+      "id": "icons.avatar_candidate_m",
+      "kind": "icon",
+      "name": "Candidate (M)",
+      "path": "assets/icons/v41_candidate_3d.png",
+      "tags": [
+        "avatar",
+        "candidate",
+        "3d",
+        "interview"
+      ]
+    },
+    {
+      "id": "icons.avatar_candidate_f",
+      "kind": "icon",
+      "name": "Candidate (F)",
+      "path": "assets/icons/v41_candidate_female_3d.png",
+      "tags": [
+        "avatar",
+        "candidate",
+        "female",
+        "3d",
+        "interview"
+      ]
+    },
+    {
+      "id": "icons.avatar_interviewer_m",
+      "kind": "icon",
+      "name": "Interviewer (M)",
+      "path": "assets/icons/v41_interviewer_3d.png",
+      "tags": [
+        "avatar",
+        "interviewer",
+        "3d",
+        "interview"
+      ]
+    },
+    {
+      "id": "icons.avatar_interviewer_f",
+      "kind": "icon",
+      "name": "Interviewer (F)",
+      "path": "assets/icons/v41_interviewer_female_3d.png",
+      "tags": [
+        "avatar",
+        "interviewer",
+        "female",
+        "3d",
+        "interview"
+      ]
+    },
+    {
+      "id": "icons.brain_emoji",
+      "kind": "icon",
+      "name": "Brain Emoji",
+      "path": "assets/icons_cache/fluent-emoji-flat_brain.svg",
+      "tags": [
+        "brain",
+        "ai",
+        "ml",
+        "llm",
+        "emoji"
+      ]
+    },
+    {
+      "id": "icons.rocket_emoji",
+      "kind": "icon",
+      "name": "Rocket Emoji",
+      "path": "assets/icons_cache/fluent-emoji-flat_rocket.svg",
+      "tags": [
+        "rocket",
+        "launch",
+        "growth",
+        "emoji"
+      ]
+    },
+    {
+      "id": "motion.banking_pipeline",
+      "kind": "motion",
+      "name": "Banking Pipeline Backdrop",
+      "path": "assets/reference_etl/banking_pipeline.png",
+      "tags": [
+        "backdrop",
+        "reference",
+        "etl",
+        "banking"
+      ]
+    },
+    {
+      "id": "motion.cinematic",
+      "kind": "motion",
+      "name": "Cinematic Backdrop",
+      "path": "assets/reference_etl/cinematic.png",
+      "tags": [
+        "backdrop",
+        "reference",
+        "cinematic"
+      ]
+    },
+    {
+      "id": "motion.corporate",
+      "kind": "motion",
+      "name": "Corporate Backdrop",
+      "path": "assets/reference_etl/corporate.png",
+      "tags": [
+        "backdrop",
+        "reference",
+        "corporate"
+      ]
+    },
+    {
+      "id": "motion.pipeline",
+      "kind": "motion",
+      "name": "Pipeline Backdrop",
+      "path": "assets/reference_etl/pipeline.png",
+      "tags": [
+        "backdrop",
+        "reference",
+        "pipeline"
+      ]
+    },
+    {
+      "id": "motion.spark_burst",
+      "kind": "motion",
+      "name": "Spark Burst",
+      "path": "assets/3d_motion/spark_burst.svg",
+      "tags": [
+        "spark",
+        "particles",
+        "3d",
+        "accent"
+      ]
+    },
+    {
+      "id": "motion.spark_burst_amber",
+      "kind": "motion",
+      "name": "Spark Burst Amber",
+      "path": "assets/3d_motion/spark_burst_amber.svg",
+      "tags": [
+        "spark",
+        "particles",
+        "warning",
+        "amber"
+      ]
+    },
+    {
+      "id": "motion.energy_waves",
+      "kind": "motion",
+      "name": "Energy Waves",
+      "path": "assets/3d_motion/energy_waves.svg",
+      "tags": [
+        "waves",
+        "flow",
+        "data",
+        "3d"
+      ]
+    },
+    {
+      "id": "motion.energy_waves_violet",
+      "kind": "motion",
+      "name": "Energy Waves Violet",
+      "path": "assets/3d_motion/energy_waves_violet.svg",
+      "tags": [
+        "waves",
+        "flow",
+        "creative",
+        "violet"
+      ]
+    },
+    {
+      "id": "motion.data_stream",
+      "kind": "motion",
+      "name": "Data Stream",
+      "path": "assets/3d_motion/data_stream.svg",
+      "tags": [
+        "stream",
+        "matrix",
+        "data",
+        "pipeline"
+      ]
+    },
+    {
+      "id": "motion.data_stream_blue",
+      "kind": "motion",
+      "name": "Data Stream Blue",
+      "path": "assets/3d_motion/data_stream_blue.svg",
+      "tags": [
+        "stream",
+        "matrix",
+        "data",
+        "cloud"
+      ]
+    },
+    {
+      "id": "motion.pulse_rings",
+      "kind": "motion",
+      "name": "Pulse Rings",
+      "path": "assets/3d_motion/pulse_rings.svg",
+      "tags": [
+        "rings",
+        "pulse",
+        "focus",
+        "accent"
+      ]
+    },
+    {
+      "id": "motion.orbit_nodes",
+      "kind": "motion",
+      "name": "Orbit Nodes",
+      "path": "assets/3d_motion/orbit_nodes.svg",
+      "tags": [
+        "orbit",
+        "nodes",
+        "network",
+        "3d"
+      ]
+    },
+    {
+      "id": "motion.flow_chevrons",
+      "kind": "motion",
+      "name": "Flow Chevrons",
+      "path": "assets/3d_motion/flow_chevrons.svg",
+      "tags": [
+        "flow",
+        "arrows",
+        "pipeline",
+        "direction"
+      ]
+    },
+    {
+      "id": "motion.hex_grid",
+      "kind": "motion",
+      "name": "Hex Grid",
+      "path": "assets/3d_motion/hex_grid.svg",
+      "tags": [
+        "hex",
+        "grid",
+        "tech",
+        "backdrop"
+      ]
+    },
+    {
+      "id": "motion.light_beams",
+      "kind": "motion",
+      "name": "Light Beams",
+      "path": "assets/3d_motion/light_beams.svg",
+      "tags": [
+        "beams",
+        "light",
+        "cinematic",
+        "stage"
+      ]
+    },
+    {
+      "id": "motion.bokeh_orbs",
+      "kind": "motion",
+      "name": "Bokeh Orbs",
+      "path": "assets/3d_motion/bokeh_orbs.svg",
+      "tags": [
+        "bokeh",
+        "orbs",
+        "ambient",
+        "blur"
+      ]
+    },
+    {
+      "id": "motion.radar_sweep",
+      "kind": "motion",
+      "name": "Radar Sweep",
+      "path": "assets/3d_motion/radar_sweep.svg",
+      "tags": [
+        "radar",
+        "sweep",
+        "scan",
+        "monitor"
+      ]
+    },
+    {
+      "id": "motion.equalizer_bars",
+      "kind": "motion",
+      "name": "Equalizer Bars",
+      "path": "assets/3d_motion/equalizer_bars.svg",
+      "tags": [
+        "equalizer",
+        "audio",
+        "music",
+        "bars"
+      ]
+    },
+    {
+      "id": "motion.network_mesh",
+      "kind": "motion",
+      "name": "Network Mesh",
+      "path": "assets/3d_motion/network_mesh.svg",
+      "tags": [
+        "mesh",
+        "network",
+        "nodes",
+        "graph"
+      ]
+    },
+    {
+      "id": "motion.confetti_burst",
+      "kind": "motion",
+      "name": "Confetti Burst",
+      "path": "assets/3d_motion/confetti_burst.svg",
+      "tags": [
+        "confetti",
+        "celebrate",
+        "success",
+        "party"
+      ]
+    },
+    {
+      "id": "motion.starfield_warp",
+      "kind": "motion",
+      "name": "Starfield Warp",
+      "path": "assets/3d_motion/starfield_warp.svg",
+      "tags": [
+        "stars",
+        "warp",
+        "speed",
+        "space"
+      ]
+    },
+    {
+      "id": "motion.pulse_border",
+      "kind": "motion",
+      "name": "Pulse Border",
+      "path": "assets/3d_motion/pulse_border.svg",
+      "tags": [
+        "border",
+        "frame",
+        "pulse",
+        "ui"
+      ]
+    },
+    {
+      "id": "motion.binary_rain",
+      "kind": "motion",
+      "name": "Binary Rain",
+      "path": "assets/3d_motion/binary_rain.svg",
+      "tags": [
+        "binary",
+        "code",
+        "matrix",
+        "terminal"
+      ]
+    },
+    {
+      "id": "motion.gradient_mesh_wave",
+      "kind": "motion",
+      "name": "Gradient Mesh Wave",
+      "path": "assets/3d_motion/gradient_mesh_wave.svg",
+      "tags": [
+        "gradient",
+        "wave",
+        "background",
+        "soft"
+      ]
+    },
+    {
+      "id": "motion.scanline_sweep",
+      "kind": "motion",
+      "name": "Scanline Sweep",
+      "path": "assets/3d_motion/scanline_sweep.svg",
+      "tags": [
+        "scan",
+        "scanline",
+        "crt",
+        "tech"
+      ]
+    },
+    {
+      "id": "motion.circuit_traces",
+      "kind": "motion",
+      "name": "Circuit Traces",
+      "path": "assets/3d_motion/circuit_traces.svg",
+      "tags": [
+        "circuit",
+        "pcb",
+        "hardware",
+        "traces"
+      ]
+    },
+    {
+      "id": "motion.isometric_grid",
+      "kind": "motion",
+      "name": "Isometric Grid",
+      "path": "assets/3d_motion/isometric_grid.svg",
+      "tags": [
+        "isometric",
+        "grid",
+        "backdrop",
+        "3d"
+      ]
+    },
+    {
+      "id": "motion.aurora_flow",
+      "kind": "motion",
+      "name": "Aurora Flow",
+      "path": "assets/3d_motion/aurora_flow.svg",
+      "tags": [
+        "aurora",
+        "flow",
+        "ambient",
+        "gradient"
+      ]
+    },
+    {
+      "id": "sfx.ui_click",
+      "kind": "sfx",
+      "name": "UI Click",
+      "path": "assets/sfx/ui_click.wav",
+      "tags": [
+        "click",
+        "ui",
+        "tap"
+      ]
+    },
+    {
+      "id": "sfx.ui_tick",
+      "kind": "sfx",
+      "name": "UI Tick",
+      "path": "assets/sfx/ui_tick.wav",
+      "tags": [
+        "tick",
+        "ui",
+        "timer"
+      ]
+    },
+    {
+      "id": "sfx.ui_toggle",
+      "kind": "sfx",
+      "name": "UI Toggle",
+      "path": "assets/sfx/ui_toggle.wav",
+      "tags": [
+        "toggle",
+        "switch",
+        "ui"
+      ]
+    },
+    {
+      "id": "sfx.pop_snap",
+      "kind": "sfx",
+      "name": "Pop Snap",
+      "path": "assets/sfx/pop_snap.wav",
+      "tags": [
+        "pop",
+        "snap",
+        "ui"
+      ]
+    },
+    {
+      "id": "sfx.swoosh_up",
+      "kind": "sfx",
+      "name": "Swoosh Up",
+      "path": "assets/sfx/swoosh_up.wav",
+      "tags": [
+        "swoosh",
+        "transition",
+        "up"
+      ]
+    },
+    {
+      "id": "sfx.swoosh_down",
+      "kind": "sfx",
+      "name": "Swoosh Down",
+      "path": "assets/sfx/swoosh_down.wav",
+      "tags": [
+        "swoosh",
+        "transition",
+        "down"
+      ]
+    },
+    {
+      "id": "sfx.whoosh_soft",
+      "kind": "sfx",
+      "name": "Whoosh Soft",
+      "path": "assets/sfx/whoosh_soft.wav",
+      "tags": [
+        "whoosh",
+        "transition",
+        "soft"
+      ]
+    },
+    {
+      "id": "sfx.whoosh_hard",
+      "kind": "sfx",
+      "name": "Whoosh Hard",
+      "path": "assets/sfx/whoosh_hard.wav",
+      "tags": [
+        "whoosh",
+        "transition",
+        "impact"
+      ]
+    },
+    {
+      "id": "sfx.riser",
+      "kind": "sfx",
+      "name": "Riser Tension",
+      "path": "assets/sfx/riser.wav",
+      "tags": [
+        "riser",
+        "tension",
+        "buildup"
+      ]
+    },
+    {
+      "id": "sfx.impact_boom",
+      "kind": "sfx",
+      "name": "Impact Boom",
+      "path": "assets/sfx/impact_boom.wav",
+      "tags": [
+        "impact",
+        "boom",
+        "hit"
+      ]
+    },
+    {
+      "id": "sfx.sub_boom",
+      "kind": "sfx",
+      "name": "Sub Boom",
+      "path": "assets/sfx/sub_boom.wav",
+      "tags": [
+        "sub",
+        "boom",
+        "bass"
+      ]
+    },
+    {
+      "id": "sfx.success_chime",
+      "kind": "sfx",
+      "name": "Success Chime",
+      "path": "assets/sfx/success_chime.wav",
+      "tags": [
+        "success",
+        "chime",
+        "reward"
+      ]
+    },
+    {
+      "id": "sfx.bell",
+      "kind": "sfx",
+      "name": "Bell",
+      "path": "assets/sfx/bell.wav",
+      "tags": [
+        "bell",
+        "notify",
+        "ring"
+      ]
+    },
+    {
+      "id": "sfx.notification",
+      "kind": "sfx",
+      "name": "Notification",
+      "path": "assets/sfx/notification.wav",
+      "tags": [
+        "notify",
+        "alert",
+        "pop"
+      ]
+    },
+    {
+      "id": "sfx.coin",
+      "kind": "sfx",
+      "name": "Coin Collect",
+      "path": "assets/sfx/coin.wav",
+      "tags": [
+        "coin",
+        "reward",
+        "game"
+      ]
+    },
+    {
+      "id": "sfx.error_buzz",
+      "kind": "sfx",
+      "name": "Error Buzz",
+      "path": "assets/sfx/error_buzz.wav",
+      "tags": [
+        "error",
+        "fail",
+        "buzz"
+      ]
+    },
+    {
+      "id": "sfx.alert_ping",
+      "kind": "sfx",
+      "name": "Alert Ping",
+      "path": "assets/sfx/alert_ping.wav",
+      "tags": [
+        "alert",
+        "warning",
+        "attention"
+      ]
+    },
+    {
+      "id": "sfx.glitch",
+      "kind": "sfx",
+      "name": "Glitch",
+      "path": "assets/sfx/glitch.wav",
+      "tags": [
+        "glitch",
+        "digital",
+        "error"
+      ]
+    },
+    {
+      "id": "sfx.zap",
+      "kind": "sfx",
+      "name": "Zap",
+      "path": "assets/sfx/zap.wav",
+      "tags": [
+        "zap",
+        "electric",
+        "energy"
+      ]
+    },
+    {
+      "id": "sfx.laser",
+      "kind": "sfx",
+      "name": "Laser",
+      "path": "assets/sfx/laser.wav",
+      "tags": [
+        "laser",
+        "sci-fi",
+        "beam"
+      ]
+    },
+    {
+      "id": "sfx.key_tick",
+      "kind": "sfx",
+      "name": "Key Tick",
+      "path": "assets/sfx/key_tick.wav",
+      "tags": [
+        "tick",
+        "typing",
+        "keyboard"
+      ]
+    },
+    {
+      "id": "sfx.heartbeat",
+      "kind": "sfx",
+      "name": "Heartbeat",
+      "path": "assets/sfx/heartbeat.wav",
+      "tags": [
+        "heartbeat",
+        "pulse",
+        "thump"
+      ]
+    },
+    {
+      "id": "sfx.sparkle",
+      "kind": "sfx",
+      "name": "Sparkle",
+      "path": "assets/sfx/sparkle.wav",
+      "tags": [
+        "sparkle",
+        "magic",
+        "shimmer"
+      ]
+    },
+    {
+      "id": "sfx.camera_shutter",
+      "kind": "sfx",
+      "name": "Camera Shutter",
+      "path": "assets/sfx/camera_shutter.wav",
+      "tags": [
+        "camera",
+        "shutter",
+        "photo"
+      ]
+    },
+    {
+      "id": "sfx.swipe",
+      "kind": "sfx",
+      "name": "Swipe",
+      "path": "assets/sfx/swipe.wav",
+      "tags": [
+        "swipe",
+        "gesture",
+        "transition"
+      ]
+    },
+    {
+      "id": "sfx.tape_stop",
+      "kind": "sfx",
+      "name": "Tape Stop",
+      "path": "assets/sfx/tape_stop.wav",
+      "tags": [
+        "tape",
+        "stop",
+        "retro"
+      ]
+    },
+    {
+      "id": "sfx.lofi_cyber_bgm",
+      "kind": "sfx",
+      "name": "Lofi Cyber BGM",
+      "path": "assets/sfx/lofi_cyber_bgm.wav",
+      "tags": [
+        "bgm",
+        "lofi",
+        "calm"
+      ]
+    },
+    {
+      "id": "sfx.dark_cyber_suspense",
+      "kind": "sfx",
+      "name": "Dark Cyber Suspense",
+      "path": "assets/sfx/dark_cyber_suspense.wav",
+      "tags": [
+        "bgm",
+        "suspense",
+        "tension"
+      ]
+    },
+    {
+      "id": "sfx.upbeat_electro_pulse",
+      "kind": "sfx",
+      "name": "Upbeat Electro Pulse",
+      "path": "assets/sfx/upbeat_electro_pulse.wav",
+      "tags": [
+        "bgm",
+        "upbeat",
+        "energetic"
+      ]
+    },
+    {
+      "id": "sfx.marker_scribble",
+      "kind": "sfx",
+      "name": "Marker Scribble",
+      "path": "assets/sfx/marker_scribble.wav",
+      "tags": [
+        "scribble",
+        "draw",
+        "whiteboard"
+      ]
+    },
+    {
+      "id": "sfx.sticky_pop",
+      "kind": "sfx",
+      "name": "Sticky Pop",
+      "path": "assets/sfx/sticky_pop.wav",
+      "tags": [
+        "pop",
+        "sticky",
+        "ui"
+      ]
+    },
+    {
+      "id": "fonts.dejavu",
+      "kind": "font",
+      "name": "DejaVu Sans (UI)",
+      "path": "assets/fonts/DejaVuSans.ttf",
+      "tags": [
+        "sans",
+        "heading",
+        "caption",
+        "ui"
+      ]
+    },
+    {
+      "id": "fonts.dejavu_bold",
+      "kind": "font",
+      "name": "DejaVu Sans Bold",
+      "path": "assets/fonts/DejaVuSans-Bold.ttf",
+      "tags": [
+        "sans",
+        "bold",
+        "heading"
+      ]
+    },
+    {
+      "id": "fonts.dejavu_mono",
+      "kind": "font",
+      "name": "DejaVu Sans Mono",
+      "path": "assets/fonts/DejaVuSansMono.ttf",
+      "tags": [
+        "mono",
+        "code",
+        "terminal"
+      ]
+    },
+    {
+      "id": "fonts.poppins_regular_ttf",
+      "kind": "font",
+      "name": "Poppins Regular",
+      "path": "assets/fonts/Poppins-Regular.ttf",
+      "tags": [
+        "sans",
+        "heading",
+        "modern"
+      ]
+    },
+    {
+      "id": "fonts.poppins_bold_ttf",
+      "kind": "font",
+      "name": "Poppins Bold",
+      "path": "assets/fonts/Poppins-Bold.ttf",
+      "tags": [
+        "sans",
+        "bold",
+        "heading"
+      ]
+    },
+    {
+      "id": "fonts.lato_regular_ttf",
+      "kind": "font",
+      "name": "Lato Regular",
+      "path": "assets/fonts/Lato-Regular.ttf",
+      "tags": [
+        "sans",
+        "body",
+        "clean"
+      ]
+    },
+    {
+      "id": "fonts.lato_bold_ttf",
+      "kind": "font",
+      "name": "Lato Bold",
+      "path": "assets/fonts/Lato-Bold.ttf",
+      "tags": [
+        "sans",
+        "bold",
+        "body"
+      ]
+    },
+    {
+      "id": "fonts.bebasneue_regular_ttf",
+      "kind": "font",
+      "name": "Bebas Neue",
+      "path": "assets/fonts/BebasNeue-Regular.ttf",
+      "tags": [
+        "display",
+        "condensed",
+        "poster"
+      ]
+    },
+    {
+      "id": "fonts.anton_regular_ttf",
+      "kind": "font",
+      "name": "Anton",
+      "path": "assets/fonts/Anton-Regular.ttf",
+      "tags": [
+        "display",
+        "bold",
+        "impact"
+      ]
+    },
+    {
+      "id": "fonts.inter_variable_ttf",
+      "kind": "font",
+      "name": "Inter Variable",
+      "path": "assets/fonts/Inter-Variable.ttf",
+      "tags": [
+        "sans",
+        "ui",
+        "modern"
+      ]
+    },
+    {
+      "id": "fonts.jetbrainsmono_variable_ttf",
+      "kind": "font",
+      "name": "JetBrains Mono Variable",
+      "path": "assets/fonts/JetBrainsMono-Variable.ttf",
+      "tags": [
+        "mono",
+        "code",
+        "terminal"
+      ]
+    },
+    {
+      "id": "palette.neon_synthwave",
+      "kind": "palette",
+      "name": "Neon Synthwave",
+      "path": "assets/theme_palettes/neon_synthwave.json",
+      "tags": [
+        "neon",
+        "synthwave",
+        "retro",
+        "dark"
+      ]
+    },
+    {
+      "id": "palette.ocean_deep",
+      "kind": "palette",
+      "name": "Ocean Deep",
+      "path": "assets/theme_palettes/ocean_deep.json",
+      "tags": [
+        "ocean",
+        "blue",
+        "calm",
+        "data"
+      ]
+    },
+    {
+      "id": "palette.sunset_gradient",
+      "kind": "palette",
+      "name": "Sunset Gradient",
+      "path": "assets/theme_palettes/sunset_gradient.json",
+      "tags": [
+        "sunset",
+        "warm",
+        "gradient",
+        "creative"
+      ]
+    },
+    {
+      "id": "palette.forest_emerald",
+      "kind": "palette",
+      "name": "Forest Emerald",
+      "path": "assets/theme_palettes/forest_emerald.json",
+      "tags": [
+        "forest",
+        "green",
+        "eco",
+        "calm"
+      ]
+    },
+    {
+      "id": "palette.corporate_navy",
+      "kind": "palette",
+      "name": "Corporate Navy",
+      "path": "assets/theme_palettes/corporate_navy.json",
+      "tags": [
+        "corporate",
+        "navy",
+        "business",
+        "clean"
+      ]
+    },
+    {
+      "id": "palette.cyberpunk_magenta",
+      "kind": "palette",
+      "name": "Cyberpunk Magenta",
+      "path": "assets/theme_palettes/cyberpunk_magenta.json",
+      "tags": [
+        "cyberpunk",
+        "magenta",
+        "edgy",
+        "tech"
+      ]
+    },
+    {
+      "id": "palette.minimal_light",
+      "kind": "palette",
+      "name": "Minimal Light",
+      "path": "assets/theme_palettes/minimal_light.json",
+      "tags": [
+        "light",
+        "minimal",
+        "clean",
+        "studio"
+      ]
+    },
+    {
+      "id": "palette.retro_terminal",
+      "kind": "palette",
+      "name": "Retro Terminal",
+      "path": "assets/theme_palettes/retro_terminal.json",
+      "tags": [
+        "retro",
+        "terminal",
+        "hacker",
+        "green"
+      ]
+    },
+    {
+      "id": "palette.royal_violet",
+      "kind": "palette",
+      "name": "Royal Violet",
+      "path": "assets/theme_palettes/royal_violet.json",
+      "tags": [
+        "violet",
+        "royal",
+        "premium",
+        "creative"
+      ]
+    },
+    {
+      "id": "palette.solar_gold",
+      "kind": "palette",
+      "name": "Solar Gold",
+      "path": "assets/theme_palettes/solar_gold.json",
+      "tags": [
+        "gold",
+        "solar",
+        "luxury",
+        "warm"
+      ]
+    },
+    {
+      "id": "palette.mono_slate",
+      "kind": "palette",
+      "name": "Mono Slate",
+      "path": "assets/theme_palettes/mono_slate.json",
+      "tags": [
+        "mono",
+        "slate",
+        "neutral",
+        "corporate"
+      ]
+    },
+    {
+      "id": "palette.candy_pastel",
+      "kind": "palette",
+      "name": "Candy Pastel",
+      "path": "assets/theme_palettes/candy_pastel.json",
+      "tags": [
+        "pastel",
+        "candy",
+        "soft",
+        "friendly"
+      ]
+    }
   ]
 }

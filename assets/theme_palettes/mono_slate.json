@@ -1,0 +1,17 @@
+{
+  "id": "mono_slate",
+  "name": "Mono Slate",
+  "base": "#0B0F14",
+  "surface": "#151B23",
+  "surface_alt": "#1F2732",
+  "primary": "#94A3B8",
+  "secondary": "#CBD5E1",
+  "accent": "#38BDF8",
+  "success": "#34D399",
+  "warning": "#FBBF24",
+  "danger": "#F87171",
+  "text": "#E5EAF0",
+  "text_muted": "#8A97A7",
+  "grid": "#232C38",
+  "glow": "#94A3B8"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "royal_violet",
+  "name": "Royal Violet",
+  "base": "#0B0618",
+  "surface": "#150A2E",
+  "surface_alt": "#20123F",
+  "primary": "#A855F7",
+  "secondary": "#8B5CF6",
+  "accent": "#22D3EE",
+  "success": "#34D399",
+  "warning": "#FBBF24",
+  "danger": "#FB7185",
+  "text": "#F3E9FF",
+  "text_muted": "#B6A2DA",
+  "grid": "#26164A",
+  "glow": "#A855F7"
+}

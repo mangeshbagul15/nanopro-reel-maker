@@ -1081,6 +1081,30 @@ window.__setStudioProgress(0.55, 0.55);
 </script></body></html>"""
 
 
+# ---------------------------------------------------------------------------
+# Shared 9:16 canvas stage wiring: canvas.html (document shell + CSS/HUD frame)
+# and canvas.js (the WebGL/HUD engine) live in core/assets. They are inlined
+# back into one document so the offline Playwright renderer executes them with
+# zero network access. Behaviour is byte-identical to the inline template.
+# ---------------------------------------------------------------------------
+_CANVAS_DIR = Path(__file__).resolve().parent / "assets"
+_THREE_TEMPLATE_INLINE = _THREE_TEMPLATE
+
+
+def _load_canvas_assets() -> str:
+    try:
+        shell = (_CANVAS_DIR / "canvas.html").read_text(encoding="utf-8")
+        js = (_CANVAS_DIR / "canvas.js").read_text(encoding="utf-8")
+        if shell and js and "__CANVAS_JS__" in shell:
+            return shell.replace("__CANVAS_JS__", js)
+    except Exception:
+        pass
+    return _THREE_TEMPLATE_INLINE
+
+
+_THREE_TEMPLATE = _load_canvas_assets()
+
+
 def build_three_cinema_html(
     scene: Dict[str, Any],
     w: int,

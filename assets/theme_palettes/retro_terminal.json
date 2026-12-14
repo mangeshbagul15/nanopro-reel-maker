@@ -1,0 +1,17 @@
+{
+  "id": "retro_terminal",
+  "name": "Retro Terminal",
+  "base": "#040A06",
+  "surface": "#08140C",
+  "surface_alt": "#0D2014",
+  "primary": "#22C55E",
+  "secondary": "#16A34A",
+  "accent": "#4ADE80",
+  "success": "#A3E635",
+  "warning": "#EAB308",
+  "danger": "#EF4444",
+  "text": "#D9FFE6",
+  "text_muted": "#77B88C",
+  "grid": "#10301E",
+  "glow": "#22C55E"
+}

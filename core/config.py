@@ -16,8 +16,11 @@ FONTS_DIR = ASSETS_DIR / "fonts"
 SFX_DIR = ASSETS_DIR / "sfx"
 ICONS_DIR = ASSETS_DIR / "icons"
 OUTPUT_DIR = BASE_DIR / "output"
+TEMP_AUDIO_DIR = BASE_DIR / "temp_audio"
+TEMP_FRAMES_DIR = BASE_DIR / "temp_frames"
+ASSETS_CACHE_DIR = BASE_DIR / "cache" / "assets_cache"
 
-for d in [ASSETS_DIR, FONTS_DIR, SFX_DIR, ICONS_DIR, OUTPUT_DIR]:
+for d in [ASSETS_DIR, FONTS_DIR, SFX_DIR, ICONS_DIR, OUTPUT_DIR, TEMP_AUDIO_DIR, TEMP_FRAMES_DIR, ASSETS_CACHE_DIR]:
     d.mkdir(parents=True, exist_ok=True)
 
 def _get_env_or_secret(key: str, default: str = "") -> str:

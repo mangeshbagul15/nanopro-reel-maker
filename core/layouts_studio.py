@@ -31,30 +31,13 @@ _ACCENT_CYCLE = ("cyan", "purple", "emerald", "amber", "rose")
 # =========================================================================
 # MOTION PHYSICS & MATH HELPERS
 # =========================================================================
-def _clamp01(x: float) -> float:
-    return 0.0 if x < 0.0 else (1.0 if x > 1.0 else float(x))
-
-
-def _ease_out_cubic(t: float) -> float:
-    t = _clamp01(t)
-    return 1.0 - (1.0 - t) ** 3
-
-
-def _ease_out_back(t: float) -> float:
-    t = _clamp01(t)
-    c1 = 1.70158
-    c3 = c1 + 1.0
-    return 1.0 + c3 * ((t - 1.0) ** 3) + c1 * ((t - 1.0) ** 2)
-
-
-def _ease_out_elastic(t: float) -> float:
-    t = _clamp01(t)
-    if t <= 0.0:
-        return 0.0
-    if t >= 1.0:
-        return 1.0
-    c4 = (2.0 * math.pi) / 3.0
-    return (2.0 ** (-10.0 * t)) * math.sin((t * 10.0 - 0.75) * c4) + 1.0
+# Shared motion engine (easing / keyframes / safe-zone) — single source of truth.
+from core.motion_engine import (  # noqa: E402
+    clamp01 as _clamp01,
+    ease_out_back as _ease_out_back,
+    ease_out_cubic as _ease_out_cubic,
+    ease_out_elastic as _ease_out_elastic,
+)
 
 
 def _micro_bounce(t: float) -> float:

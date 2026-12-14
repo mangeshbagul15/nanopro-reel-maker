@@ -1,0 +1,17 @@
+{
+  "id": "corporate_navy",
+  "name": "Corporate Navy",
+  "base": "#0A1224",
+  "surface": "#111C33",
+  "surface_alt": "#1A2947",
+  "primary": "#3B82F6",
+  "secondary": "#6366F1",
+  "accent": "#38BDF8",
+  "success": "#22C55E",
+  "warning": "#FACC15",
+  "danger": "#F87171",
+  "text": "#EAF0FB",
+  "text_muted": "#9DB0CF",
+  "grid": "#1D2C4A",
+  "glow": "#3B82F6"
+}

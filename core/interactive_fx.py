@@ -54,16 +54,11 @@ def _clamp01(v: float) -> float:
     return 0.0 if v < 0.0 else (1.0 if v > 1.0 else float(v))
 
 
-def _ease_out_cubic(t: float) -> float:
-    t = _clamp01(t)
-    return 1.0 - (1.0 - t) ** 3
-
-
-def _ease_out_back(t: float) -> float:
-    t = _clamp01(t)
-    c1 = 1.70158
-    c3 = c1 + 1.0
-    return 1.0 + c3 * ((t - 1.0) ** 3) + c1 * ((t - 1.0) ** 2)
+# Shared motion engine — easing curves come from the single source of truth.
+from core.motion_engine import (  # noqa: E402
+    ease_out_back as _ease_out_back,
+    ease_out_cubic as _ease_out_cubic,
+)
 
 
 def _rgba(col: Tuple[int, ...], alpha: float) -> Tuple[int, int, int, int]:

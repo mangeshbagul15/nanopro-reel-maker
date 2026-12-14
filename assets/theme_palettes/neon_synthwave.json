@@ -1,0 +1,17 @@
+{
+  "id": "neon_synthwave",
+  "name": "Neon Synthwave",
+  "base": "#0A0514",
+  "surface": "#160A2A",
+  "surface_alt": "#241043",
+  "primary": "#FF2E97",
+  "secondary": "#7C3AED",
+  "accent": "#22D3EE",
+  "success": "#34D399",
+  "warning": "#FBBF24",
+  "danger": "#F87171",
+  "text": "#F5E9FF",
+  "text_muted": "#B9A8E0",
+  "grid": "#2A1350",
+  "glow": "#FF2E97"
+}

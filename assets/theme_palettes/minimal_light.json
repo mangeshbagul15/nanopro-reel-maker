@@ -1,0 +1,17 @@
+{
+  "id": "minimal_light",
+  "name": "Minimal Light",
+  "base": "#F7F9FC",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EEF2F8",
+  "primary": "#2563EB",
+  "secondary": "#7C3AED",
+  "accent": "#0891B2",
+  "success": "#16A34A",
+  "warning": "#D97706",
+  "danger": "#DC2626",
+  "text": "#0F172A",
+  "text_muted": "#64748B",
+  "grid": "#E2E8F0",
+  "glow": "#2563EB"
+}

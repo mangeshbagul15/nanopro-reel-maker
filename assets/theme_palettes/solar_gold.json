@@ -1,0 +1,17 @@
+{
+  "id": "solar_gold",
+  "name": "Solar Gold",
+  "base": "#160F04",
+  "surface": "#241708",
+  "surface_alt": "#33210C",
+  "primary": "#F59E0B",
+  "secondary": "#FBBF24",
+  "accent": "#22D3EE",
+  "success": "#34D399",
+  "warning": "#FDE047",
+  "danger": "#EF4444",
+  "text": "#FFF7E6",
+  "text_muted": "#D9BE93",
+  "grid": "#3A2711",
+  "glow": "#F59E0B"
+}
