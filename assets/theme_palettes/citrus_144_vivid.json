@@ -1,0 +1,17 @@
+{
+  "id": "citrus_144_vivid",
+  "name": "Citrus Cyan Vivid",
+  "base": "#F5FAF7",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0ED",
+  "primary": "#3AF284",
+  "secondary": "#3AE6F2",
+  "accent": "#F23AA8",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#17261D",
+  "text_muted": "#5E7869",
+  "grid": "#D7E0DA",
+  "glow": "#3AF284"
+}

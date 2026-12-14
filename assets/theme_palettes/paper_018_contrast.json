@@ -1,0 +1,17 @@
+{
+  "id": "paper_018_contrast",
+  "name": "Paper Orange Contrast",
+  "base": "#FAF6F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0ECEA",
+  "primary": "#E66933",
+  "secondary": "#E6E033",
+  "accent": "#33B1E6",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261C17",
+  "text_muted": "#78665E",
+  "grid": "#E0DAD7",
+  "glow": "#E66933"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "minimal_108_pale",
+  "name": "Minimal Emerald Pale",
+  "base": "#F6FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#ECF0EA",
+  "primary": "#92B08A",
+  "secondary": "#8AB09C",
+  "accent": "#A88AB0",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1A2617",
+  "text_muted": "#63785E",
+  "grid": "#D9E0D7",
+  "glow": "#92B08A"
+}

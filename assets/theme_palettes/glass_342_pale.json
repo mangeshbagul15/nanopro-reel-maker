@@ -1,0 +1,17 @@
+{
+  "id": "glass_342_pale",
+  "name": "Glass Graphite Pale",
+  "base": "#11080B",
+  "surface": "#1E1014",
+  "surface_alt": "#2E191F",
+  "primary": "#CC8B9E",
+  "secondary": "#CCA38B",
+  "accent": "#8BCCB8",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F1F2",
+  "text_muted": "#B09BA1",
+  "grid": "#493138",
+  "glow": "#CC8B9E"
+}

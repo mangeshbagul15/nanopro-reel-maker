@@ -1,0 +1,17 @@
+{
+  "id": "pastel_108_vivid",
+  "name": "Pastel Emerald Vivid",
+  "base": "#F6FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#ECF0EA",
+  "primary": "#4CF023",
+  "secondary": "#23F083",
+  "accent": "#C723F0",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1A2617",
+  "text_muted": "#63785E",
+  "grid": "#D9E0D7",
+  "glow": "#4CF023"
+}

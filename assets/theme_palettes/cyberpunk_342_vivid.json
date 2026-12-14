@@ -1,0 +1,17 @@
+{
+  "id": "cyberpunk_342_vivid",
+  "name": "Cyberpunk Graphite Vivid",
+  "base": "#11080B",
+  "surface": "#1E1014",
+  "surface_alt": "#2E191F",
+  "primary": "#F23A71",
+  "secondary": "#F27D3A",
+  "accent": "#3AF2BB",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F1F2",
+  "text_muted": "#B09BA1",
+  "grid": "#493138",
+  "glow": "#F23A71"
+}

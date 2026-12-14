@@ -1,0 +1,17 @@
+{
+  "id": "minimal_018_contrast",
+  "name": "Minimal Orange Contrast",
+  "base": "#FAF6F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0ECEA",
+  "primary": "#B26D50",
+  "secondary": "#B2AF50",
+  "accent": "#5095B2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261C17",
+  "text_muted": "#78665E",
+  "grid": "#E0DAD7",
+  "glow": "#B26D50"
+}

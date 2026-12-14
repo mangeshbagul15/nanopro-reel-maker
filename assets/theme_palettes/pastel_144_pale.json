@@ -1,0 +1,17 @@
+{
+  "id": "pastel_144_pale",
+  "name": "Pastel Cyan Pale",
+  "base": "#F5FAF7",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0ED",
+  "primary": "#77C396",
+  "secondary": "#77BEC3",
+  "accent": "#C377A5",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#17261D",
+  "text_muted": "#5E7869",
+  "grid": "#D7E0DA",
+  "glow": "#77C396"
+}

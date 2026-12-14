@@ -1,0 +1,17 @@
+{
+  "id": "mono_126_pale",
+  "name": "Mono Teal Pale",
+  "base": "#081109",
+  "surface": "#101E11",
+  "surface_alt": "#192E1B",
+  "primary": "#9BBB9E",
+  "secondary": "#9BBBB4",
+  "accent": "#BB9BB8",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F1",
+  "text_muted": "#9BB09D",
+  "grid": "#314933",
+  "glow": "#9BBB9E"
+}

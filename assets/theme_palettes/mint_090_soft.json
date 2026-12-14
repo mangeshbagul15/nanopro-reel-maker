@@ -1,0 +1,17 @@
+{
+  "id": "mint_090_soft",
+  "name": "Mint Green Soft",
+  "base": "#F7FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDF0EA",
+  "primary": "#9FCF6F",
+  "secondary": "#6FCF7F",
+  "accent": "#9F6FCF",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F2617",
+  "text_muted": "#6B785E",
+  "grid": "#DBE0D7",
+  "glow": "#9FCF6F"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "paper_342_soft",
+  "name": "Paper Graphite Soft",
+  "base": "#FAF5F6",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEC",
+  "primary": "#CF6F8C",
+  "secondary": "#CF926F",
+  "accent": "#6FCFB2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#26171C",
+  "text_muted": "#785E66",
+  "grid": "#E0D7DA",
+  "glow": "#CF6F8C"
+}

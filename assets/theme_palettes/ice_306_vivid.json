@@ -1,0 +1,17 @@
+{
+  "id": "ice_306_vivid",
+  "name": "Ice Crimson Vivid",
+  "base": "#FAF5F9",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEF",
+  "primary": "#F23ADF",
+  "secondary": "#F23A65",
+  "accent": "#3AF24C",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261725",
+  "text_muted": "#785E75",
+  "grid": "#E0D7DF",
+  "glow": "#F23ADF"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "citrus_198_vivid",
+  "name": "Citrus Indigo Vivid",
+  "base": "#F5F8FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEEF0",
+  "primary": "#3ABBF2",
+  "secondary": "#3A40F2",
+  "accent": "#F2713A",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172226",
+  "text_muted": "#5E7078",
+  "grid": "#D7DDE0",
+  "glow": "#3ABBF2"
+}

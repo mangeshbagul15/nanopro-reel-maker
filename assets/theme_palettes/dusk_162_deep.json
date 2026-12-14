@@ -1,0 +1,17 @@
+{
+  "id": "dusk_162_deep",
+  "name": "Dusk Sky Deep",
+  "base": "#08110F",
+  "surface": "#101E1A",
+  "surface_alt": "#192E28",
+  "primary": "#2DDAA6",
+  "secondary": "#2D9BDA",
+  "accent": "#DA2D61",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F3",
+  "text_muted": "#9BB0AA",
+  "grid": "#314942",
+  "glow": "#2DDAA6"
+}

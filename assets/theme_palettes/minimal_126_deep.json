@@ -1,0 +1,17 @@
+{
+  "id": "minimal_126_deep",
+  "name": "Minimal Teal Deep",
+  "base": "#F5FAF6",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0EB",
+  "primary": "#4EA357",
+  "secondary": "#4EA38F",
+  "accent": "#A34E9A",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172618",
+  "text_muted": "#5E7861",
+  "grid": "#D7E0D8",
+  "glow": "#4EA357"
+}

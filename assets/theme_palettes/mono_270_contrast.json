@@ -1,0 +1,17 @@
+{
+  "id": "mono_270_contrast",
+  "name": "Mono Pink Contrast",
+  "base": "#0D0811",
+  "surface": "#17101E",
+  "surface_alt": "#24192E",
+  "primary": "#8D60BA",
+  "secondary": "#BA60AB",
+  "accent": "#8DBA60",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F2F1F4",
+  "text_muted": "#A69BB0",
+  "grid": "#3D3149",
+  "glow": "#8D60BA"
+}

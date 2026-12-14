@@ -1,0 +1,17 @@
+{
+  "id": "paper_126_deep",
+  "name": "Paper Teal Deep",
+  "base": "#F5FAF6",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0EB",
+  "primary": "#2DDA3E",
+  "secondary": "#2DDAB2",
+  "accent": "#DA2DC9",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172618",
+  "text_muted": "#5E7861",
+  "grid": "#D7E0D8",
+  "glow": "#2DDA3E"
+}

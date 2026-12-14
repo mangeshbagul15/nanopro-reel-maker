@@ -1,0 +1,17 @@
+{
+  "id": "sand_270_contrast",
+  "name": "Sand Pink Contrast",
+  "base": "#F7F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDEAF0",
+  "primary": "#8D33E6",
+  "secondary": "#E633C8",
+  "accent": "#8DE633",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F1726",
+  "text_muted": "#6B5E78",
+  "grid": "#DBD7E0",
+  "glow": "#8D33E6"
+}

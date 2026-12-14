@@ -1,0 +1,17 @@
+{
+  "id": "sunset_270_deep",
+  "name": "Sunset Pink Deep",
+  "base": "#0D0811",
+  "surface": "#17101E",
+  "surface_alt": "#24192E",
+  "primary": "#842DDA",
+  "secondary": "#DA2DBD",
+  "accent": "#84DA2D",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F2F1F4",
+  "text_muted": "#A69BB0",
+  "grid": "#3D3149",
+  "glow": "#842DDA"
+}

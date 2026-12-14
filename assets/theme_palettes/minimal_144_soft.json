@@ -1,0 +1,17 @@
+{
+  "id": "minimal_144_soft",
+  "name": "Minimal Cyan Soft",
+  "base": "#F5FAF7",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0ED",
+  "primary": "#76AD8C",
+  "secondary": "#76AAAD",
+  "accent": "#AD7697",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#17261D",
+  "text_muted": "#5E7869",
+  "grid": "#D7E0DA",
+  "glow": "#76AD8C"
+}

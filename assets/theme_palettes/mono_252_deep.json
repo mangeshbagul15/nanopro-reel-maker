@@ -1,0 +1,17 @@
+{
+  "id": "mono_252_deep",
+  "name": "Mono Fuchsia Deep",
+  "base": "#0A0811",
+  "surface": "#13101E",
+  "surface_alt": "#1D192E",
+  "primary": "#6A58AF",
+  "secondary": "#A358AF",
+  "accent": "#9DAF58",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F1F4",
+  "text_muted": "#9F9BB0",
+  "grid": "#363149",
+  "glow": "#6A58AF"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "neon_018_contrast",
+  "name": "Neon Orange Contrast",
+  "base": "#110B08",
+  "surface": "#1E1410",
+  "surface_alt": "#2E1F19",
+  "primary": "#E66933",
+  "secondary": "#E6E033",
+  "accent": "#33B1E6",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F2F1",
+  "text_muted": "#B0A19B",
+  "grid": "#493831",
+  "glow": "#E66933"
+}

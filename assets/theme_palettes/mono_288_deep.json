@@ -1,0 +1,17 @@
+{
+  "id": "mono_288_deep",
+  "name": "Mono Rose Deep",
+  "base": "#0F0811",
+  "surface": "#1B101E",
+  "surface_alt": "#2A192E",
+  "primary": "#9D58AF",
+  "secondary": "#AF5886",
+  "accent": "#6AAF58",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F3F1F4",
+  "text_muted": "#AC9BB0",
+  "grid": "#453149",
+  "glow": "#9D58AF"
+}

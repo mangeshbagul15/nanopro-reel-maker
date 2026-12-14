@@ -1,0 +1,17 @@
+{
+  "id": "pastel_342_vivid",
+  "name": "Pastel Graphite Vivid",
+  "base": "#FAF5F6",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEC",
+  "primary": "#F02360",
+  "secondary": "#F06E23",
+  "accent": "#23F0B3",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#26171C",
+  "text_muted": "#785E66",
+  "grid": "#E0D7DA",
+  "glow": "#F02360"
+}

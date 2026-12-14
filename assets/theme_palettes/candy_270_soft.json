@@ -1,0 +1,17 @@
+{
+  "id": "candy_270_soft",
+  "name": "Candy Pink Soft",
+  "base": "#F7F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDEAF0",
+  "primary": "#925BC9",
+  "secondary": "#C95BB7",
+  "accent": "#92C95B",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F1726",
+  "text_muted": "#6B5E78",
+  "grid": "#DBD7E0",
+  "glow": "#925BC9"
+}

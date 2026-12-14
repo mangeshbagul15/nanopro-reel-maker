@@ -1,0 +1,17 @@
+{
+  "id": "candy_342_contrast",
+  "name": "Candy Graphite Contrast",
+  "base": "#FAF5F6",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEC",
+  "primary": "#E41E5A",
+  "secondary": "#E4671E",
+  "accent": "#1EE4A9",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#26171C",
+  "text_muted": "#785E66",
+  "grid": "#E0D7DA",
+  "glow": "#E41E5A"
+}

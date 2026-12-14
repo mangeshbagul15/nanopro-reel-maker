@@ -1,0 +1,17 @@
+{
+  "id": "berry_234_contrast",
+  "name": "Berry Purple Contrast",
+  "base": "#080911",
+  "surface": "#10111E",
+  "surface_alt": "#191B2E",
+  "primary": "#3345E6",
+  "secondary": "#9933E6",
+  "accent": "#E6D433",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F1F4",
+  "text_muted": "#9B9DB0",
+  "grid": "#313349",
+  "glow": "#3345E6"
+}

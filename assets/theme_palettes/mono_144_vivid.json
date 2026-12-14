@@ -1,0 +1,17 @@
+{
+  "id": "mono_144_vivid",
+  "name": "Mono Cyan Vivid",
+  "base": "#08110C",
+  "surface": "#101E16",
+  "surface_alt": "#192E22",
+  "primary": "#68C48D",
+  "secondary": "#68BEC4",
+  "accent": "#C4689F",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F2",
+  "text_muted": "#9BB0A4",
+  "grid": "#31493B",
+  "glow": "#68C48D"
+}

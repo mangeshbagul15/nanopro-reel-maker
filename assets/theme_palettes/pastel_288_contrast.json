@@ -1,0 +1,17 @@
+{
+  "id": "pastel_288_contrast",
+  "name": "Pastel Rose Contrast",
+  "base": "#F9F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFEAF0",
+  "primary": "#BC1EE4",
+  "secondary": "#E41E88",
+  "accent": "#46E41E",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#231726",
+  "text_muted": "#735E78",
+  "grid": "#DED7E0",
+  "glow": "#BC1EE4"
+}

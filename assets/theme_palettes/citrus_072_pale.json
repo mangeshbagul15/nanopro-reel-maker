@@ -1,0 +1,17 @@
+{
+  "id": "citrus_072_pale",
+  "name": "Citrus Lime Pale",
+  "base": "#F9FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFF0EA",
+  "primary": "#BFCC8B",
+  "secondary": "#94CC8B",
+  "accent": "#988BCC",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#232617",
+  "text_muted": "#73785E",
+  "grid": "#DEE0D7",
+  "glow": "#BFCC8B"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "neon_234_pale",
+  "name": "Neon Purple Pale",
+  "base": "#080911",
+  "surface": "#10111E",
+  "surface_alt": "#191B2E",
+  "primary": "#8B92CC",
+  "secondary": "#B08BCC",
+  "accent": "#CCC58B",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F1F4",
+  "text_muted": "#9B9DB0",
+  "grid": "#313349",
+  "glow": "#8B92CC"
+}

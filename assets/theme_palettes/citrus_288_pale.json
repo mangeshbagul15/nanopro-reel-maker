@@ -1,0 +1,17 @@
+{
+  "id": "citrus_288_pale",
+  "name": "Citrus Rose Pale",
+  "base": "#F9F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFEAF0",
+  "primary": "#BF8BCC",
+  "secondary": "#CC8BAE",
+  "accent": "#98CC8B",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#231726",
+  "text_muted": "#735E78",
+  "grid": "#DED7E0",
+  "glow": "#BF8BCC"
+}

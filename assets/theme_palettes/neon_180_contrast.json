@@ -1,0 +1,17 @@
+{
+  "id": "neon_180_contrast",
+  "name": "Neon Blue Contrast",
+  "base": "#081111",
+  "surface": "#101E1E",
+  "surface_alt": "#192E2E",
+  "primary": "#33E6E6",
+  "secondary": "#336FE6",
+  "accent": "#E63333",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F4",
+  "text_muted": "#9BB0B0",
+  "grid": "#314949",
+  "glow": "#33E6E6"
+}

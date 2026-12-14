@@ -1,0 +1,17 @@
+{
+  "id": "noir_126_soft",
+  "name": "Noir Teal Soft",
+  "base": "#081109",
+  "surface": "#101E11",
+  "surface_alt": "#192E1B",
+  "primary": "#6FCF78",
+  "secondary": "#6FCFB9",
+  "accent": "#CF6FC6",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F1",
+  "text_muted": "#9BB09D",
+  "grid": "#314933",
+  "glow": "#6FCF78"
+}

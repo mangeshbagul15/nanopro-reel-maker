@@ -1,0 +1,17 @@
+{
+  "id": "minimal_162_vivid",
+  "name": "Minimal Sky Vivid",
+  "base": "#F5FAF8",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0EE",
+  "primary": "#56BD9E",
+  "secondary": "#5697BD",
+  "accent": "#BD5675",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172622",
+  "text_muted": "#5E7870",
+  "grid": "#D7E0DD",
+  "glow": "#56BD9E"
+}

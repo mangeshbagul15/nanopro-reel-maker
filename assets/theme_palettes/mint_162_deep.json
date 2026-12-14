@@ -1,0 +1,17 @@
+{
+  "id": "mint_162_deep",
+  "name": "Mint Sky Deep",
+  "base": "#F5FAF8",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0EE",
+  "primary": "#2DDAA6",
+  "secondary": "#2D9BDA",
+  "accent": "#DA2D61",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172622",
+  "text_muted": "#5E7870",
+  "grid": "#D7E0DD",
+  "glow": "#2DDAA6"
+}

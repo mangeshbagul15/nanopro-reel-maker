@@ -1,0 +1,17 @@
+{
+  "id": "sand_036_deep",
+  "name": "Sand Amber Deep",
+  "base": "#FAF8F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EEEA",
+  "primary": "#DA952D",
+  "secondary": "#ACDA2D",
+  "accent": "#2D72DA",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262017",
+  "text_muted": "#786E5E",
+  "grid": "#E0DCD7",
+  "glow": "#DA952D"
+}

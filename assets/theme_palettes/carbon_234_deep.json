@@ -1,0 +1,17 @@
+{
+  "id": "carbon_234_deep",
+  "name": "Carbon Purple Deep",
+  "base": "#080911",
+  "surface": "#10111E",
+  "surface_alt": "#191B2E",
+  "primary": "#2D3EDA",
+  "secondary": "#8F2DDA",
+  "accent": "#DAC92D",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F1F4",
+  "text_muted": "#9B9DB0",
+  "grid": "#313349",
+  "glow": "#2D3EDA"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "mono_126_deep",
+  "name": "Mono Teal Deep",
+  "base": "#081109",
+  "surface": "#101E11",
+  "surface_alt": "#192E1B",
+  "primary": "#58AF61",
+  "secondary": "#58AF9B",
+  "accent": "#AF58A6",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F1",
+  "text_muted": "#9BB09D",
+  "grid": "#314933",
+  "glow": "#58AF61"
+}

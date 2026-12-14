@@ -1,0 +1,17 @@
+{
+  "id": "mono_198_base",
+  "name": "Mono Indigo Base",
+  "base": "#080F11",
+  "surface": "#101A1E",
+  "surface_alt": "#19282E",
+  "primary": "#75A7BD",
+  "secondary": "#7578BD",
+  "accent": "#BD8B75",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F3F4",
+  "text_muted": "#9BAAB0",
+  "grid": "#314249",
+  "glow": "#75A7BD"
+}

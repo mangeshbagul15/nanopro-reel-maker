@@ -1,0 +1,17 @@
+{
+  "id": "candy_180_base",
+  "name": "Candy Blue Base",
+  "base": "#F5FAFA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0F0",
+  "primary": "#3CDDDD",
+  "secondary": "#3C71DD",
+  "accent": "#DD3C3C",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172626",
+  "text_muted": "#5E7878",
+  "grid": "#D7E0E0",
+  "glow": "#3CDDDD"
+}

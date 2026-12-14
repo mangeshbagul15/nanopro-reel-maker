@@ -1,0 +1,17 @@
+{
+  "id": "minimal_036_soft",
+  "name": "Minimal Amber Soft",
+  "base": "#FAF8F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EEEA",
+  "primary": "#AD9776",
+  "secondary": "#9FAD76",
+  "accent": "#768CAD",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262017",
+  "text_muted": "#786E5E",
+  "grid": "#E0DCD7",
+  "glow": "#AD9776"
+}

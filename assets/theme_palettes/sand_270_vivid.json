@@ -1,0 +1,17 @@
+{
+  "id": "sand_270_vivid",
+  "name": "Sand Pink Vivid",
+  "base": "#F7F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDEAF0",
+  "primary": "#963AF2",
+  "secondary": "#F23AD3",
+  "accent": "#96F23A",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F1726",
+  "text_muted": "#6B5E78",
+  "grid": "#DBD7E0",
+  "glow": "#963AF2"
+}

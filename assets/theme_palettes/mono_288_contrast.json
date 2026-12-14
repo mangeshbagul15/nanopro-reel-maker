@@ -1,0 +1,17 @@
+{
+  "id": "mono_288_contrast",
+  "name": "Mono Rose Contrast",
+  "base": "#0F0811",
+  "surface": "#1B101E",
+  "surface_alt": "#2A192E",
+  "primary": "#A860BA",
+  "secondary": "#BA6090",
+  "accent": "#72BA60",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F3F1F4",
+  "text_muted": "#AC9BB0",
+  "grid": "#453149",
+  "glow": "#A860BA"
+}

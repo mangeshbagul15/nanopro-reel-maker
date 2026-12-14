@@ -1,0 +1,17 @@
+{
+  "id": "minimal_342_pale",
+  "name": "Minimal Graphite Pale",
+  "base": "#FAF5F6",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEC",
+  "primary": "#B08A96",
+  "secondary": "#B0988A",
+  "accent": "#8AB0A5",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#26171C",
+  "text_muted": "#785E66",
+  "grid": "#E0D7DA",
+  "glow": "#B08A96"
+}

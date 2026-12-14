@@ -1,0 +1,17 @@
+{
+  "id": "mono_108_contrast",
+  "name": "Mono Emerald Contrast",
+  "base": "#0A1108",
+  "surface": "#131E10",
+  "surface_alt": "#1D2E19",
+  "primary": "#72BA60",
+  "secondary": "#60BA8A",
+  "accent": "#A860BA",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F1",
+  "text_muted": "#9FB09B",
+  "grid": "#364931",
+  "glow": "#72BA60"
+}

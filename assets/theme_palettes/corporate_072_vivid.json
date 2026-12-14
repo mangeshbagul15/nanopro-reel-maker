@@ -1,0 +1,17 @@
+{
+  "id": "corporate_072_vivid",
+  "name": "Corporate Lime Vivid",
+  "base": "#0F1108",
+  "surface": "#1B1E10",
+  "surface_alt": "#2A2E19",
+  "primary": "#CDF23A",
+  "secondary": "#53F23A",
+  "accent": "#5F3AF2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F3F4F1",
+  "text_muted": "#ACB09B",
+  "grid": "#454931",
+  "glow": "#CDF23A"
+}

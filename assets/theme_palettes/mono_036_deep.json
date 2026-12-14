@@ -1,0 +1,17 @@
+{
+  "id": "mono_036_deep",
+  "name": "Mono Amber Deep",
+  "base": "#110E08",
+  "surface": "#1E1810",
+  "surface_alt": "#2E2619",
+  "primary": "#AF8C58",
+  "secondary": "#98AF58",
+  "accent": "#587BAF",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F3F1",
+  "text_muted": "#B0A89B",
+  "grid": "#494031",
+  "glow": "#AF8C58"
+}

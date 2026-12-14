@@ -1,0 +1,17 @@
+{
+  "id": "paper_234_deep",
+  "name": "Paper Purple Deep",
+  "base": "#F5F6FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEBF0",
+  "primary": "#2D3EDA",
+  "secondary": "#8F2DDA",
+  "accent": "#DAC92D",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#171826",
+  "text_muted": "#5E6178",
+  "grid": "#D7D8E0",
+  "glow": "#2D3EDA"
+}

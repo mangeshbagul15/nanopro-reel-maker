@@ -1,0 +1,17 @@
+{
+  "id": "minimal_036_contrast",
+  "name": "Minimal Amber Contrast",
+  "base": "#FAF8F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EEEA",
+  "primary": "#B28B50",
+  "secondary": "#98B250",
+  "accent": "#5077B2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262017",
+  "text_muted": "#786E5E",
+  "grid": "#E0DCD7",
+  "glow": "#B28B50"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "paper_162_vivid",
+  "name": "Paper Sky Vivid",
+  "base": "#F5FAF8",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0EE",
+  "primary": "#3AF2BB",
+  "secondary": "#3AAEF2",
+  "accent": "#F23A71",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172622",
+  "text_muted": "#5E7870",
+  "grid": "#D7E0DD",
+  "glow": "#3AF2BB"
+}

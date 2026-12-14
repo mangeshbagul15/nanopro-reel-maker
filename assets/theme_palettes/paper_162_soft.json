@@ -1,0 +1,17 @@
+{
+  "id": "paper_162_soft",
+  "name": "Paper Sky Soft",
+  "base": "#F5FAF8",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0EE",
+  "primary": "#6FCFB2",
+  "secondary": "#6FACCF",
+  "accent": "#CF6F8C",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172622",
+  "text_muted": "#5E7870",
+  "grid": "#D7E0DD",
+  "glow": "#6FCFB2"
+}

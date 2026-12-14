@@ -1,0 +1,17 @@
+{
+  "id": "eco_216_pale",
+  "name": "Eco Violet Pale",
+  "base": "#080C11",
+  "surface": "#10161E",
+  "surface_alt": "#19222E",
+  "primary": "#8BA5CC",
+  "secondary": "#9C8BCC",
+  "accent": "#CCB28B",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F2F4",
+  "text_muted": "#9BA4B0",
+  "grid": "#313B49",
+  "glow": "#8BA5CC"
+}

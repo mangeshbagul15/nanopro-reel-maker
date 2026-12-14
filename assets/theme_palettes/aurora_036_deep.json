@@ -1,0 +1,17 @@
+{
+  "id": "aurora_036_deep",
+  "name": "Aurora Amber Deep",
+  "base": "#110E08",
+  "surface": "#1E1810",
+  "surface_alt": "#2E2619",
+  "primary": "#DA952D",
+  "secondary": "#ACDA2D",
+  "accent": "#2D72DA",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F3F1",
+  "text_muted": "#B0A89B",
+  "grid": "#494031",
+  "glow": "#DA952D"
+}

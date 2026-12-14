@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -20,6 +21,15 @@ except Exception:
 _ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 _DEFAULT_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 _DEFAULT_FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+# Only these manifest captions_ui families are bar/pill shaped. Square or
+# multi-row components (kpi_stat, progress_ring, checklist, banners...) look
+# broken when forced into the single caption bar, so they fall back to the
+# plain drawn pill.
+_CAPTION_BAR_FAMILIES = (
+    "caption_card", "lower_third", "highlight_pill", "progress_bar", "tag_chip",
+    "number_badge", "step_badge", "quote_card", "pro_tip",
+    "follow_cta", "save_cta", "subscribe_cta",
+)
 
 
 @lru_cache(maxsize=256)
@@ -39,9 +49,14 @@ def _font(size: int, bold: bool = False, path: Optional[str] = None):
     return ImageFont.load_default()
 
 
-@lru_cache(maxsize=96)
-def _raster_svg(path: str, width: int, height: int, tint: Optional[str] = None) -> Optional[Image.Image]:
-    """Rasterise a manifest asset SVG once per (path, size, tint) via Rust resvg_py."""
+@lru_cache(maxsize=128)
+def _raster_svg(path: str, width: int, height: int, tint: Optional[str] = None, strip_text: bool = False) -> Optional[Image.Image]:
+    """Rasterise a manifest asset SVG once per (path, size, tint, strip_text).
+
+    ``strip_text`` removes the demo copy baked into manifest UI templates (e.g.
+    "Dynamic Caption", "72%") so a component can serve as a clean backdrop
+    instead of printing placeholder text over the real content.
+    """
     if not _HAS_RESVG or not path:
         return None
     full = Path(path)
@@ -53,6 +68,9 @@ def _raster_svg(path: str, width: int, height: int, tint: Optional[str] = None) 
         return None
     if tint and "currentColor" in text:
         text = text.replace("currentColor", tint)
+    if strip_text:
+        text = re.sub(r"<text\b[^>]*>.*?</text>", "", text, flags=re.DOTALL)
+        text = re.sub(r"<text\b[^>]*/>", "", text)
     try:
         png = resvg_py.svg_to_bytes(text, width=int(width), height=int(height))
         return Image.open(io.BytesIO(png)).convert("RGBA")
@@ -97,6 +115,29 @@ def _paste_scaled(img: Image.Image, art: Optional[Image.Image], cx: int, cy: int
 def _fit(text: str, limit: int = 24) -> str:
     value = " ".join(str(text or "").split())
     return value if len(value) <= limit else value[: max(1, limit - 1)] + "…"
+
+
+def _wrap(text: str, max_chars: int, max_lines: int = 2) -> List[str]:
+    """Wrap ``text`` into at most ``max_lines`` lines of about ``max_chars``."""
+    words = str(text or "").split()
+    if not words:
+        return [""]
+    max_chars = max(3, int(max_chars))
+    lines: List[str] = []
+    current = ""
+    for word in words:
+        if not current:
+            current = word
+        elif len(current) + 1 + len(word) <= max_chars:
+            current = f"{current} {word}"
+        else:
+            lines.append(current)
+            current = word
+    lines.append(current)
+    if len(lines) > max_lines:
+        lines = lines[:max_lines]
+        lines[-1] = _fit(f"{lines[-1]} …", max_chars)
+    return lines
 
 
 def _hex_rgb(value: Any, fallback: tuple[int, int, int] = (56, 189, 248)) -> tuple[int, int, int]:
@@ -191,15 +232,43 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     inset = int(width * 0.10)
     ix0, ix1 = bx0 + inset, bx1 - inset
 
+    def block_text(cx: int, cy: int, w: int, h: int, text: str, size_hi: int, fill=white, icon_reserve: int = 0) -> None:
+        """Draw label text wrapped and auto-shrunk so it always fits inside a box."""
+        avail_w = max(24, w - icon_reserve - int(w * 0.10))
+        avail_h = max(14, h - int(h * 0.18))
+        size = max(10, int(size_hi))
+        fnt = font(size, True)
+        lines = _wrap(text, max(4, int(avail_w / (size * 0.60))), 2)
+        for trial in range(size, 6, -1):
+            fnt = font(trial, True)
+            lines = _wrap(text, max(4, int(avail_w / (trial * 0.60))), 2)
+            widest = max((d.textlength(line, font=fnt) for line in lines), default=0.0)
+            size = trial
+            if widest <= avail_w and len(lines) * trial * 1.2 <= avail_h:
+                break
+        # Manifest display fonts are wider than DejaVu, so a label can still be
+        # too wide at the smallest size; trim it until it can never spill out.
+        widest = max((d.textlength(line, font=fnt) for line in lines), default=0.0)
+        guard = 0
+        while lines and widest > avail_w and guard < 24:
+            lines = [_fit(line, max(3, len(line) - 1)) for line in lines]
+            widest = max((d.textlength(line, font=fnt) for line in lines), default=0.0)
+            guard += 1
+        lh = size * 1.2
+        y0 = cy - (len(lines) - 1) * lh / 2
+        for i, line in enumerate(lines):
+            d.text((cx, y0 + i * lh), line, anchor="mm", font=fnt, fill=fill)
+
     def node_box(x: int, y: int, w: int, h: int, color: tuple[int, int, int], label: str, focused: bool = False, icon_idx: Optional[int] = None) -> None:
         box = (x - w // 2, y - h // 2, x + w // 2, y + h // 2)
         fill = _shade(color, 0.42) if focused else _shade(bg1, 1.15)
         d.rounded_rectangle(box, radius=16, fill=fill, outline=color, width=4 if focused else 2)
-        text_x = x
+        text_cx, icon_reserve = x, 0
         if icon_idx is not None and icons:
-            node_spots.append((x - int(w * 0.30), y, int(h * 0.6), icon_idx))
-            text_x = x + int(w * 0.10)
-        d.text((text_x, y), _fit(label, 15), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
+            icon_reserve = int(w * 0.30)
+            node_spots.append((x - int(w * 0.30), y, int(h * 0.50), icon_idx))
+            text_cx = x + int(icon_reserve * 0.45)
+        block_text(text_cx, y, w, h, label, max(15, int(width * .015)), icon_reserve=icon_reserve)
 
     def travel(x1: int, y1: int, x2: int, y2: int, color: tuple[int, int, int], offset: float = 0.0) -> None:
         d.line((x1, y1, x2, y2), fill=_shade(color, 0.5), width=max(6, int(width * .009)))
@@ -221,7 +290,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             ly = ay - int(height * .075) if up else ay + int(height * .075)
             stem_end = ly + int(height * .022) if up else ly - int(height * .022)
             d.line((x, ay, x, stem_end), fill=_shade(a2, .7), width=3)
-            node_box(x, ly, int(width * .18), int(height * .058), accents[i % 4], node_labels[i], i == (scene_idx - 1) % count, i)
+            node_box(x, ly, int(width * .19), int(height * .062), accents[i % 4], node_labels[i], i == (scene_idx - 1) % count, i if count <= 3 else None)
             d.ellipse((x - 7, ay - 7, x + 7, ay + 7), fill=white)
         phx = int(bx0 + (bx1 - bx0) * phase)
         d.line((phx, ay - int(height * .10), phx, ay + int(height * .10)), fill=a3, width=3)
@@ -241,10 +310,15 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             y = rcy + int(r * math.sin(ba))
             pulse = max(7, int(width * .008 * (0.7 + 0.5 * (0.5 + 0.5 * math.sin(2 * math.pi * (phase + i * .2))))))
             d.ellipse((x - pulse, y - pulse, x + pulse, y + pulse), fill=accents[i % 4])
-            d.text((rcx, rcy + maxr + 26 + i * int(height * .026)), _fit(node_labels[i], 22), anchor="mm", font=font(max(13, int(width * .013)), True), fill=white)
+            lab_r = r + int(maxr * 0.16) + 26
+            lx = rcx + int(lab_r * math.cos(ba))
+            ly = rcy + int(lab_r * math.sin(ba))
+            lx = max(bx0 + int(width * .06), min(bx1 - int(width * .06), lx))
+            ly = max(by0 + 14, min(by1 - 14, ly))
+            d.text((lx, ly), _fit(node_labels[i], 18), anchor="mm", font=font(max(12, int(width * .0125)), True), fill=white)
     elif archetype == "hub":
         hcx, hcy = cx, (by0 + by1) // 2
-        rad = int(min(bx1 - bx0, by1 - by0) * 0.30)
+        rad = int(min(bx1 - bx0, by1 - by0) * 0.34)
         for i in range(count):
             ang = -math.pi / 2 + 2 * math.pi * i / max(1, count) + phase * 0.4
             x = hcx + int(rad * math.cos(ang))
@@ -254,8 +328,8 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             ang = -math.pi / 2 + 2 * math.pi * i / max(1, count) + phase * 0.4
             x = hcx + int(rad * math.cos(ang))
             y = hcy + int(rad * math.sin(ang))
-            node_box(x, y, int(width * .19), int(height * .058), accents[i % 4], node_labels[i], False, i)
-        hw, hh = int(width * .28), int(height * .092)
+            node_box(x, y, int(width * .21), int(height * .062), accents[i % 4], node_labels[i], False, i if count <= 3 else None)
+        hw, hh = int(width * .27), int(height * .092)
         d.rounded_rectangle((hcx - hw // 2, hcy - hh // 2, hcx + hw // 2, hcy + hh // 2), radius=18, fill=_shade(a1, .34), outline=a1, width=4)
         d.text((hcx, hcy), _fit(domain_label or title, 15), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
     elif archetype == "layers":
@@ -275,25 +349,38 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
                 text_x = cx + int(width * .03)
             d.text((text_x, y), _fit(node_labels[i], 24), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
     elif archetype == "compare":
-        split = max(1, (count + 1) // 2)
-        left_labels = node_labels[:split]
-        right_labels = node_labels[split:] or [node_labels[-1]]
-        lw = int((bx1 - bx0) * 0.42)
-        lx, rx = bx0 + lw // 2, bx1 - lw // 2
-        for x, group, color in ((lx, left_labels, a1), (rx, right_labels, a2)):
-            d.rounded_rectangle((x - lw // 2, by0, x + lw // 2, by1), radius=18, fill=_shade(bg1, 1.15), outline=_shade(color, .7), width=3)
-            for i, label in enumerate(group):
-                yy = by0 + int((by1 - by0) * (i + 1) / (len(group) + 1))
-                d.rounded_rectangle((x - lw // 2 + 16, yy - int(height * .03), x + lw // 2 - 16, yy + int(height * .03)), radius=10, fill=_shade(color, .32), outline=color, width=2)
-                d.text((x, yy), _fit(label, 18), anchor="mm", font=font(max(14, int(width * .014)), True), fill=white)
-        d.text((cx, (by0 + by1) // 2), "VS", anchor="mm", font=font(max(18, int(width * .02)), True), fill=a3)
+        cols = max(1, min(4, count))
+        labels_c = node_labels[:cols]
+        span = bx1 - bx0
+        pad_x = int(span * 0.035) if cols > 1 else 0
+        col_w = (span - pad_x * (cols - 1)) // cols
+        top = by0 + int((by1 - by0) * 0.05)
+        bot = by1 - int((by1 - by0) * 0.05)
+        for i in range(cols):
+            x0 = bx0 + i * (col_w + pad_x)
+            col = accents[i % 4]
+            focused = i == (scene_idx - 1) % cols
+            d.rounded_rectangle((x0, top, x0 + col_w, bot), radius=18,
+                                fill=_shade(col, .30) if focused else _shade(bg1, 1.15),
+                                outline=col, width=4 if focused else 2)
+            d.rounded_rectangle((x0, top, x0 + col_w, top + int(height * .045)), radius=14, fill=_shade(col, .5))
+            block_text(x0 + col_w // 2, (top + bot) // 2 + int(height * .01), col_w, bot - top - int(height * .06), labels_c[i], max(14, int(width * .015)))
+            if cols == 2 and i == 0:
+                d.text((x0 + col_w + pad_x // 2, (top + bot) // 2), "VS", anchor="mm", font=font(max(16, int(width * .017)), True), fill=a3)
     else:  # pipeline (default)
-        xs = [int(ix0 + (ix1 - ix0) * (i / max(1, count - 1))) for i in range(count)] if count > 1 else [cx]
+        span0, span1 = bx0 + int(width * .02), bx1 - int(width * .02)
+        slot = (span1 - span0) / max(1, count)
+        box_w = int(min(width * .21, slot * 0.94))
+        box_h = int(height * .09)
+        xs = [int(span0 + slot * (i + 0.5)) for i in range(count)]
         ny = (by0 + by1) // 2
         for i in range(count - 1):
-            travel(xs[i] + int(width * .055), ny, xs[i + 1] - int(width * .055), ny, accents[i % 4], i * 0.16)
+            travel(xs[i] + box_w // 2, ny, xs[i + 1] - box_w // 2, ny, accents[i % 4], i * 0.16)
+        # With 4 tight stages across a 9:16 frame the inline icon competes with the
+        # label, so only keep icons when the boxes are roomy (2-3 stages).
+        use_icons = count <= 3
         for i, x in enumerate(xs):
-            node_box(x, ny, int(width * .18), int(height * .075), accents[i % 4], node_labels[i], i == (scene_idx - 1) % count, i)
+            node_box(x, ny, box_w, box_h, accents[i % 4], node_labels[i], i == (scene_idx - 1) % count, i if use_icons else None)
 
     if icons and node_spots:
         for (nx, sny, edge, icon_idx) in node_spots:
@@ -325,12 +412,18 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     cap_cy = int(height * .8275)
     d.rounded_rectangle((cap_x0, int(height * .80), cap_x1, int(height * .855)), radius=14, fill=_shade(bg0, 1.05), outline=_shade(a1, .6), width=2)
     cap_color = white
-    cap_art = _raster_svg(caption_asset, cap_x1 - cap_x0, int(height * .055)) if caption_asset else None
-    if cap_art is not None:
-        avg = cap_art.convert("RGB").resize((1, 1), Image.Resampling.BILINEAR).getpixel((0, 0))
-        img = _paste_scaled(img, cap_art, cx, cap_cy, target_w=cap_x1 - cap_x0)
-        d = ImageDraw.Draw(img)
-        cap_color = bg0 if _is_light(avg) else white
+    cap_w, cap_h = cap_x1 - cap_x0, int(height * .055)
+    cap_family = Path(str(caption_asset)).stem.lower() if caption_asset else ""
+    if any(cap_family.startswith(prefix) for prefix in _CAPTION_BAR_FAMILIES):
+        cap_art = _raster_svg(caption_asset, cap_w, cap_h, strip_text=True)
+        if cap_art is not None:
+            # Fit the bar-shaped template exactly into the bar so its baked demo
+            # text is gone and it can never spill over the rest of the frame.
+            cap_art = ImageOps.fit(cap_art.convert("RGBA"), (cap_w, cap_h), method=Image.Resampling.LANCZOS)
+            avg = cap_art.convert("RGB").resize((1, 1), Image.Resampling.BILINEAR).getpixel((0, 0))
+            img = _paste_scaled(img, cap_art, cx, cap_cy)
+            d = ImageDraw.Draw(img)
+            cap_color = bg0 if _is_light(avg) else white
     d.text((cx, cap_cy), _fit(title, 34), anchor="mm", font=font(max(16, int(width * .017)), True), fill=cap_color)
     sy = int(height * .90)
     d.line((bx0, sy, bx1, sy), fill=_shade(a1, .35), width=6)

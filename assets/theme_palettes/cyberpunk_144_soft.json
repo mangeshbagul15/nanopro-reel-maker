@@ -1,0 +1,17 @@
+{
+  "id": "cyberpunk_144_soft",
+  "name": "Cyberpunk Cyan Soft",
+  "base": "#08110C",
+  "surface": "#101E16",
+  "surface_alt": "#192E22",
+  "primary": "#6FCF95",
+  "secondary": "#6FC9CF",
+  "accent": "#CF6FA9",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F2",
+  "text_muted": "#9BB0A4",
+  "grid": "#31493B",
+  "glow": "#6FCF95"
+}

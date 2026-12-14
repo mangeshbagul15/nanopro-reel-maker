@@ -1,0 +1,17 @@
+{
+  "id": "sand_090_vivid",
+  "name": "Sand Green Vivid",
+  "base": "#F7FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDF0EA",
+  "primary": "#96F23A",
+  "secondary": "#3AF259",
+  "accent": "#963AF2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F2617",
+  "text_muted": "#6B785E",
+  "grid": "#DBE0D7",
+  "glow": "#96F23A"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "noir_288_deep",
+  "name": "Noir Rose Deep",
+  "base": "#0F0811",
+  "surface": "#1B101E",
+  "surface_alt": "#2A192E",
+  "primary": "#B72DDA",
+  "secondary": "#DA2D89",
+  "accent": "#50DA2D",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F3F1F4",
+  "text_muted": "#AC9BB0",
+  "grid": "#453149",
+  "glow": "#B72DDA"
+}

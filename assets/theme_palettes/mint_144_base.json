@@ -1,0 +1,17 @@
+{
+  "id": "mint_144_base",
+  "name": "Mint Cyan Base",
+  "base": "#F5FAF7",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0ED",
+  "primary": "#52E08B",
+  "secondary": "#52D7E0",
+  "accent": "#E052A7",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#17261D",
+  "text_muted": "#5E7869",
+  "grid": "#D7E0DA",
+  "glow": "#52E08B"
+}

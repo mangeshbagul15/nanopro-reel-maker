@@ -1,0 +1,17 @@
+{
+  "id": "aurora_162_pale",
+  "name": "Aurora Sky Pale",
+  "base": "#08110F",
+  "surface": "#101E1A",
+  "surface_alt": "#192E28",
+  "primary": "#8BCCB8",
+  "secondary": "#8BB4CC",
+  "accent": "#CC8B9E",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F3",
+  "text_muted": "#9BB0AA",
+  "grid": "#314942",
+  "glow": "#8BCCB8"
+}

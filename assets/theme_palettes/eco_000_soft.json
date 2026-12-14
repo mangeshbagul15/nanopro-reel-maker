@@ -1,0 +1,17 @@
+{
+  "id": "eco_000_soft",
+  "name": "Eco Red Soft",
+  "base": "#110808",
+  "surface": "#1E1010",
+  "surface_alt": "#2E1919",
+  "primary": "#CF6F6F",
+  "secondary": "#CFAF6F",
+  "accent": "#6FCFCF",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F1F1",
+  "text_muted": "#B09B9B",
+  "grid": "#493131",
+  "glow": "#CF6F6F"
+}

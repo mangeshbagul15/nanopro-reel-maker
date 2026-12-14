@@ -283,6 +283,176 @@ def _apply_voice_language(scenes: List[Dict[str, Any]], topic: str, voice: str) 
     return scenes
 
 
+# --- LLM content planner (AI Director) ---------------------------------------
+# The deterministic stage list above only fixes the *visuals*. This planner asks
+# the AI Director (Gemini -> Groq, same keys the legacy director uses) to write
+# the real, topic-specific title / on-screen blocks / spoken narration for every
+# scene so the reel actually teaches the user's question. When no API key is
+# configured (or the call fails) it returns ``None`` and the caller falls back to
+# the deterministic template, so the pipeline never breaks.
+def _content_language(voice: str) -> str:
+    """Map the selected voice to the narration language for the content planner."""
+    v = str(voice or "").lower()
+    if v.startswith("hi-") or v.endswith("|hi") or "hindi" in v:
+        return "hi"
+    if v.startswith("mr-") or v.endswith("|mr") or "marathi" in v:
+        return "mr"
+    return "en"
+
+
+def _parse_json_object(text: str) -> Optional[Dict[str, Any]]:
+    """Extract the first JSON object from an LLM response (tolerates code fences)."""
+    if not text:
+        return None
+    start = text.find("{")
+    end = text.rfind("}")
+    if start < 0 or end <= start:
+        return None
+    try:
+        obj = json.loads(text[start:end + 1])
+    except (ValueError, TypeError):
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
+def _llm_complete(prompt: str) -> str:
+    """Single-shot completion via Gemini, then Groq. Returns '' when unavailable."""
+    try:
+        from core.config import GEMINI_API_KEY, GROQ_API_KEY
+    except Exception:
+        return ""
+
+    if GEMINI_API_KEY:
+        try:
+            from google import genai
+
+            client = genai.Client(api_key=GEMINI_API_KEY)
+            res = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+            text = (getattr(res, "text", "") or "").strip()
+            if text:
+                return text
+        except Exception:
+            pass
+    if GROQ_API_KEY:
+        try:
+            from groq import Groq
+
+            client = Groq(api_key=GROQ_API_KEY)
+            res = client.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[{"role": "user", "content": prompt}],
+                temperature=0.7,
+            )
+            return (res.choices[0].message.content or "").strip()
+        except Exception:
+            pass
+    return ""
+
+
+def _llm_plan_scenes(
+    topic: str, scene_count: int, duration_mode: str, voice: str
+) -> Optional[List[Dict[str, Any]]]:
+    """Ask the AI Director to author the real content for ``scene_count`` scenes.
+
+    Returns a list of ``{title, subtitle, blocks, narration, narration_hinglish}``
+    or ``None`` when no LLM is reachable (caller then keeps the template).
+    """
+    if scene_count <= 0:
+        return None
+    lang = _content_language(voice)
+    if lang == "hi":
+        narration_rule = (
+            "Write `narration` in natural conversational Hindi using Devanagari for the Hindi "
+            "grammar words mixed seamlessly with crisp English technical terms. Also set "
+            "`narration_hinglish` to the exact Roman (Latin) version of the same narration for captions."
+        )
+    elif lang == "mr":
+        narration_rule = (
+            "Write `narration` in natural conversational Marathi using Devanagari for the Marathi "
+            "grammar words mixed with crisp English technical terms. Also set `narration_hinglish` "
+            "to the exact Roman (Latin) version of the same narration for captions."
+        )
+    else:
+        narration_rule = (
+            "Write `narration` in natural, punchy English and set `narration_hinglish` to the exact same text."
+        )
+
+    pacing = {
+        "short": "Keep every narration very tight (1 to 2 short sentences).",
+        "standard": "Keep every narration concise (2 to 3 sentences).",
+        "deep_dive": "Use richer, deeper explanations (3 to 4 sentences per scene).",
+    }.get(str(duration_mode), "")
+
+    prompt = (
+        "You are NanoPro, a script writer for 9:16 vertical tech reels (Reels / Shorts).\n"
+        f"TOPIC: {topic}\n"
+        f"Write EXACTLY {scene_count} scenes that genuinely teach this topic, in order "
+        "(a hook, then the real explanation, then a takeaway).\n"
+        + (pacing + "\n" if pacing else "")
+        + "Return STRICT JSON only, no markdown:\n"
+        '{"scenes":[{"title":"..","subtitle":"..","blocks":["..","..",".."],'
+        '"narration":"..","narration_hinglish":".."}]}\n'
+        "Rules:\n"
+        "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
+        "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
+        "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming the concrete concepts on screen "
+        "(e.g. 'INNER JOIN', 'matching keys only', 'unmatched right -> NULL').\n"
+        "- narration: 2 to 3 spoken sentences that actually explain THIS part of the topic, "
+        "not boilerplate. " + narration_rule + "\n"
+        "- Keep all on-screen text (title/subtitle/blocks) in crisp English.\n"
+        "JSON only."
+    )
+
+    obj = _parse_json_object(_llm_complete(prompt))
+    if not obj:
+        return None
+    raw = obj.get("scenes")
+    if not isinstance(raw, list) or not raw:
+        return None
+
+    planned: List[Dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, Mapping):
+            continue
+        blocks_raw = item.get("blocks")
+        blocks = [str(b).strip() for b in blocks_raw if str(b).strip()][:4] if isinstance(blocks_raw, list) else []
+        planned.append(
+            {
+                "title": str(item.get("title") or "").strip(),
+                "subtitle": str(item.get("subtitle") or "").strip(),
+                "blocks": blocks,
+                "narration": str(item.get("narration") or "").strip(),
+                "narration_hinglish": str(item.get("narration_hinglish") or "").strip(),
+            }
+        )
+    planned = [p for p in planned if p["title"] or p["narration"]]
+    return planned or None
+
+
+def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[str, Any]]) -> None:
+    """Overwrite each scene's on-screen text, narration and duration from the AI plan."""
+    for idx, scene in enumerate(scenes):
+        entry = plan[idx % len(plan)]
+        data = scene.setdefault("visual_data", {})
+        title = str(entry.get("title") or "").strip()
+        if title:
+            data["title"] = title[:42]
+        subtitle = str(entry.get("subtitle") or "").strip()
+        if subtitle:
+            data["subtitle"] = subtitle[:48]
+        blocks = [str(b).strip()[:40] for b in (entry.get("blocks") or []) if str(b).strip()][:4]
+        if blocks:
+            data["blocks"] = [{"label": b, "text": b} for b in blocks]
+            data["nodes"] = [{"label": b} for b in blocks]
+        narration = str(entry.get("narration") or "").strip()
+        if narration:
+            scene["narration"] = narration
+            scene["narration_hinglish"] = str(entry.get("narration_hinglish") or "").strip() or narration
+        # Re-measure the estimate from the resolved narration so scenes get varied timing.
+        words = len([w for w in str(scene.get("narration") or "").split() if any(ch.isalnum() for ch in w)])
+        scene["duration"] = round(max(2.0, words / 2.4), 2)
+
+
 # --- Topic domain planner ----------------------------------------------------
 # The New flow must produce a genuinely different reel for every topic. A topic
 # is classified into a domain which selects a palette, a kicker and a rotating
@@ -431,6 +601,11 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     # The sidebar Duration control must actually change the reel: short/standard/
     # deep_dive shift the number of scenes around the complexity-derived baseline.
     stage_count = max(3, min(8, base_count + {"short": -1, "standard": 0, "deep_dive": 2}.get(str(duration_mode), 0)))
+    # Ask the AI Director for the real content first; when it answers, the number
+    # of scenes it returns becomes authoritative so the depth follows the topic.
+    plan = _llm_plan_scenes(text, stage_count, duration_mode, voice)
+    if plan:
+        stage_count = max(3, min(12, len(plan)))
     risk = _topic_risk(text, terms)
     scenes: List[Dict[str, Any]] = []
     for idx in range(stage_count):
@@ -499,7 +674,10 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         "art_style": f"topic_{domain}",
         "scenes": scenes,
     }
-    _apply_voice_language(scenes, text, voice)
+    if plan:
+        _apply_plan_to_scenes(scenes, plan)
+    else:
+        _apply_voice_language(scenes, text, voice)
     selection = _inject_assets(scenes, text, domain)
     timeline["assets"] = {
         "palette": selection["palette_entry"],
@@ -507,6 +685,16 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         "font": selection["font"],
         "summary": asset_summary(selection),
     }
+    # Sequential pre-render timeline so the blueprint storyboard shows real
+    # start/end times instead of 0.00 (refined against measured TTS audio later).
+    cursor = 0.0
+    for scene in scenes:
+        dur = max(0.5, _num(scene.get("duration"), 3.0))
+        scene["start_time"] = round(cursor, 3)
+        cursor += dur
+        scene["end_time"] = round(cursor, 3)
+        scene["duration"] = round(dur, 3)
+    timeline["total_duration_sec"] = round(cursor, 2)
     validate_new_timeline(timeline)
     return timeline
 

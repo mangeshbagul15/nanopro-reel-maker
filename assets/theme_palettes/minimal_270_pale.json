@@ -1,0 +1,17 @@
+{
+  "id": "minimal_270_pale",
+  "name": "Minimal Pink Pale",
+  "base": "#F7F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDEAF0",
+  "primary": "#9D8AB0",
+  "secondary": "#B08AAA",
+  "accent": "#9DB08A",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F1726",
+  "text_muted": "#6B5E78",
+  "grid": "#DBD7E0",
+  "glow": "#9D8AB0"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "carbon_108_pale",
+  "name": "Carbon Emerald Pale",
+  "base": "#0A1108",
+  "surface": "#131E10",
+  "surface_alt": "#1D2E19",
+  "primary": "#98CC8B",
+  "secondary": "#8BCCA9",
+  "accent": "#BF8BCC",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F1",
+  "text_muted": "#9FB09B",
+  "grid": "#364931",
+  "glow": "#98CC8B"
+}

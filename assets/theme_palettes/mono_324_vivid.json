@@ -1,0 +1,17 @@
+{
+  "id": "mono_324_vivid",
+  "name": "Mono Brown Vivid",
+  "base": "#11080E",
+  "surface": "#1E1018",
+  "surface_alt": "#2E1926",
+  "primary": "#C4689F",
+  "secondary": "#C46E68",
+  "accent": "#68C48D",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F1F3",
+  "text_muted": "#B09BA8",
+  "grid": "#493140",
+  "glow": "#C4689F"
+}

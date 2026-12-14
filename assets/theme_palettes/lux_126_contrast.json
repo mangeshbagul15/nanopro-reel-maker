@@ -1,0 +1,17 @@
+{
+  "id": "lux_126_contrast",
+  "name": "Luxury Teal Contrast",
+  "base": "#081109",
+  "surface": "#101E11",
+  "surface_alt": "#192E1B",
+  "primary": "#33E645",
+  "secondary": "#33E6BD",
+  "accent": "#E633D4",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F1",
+  "text_muted": "#9BB09D",
+  "grid": "#314933",
+  "glow": "#33E645"
+}

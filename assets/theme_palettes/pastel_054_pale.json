@@ -1,0 +1,17 @@
+{
+  "id": "pastel_054_pale",
+  "name": "Pastel Yellow Pale",
+  "base": "#FAF9F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EFEA",
+  "primary": "#C3BB77",
+  "secondary": "#98C377",
+  "accent": "#777FC3",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262517",
+  "text_muted": "#78755E",
+  "grid": "#E0DFD7",
+  "glow": "#C3BB77"
+}

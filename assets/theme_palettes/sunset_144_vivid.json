@@ -1,0 +1,17 @@
+{
+  "id": "sunset_144_vivid",
+  "name": "Sunset Cyan Vivid",
+  "base": "#08110C",
+  "surface": "#101E16",
+  "surface_alt": "#192E22",
+  "primary": "#3AF284",
+  "secondary": "#3AE6F2",
+  "accent": "#F23AA8",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F2",
+  "text_muted": "#9BB0A4",
+  "grid": "#31493B",
+  "glow": "#3AF284"
+}

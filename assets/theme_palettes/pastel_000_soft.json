@@ -1,0 +1,17 @@
+{
+  "id": "pastel_000_soft",
+  "name": "Pastel Red Soft",
+  "base": "#FAF5F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEA",
+  "primary": "#C95B5B",
+  "secondary": "#C9A45B",
+  "accent": "#5BC9C9",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261717",
+  "text_muted": "#785E5E",
+  "grid": "#E0D7D7",
+  "glow": "#C95B5B"
+}

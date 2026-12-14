@@ -1,0 +1,17 @@
+{
+  "id": "pastel_036_base",
+  "name": "Pastel Amber Base",
+  "base": "#FAF8F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EEEA",
+  "primary": "#DD9C3C",
+  "secondary": "#B2DD3C",
+  "accent": "#3C7CDD",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262017",
+  "text_muted": "#786E5E",
+  "grid": "#E0DCD7",
+  "glow": "#DD9C3C"
+}

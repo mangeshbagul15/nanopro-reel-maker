@@ -1,0 +1,17 @@
+{
+  "id": "mono_252_vivid",
+  "name": "Mono Fuchsia Vivid",
+  "base": "#0A0811",
+  "surface": "#13101E",
+  "surface_alt": "#1D192E",
+  "primary": "#7A68C4",
+  "secondary": "#B868C4",
+  "accent": "#B2C468",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F1F4",
+  "text_muted": "#9F9BB0",
+  "grid": "#363149",
+  "glow": "#7A68C4"
+}

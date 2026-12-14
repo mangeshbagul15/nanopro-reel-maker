@@ -1,0 +1,17 @@
+{
+  "id": "candy_324_deep",
+  "name": "Candy Brown Deep",
+  "base": "#FAF5F8",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEE",
+  "primary": "#CD248A",
+  "secondary": "#CD2F24",
+  "accent": "#24CD68",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261720",
+  "text_muted": "#785E6E",
+  "grid": "#E0D7DC",
+  "glow": "#CD248A"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "candy_216_pale",
+  "name": "Candy Violet Pale",
+  "base": "#F5F7FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEDF0",
+  "primary": "#7796C3",
+  "secondary": "#8B77C3",
+  "accent": "#C3A577",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#171D26",
+  "text_muted": "#5E6978",
+  "grid": "#D7DAE0",
+  "glow": "#7796C3"
+}

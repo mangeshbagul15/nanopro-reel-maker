@@ -1,0 +1,17 @@
+{
+  "id": "steel_342_deep",
+  "name": "Steel Graphite Deep",
+  "base": "#11080B",
+  "surface": "#1E1014",
+  "surface_alt": "#2E191F",
+  "primary": "#DA2D61",
+  "secondary": "#DA6D2D",
+  "accent": "#2DDAA6",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F1F2",
+  "text_muted": "#B09BA1",
+  "grid": "#493138",
+  "glow": "#DA2D61"
+}

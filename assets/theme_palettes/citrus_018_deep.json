@@ -1,0 +1,17 @@
+{
+  "id": "citrus_018_deep",
+  "name": "Citrus Orange Deep",
+  "base": "#FAF6F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0ECEA",
+  "primary": "#DA612D",
+  "secondary": "#DAD42D",
+  "accent": "#2DA6DA",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261C17",
+  "text_muted": "#78665E",
+  "grid": "#E0DAD7",
+  "glow": "#DA612D"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "carbon_162_vivid",
+  "name": "Carbon Sky Vivid",
+  "base": "#08110F",
+  "surface": "#101E1A",
+  "surface_alt": "#192E28",
+  "primary": "#3AF2BB",
+  "secondary": "#3AAEF2",
+  "accent": "#F23A71",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F3",
+  "text_muted": "#9BB0AA",
+  "grid": "#314942",
+  "glow": "#3AF2BB"
+}

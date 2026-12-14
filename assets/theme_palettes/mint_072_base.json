@@ -1,0 +1,17 @@
+{
+  "id": "mint_072_base",
+  "name": "Mint Lime Base",
+  "base": "#F9FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFF0EA",
+  "primary": "#C4E052",
+  "secondary": "#65E052",
+  "accent": "#6E52E0",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#232617",
+  "text_muted": "#73785E",
+  "grid": "#DEE0D7",
+  "glow": "#C4E052"
+}

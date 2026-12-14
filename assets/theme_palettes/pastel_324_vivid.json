@@ -1,0 +1,17 @@
+{
+  "id": "pastel_324_vivid",
+  "name": "Pastel Brown Vivid",
+  "base": "#FAF5F8",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEE",
+  "primary": "#F0239E",
+  "secondary": "#F03023",
+  "accent": "#23F075",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261720",
+  "text_muted": "#785E6E",
+  "grid": "#E0D7DC",
+  "glow": "#F0239E"
+}

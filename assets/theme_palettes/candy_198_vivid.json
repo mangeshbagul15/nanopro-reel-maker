@@ -1,0 +1,17 @@
+{
+  "id": "candy_198_vivid",
+  "name": "Candy Indigo Vivid",
+  "base": "#F5F8FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEEF0",
+  "primary": "#23B3F0",
+  "secondary": "#2329F0",
+  "accent": "#F06023",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172226",
+  "text_muted": "#5E7078",
+  "grid": "#D7DDE0",
+  "glow": "#23B3F0"
+}

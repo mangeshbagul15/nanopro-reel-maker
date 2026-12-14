@@ -1,0 +1,17 @@
+{
+  "id": "sand_198_pale",
+  "name": "Sand Indigo Pale",
+  "base": "#F5F8FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEEF0",
+  "primary": "#8BB8CC",
+  "secondary": "#8B8DCC",
+  "accent": "#CC9E8B",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172226",
+  "text_muted": "#5E7078",
+  "grid": "#D7DDE0",
+  "glow": "#8BB8CC"
+}

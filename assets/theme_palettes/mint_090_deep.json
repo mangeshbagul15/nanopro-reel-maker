@@ -1,0 +1,17 @@
+{
+  "id": "mint_090_deep",
+  "name": "Mint Green Deep",
+  "base": "#F7FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDF0EA",
+  "primary": "#84DA2D",
+  "secondary": "#2DDA4A",
+  "accent": "#842DDA",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F2617",
+  "text_muted": "#6B785E",
+  "grid": "#DBE0D7",
+  "glow": "#84DA2D"
+}

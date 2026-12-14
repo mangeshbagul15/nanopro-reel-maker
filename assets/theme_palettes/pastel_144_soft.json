@@ -1,0 +1,17 @@
+{
+  "id": "pastel_144_soft",
+  "name": "Pastel Cyan Soft",
+  "base": "#F5FAF7",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0ED",
+  "primary": "#5BC987",
+  "secondary": "#5BC2C9",
+  "accent": "#C95B9D",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#17261D",
+  "text_muted": "#5E7869",
+  "grid": "#D7E0DA",
+  "glow": "#5BC987"
+}

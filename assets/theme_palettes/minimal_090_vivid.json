@@ -1,0 +1,17 @@
+{
+  "id": "minimal_090_vivid",
+  "name": "Minimal Green Vivid",
+  "base": "#F7FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDF0EA",
+  "primary": "#89BD56",
+  "secondary": "#56BD67",
+  "accent": "#8956BD",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F2617",
+  "text_muted": "#6B785E",
+  "grid": "#DBE0D7",
+  "glow": "#89BD56"
+}

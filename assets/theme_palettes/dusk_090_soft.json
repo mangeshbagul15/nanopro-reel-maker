@@ -1,0 +1,17 @@
+{
+  "id": "dusk_090_soft",
+  "name": "Dusk Green Soft",
+  "base": "#0D1108",
+  "surface": "#171E10",
+  "surface_alt": "#242E19",
+  "primary": "#9FCF6F",
+  "secondary": "#6FCF7F",
+  "accent": "#9F6FCF",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F2F4F1",
+  "text_muted": "#A6B09B",
+  "grid": "#3D4931",
+  "glow": "#9FCF6F"
+}

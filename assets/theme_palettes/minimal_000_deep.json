@@ -1,0 +1,17 @@
+{
+  "id": "minimal_000_deep",
+  "name": "Minimal Red Deep",
+  "base": "#FAF5F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEA",
+  "primary": "#A34E4E",
+  "secondary": "#A3874E",
+  "accent": "#4EA3A3",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261717",
+  "text_muted": "#785E5E",
+  "grid": "#E0D7D7",
+  "glow": "#A34E4E"
+}

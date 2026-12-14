@@ -1,0 +1,17 @@
+{
+  "id": "lux_198_pale",
+  "name": "Luxury Indigo Pale",
+  "base": "#080F11",
+  "surface": "#101A1E",
+  "surface_alt": "#19282E",
+  "primary": "#8BB8CC",
+  "secondary": "#8B8DCC",
+  "accent": "#CC9E8B",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F3F4",
+  "text_muted": "#9BAAB0",
+  "grid": "#314249",
+  "glow": "#8BB8CC"
+}

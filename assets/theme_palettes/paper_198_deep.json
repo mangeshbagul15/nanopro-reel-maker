@@ -1,0 +1,17 @@
+{
+  "id": "paper_198_deep",
+  "name": "Paper Indigo Deep",
+  "base": "#F5F8FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEEF0",
+  "primary": "#2DA6DA",
+  "secondary": "#2D33DA",
+  "accent": "#DA612D",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172226",
+  "text_muted": "#5E7078",
+  "grid": "#D7DDE0",
+  "glow": "#2DA6DA"
+}

@@ -12,7 +12,8 @@ ENV/
 
 # Output and temp assets
 output/
-assets/icons_cache/
+# assets/icons_cache/ is a curated, committed asset set (Iconify SVG library) -
+# the deployed app reads it directly, so it must ship with the repo.
 *.mp4
 *.mp3
 *.ass

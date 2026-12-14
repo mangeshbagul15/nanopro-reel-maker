@@ -1,0 +1,17 @@
+{
+  "id": "retro_036_contrast",
+  "name": "Retro Amber Contrast",
+  "base": "#110E08",
+  "surface": "#1E1810",
+  "surface_alt": "#2E2619",
+  "primary": "#E69F33",
+  "secondary": "#B7E633",
+  "accent": "#337BE6",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F3F1",
+  "text_muted": "#B0A89B",
+  "grid": "#494031",
+  "glow": "#E69F33"
+}

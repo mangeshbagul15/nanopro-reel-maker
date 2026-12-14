@@ -1,0 +1,17 @@
+{
+  "id": "candy_036_vivid",
+  "name": "Candy Amber Vivid",
+  "base": "#FAF8F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EEEA",
+  "primary": "#F09E23",
+  "secondary": "#B9F023",
+  "accent": "#2375F0",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262017",
+  "text_muted": "#786E5E",
+  "grid": "#E0DCD7",
+  "glow": "#F09E23"
+}

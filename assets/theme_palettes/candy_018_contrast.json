@@ -1,0 +1,17 @@
+{
+  "id": "candy_018_contrast",
+  "name": "Candy Orange Contrast",
+  "base": "#FAF6F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0ECEA",
+  "primary": "#E45A1E",
+  "secondary": "#E4DD1E",
+  "accent": "#1EA9E4",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261C17",
+  "text_muted": "#78665E",
+  "grid": "#E0DAD7",
+  "glow": "#E45A1E"
+}

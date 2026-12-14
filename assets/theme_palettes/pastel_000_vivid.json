@@ -1,0 +1,17 @@
+{
+  "id": "pastel_000_vivid",
+  "name": "Pastel Red Vivid",
+  "base": "#FAF5F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEA",
+  "primary": "#F02323",
+  "secondary": "#F0AC23",
+  "accent": "#23F0F0",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261717",
+  "text_muted": "#785E5E",
+  "grid": "#E0D7D7",
+  "glow": "#F02323"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "plum_018_soft",
+  "name": "Plum Orange Soft",
+  "base": "#110B08",
+  "surface": "#1E1410",
+  "surface_alt": "#2E1F19",
+  "primary": "#CF8C6F",
+  "secondary": "#CFCC6F",
+  "accent": "#6FB2CF",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F2F1",
+  "text_muted": "#B0A19B",
+  "grid": "#493831",
+  "glow": "#CF8C6F"
+}

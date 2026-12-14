@@ -1,0 +1,17 @@
+{
+  "id": "mint_288_vivid",
+  "name": "Mint Rose Vivid",
+  "base": "#F9F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFEAF0",
+  "primary": "#CD3AF2",
+  "secondary": "#F23A9C",
+  "accent": "#5FF23A",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#231726",
+  "text_muted": "#735E78",
+  "grid": "#DED7E0",
+  "glow": "#CD3AF2"
+}

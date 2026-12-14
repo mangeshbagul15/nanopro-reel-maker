@@ -1,0 +1,17 @@
+{
+  "id": "minimal_288_deep",
+  "name": "Minimal Rose Deep",
+  "base": "#F9F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFEAF0",
+  "primary": "#924EA3",
+  "secondary": "#A34E7B",
+  "accent": "#5FA34E",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#231726",
+  "text_muted": "#735E78",
+  "grid": "#DED7E0",
+  "glow": "#924EA3"
+}

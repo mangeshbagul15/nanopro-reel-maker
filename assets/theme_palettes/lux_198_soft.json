@@ -1,0 +1,17 @@
+{
+  "id": "lux_198_soft",
+  "name": "Luxury Indigo Soft",
+  "base": "#080F11",
+  "surface": "#101A1E",
+  "surface_alt": "#19282E",
+  "primary": "#6FB2CF",
+  "secondary": "#6F72CF",
+  "accent": "#CF8C6F",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F3F4",
+  "text_muted": "#9BAAB0",
+  "grid": "#314249",
+  "glow": "#6FB2CF"
+}

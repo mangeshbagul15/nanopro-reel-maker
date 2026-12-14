@@ -1,0 +1,17 @@
+{
+  "id": "magma_252_soft",
+  "name": "Magma Fuchsia Soft",
+  "base": "#0A0811",
+  "surface": "#13101E",
+  "surface_alt": "#1D192E",
+  "primary": "#826FCF",
+  "secondary": "#C36FCF",
+  "accent": "#BCCF6F",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F1F4",
+  "text_muted": "#9F9BB0",
+  "grid": "#363149",
+  "glow": "#826FCF"
+}

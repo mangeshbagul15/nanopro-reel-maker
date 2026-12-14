@@ -1,0 +1,17 @@
+{
+  "id": "pastel_234_soft",
+  "name": "Pastel Purple Soft",
+  "base": "#F5F6FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEBF0",
+  "primary": "#5B66C9",
+  "secondary": "#995BC9",
+  "accent": "#C9BE5B",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#171826",
+  "text_muted": "#5E6178",
+  "grid": "#D7D8E0",
+  "glow": "#5B66C9"
+}

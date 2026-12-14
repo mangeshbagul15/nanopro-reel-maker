@@ -1,0 +1,17 @@
+{
+  "id": "minimal_144_deep",
+  "name": "Minimal Cyan Deep",
+  "base": "#F5FAF7",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0ED",
+  "primary": "#4EA370",
+  "secondary": "#4E9DA3",
+  "accent": "#A34E81",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#17261D",
+  "text_muted": "#5E7869",
+  "grid": "#D7E0DA",
+  "glow": "#4EA370"
+}

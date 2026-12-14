@@ -1,0 +1,17 @@
+{
+  "id": "candy_054_soft",
+  "name": "Candy Yellow Soft",
+  "base": "#FAF9F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EFEA",
+  "primary": "#C9BE5B",
+  "secondary": "#8BC95B",
+  "accent": "#5B66C9",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262517",
+  "text_muted": "#78755E",
+  "grid": "#E0DFD7",
+  "glow": "#C9BE5B"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "retro_180_base",
+  "name": "Retro Blue Base",
+  "base": "#081111",
+  "surface": "#101E1E",
+  "surface_alt": "#192E2E",
+  "primary": "#52E0E0",
+  "secondary": "#5281E0",
+  "accent": "#E05252",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F4",
+  "text_muted": "#9BB0B0",
+  "grid": "#314949",
+  "glow": "#52E0E0"
+}

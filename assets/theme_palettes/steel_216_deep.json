@@ -1,0 +1,17 @@
+{
+  "id": "steel_216_deep",
+  "name": "Steel Violet Deep",
+  "base": "#080C11",
+  "surface": "#10161E",
+  "surface_alt": "#19222E",
+  "primary": "#2D72DA",
+  "secondary": "#5B2DDA",
+  "accent": "#DA952D",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F2F4",
+  "text_muted": "#9BA4B0",
+  "grid": "#313B49",
+  "glow": "#2D72DA"
+}

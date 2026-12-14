@@ -1,0 +1,17 @@
+{
+  "id": "minimal_054_pale",
+  "name": "Minimal Yellow Pale",
+  "base": "#FAF9F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EFEA",
+  "primary": "#B0AC8A",
+  "secondary": "#9BB08A",
+  "accent": "#8A8EB0",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262517",
+  "text_muted": "#78755E",
+  "grid": "#E0DFD7",
+  "glow": "#B0AC8A"
+}

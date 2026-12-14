@@ -48,9 +48,11 @@ for d in (ICONS_CACHE, MOTION_DIR, SFX_DIR, FONTS_DIR, PALETTE_DIR, CAPTION_DIR,
 from core.svg_engine import ICON_ALIASES, _safe_cache_name  # noqa: E402
 
 FTP = 8  # network timeout for icon/font fetches
-TARGET = 500
-ICON_TARGET = MOTION_TARGET = SFX_TARGET = FONT_TARGET = PALETTE_TARGET = TARGET
-CAPTION_TARGET = BG_TARGET = TARGET
+TARGET = 500        # fonts stay at 500 (Devanagari-ready UI set)
+BIG_TARGET = 3000   # every other category carries 3000 varied, topic-tagged assets
+ICON_TARGET = MOTION_TARGET = SFX_TARGET = PALETTE_TARGET = BIG_TARGET
+CAPTION_TARGET = BG_TARGET = BIG_TARGET
+FONT_TARGET = TARGET
 
 
 def pretty(key: str) -> str:
@@ -87,6 +89,86 @@ COLORS: list[tuple[str, str, str, list[str]]] = [
     ("black", "#0B1220", "neutral", ["black", "dark"]),
     ("bronze", "#B45309", "neutral", ["bronze", "warm"]),
 ]
+
+
+# ---------------------------------------------------------------------------
+# Data-engineering scenes (topic priority).
+# Every generated motion / caption / background is crossed with these scenes so
+# the library is genuinely rich in the topics the reels actually talk about
+# (pipelines, warehouses, streaming, ML, governance ...). Scene tags flow into
+# the manifest, so the matcher prefers topic-relevant artwork (zero hardcode).
+# ---------------------------------------------------------------------------
+DE_SCENES: list[tuple[str, list[str]]] = [
+    ("pipeline", ["pipeline", "etl", "workflow", "dag"]),
+    ("ingestion", ["ingestion", "ingest", "source", "connector"]),
+    ("warehouse", ["warehouse", "snowflake", "redshift", "bigquery"]),
+    ("lakehouse", ["lakehouse", "delta", "iceberg", "hudi"]),
+    ("streaming", ["streaming", "kafka", "realtime", "eventbus"]),
+    ("spark", ["spark", "bigdata", "batch", "distributed"]),
+    ("orchestration", ["airflow", "orchestration", "scheduler", "dag"]),
+    ("dbt", ["dbt", "transform", "model", "sql"]),
+    ("sql", ["sql", "query", "joins", "database"]),
+    ("python", ["python", "pandas", "numpy", "code"]),
+    ("scala", ["scala", "jvm", "functional", "spark"]),
+    ("machine_learning", ["ml", "model", "training", "sklearn"]),
+    ("llm", ["llm", "rag", "genai", "embedding"]),
+    ("mlops", ["mlops", "serving", "deployment", "monitoring"]),
+    ("vector_db", ["vector", "embedding", "similarity", "index"]),
+    ("data_quality", ["quality", "validation", "testing", "dq"]),
+    ("governance", ["governance", "catalog", "lineage", "compliance"]),
+    ("observability", ["observability", "monitoring", "logging", "metrics"]),
+    ("cloud", ["cloud", "aws", "gcp", "azure"]),
+    ("containers", ["containers", "docker", "kubernetes", "devops"]),
+    ("cdc", ["cdc", "replication", "debezium", "sync"]),
+    ("api", ["api", "rest", "graphql", "microservice"]),
+    ("analytics", ["analytics", "bi", "dashboard", "reporting"]),
+    ("forecasting", ["forecasting", "timeseries", "prediction", "trend"]),
+    ("security", ["security", "pii", "rbac", "encryption"]),
+]
+
+# Six accent colours (spread across success / warning / alert moods) crossed with
+# the 25 scenes x 20 archetypes yields a balanced, exactly-3000 palette.
+SCENE_COLOR_SLUGS = ["azure", "indigo", "violet", "amber", "crimson", "emerald"]
+SCENE_COLORS = [c for c in COLORS if c[0] in SCENE_COLOR_SLUGS]
+
+_WH_RE = re.compile(r'width="(\d+)"\s+height="(\d+)"')
+
+
+def _seed(*parts: str) -> int:
+    """Deterministic, process-stable seed derived from string parts."""
+    return sum((i + 1) * ord(ch) for i, part in enumerate(parts) for ch in part) % (2 ** 31)
+
+
+def _decorate(svg: str, label: str, accent: str, seed: int) -> str:
+    """Add a deterministic, scene-tagged decoration to a rendered SVG document.
+
+    This makes every (archetype x scene x colour) file genuinely unique (its own
+    seeded accent ticks) and surfaces the data-engineering topic as a small
+    corner chip — kept inside the layer-safe margins so it never clashes with
+    the reel's own captions.
+    """
+    m = _WH_RE.search(svg)
+    w = int(m.group(1)) if m else 1080
+    h = int(m.group(2)) if m else 1920
+    rng = np.random.default_rng(seed)
+    ticks = ""
+    for _ in range(8):
+        x = int(rng.integers(8, max(9, w - 60)))
+        y = int(rng.integers(8, max(9, h - 10)))
+        tw = int(rng.integers(18, max(19, int(w * 0.16))))
+        ticks += f'<rect x="{x}" y="{y}" width="{tw}" height="2" rx="1" fill="{accent}" opacity="0.10"/>'
+    fs = int(max(10, min(30, w / 52)))
+    th = int(fs * 1.8)
+    tw2 = int(16 + len(label) * fs * 0.62)
+    tx = int(w * 0.035)
+    ty = max(2, h - th - int(h * 0.03))
+    chip = (
+        f'<g opacity="0.5"><rect x="{tx}" y="{ty}" width="{tw2}" height="{th}" rx="{th // 2}" '
+        f'fill="none" stroke="{accent}" stroke-width="2"/>'
+        f'<text x="{tx + th // 2}" y="{ty + int(th * 0.72)}" fill="{accent}" '
+        f'font-family="monospace" font-size="{fs}">{label}</text></g>'
+    )
+    return svg.replace("</svg>", ticks + chip + "</svg>", 1)
 
 
 # ---------------------------------------------------------------------------
@@ -570,21 +652,34 @@ def build_motion() -> list[dict]:
                 "tags": tags, "role": "effect", "mood": "neutral", "category": "motion",
                 "use_when": tags, "avoid_with": [], "meta": {"source": "reference_etl"},
             })
+    # wipe previously generated overlays so the manifest count stays exact
+    for p in MOTION_DIR.glob("*.svg"):
+        p.unlink()
+    stop = False
     for slug, label, tags, fn in MOTION_ARCHETYPES:
-        for ci, (cslug, chex, cmood, ctags) in enumerate(COLORS):
-            if len(entries) >= MOTION_TARGET:
+        if stop:
+            break
+        for elt in SCENE_COLORS:  # 6 accent colours
+            if stop:
                 break
-            alt = COLORS[(ci + 5) % len(COLORS)][1]
-            (MOTION_DIR / f"{slug}_{cslug}.svg").write_text(fn(chex, alt), encoding="utf-8")
-            entries.append({
-                "id": f"motion.{slug}_{cslug}", "kind": "motion", "name": f"{label} {cslug.title()}",
-                "path": f"assets/3d_motion/{slug}_{cslug}.svg",
-                "tags": sorted(set(tags) | set(ctags) | {"3d", "overlay", "motion"}),
-                "role": "effect", "mood": cmood, "category": "motion",
-                "use_when": sorted(set(tags) | set(ctags))[:6],
-                "avoid_with": ["dense_code", "caption_dense"] if slug in _BUSY_MOTION else [],
-                "meta": {"archetype": slug, "color": cslug},
-            })
+            cslug, chex, cmood, ctags = elt
+            alt = COLORS[(COLORS.index(elt) + 8) % len(COLORS)][1]
+            for sc_slug, sc_tags in DE_SCENES:  # 25 data-engineering scenes
+                if len(entries) >= MOTION_TARGET:
+                    stop = True
+                    break
+                svg = _decorate(fn(chex, alt), sc_slug.upper(), chex, _seed(slug, cslug, sc_slug))
+                (MOTION_DIR / f"{slug}_{cslug}_{sc_slug}.svg").write_text(svg, encoding="utf-8")
+                entries.append({
+                    "id": f"motion.{slug}_{cslug}_{sc_slug}", "kind": "motion",
+                    "name": f"{label} {pretty(sc_slug)} {cslug.title()}",
+                    "path": f"assets/3d_motion/{slug}_{cslug}_{sc_slug}.svg",
+                    "tags": sorted(set(tags) | set(ctags) | set(sc_tags) | {"3d", "overlay", "motion", "de_scene"}),
+                    "role": "effect", "mood": cmood, "category": "motion",
+                    "use_when": sorted(set(tags) | set(sc_tags))[:6],
+                    "avoid_with": ["dense_code", "caption_dense"] if slug in _BUSY_MOTION else [],
+                    "meta": {"archetype": slug, "color": cslug, "scene": sc_slug},
+                })
     print(f"[motion] {len(entries)} overlays")
     return entries
 
@@ -645,6 +740,46 @@ def _mix(*parts) -> np.ndarray:
     for p in parts:
         out[: len(p)] += p
     return out
+
+
+def _note_seq(freqs, note_dur: float, kind: str = "sine", a: float = 0.004, d: float = 0.5) -> np.ndarray:
+    parts = [np.zeros(int(SR * 0.012), dtype=np.float32)]
+    for f in freqs:
+        parts.append(_tone(f, note_dur, kind, a, d))
+    return np.concatenate(parts)
+
+
+def _chord(root: float, intervals, dur: float) -> np.ndarray:
+    sig = np.zeros(int(SR * dur), dtype=np.float32)
+    for iv in intervals:
+        sig = _mix(sig, _tone(root * (2 ** (iv / 12)), dur, "sine", 0.008, 0.5))
+    return sig
+
+
+def _arp(root: float, pattern: str, note_dur: float) -> np.ndarray:
+    ivs = [0, 4, 7, 12]
+    if pattern == "down":
+        ivs = ivs[::-1]
+    elif pattern == "updown":
+        ivs = [0, 4, 7, 12, 7, 4]
+    elif pattern == "spread":
+        ivs = [0, 7, 12, 16]
+    return _note_seq([root * (2 ** (iv / 12)) for iv in ivs], note_dur)
+
+
+CHORD_TYPES = [("major", (0, 4, 7)), ("minor", (0, 3, 7)), ("sus", (0, 5, 7)),
+               ("dim", (0, 3, 6)), ("aug", (0, 4, 8))]
+ARP_PATTERNS = [("up", "Up"), ("down", "Down"), ("updown", "Up-Down"), ("spread", "Spread")]
+DE_SFX_EVENTS = [
+    ("start", ["start", "launch", "intro"], lambda: _sweep(300, 1600, 0.28, 0.01, 0.6)),
+    ("complete", ["complete", "success", "done"],
+     lambda: _tone(660, 0.4, "sine", 0.004, 0.7) + _tone(990, 0.4, "sine", 0.004, 0.7) * 0.6),
+    ("error", ["error", "fail", "alert"], lambda: _tone(140, 0.32, "square", 0.003, 0.8)),
+    ("transition", ["transition", "whoosh", "move"], lambda: _sweep(1800, 400, 0.22, 0.01, 0.6)),
+    ("notify", ["notify", "alert", "ping"],
+     lambda: np.concatenate([_tone(1180, 0.1, "sine", 0.003, 0.5), _tone(1560, 0.18, "sine", 0.003, 0.6)])),
+    ("tick", ["tick", "ui", "timer"], lambda: _tone(2200, 0.03, "tri", 0.001, 0.95)),
+]
 
 
 SFX_SPECS = [
@@ -722,11 +857,27 @@ def _sfx_entry(slug: str, label: str, tags: list[str]) -> dict:
     }
 
 
+MANUAL_SFX = {"lofi_cyber_bgm", "dark_cyber_suspense", "upbeat_electro_pulse",
+              "marker_scribble", "sticky_pop"}
+
+
 def build_sfx() -> list[dict]:
     entries: list[dict] = []
-    for slug, label, tags, fn in SFX_SPECS:
-        _write_wav(slug, fn())
+    # wipe generated wavs (keep the hand-crafted beds) so the count stays exact
+    for p in SFX_DIR.glob("*.wav"):
+        if p.stem not in MANUAL_SFX:
+            p.unlink()
+
+    def full() -> bool:
+        return len(entries) >= SFX_TARGET
+
+    def add(slug: str, label: str, tags: list[str], audio) -> None:
+        if full():
+            return
+        _write_wav(slug, audio())
         entries.append(_sfx_entry(slug, label, tags))
+
+    # 1) hand-crafted beds already on disk (indexed as-is, kept from git history)
     for slug, label, tags in [
         ("lofi_cyber_bgm", "Lofi Cyber BGM", ["bgm", "lofi", "calm"]),
         ("dark_cyber_suspense", "Dark Cyber Suspense", ["bgm", "suspense", "tension"]),
@@ -737,38 +888,67 @@ def build_sfx() -> list[dict]:
         if (SFX_DIR / f"{slug}.wav").exists():
             entries.append(_sfx_entry(slug, label, tags))
 
-    kinds = {"sine": ["soft", "ambient"], "tri": ["bright", "retro"], "square": ["chip", "arcade"]}
-    freqs = [96, 110, 130, 140, 165, 180, 196, 220, 247, 262, 280, 330, 349, 392, 440, 494,
-             520, 587, 620, 660, 760, 880, 988, 1100, 1320, 1600, 1980, 2200, 2600, 3200]
-    durs = [0.05, 0.1, 0.18, 0.3, 0.5, 0.75]
-    done = False
-    for kind, ktags in kinds.items():
-        if done:
-            break
-        for f in freqs:
-            if len(entries) >= SFX_TARGET:
-                done = True
-                break
-            for d in durs:
-                if len(entries) >= SFX_TARGET:
-                    done = True
+    # 2) named one-shots
+    for slug, label, tags, fn in SFX_SPECS:
+        add(slug, label, tags, fn)
+
+    # 3) data-engineering scene cues (topic priority: 25 scenes x 6 events)
+    for sc_slug, sc_tags in DE_SCENES:
+        for ev, evtags, fn in DE_SFX_EVENTS:
+            add(f"de_{sc_slug}_{ev}", f"{pretty(sc_slug)} {pretty(ev)}",
+                ["sfx", "de_scene", sc_slug] + evtags, fn)
+
+    # 4) musical families
+    roots = [110.0 * (2 ** (i / 12)) for i in range(15)]
+    for cd_slug, ivs in CHORD_TYPES:
+        for r in roots:
+            for d in (0.3, 0.5, 0.75, 1.0):
+                if full():
                     break
-                slug = f"tone_{kind}_{f}hz_{int(d * 1000)}ms"
-                _write_wav(slug, _tone(f, d, kind, 0.005, 0.6))
-                entries.append(_sfx_entry(
-                    slug, f"{ktags[0].title()} Tone {f} Hz {int(d * 1000)} ms",
-                    _sfx_tags(f, d, ktags + ["tone"])))
-    for f0, f1 in [(180, 2400), (300, 3200), (3000, 260), (2400, 400), (600, 1200), (1200, 60), (400, 1800), (90, 900), (2600, 200)]:
-        if len(entries) >= SFX_TARGET:
-            break
-        for d in (0.15, 0.3, 0.5, 0.75):
-            if len(entries) >= SFX_TARGET:
+                add(f"chord_{cd_slug}_{int(r)}hz_{int(d * 1000)}ms",
+                    f"{pretty(cd_slug)} Chord {int(r)} Hz {int(d * 1000)} ms",
+                    ["sfx", "chord", "musical", cd_slug, "tone"],
+                    (lambda ivs=ivs, r=r, d=d: _chord(r, ivs, d)))
+    for pat, plabel in ARP_PATTERNS:
+        for r in roots:
+            for nd in (0.09, 0.13, 0.2):
+                if full():
+                    break
+                add(f"arp_{pat}_{int(r)}hz_{int(nd * 1000)}ms",
+                    f"{plabel} Arp {int(r)} Hz {int(nd * 1000)} ms",
+                    ["sfx", "arp", "musical", pat, "tone"],
+                    (lambda r=r, pat=pat, nd=nd: _arp(r, pat, nd)))
+
+    # 5) noise textures
+    for i, d in enumerate((0.2, 0.35, 0.5, 0.75, 1.0, 1.4)):
+        add(f"noise_tex_{int(d * 1000)}ms", f"Noise Texture {int(d * 1000)} ms",
+            _sfx_tags(400, d, ["noise", "texture", "ambient"]),
+            (lambda d=d: _noise(d, 0.01, 0.8) * 0.7))
+
+    # 6) tone grid (fills the remainder)
+    kinds = {"sine": ["soft", "ambient"], "tri": ["bright", "retro"], "square": ["chip", "arcade"]}
+    freqs = list(range(80, 2010, 20))
+    durs = [0.04, 0.08, 0.12, 0.2, 0.3, 0.45, 0.65, 0.9]
+    for kind, ktags in kinds.items():
+        for f in freqs:
+            for d in durs:
+                if full():
+                    break
+                add(f"tone_{kind}_{f}hz_{int(d * 1000)}ms",
+                    f"{ktags[0].title()} Tone {f} Hz {int(d * 1000)} ms",
+                    _sfx_tags(f, d, ktags + ["tone"]),
+                    (lambda f=f, d=d, kind=kind: _tone(f, d, kind, 0.005, 0.6)))
+
+    # 7) sweeps (any remainder)
+    for f0, f1 in [(180, 2400), (300, 3200), (3000, 260), (2400, 400), (600, 1200),
+                   (1200, 60), (400, 1800), (90, 900), (2600, 200), (700, 120), (3200, 700), (60, 1200)]:
+        for d in (0.15, 0.3, 0.5, 0.75, 1.0, 1.3):
+            if full():
                 break
-            slug = f"sweep_{f0}to{f1}hz_{int(d * 1000)}ms"
-            _write_wav(slug, _sweep(f0, f1, d))
-            entries.append(_sfx_entry(
-                slug, f"Sweep {f0}-{f1} Hz {int(d * 1000)} ms",
-                _sfx_tags(f1, d, ["sweep", "transition", "riser", "whoosh"])))
+            add(f"sweep_{f0}to{f1}hz_{int(d * 1000)}ms",
+                f"Sweep {f0}-{f1} Hz {int(d * 1000)} ms",
+                _sfx_tags(f1, d, ["sweep", "transition", "riser", "whoosh"]),
+                (lambda f0=f0, f1=f1, d=d: _sweep(f0, f1, d)))
     print(f"[sfx] {len(entries)} sounds")
     return entries
 
@@ -942,48 +1122,67 @@ PALETTE_STYLES: list[tuple[str, str, list[str], bool, str]] = [
     ("dusk", "Dusk", ["dusk", "muted", "evening", "calm"], False, "neutral"),
     ("noir", "Noir", ["noir", "mono", "cinematic", "dark"], False, "alert"),
 ]
+# Six intensity variants per (style x hue) => 25 styles x 20 hues x 6 = 3000.
+PALETTE_VARIANTS: list[tuple[str, str, float, float, list[str]]] = [
+    ("base", "Base", 1.0, 1.0, ["balanced"]),
+    ("soft", "Soft", 0.72, 1.04, ["soft", "calm"]),
+    ("vivid", "Vivid", 1.25, 0.98, ["vivid", "bold"]),
+    ("deep", "Deep", 1.0, 0.86, ["deep", "rich"]),
+    ("pale", "Pale", 0.55, 1.12, ["pale", "airy"]),
+    ("contrast", "Contrast", 1.12, 0.92, ["contrast", "punchy"]),
+]
 
 
 def build_palettes() -> list[dict]:
     entries = []
     fields = ["base", "surface", "surface_alt", "primary", "secondary", "accent", "success", "warning", "danger", "text", "text_muted", "grid", "glow"]
+    # wipe previously generated palettes so the manifest count stays exact
+    for p in PALETTE_DIR.glob("*.json"):
+        p.unlink()
+    stop = False
     for style, slabel, stags, light, smood in PALETTE_STYLES:
+        if stop:
+            break
         for hi in range(20):
-            if len(entries) >= PALETTE_TARGET:
+            if stop:
                 break
-            hue = hi * 18
-            sat = 0.35 if style in ("minimal", "mono") else 0.7
-            lum = 0.55 if style in ("pastel", "minimal", "candy") else 0.6
-            primary = _hsl(hue, sat, lum)
-            cols = {
-                "base": _hsl(hue, 0.3, 0.97) if light else _hsl(hue, 0.35, 0.05),
-                "surface": "#FFFFFF" if light else _hsl(hue, 0.3, 0.09),
-                "surface_alt": _hsl(hue, 0.15, 0.93) if light else _hsl(hue, 0.3, 0.14),
-                "primary": primary,
-                "secondary": _hsl(hue + 40, sat, lum),
-                "accent": _hsl(hue + 180, sat, lum),
-                "success": _hsl(140, 0.6, 0.45),
-                "warning": _hsl(42, 0.9, 0.5),
-                "danger": _hsl(0, 0.75, 0.55),
-                "text": _hsl(hue, 0.25, 0.12) if light else _hsl(hue, 0.1, 0.95),
-                "text_muted": _hsl(hue, 0.12, 0.42) if light else _hsl(hue, 0.12, 0.65),
-                "grid": _hsl(hue, 0.12, 0.86) if light else _hsl(hue, 0.2, 0.24),
-                "glow": primary,
-            }
-            name = f"{slabel} {HUE_NAMES[hi % len(HUE_NAMES)].title()}"
-            slug = f"{style}_{hue:03d}"
-            data = {"id": slug, "name": name}
-            data.update({k: cols[k] for k in fields})
-            (PALETTE_DIR / f"{slug}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-            entries.append({
-                "id": f"palette.{slug}", "kind": "palette", "name": name,
-                "path": f"assets/theme_palettes/{slug}.json",
-                "tags": sorted(set(stags) | {HUE_NAMES[hi % len(HUE_NAMES)], "palette", "theme"}),
-                "role": "theme", "mood": smood, "category": "theme",
-                "use_when": sorted(set(stags))[:6],
-                "avoid_with": ["dark_background"] if light else ["light_background"],
-                "meta": {"style": style, "hue": HUE_NAMES[hi % len(HUE_NAMES)]},
-            })
+            for vslug, vlabel, smul, lmul, vtags in PALETTE_VARIANTS:
+                if len(entries) >= PALETTE_TARGET:
+                    stop = True
+                    break
+                hue = hi * 18
+                sat = min(1.0, (0.35 if style in ("minimal", "mono") else 0.7) * smul)
+                lum = min(0.95, (0.55 if style in ("pastel", "minimal", "candy") else 0.6) * lmul)
+                primary = _hsl(hue, sat, lum)
+                cols = {
+                    "base": _hsl(hue, 0.3, 0.97) if light else _hsl(hue, 0.35, 0.05),
+                    "surface": "#FFFFFF" if light else _hsl(hue, 0.3, 0.09),
+                    "surface_alt": _hsl(hue, 0.15, 0.93) if light else _hsl(hue, 0.3, 0.14),
+                    "primary": primary,
+                    "secondary": _hsl(hue + 40, sat, lum),
+                    "accent": _hsl(hue + 180, sat, lum),
+                    "success": _hsl(140, 0.6, 0.45),
+                    "warning": _hsl(42, 0.9, 0.5),
+                    "danger": _hsl(0, 0.75, 0.55),
+                    "text": _hsl(hue, 0.25, 0.12) if light else _hsl(hue, 0.1, 0.95),
+                    "text_muted": _hsl(hue, 0.12, 0.42) if light else _hsl(hue, 0.12, 0.65),
+                    "grid": _hsl(hue, 0.12, 0.86) if light else _hsl(hue, 0.2, 0.24),
+                    "glow": primary,
+                }
+                name = f"{slabel} {HUE_NAMES[hi % len(HUE_NAMES)].title()} {vlabel}"
+                slug = f"{style}_{hue:03d}_{vslug}"
+                data = {"id": slug, "name": name}
+                data.update({k: cols[k] for k in fields})
+                (PALETTE_DIR / f"{slug}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+                entries.append({
+                    "id": f"palette.{slug}", "kind": "palette", "name": name,
+                    "path": f"assets/theme_palettes/{slug}.json",
+                    "tags": sorted(set(stags) | set(vtags) | {HUE_NAMES[hi % len(HUE_NAMES)], "palette", "theme"}),
+                    "role": "theme", "mood": smood, "category": "theme",
+                    "use_when": sorted(set(stags) | set(vtags))[:6],
+                    "avoid_with": ["dark_background"] if light else ["light_background"],
+                    "meta": {"style": style, "hue": HUE_NAMES[hi % len(HUE_NAMES)], "variant": vslug},
+                })
     print(f"[palettes] {len(entries)}")
     return entries
 
@@ -1114,19 +1313,31 @@ CAPTION_TYPES: list[tuple[str, str, str, str, list[str], list[str], object]] = [
 
 def build_captions() -> list[dict]:
     entries = []
+    # wipe previously generated overlays so the manifest count stays exact
+    for p in CAPTION_DIR.glob("*.svg"):
+        p.unlink()
+    stop = False
     for slug, label, role, mood, use_when, avoid_with, fn in CAPTION_TYPES:
-        for cslug, chex, cmood, ctags in COLORS:
-            if len(entries) >= CAPTION_TARGET:
+        if stop:
+            break
+        for cslug, chex, cmood, ctags in SCENE_COLORS:
+            if stop:
                 break
-            (CAPTION_DIR / f"{slug}_{cslug}.svg").write_text(fn(chex), encoding="utf-8")
-            entries.append({
-                "id": f"caption.{slug}_{cslug}", "kind": "caption", "name": f"{label} {cslug.title()}",
-                "path": f"assets/captions_ui/{slug}_{cslug}.svg",
-                "tags": sorted(set(use_when) | set(ctags) | {"caption", "ui", "overlay"}),
-                "role": role, "mood": mood if mood != "neutral" else cmood, "category": "caption",
-                "use_when": sorted(set(use_when) | set(ctags))[:6],
-                "avoid_with": avoid_with, "meta": {"type": slug, "color": cslug},
-            })
+            for sc_slug, sc_tags in DE_SCENES:
+                if len(entries) >= CAPTION_TARGET:
+                    stop = True
+                    break
+                svg = _decorate(fn(chex), sc_slug.upper(), chex, _seed(slug, cslug, sc_slug))
+                (CAPTION_DIR / f"{slug}_{cslug}_{sc_slug}.svg").write_text(svg, encoding="utf-8")
+                entries.append({
+                    "id": f"caption.{slug}_{cslug}_{sc_slug}", "kind": "caption",
+                    "name": f"{label} {pretty(sc_slug)} {cslug.title()}",
+                    "path": f"assets/captions_ui/{slug}_{cslug}_{sc_slug}.svg",
+                    "tags": sorted(set(use_when) | set(ctags) | set(sc_tags) | {"caption", "ui", "overlay"}),
+                    "role": role, "mood": mood if mood != "neutral" else cmood, "category": "caption",
+                    "use_when": sorted(set(use_when) | set(sc_tags))[:6],
+                    "avoid_with": avoid_with, "meta": {"type": slug, "color": cslug, "scene": sc_slug},
+                })
     print(f"[captions] {len(entries)}")
     return entries
 
@@ -1328,20 +1539,32 @@ BG_TYPES: list[tuple[str, str, list[str], object]] = [
 
 def build_backgrounds() -> list[dict]:
     entries = []
+    # wipe previously generated backdrops so the manifest count stays exact
+    for p in BG_DIR.glob("*.svg"):
+        p.unlink()
+    stop = False
     for slug, label, use_when, fn in BG_TYPES:
-        for cslug, chex, cmood, ctags in COLORS:
-            if len(entries) >= BG_TARGET:
+        if stop:
+            break
+        for cslug, chex, cmood, ctags in SCENE_COLORS:
+            if stop:
                 break
-            (BG_DIR / f"{slug}_{cslug}.svg").write_text(fn(chex), encoding="utf-8")
-            entries.append({
-                "id": f"background.{slug}_{cslug}", "kind": "background", "name": f"{label} {cslug.title()}",
-                "path": f"assets/backgrounds/{slug}_{cslug}.svg",
-                "tags": sorted(set(use_when) | set(ctags) | {"background", "layer1", "backdrop"}),
-                "role": "background", "mood": cmood, "category": "background",
-                "use_when": sorted(set(use_when) | set(ctags))[:6],
-                "avoid_with": ["dark_text"] if cslug in ("white",) else (["light_text"] if cslug in ("black",) else []),
-                "meta": {"type": slug, "color": cslug},
-            })
+            for sc_slug, sc_tags in DE_SCENES:
+                if len(entries) >= BG_TARGET:
+                    stop = True
+                    break
+                svg = _decorate(fn(chex), sc_slug.upper(), chex, _seed(slug, cslug, sc_slug))
+                (BG_DIR / f"{slug}_{cslug}_{sc_slug}.svg").write_text(svg, encoding="utf-8")
+                entries.append({
+                    "id": f"background.{slug}_{cslug}_{sc_slug}", "kind": "background",
+                    "name": f"{label} {pretty(sc_slug)} {cslug.title()}",
+                    "path": f"assets/backgrounds/{slug}_{cslug}_{sc_slug}.svg",
+                    "tags": sorted(set(use_when) | set(ctags) | set(sc_tags) | {"background", "layer1", "backdrop"}),
+                    "role": "background", "mood": cmood, "category": "background",
+                    "use_when": sorted(set(use_when) | set(sc_tags))[:6],
+                    "avoid_with": ["dark_text"] if cslug in ("white",) else (["light_text"] if cslug in ("black",) else []),
+                    "meta": {"type": slug, "color": cslug, "scene": sc_slug},
+                })
     print(f"[backgrounds] {len(entries)}")
     return entries
 

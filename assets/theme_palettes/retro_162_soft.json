@@ -1,0 +1,17 @@
+{
+  "id": "retro_162_soft",
+  "name": "Retro Sky Soft",
+  "base": "#08110F",
+  "surface": "#101E1A",
+  "surface_alt": "#192E28",
+  "primary": "#6FCFB2",
+  "secondary": "#6FACCF",
+  "accent": "#CF6F8C",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F3",
+  "text_muted": "#9BB0AA",
+  "grid": "#314942",
+  "glow": "#6FCFB2"
+}

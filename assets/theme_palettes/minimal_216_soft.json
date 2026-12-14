@@ -1,0 +1,17 @@
+{
+  "id": "minimal_216_soft",
+  "name": "Minimal Violet Soft",
+  "base": "#F5F7FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEDF0",
+  "primary": "#768CAD",
+  "secondary": "#8576AD",
+  "accent": "#AD9776",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#171D26",
+  "text_muted": "#5E6978",
+  "grid": "#D7DAE0",
+  "glow": "#768CAD"
+}

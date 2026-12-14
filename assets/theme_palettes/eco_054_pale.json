@@ -1,0 +1,17 @@
+{
+  "id": "eco_054_pale",
+  "name": "Eco Yellow Pale",
+  "base": "#111008",
+  "surface": "#1E1C10",
+  "surface_alt": "#2E2C19",
+  "primary": "#CCC58B",
+  "secondary": "#A7CC8B",
+  "accent": "#8B92CC",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F3F1",
+  "text_muted": "#B0AE9B",
+  "grid": "#494731",
+  "glow": "#CCC58B"
+}

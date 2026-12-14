@@ -1,0 +1,17 @@
+{
+  "id": "noir_270_vivid",
+  "name": "Noir Pink Vivid",
+  "base": "#0D0811",
+  "surface": "#17101E",
+  "surface_alt": "#24192E",
+  "primary": "#963AF2",
+  "secondary": "#F23AD3",
+  "accent": "#96F23A",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F2F1F4",
+  "text_muted": "#A69BB0",
+  "grid": "#3D3149",
+  "glow": "#963AF2"
+}

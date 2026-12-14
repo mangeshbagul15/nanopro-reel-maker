@@ -201,6 +201,30 @@ def _palette_colors(entry: Optional[Dict[str, Any]]) -> Dict[str, str]:
     }
 
 
+def _luminance(hex_color: str) -> float:
+    """Perceptual brightness (0-255) of a hex colour, 0.0 when unparseable."""
+    text = str(hex_color or "").strip().lstrip("#")
+    if len(text) == 3:
+        text = "".join(ch * 2 for ch in text)
+    if len(text) != 6:
+        return 0.0
+    try:
+        r, g, b = (int(text[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        return 0.0
+    return 0.299 * r + 0.587 * g + 0.114 * b
+
+
+def _palette_is_dark(entry: Dict[str, Any]) -> bool:
+    """True when the palette base colour is dark enough for light-on-dark text.
+
+    The New flow's canvas, glow, grid and footer all assume a dark stage, so a
+    light-base palette renders a washed-out reel; those are skipped when any
+    dark alternative exists for the domain.
+    """
+    return _luminance(_palette_colors(entry).get("base", "")) < 128
+
+
 def _font_entry(fonts: List[Dict[str, Any]], rng: random.Random) -> Dict[str, str]:
     pool = [f for f in fonts if any(name.lower() in str(f.get("path", "")).lower() for name in _FONT_POOL)]
     regular = _pick(pool, (), rng, set()) if pool else _pick(fonts, (), rng, set())
@@ -228,8 +252,11 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     colors = _DOMAIN_COLORS[domain]
     n = max(1, int(scene_count))
 
-    palette_entry = _pick(_filter("theme_palettes", colors=colors), tokens, rng, used) \
-        or _pick(_filter("theme_palettes"), tokens, rng, used)
+    # Palettes: the New flow's canvas assumes a dark stage, so prefer dark-base
+    # palettes within the domain colour family before widening to any palette.
+    palette_candidates = _filter("theme_palettes", colors=colors) or _filter("theme_palettes")
+    dark_palettes = [a for a in palette_candidates if _palette_is_dark(a)]
+    palette_entry = _pick(dark_palettes or palette_candidates, tokens, rng, used)
     palette = _palette_colors(palette_entry)
 
     background_entry = _pick(_filter("backgrounds", colors=colors, family=_DOMAIN_BG_SHAPES[domain]), tokens, rng, used) \

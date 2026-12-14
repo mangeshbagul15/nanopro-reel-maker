@@ -1,0 +1,17 @@
+{
+  "id": "neon_054_vivid",
+  "name": "Neon Yellow Vivid",
+  "base": "#111008",
+  "surface": "#1E1C10",
+  "surface_alt": "#2E2C19",
+  "primary": "#F2DF3A",
+  "secondary": "#8AF23A",
+  "accent": "#3A4CF2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F3F1",
+  "text_muted": "#B0AE9B",
+  "grid": "#494731",
+  "glow": "#F2DF3A"
+}

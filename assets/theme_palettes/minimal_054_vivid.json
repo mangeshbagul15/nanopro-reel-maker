@@ -1,0 +1,17 @@
+{
+  "id": "minimal_054_vivid",
+  "name": "Minimal Yellow Vivid",
+  "base": "#FAF9F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EFEA",
+  "primary": "#BDB356",
+  "secondary": "#83BD56",
+  "accent": "#5660BD",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262517",
+  "text_muted": "#78755E",
+  "grid": "#E0DFD7",
+  "glow": "#BDB356"
+}

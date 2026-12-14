@@ -1,0 +1,17 @@
+{
+  "id": "ice_072_contrast",
+  "name": "Ice Lime Contrast",
+  "base": "#F9FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFF0EA",
+  "primary": "#C2E633",
+  "secondary": "#4BE633",
+  "accent": "#5733E6",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#232617",
+  "text_muted": "#73785E",
+  "grid": "#DEE0D7",
+  "glow": "#C2E633"
+}

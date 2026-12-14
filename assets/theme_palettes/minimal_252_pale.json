@@ -1,0 +1,17 @@
+{
+  "id": "minimal_252_pale",
+  "name": "Minimal Fuchsia Pale",
+  "base": "#F6F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#ECEAF0",
+  "primary": "#928AB0",
+  "secondary": "#AB8AB0",
+  "accent": "#A8B08A",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1A1726",
+  "text_muted": "#635E78",
+  "grid": "#D9D7E0",
+  "glow": "#928AB0"
+}

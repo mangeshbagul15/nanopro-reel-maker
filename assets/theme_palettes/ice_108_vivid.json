@@ -1,0 +1,17 @@
+{
+  "id": "ice_108_vivid",
+  "name": "Ice Emerald Vivid",
+  "base": "#F6FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#ECF0EA",
+  "primary": "#5FF23A",
+  "secondary": "#3AF290",
+  "accent": "#CD3AF2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1A2617",
+  "text_muted": "#63785E",
+  "grid": "#D9E0D7",
+  "glow": "#5FF23A"
+}

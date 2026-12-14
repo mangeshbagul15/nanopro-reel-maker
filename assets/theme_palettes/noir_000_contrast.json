@@ -1,0 +1,17 @@
+{
+  "id": "noir_000_contrast",
+  "name": "Noir Red Contrast",
+  "base": "#110808",
+  "surface": "#1E1010",
+  "surface_alt": "#2E1919",
+  "primary": "#E63333",
+  "secondary": "#E6AB33",
+  "accent": "#33E6E6",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F1F1",
+  "text_muted": "#B09B9B",
+  "grid": "#493131",
+  "glow": "#E63333"
+}

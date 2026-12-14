@@ -1,0 +1,17 @@
+{
+  "id": "mono_216_pale",
+  "name": "Mono Violet Pale",
+  "base": "#080C11",
+  "surface": "#10161E",
+  "surface_alt": "#19222E",
+  "primary": "#9BA8BB",
+  "secondary": "#A49BBB",
+  "accent": "#BBAF9B",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F2F4",
+  "text_muted": "#9BA4B0",
+  "grid": "#313B49",
+  "glow": "#9BA8BB"
+}

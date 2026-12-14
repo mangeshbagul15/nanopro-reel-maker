@@ -1,0 +1,17 @@
+{
+  "id": "steel_198_contrast",
+  "name": "Steel Indigo Contrast",
+  "base": "#080F11",
+  "surface": "#101A1E",
+  "surface_alt": "#19282E",
+  "primary": "#33B1E6",
+  "secondary": "#3339E6",
+  "accent": "#E66933",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F3F4",
+  "text_muted": "#9BAAB0",
+  "grid": "#314249",
+  "glow": "#33B1E6"
+}

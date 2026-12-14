@@ -1,0 +1,17 @@
+{
+  "id": "minimal_216_vivid",
+  "name": "Minimal Violet Vivid",
+  "base": "#F5F7FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEDF0",
+  "primary": "#567FBD",
+  "secondary": "#7156BD",
+  "accent": "#BD9456",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#171D26",
+  "text_muted": "#5E6978",
+  "grid": "#D7DAE0",
+  "glow": "#567FBD"
+}

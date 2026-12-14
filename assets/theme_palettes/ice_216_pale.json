@@ -1,0 +1,17 @@
+{
+  "id": "ice_216_pale",
+  "name": "Ice Violet Pale",
+  "base": "#F5F7FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEDF0",
+  "primary": "#8BA5CC",
+  "secondary": "#9C8BCC",
+  "accent": "#CCB28B",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#171D26",
+  "text_muted": "#5E6978",
+  "grid": "#D7DAE0",
+  "glow": "#8BA5CC"
+}

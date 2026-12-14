@@ -1,0 +1,17 @@
+{
+  "id": "ice_072_deep",
+  "name": "Ice Lime Deep",
+  "base": "#F9FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFF0EA",
+  "primary": "#B7DA2D",
+  "secondary": "#44DA2D",
+  "accent": "#502DDA",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#232617",
+  "text_muted": "#73785E",
+  "grid": "#DEE0D7",
+  "glow": "#B7DA2D"
+}

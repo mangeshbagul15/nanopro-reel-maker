@@ -1,0 +1,17 @@
+{
+  "id": "paper_036_soft",
+  "name": "Paper Amber Soft",
+  "base": "#FAF8F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EEEA",
+  "primary": "#CFA96F",
+  "secondary": "#B6CF6F",
+  "accent": "#6F95CF",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262017",
+  "text_muted": "#786E5E",
+  "grid": "#E0DCD7",
+  "glow": "#CFA96F"
+}

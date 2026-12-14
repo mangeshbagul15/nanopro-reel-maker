@@ -1,0 +1,17 @@
+{
+  "id": "sand_126_pale",
+  "name": "Sand Teal Pale",
+  "base": "#F5FAF6",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0EB",
+  "primary": "#8BCC92",
+  "secondary": "#8BCCBD",
+  "accent": "#CC8BC5",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172618",
+  "text_muted": "#5E7861",
+  "grid": "#D7E0D8",
+  "glow": "#8BCC92"
+}

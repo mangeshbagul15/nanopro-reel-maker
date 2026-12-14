@@ -1,0 +1,17 @@
+{
+  "id": "paper_108_deep",
+  "name": "Paper Emerald Deep",
+  "base": "#F6FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#ECF0EA",
+  "primary": "#50DA2D",
+  "secondary": "#2DDA7E",
+  "accent": "#B72DDA",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1A2617",
+  "text_muted": "#63785E",
+  "grid": "#D9E0D7",
+  "glow": "#50DA2D"
+}

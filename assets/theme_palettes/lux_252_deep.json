@@ -1,0 +1,17 @@
+{
+  "id": "lux_252_deep",
+  "name": "Luxury Fuchsia Deep",
+  "base": "#0A0811",
+  "surface": "#13101E",
+  "surface_alt": "#1D192E",
+  "primary": "#502DDA",
+  "secondary": "#C32DDA",
+  "accent": "#B7DA2D",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F1F4",
+  "text_muted": "#9F9BB0",
+  "grid": "#363149",
+  "glow": "#502DDA"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "mint_000_deep",
+  "name": "Mint Red Deep",
+  "base": "#FAF5F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEA",
+  "primary": "#DA2D2D",
+  "secondary": "#DAA02D",
+  "accent": "#2DDADA",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261717",
+  "text_muted": "#785E5E",
+  "grid": "#E0D7D7",
+  "glow": "#DA2D2D"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "pastel_144_deep",
+  "name": "Pastel Cyan Deep",
+  "base": "#F5FAF7",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0ED",
+  "primary": "#24CD68",
+  "secondary": "#24C2CD",
+  "accent": "#CD248A",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#17261D",
+  "text_muted": "#5E7869",
+  "grid": "#D7E0DA",
+  "glow": "#24CD68"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "plum_162_contrast",
+  "name": "Plum Sky Contrast",
+  "base": "#08110F",
+  "surface": "#101E1A",
+  "surface_alt": "#192E28",
+  "primary": "#33E6B1",
+  "secondary": "#33A5E6",
+  "accent": "#E63369",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F3",
+  "text_muted": "#9BB0AA",
+  "grid": "#314942",
+  "glow": "#33E6B1"
+}

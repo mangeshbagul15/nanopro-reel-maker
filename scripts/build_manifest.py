@@ -176,8 +176,8 @@ def build_manifests() -> dict:
         "project": "NanoPro Reel Maker",
         "handle": "@MangeshDataAI",
         "base_dir": "assets/",
-        "total_assets_target": 3500,
-        "per_category_capacity": 500,
+        "total_assets_target": 18500,
+        "per_category_capacity": 3000,
         "total_indexed": len(assets_list),
         "selection_policy": {
             "hardcode_topics": False,
@@ -196,13 +196,13 @@ def build_manifests() -> dict:
             "backgrounds": "bg_default_dark_grid",
         },
         "categories": {
-            "icons": {"count_expected": 500, "default_role": "node", "default_layers": [2, 4]},
-            "3d_motion": {"count_expected": 500, "default_role": "motion_fx", "default_layers": [3]},
-            "sfx": {"count_expected": 500, "default_role": "sfx", "default_layers": [3]},
+            "icons": {"count_expected": 3000, "default_role": "node", "default_layers": [2, 4]},
+            "3d_motion": {"count_expected": 3000, "default_role": "motion_fx", "default_layers": [3]},
+            "sfx": {"count_expected": 3000, "default_role": "sfx", "default_layers": [3]},
             "fonts": {"count_expected": 500, "default_role": "typography", "default_layers": [4, 5]},
-            "theme_palettes": {"count_expected": 500, "default_role": "palette", "default_layers": [1, 2, 3, 4, 5]},
-            "captions_ui": {"count_expected": 500, "default_role": "ui_overlay", "default_layers": [4, 5]},
-            "backgrounds": {"count_expected": 500, "default_role": "bg_ambient", "default_layers": [1]},
+            "theme_palettes": {"count_expected": 3000, "default_role": "palette", "default_layers": [1, 2, 3, 4, 5]},
+            "captions_ui": {"count_expected": 3000, "default_role": "ui_overlay", "default_layers": [4, 5]},
+            "backgrounds": {"count_expected": 3000, "default_role": "bg_ambient", "default_layers": [1]},
         },
         "assets": assets_list,
     }
@@ -217,9 +217,11 @@ def build_manifests() -> dict:
     for a in assets_list:
         counts[a["category"]] = counts.get(a["category"], 0) + 1
     print(f"[manifest] indexed {len(assets_list)} assets -> {counts}")
+    expected = {"fonts": 500}
     for cat in CATEGORIES:
-        if counts.get(cat, 0) < 500:
-            print(f"[manifest] WARNING: {cat} has {counts.get(cat, 0)} (<500)")
+        want = expected.get(cat, 3000)
+        if counts.get(cat, 0) < want:
+            print(f"[manifest] WARNING: {cat} has {counts.get(cat, 0)} (<{want})")
     return full_manifest
 
 

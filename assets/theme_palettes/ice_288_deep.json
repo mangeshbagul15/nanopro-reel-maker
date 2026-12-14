@@ -1,0 +1,17 @@
+{
+  "id": "ice_288_deep",
+  "name": "Ice Rose Deep",
+  "base": "#F9F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFEAF0",
+  "primary": "#B72DDA",
+  "secondary": "#DA2D89",
+  "accent": "#50DA2D",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#231726",
+  "text_muted": "#735E78",
+  "grid": "#DED7E0",
+  "glow": "#B72DDA"
+}

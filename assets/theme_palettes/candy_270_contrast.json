@@ -1,0 +1,17 @@
+{
+  "id": "candy_270_contrast",
+  "name": "Candy Pink Contrast",
+  "base": "#F7F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDEAF0",
+  "primary": "#811EE4",
+  "secondary": "#E41EC3",
+  "accent": "#81E41E",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F1726",
+  "text_muted": "#6B5E78",
+  "grid": "#DBD7E0",
+  "glow": "#811EE4"
+}

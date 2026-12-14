@@ -1,0 +1,17 @@
+{
+  "id": "aurora_306_pale",
+  "name": "Aurora Crimson Pale",
+  "base": "#110810",
+  "surface": "#1E101C",
+  "surface_alt": "#2E192C",
+  "primary": "#CC8BC5",
+  "secondary": "#CC8B9A",
+  "accent": "#8BCC92",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F1F3",
+  "text_muted": "#B09BAE",
+  "grid": "#493147",
+  "glow": "#CC8BC5"
+}

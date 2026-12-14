@@ -1,0 +1,17 @@
+{
+  "id": "minimal_234_pale",
+  "name": "Minimal Purple Pale",
+  "base": "#F5F6FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEBF0",
+  "primary": "#8A8EB0",
+  "secondary": "#A08AB0",
+  "accent": "#B0AC8A",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#171826",
+  "text_muted": "#5E6178",
+  "grid": "#D7D8E0",
+  "glow": "#8A8EB0"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "minimal_072_deep",
+  "name": "Minimal Lime Deep",
+  "base": "#F9FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFF0EA",
+  "primary": "#92A34E",
+  "secondary": "#5AA34E",
+  "accent": "#5F4EA3",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#232617",
+  "text_muted": "#73785E",
+  "grid": "#DEE0D7",
+  "glow": "#92A34E"
+}

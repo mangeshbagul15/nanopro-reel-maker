@@ -1,0 +1,17 @@
+{
+  "id": "minimal_072_contrast",
+  "name": "Minimal Lime Contrast",
+  "base": "#F9FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFF0EA",
+  "primary": "#9FB250",
+  "secondary": "#5DB250",
+  "accent": "#6350B2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#232617",
+  "text_muted": "#73785E",
+  "grid": "#DEE0D7",
+  "glow": "#9FB250"
+}

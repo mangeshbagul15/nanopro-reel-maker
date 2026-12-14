@@ -1,0 +1,17 @@
+{
+  "id": "candy_072_pale",
+  "name": "Candy Lime Pale",
+  "base": "#F9FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFF0EA",
+  "primary": "#B4C377",
+  "secondary": "#81C377",
+  "accent": "#8677C3",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#232617",
+  "text_muted": "#73785E",
+  "grid": "#DEE0D7",
+  "glow": "#B4C377"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "candy_090_contrast",
+  "name": "Candy Green Contrast",
+  "base": "#F7FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDF0EA",
+  "primary": "#81E41E",
+  "secondary": "#1EE43F",
+  "accent": "#811EE4",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F2617",
+  "text_muted": "#6B785E",
+  "grid": "#DBE0D7",
+  "glow": "#81E41E"
+}

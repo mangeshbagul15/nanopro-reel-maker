@@ -1,0 +1,17 @@
+{
+  "id": "candy_288_base",
+  "name": "Candy Rose Base",
+  "base": "#F9F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFEAF0",
+  "primary": "#BC3CDD",
+  "secondary": "#DD3C92",
+  "accent": "#5CDD3C",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#231726",
+  "text_muted": "#735E78",
+  "grid": "#DED7E0",
+  "glow": "#BC3CDD"
+}

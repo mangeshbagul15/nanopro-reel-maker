@@ -1,0 +1,17 @@
+{
+  "id": "pastel_216_deep",
+  "name": "Pastel Violet Deep",
+  "base": "#F5F7FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEDF0",
+  "primary": "#2468CD",
+  "secondary": "#5124CD",
+  "accent": "#CD8A24",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#171D26",
+  "text_muted": "#5E6978",
+  "grid": "#D7DAE0",
+  "glow": "#2468CD"
+}

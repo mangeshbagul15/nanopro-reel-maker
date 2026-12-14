@@ -1,0 +1,17 @@
+{
+  "id": "mono_288_vivid",
+  "name": "Mono Rose Vivid",
+  "base": "#0F0811",
+  "surface": "#1B101E",
+  "surface_alt": "#2A192E",
+  "primary": "#B268C4",
+  "secondary": "#C46899",
+  "accent": "#7AC468",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F3F1F4",
+  "text_muted": "#AC9BB0",
+  "grid": "#453149",
+  "glow": "#B268C4"
+}

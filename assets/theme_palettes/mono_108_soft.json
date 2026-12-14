@@ -1,0 +1,17 @@
+{
+  "id": "mono_108_soft",
+  "name": "Mono Emerald Soft",
+  "base": "#0A1108",
+  "surface": "#131E10",
+  "surface_alt": "#1D2E19",
+  "primary": "#91B787",
+  "secondary": "#87B79E",
+  "accent": "#AE87B7",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F1",
+  "text_muted": "#9FB09B",
+  "grid": "#364931",
+  "glow": "#91B787"
+}

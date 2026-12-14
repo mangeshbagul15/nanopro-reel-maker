@@ -1,0 +1,17 @@
+{
+  "id": "mono_162_soft",
+  "name": "Mono Sky Soft",
+  "base": "#08110F",
+  "surface": "#101E1A",
+  "surface_alt": "#192E28",
+  "primary": "#87B7A9",
+  "secondary": "#87A6B7",
+  "accent": "#B78795",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F3",
+  "text_muted": "#9BB0AA",
+  "grid": "#314942",
+  "glow": "#87B7A9"
+}

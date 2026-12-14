@@ -1,0 +1,17 @@
+{
+  "id": "ice_306_deep",
+  "name": "Ice Crimson Deep",
+  "base": "#FAF5F9",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEF",
+  "primary": "#DA2DC9",
+  "secondary": "#DA2D56",
+  "accent": "#2DDA3E",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261725",
+  "text_muted": "#785E75",
+  "grid": "#E0D7DF",
+  "glow": "#DA2DC9"
+}

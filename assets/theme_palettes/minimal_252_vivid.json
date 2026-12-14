@@ -1,0 +1,17 @@
+{
+  "id": "minimal_252_vivid",
+  "name": "Minimal Fuchsia Vivid",
+  "base": "#F6F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#ECEAF0",
+  "primary": "#6B56BD",
+  "secondary": "#AF56BD",
+  "accent": "#A8BD56",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1A1726",
+  "text_muted": "#635E78",
+  "grid": "#D9D7E0",
+  "glow": "#6B56BD"
+}

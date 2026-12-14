@@ -1,0 +1,17 @@
+{
+  "id": "mono_342_pale",
+  "name": "Mono Graphite Pale",
+  "base": "#11080B",
+  "surface": "#1E1014",
+  "surface_alt": "#2E191F",
+  "primary": "#BB9BA5",
+  "secondary": "#BBA79B",
+  "accent": "#9BBBB2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F1F2",
+  "text_muted": "#B09BA1",
+  "grid": "#493138",
+  "glow": "#BB9BA5"
+}

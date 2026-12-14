@@ -1,0 +1,17 @@
+{
+  "id": "mono_000_deep",
+  "name": "Mono Red Deep",
+  "base": "#110808",
+  "surface": "#1E1010",
+  "surface_alt": "#2E1919",
+  "primary": "#AF5858",
+  "secondary": "#AF9258",
+  "accent": "#58AFAF",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F1F1",
+  "text_muted": "#B09B9B",
+  "grid": "#493131",
+  "glow": "#AF5858"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "mono_054_deep",
+  "name": "Mono Yellow Deep",
+  "base": "#111008",
+  "surface": "#1E1C10",
+  "surface_alt": "#2E2C19",
+  "primary": "#AFA658",
+  "secondary": "#7EAF58",
+  "accent": "#5861AF",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F3F1",
+  "text_muted": "#B0AE9B",
+  "grid": "#494731",
+  "glow": "#AFA658"
+}

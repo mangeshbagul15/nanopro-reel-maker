@@ -1,0 +1,17 @@
+{
+  "id": "dusk_126_vivid",
+  "name": "Dusk Teal Vivid",
+  "base": "#081109",
+  "surface": "#101E11",
+  "surface_alt": "#192E1B",
+  "primary": "#3AF24C",
+  "secondary": "#3AF2C7",
+  "accent": "#F23ADF",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F1",
+  "text_muted": "#9BB09D",
+  "grid": "#314933",
+  "glow": "#3AF24C"
+}

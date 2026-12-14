@@ -1,0 +1,17 @@
+{
+  "id": "mono_306_base",
+  "name": "Mono Crimson Base",
+  "base": "#110810",
+  "surface": "#1E101C",
+  "surface_alt": "#2E192C",
+  "primary": "#BD75B6",
+  "secondary": "#BD7586",
+  "accent": "#75BD7C",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F1F3",
+  "text_muted": "#B09BAE",
+  "grid": "#493147",
+  "glow": "#BD75B6"
+}

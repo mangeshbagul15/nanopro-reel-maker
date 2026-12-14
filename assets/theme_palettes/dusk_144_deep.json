@@ -1,0 +1,17 @@
+{
+  "id": "dusk_144_deep",
+  "name": "Dusk Cyan Deep",
+  "base": "#08110C",
+  "surface": "#101E16",
+  "surface_alt": "#192E22",
+  "primary": "#2DDA72",
+  "secondary": "#2DCEDA",
+  "accent": "#DA2D95",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F2",
+  "text_muted": "#9BB0A4",
+  "grid": "#31493B",
+  "glow": "#2DDA72"
+}

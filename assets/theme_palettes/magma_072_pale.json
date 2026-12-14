@@ -1,0 +1,17 @@
+{
+  "id": "magma_072_pale",
+  "name": "Magma Lime Pale",
+  "base": "#0F1108",
+  "surface": "#1B1E10",
+  "surface_alt": "#2A2E19",
+  "primary": "#BFCC8B",
+  "secondary": "#94CC8B",
+  "accent": "#988BCC",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F3F4F1",
+  "text_muted": "#ACB09B",
+  "grid": "#454931",
+  "glow": "#BFCC8B"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "minimal_090_contrast",
+  "name": "Minimal Green Contrast",
+  "base": "#F7FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDF0EA",
+  "primary": "#81B250",
+  "secondary": "#50B260",
+  "accent": "#8150B2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F2617",
+  "text_muted": "#6B785E",
+  "grid": "#DBE0D7",
+  "glow": "#81B250"
+}

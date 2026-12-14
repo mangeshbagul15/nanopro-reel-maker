@@ -1,0 +1,17 @@
+{
+  "id": "candy_324_contrast",
+  "name": "Candy Brown Contrast",
+  "base": "#FAF5F8",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEE",
+  "primary": "#E41E95",
+  "secondary": "#E42B1E",
+  "accent": "#1EE46D",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261720",
+  "text_muted": "#785E6E",
+  "grid": "#E0D7DC",
+  "glow": "#E41E95"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "minimal_288_soft",
+  "name": "Minimal Rose Soft",
+  "base": "#F9F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFEAF0",
+  "primary": "#A276AD",
+  "secondary": "#AD7694",
+  "accent": "#81AD76",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#231726",
+  "text_muted": "#735E78",
+  "grid": "#DED7E0",
+  "glow": "#A276AD"
+}

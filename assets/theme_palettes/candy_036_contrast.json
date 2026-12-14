@@ -1,0 +1,17 @@
+{
+  "id": "candy_036_contrast",
+  "name": "Candy Amber Contrast",
+  "base": "#FAF8F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EEEA",
+  "primary": "#E4951E",
+  "secondary": "#AFE41E",
+  "accent": "#1E6DE4",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262017",
+  "text_muted": "#786E5E",
+  "grid": "#E0DCD7",
+  "glow": "#E4951E"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "glass_270_contrast",
+  "name": "Glass Pink Contrast",
+  "base": "#0D0811",
+  "surface": "#17101E",
+  "surface_alt": "#24192E",
+  "primary": "#8D33E6",
+  "secondary": "#E633C8",
+  "accent": "#8DE633",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F2F1F4",
+  "text_muted": "#A69BB0",
+  "grid": "#3D3149",
+  "glow": "#8D33E6"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "eco_180_deep",
+  "name": "Eco Blue Deep",
+  "base": "#081111",
+  "surface": "#101E1E",
+  "surface_alt": "#192E2E",
+  "primary": "#2DDADA",
+  "secondary": "#2D67DA",
+  "accent": "#DA2D2D",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F4",
+  "text_muted": "#9BB0B0",
+  "grid": "#314949",
+  "glow": "#2DDADA"
+}

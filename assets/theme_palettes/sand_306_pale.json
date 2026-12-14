@@ -1,0 +1,17 @@
+{
+  "id": "sand_306_pale",
+  "name": "Sand Crimson Pale",
+  "base": "#FAF5F9",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEF",
+  "primary": "#CC8BC5",
+  "secondary": "#CC8B9A",
+  "accent": "#8BCC92",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261725",
+  "text_muted": "#785E75",
+  "grid": "#E0D7DF",
+  "glow": "#CC8BC5"
+}

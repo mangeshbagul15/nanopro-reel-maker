@@ -1,0 +1,17 @@
+{
+  "id": "magma_108_vivid",
+  "name": "Magma Emerald Vivid",
+  "base": "#0A1108",
+  "surface": "#131E10",
+  "surface_alt": "#1D2E19",
+  "primary": "#5FF23A",
+  "secondary": "#3AF290",
+  "accent": "#CD3AF2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F1",
+  "text_muted": "#9FB09B",
+  "grid": "#364931",
+  "glow": "#5FF23A"
+}

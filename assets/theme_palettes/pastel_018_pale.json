@@ -1,0 +1,17 @@
+{
+  "id": "pastel_018_pale",
+  "name": "Pastel Orange Pale",
+  "base": "#FAF6F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0ECEA",
+  "primary": "#C38E77",
+  "secondary": "#C3C077",
+  "accent": "#77ACC3",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261C17",
+  "text_muted": "#78665E",
+  "grid": "#E0DAD7",
+  "glow": "#C38E77"
+}

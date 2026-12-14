@@ -1,0 +1,17 @@
+{
+  "id": "pastel_054_vivid",
+  "name": "Pastel Yellow Vivid",
+  "base": "#FAF9F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EFEA",
+  "primary": "#F0DC23",
+  "secondary": "#7CF023",
+  "accent": "#2337F0",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262517",
+  "text_muted": "#78755E",
+  "grid": "#E0DFD7",
+  "glow": "#F0DC23"
+}

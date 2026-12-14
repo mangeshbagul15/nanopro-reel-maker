@@ -1,0 +1,17 @@
+{
+  "id": "ice_342_base",
+  "name": "Ice Graphite Base",
+  "base": "#FAF5F6",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEC",
+  "primary": "#E0527C",
+  "secondary": "#E08652",
+  "accent": "#52E0B6",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#26171C",
+  "text_muted": "#785E66",
+  "grid": "#E0D7DA",
+  "glow": "#E0527C"
+}

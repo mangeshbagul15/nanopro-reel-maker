@@ -1,0 +1,17 @@
+{
+  "id": "paper_162_pale",
+  "name": "Paper Sky Pale",
+  "base": "#F5FAF8",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0EE",
+  "primary": "#8BCCB8",
+  "secondary": "#8BB4CC",
+  "accent": "#CC8B9E",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172622",
+  "text_muted": "#5E7870",
+  "grid": "#D7E0DD",
+  "glow": "#8BCCB8"
+}

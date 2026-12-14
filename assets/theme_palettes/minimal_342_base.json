@@ -1,0 +1,17 @@
+{
+  "id": "minimal_342_base",
+  "name": "Minimal Graphite Base",
+  "base": "#FAF5F6",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEC",
+  "primary": "#B4647C",
+  "secondary": "#B48264",
+  "accent": "#64B49C",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#26171C",
+  "text_muted": "#785E66",
+  "grid": "#E0D7DA",
+  "glow": "#B4647C"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "mint_090_contrast",
+  "name": "Mint Green Contrast",
+  "base": "#F7FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDF0EA",
+  "primary": "#8DE633",
+  "secondary": "#33E651",
+  "accent": "#8D33E6",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F2617",
+  "text_muted": "#6B785E",
+  "grid": "#DBE0D7",
+  "glow": "#8DE633"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "candy_162_contrast",
+  "name": "Candy Sky Contrast",
+  "base": "#F5FAF8",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0EE",
+  "primary": "#1EE4A9",
+  "secondary": "#1E9BE4",
+  "accent": "#E41E5A",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172622",
+  "text_muted": "#5E7870",
+  "grid": "#D7E0DD",
+  "glow": "#1EE4A9"
+}

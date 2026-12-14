@@ -1,0 +1,17 @@
+{
+  "id": "berry_216_soft",
+  "name": "Berry Violet Soft",
+  "base": "#080C11",
+  "surface": "#10161E",
+  "surface_alt": "#19222E",
+  "primary": "#6F95CF",
+  "secondary": "#896FCF",
+  "accent": "#CFA96F",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F2F4",
+  "text_muted": "#9BA4B0",
+  "grid": "#313B49",
+  "glow": "#6F95CF"
+}

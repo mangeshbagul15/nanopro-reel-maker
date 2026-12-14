@@ -1,0 +1,17 @@
+{
+  "id": "berry_342_contrast",
+  "name": "Berry Graphite Contrast",
+  "base": "#11080B",
+  "surface": "#1E1014",
+  "surface_alt": "#2E191F",
+  "primary": "#E63369",
+  "secondary": "#E67533",
+  "accent": "#33E6B1",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F1F2",
+  "text_muted": "#B09BA1",
+  "grid": "#493138",
+  "glow": "#E63369"
+}

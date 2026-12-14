@@ -1,0 +1,17 @@
+{
+  "id": "minimal_198_soft",
+  "name": "Minimal Indigo Soft",
+  "base": "#F5F8FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEEF0",
+  "primary": "#769DAD",
+  "secondary": "#7678AD",
+  "accent": "#AD8776",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172226",
+  "text_muted": "#5E7078",
+  "grid": "#D7DDE0",
+  "glow": "#769DAD"
+}

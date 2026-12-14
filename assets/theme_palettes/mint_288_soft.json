@@ -1,0 +1,17 @@
+{
+  "id": "mint_288_soft",
+  "name": "Mint Rose Soft",
+  "base": "#F9F5FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFEAF0",
+  "primary": "#BC6FCF",
+  "secondary": "#CF6FA2",
+  "accent": "#82CF6F",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#231726",
+  "text_muted": "#735E78",
+  "grid": "#DED7E0",
+  "glow": "#BC6FCF"
+}

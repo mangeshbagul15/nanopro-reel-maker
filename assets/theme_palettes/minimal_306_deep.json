@@ -1,0 +1,17 @@
+{
+  "id": "minimal_306_deep",
+  "name": "Minimal Crimson Deep",
+  "base": "#FAF5F9",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEF",
+  "primary": "#A34E9A",
+  "secondary": "#A34E62",
+  "accent": "#4EA357",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261725",
+  "text_muted": "#785E75",
+  "grid": "#E0D7DF",
+  "glow": "#A34E9A"
+}

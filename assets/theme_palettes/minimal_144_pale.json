@@ -1,0 +1,17 @@
+{
+  "id": "minimal_144_pale",
+  "name": "Minimal Cyan Pale",
+  "base": "#F5FAF7",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0ED",
+  "primary": "#8AB099",
+  "secondary": "#8AADB0",
+  "accent": "#B08AA1",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#17261D",
+  "text_muted": "#5E7869",
+  "grid": "#D7E0DA",
+  "glow": "#8AB099"
+}

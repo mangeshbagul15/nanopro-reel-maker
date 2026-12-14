@@ -1,0 +1,17 @@
+{
+  "id": "paper_324_deep",
+  "name": "Paper Brown Deep",
+  "base": "#FAF5F8",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEE",
+  "primary": "#DA2D95",
+  "secondary": "#DA392D",
+  "accent": "#2DDA72",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261720",
+  "text_muted": "#785E6E",
+  "grid": "#E0D7DC",
+  "glow": "#DA2D95"
+}

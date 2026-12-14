@@ -1,0 +1,17 @@
+{
+  "id": "aurora_000_deep",
+  "name": "Aurora Red Deep",
+  "base": "#110808",
+  "surface": "#1E1010",
+  "surface_alt": "#2E1919",
+  "primary": "#DA2D2D",
+  "secondary": "#DAA02D",
+  "accent": "#2DDADA",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F1F1",
+  "text_muted": "#B09B9B",
+  "grid": "#493131",
+  "glow": "#DA2D2D"
+}

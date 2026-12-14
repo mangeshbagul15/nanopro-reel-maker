@@ -1,0 +1,17 @@
+{
+  "id": "dusk_270_base",
+  "name": "Dusk Pink Base",
+  "base": "#0D0811",
+  "surface": "#17101E",
+  "surface_alt": "#24192E",
+  "primary": "#9952E0",
+  "secondary": "#E052C9",
+  "accent": "#99E052",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F2F1F4",
+  "text_muted": "#A69BB0",
+  "grid": "#3D3149",
+  "glow": "#9952E0"
+}

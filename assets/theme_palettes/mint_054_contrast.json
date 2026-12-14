@@ -1,0 +1,17 @@
+{
+  "id": "mint_054_contrast",
+  "name": "Mint Yellow Contrast",
+  "base": "#FAF9F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EFEA",
+  "primary": "#E6D433",
+  "secondary": "#81E633",
+  "accent": "#3345E6",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#262517",
+  "text_muted": "#78755E",
+  "grid": "#E0DFD7",
+  "glow": "#E6D433"
+}

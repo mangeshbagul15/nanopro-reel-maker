@@ -1,0 +1,17 @@
+{
+  "id": "mint_126_soft",
+  "name": "Mint Teal Soft",
+  "base": "#F5FAF6",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0EB",
+  "primary": "#6FCF78",
+  "secondary": "#6FCFB9",
+  "accent": "#CF6FC6",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172618",
+  "text_muted": "#5E7861",
+  "grid": "#D7E0D8",
+  "glow": "#6FCF78"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "citrus_018_soft",
+  "name": "Citrus Orange Soft",
+  "base": "#FAF6F5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0ECEA",
+  "primary": "#CF8C6F",
+  "secondary": "#CFCC6F",
+  "accent": "#6FB2CF",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261C17",
+  "text_muted": "#78665E",
+  "grid": "#E0DAD7",
+  "glow": "#CF8C6F"
+}

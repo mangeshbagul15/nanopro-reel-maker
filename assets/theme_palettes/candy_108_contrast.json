@@ -1,0 +1,17 @@
+{
+  "id": "candy_108_contrast",
+  "name": "Candy Emerald Contrast",
+  "base": "#F6FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#ECF0EA",
+  "primary": "#46E41E",
+  "secondary": "#1EE47A",
+  "accent": "#BC1EE4",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1A2617",
+  "text_muted": "#63785E",
+  "grid": "#D9E0D7",
+  "glow": "#46E41E"
+}
