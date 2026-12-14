@@ -161,6 +161,39 @@ TOPICS: list[tuple[str, list[str]]] = [
     ("flow", ["flow", "flowchart", "diagram", "process"]),
     ("news", ["news", "technews", "update", "announcement"]),
     ("animation", ["animation", "motion", "animated", "kinetic"]),
+    # --- core data engineering & big-data tools ---
+    ("pyspark", ["pyspark", "spark", "partition", "dataframe", "distributed"]),
+    ("kafka", ["kafka", "streaming", "event", "broker", "partition"]),
+    ("data_modeling", ["modeling", "schema", "star", "dimensional", "normalization"]),
+    ("medallion", ["medallion", "bronze", "silver", "gold", "lakehouse"]),
+    ("iceberg", ["iceberg", "delta", "parquet", "tableformat", "lakehouse"]),
+    # --- ai & llm engineering stack ---
+    ("rag", ["rag", "retrieval", "embedding", "chunking", "augmented"]),
+    ("mcp", ["mcp", "protocol", "toolcall", "server", "integration"]),
+    ("ai_coding", ["cursor", "copilot", "vibe", "codeassistant", "pairprogramming"]),
+    ("local_llm", ["ollama", "llama", "qwen", "huggingface", "opensource"]),
+    ("vectorstore", ["pinecone", "qdrant", "chroma", "weaviate", "faiss"]),
+    # --- databases & storage ---
+    ("postgres", ["postgres", "postgresql", "rdbms", "oltp", "database"]),
+    ("mysql", ["mysql", "mariadb", "rdbms", "database", "sql"]),
+    ("oracle", ["oracle", "rdbms", "plsql", "enterprise", "database"]),
+    ("oltp", ["oltp", "olap", "transaction", "analytical", "rdbms"]),
+    ("mongodb", ["mongodb", "nosql", "document", "json", "database"]),
+    ("redis", ["redis", "cache", "inmemory", "keyvalue", "nosql"]),
+    ("dynamodb", ["dynamodb", "nosql", "keyvalue", "aws", "database"]),
+    # --- devops, cloud & security basics ---
+    ("cicd", ["cicd", "actions", "jenkins", "deploy", "automation"]),
+    ("linux", ["linux", "bash", "shell", "cron", "terminal"]),
+    ("terraform", ["terraform", "iac", "infrastructure", "provisioning", "hcl"]),
+    ("auth", ["oauth", "jwt", "iam", "authentication", "apikeys"]),
+    # --- software engineering & system design ---
+    ("system_design", ["architecture", "loadbalancer", "microservices", "ratelimit", "webhooks"]),
+    ("testing", ["pytest", "unittest", "testing", "coverage", "qa"]),
+    ("debugging", ["debugging", "rca", "troubleshooting", "incident", "fix"]),
+    # --- extra high-engagement video formats ---
+    ("comparison", ["comparison", "versus", "diff", "tradeoff", "contrast"]),
+    ("roadmap", ["roadmap", "career", "learning", "path", "interview"]),
+    ("project", ["project", "endtoend", "build", "architecture", "pipeline"]),
 ]
 
 # Six accent colours (spread across success / warning / alert moods) crossed with
@@ -206,6 +239,50 @@ def _decorate(svg: str, label: str, accent: str, seed: int) -> str:
         f'font-family="monospace" font-size="{fs}">{label}</text></g>'
     )
     return svg.replace("</svg>", ticks + chip + "</svg>", 1)
+
+
+_RESERVED_FILTER: set[str] | None = None
+
+
+def _reserved_filter_tokens() -> set[str]:
+    """Tokens ``core.asset_selector._filter()`` reads back out of a *file name*.
+
+    The selector matches a slot's accent colour / motion family / caption family
+    against the file-name-derived ``semantic_tags``. A topic synonym that happens
+    to equal one of these must therefore stay *out* of the file name (it is still
+    kept in the entry's ``tags``), or it would masquerade as a colour/family tag.
+    """
+    global _RESERVED_FILTER
+    if _RESERVED_FILTER is None:
+        colour = {c[0] for c in COLORS} | {"bronze"}  # 'bronze' is a domain colour family
+        family: set[str] = set()
+        for slug, *_ in MOTION_ARCHETYPES + CAPTION_TYPES + BG_TYPES:
+            family |= set(slug.split("_"))
+        _RESERVED_FILTER = colour | family
+    return _RESERVED_FILTER
+
+
+def _supp_tokens(sc_tags: list[str], limit: int = 4) -> list[str]:
+    """Bounded, filter-safe supplementary topic tokens for a file name.
+
+    The manifest indexes assets purely by *file name*, so a topic's synonyms only
+    reach ``semantic_tags`` (hence ``prefilter`` / ``asset_selector``) when they
+    appear in the name. We append the few synonyms that follow the primary slug,
+    skipping reserved colour/family tokens and keeping the total short enough that
+    ``build_manifest.extract_tags`` (which keeps the first 8 tokens) never drops
+    them. A unique accent (``cslug``) and archetype (``slug``) prefix is always
+    kept so the colour/family filters stay authoritative.
+    """
+    primary = sc_tags[0] if sc_tags else ""
+    reserved = _reserved_filter_tokens()
+    out: list[str] = []
+    for tok in sc_tags[1:]:
+        if tok == primary or tok in reserved or tok in out:
+            continue
+        out.append(tok)
+        if len(out) >= limit:
+            break
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -398,6 +475,39 @@ ICON_SCENE_EXTRA: dict[str, list[str]] = {
     "flow": ["flowchart", "diagram", "process", "sitemap", "hierarchy", "network", "route", "arrows", "git-branch"],
     "news": ["news", "newspaper", "rss", "megaphone", "broadcast", "announcement", "feed", "speaker", "bullhorn"],
     "animation": ["play", "film", "video", "motion", "frame", "camera", "clapper", "movie", "cinema"],
+    # --- core data engineering & big-data tools ---
+    "pyspark": ["spark", "lightning", "distributed", "cluster", "dataframe", "code", "server"],
+    "kafka": ["stream", "event", "message", "queue", "broker", "pipeline", "flow", "arrows", "network"],
+    "data_modeling": ["schema", "diagram", "model", "star", "cube", "grid", "database", "table", "structure", "blueprint"],
+    "medallion": ["medal", "award", "trophy", "layers", "tier", "bronze", "silver", "gold", "badge", "stack"],
+    "iceberg": ["iceberg", "snow", "lake", "storage", "table", "layers", "cube", "database", "academic"],
+    # --- ai & llm engineering stack ---
+    "rag": ["search", "magnify", "document", "book", "database", "brain", "layers", "context", "knowledge", "stack"],
+    "mcp": ["plug", "connector", "protocol", "server", "tool", "wrench", "link", "node", "network", "api"],
+    "ai_coding": ["code", "cursor", "terminal", "robot", "magic", "wand", "ai", "developer", "keyboard", "sparkles"],
+    "local_llm": ["server", "chip", "cpu", "robot", "brain", "llama", "terminal", "computer", "hardware", "device"],
+    "vectorstore": ["vector", "database", "search", "node", "graph", "points", "network", "layers", "cube", "orbit"],
+    # --- databases & storage ---
+    "postgres": ["database", "elephant", "server", "table", "sql", "storage", "archive", "inventory"],
+    "mysql": ["database", "dolphin", "server", "table", "sql", "storage", "archive", "query"],
+    "oracle": ["database", "server", "cloud", "enterprise", "storage", "table", "eye", "search"],
+    "oltp": ["database", "transaction", "server", "storage", "table", "sync", "exchange", "swap", "arrows"],
+    "mongodb": ["leaf", "database", "document", "nosql", "server", "storage", "json", "tree"],
+    "redis": ["cloud", "cache", "memory", "database", "speed", "bolt", "server", "storage", "flash"],
+    "dynamodb": ["database", "table", "cloud", "server", "storage", "key", "aws", "nosql", "bolt"],
+    # --- devops, cloud & security basics ---
+    "cicd": ["pipeline", "gear", "deploy", "rocket", "automation", "flow", "build", "check", "infinity", "sync"],
+    "linux": ["linux", "terminal", "shell", "command", "console", "code", "server", "penguin", "system", "cpu"],
+    "terraform": ["cloud", "infrastructure", "server", "blocks", "layers", "cube", "network", "building", "settings"],
+    "auth": ["lock", "key", "shield", "security", "fingerprint", "user", "password", "badge", "certificate", "verified"],
+    # --- software engineering & system design ---
+    "system_design": ["network", "sitemap", "architecture", "nodes", "server", "cloud", "diagram", "hierarchy", "structure", "hub"],
+    "testing": ["test", "check", "checklist", "bug", "verify", "done", "clipboard", "flask", "quality", "pass"],
+    "debugging": ["bug", "debug", "fix", "wrench", "troubleshoot", "search", "magnify", "error", "code", "terminal"],
+    # --- extra high-engagement video formats ---
+    "comparison": ["compare", "versus", "scale", "balance", "split", "arrows", "diff", "contrast", "separate", "git-compare"],
+    "roadmap": ["map", "path", "route", "milestone", "flag", "target", "steps", "navigation", "compass", "signpost"],
+    "project": ["folder", "blueprint", "architecture", "build", "layers", "diagram", "structure", "puzzle", "gear", "sitemap"],
 }
 
 # Within one scene a base glyph may repeat at most this many times (preferring
@@ -918,12 +1028,13 @@ def build_motion() -> list[dict]:
             cslug, chex, cmood, ctags = elt
             alt = COLORS[(COLORS.index(elt) + 8) % len(COLORS)][1]
             for sc_slug, sc_tags in TOPICS:  # every topic x colour x archetype
+                stem = "_".join([slug, cslug, sc_slug, *_supp_tokens(sc_tags)])
                 svg = _decorate(fn(chex, alt), sc_slug.upper(), chex, _seed(slug, cslug, sc_slug))
-                (MOTION_DIR / f"{slug}_{cslug}_{sc_slug}.svg").write_text(svg, encoding="utf-8")
+                (MOTION_DIR / f"{stem}.svg").write_text(svg, encoding="utf-8")
                 entries.append({
-                    "id": f"motion.{slug}_{cslug}_{sc_slug}", "kind": "motion",
+                    "id": f"motion.{stem}", "kind": "motion",
                     "name": f"{label} {pretty(sc_slug)} {cslug.title()}",
-                    "path": f"assets/3d_motion/{slug}_{cslug}_{sc_slug}.svg",
+                    "path": f"assets/3d_motion/{stem}.svg",
                     "tags": sorted(set(tags) | set(ctags) | set(sc_tags) | {"3d", "overlay", "motion", "topic"}),
                     "role": "effect", "mood": cmood, "category": "motion",
                     "use_when": sorted(set(tags) | set(sc_tags))[:6],
@@ -1144,8 +1255,10 @@ def build_sfx() -> list[dict]:
 
     # 3) data-engineering scene cues (topic priority: 25 scenes x 6 events)
     for sc_slug, sc_tags in TOPICS:
+        supp = "_".join(_supp_tokens(sc_tags))
         for ev, evtags, fn in DE_SFX_EVENTS:
-            add(f"de_{sc_slug}_{ev}", f"{pretty(sc_slug)} {pretty(ev)}",
+            stem = f"de_{sc_slug}_{ev}" + (f"_{supp}" if supp else "")
+            add(stem, f"{pretty(sc_slug)} {pretty(ev)}",
                 ["sfx", "de_scene", sc_slug] + evtags, fn)
 
     # 4) musical families
@@ -1569,12 +1682,13 @@ def build_captions() -> list[dict]:
     for slug, label, role, mood, use_when, avoid_with, fn in CAPTION_TYPES:
         for cslug, chex, cmood, ctags in SCENE_COLORS:
             for sc_slug, sc_tags in TOPICS:
+                stem = "_".join([slug, cslug, sc_slug, *_supp_tokens(sc_tags)])
                 svg = _decorate(fn(chex), sc_slug.upper(), chex, _seed(slug, cslug, sc_slug))
-                (CAPTION_DIR / f"{slug}_{cslug}_{sc_slug}.svg").write_text(svg, encoding="utf-8")
+                (CAPTION_DIR / f"{stem}.svg").write_text(svg, encoding="utf-8")
                 entries.append({
-                    "id": f"caption.{slug}_{cslug}_{sc_slug}", "kind": "caption",
+                    "id": f"caption.{stem}", "kind": "caption",
                     "name": f"{label} {pretty(sc_slug)} {cslug.title()}",
-                    "path": f"assets/captions_ui/{slug}_{cslug}_{sc_slug}.svg",
+                    "path": f"assets/captions_ui/{stem}.svg",
                     "tags": sorted(set(use_when) | set(ctags) | set(sc_tags) | {"caption", "ui", "overlay"}),
                     "role": role, "mood": mood if mood != "neutral" else cmood, "category": "caption",
                     "use_when": sorted(set(use_when) | set(sc_tags))[:6],
@@ -1787,12 +1901,13 @@ def build_backgrounds() -> list[dict]:
     for slug, label, use_when, fn in BG_TYPES:
         for cslug, chex, cmood, ctags in SCENE_COLORS:
             for sc_slug, sc_tags in TOPICS:
+                stem = "_".join([slug, cslug, sc_slug, *_supp_tokens(sc_tags)])
                 svg = _decorate(fn(chex), sc_slug.upper(), chex, _seed(slug, cslug, sc_slug))
-                (BG_DIR / f"{slug}_{cslug}_{sc_slug}.svg").write_text(svg, encoding="utf-8")
+                (BG_DIR / f"{stem}.svg").write_text(svg, encoding="utf-8")
                 entries.append({
-                    "id": f"background.{slug}_{cslug}_{sc_slug}", "kind": "background",
+                    "id": f"background.{stem}", "kind": "background",
                     "name": f"{label} {pretty(sc_slug)} {cslug.title()}",
-                    "path": f"assets/backgrounds/{slug}_{cslug}_{sc_slug}.svg",
+                    "path": f"assets/backgrounds/{stem}.svg",
                     "tags": sorted(set(use_when) | set(ctags) | set(sc_tags) | {"background", "layer1", "backdrop"}),
                     "role": "background", "mood": cmood, "category": "background",
                     "use_when": sorted(set(use_when) | set(sc_tags))[:6],

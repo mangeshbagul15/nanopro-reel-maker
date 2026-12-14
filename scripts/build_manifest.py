@@ -176,7 +176,7 @@ def build_manifests() -> dict:
         "project": "NanoPro Reel Maker",
         "handle": "@MangeshDataAI",
         "base_dir": "assets/",
-        "total_assets_target": 18500,
+        "total_assets_target": 41000,
         "per_category_capacity": 3000,
         "total_indexed": len(assets_list),
         "selection_policy": {
