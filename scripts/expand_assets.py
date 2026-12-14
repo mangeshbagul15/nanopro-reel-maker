@@ -327,7 +327,81 @@ _BRAND_PREFIXES = {"simple-icons", "logos", "cib", "devicon", "skill-icons", "fi
 # core tag set is narrow.
 ICON_SCENE_EXTRA: dict[str, list[str]] = {
     "streaming": ["stream", "live", "broadcast"],
+    "observability": ["monitor", "log", "gauge", "pulse", "trace", "activity"],
+    "warehouse": ["storage", "archive", "inventory", "database", "box", "server"],
+    "python": ["python", "code", "script", "terminal", "function"],
+    "api": ["api", "endpoint", "plug", "connector", "interface", "rest"],
+    "cloud": ["cloud", "server", "hosting", "network", "deployment"],
+    "containers": ["container", "docker", "box", "package", "cube", "shipping"],
+    "sql": ["sql", "database", "query", "table", "server", "data"],
+    "scala": ["scala", "code", "function", "lambda", "brackets"],
+    "orchestration": ["workflow", "scheduler", "pipeline", "dag", "automation", "sequence", "flow", "routing", "gears", "robot", "network", "settings"],
+    "lakehouse": ["lake", "warehouse", "storage", "database", "server", "building", "analytics", "chart", "data"],
+    "mlops": ["deployment", "server", "monitor", "pipeline", "automation", "cloud", "model", "gear", "rocket", "dashboard"],
+    "cdc": ["sync", "replication", "exchange", "arrows", "refresh", "database", "copy", "swap", "transfer", "repeat"],
+    "forecasting": ["chart", "trend", "graph", "growth", "analytics", "prediction", "probability", "target", "indicator", "line"],
+    "vector_db": ["vector", "database", "node", "network", "graph", "search", "points"],
 }
+
+# Within one scene a base glyph may repeat at most this many times (preferring
+# different collections), so a topic keeps visual variety — "warehouse" shows a
+# couple of warehouse drawings, not the same one from 40 different icon sets.
+PER_GLYPH_CAP = 2
+
+# decorative / app-store / emoji collections whose glyphs are visually rich but
+# semantically irrelevant to data-engineering scenes (and, for the ``withicons``
+# / ``catppuccin`` families, ship the *same* drawing in dozens of art styles).
+# Excluded from the topic fill pool so a scene is topped up with meaningful
+# glyphs instead of colour/theme variants of one icon.
+_BLOCK_PREFIX_FAMILIES = (
+    "arcticons", "emojione", "fluent-emoji", "noto", "twemoji", "openmoji",
+    "dinkie-icons", "game-icons", "withicons", "catppuccin",
+)
+
+# trailing tokens that only describe an icon *style* (not its meaning). Stripping
+# them collapses visual near-duplicates so a topic keeps distinct glyphs instead
+# of six weights of the same drawing.
+_STYLE_SUFFIX = re.compile(
+    r"[-_](?:duotone|outline|outlined|solid|filled|fill|sharp|rounded|round|regular|bold|thin|block|"
+    r"twotone|two|duocolor|duo|bulk|light|dark|color|colour|wordmark|icon|off|line|"
+    r"large|small|alt|logo|brand|plain|mono)$",
+    re.I,
+)
+
+
+def _is_blocked_prefix(prefix: str) -> bool:
+    low = prefix.lower()
+    return any(low == fam or low.startswith(fam + "-") for fam in _BLOCK_PREFIX_FAMILIES)
+
+
+def _glyph_base(name: str) -> str:
+    """Collapse style variants of one glyph (``governance-outline-bold`` -> ``governance``)."""
+    prev = None
+    while prev != name:
+        prev = name
+        name = _STYLE_SUFFIX.sub("", name)
+    return name or "x"
+
+
+def _icon_relevance(icon_id: str, keywords: list[str]) -> float:
+    """Rank a candidate icon for the query: exact/leading keyword hits and brand
+    collections score high; long, decorated names score lower (less noise)."""
+    prefix, name = icon_id.split(":", 1)
+    low = name.lower()
+    toks = set(re.split(r"[^a-z0-9]+", low)) | {low}
+    score = 0.0
+    for kw in keywords:
+        if low == kw:
+            score += 4.0
+        elif low.startswith(kw):
+            score += 3.0
+        elif kw in toks:
+            score += 2.0
+        elif kw in low:
+            score += 1.0
+    if prefix in _BRAND_PREFIXES:
+        score += 2.0
+    return score - 0.15 * len(toks)
 
 
 def _iconify_search(query: str, limit: int = 200) -> list[str]:
@@ -403,35 +477,63 @@ def build_icons() -> list[dict]:
                 seen.add(fname)
                 entries.append(_icon_entry(f"{prefix}_{nm}", f"{prefix}:{nm}", pretty(nm), f"assets/icons_cache/{fname}"))
     # --- per-topic coverage guarantee -------------------------------------
-    # Top up each data-engineering scene until the *manifest* (indexed from file
-    # names) holds PER_TOPIC_ICON_TARGET icons for it. Coverage is measured the
-    # exact way the manifest indexes files; the scene keyword is prefixed onto
-    # the cached file name so the icon is tagged under that topic.
+    # Every data-engineering scene keeps PER_TOPIC_ICON_TARGET *distinct* icons.
+    # Previously generated topic icons are wiped first so re-runs stay exact; the
+    # scene keyword is prefixed onto each cached file name so the filename-indexed
+    # manifest tags the icon under that topic. Style variants of one glyph are
+    # collapsed and candidates are relevance-ranked, so a topic keeps variety
+    # instead of six weights of the same drawing.
     from build_manifest import extract_tags
+
+    fill_keys = {tags[0] for _, tags in DE_SCENES}
+    for p in list(ICONS_CACHE.glob("*.svg")):
+        if p.stem.split("_", 1)[0] in fill_keys:
+            p.unlink()
 
     def scene_have(scene_tags: list[str]) -> int:
         tset = {t.lower() for t in scene_tags}
         return sum(1 for p in ICONS_CACHE.glob("*.svg") if tset & set(extract_tags(p.stem)))
+
+    def scene_glyphs(scene_tags: list[str]) -> dict[str, int]:
+        """How many times each base glyph already appears in this scene."""
+        tset = {t.lower() for t in scene_tags}
+        out: dict[str, int] = {}
+        for p in ICONS_CACHE.glob("*.svg"):
+            if tset & set(extract_tags(p.stem)):
+                g = _glyph_base(p.stem.split("_")[-1].lower())
+                out[g] = out.get(g, 0) + 1
+        return out
 
     for scene_name, scene_tags in DE_SCENES:
         have = scene_have(scene_tags)
         need = PER_TOPIC_ICON_TARGET - have
         if need <= 0:
             continue
-        queries = [scene_name.replace("_", " "), *scene_tags, *ICON_SCENE_EXTRA.get(scene_name, [])]
+        keywords = [w.lower() for k in (scene_name.replace("_", " "), *scene_tags) for w in k.split()]
         pool: list[str] = []
-        for q in queries:
+        for q in (scene_name.replace("_", " "), *scene_tags, *ICON_SCENE_EXTRA.get(scene_name, [])):
             pool.extend(_iconify_search(q))
-        uniq = list(dict.fromkeys(i for i in pool if ":" in i))          # de-dupe, keep order
-        uniq.sort(key=lambda i: 0 if i.split(":", 1)[0] in _BRAND_PREFIXES else 1)  # logos first
-        fill_key = scene_tags[0]                                          # a tag the scene counts by
-        existing = {p.stem for p in ICONS_CACHE.glob(f"{fill_key}_*.svg")}
-
-        def fname_for(icon_id: str) -> str:
-            p, n = icon_id.split(":", 1)
-            return f"{fill_key}_{_safe_cache_name(p)}_{_safe_cache_name(n)}.svg"
-
-        candidates = [i for i in uniq if fname_for(i)[:-4] not in existing][: need + 80]
+        per_glyph = scene_glyphs(scene_tags)  # glyph -> current count in the scene
+        # score every candidate, then walk best-first keeping at most
+        # PER_GLYPH_CAP of each base glyph so the scene stays visually varied.
+        scored: list[tuple[float, str, str]] = []
+        for icon_id in dict.fromkeys(i for i in pool if ":" in i):
+            prefix, nm = icon_id.split(":", 1)
+            if _is_blocked_prefix(prefix):
+                continue
+            scored.append((_icon_relevance(icon_id, keywords), _glyph_base(nm.lower()), icon_id))
+        scored.sort(key=lambda x: -x[0])
+        ranked: list[str] = []
+        picked: dict[str, int] = dict(per_glyph)
+        for _score, glyph, icon_id in scored:
+            if picked.get(glyph, 0) >= PER_GLYPH_CAP:
+                continue
+            picked[glyph] = picked.get(glyph, 0) + 1
+            ranked.append(icon_id)
+            if len(ranked) >= need:
+                break
+        fill_key = scene_tags[0]  # a tag the scene counts by — guarantees indexing
+        candidates = ranked
         fetched: dict[str, str] = {}
         missing: list[str] = []
         for icon_id in candidates:  # reuse already-cached icons, fetch the rest in bulk
@@ -449,7 +551,8 @@ def build_icons() -> list[dict]:
             svg = fetched.get(icon_id)
             if not svg:
                 continue
-            fname = fname_for(icon_id)
+            prefix, nm = icon_id.split(":", 1)
+            fname = f"{fill_key}_{_safe_cache_name(prefix)}_{_safe_cache_name(nm)}.svg"
             if fname in seen:
                 continue
             (ICONS_CACHE / fname).write_text(svg, encoding="utf-8")
