@@ -2,7 +2,8 @@
 
 Guarantees at least 500 assets in every folder so the Asset Mapper / blueprint
 matcher has a rich, topic-matched library:
-  * 500+ Iconify icons                (curated aliases + auto-pulled collections)
+  * 500+ Iconify icons                (curated aliases + auto-pulled collections,
+                                       with a per-scene topical guarantee)
   * 500+ animated 3D-motion overlays  (archetype x colour matrix)
   * 500+ procedurally synthesised SFX (wave module, no external deps)
   * 500+ web/display fonts            (Google Fonts, OFL)
@@ -53,6 +54,12 @@ BIG_TARGET = 3000   # every other category carries 3000 varied, topic-tagged ass
 ICON_TARGET = MOTION_TARGET = SFX_TARGET = PALETTE_TARGET = BIG_TARGET
 CAPTION_TARGET = BG_TARGET = BIG_TARGET
 FONT_TARGET = TARGET
+
+# Every data-engineering scene must keep at least this many *topically tagged*
+# icons so the matcher never runs dry on a specialised topic (governance, cdc,
+# lakehouse ...). The scene keyword is baked into the cached file name, so the
+# filename-driven manifest indexes each icon under its topic.
+PER_TOPIC_ICON_TARGET = 50
 
 
 def pretty(key: str) -> str:
@@ -312,6 +319,42 @@ def _fetch_icon_batch(prefix: str, names: list[str]) -> dict[str, str]:
     return out
 
 
+# brand / product-logo collections: distinct glyphs, preferred when filling a
+# topic so a reel gets recognisable tech logos before generic style variants.
+_BRAND_PREFIXES = {"simple-icons", "logos", "cib", "devicon", "skill-icons", "file-icons", "token"}
+
+# extra search terms used *only* to reach PER_TOPIC_ICON_TARGET on scenes whose
+# core tag set is narrow.
+ICON_SCENE_EXTRA: dict[str, list[str]] = {
+    "streaming": ["stream", "live", "broadcast"],
+}
+
+
+def _iconify_search(query: str, limit: int = 200) -> list[str]:
+    """Return ``prefix:name`` icon ids matching a free-text query (Iconify search)."""
+    try:
+        r = requests.get("https://api.iconify.design/search", params={"query": query, "limit": limit}, timeout=FTP)
+        if r.status_code != 200:
+            return []
+        return list(r.json().get("icons") or [])
+    except Exception:
+        return []
+
+
+def _fetch_icons_batched(icon_ids: list[str]) -> dict[str, str]:
+    """Fetch a mixed list of icons, grouped by collection and batched (40/request)."""
+    by_prefix: dict[str, list[str]] = {}
+    for icon_id in icon_ids:
+        if ":" in icon_id:
+            prefix, nm = icon_id.split(":", 1)
+            by_prefix.setdefault(prefix, []).append(nm)
+    out: dict[str, str] = {}
+    for prefix, names in by_prefix.items():
+        for n, svg in _fetch_icon_batch(prefix, names).items():
+            out[f"{prefix}:{n}"] = svg
+    return out
+
+
 def build_icons() -> list[dict]:
     entries: list[dict] = []
     seen: set[str] = set()
@@ -359,6 +402,61 @@ def build_icons() -> list[dict]:
                 (ICONS_CACHE / fname).write_text(svg, encoding="utf-8")
                 seen.add(fname)
                 entries.append(_icon_entry(f"{prefix}_{nm}", f"{prefix}:{nm}", pretty(nm), f"assets/icons_cache/{fname}"))
+    # --- per-topic coverage guarantee -------------------------------------
+    # Top up each data-engineering scene until the *manifest* (indexed from file
+    # names) holds PER_TOPIC_ICON_TARGET icons for it. Coverage is measured the
+    # exact way the manifest indexes files; the scene keyword is prefixed onto
+    # the cached file name so the icon is tagged under that topic.
+    from build_manifest import extract_tags
+
+    def scene_have(scene_tags: list[str]) -> int:
+        tset = {t.lower() for t in scene_tags}
+        return sum(1 for p in ICONS_CACHE.glob("*.svg") if tset & set(extract_tags(p.stem)))
+
+    for scene_name, scene_tags in DE_SCENES:
+        have = scene_have(scene_tags)
+        need = PER_TOPIC_ICON_TARGET - have
+        if need <= 0:
+            continue
+        queries = [scene_name.replace("_", " "), *scene_tags, *ICON_SCENE_EXTRA.get(scene_name, [])]
+        pool: list[str] = []
+        for q in queries:
+            pool.extend(_iconify_search(q))
+        uniq = list(dict.fromkeys(i for i in pool if ":" in i))          # de-dupe, keep order
+        uniq.sort(key=lambda i: 0 if i.split(":", 1)[0] in _BRAND_PREFIXES else 1)  # logos first
+        fill_key = scene_tags[0]                                          # a tag the scene counts by
+        existing = {p.stem for p in ICONS_CACHE.glob(f"{fill_key}_*.svg")}
+
+        def fname_for(icon_id: str) -> str:
+            p, n = icon_id.split(":", 1)
+            return f"{fill_key}_{_safe_cache_name(p)}_{_safe_cache_name(n)}.svg"
+
+        candidates = [i for i in uniq if fname_for(i)[:-4] not in existing][: need + 80]
+        fetched: dict[str, str] = {}
+        missing: list[str] = []
+        for icon_id in candidates:  # reuse already-cached icons, fetch the rest in bulk
+            prefix, nm = icon_id.split(":", 1)
+            plain = ICONS_CACHE / f"{_safe_cache_name(prefix)}_{_safe_cache_name(nm)}.svg"
+            if plain.exists():
+                fetched[icon_id] = plain.read_text(encoding="utf-8")
+            else:
+                missing.append(icon_id)
+        fetched.update(_fetch_icons_batched(missing))
+        added = 0
+        for icon_id in candidates:
+            if added >= need:
+                break
+            svg = fetched.get(icon_id)
+            if not svg:
+                continue
+            fname = fname_for(icon_id)
+            if fname in seen:
+                continue
+            (ICONS_CACHE / fname).write_text(svg, encoding="utf-8")
+            seen.add(fname)
+            added += 1
+        print(f"[icons] scene {scene_name}: +{added} (now {scene_have(scene_tags)})")
+
     print(f"[icons] aliases {ok}, total entries {len(entries)}")
     return entries
 
@@ -1574,13 +1672,16 @@ def build_backgrounds() -> list[dict]:
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
     # 1) synthesise / refresh every asset file on disk ...
-    build_icons()
-    build_motion()
-    build_sfx()
-    build_fonts()
-    build_palettes()
-    build_captions()
-    build_backgrounds()
+    #    (pass names to rebuild only those categories, e.g. `python3 scripts/expand_assets.py icons`)
+    BUILDERS = [
+        ("icons", build_icons), ("motion", build_motion), ("sfx", build_sfx),
+        ("fonts", build_fonts), ("palettes", build_palettes),
+        ("captions", build_captions), ("backgrounds", build_backgrounds),
+    ]
+    wanted = {a for a in sys.argv[1:] if not a.startswith("-")}
+    for name, fn in BUILDERS:
+        if not wanted or name in wanted:
+            fn()
     # 2) ... then scan assets/ and (re)write manifest.json v3.0 + manifest_compact.json
     from build_manifest import build_manifests  # sibling module in scripts/
     build_manifests()
