@@ -1,13 +1,18 @@
 """Expand the NanoPro asset library and rebuild assets/manifest.json.
 
-Guarantees at least 200 assets in every folder so the Asset Mapper has a rich,
-topic-matched library:
-  * 200+ Iconify icons  (curated aliases + auto-pulled collection icons)
-  * 200+ animated 3D-motion SVG overlays  (archetype x colour matrix)
-  * 200+ procedurally synthesised SFX  (wave module, no external deps)
-  * 200+ web/display fonts  (Google Fonts, OFL)
-  * 200+ theme palettes
-Every asset carries topic tags so the blueprint matcher can pick assets per topic.
+Guarantees at least 500 assets in every folder so the Asset Mapper / blueprint
+matcher has a rich, topic-matched library:
+  * 500+ Iconify icons                (curated aliases + auto-pulled collections)
+  * 500+ animated 3D-motion overlays  (archetype x colour matrix)
+  * 500+ procedurally synthesised SFX (wave module, no external deps)
+  * 500+ web/display fonts            (Google Fonts, OFL)
+  * 500+ theme palettes
+  * 500+ caption / UI overlay cards   (captions_ui/)
+  * 500+ backgrounds                  (backgrounds/)
+
+Every asset carries context metadata so the matcher can pick assets per topic:
+  id, kind, name, path, tags, role, mood, category, use_when, avoid_with,
+  fallback_id
 
 Run:  python3 scripts/expand_assets.py
 """
@@ -33,23 +38,55 @@ MOTION_DIR = ASSETS / "3d_motion"
 SFX_DIR = ASSETS / "sfx"
 FONTS_DIR = ASSETS / "fonts"
 PALETTE_DIR = ASSETS / "theme_palettes"
+CAPTION_DIR = ASSETS / "captions_ui"
+BG_DIR = ASSETS / "backgrounds"
 ICONS_DIR = ASSETS / "icons"
 
-for d in (ICONS_CACHE, MOTION_DIR, SFX_DIR, FONTS_DIR, PALETTE_DIR, ICONS_DIR):
+for d in (ICONS_CACHE, MOTION_DIR, SFX_DIR, FONTS_DIR, PALETTE_DIR, CAPTION_DIR, BG_DIR, ICONS_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
 from core.svg_engine import ICON_ALIASES, _safe_cache_name  # noqa: E402
 
 FTP = 8  # network timeout for icon/font fetches
-ICON_TARGET = 220
-MOTION_TARGET = 220
-SFX_TARGET = 220
-FONT_TARGET = 200
-PALETTE_TARGET = 220
+TARGET = 500
+ICON_TARGET = MOTION_TARGET = SFX_TARGET = FONT_TARGET = PALETTE_TARGET = TARGET
+CAPTION_TARGET = BG_TARGET = TARGET
 
 
 def pretty(key: str) -> str:
     return re.sub(r"\s+", " ", key.replace("_", " ").replace("-", " ")).strip().title()
+
+
+# ---------------------------------------------------------------------------
+# Shared colour palette (25) — drives motion / captions / backgrounds
+# ---------------------------------------------------------------------------
+COLORS: list[tuple[str, str, str, list[str]]] = [
+    ("azure", "#38BDF8", "neutral", ["blue", "cool", "data"]),
+    ("cyan", "#22D3EE", "neutral", ["blue", "tech", "flow"]),
+    ("sky", "#0EA5E9", "neutral", ["blue", "cloud"]),
+    ("blue", "#60A5FA", "neutral", ["blue", "corporate"]),
+    ("indigo", "#818CF8", "neutral", ["ai", "indigo"]),
+    ("violet", "#A855F7", "neutral", ["purple", "creative"]),
+    ("purple", "#C084FC", "neutral", ["purple", "creative"]),
+    ("fuchsia", "#E879F9", "neutral", ["pink", "creative"]),
+    ("pink", "#F472B6", "neutral", ["pink", "soft"]),
+    ("rose", "#FB7185", "neutral", ["rose", "soft"]),
+    ("red", "#F87171", "alert", ["red", "danger"]),
+    ("crimson", "#EF4444", "alert", ["red", "hot"]),
+    ("orange", "#FB923C", "warning", ["orange", "warm"]),
+    ("amber", "#FBBF24", "warning", ["amber", "warm"]),
+    ("gold", "#FDE047", "warning", ["gold", "luxury"]),
+    ("yellow", "#FACC15", "warning", ["yellow", "bright"]),
+    ("lime", "#A3E635", "success", ["lime", "eco"]),
+    ("green", "#4ADE80", "success", ["green", "eco"]),
+    ("emerald", "#34D399", "success", ["green", "calm"]),
+    ("teal", "#2DD4BF", "success", ["teal", "calm"]),
+    ("slate", "#CBD5E1", "neutral", ["slate", "neutral"]),
+    ("gray", "#9CA3AF", "neutral", ["gray", "mono"]),
+    ("white", "#F8FAFC", "neutral", ["white", "light"]),
+    ("black", "#0B1220", "neutral", ["black", "dark"]),
+    ("bronze", "#B45309", "neutral", ["bronze", "warm"]),
+]
 
 
 # ---------------------------------------------------------------------------
@@ -70,6 +107,40 @@ CATEGORY_HINT: dict[str, list[str]] = {
 }
 ICON_COLLECTIONS = ["lucide", "tabler", "ph", "carbon", "bi", "ri", "mdi", "simple-icons", "logos"]
 
+_CONNECTOR_HINTS = ("arrow", "chevron", "link", "route", "flow", "corner", "undo", "redo", "shuffle", "repeat", "send", "share", "forward", "reply", "swap", "connector", "move", "drag")
+_BADGE_HINTS = ("star", "heart", "check", "shield", "award", "rocket", "key", "lock", "bell", "badge", "verified", "bookmark", "flag", "medal", "crown", "sparkle", "trophy", "target", "gem", "gift")
+_ALERT_HINTS = ("error", "fail", "danger", "crash", "broken", "bug", "cross", "x-circle")
+_WARN_HINTS = ("warning", "warn", "alert", "risk", "caution", "triangle")
+_SUCCESS_HINTS = ("success", "check", "done", "complete", "verified", "shield", "lock", "award", "trophy", "medal", "crown", "star", "rocket", "heart", "thumbs")
+
+
+def _icon_category(key: str) -> str:
+    lowered = key.lower()
+    for cat, keys in CATEGORY_HINT.items():
+        if any(k in lowered for k in keys):
+            return cat
+    return "ui"
+
+
+def _icon_role(key: str) -> str:
+    k = key.lower()
+    if any(t in k for t in _CONNECTOR_HINTS):
+        return "connector"
+    if any(t in k for t in _BADGE_HINTS):
+        return "badge"
+    return "node"
+
+
+def _icon_mood(key: str) -> str:
+    k = key.lower()
+    if any(t in k for t in _ALERT_HINTS):
+        return "alert"
+    if any(t in k for t in _WARN_HINTS):
+        return "warning"
+    if any(t in k for t in _SUCCESS_HINTS):
+        return "success"
+    return "neutral"
+
 
 def _tags_for(key: str, icon_id: str) -> list[str]:
     tags = {key, *[t for t in re.split(r"[_\-\s]+", key) if t]}
@@ -80,6 +151,22 @@ def _tags_for(key: str, icon_id: str) -> list[str]:
     prefix = icon_id.split(":", 1)[0]
     tags.add(prefix)
     return sorted(tags)
+
+
+def _icon_entry(key: str, icon_id: str, name: str, path: str, extra_tags: list[str] | None = None) -> dict:
+    tags = _tags_for(key, icon_id)
+    if extra_tags:
+        tags = sorted(set(tags) | set(extra_tags))
+    cat = _icon_category(key)
+    use_when = sorted({cat, *[t for t in tags if t not in ("icon", cat) and len(t) > 2]})[:6]
+    prefix = icon_id.split(":", 1)[0]
+    clean = [t for t in tags if t not in (prefix, key)]
+    return {
+        "id": f"icons.{key}", "kind": "icon", "name": name, "path": path, "tags": tags,
+        "role": _icon_role(key), "mood": _icon_mood(key), "category": cat,
+        "use_when": use_when, "avoid_with": [] if _icon_role(key) != "connector" else ["icon_dense_grid"],
+        "meta": {"source": prefix, "aliases": clean[:6]},
+    }
 
 
 def download_icon(icon_id: str) -> str | None:
@@ -147,18 +234,12 @@ def build_icons() -> list[dict]:
     entries: list[dict] = []
     seen: set[str] = set()
 
-    def add(key: str, icon_id: str, extra_tags: list[str] | None = None) -> bool:
+    def add(key: str, icon_id: str) -> bool:
         fname = download_icon(icon_id)
         if not fname or fname in seen:
             return False
         seen.add(fname)
-        tags = _tags_for(key, icon_id)
-        if extra_tags:
-            tags = sorted(set(tags) | set(extra_tags))
-        entries.append({
-            "id": f"icons.{key}", "kind": "icon", "name": pretty(key),
-            "path": f"assets/icons_cache/{fname}", "tags": tags,
-        })
+        entries.append(_icon_entry(key, icon_id, pretty(key), f"assets/icons_cache/{fname}"))
         return True
 
     ok = 0
@@ -166,16 +247,18 @@ def build_icons() -> list[dict]:
         ok += 1 if add(key, icon_id) else 0
 
     # hand-curated extras (avatars + emoji) that are not Iconify aliases
-    for aid, name, path, tags in [
-        ("icons.avatar_candidate_m", "Candidate (M)", "assets/icons/v41_candidate_3d.png", ["avatar", "candidate", "3d", "interview"]),
-        ("icons.avatar_candidate_f", "Candidate (F)", "assets/icons/v41_candidate_female_3d.png", ["avatar", "candidate", "female", "3d", "interview"]),
-        ("icons.avatar_interviewer_m", "Interviewer (M)", "assets/icons/v41_interviewer_3d.png", ["avatar", "interviewer", "3d", "interview"]),
-        ("icons.avatar_interviewer_f", "Interviewer (F)", "assets/icons/v41_interviewer_female_3d.png", ["avatar", "interviewer", "female", "3d", "interview"]),
-        ("icons.brain_emoji", "Brain Emoji", "assets/icons_cache/fluent-emoji-flat_brain.svg", ["brain", "ai", "ml", "llm", "emoji"]),
-        ("icons.rocket_emoji", "Rocket Emoji", "assets/icons_cache/fluent-emoji-flat_rocket.svg", ["rocket", "launch", "growth", "emoji"]),
+    for aid, name, path, tags, icon_id in [
+        ("icons.avatar_candidate_m", "Candidate (M)", "assets/icons/v41_candidate_3d.png", ["avatar", "candidate", "3d", "interview"], "icons"),
+        ("icons.avatar_candidate_f", "Candidate (F)", "assets/icons/v41_candidate_female_3d.png", ["avatar", "candidate", "female", "3d", "interview"], "icons"),
+        ("icons.avatar_interviewer_m", "Interviewer (M)", "assets/icons/v41_interviewer_3d.png", ["avatar", "interviewer", "3d", "interview"], "icons"),
+        ("icons.avatar_interviewer_f", "Interviewer (F)", "assets/icons/v41_interviewer_female_3d.png", ["avatar", "interviewer", "female", "3d", "interview"], "icons"),
+        ("icons.brain_emoji", "Brain Emoji", "assets/icons_cache/fluent-emoji-flat_brain.svg", ["brain", "ai", "ml", "llm", "emoji"], "fluent-emoji-flat"),
+        ("icons.rocket_emoji", "Rocket Emoji", "assets/icons_cache/fluent-emoji-flat_rocket.svg", ["rocket", "launch", "growth", "emoji"], "fluent-emoji-flat"),
     ]:
-        if (BASE / path).exists():
-            entries.append({"id": aid, "kind": "icon", "name": name, "path": path, "tags": tags})
+        if (BASE / path).exists() and aid not in {e["id"] for e in entries}:
+            e = _icon_entry(aid.replace("icons.", ""), f"{icon_id}:x", name, path, tags)
+            e["id"] = aid
+            entries.append(e)
 
     # top up from live Iconify collections until we hit the target
     for prefix in ICON_COLLECTIONS:
@@ -193,12 +276,7 @@ def build_icons() -> list[dict]:
                     continue
                 (ICONS_CACHE / fname).write_text(svg, encoding="utf-8")
                 seen.add(fname)
-                key = f"{prefix}_{nm}"
-                entries.append({
-                    "id": f"icons.{key}", "kind": "icon", "name": pretty(nm),
-                    "path": f"assets/icons_cache/{fname}",
-                    "tags": _tags_for(key, f"{prefix}:{nm}"),
-                })
+                entries.append(_icon_entry(f"{prefix}_{nm}", f"{prefix}:{nm}", pretty(nm), f"assets/icons_cache/{fname}"))
     print(f"[icons] aliases {ok}, total entries {len(entries)}")
     return entries
 
@@ -473,20 +551,7 @@ MOTION_ARCHETYPES: list[tuple[str, str, list[str], object]] = [
     ("circuit", "Circuit Traces", ["circuit", "pcb", "hardware", "traces"], lambda c, a: _circuit(c)),
     ("isogrid", "Isometric Grid", ["isometric", "grid", "backdrop", "3d"], lambda c, a: _isometric(c)),
 ]
-MOTION_COLORS: list[tuple[str, str, list[str]]] = [
-    ("azure", "#38BDF8", ["cool", "accent", "data", "blue"]),
-    ("cyan", "#22D3EE", ["cool", "flow", "tech", "blue"]),
-    ("violet", "#A855F7", ["creative", "premium", "purple"]),
-    ("emerald", "#34D399", ["data", "success", "calm", "green"]),
-    ("amber", "#FBBF24", ["warning", "warm", "alert", "yellow"]),
-    ("rose", "#F472B6", ["creative", "soft", "pink"]),
-    ("red", "#F87171", ["error", "danger", "hot", "red"]),
-    ("blue", "#60A5FA", ["cloud", "corporate", "blue"]),
-    ("indigo", "#818CF8", ["ai", "ml", "indigo"]),
-    ("lime", "#A3E635", ["eco", "bright", "lime"]),
-    ("slate", "#CBD5E1", ["neutral", "mono", "slate"]),
-    ("gold", "#FDE047", ["luxury", "gold", "warm"]),
-]
+_BUSY_MOTION = {"particles", "confetti", "bokeh", "starlines", "mesh", "equalizer"}
 
 
 def build_motion() -> list[dict]:
@@ -500,17 +565,25 @@ def build_motion() -> list[dict]:
     ]:
         p = ASSETS / "reference_etl" / f"{name}.png"
         if p.exists():
-            entries.append({"id": f"motion.{name}", "kind": "motion", "name": label, "path": f"assets/reference_etl/{name}.png", "tags": tags})
+            entries.append({
+                "id": f"motion.{name}", "kind": "motion", "name": label, "path": f"assets/reference_etl/{name}.png",
+                "tags": tags, "role": "effect", "mood": "neutral", "category": "motion",
+                "use_when": tags, "avoid_with": [], "meta": {"source": "reference_etl"},
+            })
     for slug, label, tags, fn in MOTION_ARCHETYPES:
-        for ci, (cslug, chex, ctags) in enumerate(MOTION_COLORS):
+        for ci, (cslug, chex, cmood, ctags) in enumerate(COLORS):
             if len(entries) >= MOTION_TARGET:
                 break
-            alt = MOTION_COLORS[(ci + 5) % len(MOTION_COLORS)][1]
+            alt = COLORS[(ci + 5) % len(COLORS)][1]
             (MOTION_DIR / f"{slug}_{cslug}.svg").write_text(fn(chex, alt), encoding="utf-8")
             entries.append({
                 "id": f"motion.{slug}_{cslug}", "kind": "motion", "name": f"{label} {cslug.title()}",
                 "path": f"assets/3d_motion/{slug}_{cslug}.svg",
                 "tags": sorted(set(tags) | set(ctags) | {"3d", "overlay", "motion"}),
+                "role": "effect", "mood": cmood, "category": "motion",
+                "use_when": sorted(set(tags) | set(ctags))[:6],
+                "avoid_with": ["dense_code", "caption_dense"] if slug in _BUSY_MOTION else [],
+                "meta": {"archetype": slug, "color": cslug},
             })
     print(f"[motion] {len(entries)} overlays")
     return entries
@@ -567,7 +640,6 @@ def _noise(dur, a=0.005, d=0.4):
 
 
 def _mix(*parts) -> np.ndarray:
-    """Sum parts of possibly different lengths, zero-padding to the longest."""
     n = max(len(p) for p in parts)
     out = np.zeros(n, dtype=np.float64)
     for p in parts:
@@ -608,6 +680,9 @@ SFX_SPECS = [
     ("swipe", "Swipe", ["swipe", "gesture", "transition"], lambda: _noise(0.22, 0.02, 0.7) * 0.6 + _sweep(600, 1200, 0.22) * 0.4),
     ("tape_stop", "Tape Stop", ["tape", "stop", "retro"], lambda: _sweep(1200, 60, 0.5, 0.01, 0.6)),
 ]
+_SFX_ALERT = ("error", "fail", "buzz", "glitch", "danger")
+_SFX_WARN = ("alert", "warning", "attention")
+_SFX_SUCCESS = ("success", "chime", "coin", "reward", "notify", "bell")
 
 
 def _sfx_tags(freq: int | None, dur: float | None, extra: list[str]) -> list[str]:
@@ -627,12 +702,31 @@ def _sfx_tags(freq: int | None, dur: float | None, extra: list[str]) -> list[str
     return sorted(tags)
 
 
+def _sfx_mood(extra: list[str]) -> str:
+    joined = " ".join(extra).lower()
+    if any(t in joined for t in _SFX_ALERT):
+        return "alert"
+    if any(t in joined for t in _SFX_WARN):
+        return "warning"
+    if any(t in joined for t in _SFX_SUCCESS):
+        return "success"
+    return "neutral"
+
+
+def _sfx_entry(slug: str, label: str, tags: list[str]) -> dict:
+    return {
+        "id": f"sfx.{slug}", "kind": "sfx", "name": label, "path": f"assets/sfx/{slug}.wav",
+        "tags": tags, "role": "sfx", "mood": _sfx_mood(tags), "category": "audio",
+        "use_when": [t for t in tags if t not in ("sfx",)][:6], "avoid_with": [],
+        "meta": {"source": "synth"},
+    }
+
+
 def build_sfx() -> list[dict]:
-    entries = []
+    entries: list[dict] = []
     for slug, label, tags, fn in SFX_SPECS:
         _write_wav(slug, fn())
-        entries.append({"id": f"sfx.{slug}", "kind": "sfx", "name": label, "path": f"assets/sfx/{slug}.wav", "tags": tags})
-    # keep the existing long BGM tracks
+        entries.append(_sfx_entry(slug, label, tags))
     for slug, label, tags in [
         ("lofi_cyber_bgm", "Lofi Cyber BGM", ["bgm", "lofi", "calm"]),
         ("dark_cyber_suspense", "Dark Cyber Suspense", ["bgm", "suspense", "tension"]),
@@ -641,35 +735,40 @@ def build_sfx() -> list[dict]:
         ("sticky_pop", "Sticky Pop", ["pop", "sticky", "ui"]),
     ]:
         if (SFX_DIR / f"{slug}.wav").exists():
-            entries.append({"id": f"sfx.{slug}", "kind": "sfx", "name": label, "path": f"assets/sfx/{slug}.wav", "tags": tags})
+            entries.append(_sfx_entry(slug, label, tags))
 
-    # generated variety to guarantee >= 200 sounds
     kinds = {"sine": ["soft", "ambient"], "tri": ["bright", "retro"], "square": ["chip", "arcade"]}
-    freqs = [110, 140, 180, 220, 280, 330, 440, 520, 620, 760, 880, 1100, 1320, 1600, 1980, 2200, 2600, 3200]
-    durs = [0.05, 0.1, 0.18, 0.3, 0.5]
+    freqs = [96, 110, 130, 140, 165, 180, 196, 220, 247, 262, 280, 330, 349, 392, 440, 494,
+             520, 587, 620, 660, 760, 880, 988, 1100, 1320, 1600, 1980, 2200, 2600, 3200]
+    durs = [0.05, 0.1, 0.18, 0.3, 0.5, 0.75]
+    done = False
     for kind, ktags in kinds.items():
+        if done:
+            break
         for f in freqs:
+            if len(entries) >= SFX_TARGET:
+                done = True
+                break
             for d in durs:
                 if len(entries) >= SFX_TARGET:
+                    done = True
                     break
                 slug = f"tone_{kind}_{f}hz_{int(d * 1000)}ms"
                 _write_wav(slug, _tone(f, d, kind, 0.005, 0.6))
-                entries.append({
-                    "id": f"sfx.{slug}", "kind": "sfx",
-                    "name": f"{ktags[0].title()} Tone {f} Hz {int(d * 1000)} ms",
-                    "path": f"assets/sfx/{slug}.wav", "tags": _sfx_tags(f, d, ktags + ["tone"]),
-                })
-    for f0, f1 in [(180, 2400), (300, 3200), (3000, 260), (2400, 400), (600, 1200), (1200, 60), (400, 1800)]:
-        for d in (0.15, 0.3, 0.5):
+                entries.append(_sfx_entry(
+                    slug, f"{ktags[0].title()} Tone {f} Hz {int(d * 1000)} ms",
+                    _sfx_tags(f, d, ktags + ["tone"])))
+    for f0, f1 in [(180, 2400), (300, 3200), (3000, 260), (2400, 400), (600, 1200), (1200, 60), (400, 1800), (90, 900), (2600, 200)]:
+        if len(entries) >= SFX_TARGET:
+            break
+        for d in (0.15, 0.3, 0.5, 0.75):
             if len(entries) >= SFX_TARGET:
                 break
             slug = f"sweep_{f0}to{f1}hz_{int(d * 1000)}ms"
             _write_wav(slug, _sweep(f0, f1, d))
-            entries.append({
-                "id": f"sfx.{slug}", "kind": "sfx",
-                "name": f"Sweep {f0}-{f1} Hz {int(d * 1000)} ms",
-                "path": f"assets/sfx/{slug}.wav", "tags": _sfx_tags(f1, d, ["sweep", "transition", "riser", "whoosh"]),
-            })
+            entries.append(_sfx_entry(
+                slug, f"Sweep {f0}-{f1} Hz {int(d * 1000)} ms",
+                _sfx_tags(f1, d, ["sweep", "transition", "riser", "whoosh"])))
     print(f"[sfx] {len(entries)} sounds")
     return entries
 
@@ -692,254 +791,14 @@ FONT_BASES = [
     "https://raw.githubusercontent.com/google/fonts/main/",
 ]
 MAX_FONT_BYTES = 3_000_000  # skip giant CJK/specialty faces to keep the repo lean
-# A diverse, evenly-spread slice of Google Fonts (OFL) picked from the repo tree.
-FONT_PATHS = """
-ofl/42dotsans/42dotSans[wght].ttf
-ofl/acme/Acme-Regular.ttf
-ofl/afacadflux/AfacadFlux[slnt,wght].ttf
-ofl/akayakanadaka/AkayaKanadaka-Regular.ttf
-ofl/alansans/AlanSans[wght].ttf
-ofl/alegreyasans/AlegreyaSans-Regular.ttf
-ofl/alice/Alice-Regular.ttf
-ofl/allerta/Allerta-Regular.ttf
-ofl/almendradisplay/AlmendraDisplay-Regular.ttf
-ofl/alumnisanssc/AlumniSansSC-Italic[wght].ttf
-ofl/amiko/Amiko-Regular.ttf
-ofl/ancizarserif/AncizarSerif-Italic[wght].ttf
-ofl/anekkannada/AnekKannada[wdth,wght].ttf
-ofl/annapurnasil/AnnapurnaSIL-Regular.ttf
-ofl/anton/Anton-Regular.ttf
-ofl/arbutus/Arbutus-Regular.ttf
-ofl/arefruqaaink/ArefRuqaaInk-Regular.ttf
-ofl/arsenal/Arsenal-Regular.ttf
-ofl/asapsharp/AsapSharp-Italic[wdth,wght].ttf
-ofl/asul/Asul-Regular.ttf
-ofl/aubrey/Aubrey-Regular.ttf
-ofl/averiasanslibre/AveriaSansLibre-Regular.ttf
-ofl/badeendisplay/BadeenDisplay-Regular.ttf
-ofl/ballet/Ballet[opsz].ttf
-ofl/baloopaaji2/BalooPaaji2[wght].ttf
-ofl/barlow/Barlow-Regular.ttf
-ofl/baskervvillesc/BaskervvilleSC[wght].ttf
-ofl/bbhbogle/BBHBogle-Regular.ttf
-ofl/bellefair/Bellefair-Regular.ttf
-ofl/berkshireswash/BerkshireSwash-Regular.ttf
-ofl/bethellen/BethEllen-Regular.ttf
-ofl/bigshoulders/BigShoulders[opsz,wght].ttf
-ofl/bigshouldersinlinetextsc/BigShouldersInlineTextSC[wght].ttf
-ofl/bigshoulderstextsc/BigShouldersTextSC[wght].ttf
-ofl/biryani/Biryani-Regular.ttf
-ofl/bitcountpropdouble/BitcountPropDouble[CRSV,ELSH,ELXP,slnt,wght].ttf
-ofl/bizudgothic/BIZUDGothic-Regular.ttf
-ofl/blackopsone/BlackOpsOne-Regular.ttf
-ofl/bokor/Bokor-Regular.ttf
-ofl/borel/Borel-Regular.ttf
-ofl/brawler/Brawler-Regular.ttf
-ofl/bubblegumsans/BubblegumSans-Regular.ttf
-ofl/bungeeinline/BungeeInline-Regular.ttf
-ofl/bytesized/Bytesized-Regular.ttf
-ofl/cagliostro/Cagliostro-Regular.ttf
-ofl/cambay/Cambay-Regular.ttf
-ofl/capriola/Capriola[wght].ttf
-ofl/carroisgothicsc/CarroisGothicSC-Regular.ttf
-ofl/caudex/Caudex-Regular.ttf
-ofl/changa/Changa[wght].ttf
-ofl/chauphilomeneone/ChauPhilomeneOne-Regular.ttf
-ofl/chicle/Chicle-Regular.ttf
-ofl/chocolateclassicalsans/ChocolateClassicalSans-Regular.ttf
-ofl/climatecrisis/ClimateCrisis[YEAR].ttf
-ofl/comforterbrush/ComforterBrush-Regular.ttf
-ofl/content/Content-Regular.ttf
-ofl/corinthia/Corinthia-Regular.ttf
-ofl/cossettetexte/CossetteTexte-Regular.ttf
-ofl/creepster/Creepster-Regular.ttf
-ofl/cutive/Cutive-Regular.ttf
-ofl/darkergrotesque/DarkerGrotesque[wght].ttf
-ofl/dekko/Dekko-Regular.ttf
-ofl/denkone/DenkOne-Regular.ttf
-ofl/diplomata/Diplomata-Regular.ttf
-ofl/dokdo/Dokdo-Regular.ttf
-ofl/dotgothic16/DotGothic16-Regular.ttf
-ofl/dynapuff/DynaPuff[wdth,wght].ttf
-ofl/eduauvicwantarrows/EduAUVICWANTArrows[wght].ttf
-ofl/edusabeginner/EduSABeginner[wght].ttf
-ofl/elsie/Elsie-Regular.ttf
-ofl/encodesanssc/EncodeSansSC[wdth,wght].ttf
-ofl/epilogue/Epilogue[wght].ttf
-ofl/euphoriascript/EuphoriaScript-Regular.ttf
-ofl/facultyglyphic/FacultyGlyphic-Regular.ttf
-ofl/fascinateinline/FascinateInline-Regular.ttf
-ofl/felipa/Felipa-Regular.ttf
-ofl/finlandicatext/FinlandicaText[wght].ttf
-ofl/fjallaone/FjallaOne-Regular.ttf
-ofl/flowrounded/FlowRounded-Regular.ttf
-ofl/frankruhllibre/FrankRuhlLibre[wght].ttf
-ofl/fresca/Fresca-Regular.ttf
-ofl/fustat/Fustat[wght].ttf
-ofl/galada/Galada-Regular.ttf
-ofl/gayathri/Gayathri-Regular.ttf
-ofl/genos/Genos[wght].ttf
-ofl/georama/Georama[wdth,wght].ttf
-ofl/gidole/Gidole-Regular.ttf
-ofl/gloock/Gloock-Regular.ttf
-ofl/golostext/GolosText[wght].ttf
-ofl/graduate/Graduate-Regular.ttf
-ofl/grechenfuemen/GrechenFuemen-Regular.ttf
-ofl/gugi/Gugi-Regular.ttf
-ofl/gurajada/Gurajada-Regular.ttf
-ofl/hammersmithone/HammersmithOne-Regular.ttf
-ofl/hannari/Hannari-Regular.ttf
-ofl/heebo/Heebo[wght].ttf
-ofl/hinamincho/HinaMincho-Regular.ttf
-ofl/hindmysuru/HindMysuru-Regular.ttf
-ofl/hubballi/Hubballi-Regular.ttf
-ofl/ibmplexsans/IBMPlexSans[wdth,wght].ttf
-ofl/ibmplexsansthai/IBMPlexSansThai-Regular.ttf
-ofl/imfelldoublepica/IMFELLDoublePica-Regular.ttf
-ofl/imfellfrenchcanonsc/IMFeFCsc28P.ttf
-ofl/inder/Inder-Regular.ttf
-ofl/inspiration/Inspiration-Regular.ttf
-ofl/iosevkacharonmono/IosevkaCharonMono-Regular.ttf
-ofl/jacquard12/Jacquard12-Regular.ttf
-ofl/jacquesfrancoisshadow/JacquesFrancoisShadow-Regular.ttf
-ofl/jejumyeongjo/JejuMyeongjo-Regular.ttf
-ofl/jersey25/Jersey25-Regular.ttf
-ofl/jomhuria/Jomhuria-Regular.ttf
-ofl/judson/Judson-Regular.ttf
-ofl/kablammo/Kablammo[MORF].ttf
-ofl/kalnia/Kalnia[wdth,wght].ttf
-ofl/karantina/Karantina-Regular.ttf
-ofl/kavivanar/Kavivanar-Regular.ttf
-ofl/kenia/Kenia-Regular.ttf
-ofl/kiteone/KiteOne-Regular.ttf
-ofl/kohsantepheap/KohSantepheap-Regular.ttf
-ofl/kreon/Kreon[wght].ttf
-ofl/kumarone/KumarOne-Regular.ttf
-ofl/laila/Laila-Regular.ttf
-ofl/lavishlyyours/LavishlyYours-Regular.ttf
-ofl/lemon/Lemon-Regular.ttf
-ofl/lexendmega/LexendMega[wght].ttf
-ofl/libertinussans/LibertinusSans-Regular.ttf
-ofl/librebarcode39extendedtext/LibreBarcode39ExtendedText-Regular.ttf
-ofl/librecaslontext/LibreCaslonText[wght].ttf
-ofl/limelight/Limelight-Regular.ttf
-ofl/liujianmaocao/LiuJianMaoCao-Regular.ttf
-ofl/londrinaoutline/LondrinaOutline-Regular.ttf
-ofl/lovelight/LoveLight-Regular.ttf
-ofl/lustria/Lustria-Regular.ttf
-ofl/macondoswashcaps/MacondoSwashCaps-Regular.ttf
-ofl/mako/Mako-Regular.ttf
-ofl/mansalva/Mansalva-Regular.ttf
-ofl/marhey/Marhey[wght].ttf
-ofl/martianmono/MartianMono[wdth,wght].ttf
-ofl/mavenpro/MavenPro[wght].ttf
-ofl/meerainimai/MeeraInimai-Regular.ttf
-ofl/merriweather/Merriweather[opsz,wdth,wght].ttf
-ofl/metropolitanline/MetropolitanLine-Regular.ttf
-ofl/miltoniantattoo/MiltonianTattoo-Regular.ttf
-ofl/missfajardose/MissFajardose-Regular.ttf
-ofl/mogra/Mogra-Regular.ttf
-ofl/momotrustsans/MomoTrustSans[wght].ttf
-ofl/monsieurladoulaise/MonsieurLaDoulaise-Regular.ttf
-ofl/montserratsubrayada/MontserratSubrayada-Regular.ttf
-ofl/mousememoirs/MouseMemoirs-Regular.ttf
-ofl/mpluscodelatin/MPLUSCodeLatin[wdth,wght].ttf
-ofl/mrssheppards/MrsSheppards-Regular.ttf
-ofl/murecho/Murecho[wght].ttf
-ofl/namdhinggo/Namdhinggo-Regular.ttf
-ofl/natasans/NataSans[wght].ttf
-ofl/nevermind/Nevermind[wght].ttf
-ofl/niconne/Niconne-Regular.ttf
-ofl/nosifer/Nosifer-Regular.ttf
-ofl/notoemoji/NotoEmoji[wght].ttf
-ofl/notosans/NotoSans[wdth,wght].ttf
-ofl/notosansgujarati/NotoSansGujarati[wdth,wght].ttf
-ofl/notosansjavanese/NotoSansJavanese[wght].ttf
-ofl/notosanslaolooped/NotoSansLaoLooped[wdth,wght].ttf
-ofl/notosansmyanmar/NotoSansMyanmar[wdth,wght].ttf
-ofl/notosansoriya/NotoSansOriya[wdth,wght].ttf
-ofl/notosanssc/NotoSansSC[wght].ttf
-ofl/notosanstc/NotoSansTC[wght].ttf
-ofl/notoserifdevanagari/NotoSerifDevanagari[wdth,wght].ttf
-ofl/notoserifgujarati/NotoSerifGujarati[wght].ttf
-ofl/notoserifsinhala/NotoSerifSinhala[wdth,wght].ttf
-ofl/novaflat/NovaFlat.ttf
-ofl/ntr/NTR-Regular.ttf
-ofl/offside/Offside-Regular.ttf
-ofl/oleoscript/OleoScript-Regular.ttf
-ofl/orbitron/Orbitron[wght].ttf
-ofl/outfit/Outfit[wght].ttf
-ofl/oxanium/Oxanium[wght].ttf
-ofl/palanquindark/PalanquinDark-Regular.ttf
-ofl/passeroone/PasseroOne-Regular.ttf
-ofl/pattaya/Pattaya-Regular.ttf
-ofl/petitformalscript/PetitFormalScript-Regular.ttf
-ofl/pinyonscript/PinyonScript-Regular.ttf
-ofl/playfair/Playfair[opsz,wdth,wght].ttf
-ofl/playpensansthai/PlaypenSansThai[wght].ttf
-ofl/pollerone/PollerOne.ttf
-ofl/poorstory/PoorStory-Regular.ttf
-ofl/praise/Praise-Regular.ttf
-ofl/prompt/Prompt-Regular.ttf
-ofl/ptmono/PTM55FT.ttf
-ofl/puppiesplay/PuppiesPlay-Regular.ttf
-ofl/quattrocento/Quattrocento-Regular.ttf
-ofl/racingsansone/RacingSansOne-Regular.ttf
-ofl/ralewaydots/RalewayDots-Regular.ttf
-ofl/ranchers/Ranchers-Regular.ttf
-ofl/redacted/Redacted-Regular.ttf
-ofl/redaction50/Redaction50-Regular.ttf
-ofl/redhattext/RedHatText[wght].ttf
-ofl/rem/REM[wght].ttf
-ofl/risque/Risque-Regular.ttf
-ofl/rock3d/Rock3D-Regular.ttf
-ofl/rosarivo/Rosarivo-Regular.ttf
-ofl/rubikbeastly/RubikBeastly-Regular.ttf
-ofl/rubikdoodletriangles/RubikDoodleTriangles-Regular.ttf
-ofl/rubikmarkerhatch/RubikMarkerHatch-Regular.ttf
-ofl/rubikpuddles/RubikPuddles-Regular.ttf
-ofl/rufina/Rufina-Regular.ttf
-ofl/ruwudu/Ruwudu-Regular.ttf
-ofl/sairaextracondensed/SairaExtraCondensed-Regular.ttf
-ofl/sankofadisplay/SankofaDisplay-Regular.ttf
-ofl/sarina/Sarina-Regular.ttf
-ofl/scheherazadenew/ScheherazadeNew-Regular.ttf
-ofl/sedan/Sedan-Regular.ttf
-ofl/sevillana/Sevillana-Regular.ttf
-ofl/shanti/Shanti-Regular.ttf
-ofl/shipporiminchob1/ShipporiMinchoB1-Regular.ttf
-ofl/sigmarone/SigmarOne-Regular.ttf
-ofl/singleday/SingleDay-Regular.ttf
-ofl/sixtyfour/Sixtyfour[BLED,SCAN].ttf
-ofl/smoochsans/SmoochSans[wght].ttf
-ofl/sofia/Sofia-Regular.ttf
-ofl/sometypemono/SometypeMono[wght].ttf
-ofl/sourcecodepro/SourceCodePro[wght].ttf
-ofl/specialgothiccondensedone/SpecialGothicCondensedOne-Regular.ttf
-ofl/splash/Splash-Regular.ttf
-ofl/squadaone/SquadaOne-Regular.ttf
-ofl/staatliches/Staatliches-Regular.ttf
-ofl/sticknobills/StickNoBills[wght].ttf
-ofl/stintultracondensed/StintUltraCondensed-Regular.ttf
-ofl/tangerine/Tangerine-Regular.ttf
-ofl/teko/Teko[wght].ttf
-ofl/tenaliramakrishna/TenaliRamakrishna-Regular.ttf
-ofl/thegirlnextdoor/TheGirlNextDoor-Regular.ttf
-ofl/tinos/Tinos-Regular.ttf
-ofl/trirong/Trirong-Regular.ttf
-ofl/ubuntu/Ubuntu-Regular.ttf
-ofl/ultra/Ultra-Regular.ttf
-ofl/unbounded/Unbounded[wght].ttf
-ofl/underdog/Underdog-Regular.ttf
-ofl/varelaround/VarelaRound-Regular.ttf
-ofl/vazirmatn/Vazirmatn[wght].ttf
-ofl/vollkorn/Vollkorn[wght].ttf
-ofl/walterturncoat/WalterTurncoat-Regular.ttf
-ofl/workbench/Workbench[BLED,SCAN].ttf
-ofl/yellowtail/Yellowtail-Regular.ttf
-ofl/zenantique/ZenAntique-Regular.ttf
-ofl/zeyada/Zeyada-Regular.ttf
-""".split()
+FONT_LIST_FILE = Path(__file__).resolve().parent / "fonts_ofl.txt"
+
+
+def _load_font_paths() -> list[str]:
+    try:
+        return [ln.strip() for ln in FONT_LIST_FILE.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    except Exception:
+        return []
 
 
 def _font_tags(family: str) -> list[str]:
@@ -964,8 +823,30 @@ def _font_tags(family: str) -> list[str]:
     return sorted(tags)
 
 
+def _font_mood(tags: list[str]) -> str:
+    if "display" in tags or "poster" in tags:
+        return "warning"
+    if "success" in tags:
+        return "success"
+    return "neutral"
+
+
+def _font_use_when(tags: list[str]) -> list[str]:
+    base = [t for t in tags if t in ("heading", "body", "caption", "code", "terminal", "poster", "elegant", "ui", "condensed")]
+    return base or ["body"]
+
+
+def _font_avoid(tags: list[str]) -> list[str]:
+    if "script" in tags or "handwritten" in tags:
+        return ["code_block", "dense_ui"]
+    if "display" in tags or "poster" in tags:
+        return ["long_body_text"]
+    if "mono" in tags:
+        return ["marketing_headline"]
+    return []
+
+
 def _safe_font_name(rel: str) -> tuple[str, str]:
-    family = rel.split("/")[1]
     base = rel.split("/")[-1]
     stem = re.sub(r"[^A-Za-z0-9]+", "_", base[:-4]).strip("_")
     fname = f"{stem}.ttf"
@@ -973,55 +854,54 @@ def _safe_font_name(rel: str) -> tuple[str, str]:
     return fname, label
 
 
+def _download_font(rel: str, dst: Path) -> bool:
+    if dst.exists() and 2000 < dst.stat().st_size <= MAX_FONT_BYTES:
+        return True
+    for base in FONT_BASES:
+        try:
+            r = requests.get(base + rel, timeout=25)
+            if r.status_code == 200 and 2000 < len(r.content) <= MAX_FONT_BYTES and r.content[:4] in (b"\x00\x01\x00\x00", b"OTTO", b"true", b"ttcf"):
+                dst.write_bytes(r.content)
+                return True
+        except Exception:
+            continue
+    return dst.exists() and 2000 < dst.stat().st_size <= MAX_FONT_BYTES
+
+
 def build_fonts() -> list[dict]:
-    entries = [
-        {"id": "fonts.dejavu", "kind": "font", "name": "DejaVu Sans (UI)", "path": "assets/fonts/DejaVuSans.ttf", "tags": ["sans", "heading", "caption", "ui"]},
-        {"id": "fonts.dejavu_bold", "kind": "font", "name": "DejaVu Sans Bold", "path": "assets/fonts/DejaVuSans-Bold.ttf", "tags": ["sans", "bold", "heading"]},
-        {"id": "fonts.dejavu_mono", "kind": "font", "name": "DejaVu Sans Mono", "path": "assets/fonts/DejaVuSansMono.ttf", "tags": ["mono", "code", "terminal"]},
-    ]
-    seen: set[str] = {e["path"].split("/")[-1] for e in entries}
+    entries: list[dict] = []
 
     def add(fname: str, label: str, tags: list[str]) -> None:
-        seen.add(fname)
         entries.append({
             "id": "fonts." + re.sub(r"[^a-z0-9]+", "_", fname.lower()).strip("_"),
-            "kind": "font", "name": label, "path": f"assets/fonts/{fname}", "tags": sorted(set(tags)),
+            "kind": "font", "name": label, "path": f"assets/fonts/{fname}",
+            "tags": sorted(set(tags)), "role": "text", "mood": _font_mood(tags), "category": "font",
+            "use_when": _font_use_when(tags), "avoid_with": _font_avoid(tags),
+            "meta": {"family": label},
         })
 
-    # curated favourites first
-    for fname, label, rel, tags in FONT_SPECS:
-        dst = FONTS_DIR / fname
-        if not dst.exists() or dst.stat().st_size < 2000:
-            for base in FONT_BASES:
-                try:
-                    r = requests.get(base + rel, timeout=25)
-                    if r.status_code == 200 and 2000 < len(r.content) <= MAX_FONT_BYTES and r.content[:4] in (b"\x00\x01\x00\x00", b"OTTO", b"true", b"ttcf"):
-                        dst.write_bytes(r.content)
-                        break
-                except Exception:
-                    continue
-        if dst.exists() and 2000 < dst.stat().st_size <= MAX_FONT_BYTES and fname not in seen:
-            add(fname, label, tags)
+    for fname, label, tags in [
+        ("DejaVuSans.ttf", "DejaVu Sans (UI)", ["sans", "heading", "caption", "ui"]),
+        ("DejaVuSans-Bold.ttf", "DejaVu Sans Bold", ["sans", "bold", "heading"]),
+        ("DejaVuSansMono.ttf", "DejaVu Sans Mono", ["mono", "code", "terminal"]),
+    ]:
+        add(fname, label, tags)
+    seen: set[str] = {e["path"].split("/")[-1] for e in entries}
 
-    # top up from the OFL slice until we hit the target
-    for rel in FONT_PATHS:
+    for fname, label, rel, tags in FONT_SPECS:
+        if _download_font(rel, FONTS_DIR / fname) and fname not in seen:
+            add(fname, label, tags)
+            seen.add(fname)
+
+    for rel in _load_font_paths():
         if len(entries) >= FONT_TARGET:
             break
         fname, label = _safe_font_name(rel)
         if fname in seen:
             continue
-        dst = FONTS_DIR / fname
-        if not dst.exists() or dst.stat().st_size < 2000:
-            for base in FONT_BASES:
-                try:
-                    r = requests.get(base + rel, timeout=25)
-                    if r.status_code == 200 and 2000 < len(r.content) <= MAX_FONT_BYTES and r.content[:4] in (b"\x00\x01\x00\x00", b"OTTO", b"true", b"ttcf"):
-                        dst.write_bytes(r.content)
-                        break
-                except Exception:
-                    continue
-        if dst.exists() and 2000 < dst.stat().st_size <= MAX_FONT_BYTES:
+        if _download_font(rel, FONTS_DIR / fname):
             add(fname, label, _font_tags(rel.split("/")[1]))
+            seen.add(fname)
     print(f"[fonts] {len(entries)} fonts")
     return entries
 
@@ -1035,25 +915,39 @@ def _hsl(h: float, s: float, l: float) -> str:
 
 
 HUE_NAMES = ["red", "orange", "amber", "yellow", "lime", "green", "emerald", "teal", "cyan", "sky", "blue", "indigo", "violet", "purple", "fuchsia", "pink", "rose", "crimson", "brown", "graphite"]
-PALETTE_STYLES: list[tuple[str, str, list[str], bool]] = [
-    ("neon", "Neon", ["neon", "dark", "glow", "tech"], False),
-    ("pastel", "Pastel", ["pastel", "soft", "light", "friendly"], True),
-    ("corporate", "Corporate", ["corporate", "business", "clean"], False),
-    ("retro", "Retro", ["retro", "vintage", "warm"], False),
-    ("cyberpunk", "Cyberpunk", ["cyberpunk", "edgy", "dark", "tech"], False),
-    ("minimal", "Minimal", ["minimal", "clean", "studio", "light"], True),
-    ("lux", "Luxury", ["luxury", "gold", "premium"], False),
-    ("eco", "Eco", ["eco", "green", "calm", "nature"], False),
-    ("sunset", "Sunset", ["sunset", "warm", "gradient", "creative"], False),
-    ("mono", "Mono", ["mono", "neutral", "slate", "corporate"], False),
-    ("candy", "Candy", ["candy", "bright", "playful", "light"], True),
+PALETTE_STYLES: list[tuple[str, str, list[str], bool, str]] = [
+    ("neon", "Neon", ["neon", "dark", "glow", "tech"], False, "neutral"),
+    ("pastel", "Pastel", ["pastel", "soft", "light", "friendly"], True, "neutral"),
+    ("corporate", "Corporate", ["corporate", "business", "clean"], False, "neutral"),
+    ("retro", "Retro", ["retro", "vintage", "warm"], False, "neutral"),
+    ("cyberpunk", "Cyberpunk", ["cyberpunk", "edgy", "dark", "tech"], False, "alert"),
+    ("minimal", "Minimal", ["minimal", "clean", "studio", "light"], True, "neutral"),
+    ("lux", "Luxury", ["luxury", "gold", "premium"], False, "warning"),
+    ("eco", "Eco", ["eco", "green", "calm", "nature"], False, "success"),
+    ("sunset", "Sunset", ["sunset", "warm", "gradient", "creative"], False, "warning"),
+    ("mono", "Mono", ["mono", "neutral", "slate", "corporate"], False, "neutral"),
+    ("candy", "Candy", ["candy", "bright", "playful", "light"], True, "neutral"),
+    ("aurora", "Aurora", ["aurora", "gradient", "cool", "dreamy"], False, "neutral"),
+    ("magma", "Magma", ["magma", "hot", "bold", "energy"], False, "alert"),
+    ("ice", "Ice", ["ice", "cool", "frost", "clean"], True, "neutral"),
+    ("sand", "Sand", ["sand", "earthy", "warm", "calm"], True, "neutral"),
+    ("plum", "Plum", ["plum", "purple", "rich", "elegant"], False, "neutral"),
+    ("mint", "Mint", ["mint", "fresh", "light", "clean"], True, "success"),
+    ("citrus", "Citrus", ["citrus", "bright", "fresh", "energy"], True, "warning"),
+    ("berry", "Berry", ["berry", "sweet", "playful", "pink"], False, "neutral"),
+    ("steel", "Steel", ["steel", "industrial", "cold", "corporate"], False, "neutral"),
+    ("carbon", "Carbon", ["carbon", "dark", "pro", "tech"], False, "neutral"),
+    ("glass", "Glass", ["glass", "translucent", "modern", "clean"], False, "neutral"),
+    ("paper", "Paper", ["paper", "print", "soft", "light"], True, "neutral"),
+    ("dusk", "Dusk", ["dusk", "muted", "evening", "calm"], False, "neutral"),
+    ("noir", "Noir", ["noir", "mono", "cinematic", "dark"], False, "alert"),
 ]
 
 
 def build_palettes() -> list[dict]:
     entries = []
     fields = ["base", "surface", "surface_alt", "primary", "secondary", "accent", "success", "warning", "danger", "text", "text_muted", "grid", "glow"]
-    for style, slabel, stags, light in PALETTE_STYLES:
+    for style, slabel, stags, light, smood in PALETTE_STYLES:
         for hi in range(20):
             if len(entries) >= PALETTE_TARGET:
                 break
@@ -1085,39 +979,438 @@ def build_palettes() -> list[dict]:
                 "id": f"palette.{slug}", "kind": "palette", "name": name,
                 "path": f"assets/theme_palettes/{slug}.json",
                 "tags": sorted(set(stags) | {HUE_NAMES[hi % len(HUE_NAMES)], "palette", "theme"}),
+                "role": "theme", "mood": smood, "category": "theme",
+                "use_when": sorted(set(stags))[:6],
+                "avoid_with": ["dark_background"] if light else ["light_background"],
+                "meta": {"style": style, "hue": HUE_NAMES[hi % len(HUE_NAMES)]},
             })
     print(f"[palettes] {len(entries)}")
     return entries
 
 
 # ---------------------------------------------------------------------------
-# 6. MANIFEST
+# 6. CAPTIONS / UI OVERLAYS  (Layer 4 + Layer 5)
 # ---------------------------------------------------------------------------
-def rebuild_manifest(icons, motion, sfx, fonts, palettes) -> None:
+_FONT_STACK = "'Inter','Poppins','DejaVu Sans',sans-serif"
+
+
+def _cap(width: int, height: int, body: str) -> str:
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+            f'viewBox="0 0 {width} {height}">{body}</svg>')
+
+
+def _card(c: str, w, h, title: str, sub: str = "") -> str:
+    sub_t = (f'<text x="48" y="{h-34}" fill="#cbd5e1" font-family="{_FONT_STACK}" font-size="20">{sub}</text>' if sub else "")
+    return _cap(w, h,
+                f'<rect x="3" y="3" width="{w-6}" height="{h-6}" rx="26" fill="#0b1220" stroke="{c}" stroke-width="3" opacity="0.96"/>'
+                f'<rect x="3" y="{h//2-30}" width="10" height="60" rx="5" fill="{c}"/>'
+                f'<text x="48" y="{h//2+8}" fill="#f8fafc" font-family="{_FONT_STACK}" font-size="34" font-weight="700">{title}</text>{sub_t}')
+
+
+def _pill(c: str, label: str) -> str:
+    w = 120 + len(label) * 20
+    return _cap(w, 92,
+                f'<rect x="3" y="3" width="{w-6}" height="86" rx="43" fill="{c}" opacity="0.9"/>'
+                f'<text x="{w//2}" y="60" text-anchor="middle" fill="#04121f" font-family="{_FONT_STACK}" font-size="30" font-weight="800">{label}</text>')
+
+
+def _banner(c: str, label: str, fg="#04121f") -> str:
+    return _cap(900, 120,
+                f'<rect x="0" y="0" width="900" height="120" rx="16" fill="{c}"/>'
+                f'<text x="450" y="76" text-anchor="middle" fill="{fg}" font-family="{_FONT_STACK}" font-size="38" font-weight="800">{label}</text>')
+
+
+def _progress_bar(c: str) -> str:
+    return _cap(820, 60,
+                f'<rect x="4" y="18" width="812" height="24" rx="12" fill="#1e293b"/>'
+                f'<rect x="4" y="18" width="500" height="24" rx="12" fill="{c}"/>'
+                f'<circle cx="504" cy="30" r="16" fill="{c}"/>')
+
+
+def _step_badge(c: str, n: int) -> str:
+    return _cap(360, 120,
+                f'<circle cx="60" cy="60" r="46" fill="{c}"/>'
+                f'<text x="60" y="76" text-anchor="middle" fill="#04121f" font-family="{_FONT_STACK}" font-size="52" font-weight="800">{n}</text>'
+                f'<text x="128" y="70" fill="#f8fafc" font-family="{_FONT_STACK}" font-size="30" font-weight="700">Step</text>')
+
+
+def _kpi(c: str, value: str, label: str) -> str:
+    return _cap(520, 240,
+                f'<rect x="3" y="3" width="514" height="234" rx="24" fill="#0b1220" stroke="{c}" stroke-width="3"/>'
+                f'<text x="40" y="118" fill="{c}" font-family="{_FONT_STACK}" font-size="76" font-weight="800">{value}</text>'
+                f'<text x="40" y="180" fill="#cbd5e1" font-family="{_FONT_STACK}" font-size="28">{label}</text>')
+
+
+def _quote(c: str) -> str:
+    return _cap(820, 260,
+                f'<rect x="3" y="3" width="814" height="254" rx="24" fill="#0b1220" stroke="{c}" stroke-width="2"/>'
+                f'<text x="36" y="110" fill="{c}" font-family="Georgia,serif" font-size="120">&#8220;</text>'
+                f'<text x="120" y="120" fill="#f8fafc" font-family="{_FONT_STACK}" font-size="30" font-style="italic">Key insight goes here</text>'
+                f'<text x="120" y="180" fill="#94a3b8" font-family="{_FONT_STACK}" font-size="22">— speaker</text>')
+
+
+def _stars(c: str) -> str:
+    stars = "".join(
+        f'<path d="M{60+i*70} 60 l14 30 33 5 -24 24 6 33 -29 -16 -29 16 6 -33 -24 -24 33 -5 z" fill="{c}"/>'
+        for i in range(5))
+    return _cap(420, 140, stars)
+
+
+def _chip(c: str, label: str) -> str:
+    w = 90 + len(label) * 16
+    return _cap(w, 70,
+                f'<rect x="2" y="2" width="{w-4}" height="66" rx="16" fill="none" stroke="{c}" stroke-width="3"/>'
+                f'<text x="{w//2}" y="46" text-anchor="middle" fill="{c}" font-family="{_FONT_STACK}" font-size="26" font-weight="700">{label}</text>')
+
+
+def _checklist(c: str) -> str:
+    rows = "".join(
+        f'<circle cx="40" cy="{45+i*64}" r="18" fill="none" stroke="{c}" stroke-width="3"/>'
+        f'<path d="M{31} {45+i*64} l6 7 12 -15" fill="none" stroke="{c}" stroke-width="3"/>'
+        f'<text x="76" y="{53+i*64}" fill="#e2e8f0" font-family="{_FONT_STACK}" font-size="26">Checklist item {i+1}</text>'
+        for i in range(4))
+    return _cap(560, 320, f'<rect x="3" y="3" width="554" height="314" rx="22" fill="#0b1220" stroke="{c}" stroke-width="2"/>{rows}')
+
+
+def _ring(c: str) -> str:
+    circ = 2 * math.pi * 70
+    return _cap(220, 220,
+                f'<circle cx="110" cy="110" r="70" fill="none" stroke="#1e293b" stroke-width="18"/>'
+                f'<circle cx="110" cy="110" r="70" fill="none" stroke="{c}" stroke-width="18" stroke-linecap="round" '
+                f'stroke-dasharray="{circ*0.72:.1f} {circ:.1f}" transform="rotate(-90 110 110)"/>'
+                f'<text x="110" y="122" text-anchor="middle" fill="#f8fafc" font-family="{_FONT_STACK}" font-size="42" font-weight="800">72%</text>')
+
+
+def _cta(c: str, label: str) -> str:
+    return _cap(560, 130,
+                f'<rect x="3" y="3" width="554" height="124" rx="62" fill="{c}"/>'
+                f'<text x="280" y="84" text-anchor="middle" fill="#04121f" font-family="{_FONT_STACK}" font-size="44" font-weight="900">{label}</text>')
+
+
+# (slug, label, role, mood, use_when, avoid_with, builder(color))
+CAPTION_TYPES: list[tuple[str, str, str, str, list[str], list[str], object]] = [
+    ("caption_card", "Caption Card", "badge", "neutral", ["caption", "lower_third", "narrate"], [], lambda c: _card(c, 820, 220, "Dynamic Caption", "word-sync subtitle")),
+    ("lower_third", "Lower Third", "badge", "neutral", ["intro", "name", "lower_third"], [], lambda c: _card(c, 820, 180, "Speaker Name", "role · context")),
+    ("highlight_pill", "Highlight Pill", "badge", "neutral", ["keyword", "highlight", "emphasis"], [], lambda c: _pill(c, "HIGHLIGHT")),
+    ("progress_bar", "Progress Bar", "effect", "neutral", ["progress", "timeline", "step"], [], _progress_bar),
+    ("step_badge", "Step Badge", "badge", "neutral", ["step", "sequence", "tutorial"], [], lambda c: _step_badge(c, 1)),
+    ("pro_tip", "Pro Tip", "badge", "success", ["tip", "advice", "best_practice"], [], lambda c: _banner(c, "PRO TIP")),
+    ("trap", "Common Trap", "badge", "warning", ["trap", "mistake", "pitfall"], ["dense_code"], lambda c: _banner(c, "WATCH OUT")),
+    ("interview_q", "Interview Q", "badge", "neutral", ["interview", "question", "hr"], [], lambda c: _banner(c, "INTERVIEW Q", "#04121f")),
+    ("kpi_stat", "KPI Stat", "badge", "neutral", ["metric", "kpi", "stat"], [], lambda c: _kpi(c, "98%", "accuracy")),
+    ("quote_card", "Quote Card", "badge", "neutral", ["quote", "testimonial"], [], _quote),
+    ("save_cta", "SAVE CTA", "badge", "success", ["cta", "save", "engagement"], [], lambda c: _cta(c, "SAVE")),
+    ("follow_cta", "FOLLOW CTA", "badge", "success", ["cta", "follow", "engagement"], [], lambda c: _cta(c, "FOLLOW")),
+    ("subscribe_cta", "SUBSCRIBE CTA", "badge", "success", ["cta", "subscribe", "engagement"], [], lambda c: _cta(c, "SUBSCRIBE")),
+    ("rating_stars", "Rating Stars", "badge", "success", ["rating", "review", "score"], [], _stars),
+    ("tag_chip", "Tag Chip", "badge", "neutral", ["tag", "label", "chip"], [], lambda c: _chip(c, "TOPIC")),
+    ("checklist", "Checklist", "badge", "neutral", ["checklist", "steps", "summary"], ["dense_code"], _checklist),
+    ("warning_banner", "Warning Banner", "badge", "warning", ["warning", "caution", "alert"], [], lambda c: _banner(c, "WARNING", "#1a1205")),
+    ("error_banner", "Error Banner", "badge", "alert", ["error", "fail", "danger"], [], lambda c: _banner(c, "ERROR", "#1a0505")),
+    ("number_badge", "Number Badge", "badge", "neutral", ["number", "count", "rank"], [], lambda c: _step_badge(c, 7)),
+    ("progress_ring", "Progress Ring", "effect", "neutral", ["progress", "percent", "health"], [], _ring),
+]
+
+
+def build_captions() -> list[dict]:
+    entries = []
+    for slug, label, role, mood, use_when, avoid_with, fn in CAPTION_TYPES:
+        for cslug, chex, cmood, ctags in COLORS:
+            if len(entries) >= CAPTION_TARGET:
+                break
+            (CAPTION_DIR / f"{slug}_{cslug}.svg").write_text(fn(chex), encoding="utf-8")
+            entries.append({
+                "id": f"caption.{slug}_{cslug}", "kind": "caption", "name": f"{label} {cslug.title()}",
+                "path": f"assets/captions_ui/{slug}_{cslug}.svg",
+                "tags": sorted(set(use_when) | set(ctags) | {"caption", "ui", "overlay"}),
+                "role": role, "mood": mood if mood != "neutral" else cmood, "category": "caption",
+                "use_when": sorted(set(use_when) | set(ctags))[:6],
+                "avoid_with": avoid_with, "meta": {"type": slug, "color": cslug},
+            })
+    print(f"[captions] {len(entries)}")
+    return entries
+
+
+# ---------------------------------------------------------------------------
+# 7. BACKGROUNDS (Layer 1)
+# ---------------------------------------------------------------------------
+def _bg(dark: bool, body: str) -> str:
+    base = "#0B1220" if dark else "#F8FAFC"
+    return _cap(1080, 1920, f'<rect width="1080" height="1920" fill="{base}"/>{body}')
+
+
+def _bg_grid(c: str, dark: bool) -> str:
+    lines = ""
+    for x in range(0, 1081, 90):
+        lines += f'<line x1="{x}" y1="0" x2="{x}" y2="1920" stroke="{c}" stroke-width="1.5" opacity="0.22"/>'
+    for y in range(0, 1921, 90):
+        lines += f'<line x1="0" y1="{y}" x2="1080" y2="{y}" stroke="{c}" stroke-width="1.5" opacity="0.22"/>'
+    return _bg(dark, lines)
+
+
+def _bg_dots(c: str, dark: bool) -> str:
+    out = ""
+    for row in range(0, 1921, 64):
+        for col in range(0, 1081, 64):
+            out += f'<circle cx="{col}" cy="{row}" r="3.5" fill="{c}" opacity="0.35"/>'
+    return _bg(dark, out)
+
+
+def _bg_waves(c: str, dark: bool) -> str:
+    out = ""
+    for k in range(9):
+        off = 200 * k
+        out += (f'<path d="M0 {300+off} C 300 {200+off}, 600 {400+off}, 1080 {280+off}" fill="none" '
+                f'stroke="{c}" stroke-width="2" opacity="0.28"/>')
+    return _bg(dark, out)
+
+
+def _bg_gradient_mesh(c: str, dark: bool) -> str:
+    return _bg(dark,
+               f'<defs><radialGradient id="r1"><stop offset="0" stop-color="{c}" stop-opacity="0.55"/>'
+               f'<stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient>'
+               f'<radialGradient id="r2"><stop offset="0" stop-color="#ffffff" stop-opacity="0.25"/>'
+               f'<stop offset="1" stop-color="#ffffff" stop-opacity="0"/></radialGradient></defs>'
+               f'<circle cx="300" cy="500" r="700" fill="url(#r1)"/>'
+               f'<circle cx="820" cy="1400" r="650" fill="url(#r2)"/>')
+
+
+def _bg_hex(c: str, dark: bool) -> str:
+    return _bg(dark,
+               f'<defs><pattern id="hx" width="90" height="78" patternUnits="userSpaceOnUse">'
+               f'<polygon points="45,2 88,26 88,74 45,98 2,74 2,26" fill="none" stroke="{c}" stroke-width="1.4" opacity="0.3"/></pattern>'
+               f'</defs><rect width="1080" height="1920" fill="url(#hx)"/>')
+
+
+def _bg_stripes(c: str, dark: bool) -> str:
+    return _bg(dark,
+               f'<defs><pattern id="st" width="60" height="60" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+               f'<rect width="30" height="60" fill="{c}" opacity="0.16"/></pattern></defs>'
+               f'<rect width="1080" height="1920" fill="url(#st)"/>')
+
+
+def _bg_noise(c: str, dark: bool) -> str:
+    rng = np.random.default_rng(2)
+    out = ""
+    for _ in range(260):
+        x, y, s = rng.integers(0, 1080), rng.integers(0, 1920), rng.integers(2, 6)
+        out += f'<rect x="{x}" y="{y}" width="{s}" height="{s}" fill="{c}" opacity="0.18"/>'
+    return _bg(dark, out)
+
+
+def _bg_circuit(c: str, dark: bool) -> str:
+    rng = np.random.default_rng(41)
+    out = ""
+    for i in range(20):
+        y = 90 + i * 90
+        x0, x1 = int(rng.integers(30, 400)), int(rng.integers(650, 1050))
+        out += (f'<path d="M{x0} {y} H{(x0+x1)//2} V{y + (50 if i % 2 else -50)} H{x1}" fill="none" '
+                f'stroke="{c}" stroke-width="2" opacity="0.28"/>'
+                f'<circle cx="{x0}" cy="{y}" r="4" fill="{c}" opacity="0.7"/>'
+                f'<circle cx="{x1}" cy="{y}" r="4" fill="{c}" opacity="0.7"/>')
+    return _bg(dark, out)
+
+
+def _bg_topo(c: str, dark: bool) -> str:
+    out = ""
+    for k in range(12):
+        r = 60 + k * 90
+        out += (f'<path d="M{540-r} 960 q {r} {-r*0.6} {2*r} 0 q {-r} {r*0.6} {-2*r} 0" fill="none" '
+                f'stroke="{c}" stroke-width="1.6" opacity="0.22"/>')
+    return _bg(dark, out)
+
+
+def _bg_radial(c: str, dark: bool) -> str:
+    return _bg(dark,
+               f'<defs><radialGradient id="rg"><stop offset="0" stop-color="{c}" stop-opacity="0.6"/>'
+               f'<stop offset="1" stop-color="{c}" stop-opacity="0"/></radialGradient></defs>'
+               f'<circle cx="540" cy="700" r="900" fill="url(#rg)"/>')
+
+
+def _bg_beam(c: str, dark: bool) -> str:
+    return _bg(dark,
+               f'<defs><linearGradient id="lb" x1="0" y1="0" x2="1" y2="1">'
+               f'<stop offset="0" stop-color="{c}" stop-opacity="0"/><stop offset="0.5" stop-color="{c}" stop-opacity="0.5"/>'
+               f'<stop offset="1" stop-color="{c}" stop-opacity="0"/></linearGradient></defs>'
+               f'<rect x="-200" y="700" width="1600" height="420" fill="url(#lb)" transform="rotate(-20 540 900)"/>')
+
+
+def _bg_blueprint(c: str, dark: bool) -> str:
+    body = _bg_grid(c, True).split(">", 1)[1]  # reuse grid interior
+    body = body.rsplit("</svg>", 1)[0]
+    crosses = ""
+    for x in range(120, 1081, 240):
+        for y in range(120, 1921, 240):
+            crosses += f'<path d="M{x-12} {y} H{x+12} M{x} {y-12} V{y+12}" stroke="{c}" stroke-width="2" opacity="0.5"/>'
+    return _bg(True, f'<rect width="1080" height="1920" fill="#0B1220"/>'
+                     f'<rect width="1080" height="1920" fill="{c}" opacity="0.05"/>{crosses}')
+
+
+def _bg_particles(c: str, dark: bool) -> str:
+    rng = np.random.default_rng(19)
+    out = ""
+    for _ in range(220):
+        x, y, r = rng.integers(0, 1080), rng.integers(0, 1920), rng.integers(1, 4)
+        out += f'<circle cx="{x}" cy="{y}" r="{r}" fill="{c}" opacity="0.5"/>'
+    return _bg(dark, out)
+
+
+def _bg_wash(c: str, dark: bool) -> str:
+    return _bg(dark,
+               f'<defs><linearGradient id="gw" x1="0" y1="0" x2="0" y2="1">'
+               f'<stop offset="0" stop-color="{c}" stop-opacity="0.45"/><stop offset="0.6" stop-color="{c}" stop-opacity="0"/>'
+               f'<stop offset="1" stop-color="#000000" stop-opacity="0.35"/></linearGradient></defs>'
+               f'<rect width="1080" height="1920" fill="url(#gw)"/>')
+
+
+def _bg_band_waves(c: str, dark: bool) -> str:
+    out = ""
+    for k in range(6):
+        y = 400 + k * 220
+        out += (f'<path d="M0 {y} q 270 {-120} 540 0 t 540 0" fill="none" stroke="{c}" '
+                f'stroke-width="{6-k*0.6:.1f}" opacity="0.3"/>')
+    return _bg(dark, out)
+
+
+def _bg_vbars(c: str, dark: bool) -> str:
+    out = ""
+    for i in range(18):
+        x = i * 60
+        out += f'<rect x="{x}" y="0" width="22" height="1920" fill="{c}" opacity="0.14"/>'
+    return _bg(dark, out)
+
+
+def _bg_rings(c: str, dark: bool) -> str:
+    out = ""
+    for k in range(14):
+        out += f'<circle cx="540" cy="960" r="{60+k*70}" fill="none" stroke="{c}" stroke-width="1.6" opacity="0.2"/>'
+    return _bg(dark, out)
+
+
+def _bg_tri(c: str, dark: bool) -> str:
+    return _bg(dark,
+               f'<defs><pattern id="tr" width="80" height="70" patternUnits="userSpaceOnUse">'
+               f'<path d="M40 4 L76 66 L4 66 Z" fill="none" stroke="{c}" stroke-width="1.2" opacity="0.28"/></pattern></defs>'
+               f'<rect width="1080" height="1920" fill="url(#tr)"/>')
+
+
+def _bg_iso(c: str, dark: bool) -> str:
+    return _bg(dark,
+               f'<defs><pattern id="is" width="120" height="60" patternUnits="userSpaceOnUse">'
+               f'<path d="M0 30 L60 0 L120 30 L60 60 Z" fill="none" stroke="{c}" stroke-width="1.2" opacity="0.26"/></pattern></defs>'
+               f'<rect width="1080" height="1920" fill="url(#is)"/>')
+
+
+# (slug, label, use_when, builder(color, dark))
+BG_TYPES: list[tuple[str, str, list[str], object]] = [
+    ("dark_grid", "Dark Grid", ["dark", "grid", "tech", "backdrop"], lambda c: _bg_grid(c, True)),
+    ("light_grid", "Light Grid", ["light", "grid", "clean", "backdrop"], lambda c: _bg_grid(c, False)),
+    ("dot_matrix", "Dot Matrix", ["dots", "matrix", "tech"], lambda c: _bg_dots(c, True)),
+    ("subtle_waves", "Subtle Waves", ["waves", "soft", "ambient"], lambda c: _bg_waves(c, True)),
+    ("gradient_mesh", "Gradient Mesh", ["gradient", "mesh", "colorful"], lambda c: _bg_gradient_mesh(c, True)),
+    ("hex_backdrop", "Hex Backdrop", ["hex", "tech", "grid"], lambda c: _bg_hex(c, True)),
+    ("diagonal_stripes", "Diagonal Stripes", ["stripes", "diagonal", "motion"], lambda c: _bg_stripes(c, True)),
+    ("noise_tech", "Noise Tech", ["noise", "grain", "texture"], lambda c: _bg_noise(c, True)),
+    ("circuit_trace", "Circuit Trace", ["circuit", "pcb", "hardware"], lambda c: _bg_circuit(c, True)),
+    ("topo_lines", "Topo Lines", ["topo", "contour", "data"], lambda c: _bg_topo(c, True)),
+    ("radial_glow", "Radial Glow", ["glow", "focus", "dark"], lambda c: _bg_radial(c, True)),
+    ("linear_beam", "Linear Beam", ["beam", "light", "cinematic"], lambda c: _bg_beam(c, True)),
+    ("blueprint", "Blueprint", ["blueprint", "engineering", "grid"], lambda c: _bg_blueprint(c, True)),
+    ("particle_field", "Particle Field", ["particles", "space", "stars"], lambda c: _bg_particles(c, True)),
+    ("gradient_wash", "Gradient Wash", ["gradient", "wash", "soft"], lambda c: _bg_wash(c, True)),
+    ("band_waves", "Band Waves", ["waves", "bands", "flow"], lambda c: _bg_band_waves(c, True)),
+    ("vertical_bars", "Vertical Bars", ["bars", "stripes", "ui"], lambda c: _bg_vbars(c, True)),
+    ("concentric_rings", "Concentric Rings", ["rings", "radar", "focus"], lambda c: _bg_rings(c, True)),
+    ("triangle_mesh", "Triangle Mesh", ["triangles", "mesh", "low_poly"], lambda c: _bg_tri(c, True)),
+    ("isometric_tiles", "Isometric Tiles", ["isometric", "3d", "tiles"], lambda c: _bg_iso(c, True)),
+]
+
+
+def build_backgrounds() -> list[dict]:
+    entries = []
+    for slug, label, use_when, fn in BG_TYPES:
+        for cslug, chex, cmood, ctags in COLORS:
+            if len(entries) >= BG_TARGET:
+                break
+            (BG_DIR / f"{slug}_{cslug}.svg").write_text(fn(chex), encoding="utf-8")
+            entries.append({
+                "id": f"background.{slug}_{cslug}", "kind": "background", "name": f"{label} {cslug.title()}",
+                "path": f"assets/backgrounds/{slug}_{cslug}.svg",
+                "tags": sorted(set(use_when) | set(ctags) | {"background", "layer1", "backdrop"}),
+                "role": "background", "mood": cmood, "category": "background",
+                "use_when": sorted(set(use_when) | set(ctags))[:6],
+                "avoid_with": ["dark_text"] if cslug in ("white",) else (["light_text"] if cslug in ("black",) else []),
+                "meta": {"type": slug, "color": cslug},
+            })
+    print(f"[backgrounds] {len(entries)}")
+    return entries
+
+
+# ---------------------------------------------------------------------------
+# 8. MANIFEST
+# ---------------------------------------------------------------------------
+def finalize(entries: list[dict]) -> list[dict]:
+    """Guarantee every asset carries the full metadata contract + a safe fallback."""
+    for e in entries:
+        e.setdefault("role", "node")
+        e.setdefault("mood", "neutral")
+        e.setdefault("category", e.get("kind", "asset"))
+        e.setdefault("use_when", [])
+        e.setdefault("avoid_with", [])
+    neutral: dict[str, str] = {}
+    for e in entries:
+        if e["kind"] not in neutral and e["mood"] == "neutral":
+            neutral[e["kind"]] = e["id"]
+    for e in entries:
+        if e["kind"] not in neutral:
+            neutral[e["kind"]] = e["id"]
+        e["fallback_id"] = neutral[e["kind"]]
+    return entries
+
+
+def rebuild_manifest(groups: dict[str, list[dict]]) -> None:
+    folders = [
+        {"id": "icons", "label": "icons/", "path": "assets/icons", "kind": "icon", "icon": "◈"},
+        {"id": "3d_motion", "label": "3d_motion/", "path": "assets/3d_motion", "kind": "motion", "icon": "❖"},
+        {"id": "sfx", "label": "sfx/", "path": "assets/sfx", "kind": "sfx", "icon": "♪"},
+        {"id": "fonts", "label": "fonts/", "path": "assets/fonts", "kind": "font", "icon": "T"},
+        {"id": "theme_palettes", "label": "theme_palettes/", "path": "assets/theme_palettes", "kind": "palette", "icon": "◐"},
+        {"id": "captions_ui", "label": "captions_ui/", "path": "assets/captions_ui", "kind": "caption", "icon": "▭"},
+        {"id": "backgrounds", "label": "backgrounds/", "path": "assets/backgrounds", "kind": "background", "icon": "▦"},
+    ]
+    assets: list[dict] = []
+    for kind in ("icon", "motion", "sfx", "font", "palette", "caption", "background"):
+        assets.extend(groups.get(kind, []))
     manifest = {
-        "version": "2.4.0",
+        "version": "2.5.0",
         "edition": "Enterprise",
         "app": "NanoPro Reel Maker",
-        "description": "Asset registry for NanoPro Reel Maker v2.4 — icons, 3D motion overlays, SFX, fonts and theme palettes consumed by the blueprint matcher.",
-        "folders": [
-            {"id": "icons", "label": "icons/", "path": "assets/icons", "kind": "icon", "icon": "◈"},
-            {"id": "3d_motion", "label": "3d_motion/", "path": "assets/3d_motion", "kind": "motion", "icon": "❖"},
-            {"id": "sfx", "label": "sfx/", "path": "assets/sfx", "kind": "sfx", "icon": "♪"},
-            {"id": "fonts", "label": "fonts/", "path": "assets/fonts", "kind": "font", "icon": "T"},
-            {"id": "theme_palettes", "label": "theme_palettes/", "path": "assets/theme_palettes", "kind": "palette", "icon": "◐"},
-        ],
-        "assets": icons + motion + sfx + fonts + palettes,
+        "description": "Asset registry for NanoPro Reel Maker v2.5 — icons, 3D motion, SFX, fonts, theme palettes, caption/UI overlays and backgrounds, each tagged with role/mood/use_when/avoid_with/fallback_id for the blueprint matcher.",
+        "metadata_contract": ["id", "kind", "name", "path", "tags", "role", "mood", "category", "use_when", "avoid_with", "fallback_id"],
+        "roles": ["node", "connector", "badge", "effect", "sfx", "text", "theme", "background"],
+        "moods": ["neutral", "success", "warning", "alert"],
+        "folders": folders,
+        "assets": assets,
     }
     (ASSETS / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     counts: dict[str, int] = {}
-    for a in manifest["assets"]:
+    for a in assets:
         counts[a["kind"]] = counts.get(a["kind"], 0) + 1
-    print(f"[manifest] total {len(manifest['assets'])} -> {counts}")
-    for kind, target in (("icon", ICON_TARGET), ("motion", MOTION_TARGET), ("sfx", SFX_TARGET), ("font", FONT_TARGET), ("palette", PALETTE_TARGET)):
-        if counts.get(kind, 0) < 200:
-            print(f"[manifest] WARNING: {kind} has {counts.get(kind, 0)} (<200)")
+    print(f"[manifest] total {len(assets)} -> {counts}")
+    for kind in ("icon", "motion", "sfx", "font", "palette", "caption", "background"):
+        if counts.get(kind, 0) < TARGET:
+            print(f"[manifest] WARNING: {kind} has {counts.get(kind, 0)} (<{TARGET})")
 
 
 if __name__ == "__main__":
-    rebuild_manifest(build_icons(), build_motion(), build_sfx(), build_fonts(), build_palettes())
+    groups = {
+        "icon": finalize(build_icons()),
+        "motion": finalize(build_motion()),
+        "sfx": finalize(build_sfx()),
+        "font": finalize(build_fonts()),
+        "palette": finalize(build_palettes()),
+        "caption": finalize(build_captions()),
+        "background": finalize(build_backgrounds()),
+    }
+    rebuild_manifest(groups)
     print("DONE")

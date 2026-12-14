@@ -1,0 +1,17 @@
+{
+  "id": "sand_306",
+  "name": "Sand Crimson",
+  "base": "#FAF5F9",
+  "surface": "#FFFFFF",
+  "surface_alt": "#F0EAEF",
+  "primary": "#E052D2",
+  "secondary": "#E05273",
+  "accent": "#52E060",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#261725",
+  "text_muted": "#785E75",
+  "grid": "#E0D7DF",
+  "glow": "#E052D2"
+}

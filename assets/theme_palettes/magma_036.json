@@ -1,0 +1,17 @@
+{
+  "id": "magma_036",
+  "name": "Magma Amber",
+  "base": "#110E08",
+  "surface": "#1E1810",
+  "surface_alt": "#2E2619",
+  "primary": "#E0A752",
+  "secondary": "#BAE052",
+  "accent": "#528BE0",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F4F3F1",
+  "text_muted": "#B0A89B",
+  "grid": "#494031",
+  "glow": "#E0A752"
+}

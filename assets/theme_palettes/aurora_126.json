@@ -1,0 +1,17 @@
+{
+  "id": "aurora_126",
+  "name": "Aurora Teal",
+  "base": "#081109",
+  "surface": "#101E11",
+  "surface_alt": "#192E1B",
+  "primary": "#52E060",
+  "secondary": "#52E0BF",
+  "accent": "#E052D2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F1",
+  "text_muted": "#9BB09D",
+  "grid": "#314933",
+  "glow": "#52E060"
+}

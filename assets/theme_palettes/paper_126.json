@@ -1,0 +1,17 @@
+{
+  "id": "paper_126",
+  "name": "Paper Teal",
+  "base": "#F5FAF6",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0EB",
+  "primary": "#52E060",
+  "secondary": "#52E0BF",
+  "accent": "#E052D2",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172618",
+  "text_muted": "#5E7861",
+  "grid": "#D7E0D8",
+  "glow": "#52E060"
+}

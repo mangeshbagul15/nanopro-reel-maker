@@ -1,0 +1,17 @@
+{
+  "id": "paper_234",
+  "name": "Paper Purple",
+  "base": "#F5F6FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEBF0",
+  "primary": "#5260E0",
+  "secondary": "#A352E0",
+  "accent": "#E0D252",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#171826",
+  "text_muted": "#5E6178",
+  "grid": "#D7D8E0",
+  "glow": "#5260E0"
+}
