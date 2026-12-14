@@ -202,6 +202,21 @@ def _topic_terms(topic: str) -> List[str]:
     return terms or ["your topic"]
 
 
+def _semantic_topic_blocks(topic: str) -> List[tuple[str, str, str]]:
+    """Return meaningful visual blocks for common ETL/database requirement topics."""
+    lowered = str(topic or "").lower()
+    if "requirement" in lowered and any(k in lowered for k in ("etl", "database", "schema", "data")):
+        return [
+            ("Requirement Change", "Business Request", "New Scope"),
+            ("Impact Analysis", "Schema", "Downstream Jobs"),
+            ("Field Mapping", "Source Field", "Target Field"),
+            ("Test Cases", "QA Checks", "Expected Result"),
+            ("Release Decision", "Current Release", "Next Iteration"),
+            ("Approval", "Sign-off", "Documentation"),
+        ]
+    return []
+
+
 def _topic_risk(topic: str, terms: Sequence[str]) -> str:
     lowered = str(topic or "").lower()
     risk_words = ("failure", "fail", "risk", "pitfall", "bottleneck", "latency", "timeout", "duplicate", "loss", "security", "incident", "outage")
@@ -249,9 +264,15 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         raise ValueError("New NanoPro requires a non-empty topic")
     if reference_paths:
         scenes = fixed_etl_scenes(text, reference_paths)
-        for scene in scenes:
+        semantic_steps = _semantic_topic_blocks(text)
+        for idx, scene in enumerate(scenes):
             data = scene.setdefault("visual_data", {})
             data["topic"] = text
+            if semantic_steps:
+                labels = list(semantic_steps[idx % len(semantic_steps)])
+                data["title"] = labels[0]
+                data["blocks"] = [{"label": value, "text": value} for value in labels]
+                data["nodes"] = [{"label": value} for value in labels]
         _apply_voice_language(scenes, text, voice)
         timeline = {
             "engine": "reference_locked_etl",
@@ -273,6 +294,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         validate_new_timeline(timeline)
         return timeline
 
+    semantic_steps = _semantic_topic_blocks(text)
     terms = _topic_terms(text)
     complexity = len(terms) + (2 if any(k in text.lower() for k in ("architecture", "pipeline", "distributed", "data engineering")) else 0)
     stage_count = max(3, min(8, 2 + (complexity + 1) // 2))
@@ -280,8 +302,9 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     risk = _topic_risk(text, terms)
     scenes: List[Dict[str, Any]] = []
     for idx in range(stage_count):
-        lead = terms[idx % len(terms)]
-        secondary = terms[(idx + 1) % len(terms)] if len(terms) > 1 else "signal"
+        semantic = semantic_steps[idx % len(semantic_steps)] if semantic_steps else None
+        lead = semantic[0] if semantic else terms[idx % len(terms)]
+        secondary = semantic[1] if semantic else (terms[(idx + 1) % len(terms)] if len(terms) > 1 else "signal")
         stage = stage_names[idx] if idx < len(stage_names) else f"Stage {idx + 1}"
         narration = (
             f"{stage}: {lead} moves through the topic flow. "
@@ -289,7 +312,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         )
         scene_risk = risk if (risk and idx == min(2, stage_count - 1)) else ""
         focus = {"x": round(0.30 + (idx % 3) * 0.20, 3), "y": round(0.22 + (idx % 4) * 0.18, 3)}
-        labels = [lead, secondary, stage]
+        labels = list(semantic) if semantic else [lead, secondary, stage]
         scenes.append({
             "scene_id": idx + 1,
             "role": "hook" if idx == 0 else ("summary" if idx == stage_count - 1 else "content"),
