@@ -95,6 +95,21 @@ _MOTION_SHAPE_TAGS = (
     "equalizer", "waves", "orbit", "rings", "pulseborder", "mesh", "isogrid",
     "hexgrid", "bokeh", "starlines", "gradwave", "confetti",
 )
+# The animated primitives the renderer can actually draw. A manifest motion asset
+# names a *pattern* (stream/radar/rings...); each pattern maps onto the nearest
+# primitive. This is a style vocabulary only — it never references a topic, and
+# the primitive is re-derived per scene from the manifest-selected asset so the
+# reel never falls back to a single default effect across scenes.
+MOTION_PRIMITIVES: tuple = ("flow", "sweep", "orbit", "ripple", "grid", "bars", "particles")
+_MOTION_FAMILY_PRIMITIVE: Dict[str, str] = {
+    "stream": "flow", "beams": "flow", "chevrons": "flow", "gradwave": "flow",
+    "scanline": "sweep", "radar": "sweep",
+    "orbit": "orbit",
+    "rings": "ripple", "waves": "ripple", "pulseborder": "ripple",
+    "mesh": "grid", "isogrid": "grid", "hexgrid": "grid", "circuit": "grid",
+    "equalizer": "bars",
+    "particles": "particles", "bokeh": "particles", "confetti": "particles", "starlines": "particles",
+}
 # Narrative beat -> preferred backdrop shape / extra motion families. A beat is
 # derived purely from a scene's position and role, so the same mapping narrates
 # every topic: hook, concept breakdown, comparison/flow, edge case/gotcha,
@@ -286,6 +301,28 @@ def _scene_beat(index: int, role: str, total: int) -> str:
     order = index - 1
     slot = 0 if middles <= 1 else round(order * (len(_ASSET_BEATS) - 1) / (middles - 1))
     return _ASSET_BEATS[slot]
+
+
+def motion_family(asset: Optional[Dict[str, Any]]) -> str:
+    """The manifest motion asset's pattern token (e.g. "stream", "radar").
+
+    Derived from the asset's own id/path, so it reflects whatever the manifest
+    actually contains; returns "" when the asset has no recognised pattern.
+    """
+    return _shape_tag(asset, _MOTION_SHAPE_TAGS)
+
+
+def motion_primitive(asset: Optional[Dict[str, Any]], index: int = 0) -> str:
+    """Map a manifest motion asset onto an animated primitive the renderer draws.
+
+    A recognised pattern maps directly (stream -> flow, radar -> sweep, ...). An
+    unknown/missing pattern rotates through :data:`MOTION_PRIMITIVES` by
+    ``index`` so a scene is never locked to one default effect.
+    """
+    primitive = _MOTION_FAMILY_PRIMITIVE.get(motion_family(asset))
+    if primitive:
+        return primitive
+    return MOTION_PRIMITIVES[index % len(MOTION_PRIMITIVES)]
 
 
 def _seed(topic: str, domain: str) -> int:

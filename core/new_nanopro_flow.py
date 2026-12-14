@@ -8,7 +8,7 @@ import hashlib
 import json
 from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
 
-from core.asset_selector import asset_summary, select_reel_assets
+from core.asset_selector import MOTION_PRIMITIVES, asset_summary, motion_family, motion_primitive, select_reel_assets
 from core.intent_parser import expand_structure, intent_focus, parse_intent, tone_palette
 from core.reference_locked import fixed_etl_scenes
 
@@ -130,6 +130,53 @@ def preview_status(topic: str) -> str:
     return "Topic matched" if str(topic or "").strip() else "Ready for topic"
 
 
+def preview_plan(topic: str, notes: str = "") -> Dict[str, Any]:
+    """Deterministic plan for the pre-generation 9:16 preview.
+
+    Reuses the *same* topic/notes parsing and domain classification as the real
+    blueprint, so the static preview shows the structure the reel will actually
+    use — labels, domain, intent, first-scene archetype, palette and motion
+    primitive — instead of a fixed sample layout. No topic name is hardcoded.
+    """
+    text = " ".join(str(topic or "").split())
+    if not text:
+        general = _DOMAIN_PROFILES["general"]
+        return {
+            "labels": ["Input", "Process", "Output", "Signal"],
+            "domain": "general",
+            "domain_label": str(general["label"]),
+            "kicker": str(general["kicker"]),
+            "intent_label": "Topic flow",
+            "archetype": "pipeline",
+            "scene_count": 4,
+            "palette": list(general["palette"]),
+            "motion": MOTION_PRIMITIVES[0],
+            "varied": False,
+            "caption": str(general["label"]),
+        }
+    intent = parse_intent(text, notes)
+    domain = _topic_domain(text)
+    profile = _DOMAIN_PROFILES.get(domain, _DOMAIN_PROFILES["general"])
+    diversity = bool(intent["tone"].get("variety"))
+    rotation = _archetype_rotation(notes, diversity)
+    archetypes = list(dict.fromkeys(list(intent["archetype_bias"]) + list(profile.get("archetypes") or ["pipeline", "hub", "timeline"])))
+    intent_label = str(intent.get("primary_label") or "").strip() or "Topic flow"
+    caption = f"{profile['label']} · {intent_label}" + (" · varied style" if diversity else "")
+    return {
+        "labels": topic_preview_labels(text),
+        "domain": domain,
+        "domain_label": str(profile.get("label") or "Topic Flow"),
+        "kicker": str(profile.get("kicker") or "TOPIC · LIVE FLOW"),
+        "intent_label": intent_label,
+        "archetype": archetypes[rotation % len(archetypes)],
+        "scene_count": _plan_scene_count(text, notes, "auto", _topic_terms(text)),
+        "palette": tone_palette(list(profile.get("palette") or _DOMAIN_PROFILES["general"]["palette"]), intent["tone"]),
+        "motion": motion_primitive(None, rotation),
+        "varied": diversity,
+        "caption": caption,
+    }
+
+
 def variation_seed(scene: Mapping[str, Any], scene_index: int, base_seed: str = "") -> int:
     """Derive a different stable seed for each scene from its actual content."""
     payload = {"base": base_seed, "index": scene_index, "id": scene.get("scene_id"), "type": scene.get("visual_type"), "data": scene.get("visual_data")}
@@ -218,6 +265,7 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
     if tone:
         palette_list = tone_palette(palette_list, dict(tone))
     backgrounds = selection.get("backgrounds") or []
+    used_primitives: set = set()
     for idx, scene in enumerate(scenes):
         data = scene.setdefault("visual_data", {})
         data["domain"] = domain
@@ -231,6 +279,21 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
         data["icon"] = data["icons"][0] if data["icons"] else None
         motion = selection["motion"][idx] if idx < len(selection["motion"]) else None
         data["motion"] = (motion or {}).get("path")
+        # Per-scene motion profile: derived from the scene's own manifest motion
+        # asset (its pattern tag -> an animated primitive), so scenes animate
+        # differently instead of sharing one default effect. A primitive already
+        # used in the reel is rotated away while unused primitives remain.
+        primitive = motion_primitive(motion, idx)
+        if primitive in used_primitives and len(used_primitives) < len(MOTION_PRIMITIVES):
+            start = MOTION_PRIMITIVES.index(primitive)
+            for offset in range(1, len(MOTION_PRIMITIVES)):
+                candidate = MOTION_PRIMITIVES[(start + offset) % len(MOTION_PRIMITIVES)]
+                if candidate not in used_primitives:
+                    primitive = candidate
+                    break
+        used_primitives.add(primitive)
+        data["motion_family"] = motion_family(motion)
+        data["motion_profile"] = primitive
         caption = selection["captions_ui"][idx] if idx < len(selection["captions_ui"]) else None
         data["caption_ui"] = (caption or {}).get("path")
         cue = selection["sfx"][idx] if idx < len(selection["sfx"]) else "whoosh"
@@ -762,6 +825,20 @@ def _topic_domain(text: str) -> str:
     return best
 
 
+def _archetype_rotation(notes: str, variety: bool) -> int:
+    """Per-reel archetype rotation offset.
+
+    Zero (the domain's natural order) unless the director notes asked for a
+    varied/different style, in which case a notes-derived offset reshuffles which
+    layout each scene uses — so two reels of the same topic look different while
+    each reel stays internally deterministic. Only generic instruction words feed
+    this; no topic is ever named.
+    """
+    if not variety:
+        return 0
+    return int(hashlib.sha256(str(notes or "").encode("utf-8")).hexdigest()[:6], 16)
+
+
 def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = "hi-IN-MadhurNeural", format_ratio: str = "9:16", reference_paths: Sequence[str] | None = None, notes: str = "") -> Dict[str, Any]:
     """Create a New-only, topic-derived blueprint with no legacy router fallback.
 
@@ -821,6 +898,10 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     # Prefer the intent's own archetypes first (e.g. "compare"/"layers" for a
     # comparison request), then the domain's rotation; de-duplicated in order.
     domain_archetypes = list(dict.fromkeys(list(intent["archetype_bias"]) + list(domain_profile.get("archetypes") or ["pipeline", "hub", "timeline"])))
+    # A "use a different style" note rotates which archetype each scene uses, so
+    # the layout order itself varies with the creator's direction (not just the
+    # palette). Zero when no such note is given.
+    archetype_offset = _archetype_rotation(notes, bool(intent["tone"].get("variety")))
     domain_stages = list(domain_profile.get("stages") or _DOMAIN_PROFILES["general"]["stages"])
     # Scene count scales with topic depth + director-notes detail and is bounded
     # by the pacing mode, so the reel stays inside 9:16 short-form limits.
@@ -846,6 +927,11 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         # top-to-bottom descent for steps, centre for quiz/pitfall) drives the
         # pan when present; otherwise fall back to a neutral rotation.
         focus = intent_focus(intent["focus"], idx, stage_count) or {"x": round(0.30 + (idx % 3) * 0.20, 3), "y": round(0.22 + (idx % 4) * 0.18, 3)}
+        # Each scene picks its own layout/renderer archetype from the domain +
+        # intent ordering (rotated when the notes asked for a varied style), so
+        # the scene JSON itself carries a per-scene layout instead of one fixed
+        # canvas id shared by every scene.
+        archetype = domain_archetypes[(idx + archetype_offset) % len(domain_archetypes)]
         scenes.append({
             "scene_id": idx + 1,
             "role": roles[idx],
@@ -861,12 +947,12 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             "zoom_start": 1.0 if idx % 2 == 0 else 1.08,
             "zoom_end": 1.08 if idx % 2 == 0 else 1.0,
             "visual_data": {
-                "layout": "continuous_topic_canvas",
+                "layout": archetype,
                 "domain": domain,
                 "domain_label": domain_label,
                 "kicker": domain_kicker,
                 "palette": domain_palette,
-                "archetype": domain_archetypes[idx % len(domain_archetypes)],
+                "archetype": archetype,
                 "topic": text,
                 "title": title,
                 "subtitle": f"{stage} · {domain_label}",

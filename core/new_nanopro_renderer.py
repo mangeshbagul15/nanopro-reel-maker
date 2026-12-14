@@ -1,4 +1,4 @@
-"""Strict New NanoPro renderer: one continuous 9:16 topic canvas only."""
+"""Topic-driven 9:16 renderer: each scene picks its own canvas archetype."""
 from __future__ import annotations
 
 import io
@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
 from core.config import FORMAT_SPECS, OUTPUT_DIR
+from core.asset_selector import MOTION_PRIMITIVES
 
 try:
     import resvg_py
@@ -30,6 +31,12 @@ _CAPTION_BAR_FAMILIES = (
     "number_badge", "step_badge", "quote_card", "pro_tip",
     "follow_cta", "save_cta", "subscribe_cta",
 )
+
+# The topic canvas can render several structural archetypes (see ``_topic_canvas``).
+# The flow tags every scene's ``layout`` with its own archetype, so the scene JSON
+# records which structure/renderer a scene uses — not one fixed canvas id shared by
+# all scenes.
+TOPIC_CANVAS_LAYOUTS = frozenset({"pipeline", "timeline", "radar", "hub", "layers", "compare"})
 
 
 @lru_cache(maxsize=256)
@@ -156,6 +163,92 @@ def _shade(color: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
     return tuple(max(0, min(255, int(channel * factor))) for channel in color)
 
 
+def _apply_scene_motion(
+    img: Image.Image,
+    profile: str,
+    accents: tuple[tuple[int, int, int], ...],
+    progress: float,
+    scene_idx: int,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Draw an animated, per-scene motion overlay for one topic scene.
+
+    ``profile`` is the scene's own motion primitive (derived in the flow from the
+    manifest motion asset), so consecutive scenes move differently instead of
+    sharing one default. Each primitive is a generic effect — the phase also
+    depends on the scene index — and no topic is ever referenced.
+    """
+    primitive = str(profile or MOTION_PRIMITIVES[0])
+    layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    phase = (float(progress) + scene_idx * 0.137) % 1.0
+    palette = list(accents) or [(56, 189, 248), (168, 85, 247), (34, 211, 238)]
+    a1 = palette[0]
+    a2 = palette[1 % len(palette)]
+    a3 = palette[2 % len(palette)]
+
+    def glow_dot(x: int, y: int, radius: int, color: tuple[int, int, int], alpha: int = 210) -> None:
+        glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        gd = ImageDraw.Draw(glow)
+        gd.ellipse((x - radius * 3, y - radius * 3, x + radius * 3, y + radius * 3), fill=(*color, 80))
+        glow = glow.filter(ImageFilter.GaussianBlur(max(4, radius * 2)))
+        layer.alpha_composite(glow)
+        draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=(*color, alpha))
+
+    if primitive == "flow":
+        for i in range(3):
+            t = (phase + i * 0.33) % 1.0
+            glow_dot(int(width * (0.10 + 0.80 * t)), int(height * (0.30 + i * 0.06)),
+                     max(7, int(width * .008)), (a1, a2, a3)[i % 3])
+    elif primitive == "sweep":
+        cx, cy = width // 2, int(height * 0.42)
+        r = int(min(width, height) * 0.30)
+        ang = 2 * math.pi * phase
+        draw.line((cx, cy, cx + int(r * math.cos(ang)), cy + int(r * math.sin(ang))), fill=(*a1, 150), width=max(2, int(width * .004)))
+        for k in (1, 2, 3):
+            rr = int(r * k / 3 * (0.6 + 0.4 * phase))
+            draw.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), outline=(*a2, 70), width=2)
+        glow_dot(cx + int(r * math.cos(ang)), cy + int(r * math.sin(ang)), max(6, int(width * .007)), a3)
+    elif primitive == "orbit":
+        cx, cy = width // 2, int(height * 0.42)
+        for i in range(4):
+            rr = int(width * (0.16 + 0.05 * i))
+            ang = 2 * math.pi * (phase + i * 0.25)
+            glow_dot(cx + int(rr * math.cos(ang)), cy + int(rr * math.sin(ang) * 0.6),
+                     max(6, int(width * .006)), (a1, a2, a3, a1)[i])
+    elif primitive == "ripple":
+        cx, cy = width // 2, int(height * 0.42)
+        for k in range(3):
+            rr = int(min(width, height) * 0.34 * ((phase + k / 3) % 1.0))
+            if rr > 4:
+                draw.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), outline=(*a2, max(0, 160 - rr // 3)), width=3)
+    elif primitive == "grid":
+        step = max(48, width // 9)
+        for gx in range(step, width, step):
+            for gy in range(step, height, step):
+                if (gx // step + gy // step) % 2:
+                    continue
+                tw = 0.5 + 0.5 * math.sin(2 * math.pi * (phase + (gx + gy) / (width * 2)))
+                r = max(2, int(width * .004 * tw))
+                draw.ellipse((gx - r, gy - r, gx + r, gy + r), fill=(*a1, 90))
+    elif primitive == "bars":
+        base = int(height * 0.62)
+        for i in range(9):
+            bar_h = int(height * (0.03 + 0.09 * (0.5 + 0.5 * math.sin(2 * math.pi * (phase + i * 0.14)))))
+            x = int(width * (0.20 + i * 0.07))
+            draw.rounded_rectangle((x, base - bar_h, x + int(width * .03), base), radius=6, fill=(*a2, 120), outline=(*a3, 150), width=2)
+    else:  # particles
+        for i in range(14):
+            seed = (i * 2654435761) % 1000 / 1000.0
+            x = int(width * ((seed + phase * 0.3) % 1.0))
+            y = int(height * (0.22 + 0.5 * ((seed * 7 % 1.0 + phase * (0.2 + seed * 0.3)) % 1.0)))
+            r = max(2, int(width * (0.003 + 0.003 * seed)))
+            draw.ellipse((x - r, y - r, x + r, y + r), fill=(*a1, 110))
+
+    return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
+
+
 def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_scenes: int, width: int, height: int) -> Image.Image:
     """Asset-driven 9:16 topic canvas.
 
@@ -218,8 +311,13 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         img = _composite(img, _raster_svg(bg_asset, width, height), alpha=120)
         d = ImageDraw.Draw(img)
     if motion_asset:
-        img = _composite(img, _raster_svg(motion_asset, width, height), alpha=80)
+        img = _composite(img, _raster_svg(motion_asset, width, height), alpha=55)
         d = ImageDraw.Draw(img)
+    # Animated per-scene motion, keyed to the scene's own motion profile
+    # (derived from its manifest motion asset), so scenes move differently
+    # instead of repeating one default radar/scanline effect.
+    img = _apply_scene_motion(img, str(vd.get("motion_profile") or ""), accents, p, scene_idx, width, height)
+    d = ImageDraw.Draw(img)
 
     node_spots: List[tuple] = []
 
@@ -1013,7 +1111,7 @@ def _render_banking_three_frames(
         # central processor remain visible in every reel.
         if profile_key:
             stage_kind = "pipeline_trap"
-        universal_canvas = vd.get("layout") == "continuous_topic_canvas"
+        universal_canvas = vd.get("layout") in TOPIC_CANVAS_LAYOUTS
         generic_blocks = [str((b.get("label") if isinstance(b, dict) else b) or "") for b in (vd.get("blocks") or [])]
         generic_blocks = [x for x in generic_blocks if x]
         generic_title = str(vd.get("title") or "DATA FLOW")
@@ -1067,7 +1165,7 @@ def render_new_scene_frames(
     if format_ratio != "9:16":
         raise ValueError("New NanoPro renderer only supports its continuous 9:16 canvas")
     data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
-    if str(data.get("layout") or "") == "continuous_topic_canvas":
+    if str(data.get("layout") or "") in TOPIC_CANVAS_LAYOUTS:
         return _render_topic_frames(scene, scene_idx, total_scenes, fps, res_scale, frame_ext)
     three_frames = _render_banking_three_frames(
         scene, scene_idx, total_scenes, format_ratio, fps, res_scale, frame_ext, scene_words
@@ -1165,8 +1263,13 @@ def render_new_scene_frames(
                 draw.text((center_x, y - 12), _fit(label, 30), anchor="mm", font=body_font, fill=(238, 249, 255) if is_focus else (106, 132, 159))
                 if idx < len(labels) - 1:
                     draw.line((center_x, y + block_h / 2 + 5, center_x, y + block_h / 2 + gap - 5), fill=(66, 112, 155) if is_focus else (28, 53, 78), width=3)
-            draw.text((rail + 26, int(height * .86)), f"Step {scene_idx}/{total_scenes}  ·  {zoom:.2f}×  ·  audio {duration:.2f}s", font=small_font, fill=(152, 193, 228))
-            draw.text((rail + 26, int(height * .895)), "One focused block · surroundings softly dimmed · zoom synced to narration", font=small_font, fill=(104, 143, 180))
+            # Dynamic, scene-aware metadata — derived from this scene's own
+            # layout/role/domain instead of a fixed HUD string.
+            label = str(data.get("archetype") or data.get("motion_profile") or scene.get("visual_type") or "flow").replace("_", " ").upper()
+            role = str(scene.get("role") or "content").replace("_", " ").title()
+            detail = str(data.get("subtitle") or data.get("domain_label") or data.get("kicker") or "").strip()
+            draw.text((rail + 26, int(height * .86)), _fit(f"{label} · {role} beat · {zoom:.2f}× zoom", 48), font=small_font, fill=(152, 193, 228))
+            draw.text((rail + 26, int(height * .895)), _fit(detail or f"scene {scene_idx}/{total_scenes} · {duration:.2f}s audio", 64), font=small_font, fill=(104, 143, 180))
             _finish(img, target)
         except Exception:
             _finish(_fallback_frame(width, height, scene_idx, total_scenes, "scene recovery"), target)

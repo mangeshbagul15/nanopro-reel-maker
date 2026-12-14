@@ -111,6 +111,19 @@ _LIGHT_CUES = (
 )
 _CALM_CUES = ("calm", "smooth", "slow", "gentle", "relaxed", "subtle")
 _HIGH_CUES = ("energetic", "punchy", "fast", "bold", "dynamic", "vibrant", "snappy", "high energy")
+# Style-variety cues ("use a different style", "change the look", "vegla style")
+# ask for a *visually varied* reel. They are generic instruction vocabulary (no
+# topic name) and only flag the flow to reshuffle its per-scene layout rotation
+# and motion families, so consecutive scenes never fall back to one look.
+_VARIETY_CUES = (
+    "different style", "different styles", "different look", "different design",
+    "different theme", "different animation", "different animations", "different effect",
+    "different effects", "different layout", "different visual", "change the style",
+    "change style", "change the look", "change the animation", "new style", "vary the style",
+    "varied style", "varied styles", "various styles", "mix styles", "mix the styles",
+    "mix up the styles", "switch the style", "another style", "each scene different",
+    "alag style", "juda style", "vegla style", "vegle style", "वेगळा स्टाइल", "अलग स्टाइल",
+)
 
 # Subject-agnostic colour vocabulary -> accent hex. Only colour names, no topics.
 _COLOR_WORDS: Dict[str, str] = {
@@ -156,10 +169,11 @@ def _parse_tone(text: str) -> Dict[str, Any]:
         energy = "high"
     accent = next((hexv for word, hexv in _COLOR_WORDS.items()
                    if _phrase_hits(lowered, (word,))), None)
+    variety = bool(_phrase_hits(lowered, _VARIETY_CUES))
     labels = [lbl for lbl, present in (("dark", brightness == "dark"), ("light", brightness == "light"),
                                        ("calm", energy == "calm"), ("energetic", energy == "high"),
-                                       ("accent", bool(accent))) if present]
-    return {"brightness": brightness, "accent": accent, "energy": energy, "labels": labels}
+                                       ("accent", bool(accent)), ("varied", variety)) if present]
+    return {"brightness": brightness, "accent": accent, "energy": energy, "variety": variety, "labels": labels}
 
 
 def parse_intent(topic: str, notes: str = "") -> Dict[str, Any]:
@@ -170,10 +184,11 @@ def parse_intent(topic: str, notes: str = "") -> Dict[str, Any]:
       ``primary``        the first matched intent (or ``None``),
       ``hits``           {intent: [matched phrases]},
       ``structure``      narrative-beat skeleton for the primary intent,
+      ``primary_label``  human-readable label of the primary intent,
       ``archetype_bias`` renderer archetypes to prefer first,
       ``focus``          camera-focus pattern key ("split" | "descend" | "center" | None),
       ``lead``           one-line structure directive for the AI Director,
-      ``tone``           {"brightness", "accent", "energy", "labels"},
+      ``tone``           {"brightness", "accent", "energy", "variety", "labels"},
       ``has_notes``      whether director notes were supplied.
     """
     body = " ".join(str(topic or "").split())
@@ -200,6 +215,7 @@ def parse_intent(topic: str, notes: str = "") -> Dict[str, Any]:
     return {
         "intents": intents,
         "primary": primary,
+        "primary_label": str(spec.get("label") or ""),
         "hits": hits,
         "structure": list(spec.get("structure") or []),
         "archetype_bias": list(spec.get("bias") or []),

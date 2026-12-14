@@ -45,8 +45,8 @@ from core.config import (  # noqa: E402
 )
 from core.new_nanopro_flow import (  # noqa: E402
     new_export_quality_options,
+    preview_plan,
     preview_status,
-    topic_preview_labels,
 )
 from core.voice import ELEVENLABS_MODELS, VOICE_CATALOG, get_elevenlabs_usage  # noqa: E402
 from webstudio.pipeline import build_blueprint, render_reel, scene_storyboard  # noqa: E402
@@ -212,51 +212,75 @@ def first_frame(scene_idx: int) -> Optional[Path]:
 # ---------------------------------------------------------------------------
 # HTML builders
 # ---------------------------------------------------------------------------
-def svg_preview(topic: str) -> str:
-    labels = [trunc(lbl, 14) for lbl in topic_preview_labels(topic)][:4]
+def svg_preview(topic: str, notes: str = "") -> str:
+    """Static 9:16 preview driven by the same topic/notes plan as the real reel.
+
+    Everything drawn here comes from :func:`preview_plan` (labels, domain,
+    intent, archetype, palette, motion primitive, scene count) — no fixed
+    numbered-block sample layout and no hardcoded caption string.
+    """
+    plan = preview_plan(topic, notes=notes)
     status = esc(preview_status(topic))
-    colors = ["#178de0", "#a45cff", "#16bfae", "#3475b7"]
+    palette = list(plan.get("palette") or ["#0b1120", "#101a2e", "#38bdf8", "#a45cff", "#22d3ee"])
+    bg, surface, primary, secondary, accent = (palette + ["#38bdf8"] * 5)[:5]
+    labels = [trunc(lbl, 14) for lbl in (plan.get("labels") or [])][:4] or ["Input", "Process", "Output", "Signal"]
+    scene_count = int(plan.get("scene_count") or len(labels) or 4)
+    caption = esc(plan.get("caption") or plan.get("domain_label") or "Topic flow")
+    kicker = esc(str(plan.get("kicker") or "TOPIC · LIVE FLOW"))
+    domain_label = str(plan.get("domain_label") or "Topic Flow")
+    intent_label = str(plan.get("intent_label") or "Topic flow")
+    archetype = str(plan.get("archetype") or "pipeline").replace("_", " ")
+    motion = esc(str(plan.get("motion") or "flow").upper())
+    varied = bool(plan.get("varied"))
+
+    # Cards laid out dynamically for however many beats the plan has (capped 4).
+    shown = labels[: max(2, min(4, scene_count))]
+    card_colors = [primary, secondary, accent, primary]
+    gap, margin = 18, 34
+    card_w = (480 - 2 * margin - gap * (len(shown) - 1)) // max(1, len(shown))
+    card_y, card_h = 330, 90
+    xs = [margin + i * (card_w + gap) for i in range(len(shown))]
     cards = ""
-    xs = [42, 148, 254, 360]
-    for i, (lbl, x, col) in enumerate(zip(labels, xs, colors)):
-        glow = ' filter="url(#g)"' if i == 1 else ""
+    for i, (lbl, x, col) in enumerate(zip(shown, xs, card_colors)):
+        glow = ' filter="url(#g)"' if i == 1 % max(1, len(shown)) else ""
         cards += (
-            f'<g{glow}><rect x="{x}" y="330" width="72" height="86" rx="10" '
-            f'fill="{col}" fill-opacity=".22" stroke="{col}"/>'
-            f'<text x="{x + 36}" y="372" text-anchor="middle" fill="#e8f2ff" font-size="12">{esc(lbl)}</text>'
-            f'<text x="{x + 36}" y="392" text-anchor="middle" fill="#a9bfd9" font-size="9">Step {i + 1}</text></g>'
+            f'<g{glow}><rect x="{x}" y="{card_y}" width="{card_w}" height="{card_h}" rx="10" '
+            f'fill="{esc(col)}" fill-opacity=".22" stroke="{esc(col)}"/>'
+            f'<text x="{x + card_w // 2}" y="{card_y + 40}" text-anchor="middle" fill="#e8f2ff" font-size="12">{esc(lbl)}</text>'
+            f'<text x="{x + card_w // 2}" y="{card_y + 62}" text-anchor="middle" fill="#a9bfd9" font-size="9">{i + 1}/{len(shown)}</text></g>'
         )
     arrows = "".join(
-        f'<path d="M{xs[i] + 76} 372 L{xs[i + 1] - 6} 372" stroke="#dceaff" stroke-width="2" marker-end="url(#a)"/>'
-        for i in range(3)
+        f'<path d="M{xs[i] + card_w} {card_y + 45} L{xs[i + 1] - 4} {card_y + 45}" stroke="#dceaff" stroke-width="2" marker-end="url(#a)"/>'
+        for i in range(len(xs) - 1)
     )
+    style_note = "varied style requested · re-ordered archetypes" if varied else f"archetype · {archetype.lower()}"
     return f'''<svg viewBox="0 0 480 853" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" role="img">
 <defs>
-<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1730"/><stop offset="0.5" stop-color="#0a1120"/><stop offset="1" stop-color="#060a14"/></linearGradient>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{esc(bg)}"/><stop offset="0.5" stop-color="{esc(surface)}"/><stop offset="1" stop-color="#060a14"/></linearGradient>
 <filter id="g"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <marker id="a" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7 z" fill="#dceaff"/></marker>
 </defs>
 <rect width="480" height="853" fill="url(#bg)"/>
-<g stroke="rgba(56,189,248,0.06)">{''.join(f'<line x1="{x}" y1="0" x2="{x}" y2="853"/>' for x in range(0, 481, 40))}{''.join(f'<line x1="0" y1="{y}" x2="480" y2="{y}"/>' for y in range(0, 854, 40))}</g>
-<rect x="120" y="40" width="240" height="34" rx="17" fill="#14253b" stroke="#3a5576"/>
-<text x="240" y="62" text-anchor="middle" fill="#cfdded" font-size="13">{status} · 9:16</text>
-<path d="M240 96 C197 150 172 178 240 228 C308 178 283 150 240 96Z" fill="#6d42bc" opacity=".18"/>
+<g stroke="rgba(255,255,255,0.05)">{''.join(f'<line x1="{x}" y1="0" x2="{x}" y2="853"/>' for x in range(0, 481, 40))}{''.join(f'<line x1="0" y1="{y}" x2="480" y2="{y}"/>' for y in range(0, 854, 40))}</g>
+<rect x="120" y="40" width="240" height="34" rx="17" fill="{esc(surface)}" stroke="{esc(primary)}"/>
+<text x="240" y="62" text-anchor="middle" fill="#cfdded" font-size="13">{status} · {scene_count} beats · 9:16</text>
+<path d="M240 96 C197 150 172 178 240 228 C308 178 283 150 240 96Z" fill="{esc(secondary)}" opacity=".18"/>
 {arrows}{cards}
-<text x="240" y="470" text-anchor="middle" fill="#a9bfd9" font-size="12">one focused primary block · softly dim surroundings</text>
-<path d="M60 640 C150 604 200 662 240 630 S330 600 420 640" fill="none" stroke="#6486c8" stroke-width="2"/>
-<circle cx="240" cy="630" r="7" fill="#d08aff" stroke="#fff"/><circle cx="60" cy="640" r="4" fill="#6486c8"/><circle cx="420" cy="640" r="4" fill="#6486c8"/>
+<text x="240" y="470" text-anchor="middle" fill="#a9bfd9" font-size="12">{kicker} · motion {motion}</text>
+<path d="M60 640 C150 604 200 662 240 630 S330 600 420 640" fill="none" stroke="{esc(primary)}" stroke-width="2"/>
+<circle cx="240" cy="630" r="7" fill="{esc(accent)}" stroke="#fff"/><circle cx="60" cy="640" r="4" fill="{esc(primary)}"/><circle cx="420" cy="640" r="4" fill="{esc(primary)}"/>
 <rect x="70" y="700" width="340" height="40" rx="10" fill="rgba(6,12,24,0.85)" stroke="rgba(255,255,255,0.14)"/>
-<text x="240" y="725" text-anchor="middle" fill="#eaf2ff" font-size="13">{esc(trunc(status, 40))}</text>
-<text x="24" y="34" fill="#7dd3fc" font-size="11">AUTO TOPIC-MATCHED · 9:16</text>
-<text x="24" y="828" fill="#7dd3fc" font-size="11">NANOPRO v2.4 · ENTERPRISE</text>
+<text x="240" y="725" text-anchor="middle" fill="#eaf2ff" font-size="13">{esc(trunc(caption, 40))}</text>
+<text x="24" y="34" fill="{esc(accent)}" font-size="11">{esc(domain_label.upper())} · {esc(intent_label.upper())}</text>
+<text x="24" y="828" fill="{esc(accent)}" font-size="11">NANOPRO v2.4 · {esc(style_note.upper())}</text>
 </svg>'''
 
 
-def phone_html(topic: str, frame_uri: Optional[str]) -> str:
+def phone_html(topic: str, frame_uri: Optional[str], notes: str = "") -> str:
     inner = (
         f'<img src="{frame_uri}" alt="rendered frame"/>'
         if frame_uri
-        else svg_preview(topic)
+        else svg_preview(topic, notes)
     )
     return (
         '<div class="np-phone"><div class="np-notch"></div>'
@@ -888,7 +912,7 @@ with right:
         frame_uri = to_data_uri(fp) if fp else None
     else:
         preview_scene, frame_uri = 1, None
-    st.markdown(phone_html(topic, frame_uri), unsafe_allow_html=True)
+    st.markdown(phone_html(topic, frame_uri, director_notes), unsafe_allow_html=True)
     st.markdown('<div style="text-align:center;font-size:11px;color:#8da0bd;margin-top:8px">'
                 f'Preview: {("rendered keyframe S" + str(preview_scene)) if frame_uri else "vector blueprint (9:16)"}</div></div>',
                 unsafe_allow_html=True)
