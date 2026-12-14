@@ -8,3 +8,12 @@ services:
     startCommand: bash start.sh
     envVars:
       - fromGroup: nanopro-secrets
+
+  # New custom FastAPI + JS dashboard (webstudio). Builds from the Dockerfile.
+  - type: web
+    name: nanopro-webstudio
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
