@@ -902,25 +902,32 @@ with right:
             except Exception as exc:  # noqa: BLE001
                 rstatus.error(f"Render failed: {exc}")
 
-    result = st.session_state.get("result")
-    if result:
-        st.markdown(
-            f'<div class="np-card" style="border-color:rgba(52,211,153,.3)">'
-            f'<div class="np-head"><span>⬇ {esc(result.get("video_filename"))}</span></div>',
-            unsafe_allow_html=True,
+# ---------------------------------------------------------------------------
+# FINAL RESULT — rendered reel.
+# Kept as the very last element on the page: clicking "Render Final 9:16 Reel"
+# makes Streamlit auto-scroll to the bottom of the app, so putting the player
+# last means the user lands right on the finished video (no manual scrolling).
+# ---------------------------------------------------------------------------
+result = st.session_state.get("result")
+if result:
+    st.markdown(
+        f'<div class="np-card" style="border-color:rgba(52,211,153,.3)">'
+        f'<div class="np-head"><span>⬇ {esc(result.get("video_filename"))}</span>'
+        f'<span class="np-role np-role-summary">done</span></div>',
+        unsafe_allow_html=True,
+    )
+    st.video(result["video_path"])
+    st.caption(
+        f'{result.get("resolution")} @ {result.get("fps")} FPS · {result.get("duration_sec")}s · '
+        f'{result.get("scenes")} scenes · {result.get("words")} words · encoded in {result.get("elapsed_sec")}s'
+    )
+    with open(result["video_path"], "rb") as vf:
+        st.download_button(
+            "⬇ Download MP4",
+            data=vf.read(),
+            file_name=Path(result["video_path"]).name,
+            mime="video/mp4",
+            type="primary",
+            use_container_width=True,
         )
-        st.video(result["video_path"])
-        st.caption(
-            f'{result.get("resolution")} @ {result.get("fps")} FPS · {result.get("duration_sec")}s · '
-            f'{result.get("scenes")} scenes · {result.get("words")} words · encoded in {result.get("elapsed_sec")}s'
-        )
-        with open(result["video_path"], "rb") as vf:
-            st.download_button(
-                "⬇ Download MP4",
-                data=vf.read(),
-                file_name=Path(result["video_path"]).name,
-                mime="video/mp4",
-                type="primary",
-                use_container_width=True,
-            )
-        st.markdown("</div>", unsafe_allow_html=True)
+    st.markdown("</div>", unsafe_allow_html=True)
