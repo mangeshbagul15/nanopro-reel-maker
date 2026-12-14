@@ -1,0 +1,17 @@
+{
+  "id": "minimal_072",
+  "name": "Minimal Lime",
+  "base": "#F9FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EFF0EA",
+  "primary": "#A4B464",
+  "secondary": "#6FB464",
+  "accent": "#7464B4",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#232617",
+  "text_muted": "#73785E",
+  "grid": "#DEE0D7",
+  "glow": "#A4B464"
+}

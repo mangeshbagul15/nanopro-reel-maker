@@ -1,0 +1,17 @@
+{
+  "id": "retro_072",
+  "name": "Retro Lime",
+  "base": "#0F1108",
+  "surface": "#1B1E10",
+  "surface_alt": "#2A2E19",
+  "primary": "#C4E052",
+  "secondary": "#65E052",
+  "accent": "#6E52E0",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F3F4F1",
+  "text_muted": "#ACB09B",
+  "grid": "#454931",
+  "glow": "#C4E052"
+}

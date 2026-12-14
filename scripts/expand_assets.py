@@ -1,17 +1,19 @@
 """Expand the NanoPro asset library and rebuild assets/manifest.json.
 
-Adds, in one reproducible pass:
-  * ~160+ Iconify icons (every alias in core.svg_engine.ICON_ALIASES)
-  * 24 animated 3D-motion SVG overlays
-  * 24 procedurally synthesised SFX (wave module, no external deps)
-  * 8 web/display fonts (Google Fonts, OFL) on top of the bundled DejaVu set
-  * 12 theme palettes
+Guarantees at least 200 assets in every folder so the Asset Mapper has a rich,
+topic-matched library:
+  * 200+ Iconify icons  (curated aliases + auto-pulled collection icons)
+  * 200+ animated 3D-motion SVG overlays  (archetype x colour matrix)
+  * 200+ procedurally synthesised SFX  (wave module, no external deps)
+  * 200+ web/display fonts  (Google Fonts, OFL)
+  * 200+ theme palettes
 Every asset carries topic tags so the blueprint matcher can pick assets per topic.
 
 Run:  python3 scripts/expand_assets.py
 """
 from __future__ import annotations
 
+import colorsys
 import json
 import math
 import re
@@ -39,6 +41,11 @@ for d in (ICONS_CACHE, MOTION_DIR, SFX_DIR, FONTS_DIR, PALETTE_DIR, ICONS_DIR):
 from core.svg_engine import ICON_ALIASES, _safe_cache_name  # noqa: E402
 
 FTP = 8  # network timeout for icon/font fetches
+ICON_TARGET = 220
+MOTION_TARGET = 220
+SFX_TARGET = 220
+FONT_TARGET = 200
+PALETTE_TARGET = 220
 
 
 def pretty(key: str) -> str:
@@ -50,22 +57,25 @@ def pretty(key: str) -> str:
 # ---------------------------------------------------------------------------
 CATEGORY_HINT: dict[str, list[str]] = {
     "cloud": ["aws", "s3", "lambda", "eks", "rds", "dynamodb", "sqs", "cloudfront", "iam", "gcp", "azure", "cloudflare", "vercel", "cloud"],
-    "data": ["spark", "kafka", "airflow", "dbt", "snowflake", "postgres", "mysql", "sqlite", "mongodb", "redis", "cassandra", "elasticsearch", "clickhouse", "duckdb", "bigquery", "databricks", "hadoop", "flink", "trino", "pandas", "numpy", "parquet", "etl", "lakehouse", "looker", "tableau", "powerbi", "airbyte"],
-    "devops": ["docker", "kubernetes", "k8s", "helm", "terraform", "ansible", "jenkins", "argocd", "git", "github", "gitlab", "jira", "prometheus", "grafana", "datadog", "sentry", "sonarqube"],
-    "testing": ["selenium", "playwright", "cypress", "jest", "postman", "sonarqube"],
-    "language": ["python", "java", "javascript", "typescript", "cpp", "csharp", "go", "rust", "php", "ruby", "scala", "r", "swift", "kotlin", "dart", "bash", "sql", "html5", "css3"],
-    "web": ["react", "nextjs", "fastapi", "graphql", "stripe", "supabase", "firebase", "nginx", "envoy", "vscode"],
-    "ai": ["openai", "anthropic", "gemini", "brain", "ml", "llm", "huggingface", "ollama"],
-    "network": ["cisco", "router", "switch", "hub", "ethernet", "firewall", "vpn", "wireshark", "server", "cpu", "hard_drive"],
-    "device": ["laptop", "desktop", "monitor", "mobile", "smartphone", "tablet"],
-    "security": ["lock", "shield", "firewall", "vpn", "cloudflare"],
+    "data": ["spark", "kafka", "airflow", "dbt", "snowflake", "postgres", "mysql", "sqlite", "mongodb", "redis", "cassandra", "elasticsearch", "clickhouse", "duckdb", "bigquery", "databricks", "hadoop", "flink", "trino", "pandas", "numpy", "parquet", "etl", "lakehouse", "looker", "tableau", "powerbi", "airbyte", "database", "server", "data"],
+    "devops": ["docker", "kubernetes", "k8s", "helm", "terraform", "ansible", "jenkins", "argocd", "git", "github", "gitlab", "jira", "prometheus", "grafana", "datadog", "sentry", "sonarqube", "container", "deploy"],
+    "testing": ["selenium", "playwright", "cypress", "jest", "postman", "sonarqube", "bug", "test"],
+    "language": ["python", "java", "javascript", "typescript", "cpp", "csharp", "go", "rust", "php", "ruby", "scala", "swift", "kotlin", "dart", "bash", "sql", "html5", "css3", "code", "terminal"],
+    "web": ["react", "nextjs", "fastapi", "graphql", "stripe", "supabase", "firebase", "nginx", "envoy", "vscode", "globe", "browser", "api"],
+    "ai": ["openai", "anthropic", "gemini", "brain", "ml", "llm", "huggingface", "ollama", "robot", "sparkles", "neural", "cpu"],
+    "network": ["cisco", "router", "switch", "hub", "ethernet", "firewall", "vpn", "wireshark", "server", "cpu", "hard_drive", "wifi", "signal"],
+    "device": ["laptop", "desktop", "monitor", "mobile", "smartphone", "tablet", "keyboard", "mouse"],
+    "security": ["lock", "shield", "firewall", "vpn", "cloudflare", "key", "fingerprint", "eye"],
+    "ui": ["arrow", "chevron", "check", "close", "menu", "search", "settings", "user", "home", "star", "heart", "clock", "calendar", "bell", "trash", "edit", "plus", "minus", "play", "pause"],
 }
+ICON_COLLECTIONS = ["lucide", "tabler", "ph", "carbon", "bi", "ri", "mdi", "simple-icons", "logos"]
 
 
 def _tags_for(key: str, icon_id: str) -> list[str]:
     tags = {key, *[t for t in re.split(r"[_\-\s]+", key) if t]}
+    lowered = key.lower()
     for cat, keys in CATEGORY_HINT.items():
-        if any(k in key for k in keys):
+        if any(k in lowered for k in keys):
             tags.add(cat)
     prefix = icon_id.split(":", 1)[0]
     tags.add(prefix)
@@ -90,32 +100,106 @@ def download_icon(icon_id: str) -> str | None:
     return None
 
 
+def _collection_icon_names(prefix: str) -> list[str]:
+    try:
+        r = requests.get("https://api.iconify.design/collection", params={"prefix": prefix}, timeout=FTP)
+        if r.status_code != 200:
+            return []
+        data = r.json()
+    except Exception:
+        return []
+    names = list(data.get("uncategorized") or [])
+    for cat_names in (data.get("categories") or {}).values():
+        names.extend(cat_names)
+    seen, out = set(), []
+    for n in names:
+        if n not in seen:
+            seen.add(n)
+            out.append(n)
+    return out
+
+
+def _fetch_icon_batch(prefix: str, names: list[str]) -> dict[str, str]:
+    """Fetch many icons from one collection in a single request (max 40 at a time)."""
+    out: dict[str, str] = {}
+    for i in range(0, len(names), 40):
+        chunk = names[i : i + 40]
+        try:
+            r = requests.get(f"https://api.iconify.design/{prefix}.json", params={"icons": ",".join(chunk)}, timeout=FTP)
+            if r.status_code != 200:
+                continue
+            data = r.json()
+            w = data.get("width", 24)
+            h = data.get("height", 24)
+            for nm, meta in (data.get("icons") or {}).items():
+                body = meta.get("body") or ""
+                if body:
+                    out[nm] = (
+                        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
+                        f'viewBox="0 0 {w} {h}">{body}</svg>'
+                    )
+        except Exception:
+            continue
+    return out
+
+
 def build_icons() -> list[dict]:
     entries: list[dict] = []
-    ok = miss = 0
-    for key, icon_id in sorted(ICON_ALIASES.items()):
+    seen: set[str] = set()
+
+    def add(key: str, icon_id: str, extra_tags: list[str] | None = None) -> bool:
         fname = download_icon(icon_id)
-        if not fname:
-            miss += 1
-            continue
-        ok += 1
+        if not fname or fname in seen:
+            return False
+        seen.add(fname)
+        tags = _tags_for(key, icon_id)
+        if extra_tags:
+            tags = sorted(set(tags) | set(extra_tags))
         entries.append({
             "id": f"icons.{key}", "kind": "icon", "name": pretty(key),
-            "path": f"assets/icons_cache/{fname}", "tags": _tags_for(key, icon_id),
+            "path": f"assets/icons_cache/{fname}", "tags": tags,
         })
+        return True
+
+    ok = 0
+    for key, icon_id in sorted(ICON_ALIASES.items()):
+        ok += 1 if add(key, icon_id) else 0
+
     # hand-curated extras (avatars + emoji) that are not Iconify aliases
-    extras = [
+    for aid, name, path, tags in [
         ("icons.avatar_candidate_m", "Candidate (M)", "assets/icons/v41_candidate_3d.png", ["avatar", "candidate", "3d", "interview"]),
         ("icons.avatar_candidate_f", "Candidate (F)", "assets/icons/v41_candidate_female_3d.png", ["avatar", "candidate", "female", "3d", "interview"]),
         ("icons.avatar_interviewer_m", "Interviewer (M)", "assets/icons/v41_interviewer_3d.png", ["avatar", "interviewer", "3d", "interview"]),
         ("icons.avatar_interviewer_f", "Interviewer (F)", "assets/icons/v41_interviewer_female_3d.png", ["avatar", "interviewer", "female", "3d", "interview"]),
         ("icons.brain_emoji", "Brain Emoji", "assets/icons_cache/fluent-emoji-flat_brain.svg", ["brain", "ai", "ml", "llm", "emoji"]),
         ("icons.rocket_emoji", "Rocket Emoji", "assets/icons_cache/fluent-emoji-flat_rocket.svg", ["rocket", "launch", "growth", "emoji"]),
-    ]
-    for aid, name, path, tags in extras:
+    ]:
         if (BASE / path).exists():
             entries.append({"id": aid, "kind": "icon", "name": name, "path": path, "tags": tags})
-    print(f"[icons] downloaded {ok}, missing {miss}, manifest entries {len(entries)}")
+
+    # top up from live Iconify collections until we hit the target
+    for prefix in ICON_COLLECTIONS:
+        if len(entries) >= ICON_TARGET:
+            break
+        names = _collection_icon_names(prefix)
+        for i in range(0, len(names), 40):
+            if len(entries) >= ICON_TARGET:
+                break
+            for nm, svg in _fetch_icon_batch(prefix, names[i : i + 40]).items():
+                if len(entries) >= ICON_TARGET:
+                    break
+                fname = f"{_safe_cache_name(prefix)}_{_safe_cache_name(nm)}.svg"
+                if fname in seen:
+                    continue
+                (ICONS_CACHE / fname).write_text(svg, encoding="utf-8")
+                seen.add(fname)
+                key = f"{prefix}_{nm}"
+                entries.append({
+                    "id": f"icons.{key}", "kind": "icon", "name": pretty(nm),
+                    "path": f"assets/icons_cache/{fname}",
+                    "tags": _tags_for(key, f"{prefix}:{nm}"),
+                })
+    print(f"[icons] aliases {ok}, total entries {len(entries)}")
     return entries
 
 
@@ -207,9 +291,10 @@ def _chevrons(c: str, n: int = 7) -> str:
 
 def _hexgrid(c: str) -> str:
     out = ""
+
     def hexagon(cx, cy, r):
-        pts = " ".join(f"{cx + r*math.cos(math.radians(a))},{cy + r*math.sin(math.radians(a))}" for a in range(0, 360, 60))
-        return pts
+        return " ".join(f"{cx + r*math.cos(math.radians(a))},{cy + r*math.sin(math.radians(a))}" for a in range(0, 360, 60))
+
     for row in range(8):
         for col in range(5):
             cx = 140 + col * 210 + (105 if row % 2 else 0)
@@ -358,35 +443,49 @@ def _circuit(c: str) -> str:
     return _svg(out)
 
 
-MOTION_SPECS: list[tuple[str, str, list[str], str]] = [
-    ("spark_burst", "Spark Burst", ["spark", "particles", "3d", "accent"], _particles("#38BDF8")),
-    ("spark_burst_amber", "Spark Burst Amber", ["spark", "particles", "warning", "amber"], _particles("#FBBF24")),
-    ("energy_waves", "Energy Waves", ["waves", "flow", "data", "3d"], _waves("#22D3EE")),
-    ("energy_waves_violet", "Energy Waves Violet", ["waves", "flow", "creative", "violet"], _waves("#A855F7")),
-    ("data_stream", "Data Stream", ["stream", "matrix", "data", "pipeline"], _stream("#34D399")),
-    ("data_stream_blue", "Data Stream Blue", ["stream", "matrix", "data", "cloud"], _stream("#60A5FA")),
-    ("pulse_rings", "Pulse Rings", ["rings", "pulse", "focus", "accent"], _rings("#22D3EE")),
-    ("orbit_nodes", "Orbit Nodes", ["orbit", "nodes", "network", "3d"], _orbit("#A855F7")),
-    ("flow_chevrons", "Flow Chevrons", ["flow", "arrows", "pipeline", "direction"], _chevrons("#38BDF8")),
-    ("hex_grid", "Hex Grid", ["hex", "grid", "tech", "backdrop"], _hexgrid("#38BDF8")),
-    ("light_beams", "Light Beams", ["beams", "light", "cinematic", "stage"], _beams("#FBBF24")),
-    ("bokeh_orbs", "Bokeh Orbs", ["bokeh", "orbs", "ambient", "blur"], _bokeh("#22D3EE")),
-    ("radar_sweep", "Radar Sweep", ["radar", "sweep", "scan", "monitor"], _radar("#34D399")),
-    ("equalizer_bars", "Equalizer Bars", ["equalizer", "audio", "music", "bars"], _equalizer("#F472B6")),
-    ("network_mesh", "Network Mesh", ["mesh", "network", "nodes", "graph"], _mesh("#38BDF8")),
-    ("confetti_burst", "Confetti Burst", ["confetti", "celebrate", "success", "party"], _confetti("#34D399")),
-    ("starfield_warp", "Starfield Warp", ["stars", "warp", "speed", "space"], _starlines("#E2E8F0")),
-    ("pulse_border", "Pulse Border", ["border", "frame", "pulse", "ui"], _pulse_border("#38BDF8")),
-    ("binary_rain", "Binary Rain", ["binary", "code", "matrix", "terminal"], _binary_rain("#34D399")),
-    ("gradient_mesh_wave", "Gradient Mesh Wave", ["gradient", "wave", "background", "soft"], _gradient_wave("#38BDF8", "#A855F7")),
-    ("scanline_sweep", "Scanline Sweep", ["scan", "scanline", "crt", "tech"], _strobescan("#22D3EE")),
-    ("circuit_traces", "Circuit Traces", ["circuit", "pcb", "hardware", "traces"], _circuit("#34D399")),
-    ("isometric_grid", "Isometric Grid", ["isometric", "grid", "backdrop", "3d"],
-     _svg('<defs><pattern id="ig" width="120" height="60" patternUnits="userSpaceOnUse">'
-          '<path d="M0 30 L60 0 L120 30 L60 60 Z" fill="none" stroke="#38BDF8" stroke-width="1.2" opacity="0.35"/></pattern></defs>'
-          '<rect width="1080" height="1920" fill="url(#ig)"><animateTransform attributeName="transform" type="translate" '
-          'values="0 0; 60 30; 0 0" dur="6s" repeatCount="indefinite"/></rect>')),
-    ("aurora_flow", "Aurora Flow", ["aurora", "flow", "ambient", "gradient"], _gradient_wave("#22D3EE", "#34D399")),
+def _isometric(c: str) -> str:
+    return _svg('<defs><pattern id="ig" width="120" height="60" patternUnits="userSpaceOnUse">'
+                f'<path d="M0 30 L60 0 L120 30 L60 60 Z" fill="none" stroke="{c}" stroke-width="1.2" opacity="0.35"/></pattern></defs>'
+                '<rect width="1080" height="1920" fill="url(#ig)"><animateTransform attributeName="transform" type="translate" '
+                'values="0 0; 60 30; 0 0" dur="6s" repeatCount="indefinite"/></rect>')
+
+
+# (slug, label, archetype-tags, builder(color, alt_color) -> svg)
+MOTION_ARCHETYPES: list[tuple[str, str, list[str], object]] = [
+    ("particles", "Spark Particles", ["particles", "spark", "energy", "dust"], lambda c, a: _particles(c)),
+    ("waves", "Energy Waves", ["waves", "flow", "ambient", "data"], lambda c, a: _waves(c)),
+    ("stream", "Data Stream", ["stream", "matrix", "data", "pipeline"], lambda c, a: _stream(c)),
+    ("rings", "Pulse Rings", ["rings", "pulse", "focus", "radar"], lambda c, a: _rings(c)),
+    ("orbit", "Orbit Nodes", ["orbit", "nodes", "network", "satellite"], lambda c, a: _orbit(c)),
+    ("chevrons", "Flow Chevrons", ["chevrons", "arrows", "direction", "pipeline"], lambda c, a: _chevrons(c)),
+    ("hexgrid", "Hex Grid", ["hex", "grid", "tech", "backdrop"], lambda c, a: _hexgrid(c)),
+    ("beams", "Light Beams", ["beams", "light", "cinematic", "stage"], lambda c, a: _beams(c)),
+    ("bokeh", "Bokeh Orbs", ["bokeh", "orbs", "ambient", "blur"], lambda c, a: _bokeh(c)),
+    ("radar", "Radar Sweep", ["radar", "sweep", "scan", "monitor"], lambda c, a: _radar(c)),
+    ("equalizer", "Equalizer Bars", ["equalizer", "audio", "music", "bars"], lambda c, a: _equalizer(c)),
+    ("mesh", "Network Mesh", ["mesh", "network", "graph", "nodes"], lambda c, a: _mesh(c)),
+    ("confetti", "Confetti Burst", ["confetti", "celebrate", "success", "party"], lambda c, a: _confetti(c)),
+    ("starlines", "Starfield Warp", ["stars", "warp", "space", "speed"], lambda c, a: _starlines(c)),
+    ("pulseborder", "Pulse Border", ["border", "frame", "pulse", "ui"], lambda c, a: _pulse_border(c)),
+    ("binaryrain", "Binary Rain", ["binary", "code", "matrix", "terminal"], lambda c, a: _binary_rain(c)),
+    ("gradwave", "Gradient Wave", ["gradient", "wave", "background", "soft"], lambda c, a: _gradient_wave(c, a)),
+    ("scanline", "Scanline Sweep", ["scan", "scanline", "crt", "tech"], lambda c, a: _strobescan(c)),
+    ("circuit", "Circuit Traces", ["circuit", "pcb", "hardware", "traces"], lambda c, a: _circuit(c)),
+    ("isogrid", "Isometric Grid", ["isometric", "grid", "backdrop", "3d"], lambda c, a: _isometric(c)),
+]
+MOTION_COLORS: list[tuple[str, str, list[str]]] = [
+    ("azure", "#38BDF8", ["cool", "accent", "data", "blue"]),
+    ("cyan", "#22D3EE", ["cool", "flow", "tech", "blue"]),
+    ("violet", "#A855F7", ["creative", "premium", "purple"]),
+    ("emerald", "#34D399", ["data", "success", "calm", "green"]),
+    ("amber", "#FBBF24", ["warning", "warm", "alert", "yellow"]),
+    ("rose", "#F472B6", ["creative", "soft", "pink"]),
+    ("red", "#F87171", ["error", "danger", "hot", "red"]),
+    ("blue", "#60A5FA", ["cloud", "corporate", "blue"]),
+    ("indigo", "#818CF8", ["ai", "ml", "indigo"]),
+    ("lime", "#A3E635", ["eco", "bright", "lime"]),
+    ("slate", "#CBD5E1", ["neutral", "mono", "slate"]),
+    ("gold", "#FDE047", ["luxury", "gold", "warm"]),
 ]
 
 
@@ -402,9 +501,17 @@ def build_motion() -> list[dict]:
         p = ASSETS / "reference_etl" / f"{name}.png"
         if p.exists():
             entries.append({"id": f"motion.{name}", "kind": "motion", "name": label, "path": f"assets/reference_etl/{name}.png", "tags": tags})
-    for slug, label, tags, svg in MOTION_SPECS:
-        (MOTION_DIR / f"{slug}.svg").write_text(svg, encoding="utf-8")
-        entries.append({"id": f"motion.{slug}", "kind": "motion", "name": label, "path": f"assets/3d_motion/{slug}.svg", "tags": tags})
+    for slug, label, tags, fn in MOTION_ARCHETYPES:
+        for ci, (cslug, chex, ctags) in enumerate(MOTION_COLORS):
+            if len(entries) >= MOTION_TARGET:
+                break
+            alt = MOTION_COLORS[(ci + 5) % len(MOTION_COLORS)][1]
+            (MOTION_DIR / f"{slug}_{cslug}.svg").write_text(fn(chex, alt), encoding="utf-8")
+            entries.append({
+                "id": f"motion.{slug}_{cslug}", "kind": "motion", "name": f"{label} {cslug.title()}",
+                "path": f"assets/3d_motion/{slug}_{cslug}.svg",
+                "tags": sorted(set(tags) | set(ctags) | {"3d", "overlay", "motion"}),
+            })
     print(f"[motion] {len(entries)} overlays")
     return entries
 
@@ -503,11 +610,27 @@ SFX_SPECS = [
 ]
 
 
+def _sfx_tags(freq: int | None, dur: float | None, extra: list[str]) -> list[str]:
+    tags = {"sfx", *extra}
+    if freq is not None:
+        if freq < 250:
+            tags |= {"bass", "sub", "impact", "low"}
+        elif freq < 800:
+            tags |= {"mid", "ui", "tone"}
+        else:
+            tags |= {"high", "bright", "notify", "ui"}
+    if dur is not None:
+        if dur <= 0.1:
+            tags.add("short")
+        elif dur >= 0.4:
+            tags |= {"long", "ambience"}
+    return sorted(tags)
+
+
 def build_sfx() -> list[dict]:
     entries = []
     for slug, label, tags, fn in SFX_SPECS:
-        audio = fn()
-        _write_wav(slug, audio)
+        _write_wav(slug, fn())
         entries.append({"id": f"sfx.{slug}", "kind": "sfx", "name": label, "path": f"assets/sfx/{slug}.wav", "tags": tags})
     # keep the existing long BGM tracks
     for slug, label, tags in [
@@ -519,6 +642,34 @@ def build_sfx() -> list[dict]:
     ]:
         if (SFX_DIR / f"{slug}.wav").exists():
             entries.append({"id": f"sfx.{slug}", "kind": "sfx", "name": label, "path": f"assets/sfx/{slug}.wav", "tags": tags})
+
+    # generated variety to guarantee >= 200 sounds
+    kinds = {"sine": ["soft", "ambient"], "tri": ["bright", "retro"], "square": ["chip", "arcade"]}
+    freqs = [110, 140, 180, 220, 280, 330, 440, 520, 620, 760, 880, 1100, 1320, 1600, 1980, 2200, 2600, 3200]
+    durs = [0.05, 0.1, 0.18, 0.3, 0.5]
+    for kind, ktags in kinds.items():
+        for f in freqs:
+            for d in durs:
+                if len(entries) >= SFX_TARGET:
+                    break
+                slug = f"tone_{kind}_{f}hz_{int(d * 1000)}ms"
+                _write_wav(slug, _tone(f, d, kind, 0.005, 0.6))
+                entries.append({
+                    "id": f"sfx.{slug}", "kind": "sfx",
+                    "name": f"{ktags[0].title()} Tone {f} Hz {int(d * 1000)} ms",
+                    "path": f"assets/sfx/{slug}.wav", "tags": _sfx_tags(f, d, ktags + ["tone"]),
+                })
+    for f0, f1 in [(180, 2400), (300, 3200), (3000, 260), (2400, 400), (600, 1200), (1200, 60), (400, 1800)]:
+        for d in (0.15, 0.3, 0.5):
+            if len(entries) >= SFX_TARGET:
+                break
+            slug = f"sweep_{f0}to{f1}hz_{int(d * 1000)}ms"
+            _write_wav(slug, _sweep(f0, f1, d))
+            entries.append({
+                "id": f"sfx.{slug}", "kind": "sfx",
+                "name": f"Sweep {f0}-{f1} Hz {int(d * 1000)} ms",
+                "path": f"assets/sfx/{slug}.wav", "tags": _sfx_tags(f1, d, ["sweep", "transition", "riser", "whoosh"]),
+            })
     print(f"[sfx] {len(entries)} sounds")
     return entries
 
@@ -540,6 +691,286 @@ FONT_BASES = [
     "https://cdn.jsdelivr.net/gh/google/fonts@main/",
     "https://raw.githubusercontent.com/google/fonts/main/",
 ]
+MAX_FONT_BYTES = 3_000_000  # skip giant CJK/specialty faces to keep the repo lean
+# A diverse, evenly-spread slice of Google Fonts (OFL) picked from the repo tree.
+FONT_PATHS = """
+ofl/42dotsans/42dotSans[wght].ttf
+ofl/acme/Acme-Regular.ttf
+ofl/afacadflux/AfacadFlux[slnt,wght].ttf
+ofl/akayakanadaka/AkayaKanadaka-Regular.ttf
+ofl/alansans/AlanSans[wght].ttf
+ofl/alegreyasans/AlegreyaSans-Regular.ttf
+ofl/alice/Alice-Regular.ttf
+ofl/allerta/Allerta-Regular.ttf
+ofl/almendradisplay/AlmendraDisplay-Regular.ttf
+ofl/alumnisanssc/AlumniSansSC-Italic[wght].ttf
+ofl/amiko/Amiko-Regular.ttf
+ofl/ancizarserif/AncizarSerif-Italic[wght].ttf
+ofl/anekkannada/AnekKannada[wdth,wght].ttf
+ofl/annapurnasil/AnnapurnaSIL-Regular.ttf
+ofl/anton/Anton-Regular.ttf
+ofl/arbutus/Arbutus-Regular.ttf
+ofl/arefruqaaink/ArefRuqaaInk-Regular.ttf
+ofl/arsenal/Arsenal-Regular.ttf
+ofl/asapsharp/AsapSharp-Italic[wdth,wght].ttf
+ofl/asul/Asul-Regular.ttf
+ofl/aubrey/Aubrey-Regular.ttf
+ofl/averiasanslibre/AveriaSansLibre-Regular.ttf
+ofl/badeendisplay/BadeenDisplay-Regular.ttf
+ofl/ballet/Ballet[opsz].ttf
+ofl/baloopaaji2/BalooPaaji2[wght].ttf
+ofl/barlow/Barlow-Regular.ttf
+ofl/baskervvillesc/BaskervvilleSC[wght].ttf
+ofl/bbhbogle/BBHBogle-Regular.ttf
+ofl/bellefair/Bellefair-Regular.ttf
+ofl/berkshireswash/BerkshireSwash-Regular.ttf
+ofl/bethellen/BethEllen-Regular.ttf
+ofl/bigshoulders/BigShoulders[opsz,wght].ttf
+ofl/bigshouldersinlinetextsc/BigShouldersInlineTextSC[wght].ttf
+ofl/bigshoulderstextsc/BigShouldersTextSC[wght].ttf
+ofl/biryani/Biryani-Regular.ttf
+ofl/bitcountpropdouble/BitcountPropDouble[CRSV,ELSH,ELXP,slnt,wght].ttf
+ofl/bizudgothic/BIZUDGothic-Regular.ttf
+ofl/blackopsone/BlackOpsOne-Regular.ttf
+ofl/bokor/Bokor-Regular.ttf
+ofl/borel/Borel-Regular.ttf
+ofl/brawler/Brawler-Regular.ttf
+ofl/bubblegumsans/BubblegumSans-Regular.ttf
+ofl/bungeeinline/BungeeInline-Regular.ttf
+ofl/bytesized/Bytesized-Regular.ttf
+ofl/cagliostro/Cagliostro-Regular.ttf
+ofl/cambay/Cambay-Regular.ttf
+ofl/capriola/Capriola[wght].ttf
+ofl/carroisgothicsc/CarroisGothicSC-Regular.ttf
+ofl/caudex/Caudex-Regular.ttf
+ofl/changa/Changa[wght].ttf
+ofl/chauphilomeneone/ChauPhilomeneOne-Regular.ttf
+ofl/chicle/Chicle-Regular.ttf
+ofl/chocolateclassicalsans/ChocolateClassicalSans-Regular.ttf
+ofl/climatecrisis/ClimateCrisis[YEAR].ttf
+ofl/comforterbrush/ComforterBrush-Regular.ttf
+ofl/content/Content-Regular.ttf
+ofl/corinthia/Corinthia-Regular.ttf
+ofl/cossettetexte/CossetteTexte-Regular.ttf
+ofl/creepster/Creepster-Regular.ttf
+ofl/cutive/Cutive-Regular.ttf
+ofl/darkergrotesque/DarkerGrotesque[wght].ttf
+ofl/dekko/Dekko-Regular.ttf
+ofl/denkone/DenkOne-Regular.ttf
+ofl/diplomata/Diplomata-Regular.ttf
+ofl/dokdo/Dokdo-Regular.ttf
+ofl/dotgothic16/DotGothic16-Regular.ttf
+ofl/dynapuff/DynaPuff[wdth,wght].ttf
+ofl/eduauvicwantarrows/EduAUVICWANTArrows[wght].ttf
+ofl/edusabeginner/EduSABeginner[wght].ttf
+ofl/elsie/Elsie-Regular.ttf
+ofl/encodesanssc/EncodeSansSC[wdth,wght].ttf
+ofl/epilogue/Epilogue[wght].ttf
+ofl/euphoriascript/EuphoriaScript-Regular.ttf
+ofl/facultyglyphic/FacultyGlyphic-Regular.ttf
+ofl/fascinateinline/FascinateInline-Regular.ttf
+ofl/felipa/Felipa-Regular.ttf
+ofl/finlandicatext/FinlandicaText[wght].ttf
+ofl/fjallaone/FjallaOne-Regular.ttf
+ofl/flowrounded/FlowRounded-Regular.ttf
+ofl/frankruhllibre/FrankRuhlLibre[wght].ttf
+ofl/fresca/Fresca-Regular.ttf
+ofl/fustat/Fustat[wght].ttf
+ofl/galada/Galada-Regular.ttf
+ofl/gayathri/Gayathri-Regular.ttf
+ofl/genos/Genos[wght].ttf
+ofl/georama/Georama[wdth,wght].ttf
+ofl/gidole/Gidole-Regular.ttf
+ofl/gloock/Gloock-Regular.ttf
+ofl/golostext/GolosText[wght].ttf
+ofl/graduate/Graduate-Regular.ttf
+ofl/grechenfuemen/GrechenFuemen-Regular.ttf
+ofl/gugi/Gugi-Regular.ttf
+ofl/gurajada/Gurajada-Regular.ttf
+ofl/hammersmithone/HammersmithOne-Regular.ttf
+ofl/hannari/Hannari-Regular.ttf
+ofl/heebo/Heebo[wght].ttf
+ofl/hinamincho/HinaMincho-Regular.ttf
+ofl/hindmysuru/HindMysuru-Regular.ttf
+ofl/hubballi/Hubballi-Regular.ttf
+ofl/ibmplexsans/IBMPlexSans[wdth,wght].ttf
+ofl/ibmplexsansthai/IBMPlexSansThai-Regular.ttf
+ofl/imfelldoublepica/IMFELLDoublePica-Regular.ttf
+ofl/imfellfrenchcanonsc/IMFeFCsc28P.ttf
+ofl/inder/Inder-Regular.ttf
+ofl/inspiration/Inspiration-Regular.ttf
+ofl/iosevkacharonmono/IosevkaCharonMono-Regular.ttf
+ofl/jacquard12/Jacquard12-Regular.ttf
+ofl/jacquesfrancoisshadow/JacquesFrancoisShadow-Regular.ttf
+ofl/jejumyeongjo/JejuMyeongjo-Regular.ttf
+ofl/jersey25/Jersey25-Regular.ttf
+ofl/jomhuria/Jomhuria-Regular.ttf
+ofl/judson/Judson-Regular.ttf
+ofl/kablammo/Kablammo[MORF].ttf
+ofl/kalnia/Kalnia[wdth,wght].ttf
+ofl/karantina/Karantina-Regular.ttf
+ofl/kavivanar/Kavivanar-Regular.ttf
+ofl/kenia/Kenia-Regular.ttf
+ofl/kiteone/KiteOne-Regular.ttf
+ofl/kohsantepheap/KohSantepheap-Regular.ttf
+ofl/kreon/Kreon[wght].ttf
+ofl/kumarone/KumarOne-Regular.ttf
+ofl/laila/Laila-Regular.ttf
+ofl/lavishlyyours/LavishlyYours-Regular.ttf
+ofl/lemon/Lemon-Regular.ttf
+ofl/lexendmega/LexendMega[wght].ttf
+ofl/libertinussans/LibertinusSans-Regular.ttf
+ofl/librebarcode39extendedtext/LibreBarcode39ExtendedText-Regular.ttf
+ofl/librecaslontext/LibreCaslonText[wght].ttf
+ofl/limelight/Limelight-Regular.ttf
+ofl/liujianmaocao/LiuJianMaoCao-Regular.ttf
+ofl/londrinaoutline/LondrinaOutline-Regular.ttf
+ofl/lovelight/LoveLight-Regular.ttf
+ofl/lustria/Lustria-Regular.ttf
+ofl/macondoswashcaps/MacondoSwashCaps-Regular.ttf
+ofl/mako/Mako-Regular.ttf
+ofl/mansalva/Mansalva-Regular.ttf
+ofl/marhey/Marhey[wght].ttf
+ofl/martianmono/MartianMono[wdth,wght].ttf
+ofl/mavenpro/MavenPro[wght].ttf
+ofl/meerainimai/MeeraInimai-Regular.ttf
+ofl/merriweather/Merriweather[opsz,wdth,wght].ttf
+ofl/metropolitanline/MetropolitanLine-Regular.ttf
+ofl/miltoniantattoo/MiltonianTattoo-Regular.ttf
+ofl/missfajardose/MissFajardose-Regular.ttf
+ofl/mogra/Mogra-Regular.ttf
+ofl/momotrustsans/MomoTrustSans[wght].ttf
+ofl/monsieurladoulaise/MonsieurLaDoulaise-Regular.ttf
+ofl/montserratsubrayada/MontserratSubrayada-Regular.ttf
+ofl/mousememoirs/MouseMemoirs-Regular.ttf
+ofl/mpluscodelatin/MPLUSCodeLatin[wdth,wght].ttf
+ofl/mrssheppards/MrsSheppards-Regular.ttf
+ofl/murecho/Murecho[wght].ttf
+ofl/namdhinggo/Namdhinggo-Regular.ttf
+ofl/natasans/NataSans[wght].ttf
+ofl/nevermind/Nevermind[wght].ttf
+ofl/niconne/Niconne-Regular.ttf
+ofl/nosifer/Nosifer-Regular.ttf
+ofl/notoemoji/NotoEmoji[wght].ttf
+ofl/notosans/NotoSans[wdth,wght].ttf
+ofl/notosansgujarati/NotoSansGujarati[wdth,wght].ttf
+ofl/notosansjavanese/NotoSansJavanese[wght].ttf
+ofl/notosanslaolooped/NotoSansLaoLooped[wdth,wght].ttf
+ofl/notosansmyanmar/NotoSansMyanmar[wdth,wght].ttf
+ofl/notosansoriya/NotoSansOriya[wdth,wght].ttf
+ofl/notosanssc/NotoSansSC[wght].ttf
+ofl/notosanstc/NotoSansTC[wght].ttf
+ofl/notoserifdevanagari/NotoSerifDevanagari[wdth,wght].ttf
+ofl/notoserifgujarati/NotoSerifGujarati[wght].ttf
+ofl/notoserifsinhala/NotoSerifSinhala[wdth,wght].ttf
+ofl/novaflat/NovaFlat.ttf
+ofl/ntr/NTR-Regular.ttf
+ofl/offside/Offside-Regular.ttf
+ofl/oleoscript/OleoScript-Regular.ttf
+ofl/orbitron/Orbitron[wght].ttf
+ofl/outfit/Outfit[wght].ttf
+ofl/oxanium/Oxanium[wght].ttf
+ofl/palanquindark/PalanquinDark-Regular.ttf
+ofl/passeroone/PasseroOne-Regular.ttf
+ofl/pattaya/Pattaya-Regular.ttf
+ofl/petitformalscript/PetitFormalScript-Regular.ttf
+ofl/pinyonscript/PinyonScript-Regular.ttf
+ofl/playfair/Playfair[opsz,wdth,wght].ttf
+ofl/playpensansthai/PlaypenSansThai[wght].ttf
+ofl/pollerone/PollerOne.ttf
+ofl/poorstory/PoorStory-Regular.ttf
+ofl/praise/Praise-Regular.ttf
+ofl/prompt/Prompt-Regular.ttf
+ofl/ptmono/PTM55FT.ttf
+ofl/puppiesplay/PuppiesPlay-Regular.ttf
+ofl/quattrocento/Quattrocento-Regular.ttf
+ofl/racingsansone/RacingSansOne-Regular.ttf
+ofl/ralewaydots/RalewayDots-Regular.ttf
+ofl/ranchers/Ranchers-Regular.ttf
+ofl/redacted/Redacted-Regular.ttf
+ofl/redaction50/Redaction50-Regular.ttf
+ofl/redhattext/RedHatText[wght].ttf
+ofl/rem/REM[wght].ttf
+ofl/risque/Risque-Regular.ttf
+ofl/rock3d/Rock3D-Regular.ttf
+ofl/rosarivo/Rosarivo-Regular.ttf
+ofl/rubikbeastly/RubikBeastly-Regular.ttf
+ofl/rubikdoodletriangles/RubikDoodleTriangles-Regular.ttf
+ofl/rubikmarkerhatch/RubikMarkerHatch-Regular.ttf
+ofl/rubikpuddles/RubikPuddles-Regular.ttf
+ofl/rufina/Rufina-Regular.ttf
+ofl/ruwudu/Ruwudu-Regular.ttf
+ofl/sairaextracondensed/SairaExtraCondensed-Regular.ttf
+ofl/sankofadisplay/SankofaDisplay-Regular.ttf
+ofl/sarina/Sarina-Regular.ttf
+ofl/scheherazadenew/ScheherazadeNew-Regular.ttf
+ofl/sedan/Sedan-Regular.ttf
+ofl/sevillana/Sevillana-Regular.ttf
+ofl/shanti/Shanti-Regular.ttf
+ofl/shipporiminchob1/ShipporiMinchoB1-Regular.ttf
+ofl/sigmarone/SigmarOne-Regular.ttf
+ofl/singleday/SingleDay-Regular.ttf
+ofl/sixtyfour/Sixtyfour[BLED,SCAN].ttf
+ofl/smoochsans/SmoochSans[wght].ttf
+ofl/sofia/Sofia-Regular.ttf
+ofl/sometypemono/SometypeMono[wght].ttf
+ofl/sourcecodepro/SourceCodePro[wght].ttf
+ofl/specialgothiccondensedone/SpecialGothicCondensedOne-Regular.ttf
+ofl/splash/Splash-Regular.ttf
+ofl/squadaone/SquadaOne-Regular.ttf
+ofl/staatliches/Staatliches-Regular.ttf
+ofl/sticknobills/StickNoBills[wght].ttf
+ofl/stintultracondensed/StintUltraCondensed-Regular.ttf
+ofl/tangerine/Tangerine-Regular.ttf
+ofl/teko/Teko[wght].ttf
+ofl/tenaliramakrishna/TenaliRamakrishna-Regular.ttf
+ofl/thegirlnextdoor/TheGirlNextDoor-Regular.ttf
+ofl/tinos/Tinos-Regular.ttf
+ofl/trirong/Trirong-Regular.ttf
+ofl/ubuntu/Ubuntu-Regular.ttf
+ofl/ultra/Ultra-Regular.ttf
+ofl/unbounded/Unbounded[wght].ttf
+ofl/underdog/Underdog-Regular.ttf
+ofl/varelaround/VarelaRound-Regular.ttf
+ofl/vazirmatn/Vazirmatn[wght].ttf
+ofl/vollkorn/Vollkorn[wght].ttf
+ofl/walterturncoat/WalterTurncoat-Regular.ttf
+ofl/workbench/Workbench[BLED,SCAN].ttf
+ofl/yellowtail/Yellowtail-Regular.ttf
+ofl/zenantique/ZenAntique-Regular.ttf
+ofl/zeyada/Zeyada-Regular.ttf
+""".split()
+
+
+def _font_tags(family: str) -> list[str]:
+    n = family.lower()
+    tags = {"google", "font"}
+    if any(k in n for k in ("mono", "code")):
+        tags |= {"mono", "code", "terminal"}
+    if any(k in n for k in ("serif", "garamond", "caslon", "baskerville", "playfair", "merriweather", "rokkitt", "rufina", "vollkorn")):
+        tags.add("serif")
+    if any(k in n for k in ("display", "poster", "black", "bungee", "anton", "bebas", "staatliches", "sigmar", "squada")):
+        tags |= {"display", "heading", "poster"}
+    if any(k in n for k in ("script", "hand", "brush", "calligraph", "caveat", "pacifico", "yellowtail", "tangerine", "pinyon", "zeyada")):
+        tags |= {"script", "handwritten", "elegant"}
+    if any(k in n for k in ("tech", "orbitron", "oxanium", "sci", "nova", "unbounded")):
+        tags |= {"tech", "futuristic", "heading"}
+    if "condensed" in n:
+        tags.add("condensed")
+    if "italic" in n:
+        tags.add("italic")
+    if not ({"serif", "mono", "script", "display"} & tags):
+        tags.add("sans")
+    return sorted(tags)
+
+
+def _safe_font_name(rel: str) -> tuple[str, str]:
+    family = rel.split("/")[1]
+    base = rel.split("/")[-1]
+    stem = re.sub(r"[^A-Za-z0-9]+", "_", base[:-4]).strip("_")
+    fname = f"{stem}.ttf"
+    label = re.sub(r"\s+", " ", re.sub(r"([a-z])([A-Z])", r"\1 \2", base[:-4].replace("-", " "))).strip()
+    return fname, label
 
 
 def build_fonts() -> list[dict]:
@@ -548,52 +979,113 @@ def build_fonts() -> list[dict]:
         {"id": "fonts.dejavu_bold", "kind": "font", "name": "DejaVu Sans Bold", "path": "assets/fonts/DejaVuSans-Bold.ttf", "tags": ["sans", "bold", "heading"]},
         {"id": "fonts.dejavu_mono", "kind": "font", "name": "DejaVu Sans Mono", "path": "assets/fonts/DejaVuSansMono.ttf", "tags": ["mono", "code", "terminal"]},
     ]
-    got = 0
-    for fname, label, path, tags in FONT_SPECS:
+    seen: set[str] = {e["path"].split("/")[-1] for e in entries}
+
+    def add(fname: str, label: str, tags: list[str]) -> None:
+        seen.add(fname)
+        entries.append({
+            "id": "fonts." + re.sub(r"[^a-z0-9]+", "_", fname.lower()).strip("_"),
+            "kind": "font", "name": label, "path": f"assets/fonts/{fname}", "tags": sorted(set(tags)),
+        })
+
+    # curated favourites first
+    for fname, label, rel, tags in FONT_SPECS:
         dst = FONTS_DIR / fname
         if not dst.exists() or dst.stat().st_size < 2000:
             for base in FONT_BASES:
                 try:
-                    r = requests.get(base + path, timeout=25)
-                    if r.status_code == 200 and len(r.content) > 2000 and r.content[:4] in (b"\x00\x01\x00\x00", b"OTTO", b"true", b"ttcf"):
+                    r = requests.get(base + rel, timeout=25)
+                    if r.status_code == 200 and 2000 < len(r.content) <= MAX_FONT_BYTES and r.content[:4] in (b"\x00\x01\x00\x00", b"OTTO", b"true", b"ttcf"):
                         dst.write_bytes(r.content)
                         break
                 except Exception:
                     continue
-        if dst.exists() and dst.stat().st_size > 2000:
-            got += 1
-            entries.append({"id": "fonts." + re.sub(r"[^a-z0-9]+", "_", fname.lower()).strip("_"), "kind": "font", "name": label, "path": f"assets/fonts/{fname}", "tags": tags})
-    print(f"[fonts] {got} downloaded + {3} bundled = {len(entries)}")
+        if dst.exists() and 2000 < dst.stat().st_size <= MAX_FONT_BYTES and fname not in seen:
+            add(fname, label, tags)
+
+    # top up from the OFL slice until we hit the target
+    for rel in FONT_PATHS:
+        if len(entries) >= FONT_TARGET:
+            break
+        fname, label = _safe_font_name(rel)
+        if fname in seen:
+            continue
+        dst = FONTS_DIR / fname
+        if not dst.exists() or dst.stat().st_size < 2000:
+            for base in FONT_BASES:
+                try:
+                    r = requests.get(base + rel, timeout=25)
+                    if r.status_code == 200 and 2000 < len(r.content) <= MAX_FONT_BYTES and r.content[:4] in (b"\x00\x01\x00\x00", b"OTTO", b"true", b"ttcf"):
+                        dst.write_bytes(r.content)
+                        break
+                except Exception:
+                    continue
+        if dst.exists() and 2000 < dst.stat().st_size <= MAX_FONT_BYTES:
+            add(fname, label, _font_tags(rel.split("/")[1]))
+    print(f"[fonts] {len(entries)} fonts")
     return entries
 
 
 # ---------------------------------------------------------------------------
 # 5. THEME PALETTES
 # ---------------------------------------------------------------------------
-PALETTES = [
-    ("neon_synthwave", "Neon Synthwave", ["neon", "synthwave", "retro", "dark"], "#0A0514", "#160A2A", "#241043", "#FF2E97", "#7C3AED", "#22D3EE", "#34D399", "#FBBF24", "#F87171", "#F5E9FF", "#B9A8E0", "#2A1350", "#FF2E97"),
-    ("ocean_deep", "Ocean Deep", ["ocean", "blue", "calm", "data"], "#04121E", "#0A2235", "#10314C", "#38BDF8", "#0EA5E9", "#22D3EE", "#2DD4BF", "#FBBF24", "#FB7185", "#E6F4FF", "#8FB3C9", "#123449", "#0EA5E9"),
-    ("sunset_gradient", "Sunset Gradient", ["sunset", "warm", "gradient", "creative"], "#1A0B14", "#2A1220", "#3D1A2E", "#FB923C", "#F43F5E", "#FBBF24", "#34D399", "#F59E0B", "#EF4444", "#FFF1E6", "#D9A99A", "#3A1B29", "#FB923C"),
-    ("forest_emerald", "Forest Emerald", ["forest", "green", "eco", "calm"], "#06140E", "#0C2419", "#123524", "#34D399", "#10B981", "#22D3EE", "#A3E635", "#FBBF24", "#F87171", "#EAFBF2", "#9BC9B2", "#153A28", "#34D399"),
-    ("corporate_navy", "Corporate Navy", ["corporate", "navy", "business", "clean"], "#0A1224", "#111C33", "#1A2947", "#3B82F6", "#6366F1", "#38BDF8", "#22C55E", "#FACC15", "#F87171", "#EAF0FB", "#9DB0CF", "#1D2C4A", "#3B82F6"),
-    ("cyberpunk_magenta", "Cyberpunk Magenta", ["cyberpunk", "magenta", "edgy", "tech"], "#0C0410", "#1A0722", "#2A0B36", "#FF2E97", "#A855F7", "#22D3EE", "#34D399", "#FBBF24", "#F87171", "#FFE6F6", "#C9A2DA", "#32103F", "#FF2E97"),
-    ("minimal_light", "Minimal Light", ["light", "minimal", "clean", "studio"], "#F7F9FC", "#FFFFFF", "#EEF2F8", "#2563EB", "#7C3AED", "#0891B2", "#16A34A", "#D97706", "#DC2626", "#0F172A", "#64748B", "#E2E8F0", "#2563EB"),
-    ("retro_terminal", "Retro Terminal", ["retro", "terminal", "hacker", "green"], "#040A06", "#08140C", "#0D2014", "#22C55E", "#16A34A", "#4ADE80", "#A3E635", "#EAB308", "#EF4444", "#D9FFE6", "#77B88C", "#10301E", "#22C55E"),
-    ("royal_violet", "Royal Violet", ["violet", "royal", "premium", "creative"], "#0B0618", "#150A2E", "#20123F", "#A855F7", "#8B5CF6", "#22D3EE", "#34D399", "#FBBF24", "#FB7185", "#F3E9FF", "#B6A2DA", "#26164A", "#A855F7"),
-    ("solar_gold", "Solar Gold", ["gold", "solar", "luxury", "warm"], "#160F04", "#241708", "#33210C", "#F59E0B", "#FBBF24", "#22D3EE", "#34D399", "#FDE047", "#EF4444", "#FFF7E6", "#D9BE93", "#3A2711", "#F59E0B"),
-    ("mono_slate", "Mono Slate", ["mono", "slate", "neutral", "corporate"], "#0B0F14", "#151B23", "#1F2732", "#94A3B8", "#CBD5E1", "#38BDF8", "#34D399", "#FBBF24", "#F87171", "#E5EAF0", "#8A97A7", "#232C38", "#94A3B8"),
-    ("candy_pastel", "Candy Pastel", ["pastel", "candy", "soft", "friendly"], "#FDF6FB", "#FFFFFF", "#F3E8F7", "#EC4899", "#8B5CF6", "#06B6D4", "#22C55E", "#F59E0B", "#EF4444", "#2A1B2E", "#7E6B86", "#EAD9F0", "#EC4899"),
+def _hsl(h: float, s: float, l: float) -> str:
+    r, g, b = colorsys.hls_to_rgb((h % 360) / 360.0, max(0.0, min(1.0, l)), max(0.0, min(1.0, s)))
+    return "#%02X%02X%02X" % (round(r * 255), round(g * 255), round(b * 255))
+
+
+HUE_NAMES = ["red", "orange", "amber", "yellow", "lime", "green", "emerald", "teal", "cyan", "sky", "blue", "indigo", "violet", "purple", "fuchsia", "pink", "rose", "crimson", "brown", "graphite"]
+PALETTE_STYLES: list[tuple[str, str, list[str], bool]] = [
+    ("neon", "Neon", ["neon", "dark", "glow", "tech"], False),
+    ("pastel", "Pastel", ["pastel", "soft", "light", "friendly"], True),
+    ("corporate", "Corporate", ["corporate", "business", "clean"], False),
+    ("retro", "Retro", ["retro", "vintage", "warm"], False),
+    ("cyberpunk", "Cyberpunk", ["cyberpunk", "edgy", "dark", "tech"], False),
+    ("minimal", "Minimal", ["minimal", "clean", "studio", "light"], True),
+    ("lux", "Luxury", ["luxury", "gold", "premium"], False),
+    ("eco", "Eco", ["eco", "green", "calm", "nature"], False),
+    ("sunset", "Sunset", ["sunset", "warm", "gradient", "creative"], False),
+    ("mono", "Mono", ["mono", "neutral", "slate", "corporate"], False),
+    ("candy", "Candy", ["candy", "bright", "playful", "light"], True),
 ]
 
 
 def build_palettes() -> list[dict]:
     entries = []
     fields = ["base", "surface", "surface_alt", "primary", "secondary", "accent", "success", "warning", "danger", "text", "text_muted", "grid", "glow"]
-    for slug, name, tags, *cols in PALETTES:
-        data = {"id": slug, "name": name}
-        data.update(dict(zip(fields, cols)))
-        (PALETTE_DIR / f"{slug}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-        entries.append({"id": f"palette.{slug}", "kind": "palette", "name": name, "path": f"assets/theme_palettes/{slug}.json", "tags": tags})
+    for style, slabel, stags, light in PALETTE_STYLES:
+        for hi in range(20):
+            if len(entries) >= PALETTE_TARGET:
+                break
+            hue = hi * 18
+            sat = 0.35 if style in ("minimal", "mono") else 0.7
+            lum = 0.55 if style in ("pastel", "minimal", "candy") else 0.6
+            primary = _hsl(hue, sat, lum)
+            cols = {
+                "base": _hsl(hue, 0.3, 0.97) if light else _hsl(hue, 0.35, 0.05),
+                "surface": "#FFFFFF" if light else _hsl(hue, 0.3, 0.09),
+                "surface_alt": _hsl(hue, 0.15, 0.93) if light else _hsl(hue, 0.3, 0.14),
+                "primary": primary,
+                "secondary": _hsl(hue + 40, sat, lum),
+                "accent": _hsl(hue + 180, sat, lum),
+                "success": _hsl(140, 0.6, 0.45),
+                "warning": _hsl(42, 0.9, 0.5),
+                "danger": _hsl(0, 0.75, 0.55),
+                "text": _hsl(hue, 0.25, 0.12) if light else _hsl(hue, 0.1, 0.95),
+                "text_muted": _hsl(hue, 0.12, 0.42) if light else _hsl(hue, 0.12, 0.65),
+                "grid": _hsl(hue, 0.12, 0.86) if light else _hsl(hue, 0.2, 0.24),
+                "glow": primary,
+            }
+            name = f"{slabel} {HUE_NAMES[hi % len(HUE_NAMES)].title()}"
+            slug = f"{style}_{hue:03d}"
+            data = {"id": slug, "name": name}
+            data.update({k: cols[k] for k in fields})
+            (PALETTE_DIR / f"{slug}.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            entries.append({
+                "id": f"palette.{slug}", "kind": "palette", "name": name,
+                "path": f"assets/theme_palettes/{slug}.json",
+                "tags": sorted(set(stags) | {HUE_NAMES[hi % len(HUE_NAMES)], "palette", "theme"}),
+            })
     print(f"[palettes] {len(entries)}")
     return entries
 
@@ -617,10 +1109,13 @@ def rebuild_manifest(icons, motion, sfx, fonts, palettes) -> None:
         "assets": icons + motion + sfx + fonts + palettes,
     }
     (ASSETS / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    counts = {}
+    counts: dict[str, int] = {}
     for a in manifest["assets"]:
         counts[a["kind"]] = counts.get(a["kind"], 0) + 1
     print(f"[manifest] total {len(manifest['assets'])} -> {counts}")
+    for kind, target in (("icon", ICON_TARGET), ("motion", MOTION_TARGET), ("sfx", SFX_TARGET), ("font", FONT_TARGET), ("palette", PALETTE_TARGET)):
+        if counts.get(kind, 0) < 200:
+            print(f"[manifest] WARNING: {kind} has {counts.get(kind, 0)} (<200)")
 
 
 if __name__ == "__main__":

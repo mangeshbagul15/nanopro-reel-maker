@@ -1,0 +1,17 @@
+{
+  "id": "minimal_162",
+  "name": "Minimal Sky",
+  "base": "#F5FAF8",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAF0EE",
+  "primary": "#64B49C",
+  "secondary": "#6497B4",
+  "accent": "#B4647C",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#172622",
+  "text_muted": "#5E7870",
+  "grid": "#D7E0DD",
+  "glow": "#64B49C"
+}

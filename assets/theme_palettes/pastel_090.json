@@ -1,0 +1,17 @@
+{
+  "id": "pastel_090",
+  "name": "Pastel Green",
+  "base": "#F7FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EDF0EA",
+  "primary": "#8CDD3C",
+  "secondary": "#3CDD57",
+  "accent": "#8C3CDD",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1F2617",
+  "text_muted": "#6B785E",
+  "grid": "#DBE0D7",
+  "glow": "#8CDD3C"
+}

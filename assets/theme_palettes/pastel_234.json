@@ -1,0 +1,17 @@
+{
+  "id": "pastel_234",
+  "name": "Pastel Purple",
+  "base": "#F5F6FA",
+  "surface": "#FFFFFF",
+  "surface_alt": "#EAEBF0",
+  "primary": "#3C4CDD",
+  "secondary": "#973CDD",
+  "accent": "#DDCD3C",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#171826",
+  "text_muted": "#5E6178",
+  "grid": "#D7D8E0",
+  "glow": "#3C4CDD"
+}

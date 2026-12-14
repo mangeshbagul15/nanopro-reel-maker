@@ -1,0 +1,17 @@
+{
+  "id": "mono_288",
+  "name": "Mono Rose",
+  "base": "#0F0811",
+  "surface": "#1B101E",
+  "surface_alt": "#2A192E",
+  "primary": "#AE75BD",
+  "secondary": "#BD759B",
+  "accent": "#84BD75",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F3F1F4",
+  "text_muted": "#AC9BB0",
+  "grid": "#453149",
+  "glow": "#AE75BD"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "minimal_108",
+  "name": "Minimal Emerald",
+  "base": "#F6FAF5",
+  "surface": "#FFFFFF",
+  "surface_alt": "#ECF0EA",
+  "primary": "#74B464",
+  "secondary": "#64B48A",
+  "accent": "#A464B4",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#1A2617",
+  "text_muted": "#63785E",
+  "grid": "#D9E0D7",
+  "glow": "#74B464"
+}

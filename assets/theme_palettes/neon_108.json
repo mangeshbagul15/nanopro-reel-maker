@@ -1,0 +1,17 @@
+{
+  "id": "neon_108",
+  "name": "Neon Emerald",
+  "base": "#0A1108",
+  "surface": "#131E10",
+  "surface_alt": "#1D2E19",
+  "primary": "#6EE052",
+  "secondary": "#52E094",
+  "accent": "#C452E0",
+  "success": "#2EB85C",
+  "warning": "#F2AD0D",
+  "danger": "#E23636",
+  "text": "#F1F4F1",
+  "text_muted": "#9FB09B",
+  "grid": "#364931",
+  "glow": "#6EE052"
+}
