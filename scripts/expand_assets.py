@@ -1919,7 +1919,246 @@ def build_backgrounds() -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
-# 8. MANIFEST  (delegated to build_manifest.py — the zero-hardcode indexer)
+# 8. EXTENDED LIBRARY  (data-driven — see scripts/library_registry.py)
+# ---------------------------------------------------------------------------
+# One generic renderer per *kind* (see library_registry.KIND_META).  Each takes
+# an accent colour + a dark flag and returns a compact, self-contained SVG.  The
+# builder crosses every category with every topic (suitable match) x colour
+# variants, so the filename-derived manifest indexes each asset under its
+# category *and* topic.
+LIB_VARIANTS = 4  # colour variants per (category x topic) -> 308 assets / category
+
+
+def _libsvg(w: int, h: int, body: str) -> str:
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>'
+
+
+def _lib_overlay(c: str, dark: bool) -> str:
+    out = f'<g opacity="0.9">'
+    for i in range(5):
+        x = 120 + i * 210
+        out += f'<rect x="{x}" y="-200" width="10" height="2400" fill="{c}" opacity="0.12" transform="rotate(16 {x} 960)"/>'
+    out += "</g>"
+    out += f'<circle cx="540" cy="820" r="420" fill="{c}" opacity="0.14"/>'
+    out += f'<circle cx="760" cy="1360" r="300" fill="{c}" opacity="0.10"/>'
+    return _libsvg(1080, 1920, out)
+
+
+def _lib_wallpaper(c: str, dark: bool) -> str:
+    base = "#0B1220" if dark else "#F8FAFC"
+    dots = "".join(
+        f'<circle cx="{x}" cy="{y}" r="2.6" fill="{c}" opacity="0.26"/>'
+        for y in range(64, 1920, 96) for x in range(64, 1080, 96)
+    )
+    return _libsvg(1080, 1920, f'<rect width="1080" height="1920" fill="{base}"/>{dots}')
+
+
+def _lib_card(c: str, dark: bool) -> str:
+    panel = "#0b1220" if dark else "#ffffff"
+    lines = "".join(
+        f'<rect x="172" y="{820 + i * 70}" width="{640 - i * 46}" height="18" rx="9" fill="{c}" opacity="0.38"/>'
+        for i in range(4)
+    )
+    return _libsvg(1080, 1920,
+                   f'<rect x="120" y="700" width="840" height="520" rx="28" fill="{panel}" stroke="{c}" stroke-width="3"/>'
+                   f'<rect x="120" y="700" width="840" height="14" rx="7" fill="{c}"/>{lines}')
+
+
+def _lib_badge(c: str, dark: bool) -> str:
+    return _libsvg(1080, 1920,
+                   f'<rect x="320" y="880" width="440" height="124" rx="62" fill="{c}" opacity="0.92"/>'
+                   f'<rect x="356" y="924" width="368" height="34" rx="17" fill="#0b1220" opacity="0.45"/>')
+
+
+def _lib_diagram(c: str, dark: bool) -> str:
+    pts = [(280, 700), (800, 760), (360, 1180), (820, 1240), (540, 940)]
+    edges = [(0, 4), (1, 4), (2, 4), (3, 4), (0, 2), (1, 3)]
+    out = "".join(
+        f'<line x1="{pts[a][0]}" y1="{pts[a][1]}" x2="{pts[b][0]}" y2="{pts[b][1]}" stroke="{c}" stroke-width="3" opacity="0.5"/>'
+        for a, b in edges
+    )
+    out += "".join(
+        f'<circle cx="{x}" cy="{y}" r="46" fill="#0b1220" stroke="{c}" stroke-width="4"/>'
+        f'<circle cx="{x}" cy="{y}" r="10" fill="{c}"/>'
+        for x, y in pts
+    )
+    return _libsvg(1080, 1920, out)
+
+
+def _lib_grid(c: str, dark: bool) -> str:
+    cells = ""
+    for r in range(7):
+        for k in range(6):
+            op = 0.14 + ((r * 6 + k) % 5) * 0.11
+            cells += f'<rect x="{200 + k * 120}" y="{660 + r * 90}" width="104" height="72" rx="10" fill="{c}" opacity="{op:.2f}"/>'
+    return _libsvg(1080, 1920, cells)
+
+
+def _lib_tree(c: str, dark: bool) -> str:
+    out = f'<line x1="540" y1="640" x2="540" y2="820" stroke="{c}" stroke-width="4" opacity="0.6"/>'
+    for x in (260, 540, 820):
+        out += f'<line x1="540" y1="820" x2="{x}" y2="1000" stroke="{c}" stroke-width="4" opacity="0.5"/>'
+        out += f'<rect x="{x - 44}" y="1000" width="88" height="64" rx="14" fill="#0b1220" stroke="{c}" stroke-width="3"/>'
+    out += f'<circle cx="540" cy="620" r="54" fill="#0b1220" stroke="{c}" stroke-width="4"/>'
+    out += f'<circle cx="540" cy="620" r="16" fill="{c}"/>'
+    return _libsvg(1080, 1920, out)
+
+
+def _lib_flow(c: str, dark: bool) -> str:
+    out = ""
+    for i in range(4):
+        y = 620 + i * 180
+        x = 250 + i * 20
+        w = 580 - i * 60
+        out += (f'<rect x="{x}" y="{y}" width="{w}" height="110" rx="18" fill="none" stroke="{c}" stroke-width="4" opacity="0.7"/>'
+                f'<rect x="{x + 60}" y="{y + 44}" width="16" height="16" rx="5" fill="{c}"/>')
+        if i < 3:
+            out += f'<path d="M540 {y + 110} l0 44 m-22 -22 l22 22 l22 -22" fill="none" stroke="{c}" stroke-width="4" opacity="0.6"/>'
+    return _libsvg(1080, 1920, out)
+
+
+def _lib_chart(c: str, dark: bool) -> str:
+    out = f'<line x1="220" y1="1260" x2="880" y2="1260" stroke="{c}" stroke-width="3" opacity="0.5"/>'
+    for i, h in enumerate((220, 360, 300, 480, 420, 560, 500)):
+        out += f'<rect x="{240 + i * 95}" y="{1260 - h}" width="60" height="{h}" rx="8" fill="{c}" opacity="{0.45 + i * 0.07:.2f}"/>'
+    return _libsvg(1080, 1920, out)
+
+
+def _lib_gauge(c: str, dark: bool) -> str:
+    return _libsvg(1080, 1920,
+                   f'<path d="M240 1120 A 300 300 0 1 1 840 1120" fill="none" stroke="{c}" stroke-width="26" opacity="0.2" stroke-linecap="round"/>'
+                   f'<path d="M240 1120 A 300 300 0 0 1 700 700" fill="none" stroke="{c}" stroke-width="26" stroke-linecap="round"/>'
+                   f'<circle cx="540" cy="1000" r="24" fill="{c}"/>')
+
+
+def _lib_progress(c: str, dark: bool) -> str:
+    return _libsvg(1080, 1920,
+                   f'<rect x="140" y="930" width="800" height="40" rx="20" fill="{c}" opacity="0.18"/>'
+                   f'<rect x="140" y="930" width="500" height="40" rx="20" fill="{c}"/>'
+                   f'<circle cx="640" cy="950" r="42" fill="{c}"/>')
+
+
+def _lib_layout(c: str, dark: bool) -> str:
+    blocks = [(120, 320, 840, 180), (120, 560, 500, 680), (660, 560, 300, 320),
+              (660, 920, 300, 320), (120, 1300, 840, 340)]
+    out = "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="none" stroke="{c}" stroke-width="3" opacity="0.55"/>'
+                  for x, y, w, h in blocks)
+    return _libsvg(1080, 1920, out)
+
+
+def _lib_textart(c: str, dark: bool) -> str:
+    out = (f'<rect x="200" y="720" width="420" height="76" rx="16" fill="{c}" opacity="0.95"/>'
+           f'<rect x="200" y="752" width="330" height="16" rx="8" fill="#0b1220" opacity="0.5"/>')
+    for i, w in enumerate((560, 360, 500, 300)):
+        out += f'<rect x="200" y="{880 + i * 140}" width="{w}" height="26" rx="13" fill="{c}" opacity="{0.5 - i * 0.07:.2f}"/>'
+    return _libsvg(1080, 1920, out)
+
+
+def _lib_audio(c: str, dark: bool) -> str:
+    out = ""
+    for i in range(48):
+        h = int(abs(math.sin(i * 0.6)) * 300 + 40)
+        out += f'<rect x="{40 + i * 21}" y="{960 - h // 2}" width="12" height="{h}" rx="6" fill="{c}" opacity="0.8"/>'
+    return _libsvg(1080, 1920, out)
+
+
+def _lib_code(c: str, dark: bool) -> str:
+    panel = "#0b1220" if dark else "#0f172a"
+    out = (f'<rect x="90" y="560" width="900" height="820" rx="22" fill="{panel}" stroke="{c}" stroke-width="2" opacity="0.97"/>'
+           f'<rect x="90" y="560" width="900" height="56" rx="22" fill="{c}" opacity="0.18"/>')
+    for k in range(3):
+        out += f'<circle cx="{130 + k * 36}" cy="588" r="10" fill="{c}" opacity="0.7"/>'
+    for i, w in enumerate((520, 660, 420, 700, 300, 560, 480, 620)):
+        out += f'<rect x="140" y="{660 + i * 70}" width="{w}" height="16" rx="8" fill="{c}" opacity="0.4"/>'
+    return _libsvg(1080, 1920, out)
+
+
+def _lib_frame(c: str, dark: bool) -> str:
+    out = (f'<rect x="150" y="520" width="780" height="920" rx="34" fill="#0b1220" stroke="{c}" stroke-width="5"/>'
+           f'<rect x="150" y="520" width="780" height="60" rx="30" fill="{c}" opacity="0.2"/>'
+           f'<rect x="230" y="720" width="620" height="620" rx="14" fill="none" stroke="{c}" stroke-width="2" opacity="0.5"/>')
+    for k in range(3):
+        out += f'<circle cx="{200 + k * 40}" cy="550" r="11" fill="{c}" opacity="0.75"/>'
+    return _libsvg(1080, 1920, out)
+
+
+def _lib_node(c: str, dark: bool) -> str:
+    pts = " ".join(f"{540 + 220 * math.cos(math.radians(a)):.0f},{900 + 220 * math.sin(math.radians(a)):.0f}"
+                   for a in range(0, 360, 60))
+    return _libsvg(1080, 1920,
+                   f'<polygon points="{pts}" fill="#0b1220" stroke="{c}" stroke-width="6"/>'
+                   f'<circle cx="540" cy="900" r="60" fill="{c}" opacity="0.85"/>')
+
+
+def _lib_avatar(c: str, dark: bool) -> str:
+    return _libsvg(1080, 1920,
+                   f'<circle cx="540" cy="820" r="190" fill="none" stroke="{c}" stroke-width="8"/>'
+                   f'<path d="M250 1420 q290 -260 580 0" fill="none" stroke="{c}" stroke-width="8"/>'
+                   f'<circle cx="540" cy="820" r="70" fill="{c}" opacity="0.25"/>')
+
+
+def _lib_map(c: str, dark: bool) -> str:
+    base = "#0B1220" if dark else "#F8FAFC"
+    out = f'<rect width="1080" height="1920" fill="{base}"/>'
+    out += f'<path d="M180 700 q220 -90 380 40 t 340 -20" fill="none" stroke="{c}" stroke-width="4" opacity="0.4"/>'
+    for x, y in ((360, 820), (700, 980), (520, 1180), (820, 760), (300, 1080)):
+        out += (f'<circle cx="{x}" cy="{y}" r="16" fill="{c}"/>'
+                f'<circle cx="{x}" cy="{y}" r="34" fill="none" stroke="{c}" stroke-width="3" opacity="0.5"/>')
+    return _libsvg(1080, 1920, out)
+
+
+def _lib_sticker(c: str, dark: bool) -> str:
+    return _libsvg(1080, 1920,
+                   f'<path d="M540 640 q260 0 300 260 q40 260 -300 320 q-340 -60 -300 -320 q40 -260 300 -260 Z" '
+                   f'fill="{c}" opacity="0.18" stroke="{c}" stroke-width="6"/>'
+                   f'<circle cx="440" cy="840" r="16" fill="{c}"/><circle cx="640" cy="840" r="16" fill="{c}"/>'
+                   f'<path d="M440 960 q100 80 200 0" fill="none" stroke="{c}" stroke-width="8"/>')
+
+
+LIB_RENDERERS = {
+    "overlay": _lib_overlay, "wallpaper": _lib_wallpaper, "card": _lib_card, "badge": _lib_badge,
+    "diagram": _lib_diagram, "grid": _lib_grid, "tree": _lib_tree, "flow": _lib_flow,
+    "chart": _lib_chart, "gauge": _lib_gauge, "progress": _lib_progress, "layout": _lib_layout,
+    "textart": _lib_textart, "audio": _lib_audio, "code": _lib_code, "frame": _lib_frame,
+    "node": _lib_node, "avatar": _lib_avatar, "map": _lib_map, "sticker": _lib_sticker,
+}
+
+
+def build_library() -> list[dict]:
+    from library_registry import iter_categories
+
+    entries: list[dict] = []
+    for slug, kind, cat_tags in iter_categories():
+        render = LIB_RENDERERS.get(kind)
+        if render is None:
+            print(f"[library] WARNING: no renderer for kind '{kind}' ({slug})")
+            continue
+        folder = ASSETS / slug
+        folder.mkdir(parents=True, exist_ok=True)
+        for p in folder.glob("*.svg"):  # wipe so the count stays exact on re-runs
+            p.unlink()
+        for ti, (sc_slug, sc_tags) in enumerate(TOPICS):
+            supp = "_".join(_supp_tokens(sc_tags))
+            for vi in range(LIB_VARIANTS):
+                cslug, chex, cmood, ctags = SCENE_COLORS[(ti + vi + len(slug)) % len(SCENE_COLORS)]
+                stem = "_".join([slug, sc_slug, cslug] + ([supp] if supp else []))
+                dark = (ti + vi) % 5 != 0
+                (folder / f"{stem}.svg").write_text(render(chex, dark), encoding="utf-8")
+                entries.append({
+                    "id": f"lib.{stem}", "kind": kind, "name": f"{pretty(slug)} {pretty(sc_slug)} {cslug.title()}",
+                    "path": f"assets/{slug}/{stem}.svg",
+                    "tags": sorted(set(cat_tags) | set(ctags) | set(sc_tags) | {"library", kind, slug}),
+                    "role": {"overlay": "effect", "wallpaper": "background", "audio": "sfx"}.get(kind, "overlay"),
+                    "mood": cmood, "category": slug,
+                    "use_when": sorted(set(cat_tags) | set(sc_tags))[:6],
+                    "avoid_with": [], "meta": {"kind": kind, "color": cslug, "scene": sc_slug},
+                })
+    print(f"[library] {len(entries)} assets across {len({e['category'] for e in entries})} categories")
+    return entries
+
+
+# ---------------------------------------------------------------------------
+# 9. MANIFEST  (delegated to build_manifest.py — the zero-hardcode indexer)
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
     # 1) synthesise / refresh every asset file on disk ...
@@ -1928,6 +2167,7 @@ if __name__ == "__main__":
         ("icons", build_icons), ("motion", build_motion), ("sfx", build_sfx),
         ("fonts", build_fonts), ("palettes", build_palettes),
         ("captions", build_captions), ("backgrounds", build_backgrounds),
+        ("library", build_library),
     ]
     wanted = {a for a in sys.argv[1:] if not a.startswith("-")}
     for name, fn in BUILDERS:

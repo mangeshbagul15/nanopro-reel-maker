@@ -52,6 +52,25 @@ CATEGORIES: dict[str, dict] = {
     "backgrounds": {"role": "bg_ambient", "layers": [1], "exts": {".svg", ".png", ".jpg", ".jpeg", ".webp", ".mp4"}, "dirs": ["backgrounds"]},
 }
 
+# Min assets we expect per core category (fonts stay at 500). Used for the
+# post-scan sanity warnings below.
+CORE_EXPECTED: dict[str, int] = {
+    "icons": 3000, "3d_motion": 3000, "sfx": 3000, "fonts": 500,
+    "theme_palettes": 3000, "captions_ui": 3000, "backgrounds": 3000,
+}
+
+# The extended library (transitions, overlays, charts, mockups, quiz, cloud /
+# db / ai visuals, maps, procedural …) is described as pure data in
+# ``scripts/library_registry.py``. Merge its scanning config here so every extra
+# category is indexed by the *same* filename-driven pipeline as the core seven —
+# no per-category code, just data.
+try:
+    from library_registry import category_config as _library_category_config
+
+    CATEGORIES.update(_library_category_config())
+except Exception as _exc:  # pragma: no cover - standalone/degraded runs
+    print(f"[manifest] WARNING: extended library categories unavailable: {_exc}")
+
 # files that live inside an asset folder but must never be indexed
 SKIP_NAMES = {"generate_sfx.py", "manifest.json", "manifest_compact.json", ".ds_store"}
 
@@ -61,8 +80,11 @@ SUCCESS_WORDS = {"success", "valid", "shield", "check", "pass", "healthy", "clea
                  "done", "green", "emerald", "lime", "teal"}
 WARNING_WORDS = {"caution", "amber", "gold", "orange", "yellow"}
 
-# leading tokens the generator prepends to file names (icon_0001_..., fx_0001_...)
-NAME_PREFIX = re.compile(r"^(?:icon|fx|sfx|font|palette|ui|bg)_?\d*_?")
+# leading generator tokens some builders prepend to file names (icon_0001_...).
+# The trailing ``(?![a-z])`` guards real category slugs that merely *begin* with
+# one of these tokens (e.g. ``bgm`` must not lose its ``bg``, ``font_pairings``
+# keeps ``font``) so the filename-derived tags stay faithful.
+NAME_PREFIX = re.compile(r"^(?:icon|fx|sfx|font|palette|ui|bg)(?![a-z])_?\d*_?")
 
 
 def infer_intent(tokens: list[str]) -> str:
@@ -176,7 +198,7 @@ def build_manifests() -> dict:
         "project": "NanoPro Reel Maker",
         "handle": "@MangeshDataAI",
         "base_dir": "assets/",
-        "total_assets_target": 41000,
+        "total_assets_target": 120000,
         "per_category_capacity": 3000,
         "total_indexed": len(assets_list),
         "selection_policy": {
@@ -196,13 +218,12 @@ def build_manifests() -> dict:
             "backgrounds": "bg_default_dark_grid",
         },
         "categories": {
-            "icons": {"count_expected": 3000, "default_role": "node", "default_layers": [2, 4]},
-            "3d_motion": {"count_expected": 3000, "default_role": "motion_fx", "default_layers": [3]},
-            "sfx": {"count_expected": 3000, "default_role": "sfx", "default_layers": [3]},
-            "fonts": {"count_expected": 500, "default_role": "typography", "default_layers": [4, 5]},
-            "theme_palettes": {"count_expected": 3000, "default_role": "palette", "default_layers": [1, 2, 3, 4, 5]},
-            "captions_ui": {"count_expected": 3000, "default_role": "ui_overlay", "default_layers": [4, 5]},
-            "backgrounds": {"count_expected": 3000, "default_role": "bg_ambient", "default_layers": [1]},
+            cat: {
+                "count_expected": CORE_EXPECTED.get(cat, 300),
+                "default_role": cfg["role"],
+                "default_layers": cfg["layers"],
+            }
+            for cat, cfg in CATEGORIES.items()
         },
         "assets": assets_list,
     }
@@ -216,10 +237,9 @@ def build_manifests() -> dict:
     counts: dict[str, int] = {}
     for a in assets_list:
         counts[a["category"]] = counts.get(a["category"], 0) + 1
-    print(f"[manifest] indexed {len(assets_list)} assets -> {counts}")
-    expected = {"fonts": 500}
+    print(f"[manifest] indexed {len(assets_list)} assets across {len(counts)} categories")
     for cat in CATEGORIES:
-        want = expected.get(cat, 3000)
+        want = CORE_EXPECTED.get(cat, 1)
         if counts.get(cat, 0) < want:
             print(f"[manifest] WARNING: {cat} has {counts.get(cat, 0)} (<{want})")
     return full_manifest
