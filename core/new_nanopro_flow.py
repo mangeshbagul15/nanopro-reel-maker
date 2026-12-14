@@ -152,6 +152,7 @@ def preview_plan(topic: str, notes: str = "") -> Dict[str, Any]:
             "palette": list(general["palette"]),
             "motion": MOTION_PRIMITIVES[0],
             "varied": False,
+            "style_variant": STYLE_VARIANTS[0],
             "caption": str(general["label"]),
         }
     intent = parse_intent(text, notes)
@@ -173,6 +174,7 @@ def preview_plan(topic: str, notes: str = "") -> Dict[str, Any]:
         "palette": tone_palette(list(profile.get("palette") or _DOMAIN_PROFILES["general"]["palette"]), intent["tone"]),
         "motion": motion_primitive(None, rotation),
         "varied": diversity,
+        "style_variant": STYLE_VARIANTS[(rotation + _style_rotation(notes, diversity)) % len(STYLE_VARIANTS)],
         "caption": caption,
     }
 
@@ -259,18 +261,24 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
     """
     roles = ["trap" if scene.get("risk_alerts") else str(scene.get("role") or "content") for scene in scenes]
     archetypes = [str((scene.get("visual_data") or {}).get("archetype") or "") for scene in scenes]
-    selection = select_reel_assets(topic, domain, len(scenes), roles=roles, notes=notes, archetypes=archetypes)
+    variety = bool((tone or {}).get("variety"))
+    selection = select_reel_assets(topic, domain, len(scenes), roles=roles, notes=notes, archetypes=archetypes, variety=variety)
     palette = selection["palette"]
     palette_list = [palette[k] for k in ("base", "surface", "primary", "secondary", "accent")]
     if tone:
         palette_list = tone_palette(palette_list, dict(tone))
     backgrounds = selection.get("backgrounds") or []
+    style_offset = _style_rotation(notes, variety)
     used_primitives: set = set()
     for idx, scene in enumerate(scenes):
         data = scene.setdefault("visual_data", {})
         data["domain"] = domain
         data["palette"] = palette_list
         data["palette_meta"] = palette
+        # Per-scene presentation variant (frame/card/backdrop treatment). Cycles
+        # so consecutive scenes never share one look; a "different style" note
+        # shifts the cycle so the whole reel's presentation changes too.
+        data["style_variant"] = STYLE_VARIANTS[(idx + style_offset) % len(STYLE_VARIANTS)]
         background = backgrounds[idx] if idx < len(backgrounds) else selection["background"]
         data["background"] = (background or {}).get("path")
         data["font"] = selection["font"]["path"]
@@ -837,6 +845,20 @@ def _archetype_rotation(notes: str, variety: bool) -> int:
     if not variety:
         return 0
     return int(hashlib.sha256(str(notes or "").encode("utf-8")).hexdigest()[:6], 16)
+
+
+# Generic presentation variants applied per scene. Each only changes the frame,
+# card and backdrop treatment (never a topic), so consecutive scenes never share
+# one look and a "use a different style" note reshuffles the presentation as well
+# as the archetype order. This is a layout vocabulary, not a per-topic branch.
+STYLE_VARIANTS: tuple = ("rounded", "brackets", "underline", "panel")
+
+
+def _style_rotation(notes: str, variety: bool) -> int:
+    """Per-reel presentation-variant offset, non-zero only when style varied."""
+    if not variety:
+        return 0
+    return int(hashlib.sha256(f"style|{notes}".encode("utf-8")).hexdigest()[:6], 16)
 
 
 def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = "hi-IN-MadhurNeural", format_ratio: str = "9:16", reference_paths: Sequence[str] | None = None, notes: str = "") -> Dict[str, Any]:

@@ -38,6 +38,14 @@ _CAPTION_BAR_FAMILIES = (
 # all scenes.
 TOPIC_CANVAS_LAYOUTS = frozenset({"pipeline", "timeline", "radar", "hub", "layers", "compare"})
 
+# Presentation vocabulary consumed per scene via ``visual_data["style_variant"]``.
+# Each entry is a frame/card/backdrop treatment — a layout treatment, never a
+# topic or a named preset — so consecutive scenes never share one frame and a
+# director note that asks for a "different style" visibly changes the reel's
+# presentation. Unknown/absent values fall back to a scene-indexed cycle, so the
+# renderer stays driven by the scene JSON rather than any fixed default.
+STYLE_VARIANTS: tuple = ("rounded", "brackets", "underline", "panel")
+
 
 @lru_cache(maxsize=256)
 def _font(size: int, bold: bool = False, path: Optional[str] = None):
@@ -202,14 +210,23 @@ def _apply_scene_motion(
             glow_dot(int(width * (0.10 + 0.80 * t)), int(height * (0.30 + i * 0.06)),
                      max(7, int(width * .008)), (a1, a2, a3)[i % 3])
     elif primitive == "sweep":
-        cx, cy = width // 2, int(height * 0.42)
-        r = int(min(width, height) * 0.30)
-        ang = 2 * math.pi * phase
-        draw.line((cx, cy, cx + int(r * math.cos(ang)), cy + int(r * math.sin(ang))), fill=(*a1, 150), width=max(2, int(width * .004)))
-        for k in (1, 2, 3):
-            rr = int(r * k / 3 * (0.6 + 0.4 * phase))
-            draw.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), outline=(*a2, 70), width=2)
-        glow_dot(cx + int(r * math.cos(ang)), cy + int(r * math.sin(ang)), max(6, int(width * .007)), a3)
+        # A travelling light curtain — a soft band with a bright leading edge and
+        # a trail of small nodes. Deliberately NOT concentric rings / a radar arc,
+        # so this primitive can never read as the old radar look.
+        t = phase if scene_idx % 2 == 0 else 1.0 - phase
+        lead = int(width * (0.14 + 0.72 * t))
+        band = max(10, int(width * .05))
+        curtain = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        cd = ImageDraw.Draw(curtain)
+        cd.rectangle((lead - band * 2, 0, lead - band, height), fill=(*a2, 34))
+        cd.rectangle((lead - band, 0, lead + band, height), fill=(*a1, 66))
+        curtain = curtain.filter(ImageFilter.GaussianBlur(max(6, band // 2)))
+        layer.alpha_composite(curtain)
+        draw.line((lead, int(height * .16), lead, int(height * .86)), fill=(*a3, 150), width=max(2, int(width * .004)))
+        for k in range(5):
+            ty = int(height * (0.22 + 0.145 * k))
+            tr = max(3, int(width * .0045))
+            draw.ellipse((lead - tr, ty - tr, lead + tr, ty + tr), fill=(*a3, 150))
     elif primitive == "orbit":
         cx, cy = width // 2, int(height * 0.42)
         for i in range(4):
@@ -218,11 +235,14 @@ def _apply_scene_motion(
             glow_dot(cx + int(rr * math.cos(ang)), cy + int(rr * math.sin(ang) * 0.6),
                      max(6, int(width * .006)), (a1, a2, a3, a1)[i])
     elif primitive == "ripple":
-        cx, cy = width // 2, int(height * 0.42)
-        for k in range(3):
-            rr = int(min(width, height) * 0.34 * ((phase + k / 3) % 1.0))
-            if rr > 4:
-                draw.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), outline=(*a2, max(0, 160 - rr // 3)), width=3)
+        # Travelling wave bands (horizontal light ripples) rather than concentric
+        # circles, so no motion primitive can ever render the old radar look.
+        for k in range(4):
+            yy = int(height * ((phase + k / 4) % 1.0))
+            amp = int(height * 0.02)
+            pts = [(x, yy + int(amp * math.sin(2 * math.pi * (x / max(1, width) * 2 + phase + k))))
+                   for x in range(0, width + 1, max(8, width // 40))]
+            draw.line(pts, fill=(*a2, max(0, 150 - k * 22)), width=3, joint="curve")
     elif primitive == "grid":
         step = max(48, width // 9)
         for gx in range(step, width, step):
@@ -286,6 +306,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     title = str(vd.get("title") or vd.get("topic") or "Topic")
     subtitle = str(vd.get("subtitle") or "")
     archetype = str(vd.get("archetype") or "pipeline")
+    style_variant = str(vd.get("style_variant") or "").strip().lower()
+    if style_variant not in STYLE_VARIANTS:
+        style_variant = STYLE_VARIANTS[(scene_idx - 1) % len(STYLE_VARIANTS)]
     node_labels = [str((b.get("label") if isinstance(b, dict) else b) or "").strip() for b in (vd.get("blocks") or [])]
     node_labels = [x for x in node_labels if x][:4] or ["Input", "Process", "Verify", "Output"]
     p = float(progress)
@@ -311,8 +334,15 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         img = _composite(img, _raster_svg(bg_asset, width, height), alpha=120)
         d = ImageDraw.Draw(img)
     if motion_asset:
-        img = _composite(img, _raster_svg(motion_asset, width, height), alpha=55)
-        d = ImageDraw.Draw(img)
+        # Manifest motion SVGs bake literal radar/scanline artwork; composited
+        # full-frame they make every scene read as the same radar. Render them as
+        # a soft ambient light field instead, so the scene's own motion primitive
+        # (derived from this same asset's family) is what actually reads as motion.
+        motif = _raster_svg(motion_asset, width, height)
+        if motif is not None:
+            motif = motif.filter(ImageFilter.GaussianBlur(int(width * .09)))
+            img = _composite(img, motif, alpha=48)
+            d = ImageDraw.Draw(img)
     # Animated per-scene motion, keyed to the scene's own motion profile
     # (derived from its manifest motion asset), so scenes move differently
     # instead of repeating one default radar/scanline effect.
@@ -322,7 +352,29 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     node_spots: List[tuple] = []
 
     pad = int(width * 0.07)
-    d.rounded_rectangle((pad, int(height * .035), width - pad, int(height * .965)), radius=34, outline=_shade(a1, 0.55), width=3)
+    fx0, fy0, fx1, fy1 = pad, int(height * .035), width - pad, int(height * .965)
+    # Frame treatment follows the scene's presentation variant (never a topic):
+    # rounded frame, corner brackets, accent rules, or a tinted side panel.
+    if style_variant == "brackets":
+        arm = int(width * 0.07)
+        for ax, ay, dx, dy in ((fx0, fy0, 1, 1), (fx1, fy0, -1, 1), (fx0, fy1, 1, -1), (fx1, fy1, -1, -1)):
+            d.line((ax, ay, ax + dx * arm, ay), fill=a1, width=6)
+            d.line((ax, ay, ax, ay + dy * arm), fill=a1, width=6)
+        d.rectangle((fx0, fy0, fx1, fy1), outline=_shade(a1, 0.22), width=1)
+    elif style_variant == "underline":
+        d.rectangle((fx0, fy0, fx1, fy1), outline=_shade(a2, 0.35), width=2)
+        d.rectangle((fx0, fy0, fx1, fy0 + int(height * .009)), fill=a2)
+        d.rectangle((fx0, fy1 - int(height * .009), fx1, fy1), fill=a3)
+    elif style_variant == "panel":
+        band = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        bd = ImageDraw.Draw(band)
+        bd.rectangle((fx0, fy0, fx1, fy1), fill=(*bg1, 130))
+        bd.rectangle((fx0, fy0, fx0 + int(width * .022), fy1), fill=(*a1, 235))
+        bd.rectangle((fx0, fy0, fx1, fy0 + int(height * .008)), fill=(*a2, 235))
+        img = Image.alpha_composite(img.convert("RGBA"), band).convert("RGB")
+        d = ImageDraw.Draw(img)
+    else:  # rounded
+        d.rounded_rectangle((fx0, fy0, fx1, fy1), radius=34, outline=_shade(a1, 0.55), width=3)
     inner = pad + int(width * .02)
     bx0, bx1 = inner, width - inner
     by0, by1 = int(height * .29), int(height * .70)
@@ -360,7 +412,12 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     def node_box(x: int, y: int, w: int, h: int, color: tuple[int, int, int], label: str, focused: bool = False, icon_idx: Optional[int] = None) -> None:
         box = (x - w // 2, y - h // 2, x + w // 2, y + h // 2)
         fill = _shade(color, 0.42) if focused else _shade(bg1, 1.15)
-        d.rounded_rectangle(box, radius=16, fill=fill, outline=color, width=4 if focused else 2)
+        # Card shape follows the scene's presentation variant so consecutive
+        # scenes never share an identical card treatment.
+        radius = {"brackets": 4, "underline": 10, "panel": 22}.get(style_variant, 16)
+        d.rounded_rectangle(box, radius=radius, fill=fill, outline=color, width=4 if focused else 2)
+        if style_variant == "underline":
+            d.line((box[0] + int(w * .08), box[3] - 5, box[2] - int(w * .08), box[3] - 5), fill=color, width=3)
         text_cx, icon_reserve = x, 0
         if icon_idx is not None and icons:
             icon_reserve = int(w * 0.30)
@@ -394,21 +451,25 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         d.line((phx, ay - int(height * .10), phx, ay + int(height * .10)), fill=a3, width=3)
         d.ellipse((phx - 9, ay - 9, phx + 9, ay + 9), fill=a3)
     elif archetype == "radar":
+        # Radial "wheel": nodes ride a breathing ring, linked by chords and spokes
+        # with a travelling highlight. Deliberately NOT concentric range rings plus
+        # a sweeping needle, so this archetype can never read as a radar sweep.
         rcx, rcy = cx, (by0 + by1) // 2
         maxr = int(min(bx1 - bx0, by1 - by0) * 0.44)
-        for k in (1, 2, 3):
-            r = int(maxr * k / 3)
-            d.ellipse((rcx - r, rcy - r, rcx + r, rcy + r), outline=_shade(a1, .5), width=2)
-        angle = 2 * math.pi * phase
-        d.line((rcx, rcy, rcx + int(maxr * math.cos(angle)), rcy + int(maxr * math.sin(angle))), fill=a1, width=3)
+        pts = []
         for i in range(count):
             ba = -math.pi / 2 + 2 * math.pi * i / max(1, count)
-            r = int(maxr * (0.55 + 0.3 * i / max(1, count)))
-            x = rcx + int(r * math.cos(ba))
-            y = rcy + int(r * math.sin(ba))
+            rr = int(maxr * (0.62 + 0.20 * (0.5 + 0.5 * math.sin(2 * math.pi * (phase + i * 0.18)))))
+            pts.append((rcx + int(rr * math.cos(ba)), rcy + int(rr * math.sin(ba)), ba))
+        d.ellipse((rcx - 10, rcy - 10, rcx + 10, rcy + 10), fill=a3)
+        for i, (x, y, _) in enumerate(pts):
+            nx, ny, _ = pts[(i + 1) % len(pts)]
+            d.line((x, y, nx, ny), fill=_shade(a2, .5), width=max(2, int(width * .003)))
+            d.line((rcx, rcy, x, y), fill=_shade(a1, .45), width=max(2, int(width * .0035)))
+        for i, (x, y, ba) in enumerate(pts):
             pulse = max(7, int(width * .008 * (0.7 + 0.5 * (0.5 + 0.5 * math.sin(2 * math.pi * (phase + i * .2))))))
             d.ellipse((x - pulse, y - pulse, x + pulse, y + pulse), fill=accents[i % 4])
-            lab_r = r + int(maxr * 0.16) + 26
+            lab_r = maxr * 1.16
             lx = rcx + int(lab_r * math.cos(ba))
             ly = rcy + int(lab_r * math.sin(ba))
             lx = max(bx0 + int(width * .06), min(bx1 - int(width * .06), lx))

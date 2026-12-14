@@ -75,10 +75,10 @@ _DOMAIN_PALETTES: Dict[str, List[str]] = {
     "general": ["minimal", "carbon", "neon", "dusk", "glass"],
 }
 _ARCHETYPE_MOTION: Dict[str, List[str]] = {
-    "pipeline": ["stream", "beams", "chevrons", "particles", "circuit", "radar"],
-    "timeline": ["scanline", "equalizer", "waves", "stream"],
-    "radar": ["radar", "orbit", "rings", "pulseborder"],
-    "hub": ["orbit", "mesh", "particles", "rings"],
+    "pipeline": ["beams", "stream", "chevrons", "particles", "circuit"],
+    "timeline": ["equalizer", "stream", "beams", "waves"],
+    "radar": ["orbit", "particles", "mesh", "beams"],
+    "hub": ["orbit", "mesh", "particles", "chevrons"],
     "layers": ["isogrid", "hexgrid", "mesh", "chevrons"],
     "compare": ["bokeh", "starlines", "gradwave", "confetti"],
 }
@@ -124,12 +124,12 @@ _BEAT_BG_SHAPES: Dict[str, List[str]] = {
     "summary": ["gradient", "dot", "waves"],
 }
 _BEAT_MOTION: Dict[str, List[str]] = {
-    "hook": ["radar", "orbit", "beams", "particles", "rings"],
+    "hook": ["beams", "particles", "gradwave", "chevrons", "orbit"],
     "concept": ["isogrid", "hexgrid", "mesh", "chevrons"],
     "comparison": ["starlines", "gradwave", "bokeh", "chevrons"],
-    "flow": ["stream", "circuit", "scanline", "equalizer"],
-    "edge": ["scanline", "equalizer", "bokeh", "confetti"],
-    "summary": ["rings", "orbit", "gradwave", "pulseborder"],
+    "flow": ["stream", "circuit", "equalizer", "beams"],
+    "edge": ["equalizer", "bokeh", "confetti", "starlines"],
+    "summary": ["gradwave", "particles", "beams", "bokeh", "orbit"],
 }
 _ROLE_CAPTION: Dict[str, List[str]] = {
     "hook": ["highlight", "number", "pro", "caption", "tip"],
@@ -479,7 +479,7 @@ def _font_entry(fonts: List[Dict[str, Any]], rng: random.Random) -> Dict[str, st
     return {"path": str(reg_path), "bold_path": str(bold_path), "name": stem}
 
 
-def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequence[str] = (), notes: str = "", archetypes: Sequence[str] = ()) -> Dict[str, Any]:
+def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequence[str] = (), notes: str = "", archetypes: Sequence[str] = (), variety: bool = False) -> Dict[str, Any]:
     """Choose the palette/background/icons/motion/captions/font/SFX for a topic.
 
     ``roles`` are the per-scene narrative roles (hook/content/summary/trap) and
@@ -495,13 +495,21 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     "no particles", "avoid minimal") is parsed out: the forbidden term is removed
     from the query and matching assets are excluded. The RNG seed stays keyed to
     the topic alone, so notes only re-rank candidates — they never scramble the reel.
+
+    ``variety`` is True when the notes asked for a different/varied style. It
+    re-keys that same topic seed, so an otherwise identical topic draws a
+    *different* palette, background family and motion set — the style visibly
+    changes while each (topic, variety) pair stays deterministic.
     """
     domain = domain if domain in _DOMAIN_COLORS else "general"
     tokens = topic_tokens(topic)
     negative = _negative_terms(notes)
     notes_clean = " ".join(w for w in _WORD_RE.findall(str(notes or "").lower()) if w not in negative)
     query = f"{topic} {notes_clean}".strip()
-    rng = random.Random(_seed(topic, domain))
+    # ``variety`` (a "use a different style" note) re-keys the deterministic RNG
+    # so the SAME topic selects a visibly different palette/background/motion
+    # slice — a genuine style change rather than only a re-rank.
+    rng = random.Random(_seed(topic, domain) ^ (0x51ED270B if variety else 0))
     used: set = set()
     colors = _DOMAIN_COLORS[domain]
     n = max(1, int(scene_count))

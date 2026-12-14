@@ -232,6 +232,7 @@ def svg_preview(topic: str, notes: str = "") -> str:
     archetype = str(plan.get("archetype") or "pipeline").replace("_", " ")
     motion = esc(str(plan.get("motion") or "flow").upper())
     varied = bool(plan.get("varied"))
+    style_variant = str(plan.get("style_variant") or "rounded").replace("_", " ")
 
     # Cards laid out dynamically for however many beats the plan has (capped 4).
     shown = labels[: max(2, min(4, scene_count))]
@@ -253,7 +254,30 @@ def svg_preview(topic: str, notes: str = "") -> str:
         f'<path d="M{xs[i] + card_w} {card_y + 45} L{xs[i + 1] - 4} {card_y + 45}" stroke="#dceaff" stroke-width="2" marker-end="url(#a)"/>'
         for i in range(len(xs) - 1)
     )
-    style_note = "varied style requested · re-ordered archetypes" if varied else f"archetype · {archetype.lower()}"
+    # Frame treatment mirrors the plan's presentation variant, so a note that asks
+    # for a different style visibly changes the preview frame — not just the order.
+    fpad = 16
+    if style_variant == "brackets":
+        arm = 46
+        frame = "<g>" + "".join(
+            f'<path d="M{px} {py + dy * arm} L{px} {py} L{px + dx * arm} {py}" fill="none" stroke="{esc(primary)}" stroke-width="5"/>'
+            for px, py, dx, dy in ((fpad, fpad, 1, 1), (480 - fpad, fpad, -1, 1), (fpad, 853 - fpad, 1, -1), (480 - fpad, 853 - fpad, -1, -1))
+        ) + "</g>"
+    elif style_variant == "underline":
+        frame = (
+            f'<rect x="{fpad}" y="{fpad}" width="{480 - 2 * fpad}" height="{853 - 2 * fpad}" rx="6" fill="none" stroke="{esc(secondary)}" stroke-width="2" stroke-opacity=".5"/>'
+            f'<rect x="{fpad}" y="{fpad}" width="{480 - 2 * fpad}" height="8" fill="{esc(secondary)}"/>'
+            f'<rect x="{fpad}" y="{853 - fpad - 8}" width="{480 - 2 * fpad}" height="8" fill="{esc(accent)}"/>'
+        )
+    elif style_variant == "panel":
+        frame = (
+            f'<rect x="{fpad}" y="{fpad}" width="{480 - 2 * fpad}" height="{853 - 2 * fpad}" rx="12" fill="{esc(surface)}" fill-opacity=".35"/>'
+            f'<rect x="{fpad}" y="{fpad}" width="12" height="{853 - 2 * fpad}" fill="{esc(primary)}"/>'
+            f'<rect x="{fpad}" y="{fpad}" width="{480 - 2 * fpad}" height="7" fill="{esc(secondary)}"/>'
+        )
+    else:
+        frame = f'<rect x="{fpad}" y="{fpad}" width="{480 - 2 * fpad}" height="{853 - 2 * fpad}" rx="22" fill="none" stroke="{esc(primary)}" stroke-width="3" stroke-opacity=".55"/>'
+    style_note = f"varied style · {style_variant} frame · new palette & motion" if varied else f"archetype · {archetype.lower()} · {style_variant} frame"
     return f'''<svg viewBox="0 0 480 853" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" role="img">
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{esc(bg)}"/><stop offset="0.5" stop-color="{esc(surface)}"/><stop offset="1" stop-color="#060a14"/></linearGradient>
@@ -262,6 +286,7 @@ def svg_preview(topic: str, notes: str = "") -> str:
 </defs>
 <rect width="480" height="853" fill="url(#bg)"/>
 <g stroke="rgba(255,255,255,0.05)">{''.join(f'<line x1="{x}" y1="0" x2="{x}" y2="853"/>' for x in range(0, 481, 40))}{''.join(f'<line x1="0" y1="{y}" x2="480" y2="{y}"/>' for y in range(0, 854, 40))}</g>
+{frame}
 <rect x="120" y="40" width="240" height="34" rx="17" fill="{esc(surface)}" stroke="{esc(primary)}"/>
 <text x="240" y="62" text-anchor="middle" fill="#cfdded" font-size="13">{status} · {scene_count} beats · 9:16</text>
 <path d="M240 96 C197 150 172 178 240 228 C308 178 283 150 240 96Z" fill="{esc(secondary)}" opacity=".18"/>
@@ -913,8 +938,18 @@ with right:
     else:
         preview_scene, frame_uri = 1, None
     st.markdown(phone_html(topic, frame_uri, director_notes), unsafe_allow_html=True)
+    plan = preview_plan(topic, notes=director_notes)
+    if frame_uri:
+        preview_label = f"rendered keyframe S{preview_scene}"
+    else:
+        preview_label = esc(
+            f"{plan.get('intent_label') or 'Topic'} · "
+            f"{str(plan.get('archetype') or 'pipeline').replace('_', ' ')} · "
+            f"{plan.get('style_variant') or 'rounded'} frame · "
+            f"{plan.get('motion') or 'flow'} motion · 9:16"
+        )
     st.markdown('<div style="text-align:center;font-size:11px;color:#8da0bd;margin-top:8px">'
-                f'Preview: {("rendered keyframe S" + str(preview_scene)) if frame_uri else "vector blueprint (9:16)"}</div></div>',
+                f'Preview: {preview_label}</div></div>',
                 unsafe_allow_html=True)
 
     st.markdown(
