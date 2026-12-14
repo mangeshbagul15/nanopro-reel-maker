@@ -84,10 +84,12 @@ def build_blueprint(
     voice: str = "hi-IN-MadhurNeural",
     format_ratio: str = "9:16",
     model: str = "auto_topic_matched",
+    notes: str = "",
 ) -> Dict[str, Any]:
     topic = " ".join(str(topic or "").split())
     if not topic:
         raise ValueError("Please enter a topic or scenario first.")
+    notes = str(notes or "").strip()
 
     emit(stage="blueprint", progress=8, message="Routing topic to the best visual engine...")
     t0 = time.perf_counter()
@@ -96,6 +98,7 @@ def build_blueprint(
         duration_mode=duration_mode,
         voice=voice,
         format_ratio=format_ratio,
+        notes=notes,
     )
     validate_new_timeline(timeline)
     timeline["scenes"] = [

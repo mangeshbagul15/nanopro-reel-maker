@@ -637,6 +637,23 @@ with st.sidebar:
         key="np_topic",
     )
 
+    director_notes = st.text_area(
+        "📝 Director Notes (optional)",
+        value="",
+        height=90,
+        key="np_notes",
+        placeholder=(
+            "Tumchya bhashet sūchana liha — e.g. 'juda animation pahije', "
+            "'ha effect nako, dusra vapar', 'green + minimal theme', "
+            "'JSON madhe title/effect badal'."
+        ),
+        help=(
+            "Optional. Hindi/Marathi/English madhe lihu shakta. AI Director hi notes "
+            "lakshāt gheun script (narration/title/blocks) banavto, ani notes madhil "
+            "keywords (colour/animation/effect) theme + assets nivedivar pan parinam kartil."
+        ),
+    )
+
     chosen_format = st.selectbox(
         "Format",
         ["9:16"],
@@ -725,6 +742,7 @@ if generate_clicked:
                 duration_mode=dur_pick[0],
                 voice=chosen_voice,
                 format_ratio=chosen_format,
+                notes=director_notes,
             )
             st.session_state.timeline = tl
             st.session_state.result = None

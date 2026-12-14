@@ -239,14 +239,22 @@ def _font_entry(fonts: List[Dict[str, Any]], rng: random.Random) -> Dict[str, st
     return {"path": str(reg_path), "bold_path": str(bold_path), "name": stem}
 
 
-def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequence[str] = ()) -> Dict[str, Any]:
+def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequence[str] = (), notes: str = "") -> Dict[str, Any]:
     """Choose the palette/background/icons/motion/captions/font/SFX for a topic.
 
     ``roles`` are the per-scene narrative roles (hook/content/summary/trap) used
     to pick a fitting caption component and SFX cue per scene.
+
+    ``notes`` is the creator's free-text direction; any asset keywords it carries
+    (e.g. "particle", "radar", "green", "minimal") bias the token ranking so
+    animation / effect / colour preferences are honoured. The RNG seed stays keyed
+    to the topic alone, so notes only re-rank candidates — they never scramble the
+    whole reel.
     """
     domain = domain if domain in _DOMAIN_COLORS else "general"
     tokens = topic_tokens(topic)
+    if str(notes).strip():
+        tokens = list(dict.fromkeys(tokens + topic_tokens(notes)))
     rng = random.Random(_seed(topic, domain))
     used: set = set()
     colors = _DOMAIN_COLORS[domain]

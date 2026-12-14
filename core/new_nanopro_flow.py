@@ -225,7 +225,7 @@ def _topic_risk(topic: str, terms: Sequence[str]) -> str:
     return f"Check {found} before production rollout" if found else ""
 
 
-def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str) -> Dict[str, Any]:
+def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes: str = "") -> Dict[str, Any]:
     """Attach manifest-selected assets to every scene.
 
     Deterministic per topic, so the same topic always renders the same reel while
@@ -233,7 +233,7 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str) -> Dic
     ``core.asset_selector`` (read from ``assets/manifest.json``).
     """
     roles = ["trap" if scene.get("risk_alerts") else str(scene.get("role") or "content") for scene in scenes]
-    selection = select_reel_assets(topic, domain, len(scenes), roles=roles)
+    selection = select_reel_assets(topic, domain, len(scenes), roles=roles, notes=notes)
     palette = selection["palette"]
     palette_list = [palette[k] for k in ("base", "surface", "primary", "secondary", "accent")]
     for idx, scene in enumerate(scenes):
@@ -350,7 +350,7 @@ def _llm_complete(prompt: str) -> str:
 
 
 def _llm_plan_scenes(
-    topic: str, scene_count: int, duration_mode: str, voice: str
+    topic: str, scene_count: int, duration_mode: str, voice: str, notes: str = ""
 ) -> Optional[List[Dict[str, Any]]]:
     """Ask the AI Director to author the real content for ``scene_count`` scenes.
 
@@ -386,7 +386,13 @@ def _llm_plan_scenes(
     prompt = (
         "You are NanoPro, a script writer for 9:16 vertical tech reels (Reels / Shorts).\n"
         f"TOPIC: {topic}\n"
-        f"Write EXACTLY {scene_count} scenes that genuinely teach this topic, in order "
+        + (
+            "DIRECTOR NOTES (the creator's own instructions, in Hindi/Marathi/English — obey "
+            "them strictly: if they ask for a different animation, style, colour, effect, tone or "
+            "wording, honour it in the on-screen text and the narration):\n" + str(notes).strip() + "\n"
+            if str(notes).strip() else ""
+        )
+        + f"Write EXACTLY {scene_count} scenes that genuinely teach this topic, in order "
         "(a hook, then the real explanation, then a takeaway).\n"
         + (pacing + "\n" if pacing else "")
         + "Return STRICT JSON only, no markdown:\n"
@@ -544,7 +550,7 @@ def _topic_domain(text: str) -> str:
     return best
 
 
-def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = "hi-IN-MadhurNeural", format_ratio: str = "9:16", reference_paths: Sequence[str] | None = None) -> Dict[str, Any]:
+def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = "hi-IN-MadhurNeural", format_ratio: str = "9:16", reference_paths: Sequence[str] | None = None, notes: str = "") -> Dict[str, Any]:
     """Create a New-only, topic-derived blueprint with no legacy router fallback.
 
     The number of stages is derived from topic complexity. Every visual is a
@@ -582,6 +588,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             "format_ratio": format_ratio,
             "art_style": "cinematic_enterprise_3d_reference_locked",
             "reference_locked": True,
+            "director_notes": notes,
             "scenes": scenes,
         }
         validate_new_timeline(timeline)
@@ -603,7 +610,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     stage_count = max(3, min(8, base_count + {"short": -1, "standard": 0, "deep_dive": 2}.get(str(duration_mode), 0)))
     # Ask the AI Director for the real content first; when it answers, the number
     # of scenes it returns becomes authoritative so the depth follows the topic.
-    plan = _llm_plan_scenes(text, stage_count, duration_mode, voice)
+    plan = _llm_plan_scenes(text, stage_count, duration_mode, voice, notes)
     if plan:
         stage_count = max(3, min(12, len(plan)))
     risk = _topic_risk(text, terms)
@@ -672,13 +679,14 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         "domain": domain,
         "format_ratio": format_ratio,
         "art_style": f"topic_{domain}",
+        "director_notes": notes,
         "scenes": scenes,
     }
     if plan:
         _apply_plan_to_scenes(scenes, plan)
     else:
         _apply_voice_language(scenes, text, voice)
-    selection = _inject_assets(scenes, text, domain)
+    selection = _inject_assets(scenes, text, domain, notes)
     timeline["assets"] = {
         "palette": selection["palette_entry"],
         "background": selection["background"],
@@ -701,7 +709,10 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
 
 def validate_new_timeline(timeline: Mapping[str, Any]) -> None:
     """Reject legacy engine/preset identifiers anywhere in a New blueprint."""
-    encoded = json.dumps(timeline, ensure_ascii=False, default=str).lower()
+    # ``director_notes`` is the creator's free text; it must never be scanned for
+    # engine/preset markers (they might innocently write words like "option 1").
+    scan = {k: v for k, v in timeline.items() if k != "director_notes"} if isinstance(timeline, Mapping) else timeline
+    encoded = json.dumps(scan, ensure_ascii=False, default=str).lower()
     for marker in LEGACY_MARKERS:
         if marker.lower() in encoded:
             raise ValueError(f"New NanoPro rejected legacy marker: {marker}")
