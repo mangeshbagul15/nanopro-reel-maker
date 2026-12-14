@@ -42,6 +42,22 @@ MISTRAL_API_KEY = _get_env_or_secret("MISTRAL_API_KEY")
 EDEN_AI_KEY = _get_env_or_secret("EDEN_AI_KEY")
 ELEVENLABS_API_KEY = _get_env_or_secret("ELEVENLABS_API_KEY")
 
+
+def set_runtime_keys(gemini: str = "", groq: str = "") -> None:
+    """Override the AI Director keys at runtime (e.g. from an in-app input field).
+
+    The engines re-read ``GEMINI_API_KEY`` / ``GROQ_API_KEY`` on every call
+    (``from core.config import ...`` happens inside the function), so updating
+    the module globals here switches the AI Director on for the current session
+    without a redeploy or a ``secrets.toml``.
+    """
+    global GEMINI_API_KEY, GROQ_API_KEY
+    if gemini:
+        GEMINI_API_KEY = gemini
+    if groq:
+        GROQ_API_KEY = groq
+
+
 # Cloudflare R2
 CF_ACCOUNT_ID = _get_env_or_secret("CLOUDFLARE_ACCOUNT_ID")
 CF_R2_ACCESS_KEY = _get_env_or_secret("CLOUDFLARE_R2_ACCESS_KEY")

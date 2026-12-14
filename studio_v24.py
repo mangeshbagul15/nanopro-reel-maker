@@ -41,6 +41,7 @@ from core.config import (  # noqa: E402
     OUTPUT_DIR,
     VIDEO_FPS,
     resolve_export_quality,
+    set_runtime_keys,
 )
 from core.new_nanopro_flow import (  # noqa: E402
     new_export_quality_options,
@@ -638,8 +639,21 @@ with st.sidebar:
                 '<div style="font-size:13px;font-weight:700;color:#cdd9ee;margin-bottom:8px">Reel Maker · v2.4 Enterprise</div>',
                 unsafe_allow_html=True)
 
-    ai_director_on = bool(GEMINI_API_KEY or GROQ_API_KEY)
-    ai_director_src = "Gemini" if GEMINI_API_KEY else "Groq"
+    with st.expander("🔑 AI Director API Keys", expanded=not (GEMINI_API_KEY or GROQ_API_KEY)):
+        st.caption(
+            "Gemini kivha Groq API key ithe paste kara — AI Director laun lagech ON hoil "
+            "(redeploy / secrets.toml nahi lagat). Blank thevlyaas environment/secrets madhil key vaparli jate."
+        )
+        in_gemini = st.text_input("Gemini API Key", value="", type="password", key="np_gemini_key", placeholder="AQ.Ab8… / AIza…")
+        in_groq = st.text_input("Groq API Key", value="", type="password", key="np_groq_key", placeholder="gsk_…")
+
+    # Runtime keys win over the environment/secrets values, so the AI Director
+    # can be switched on from the UI without a redeploy or a secrets file.
+    runtime_gemini = in_gemini.strip() or GEMINI_API_KEY
+    runtime_groq = in_groq.strip() or GROQ_API_KEY
+    set_runtime_keys(runtime_gemini, runtime_groq)
+    ai_director_on = bool(runtime_gemini or runtime_groq)
+    ai_director_src = "Gemini" if runtime_gemini else "Groq"
     st.markdown(
         '<div style="display:inline-block;font-size:11.5px;font-weight:700;padding:3px 10px;'
         'border-radius:20px;margin-bottom:10px;'
