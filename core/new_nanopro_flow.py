@@ -329,6 +329,99 @@ def _estimate_seconds(narration: str) -> float:
     return round(max(2.0, words / 2.4), 2)
 
 
+# --- Dynamic pacing ----------------------------------------------------------
+# Scene count and per-scene duration come only from the user's own inputs: how
+# deep the topic is, how much the director notes ask for, how long each scene's
+# spoken line actually is, and the chosen pacing mode. There is deliberately no
+# topic table and no per-topic branch — the same rules pace SQL, Python, AWS,
+# Kubernetes, RAG or anything typed next.
+_WORDS_PER_SEC = 2.4          # conservative conversational speaking rate
+_MIN_SCENE_SEC = 2.0          # never shorter than one clean caption beat
+_MAX_SCENE_SEC = 11.0         # never one endlessly long scene
+_PACE_CEILING: Dict[str, float] = {
+    "short": 45.0, "standard": 90.0, "deep_dive": 210.0, "auto": 120.0,
+}
+_SCENE_BOUNDS: Dict[str, Tuple[int, int]] = {
+    "short": (3, 5), "standard": (4, 8), "deep_dive": (6, 12), "auto": (3, 9),
+}
+# Relative on-screen time per narrative beat: the opening hook and the closing
+# takeaway stay snappy while the mechanism/execution beats get room to breathe.
+_BEAT_PACE: Dict[str, float] = {
+    "hook": 0.90, "mechanism": 1.10, "component": 1.00, "execution": 1.10,
+    "reliability": 1.00, "failure": 1.05, "tradeoff": 1.00,
+    "optimization": 1.05, "application": 1.00, "summary": 0.92,
+}
+# Domain-agnostic *complexity* descriptors (never topic names): they only signal
+# that the user asked for a broader explanation.
+_DEPTH_MARKERS = (
+    "architecture", "pipeline", "distributed", "end-to-end", "internals",
+    "performance", "optimization", "optimisation", "scaling", "migration",
+    "concurrency", "throughput", "latency", "tradeoff", "trade-off",
+    "comparison", "production", "advanced", "deep",
+)
+
+
+def _topic_depth(text: str, notes: str = "") -> int:
+    """Estimate how much explanation a topic needs from the user's own words.
+
+    Combines the number of distinct terms, how many ideas the topic packs
+    (separators/connectors), generic complexity descriptors, and how detailed
+    the director notes are. Every signal is domain-agnostic.
+    """
+    body = " ".join(str(text or "").split())
+    lowered = body.lower()
+    padded = f" {lowered} "
+    terms = _topic_terms(body)
+    separators = sum(lowered.count(sym) for sym in (",", ";", "/", "|", "&", "+"))
+    connectors = sum(1 for word in (" and ", " vs ", " versus ", " with ", " into ", " plus ") if word in padded)
+    markers = sum(1 for marker in _DEPTH_MARKERS if marker in lowered)
+    note_words = len([w for w in str(notes or "").split() if any(ch.isalnum() for ch in w)])
+    note_bonus = 2 if note_words >= 12 else (1 if note_words >= 5 else 0)
+    return len(terms) + separators + connectors + markers + note_bonus
+
+
+def _plan_scene_count(text: str, notes: str, duration_mode: str, terms: Sequence[str] | None = None) -> int:
+    """Choose a scene count from topic depth, director notes and pacing mode.
+
+    Deeper topics (more terms, more clauses, more complexity markers, richer
+    notes) earn more scenes; the pacing mode sets the floor/ceiling so the reel
+    stays inside 9:16 short-form bounds. No topic name is ever referenced.
+    """
+    lo, hi = _SCENE_BOUNDS.get(str(duration_mode or "auto").lower(), _SCENE_BOUNDS["auto"])
+    depth = _topic_depth(text, notes)
+    return int(max(lo, min(hi, lo + depth // 3)))
+
+
+def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str) -> float:
+    """Assign each scene a duration from its spoken length and narrative beat.
+
+    A scene's share follows its narration word count (falling back to its
+    on-screen labels) shaped by a small per-beat pacing factor, so scenes are
+    never identical slices. Per-scene and whole-reel values are clamped to safe
+    9:16 short-form bounds. Returns the total seconds.
+    """
+    if not scenes:
+        return 0.0
+    beats = _scene_beats([str(scene.get("role") or "content") for scene in scenes])
+    durations: List[float] = []
+    for idx, scene in enumerate(scenes):
+        narration = str(scene.get("narration") or scene.get("narration_hinglish") or "")
+        words = len([w for w in narration.split() if any(ch.isalnum() for ch in w)])
+        if words <= 0:
+            data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+            words = len(data.get("blocks") or []) or 3
+        seconds = max(_MIN_SCENE_SEC, words / _WORDS_PER_SEC) * _BEAT_PACE.get(beats[idx], 1.0)
+        durations.append(max(_MIN_SCENE_SEC, min(_MAX_SCENE_SEC, seconds)))
+    ceiling = _PACE_CEILING.get(str(duration_mode or "auto").lower(), _PACE_CEILING["auto"])
+    total = sum(durations)
+    if total > ceiling > 0:
+        factor = ceiling / total
+        durations = [max(_MIN_SCENE_SEC, min(_MAX_SCENE_SEC, value * factor)) for value in durations]
+    for scene, value in zip(scenes, durations):
+        scene["duration"] = round(value, 3)
+    return round(sum(durations), 3)
+
+
 def _apply_dynamic_narration(
     scenes: List[Dict[str, Any]], topic: str, domain_label: str, voice: str, notes: str = "", overwrite_english: bool = True
 ) -> List[Dict[str, Any]]:
@@ -679,11 +772,9 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     domain_palette = list(domain_profile.get("palette") or _DOMAIN_PROFILES["general"]["palette"])
     domain_archetypes = list(domain_profile.get("archetypes") or ["pipeline", "hub", "timeline"])
     domain_stages = list(domain_profile.get("stages") or _DOMAIN_PROFILES["general"]["stages"])
-    complexity = len(terms) + (2 if any(k in text.lower() for k in ("architecture", "pipeline", "distributed", "data engineering")) else 0)
-    base_count = max(3, min(8, 2 + (complexity + 1) // 2))
-    # The sidebar Duration control must actually change the reel: short/standard/
-    # deep_dive shift the number of scenes around the complexity-derived baseline.
-    stage_count = max(3, min(8, base_count + {"short": -1, "standard": 0, "deep_dive": 2}.get(str(duration_mode), 0)))
+    # Scene count scales with topic depth + director-notes detail and is bounded
+    # by the pacing mode, so the reel stays inside 9:16 short-form limits.
+    stage_count = _plan_scene_count(text, notes, duration_mode, terms)
     # Ask the AI Director for the real content first; when it answers, the number
     # of scenes it returns becomes authoritative so the depth follows the topic.
     plan = _llm_plan_scenes(text, stage_count, duration_mode, voice, notes)
@@ -762,11 +853,13 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         "font": selection["font"],
         "summary": asset_summary(selection),
     }
-    # Sequential pre-render timeline so the blueprint storyboard shows real
-    # start/end times instead of 0.00 (refined against measured TTS audio later).
+    # Pacing: give every scene a length derived from its own spoken line and
+    # narrative beat, then lay the scenes out end-to-end so the blueprint
+    # storyboard shows real start/end times (refined against measured TTS later).
+    _allocate_scene_durations(scenes, duration_mode)
     cursor = 0.0
     for scene in scenes:
-        dur = max(0.5, _num(scene.get("duration"), 3.0))
+        dur = max(_MIN_SCENE_SEC, _num(scene.get("duration"), _MIN_SCENE_SEC))
         scene["start_time"] = round(cursor, 3)
         cursor += dur
         scene["end_time"] = round(cursor, 3)
