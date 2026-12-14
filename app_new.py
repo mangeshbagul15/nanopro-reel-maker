@@ -219,32 +219,10 @@ with st.sidebar:
     )
 
     st.markdown("---")
-    st.markdown("### 🎨 Reference-Locked Visual Style")
-    st.caption("Use the approved ETL concept look instead of generic topic cards.")
-    st.session_state.setdefault("uni_reference_locked", True)
-    reference_locked = st.checkbox(
-        "Use cinematic ETL reference style",
-        key="uni_reference_locked",
-        help="Keeps the approved concept images as scene keyframes and animates them with zoom/pan.",
-    )
-    reference_paths = default_reference_paths() if reference_locked else []
-    uploaded_reference_files = st.file_uploader(
-        "Optional: add your own reference images",
-        type=["png", "jpg", "jpeg", "webp"],
-        accept_multiple_files=True,
-        key="uni_reference_uploads",
-        disabled=not reference_locked,
-    )
-    if reference_locked and uploaded_reference_files:
-        upload_dir = OUTPUT_DIR / "reference_uploads"
-        upload_dir.mkdir(parents=True, exist_ok=True)
-        for upload in uploaded_reference_files[:3]:
-            target = upload_dir / Path(upload.name).name
-            target.write_bytes(upload.getbuffer())
-            if str(target) not in reference_paths:
-                reference_paths.append(str(target))
-    if reference_locked:
-        st.success(f"{len(reference_paths)} reference image(s) locked to the ETL scene flow.")
+    st.markdown("### ⚡ Dedicated Data Engineering CI/CD Reel")
+    st.caption("Five dark-mode scenes only: Git Commit → CI checks → Staging → Production Warehouse → Schema Drift Trap → CTA. No presenter and no legacy diagrams.")
+    reference_locked = False
+    reference_paths = []
 
     st.markdown("---")
     st.link_button("↩️ Open Classic Studio (:8501)", "http://localhost:8501", width="stretch", type="secondary")
@@ -259,9 +237,10 @@ st.markdown(
 
 composer_col, action_col = st.columns([3.7, 1.05], gap="small")
 with composer_col:
+    st.session_state.setdefault("uni_topic_input", "Data Engineering CI/CD: Git Commit → pytest + sqlfluff → Staging → Production Warehouse")
     user_topic = st.text_input(
         "Topic or Scenario",
-        placeholder="Enter any topic, technical scenario, architecture breakdown, or story idea...",
+        placeholder="Data Engineering CI/CD topic...",
         key="uni_topic_input",
         label_visibility="collapsed",
     )

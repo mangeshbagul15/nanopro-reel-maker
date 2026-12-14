@@ -24,6 +24,59 @@ def _font(size: int, bold: bool = False):
     return ImageFont.load_default()
 
 
+def _cicd_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_scenes: int, width: int, height: int) -> Image.Image:
+    """Content-only CI/CD composition: five explicit visual layers, no presenter."""
+    vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    p = float(progress); phase = (p + scene_idx * .13) % 1.0
+    bg = Image.new("RGB", (width, height), (10, 14, 23)); d = ImageDraw.Draw(bg)
+    cyan, violet, mint, amber, white = (53, 225, 238), (155, 105, 255), (60, 220, 165), (245, 183, 76), (236, 244, 255)
+    # Layer 1: grid and ambient glows.
+    for x in range(0, width, max(48, width//12)): d.line((x, 0, x, height), fill=(18, 31, 49), width=1)
+    for y in range(0, height, max(48, height//20)): d.line((0, y, width, y), fill=(18, 31, 49), width=1)
+    glow = Image.new("RGBA", (width, height), (0,0,0,0)); gd = ImageDraw.Draw(glow)
+    gd.ellipse((int(width*.02), int(height*.16), int(width*.72), int(height*.66)), fill=(*cyan, 42)); gd.ellipse((int(width*.35), int(height*.18), int(width*1.1), int(height*.72)), fill=(*violet, 38))
+    glow = glow.filter(ImageFilter.GaussianBlur(int(width*.09))); bg.paste(glow,(0,0),glow); d = ImageDraw.Draw(bg)
+    pad = int(width*.085); d.rounded_rectangle((pad, int(height*.045), width-pad, int(height*.95)), radius=30, outline=(48, 73, 105), width=2)
+    d.text((pad+24, int(height*.075)), str(vd.get("kicker") or "DATA ENGINEERING · CI/CD"), font=_font(max(16,int(width*.016)), True), fill=cyan)
+    d.text((pad+24, int(height*.115)), _fit(str(vd.get("title") or "CI/CD PIPELINE"), 28), font=_font(max(30,int(width*.032)), True), fill=white)
+    d.text((pad+24, int(height*.165)), _fit(str(vd.get("subtitle") or "Content-only deployment flow"), 48), font=_font(max(16,int(width*.018))), fill=(155,177,206))
+    # Layer 2: nodes and glowing pipes.
+    labels = [str(vd.get(k) or "") for k in ("left_label", "mid_label", "right_label")]
+    labels = labels if all(labels) else ["GIT COMMIT", "AUTOMATED TESTS", "PRODUCTION WAREHOUSE"]
+    xs = [int(width*.22), int(width*.50), int(width*.78)]; ny = int(height*.37)
+    def pipe(x1,x2,col,offset):
+        d.line((x1+int(width*.07),ny,x2-int(width*.07),ny), fill=(*col,100), width=max(13,int(width*.018)))
+        d.line((x1+int(width*.07),ny,x2-int(width*.07),ny), fill=(*col,220), width=max(4,int(width*.005)))
+        for j in range(3):
+            t=(phase*1.25+offset+j*.28)%1; xx=int(x1+int(width*.07)+(x2-x1-int(width*.14))*t); d.ellipse((xx-9,ny-9,xx+9,ny+9), fill=col)
+    pipe(xs[0],xs[1],cyan,0); pipe(xs[1],xs[2],violet,.18)
+    for i,(x,label,col) in enumerate(zip(xs,labels,(cyan,mint,violet))):
+        dy=int(8*math.sin(2*math.pi*(phase+i*.22))); box=(x-int(width*.105),ny-int(height*.065)+dy,x+int(width*.105),ny+int(height*.065)+dy)
+        if i in (0,2):
+            d.ellipse((box[0],box[1],box[2],box[3]), fill=(16,27,44), outline=col, width=4)
+        else: d.rounded_rectangle(box, radius=18, fill=(16,27,44), outline=col, width=4)
+        d.text((x,ny+dy), _fit(label,19), anchor="mm", font=_font(max(15,int(width*.015)),True), fill=white)
+    # Layer 3: scanner, trails, sparks and independent packets.
+    scan_x = int(width*(.17 + .66*((phase*1.15)%1))); d.line((scan_x,int(height*.23),scan_x,int(height*.57)), fill=(*cyan,145), width=3)
+    for i in range(6):
+        t=(phase*.9+i*.17)%1; x=int(width*(.14+.72*t)); y=int(height*(.57+.04*math.sin(phase*8+i))); d.ellipse((x-8,y-8,x+8,y+8), fill=cyan if i%2==0 else violet)
+    for i in range(4):
+        x=int(width*(.24+i*.18)); y=int(height*(.62+.025*math.sin(phase*10+i))); d.line((x-24,y+16,x+18,y-16), fill=(*violet,150), width=3)
+    # Layer 4: glass code/callout card, safely above captions.
+    cx1,cx2=int(width*.12),int(width*.88); cy1,cy2=int(height*.60),int(height*.78)
+    d.rounded_rectangle((cx1+8,cy1+10,cx2+8,cy2+10), radius=20, fill=(3,7,15)); d.rounded_rectangle((cx1,cy1,cx2,cy2), radius=20, fill=(15,24,39), outline=(67,108,145), width=2)
+    d.text((cx1+22,cy1+20), "CI/CD YAML · pipeline.yml", font=_font(max(15,int(width*.016)),True), fill=(187,204,229))
+    d.text((cx1+22,cy1+58), str(vd.get("code_line") or "git push  ->  test  ->  deploy"), font=_font(max(18,int(width*.019)),True), fill=white)
+    status = str(vd.get("mid_label") or "PASSED"); d.rounded_rectangle((cx1+22,cy1+98,cx1+int(width*.34),cy1+138), radius=12, fill=(18,111,82), outline=mint, width=2); d.text((cx1+int(width*.18),cy1+118), _fit(status,18), anchor="mm", font=_font(max(15,int(width*.015)),True), fill=white)
+    d.rounded_rectangle((cx2-int(width*.34),cy1+98,cx2-22,cy1+138), radius=12, fill=(105,72,24), outline=amber, width=2); d.text((cx2-int(width*.23),cy1+118), _fit(str(vd.get("right_label") or "SCHEMA CHECK"),18), anchor="mm", font=_font(max(14,int(width*.014)),True), fill=white)
+    # Layer 5: caption-safe bar and progress scrubber.
+    cap = _fit(str(vd.get("layer_5_caption_focus") or vd.get("title") or "CI/CD"), 34)
+    d.rounded_rectangle((pad+12,int(height*.81),width-pad-12,int(height*.87)), radius=14, fill=(3,8,16), outline=(49,91,124), width=2); d.text((width//2,int(height*.84)), cap, anchor="mm", font=_font(max(17,int(width*.018)),True), fill=white)
+    sx1,sx2=int(width*.15),int(width*.85); sy=int(height*.90); d.line((sx1,sy,sx2,sy), fill=(60,78,105), width=6); d.line((sx1,sy,int(sx1+(sx2-sx1)*((scene_idx-1+p)/total_scenes)),sy), fill=cyan, width=6); d.ellipse((int(sx1+(sx2-sx1)*((scene_idx-1+p)/total_scenes))-9,sy-9,int(sx1+(sx2-sx1)*((scene_idx-1+p)/total_scenes))+9,sy+9), fill=white)
+    d.text((pad+20,int(height*.925)), f"SCENE {scene_idx}/{total_scenes} · NO PRESENTER", font=_font(max(13,int(width*.013)),True), fill=(121,150,181))
+    return bg
+
+
 def _fit(text: str, limit: int = 24) -> str:
     value = " ".join(str(text or "").split())
     return value if len(value) <= limit else value[: max(1, limit - 1)] + "…"
@@ -412,6 +465,17 @@ def _render_banking_three_frames(
     cannot break the app.
     """
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    if str(vd.get("style_key") or "") == "cicd_dark_layers":
+        spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
+        width = int(round(spec["width"] * max(1.0, float(res_scale or 1.0))))
+        height = int(round(spec["height"] * max(1.0, float(res_scale or 1.0))))
+        duration = max(0.05, float(scene.get("audio_duration_sec") or scene.get("duration") or 7.0)); count = max(2, round(duration * max(1, int(fps))))
+        out_dir = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"; out_dir.mkdir(parents=True, exist_ok=True)
+        for old in out_dir.glob("frame_*.*"): old.unlink(missing_ok=True)
+        ext = "png" if str(frame_ext).lower() == "png" else "jpg"; frames=[]
+        for n in range(count):
+            img = _cicd_canvas(scene, n/max(1,count-1), scene_idx, total_scenes, width, height); target=out_dir/f"frame_{n:05d}.{ext}"; img.save(target, quality=92) if ext=="jpg" else img.save(target); frames.append(target)
+        return frames
     # New NanoPro is the universal Data Engineer route. Keep the real
     # component-level Three.js world even when reference images are disabled;
     # the legacy flat topic-card renderer must not be used for this flow.

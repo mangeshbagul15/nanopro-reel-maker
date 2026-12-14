@@ -217,6 +217,42 @@ def _semantic_topic_blocks(topic: str) -> List[tuple[str, str, str]]:
     return []
 
 
+def _is_cicd_topic(topic: str) -> bool:
+    lowered = str(topic or "").lower().replace("–", "-")
+    return any(term in lowered for term in ("ci/cd", "cicd", "git push", "pytest", "sqlfluff", "schema drift", "airflow", "dbt", "production warehouse", "staging"))
+
+
+def _cicd_scenes(topic: str, voice: str) -> List[Dict[str, Any]]:
+    """Dedicated content-only CI/CD reel; no legacy diagrams or presenters."""
+    specs = [
+        ("CI/CD DATA PIPELINE", "Git Commit → Automated Tests → Staging → Production Warehouse", "git commit", "GIT COMMIT", "PUSH → TEST → DEPLOY", "CI/CD overview", "Data Engineering CI/CD Git Commit से शुरू होकर Staging और Production Warehouse तक जाता है।"),
+        ("CI CHECKS", "pytest · sqlfluff · schema validation", "automated tests", "PYTEST + SQLFLUFF", "PASSED", "SCHEMA VALIDATION", "CI में pytest, sqlfluff और schema validation contract को verify करते हैं।"),
+        ("CD DEPLOYMENT", "Airflow → dbt → Staging → Production Warehouse", "deployment", "AIRFLOW + DBT", "STAGING → PROD WAREHOUSE", "CONTROLLED RELEASE", "Checks pass होने पर Airflow और dbt staging से Production Warehouse तक deploy करते हैं।"),
+        ("SCHEMA DRIFT TRAP", "Contract changed · downstream risk", "schema drift", "SCHEMA DRIFT", "TRAP", "SCHEMA CHECK", "Schema drift में column बदलता है और downstream jobs fail हो सकती हैं। Schema check को gate बनाइए।"),
+        ("SHIP WITH CONFIDENCE", "Pipeline passed · save this workflow", "final status", "PIPELINE PASSED", "SAVE + FOLLOW", "PRO TIP", "Pipeline green है: tests passed, schema checked, warehouse updated. हा workflow save करा आणि follow करा।"),
+    ]
+    scenes = []
+    for idx, (title, subtitle, profile, left, mid, right, narration) in enumerate(specs, 1):
+        scenes.append({
+            "scene_id": idx, "role": "hook" if idx == 1 else ("summary" if idx == 5 else "content"),
+            "visual_type": "cicd_layered_scene", "routed_engine": "Auto (Topic-Matched)", "scene_tone": "dark_cicd_content_only",
+            "narration": narration, "narration_hinglish": narration, "duration": 7.0, "audio_duration_sec": 0.0,
+            "focus_coordinates": {"x": 0.5, "y": 0.45}, "zoom_direction": "in" if idx % 2 else "out", "zoom_start": 1.0, "zoom_end": 1.04,
+            "visual_data": {
+                "layout": "cicd_dark_layers", "topic": topic, "title": title, "subtitle": subtitle,
+                "nodes": [{"label": x} for x in (left, mid, right)], "blocks": [{"label": x, "text": x} for x in (left, mid, right)],
+                "motion_profile": profile, "layer_2_diagram": subtitle, "layer_3_motion_asset": "cyan-violet arrows, packets, scanner, sparks",
+                "layer_4_callout": right, "layer_5_caption_focus": title, "code_line": "git push  ->  test  ->  deploy",
+                "style_key": "cicd_dark_layers", "topic_family": "data_engineering_cicd", "kicker": "DATA ENGINEERING · CI/CD",
+                "left_label": left, "mid_label": mid, "right_label": right, "fault_label": right,
+            }, "risk_alerts": ["Schema contract gate required"] if idx == 4 else [],
+        })
+    if str(voice or "").lower().startswith(("hi-", "hindi")):
+        for scene in scenes:
+            scene["narration_hinglish"] = scene["narration"]
+    return scenes
+
+
 def _topic_risk(topic: str, terms: Sequence[str]) -> str:
     lowered = str(topic or "").lower()
     risk_words = ("failure", "fail", "risk", "pitfall", "bottleneck", "latency", "timeout", "duplicate", "loss", "security", "incident", "outage")
@@ -262,6 +298,11 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     text = " ".join(str(topic or "").split())
     if not text:
         raise ValueError("New NanoPro requires a non-empty topic")
+    if _is_cicd_topic(text):
+        scenes = _cicd_scenes(text, voice)
+        timeline = {"engine": "auto_topic_matched", "meta_director": {"engine_style": "auto_topic_matched", "pipeline": "Dedicated Data Engineering CI/CD", "topic": text, "voice": voice, "format_ratio": format_ratio, "duration_mode": duration_mode}, "topic": text, "format_ratio": format_ratio, "art_style": "cicd_dark_layers", "cicd_dedicated": True, "scenes": scenes}
+        validate_new_timeline(timeline)
+        return timeline
     if reference_paths:
         scenes = fixed_etl_scenes(text, reference_paths)
         semantic_steps = _semantic_topic_blocks(text)
@@ -385,6 +426,6 @@ def validate_new_timeline(timeline: Mapping[str, Any]) -> None:
                 raise ValueError("Reference mode scene is missing its reference asset")
         else:
             if scene.get("routed_engine") != "Auto (Topic-Matched)":
-                raise ValueError("New NanoPro scene contains a non-dynamic routed engine")
-            if scene.get("visual_type") != "topic_block":
+                raise ValueError("New NanoPro scene contains a non-isolated routed engine")
+            if scene.get("visual_type") not in {"topic_block", "cicd_layered_scene"}:
                 raise ValueError("New NanoPro scene contains a non-isolated visual type")
