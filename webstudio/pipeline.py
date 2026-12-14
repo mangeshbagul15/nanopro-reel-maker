@@ -31,13 +31,31 @@ from core.new_nanopro_flow import (  # noqa: E402
     rebuild_audio_timeline,
     validate_new_timeline,
 )
-from core.new_nanopro_renderer import render_new_scene_frames  # noqa: E402
-from core.renderer import render_final_reel  # noqa: E402
+from core.new_nanopro_renderer import render_fallback_scene_frames, render_new_scene_frames  # noqa: E402
+from core.renderer import active_encoder_label, last_encoder_label, render_final_reel  # noqa: E402
 from core.subtitles import generate_ass_subtitles  # noqa: E402
 from core.tone_engine import DEFAULT_TONE_KEY, collect_sfx_timeline  # noqa: E402
 from core.voice import generate_voiceover, get_audio_duration  # noqa: E402
 
 Emit = Callable[..., None]
+
+
+def _safe_int(value: Any, default: int) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _safe_float(value: Any, default: float) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _scene_duration(scene: Dict[str, Any]) -> float:
+    return max(0.05, _safe_float(scene.get("audio_duration_sec") or scene.get("duration"), 2.0))
 
 
 # ---------------------------------------------------------------------------
@@ -141,9 +159,13 @@ def render_reel(
         raise ValueError("No scenes found in the blueprint. Generate a blueprint first.")
 
     spec = resolve_export_quality(export_key, is_local=is_local)
-    fps = int(spec.get("fps") or VIDEO_FPS)
-    res_scale = float(spec.get("res_scale") or 1.0)
-    frame_ext = str(spec.get("frame_ext") or "jpg")
+    fps = _safe_int(spec.get("fps"), VIDEO_FPS)
+    if fps < 15 or fps > 120:
+        fps = VIDEO_FPS
+    res_scale = _safe_float(spec.get("res_scale"), 1.0)
+    if res_scale <= 0:
+        res_scale = 1.0
+    frame_ext = "png" if str(spec.get("frame_ext") or "jpg").strip().lower() == "png" else "jpg"
     fmt_spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
     out_w = int(round(fmt_spec["width"] * res_scale))
     out_h = int(round(fmt_spec["height"] * res_scale))
@@ -176,30 +198,59 @@ def render_reel(
         shutil.rmtree(old_dir, ignore_errors=True)
     total_scenes = len(aligned_scenes)
     frame_dirs = [OUTPUT_DIR / f"scene_{i + 1:02d}_frames" for i in range(total_scenes)]
+    scene_fallbacks: List[int] = []
     emit(stage="frames", progress=42, message=f"Rendering {total_scenes} scenes @ {fps} FPS...")
 
     for i, sc in enumerate(aligned_scenes):
-        sc_start = float(sc.get("start_time", 0.0))
-        sc_end = float(sc.get("end_time", sc_start + float(sc.get("duration", 5.0))))
+        sc_start = _safe_float(sc.get("start_time"), 0.0)
+        sc_end = _safe_float(sc.get("end_time"), sc_start + _scene_duration(sc))
         sc_words = [
             w for w in word_timestamps
-            if sc_start - 0.1 <= float(w.get("start", 0.0)) <= sc_end + 0.1
+            if sc_start - 0.1 <= _safe_float(w.get("start"), 0.0) <= sc_end + 0.1
         ]
-        render_new_scene_frames(
-            sc,
-            i + 1,
-            total_scenes=total_scenes,
-            format_ratio="9:16",
-            scene_words=sc_words,
-            fps=fps,
-            res_scale=res_scale,
-            frame_ext=frame_ext,
-        )
+        try:
+            render_new_scene_frames(
+                sc,
+                i + 1,
+                total_scenes=total_scenes,
+                format_ratio="9:16",
+                scene_words=sc_words,
+                fps=fps,
+                res_scale=res_scale,
+                frame_ext=frame_ext,
+            )
+        except Exception as exc:  # noqa: BLE001 - one bad scene must never abort the reel
+            print(f"[Pipeline] Scene {i + 1} render failed ({exc}); emitting fallback frames.")
+            scene_fallbacks.append(i + 1)
+            render_fallback_scene_frames(
+                i + 1, total_scenes, duration=_scene_duration(sc),
+                fps=fps, res_scale=res_scale, frame_ext=frame_ext, note="scene recovery",
+            )
+        if not any(frame_dirs[i].glob("frame_*.*")):
+            print(f"[Pipeline] Scene {i + 1} produced no frames; emitting fallback frames.")
+            if (i + 1) not in scene_fallbacks:
+                scene_fallbacks.append(i + 1)
+            render_fallback_scene_frames(
+                i + 1, total_scenes, duration=_scene_duration(sc),
+                fps=fps, res_scale=res_scale, frame_ext=frame_ext, note="scene recovery",
+            )
         pct = 42 + int(38 * (i + 1) / max(1, total_scenes))
         emit(stage="frames", progress=pct, message=f"Rendered scene {i + 1}/{total_scenes}")
 
+    if scene_fallbacks:
+        emit(
+            stage="frames",
+            progress=80,
+            message=f"Fallback frames used for scene(s) {', '.join(map(str, scene_fallbacks))}",
+        )
+
     # --- 3. Captions + SFX + MP4 encode -------------------------------------
-    emit(stage="encode", progress=82, message="Syncing captions, SFX mix & encoding MP4...")
+    enc_label = active_encoder_label(spec)
+    emit(
+        stage="encode",
+        progress=82,
+        message=f"Encoding {out_w}x{out_h} @ {fps} FPS · {enc_label}",
+    )
     subtitles_path = generate_ass_subtitles(
         word_timestamps,
         format_ratio=format_ratio,
@@ -227,7 +278,8 @@ def render_reel(
         fps=fps,
         export_spec=spec,
     )
-    emit(stage="encode", progress=100, message=f"Reel ready in {time.perf_counter() - t0:.1f}s")
+    used_encoder = last_encoder_label() or enc_label
+    emit(stage="encode", progress=100, message=f"Reel ready in {time.perf_counter() - t0:.1f}s · {used_encoder}")
 
     timeline["scenes"] = aligned_scenes
     timeline["audio_duration_sec"] = round(audio_duration, 2)
@@ -243,6 +295,8 @@ def render_reel(
         "words": len(word_timestamps),
         "resolution": f"{out_w}x{out_h}",
         "fps": fps,
+        "encoder": used_encoder,
+        "fallback_scenes": scene_fallbacks,
         "elapsed_sec": round(time.perf_counter() - t0, 1),
         "timeline": timeline,
         "frame_dirs": [d.name for d in frame_dirs],

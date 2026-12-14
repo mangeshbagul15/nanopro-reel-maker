@@ -435,6 +435,78 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     return img
 
 
+def _safe_save_frame(img: Image.Image, target: Path, ext: str) -> bool:
+    """Persist one frame, returning False instead of raising on a write/encode error."""
+    try:
+        if ext == "jpg":
+            img.convert("RGB").save(target, quality=92)
+        else:
+            img.convert("RGB").save(target)
+        return True
+    except Exception:
+        return False
+
+
+def _fallback_frame(width: int, height: int, scene_idx: int, total_scenes: int, note: str = "") -> Image.Image:
+    """Neutral, topic-agnostic safety frame so a scene never renders blank or corrupt."""
+    img = Image.new("RGB", (width, height), (9, 16, 30))
+    d = ImageDraw.Draw(img)
+    for y in range(height):
+        t = y / max(1, height - 1)
+        d.line((0, y, width, y), fill=(10 + int(12 * t), 22 + int(18 * t), 42 + int(26 * t)))
+    d.rounded_rectangle(
+        (int(width * .08), int(height * .06), int(width * .92), int(height * .94)),
+        radius=max(12, int(width * .03)), outline=(48, 96, 138), width=max(2, int(width * .004)),
+    )
+    d.text((int(width * .12), int(height * .105)), "NanoPro", font=_font(max(20, int(width * .03)), True), fill=(226, 240, 255))
+    d.text((int(width * .12), int(height * .16)), _fit(note or "Rendering fallback frame", 40), font=_font(max(15, int(width * .019))), fill=(150, 182, 214))
+    d.text((int(width * .12), int(height * .90)), f"SCENE {scene_idx}/{total_scenes}", font=_font(max(13, int(width * .015)), True), fill=(120, 150, 181))
+    return img
+
+
+def _scene_frame_count(duration: float, fps: int) -> int:
+    return max(2, int(round(max(0.05, float(duration or 1.0)) * max(1, int(fps)))))
+
+
+def _write_frames(out_dir: Path, ext: str, frames: List[Path], count: int, base: Image.Image) -> List[Path]:
+    """Write ``count`` fallback frames unless the directory already has usable frames."""
+    if not frames:
+        for frame_no in range(count):
+            target = out_dir / f"frame_{frame_no:05d}.{ext}"
+            if not _safe_save_frame(base, target, ext):
+                target.unlink(missing_ok=True)
+                continue
+            frames.append(target)
+    return frames
+
+
+def render_fallback_scene_frames(
+    scene_idx: int,
+    total_scenes: int,
+    duration: float = 2.0,
+    fps: int = 30,
+    res_scale: float = 1.0,
+    frame_ext: str = "jpg",
+    note: str = "",
+) -> List[Path]:
+    """Emit neutral placeholder frames for a scene whose real render failed.
+
+    Keeps the concat timeline and audio sync intact (frame count tracks ``duration``)
+    and upholds the 9:16 contract without any topic-specific content.
+    """
+    spec = FORMAT_SPECS.get("9:16", FORMAT_SPECS["9:16"])
+    scale = max(1.0, float(res_scale or 1.0))
+    width = int(round(spec["width"] * scale))
+    height = int(round(spec["height"] * scale))
+    ext = "png" if str(frame_ext).lower() == "png" else "jpg"
+    out_dir = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old in out_dir.glob("frame_*.*"):
+        old.unlink(missing_ok=True)
+    base = _fallback_frame(width, height, scene_idx, total_scenes, note or "scene fallback")
+    return _write_frames(out_dir, ext, [], _scene_frame_count(duration, fps), base)
+
+
 def _render_topic_frames(
     scene: Dict[str, Any],
     scene_idx: int,
@@ -449,7 +521,7 @@ def _render_topic_frames(
     width = int(round(spec["width"] * scale))
     height = int(round(spec["height"] * scale))
     duration = max(0.05, float(scene.get("audio_duration_sec") or scene.get("duration") or 1.0))
-    count = max(2, round(duration * max(1, int(fps))))
+    count = _scene_frame_count(duration, fps)
     out_dir = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("frame_*.*"):
@@ -457,13 +529,21 @@ def _render_topic_frames(
     ext = "png" if str(frame_ext).lower() == "png" else "jpg"
     frames: List[Path] = []
     for frame_no in range(count):
-        img = _topic_canvas(scene, frame_no / max(1, count - 1), scene_idx, total_scenes, width, height)
+        try:
+            img = _topic_canvas(scene, frame_no / max(1, count - 1), scene_idx, total_scenes, width, height)
+        except Exception:
+            img = _fallback_frame(width, height, scene_idx, total_scenes, "canvas recovery")
         target = out_dir / f"frame_{frame_no:05d}.{ext}"
-        if ext == "jpg":
-            img.save(target, quality=92)
-        else:
-            img.save(target)
+        if not _safe_save_frame(img, target, ext):
+            if not _safe_save_frame(_fallback_frame(width, height, scene_idx, total_scenes, "frame recovery"), target, ext):
+                target.unlink(missing_ok=True)
+                continue
         frames.append(target)
+    if not frames:
+        frames = _write_frames(
+            out_dir, ext, frames, count,
+            _fallback_frame(width, height, scene_idx, total_scenes, "scene recovery"),
+        )
     return frames
 
 
@@ -998,7 +1078,7 @@ def render_new_scene_frames(
     width = int(round(spec["width"] * max(1.0, float(res_scale or 1.0))))
     height = int(round(spec["height"] * max(1.0, float(res_scale or 1.0))))
     duration = max(0.05, float(scene.get("audio_duration_sec") or scene.get("duration") or 1.0))
-    count = max(2, round(duration * max(1, int(fps))))
+    count = _scene_frame_count(duration, fps)
     out_dir = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("frame_*.*"):
@@ -1017,79 +1097,82 @@ def render_new_scene_frames(
     body_font = _font(max(18, int(width * 0.022)))
     small_font = _font(max(14, int(width * 0.016)))
     frames: List[Path] = []
+
+    def _finish(img_obj: Image.Image, target: Path) -> None:
+        """Persist a composed frame, substituting a fallback if the write fails."""
+        if _safe_save_frame(img_obj, target, ext):
+            frames.append(target)
+        elif _safe_save_frame(_fallback_frame(width, height, scene_idx, total_scenes, "frame recovery"), target, ext):
+            frames.append(target)
+        else:
+            target.unlink(missing_ok=True)
+
     for frame_no in range(count):
-        p = frame_no / max(1, count - 1)
-        zoom = zoom_a + (zoom_b - zoom_a) * (0.5 - 0.5 * math.cos(math.pi * p))
-        reference_path = str(data.get("reference_asset") or "")
-        reference = _reference_image(reference_path) if reference_path else None
-        is_banking_vector = str(data.get("topic_family") or "") == "banking_data_engineering"
-        if is_banking_vector:
-            img = _banking_3d_canvas(scene, p, scene_idx, total_scenes, width, height)
-        elif reference is not None:
-            img = _reference_canvas(reference, width, height, p, focus)
-        else:
-            img = Image.new("RGB", (width, height), (6, 15, 29))
-            # Cohesive canvas gradient for the generic mode.
-            for y in range(height):
-                mix = y / max(1, height - 1)
-                ImageDraw.Draw(img).line((0, y, width, y), fill=(7, int(17 + 14 * mix), int(34 + 23 * mix)))
-        draw = ImageDraw.Draw(img)
-        if is_banking_vector:
-            target = out_dir / f"frame_{frame_no:05d}.{ext}"
-            if ext == "jpg":
-                img.save(target, quality=92)
-            else:
-                img.save(target)
-            frames.append(target)
-            continue
-        rail = int(width * 0.08)
-        draw.rounded_rectangle((rail, int(height * .06), width - rail, int(height * .94)), radius=28, outline=(37, 72, 111), width=3)
-        mode_label = "REFERENCE-LOCKED ETL EXPLAINER" if reference is not None else "NEW NANOPRO · AUTO TOPIC-MATCHED"
-        draw.text((rail + 26, int(height * .085)), mode_label, font=small_font, fill=(125, 218, 225))
-        draw.text((rail + 26, int(height * .125)), _fit(str(data.get("title") or "Topic flow"), 34), font=title_font, fill=(228, 241, 255))
-        draw.text((rail + 26, int(height * .17)), _fit(str(data.get("subtitle") or "Continuous canvas"), 48), font=body_font, fill=(147, 178, 214))
-        # Legacy reference scenes keep the approved visual as the anchor while motion overlays
-        # animate data pulses, nodes, records, checks, bars and stage transitions. Banking scenes
-        # use the vector canvas above so the approved image is never the moving subject.
-        if reference is not None and not is_banking_vector:
-            img = _draw_motion_overlays(img, str(data.get("motion_profile") or "etl_signal"), p, scene_idx, width, height)
-            draw = ImageDraw.Draw(img)
-            draw.rounded_rectangle((rail + 18, int(height * .72), width - rail - 18, int(height * .84)), radius=18, fill=(3, 12, 24), outline=(52, 127, 158), width=2)
-            draw.text((rail + 42, int(height * .745)), _fit(str(data.get("title") or "ETL change"), 42), font=body_font, fill=(240, 250, 255))
-            draw.text((rail + 42, int(height * .795)), _fit(str(data.get("subtitle") or "Controlled impact assessment"), 58), font=small_font, fill=(164, 218, 235))
-
-        # Surrounding blocks stay visible but dimmed in the generic mode.
-        if reference is not None and not is_banking_vector:
-            draw.text((rail + 26, int(height * .895)), f"Scene {scene_idx}/{total_scenes} · reference locked · camera zoom synced", font=small_font, fill=(104, 190, 210))
-            target = out_dir / f"frame_{frame_no:05d}.{ext}"
-            if ext == "jpg":
-                img.save(target, quality=92)
-            else:
-                img.save(target)
-            frames.append(target)
-            continue
-
-        center_x, center_y = width * fx, height * (0.30 + 0.42 * fy)
-        gap = width * 0.045
-        block_w, block_h = width * 0.68, height * 0.105
-        start_y = center_y - (len(labels) - 1) * (block_h + gap) / 2
-        for idx, label in enumerate(labels):
-            y = start_y + idx * (block_h + gap)
-            is_focus = idx == (scene_idx - 1) % len(labels)
-            alpha = 255 if is_focus else 70
-            fill = (20, 126, 190) if is_focus else (18, 42, 66)
-            outline = (95, 224, 255) if is_focus else (40, 76, 110)
-            # Pillow RGB has no alpha compositing need here; dimmed colors express focus.
-            draw.rounded_rectangle((center_x - block_w / 2, y - block_h / 2, center_x + block_w / 2, y + block_h / 2), radius=18, fill=fill, outline=outline, width=4 if is_focus else 2)
-            draw.text((center_x, y - 12), _fit(label, 30), anchor="mm", font=body_font, fill=(238, 249, 255) if is_focus else (106, 132, 159))
-            if idx < len(labels) - 1:
-                draw.line((center_x, y + block_h / 2 + 5, center_x, y + block_h / 2 + gap - 5), fill=(66, 112, 155) if is_focus else (28, 53, 78), width=3)
-        draw.text((rail + 26, int(height * .86)), f"Step {scene_idx}/{total_scenes}  ·  {zoom:.2f}×  ·  audio {duration:.2f}s", font=small_font, fill=(152, 193, 228))
-        draw.text((rail + 26, int(height * .895)), "One focused block · surroundings softly dimmed · zoom synced to narration", font=small_font, fill=(104, 143, 180))
         target = out_dir / f"frame_{frame_no:05d}.{ext}"
-        if ext == "jpg":
-            img.save(target, quality=92)
-        else:
-            img.save(target)
-        frames.append(target)
+        try:
+            p = frame_no / max(1, count - 1)
+            zoom = zoom_a + (zoom_b - zoom_a) * (0.5 - 0.5 * math.cos(math.pi * p))
+            reference_path = str(data.get("reference_asset") or "")
+            reference = _reference_image(reference_path) if reference_path else None
+            is_banking_vector = str(data.get("topic_family") or "") == "banking_data_engineering"
+            if is_banking_vector:
+                img = _banking_3d_canvas(scene, p, scene_idx, total_scenes, width, height)
+            elif reference is not None:
+                img = _reference_canvas(reference, width, height, p, focus)
+            else:
+                img = Image.new("RGB", (width, height), (6, 15, 29))
+                # Cohesive canvas gradient for the generic mode.
+                for y in range(height):
+                    mix = y / max(1, height - 1)
+                    ImageDraw.Draw(img).line((0, y, width, y), fill=(7, int(17 + 14 * mix), int(34 + 23 * mix)))
+            if is_banking_vector:
+                _finish(img, target)
+                continue
+            draw = ImageDraw.Draw(img)
+            rail = int(width * 0.08)
+            draw.rounded_rectangle((rail, int(height * .06), width - rail, int(height * .94)), radius=28, outline=(37, 72, 111), width=3)
+            mode_label = "REFERENCE-LOCKED ETL EXPLAINER" if reference is not None else "NEW NANOPRO · AUTO TOPIC-MATCHED"
+            draw.text((rail + 26, int(height * .085)), mode_label, font=small_font, fill=(125, 218, 225))
+            draw.text((rail + 26, int(height * .125)), _fit(str(data.get("title") or "Topic flow"), 34), font=title_font, fill=(228, 241, 255))
+            draw.text((rail + 26, int(height * .17)), _fit(str(data.get("subtitle") or "Continuous canvas"), 48), font=body_font, fill=(147, 178, 214))
+            # Legacy reference scenes keep the approved visual as the anchor while motion overlays
+            # animate data pulses, nodes, records, checks, bars and stage transitions. Banking scenes
+            # use the vector canvas above so the approved image is never the moving subject.
+            if reference is not None and not is_banking_vector:
+                img = _draw_motion_overlays(img, str(data.get("motion_profile") or "etl_signal"), p, scene_idx, width, height)
+                draw = ImageDraw.Draw(img)
+                draw.rounded_rectangle((rail + 18, int(height * .72), width - rail - 18, int(height * .84)), radius=18, fill=(3, 12, 24), outline=(52, 127, 158), width=2)
+                draw.text((rail + 42, int(height * .745)), _fit(str(data.get("title") or "ETL change"), 42), font=body_font, fill=(240, 250, 255))
+                draw.text((rail + 42, int(height * .795)), _fit(str(data.get("subtitle") or "Controlled impact assessment"), 58), font=small_font, fill=(164, 218, 235))
+
+            # Surrounding blocks stay visible but dimmed in the generic mode.
+            if reference is not None and not is_banking_vector:
+                draw.text((rail + 26, int(height * .895)), f"Scene {scene_idx}/{total_scenes} · reference locked · camera zoom synced", font=small_font, fill=(104, 190, 210))
+                _finish(img, target)
+                continue
+
+            center_x, center_y = width * fx, height * (0.30 + 0.42 * fy)
+            gap = width * 0.045
+            block_w, block_h = width * 0.68, height * 0.105
+            start_y = center_y - (len(labels) - 1) * (block_h + gap) / 2
+            for idx, label in enumerate(labels):
+                y = start_y + idx * (block_h + gap)
+                is_focus = idx == (scene_idx - 1) % len(labels)
+                fill = (20, 126, 190) if is_focus else (18, 42, 66)
+                outline = (95, 224, 255) if is_focus else (40, 76, 110)
+                # Pillow RGB has no alpha compositing need here; dimmed colors express focus.
+                draw.rounded_rectangle((center_x - block_w / 2, y - block_h / 2, center_x + block_w / 2, y + block_h / 2), radius=18, fill=fill, outline=outline, width=4 if is_focus else 2)
+                draw.text((center_x, y - 12), _fit(label, 30), anchor="mm", font=body_font, fill=(238, 249, 255) if is_focus else (106, 132, 159))
+                if idx < len(labels) - 1:
+                    draw.line((center_x, y + block_h / 2 + 5, center_x, y + block_h / 2 + gap - 5), fill=(66, 112, 155) if is_focus else (28, 53, 78), width=3)
+            draw.text((rail + 26, int(height * .86)), f"Step {scene_idx}/{total_scenes}  ·  {zoom:.2f}×  ·  audio {duration:.2f}s", font=small_font, fill=(152, 193, 228))
+            draw.text((rail + 26, int(height * .895)), "One focused block · surroundings softly dimmed · zoom synced to narration", font=small_font, fill=(104, 143, 180))
+            _finish(img, target)
+        except Exception:
+            _finish(_fallback_frame(width, height, scene_idx, total_scenes, "scene recovery"), target)
+    if not frames:
+        frames = _write_frames(
+            out_dir, ext, frames, count,
+            _fallback_frame(width, height, scene_idx, total_scenes, "scene recovery"),
+        )
     return frames

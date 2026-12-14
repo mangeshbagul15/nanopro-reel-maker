@@ -6,6 +6,30 @@ from typing import Any, Dict, List, Optional
 from core.config import FFMPEG_EXE, VIDEO_WIDTH, VIDEO_HEIGHT, VIDEO_FPS, OUTPUT_DIR, SFX_DIR
 
 _CACHED_ENCODER_MAP: Dict[str, List[str]] = {}
+_ENCODER_LABELS: Dict[str, str] = {}
+_LAST_ENCODER_LABEL: str = ""
+
+def _spec_key(export_spec: Optional[Dict[str, Any]] = None) -> str:
+    """Stable cache key for a quality spec (NVENC CQ / bitrate / x264 CRF)."""
+    spec = dict(export_spec or {})
+    cq = str(spec.get("nvenc_cq") or "16")
+    bv = str(spec.get("nvenc_bv") or "12M")
+    crf = str(spec.get("x264_crf") or "16")
+    return f"{cq}|{bv}|{crf}"
+
+def active_encoder_label(export_spec: Optional[Dict[str, Any]] = None) -> str:
+    """Return the encoder that will be used for ``export_spec`` (detects & caches).
+
+    Safe to call before encoding to surface dry-run status; the detection result is
+    cached so the real encode re-uses it without re-probing FFmpeg.
+    """
+    spec = dict(export_spec or {})
+    _get_encoder_args(spec)
+    return _ENCODER_LABELS.get(_spec_key(spec), "libx264 High Profile (software)")
+
+def last_encoder_label() -> str:
+    """Label of the encoder actually used by the most recent :func:`render_final_reel`."""
+    return _LAST_ENCODER_LABEL
 
 def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]:
     """
@@ -16,7 +40,7 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
     cq = str(spec.get("nvenc_cq") or "16")
     bv = str(spec.get("nvenc_bv") or "12M")
     crf = str(spec.get("x264_crf") or "16")
-    cache_key = f"{cq}|{bv}|{crf}"
+    cache_key = _spec_key(spec)
     if cache_key in _CACHED_ENCODER_MAP:
         return _CACHED_ENCODER_MAP[cache_key]
 
@@ -54,11 +78,14 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
             if res.returncode == 0:
                 print(f"[Renderer] Active Video Encoder: {name}")
                 _CACHED_ENCODER_MAP[cache_key] = args
+                _ENCODER_LABELS[cache_key] = name
                 return _CACHED_ENCODER_MAP[cache_key]
         except Exception:
             continue
 
     _CACHED_ENCODER_MAP[cache_key] = ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", "12", "-g", "60", "-threads", "2", "-x264-params", "ref=2:bframes=2:rc-lookahead=6:sync-lookahead=0:aq-mode=1", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"]
+    _ENCODER_LABELS[cache_key] = "libx264 High Profile (CRF 12 · ultimate fallback)"
+    print(f"[Renderer] Active Video Encoder: {_ENCODER_LABELS[cache_key]}")
     return _CACHED_ENCODER_MAP[cache_key]
 
 BGM_TRACK_MAP = {
@@ -84,6 +111,7 @@ def render_final_reel(
     Assembles all scene image frames, audio, micro-SFX cues, selected BGM track/volume,
     and karaoke subtitles into a polished MP4 video using high-speed FFmpeg encoding.
     """
+    global _LAST_ENCODER_LABEL
     eff_fps = max(15, int((export_spec or {}).get("fps") or fps or VIDEO_FPS))
     timestamp = int(time.time())
     if not output_filename:
@@ -96,8 +124,17 @@ def render_final_reel(
     frames: List[Path] = []
     runs: List[tuple[Path, int]] = []
     for scene_dir in all_scene_frame_dirs:
+        if not scene_dir.exists():
+            print(f"[Renderer] Frame dir missing, skipping: {scene_dir.name}")
+            continue
         sc_frames = sorted([p for p in scene_dir.iterdir() if p.name.startswith("frame_") and p.suffix.lower() in [".jpg", ".png", ".jpeg"]])
         frames.extend(sc_frames)
+
+    if not frames:
+        raise RuntimeError(
+            "No rendered frames were found for any scene — nothing to encode. "
+            "Each scene should have produced at least one fallback frame."
+        )
 
     def _frame_sig(p: Path):
         try:
@@ -151,6 +188,8 @@ def render_final_reel(
             pass
 
     encoder_args = _get_encoder_args(eff_spec)
+    _LAST_ENCODER_LABEL = _ENCODER_LABELS.get(_spec_key(eff_spec), "libx264 High Profile (software)")
+    print(f"[Renderer] Encoding {len(frames)} frames @ {eff_fps} FPS · {_LAST_ENCODER_LABEL}")
 
     # Build High-Speed Single-Pass FFmpeg Command (single-thread PNG decode prevents ENOMEM on 4K frame sequences)
     inputs = [
