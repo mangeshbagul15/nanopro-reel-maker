@@ -51,7 +51,6 @@ from webstudio.pipeline import build_blueprint, render_reel, scene_storyboard  #
 IS_LOCAL = sys.platform == "win32"
 MANIFEST_PATH = BASE_DIR / "assets" / "manifest.json"
 CONFIG_PATH = BASE_DIR / "config.json"
-SAMPLE_PATH = BASE_DIR / "scenes.json"
 
 TIMELINE_LANES: List[Tuple[str, str]] = [
     ("▤", "Layer 1: Ambient BG"),
@@ -97,14 +96,6 @@ def load_config() -> Dict[str, Any]:
         return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     except Exception:
         return {}
-
-
-@st.cache_data(show_spinner=False)
-def load_sample() -> Dict[str, Any]:
-    try:
-        return json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
-    except Exception:
-        return {"scenes": []}
 
 
 def normalize_scene(sc: Dict[str, Any], i: int) -> Dict[str, Any]:
@@ -547,7 +538,13 @@ with st.sidebar:
         key="np_topic",
     )
 
-    chosen_format = st.selectbox("Format", ["9:16", "16:9", "1:1"], index=0, key="np_format")
+    chosen_format = st.selectbox(
+        "Format",
+        ["9:16"],
+        index=0,
+        key="np_format",
+        help="NanoPro renders vertical 9:16 reels (Instagram Reels / Shorts / TikTok).",
+    )
 
     duration_opts = [
         ("auto", "⚡ Dynamic / Auto (Zero Scene Limit • AI Decides)"),
@@ -647,7 +644,7 @@ if generate_clicked:
 
 # current state
 timeline = st.session_state.get("timeline")
-rows = rows_from_timeline(timeline) or rows_from_timeline(load_sample())
+rows = rows_from_timeline(timeline)
 
 if st.session_state.get("result"):
     frame_uri = None
@@ -690,8 +687,8 @@ with center:
         st.markdown(timeline_html(rows), unsafe_allow_html=True)
 
     with tab_json:
-        payload = {"config": config, "timeline": timeline or load_sample()}
-        st.caption("config.json + scenes.json / live blueprint (JSON)")
+        payload = {"config": config, "timeline": timeline or {}}
+        st.caption("config.json + live blueprint (JSON)")
         st.code(json.dumps(payload, indent=2, ensure_ascii=False), language="json")
 
     with tab_assets:

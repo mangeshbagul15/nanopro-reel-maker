@@ -82,6 +82,234 @@ def _fit(text: str, limit: int = 24) -> str:
     return value if len(value) <= limit else value[: max(1, limit - 1)] + "…"
 
 
+def _hex_rgb(value: Any, fallback: tuple[int, int, int] = (56, 189, 248)) -> tuple[int, int, int]:
+    text = str(value or "").strip().lstrip("#")
+    if len(text) == 3:
+        text = "".join(ch * 2 for ch in text)
+    if len(text) != 6:
+        return fallback
+    try:
+        return (int(text[0:2], 16), int(text[2:4], 16), int(text[4:6], 16))
+    except ValueError:
+        return fallback
+
+
+def _shade(color: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
+    return tuple(max(0, min(255, int(channel * factor))) for channel in color)
+
+
+def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_scenes: int, width: int, height: int) -> Image.Image:
+    """Browser-free, topic-driven 9:16 canvas.
+
+    Every value that shapes this composition — palette, kicker, archetype and the
+    node labels — comes from the topic itself. Two different topics therefore can
+    never render the same reel, even when no WebGL/Chromium is available.
+    """
+    vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    raw_palette = vd.get("palette") if isinstance(vd.get("palette"), list) else []
+    palette = list(raw_palette) + ["#070A12", "#111827", "#38BDF8", "#A855F7", "#22D3EE"]
+    bg0 = _hex_rgb(palette[0], (7, 10, 18))
+    bg1 = _hex_rgb(palette[1], (17, 24, 39))
+    a1 = _hex_rgb(palette[2], (56, 189, 248))
+    a2 = _hex_rgb(palette[3], (168, 85, 247))
+    a3 = _hex_rgb(palette[4], (34, 211, 238))
+    accents = (a1, a2, a3, a1)
+    kicker = str(vd.get("kicker") or "TOPIC · LIVE FLOW")
+    domain_label = str(vd.get("domain_label") or "")
+    title = str(vd.get("title") or vd.get("topic") or "Topic")
+    subtitle = str(vd.get("subtitle") or "")
+    archetype = str(vd.get("archetype") or "pipeline")
+    node_labels = [str((b.get("label") if isinstance(b, dict) else b) or "").strip() for b in (vd.get("blocks") or [])]
+    node_labels = [x for x in node_labels if x][:4] or ["Input", "Process", "Verify", "Output"]
+    p = float(progress)
+    phase = (p + scene_idx * 0.11) % 1.0
+    white = (240, 247, 255)
+    muted = (150, 172, 200)
+
+    img = Image.new("RGB", (width, height), bg0)
+    d = ImageDraw.Draw(img)
+    for y in range(height):
+        t = y / max(1, height - 1)
+        d.line((0, y, width, y), fill=tuple(int(bg0[i] + (bg1[i] - bg0[i]) * t) for i in range(3)))
+    glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse((-int(width * .28), -int(height * .08), int(width * .82), int(height * .44)), fill=(*a1, 66))
+    gd.ellipse((int(width * .34), int(height * .52), int(width * 1.32), int(height * 1.06)), fill=(*a2, 56))
+    glow = glow.filter(ImageFilter.GaussianBlur(int(width * .11)))
+    img.paste(glow, (0, 0), glow)
+    d = ImageDraw.Draw(img)
+    for gx in range(0, width, max(40, width // 12)):
+        d.line((gx, 0, gx, height), fill=_shade(a1, 0.10), width=1)
+    for gy in range(0, height, max(40, height // 22)):
+        d.line((0, gy, width, gy), fill=_shade(a1, 0.07), width=1)
+
+    pad = int(width * 0.07)
+    d.rounded_rectangle((pad, int(height * .035), width - pad, int(height * .965)), radius=34, outline=_shade(a1, 0.55), width=3)
+    inner = pad + int(width * .02)
+    bx0, bx1 = inner, width - inner
+    by0, by1 = int(height * .29), int(height * .70)
+    cx = (bx0 + bx1) // 2
+    inset = int(width * 0.10)
+    ix0, ix1 = bx0 + inset, bx1 - inset
+
+    def node_box(x: int, y: int, w: int, h: int, color: tuple[int, int, int], label: str, focused: bool = False) -> None:
+        box = (x - w // 2, y - h // 2, x + w // 2, y + h // 2)
+        fill = _shade(color, 0.42) if focused else _shade(bg1, 1.15)
+        d.rounded_rectangle(box, radius=16, fill=fill, outline=color, width=4 if focused else 2)
+        d.text((x, y), _fit(label, 16), anchor="mm", font=_font(max(15, int(width * .015)), True), fill=white)
+
+    def travel(x1: int, y1: int, x2: int, y2: int, color: tuple[int, int, int], offset: float = 0.0) -> None:
+        d.line((x1, y1, x2, y2), fill=_shade(color, 0.5), width=max(6, int(width * .009)))
+        d.line((x1, y1, x2, y2), fill=color, width=max(2, int(width * .003)))
+        for j in range(3):
+            t = (phase * 1.2 + offset + j * 0.3) % 1.0
+            x = int(x1 + (x2 - x1) * t)
+            y = int(y1 + (y2 - y1) * t)
+            r = max(6, int(width * .008))
+            d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255))
+
+    count = min(4, len(node_labels))
+    if archetype == "timeline":
+        xs = [int(ix0 + (ix1 - ix0) * (i / max(1, count - 1))) for i in range(count)] if count > 1 else [cx]
+        ay = (by0 + by1) // 2
+        d.line((bx0, ay, bx1, ay), fill=_shade(a1, .6), width=max(4, int(width * .005)))
+        for i, x in enumerate(xs):
+            up = i % 2 == 0
+            ly = ay - int(height * .075) if up else ay + int(height * .075)
+            stem_end = ly + int(height * .022) if up else ly - int(height * .022)
+            d.line((x, ay, x, stem_end), fill=_shade(a2, .7), width=3)
+            node_box(x, ly, int(width * .18), int(height * .058), accents[i % 4], node_labels[i], i == (scene_idx - 1) % count)
+            d.ellipse((x - 7, ay - 7, x + 7, ay + 7), fill=white)
+        phx = int(bx0 + (bx1 - bx0) * phase)
+        d.line((phx, ay - int(height * .10), phx, ay + int(height * .10)), fill=a3, width=3)
+        d.ellipse((phx - 9, ay - 9, phx + 9, ay + 9), fill=a3)
+    elif archetype == "radar":
+        rcx, rcy = cx, (by0 + by1) // 2
+        maxr = int(min(bx1 - bx0, by1 - by0) * 0.44)
+        for k in (1, 2, 3):
+            r = int(maxr * k / 3)
+            d.ellipse((rcx - r, rcy - r, rcx + r, rcy + r), outline=_shade(a1, .5), width=2)
+        angle = 2 * math.pi * phase
+        d.line((rcx, rcy, rcx + int(maxr * math.cos(angle)), rcy + int(maxr * math.sin(angle))), fill=a1, width=3)
+        for i in range(count):
+            ba = -math.pi / 2 + 2 * math.pi * i / max(1, count)
+            r = int(maxr * (0.55 + 0.3 * i / max(1, count)))
+            x = rcx + int(r * math.cos(ba))
+            y = rcy + int(r * math.sin(ba))
+            pulse = max(7, int(width * .008 * (0.7 + 0.5 * (0.5 + 0.5 * math.sin(2 * math.pi * (phase + i * .2))))))
+            d.ellipse((x - pulse, y - pulse, x + pulse, y + pulse), fill=accents[i % 4])
+            d.text((rcx, rcy + maxr + 26 + i * int(height * .026)), _fit(node_labels[i], 22), anchor="mm", font=_font(max(13, int(width * .013)), True), fill=white)
+    elif archetype == "hub":
+        hcx, hcy = cx, (by0 + by1) // 2
+        rad = int(min(bx1 - bx0, by1 - by0) * 0.30)
+        for i in range(count):
+            ang = -math.pi / 2 + 2 * math.pi * i / max(1, count) + phase * 0.4
+            x = hcx + int(rad * math.cos(ang))
+            y = hcy + int(rad * math.sin(ang))
+            travel(hcx, hcy, x, y, accents[i % 4], i * 0.13)
+        for i in range(count):
+            ang = -math.pi / 2 + 2 * math.pi * i / max(1, count) + phase * 0.4
+            x = hcx + int(rad * math.cos(ang))
+            y = hcy + int(rad * math.sin(ang))
+            node_box(x, y, int(width * .19), int(height * .058), accents[i % 4], node_labels[i])
+        hw, hh = int(width * .28), int(height * .092)
+        d.rounded_rectangle((hcx - hw // 2, hcy - hh // 2, hcx + hw // 2, hcy + hh // 2), radius=18, fill=_shade(a1, .34), outline=a1, width=4)
+        d.text((hcx, hcy), _fit(domain_label or title, 15), anchor="mm", font=_font(max(15, int(width * .015)), True), fill=white)
+    elif archetype == "layers":
+        lw = int((bx1 - bx0) * 0.86)
+        lh = int(height * .072)
+        gap = int(height * .026)
+        total = count * lh + (count - 1) * gap
+        y0 = (by0 + by1) // 2 - total // 2 + lh // 2
+        for i in range(count):
+            y = y0 + i * (lh + gap)
+            focused = i == (scene_idx - 1) % count
+            color = accents[i % 4]
+            d.rounded_rectangle((cx - lw // 2, y - lh // 2, cx + lw // 2, y + lh // 2), radius=14, fill=_shade(color, .34) if focused else _shade(bg1, 1.2), outline=color, width=4 if focused else 2)
+            d.text((cx, y), _fit(node_labels[i], 24), anchor="mm", font=_font(max(15, int(width * .015)), True), fill=white)
+    elif archetype == "compare":
+        split = max(1, (count + 1) // 2)
+        left_labels = node_labels[:split]
+        right_labels = node_labels[split:] or [node_labels[-1]]
+        lw = int((bx1 - bx0) * 0.42)
+        lx, rx = bx0 + lw // 2, bx1 - lw // 2
+        for x, group, color in ((lx, left_labels, a1), (rx, right_labels, a2)):
+            d.rounded_rectangle((x - lw // 2, by0, x + lw // 2, by1), radius=18, fill=_shade(bg1, 1.15), outline=_shade(color, .7), width=3)
+            for i, label in enumerate(group):
+                yy = by0 + int((by1 - by0) * (i + 1) / (len(group) + 1))
+                d.rounded_rectangle((x - lw // 2 + 16, yy - int(height * .03), x + lw // 2 - 16, yy + int(height * .03)), radius=10, fill=_shade(color, .32), outline=color, width=2)
+                d.text((x, yy), _fit(label, 18), anchor="mm", font=_font(max(14, int(width * .014)), True), fill=white)
+        d.text((cx, (by0 + by1) // 2), "VS", anchor="mm", font=_font(max(18, int(width * .02)), True), fill=a3)
+    else:  # pipeline (default)
+        xs = [int(ix0 + (ix1 - ix0) * (i / max(1, count - 1))) for i in range(count)] if count > 1 else [cx]
+        ny = (by0 + by1) // 2
+        for i in range(count - 1):
+            travel(xs[i] + int(width * .055), ny, xs[i + 1] - int(width * .055), ny, accents[i % 4], i * 0.16)
+        for i, x in enumerate(xs):
+            node_box(x, ny, int(width * .18), int(height * .075), accents[i % 4], node_labels[i], i == (scene_idx - 1) % count)
+
+    # header
+    d.text((inner, int(height * .058)), _fit(kicker, 42), font=_font(max(15, int(width * .0155)), True), fill=a1)
+    if domain_label:
+        chip = _fit(domain_label.upper(), 24)
+        chip_font = _font(max(12, int(width * .0125)), True)
+        chip_w = d.textlength(chip, font=chip_font)
+        chip_x1 = width - inner
+        chip_x0 = int(chip_x1 - chip_w - 26)
+        d.rounded_rectangle((chip_x0, int(height * .052), chip_x1, int(height * .086)), radius=14, fill=_shade(a2, .3), outline=a2, width=2)
+        d.text(((chip_x0 + chip_x1) // 2, int(height * .069)), chip, anchor="mm", font=chip_font, fill=white)
+    d.text((inner, int(height * .102)), _fit(title, 26), font=_font(max(27, int(width * .03)), True), fill=white)
+    if subtitle:
+        d.text((inner, int(height * .142)), _fit(subtitle, 46), font=_font(max(15, int(width * .016))), fill=muted)
+    topic_text = str(vd.get("topic") or "")
+    if topic_text and topic_text.lower() != title.lower():
+        d.text((inner, int(height * .174)), _fit(f"TOPIC · {topic_text}", 58), font=_font(max(12, int(width * .0125)), True), fill=_shade(a1, .9))
+
+    # caption-safe bar + progress scrubber
+    d.rounded_rectangle((inner + 10, int(height * .80), width - inner - 10, int(height * .855)), radius=14, fill=_shade(bg0, 1.05), outline=_shade(a1, .6), width=2)
+    d.text((cx, int(height * .8275)), _fit(title, 34), anchor="mm", font=_font(max(16, int(width * .017)), True), fill=white)
+    sy = int(height * .90)
+    d.line((bx0, sy, bx1, sy), fill=_shade(a1, .35), width=6)
+    fill_x = int(bx0 + (bx1 - bx0) * ((scene_idx - 1 + p) / max(1, total_scenes)))
+    d.line((bx0, sy, fill_x, sy), fill=a1, width=6)
+    d.ellipse((fill_x - 9, sy - 9, fill_x + 9, sy + 9), fill=(255, 255, 255))
+    tag = archetype.upper() + (" · " + domain_label.upper() if domain_label else "")
+    d.text((inner, int(height * .925)), f"SCENE {scene_idx}/{total_scenes} · {tag}", font=_font(max(12, int(width * .0125)), True), fill=(121, 150, 181))
+    return img
+
+
+def _render_topic_frames(
+    scene: Dict[str, Any],
+    scene_idx: int,
+    total_scenes: int,
+    fps: int,
+    res_scale: float,
+    frame_ext: str,
+) -> List[Path]:
+    """Render one topic-driven 9:16 scene to a fresh frame directory."""
+    spec = FORMAT_SPECS.get("9:16", FORMAT_SPECS["9:16"])
+    scale = max(1.0, float(res_scale or 1.0))
+    width = int(round(spec["width"] * scale))
+    height = int(round(spec["height"] * scale))
+    duration = max(0.05, float(scene.get("audio_duration_sec") or scene.get("duration") or 1.0))
+    count = max(2, round(duration * max(1, int(fps))))
+    out_dir = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for old in out_dir.glob("frame_*.*"):
+        old.unlink(missing_ok=True)
+    ext = "png" if str(frame_ext).lower() == "png" else "jpg"
+    frames: List[Path] = []
+    for frame_no in range(count):
+        img = _topic_canvas(scene, frame_no / max(1, count - 1), scene_idx, total_scenes, width, height)
+        target = out_dir / f"frame_{frame_no:05d}.{ext}"
+        if ext == "jpg":
+            img.save(target, quality=92)
+        else:
+            img.save(target)
+        frames.append(target)
+    return frames
+
+
 @lru_cache(maxsize=16)
 def _reference_image(path: str) -> Image.Image | None:
     """Load a reference once per render and keep its pixels unchanged."""
@@ -612,6 +840,9 @@ def render_new_scene_frames(
 ) -> List[Path]:
     if format_ratio != "9:16":
         raise ValueError("New NanoPro renderer only supports its continuous 9:16 canvas")
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    if str(data.get("layout") or "") == "continuous_topic_canvas":
+        return _render_topic_frames(scene, scene_idx, total_scenes, fps, res_scale, frame_ext)
     three_frames = _render_banking_three_frames(
         scene, scene_idx, total_scenes, format_ratio, fps, res_scale, frame_ext, scene_words
     )

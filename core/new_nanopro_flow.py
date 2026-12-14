@@ -287,6 +287,97 @@ def _apply_voice_language(scenes: List[Dict[str, Any]], topic: str, voice: str) 
     return scenes
 
 
+# --- Topic domain planner ----------------------------------------------------
+# The New flow must produce a genuinely different reel for every topic. A topic
+# is classified into a domain which selects a palette, a kicker and a rotating
+# set of visual archetypes; scene text is built from the topic's own terms.
+_TOPIC_STOPWORDS = {
+    "the", "and", "for", "with", "from", "into", "your", "how", "what", "a", "an",
+    "of", "to", "in", "on", "using", "vs", "via", "guide", "tutorial", "basics",
+    "beginner", "beginners", "explained", "introduction", "intro", "overview",
+    "complete", "full", "step", "step-by-step", "concept", "concepts", "101",
+}
+
+_DOMAIN_PROFILES: Dict[str, Dict[str, Any]] = {
+    "streaming": {
+        "label": "Real-time Streaming", "kicker": "STREAMING · REAL-TIME FLOW",
+        "palette": ["#04121E", "#0A2235", "#22D3EE", "#38BDF8", "#34D399"],
+        "archetypes": ["pipeline", "timeline", "radar", "hub", "layers", "compare"],
+        "stages": ["Producer", "Topic", "Partition", "Consumer", "Offset", "Lag", "Rebalance", "Sink"],
+    },
+    "databases": {
+        "label": "Databases & SQL", "kicker": "DATABASE · QUERY ENGINE",
+        "palette": ["#1A1206", "#2A1E0C", "#F59E0B", "#22D3EE", "#34D399"],
+        "archetypes": ["compare", "layers", "pipeline", "radar", "timeline", "hub"],
+        "stages": ["Query", "Index", "Scan", "Join", "Plan", "Cache", "Optimize", "Result"],
+    },
+    "data_engineering": {
+        "label": "Data Engineering", "kicker": "DATA ENGINEERING · PIPELINE",
+        "palette": ["#06140E", "#0C2419", "#34D399", "#22D3EE", "#A3E635"],
+        "archetypes": ["pipeline", "layers", "timeline", "hub", "compare", "radar"],
+        "stages": ["Extract", "Stage", "Transform", "Validate", "Load", "Warehouse", "Orchestrate", "Report"],
+    },
+    "ai_ml": {
+        "label": "AI & Machine Learning", "kicker": "AI / ML · MODEL FLOW",
+        "palette": ["#160A2A", "#241043", "#A855F7", "#EC4899", "#22D3EE"],
+        "archetypes": ["hub", "radar", "layers", "pipeline", "compare", "timeline"],
+        "stages": ["Dataset", "Embed", "Model", "Train", "Infer", "Evaluate", "Deploy", "Monitor"],
+    },
+    "security": {
+        "label": "Security", "kicker": "SECURITY · TRUST FLOW",
+        "palette": ["#0A0F14", "#13202B", "#34D399", "#F87171", "#38BDF8"],
+        "archetypes": ["radar", "layers", "hub", "compare", "pipeline", "timeline"],
+        "stages": ["Identity", "Policy", "Encrypt", "Verify", "Audit", "Threat", "Contain", "Report"],
+    },
+    "cloud_devops": {
+        "label": "Cloud & DevOps", "kicker": "CLOUD · DEVOPS FLOW",
+        "palette": ["#070B1E", "#121B38", "#6366F1", "#38BDF8", "#A855F7"],
+        "archetypes": ["layers", "pipeline", "hub", "timeline", "compare", "radar"],
+        "stages": ["Build", "Container", "Registry", "Deploy", "Scale", "Service", "Monitor", "Rollback"],
+    },
+    "web_api": {
+        "label": "Web & API", "kicker": "WEB / API · REQUEST FLOW",
+        "palette": ["#04121E", "#0A2740", "#38BDF8", "#2DD4BF", "#818CF8"],
+        "archetypes": ["timeline", "pipeline", "hub", "compare", "layers", "radar"],
+        "stages": ["Request", "Route", "Auth", "Service", "Cache", "Query", "Respond", "Log"],
+    },
+    "python": {
+        "label": "Python", "kicker": "PYTHON · CODE FLOW",
+        "palette": ["#0B1120", "#15203A", "#38BDF8", "#FBBF24", "#34D399"],
+        "archetypes": ["compare", "pipeline", "timeline", "layers", "hub", "radar"],
+        "stages": ["Parse", "Transform", "Compute", "Test", "Profile", "Optimize", "Package", "Run"],
+    },
+    "general": {
+        "label": "Topic Flow", "kicker": "TOPIC · LIVE FLOW",
+        "palette": ["#0A0E17", "#111827", "#38BDF8", "#A855F7", "#22D3EE"],
+        "archetypes": ["pipeline", "hub", "timeline", "layers", "radar", "compare"],
+        "stages": ["Input", "Process", "Transform", "Verify", "Store", "Serve", "Monitor", "Deliver"],
+    },
+}
+
+_DOMAIN_KEYWORDS: List[tuple[str, tuple[str, ...]]] = [
+    ("streaming", ("kafka", "stream", "streaming", "real-time", "realtime", "event", "pubsub", "pub/sub", "flink", "kinesis", "rabbitmq", "nats", "websocket", "sse", "ingest", "message queue")),
+    ("databases", ("sql", "postgres", "postgresql", "mysql", "sqlite", "oracle", "database", "index", "indexing", "query", "join", "mongodb", "redis", "cassandra", "snowflake", "bigquery", "redshift", "nosql", "elasticsearch", "clickhouse", "duckdb")),
+    ("data_engineering", ("etl", "elt", "data engineering", "warehouse", "airflow", "dbt", "lakehouse", "data pipeline", "spark", "databricks", "pipeline", "data lake", "medallion", "orchestration")),
+    ("ai_ml", ("ai", "ml", "llm", "model", "neural", "transformer", "embedding", "rag", "genai", "machine learning", "deep learning", "pytorch", "tensorflow", "agent", "inference", "vector", "fine-tune")),
+    ("security", ("security", "auth", "authentication", "oauth", "encryption", "tls", "vulnerability", "threat", "zero trust", "firewall", "iam", "rbac", "crypto", "secure")),
+    ("cloud_devops", ("kubernetes", "k8s", "docker", "container", "aws", "gcp", "azure", "cloud", "devops", "ci/cd", "cicd", "deploy", "deployment", "helm", "terraform", "ansible", "jenkins", "argocd", "serverless")),
+    ("web_api", ("api", "rest", "graphql", "http", "web", "react", "node", "fastapi", "microservice", "backend", "frontend", "endpoint", "grpc")),
+    ("python", ("python", "pandas", "numpy", "script", "function", "async", "pytest", "typing", "dataclass")),
+]
+
+
+def _topic_domain(text: str) -> str:
+    """Classify a topic into a rendering domain using weighed keyword hits."""
+    lowered = str(text or "").lower()
+    best, best_score = "general", 0
+    for domain, keywords in _DOMAIN_KEYWORDS:
+        score = sum(1 for kw in keywords if kw in lowered)
+        if score > best_score:
+            best, best_score = domain, score
+    return best
+
+
 def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = "hi-IN-MadhurNeural", format_ratio: str = "9:16", reference_paths: Sequence[str] | None = None) -> Dict[str, Any]:
     """Create a New-only, topic-derived blueprint with no legacy router fallback.
 
@@ -337,23 +428,38 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
 
     semantic_steps = _semantic_topic_blocks(text)
     terms = _topic_terms(text)
+    domain = _topic_domain(text)
+    domain_profile = _DOMAIN_PROFILES.get(domain, _DOMAIN_PROFILES["general"])
+    domain_label = str(domain_profile.get("label") or "Topic Flow")
+    domain_kicker = str(domain_profile.get("kicker") or "TOPIC · LIVE FLOW")
+    domain_palette = list(domain_profile.get("palette") or _DOMAIN_PROFILES["general"]["palette"])
+    domain_archetypes = list(domain_profile.get("archetypes") or ["pipeline", "hub", "timeline"])
+    domain_stages = list(domain_profile.get("stages") or _DOMAIN_PROFILES["general"]["stages"])
     complexity = len(terms) + (2 if any(k in text.lower() for k in ("architecture", "pipeline", "distributed", "data engineering")) else 0)
-    stage_count = max(3, min(8, 2 + (complexity + 1) // 2))
-    stage_names = ["Context", "Input", "Transform", "Validate", "Output", "Observe", "Scale", "Takeaway"]
+    base_count = max(3, min(8, 2 + (complexity + 1) // 2))
+    # The sidebar Duration control must actually change the reel: short/standard/
+    # deep_dive shift the number of scenes around the complexity-derived baseline.
+    stage_count = max(3, min(8, base_count + {"short": -1, "standard": 0, "deep_dive": 2}.get(str(duration_mode), 0)))
     risk = _topic_risk(text, terms)
     scenes: List[Dict[str, Any]] = []
     for idx in range(stage_count):
         semantic = semantic_steps[idx % len(semantic_steps)] if semantic_steps else None
+        stage = domain_stages[idx % len(domain_stages)]
         lead = semantic[0] if semantic else terms[idx % len(terms)]
-        secondary = semantic[1] if semantic else (terms[(idx + 1) % len(terms)] if len(terms) > 1 else "signal")
-        stage = stage_names[idx] if idx < len(stage_names) else f"Stage {idx + 1}"
+        secondary = semantic[1] if semantic else (terms[(idx + 1) % len(terms)] if len(terms) > 1 else stage)
+        raw_labels = list(semantic) if semantic else [stage, lead, secondary]
+        labels = list(dict.fromkeys(str(value).strip() for value in raw_labels if str(value).strip()))[:4] or [stage]
+        title = labels[0][:42]
         narration = (
-            f"{stage}: {lead} moves through the topic flow. "
-            f"We connect {secondary} with the next decision, then verify the result before continuing."
+            f"{stage}: {lead} moves through the {domain_label.lower()} flow. "
+            f"We connect {secondary} with the next step, then verify the result before continuing."
         )
+        # Realistic per-scene estimate so the pre-render storyboard timeline is in
+        # the same ballpark as the measured TTS audio (approx. 2.4 words/sec).
+        narration_words = len([w for w in narration.split() if any(ch.isalnum() for ch in w)])
+        estimate_sec = round(max(2.0, narration_words / 2.4), 2)
         scene_risk = risk if (risk and idx == min(2, stage_count - 1)) else ""
         focus = {"x": round(0.30 + (idx % 3) * 0.20, 3), "y": round(0.22 + (idx % 4) * 0.18, 3)}
-        labels = list(semantic) if semantic else [lead, secondary, stage]
         scenes.append({
             "scene_id": idx + 1,
             "role": "hook" if idx == 0 else ("summary" if idx == stage_count - 1 else "content"),
@@ -362,7 +468,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             "scene_tone": "auto_2026_director",
             "narration": narration,
             "narration_hinglish": narration,
-            "duration": 1.5,
+            "duration": estimate_sec,
             "audio_duration_sec": 0.0,
             "focus_coordinates": focus,
             "zoom_direction": "in" if idx % 2 == 0 else "out",
@@ -370,9 +476,14 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             "zoom_end": 1.08 if idx % 2 == 0 else 1.0,
             "visual_data": {
                 "layout": "continuous_topic_canvas",
+                "domain": domain,
+                "domain_label": domain_label,
+                "kicker": domain_kicker,
+                "palette": domain_palette,
+                "archetype": domain_archetypes[idx % len(domain_archetypes)],
                 "topic": text,
-                "title": lead[:42],
-                "subtitle": f"{stage} · {secondary[:30]}",
+                "title": title,
+                "subtitle": f"{stage} · {domain_label}",
                 "nodes": [{"label": value} for value in labels],
                 "blocks": [{"label": value, "text": value} for value in labels],
                 "focus_coordinates": focus,
@@ -386,13 +497,15 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             "engine_style": NEW_ENGINE_STYLE,
             "pipeline": "New NanoPro Dynamic Topic-Matched",
             "topic": text,
+            "domain": domain,
             "voice": voice,
             "format_ratio": format_ratio,
             "duration_mode": duration_mode,
         },
         "topic": text,
+        "domain": domain,
         "format_ratio": format_ratio,
-        "art_style": "topic_continuous_canvas",
+        "art_style": f"topic_{domain}",
         "scenes": scenes,
     }
     _apply_voice_language(scenes, text, voice)
