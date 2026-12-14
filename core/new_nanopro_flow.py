@@ -327,7 +327,7 @@ def _llm_complete(prompt: str) -> str:
             from google import genai
 
             client = genai.Client(api_key=GEMINI_API_KEY)
-            res = client.models.generate_content(model="gemini-2.5-flash", contents=prompt)
+            res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
             text = (getattr(res, "text", "") or "").strip()
             if text:
                 return text
@@ -339,7 +339,7 @@ def _llm_complete(prompt: str) -> str:
 
             client = Groq(api_key=GROQ_API_KEY)
             res = client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model="openai/gpt-oss-120b",
                 messages=[{"role": "user", "content": prompt}],
                 temperature=0.7,
             )

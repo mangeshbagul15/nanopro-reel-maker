@@ -36,6 +36,8 @@ from core.config import (  # noqa: E402
     EXPORT_QUALITY_OPTIONS,
     EXPORT_QUALITY_PROFILES,
     FORMAT_SPECS,
+    GEMINI_API_KEY,
+    GROQ_API_KEY,
     OUTPUT_DIR,
     VIDEO_FPS,
     resolve_export_quality,
@@ -615,6 +617,18 @@ with st.sidebar:
     st.markdown('<div style="font-size:20px;font-weight:800;font-style:italic;color:#eaf2ff">🎬 NanoPro</div>'
                 '<div style="font-size:13px;font-weight:700;color:#cdd9ee;margin-bottom:8px">Reel Maker · v2.4 Enterprise</div>',
                 unsafe_allow_html=True)
+
+    ai_director_on = bool(GEMINI_API_KEY or GROQ_API_KEY)
+    ai_director_src = "Gemini" if GEMINI_API_KEY else "Groq"
+    st.markdown(
+        '<div style="display:inline-block;font-size:11.5px;font-weight:700;padding:3px 10px;'
+        'border-radius:20px;margin-bottom:10px;'
+        f'background:{"#0e3b2e" if ai_director_on else "#3a1518"};'
+        f'color:{"#34D399" if ai_director_on else "#F87171"};'
+        f'border:1px solid {"#1f6b52" if ai_director_on else "#7a2b2f"}">'
+        f'🤖 AI Director: {"ON · " + ai_director_src if ai_director_on else "OFF · template script"}</div>',
+        unsafe_allow_html=True,
+    )
 
     topic = st.text_area(
         "Enter Topic / Scenario",
