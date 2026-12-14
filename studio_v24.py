@@ -641,12 +641,6 @@ with st.sidebar:
 
     language = st.selectbox("Language", ["🇮🇳 Hindi", "All", "🇺🇸 English", "🇮🇳 Marathi"], key="np_language")
 
-    model_opts = [
-        ("auto_topic_matched", "Auto (Topic-Matched)"),
-        ("reference_locked_etl", "Reference-Locked ETL Explainer"),
-    ]
-    model_pick = st.selectbox("AI Model", model_opts, format_func=lambda x: x[1], key="np_model")
-
     voice_engine = st.radio("Voice Engine", ["Edge-TTS (Free)", "ElevenLabs AI"], key="np_voice_engine")
     voice_mode = st.selectbox("Voice Mode", ["👨 Male", "🗣️ Dual Pair", "👩 Female", "All"], key="np_voice_mode")
 
@@ -717,7 +711,6 @@ if generate_clicked:
                 duration_mode=dur_pick[0],
                 voice=chosen_voice,
                 format_ratio=chosen_format,
-                model=model_pick[0],
             )
             st.session_state.timeline = tl
             st.session_state.result = None
