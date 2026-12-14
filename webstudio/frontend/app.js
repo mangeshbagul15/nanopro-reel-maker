@@ -56,16 +56,34 @@ async function checkHealth() {
 async function loadOptions() {
   const o = await api("/api/options");
   STATE.options = o;
-  fillSelect("#formatSel", o.formats, "9:16");
+  fillSelect("#formatSel", o.formats, (o.defaults && o.defaults.format_ratio) || "9:16");
   fillSelect("#durationSel", o.durations, "standard");
   fillSelect("#languageSel", o.languages, "hi");
   fillSelect("#modelSel", o.models, "auto_topic_matched");
+  fillSelect("#exportSel", o.export_qualities || [], (o.defaults && o.defaults.export_key) || "auto_hardware");
+  updateStatusFps();
 }
 
 function fillSelect(sel, items, selectedId) {
   const el = $(sel);
   el.innerHTML = items.map((it) => `<option value="${it.id}">${it.label}</option>`).join("");
   if (selectedId) el.value = selectedId;
+}
+
+/* Report the FPS/resolution of the active export quality so the render status
+   always matches the mode that will actually be used. */
+function updateStatusFps() {
+  const el = $("#statusFps");
+  if (!el) return;
+  const opts = (STATE.options && STATE.options.export_qualities) || [];
+  const exportSel = $("#exportSel");
+  const chosen = opts.find((o) => o.id === (exportSel ? exportSel.value : "")) || opts[0];
+  const formats = (STATE.options && STATE.options.formats) || [];
+  const formatSel = $("#formatSel");
+  const fmt = formats.find((f) => f.id === (formatSel ? formatSel.value : "")) || { width: 1080, height: 1920 };
+  const scale = chosen ? (Number(chosen.res_scale) || 1) : 1;
+  const fps = chosen ? chosen.fps : 30;
+  el.textContent = `${fps} | Target: ${Math.round(fmt.width * scale)}x${Math.round(fmt.height * scale)}`;
 }
 
 async function loadManifest() {
@@ -427,6 +445,10 @@ function bindEvents() {
   });
   $("#assetSearch").addEventListener("input", (e) => { assetQuery = e.target.value.toLowerCase().trim(); renderAssetGrid(); });
   $("#playBtn").addEventListener("click", togglePlay);
+  const exportSel = $("#exportSel");
+  if (exportSel) exportSel.addEventListener("change", updateStatusFps);
+  const formatSel = $("#formatSel");
+  if (formatSel) formatSel.addEventListener("change", () => { updateStatusFps(); updateChipsFromBlueprint(); });
 }
 
 function voiceForLanguage() {
@@ -476,7 +498,7 @@ async function renderReel() {
       topic: $("#topicInput").value.trim(),
       voice: voiceForLanguage(),
       format_ratio: $("#formatSel").value,
-      export_key: "1080p_30fps_fast",
+      export_key: ($("#exportSel") && $("#exportSel").value) || "auto_hardware",
       caption_style: "clean_minimal",
       platform_safe_zone: "instagram_reels",
     };
@@ -537,6 +559,8 @@ function showResult(r) {
   $("#downloadLink").setAttribute("download", r.video_filename);
   $("#resultMeta").innerHTML =
     `◉ ${r.video_filename}<br>${r.resolution} @ ${r.fps} FPS · ${r.duration_sec}s · ${r.scenes} scenes · ${r.words} words<br>Encoded in ${r.elapsed_sec}s`;
+  const fpsRow = $("#statusFps");
+  if (fpsRow && r.fps) fpsRow.textContent = `${r.fps} | Target: ${r.resolution}`;
   setProgress(100, `Rendered ${r.video_filename} (${r.elapsed_sec}s)`);
   if (r.timeline) applyBlueprint(r.timeline);
   // show a rendered frame inside the phone preview if available

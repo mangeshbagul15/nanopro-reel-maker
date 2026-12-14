@@ -84,12 +84,31 @@ def fmt(v: Any) -> str:
         return "0.00"
 
 
+def _manifest_signature() -> Tuple[int, int]:
+    """(mtime_ns, size) of manifest.json — changes whenever the file is rebuilt."""
+    try:
+        stat = MANIFEST_PATH.stat()
+        return (stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        return (0, 0)
+
+
 @st.cache_data(show_spinner=False)
-def load_manifest() -> Dict[str, Any]:
+def _load_manifest_cached(_signature: Tuple[int, int]) -> Dict[str, Any]:
     try:
         return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     except Exception:
         return {"categories": {}, "assets": []}
+
+
+def load_manifest() -> Dict[str, Any]:
+    """Current manifest, re-read whenever the file changes (never a stale count).
+
+    Caching is keyed on the manifest's (mtime, size) signature, so rebuilding
+    ``assets/manifest.json`` is reflected on the next rerun instead of serving a
+    cached asset count.
+    """
+    return _load_manifest_cached(_manifest_signature())
 
 
 FOLDER_ICONS: Dict[str, str] = {
@@ -417,12 +436,13 @@ def asset_grid_html(assets: List[Dict[str, Any]], limit: int = 48) -> str:
     return "".join(out)
 
 
-def engine_status_html(export_fps: int, out_w: int, out_h: int, scenes: int) -> str:
+def engine_status_html(export_fps: int, out_w: int, out_h: int, scenes: int, mode: str = "") -> str:
+    fps_value = f"{export_fps} | Target: {out_w}x{out_h}" + (f" · {mode}" if mode else "")
     rows = [
         ("✓ Canvas Engine", "Active (Pillow / WebGL)"),
         ("◐ Motion Engine", "Easing & Interpolation Active"),
         ("⚡ Hardware Acceleration", "FFmpeg · h264 (NVENC when available)"),
-        ("◉ FPS", f"{export_fps} | Target: {out_w}x{out_h}"),
+        ("◉ FPS", fps_value),
         ("▦ Scenes", f"{scenes} continuous blocks"),
     ]
     return '<div class="np-status">' + "".join(
@@ -717,6 +737,9 @@ export_ext = str(export_spec.get("frame_ext") or "jpg")
 fmt_spec = FORMAT_SPECS.get(chosen_format, FORMAT_SPECS["9:16"])
 out_w = int(round(fmt_spec["width"] * export_scale))
 out_h = int(round(fmt_spec["height"] * export_scale))
+# Human-readable label for the *resolved* mode (e.g. Auto -> Local GPU 60fps),
+# so the FPS readout states which quality/hardware profile it reflects.
+export_mode = f"{'Local GPU' if export_spec.get('is_local') else 'Cloud'} · {str(export_spec.get('key') or 'auto').replace('_', ' ')}"
 
 # ---------------------------------------------------------------------------
 # ACTIONS
@@ -858,7 +881,7 @@ with right:
 
     st.markdown(
         '<div class="np-card"><div class="np-head"><span>⚙ Render Engine Status</span></div>'
-        + engine_status_html(export_fps, out_w, out_h, len(rows)) + "</div>",
+        + engine_status_html(export_fps, out_w, out_h, len(rows), export_mode) + "</div>",
         unsafe_allow_html=True,
     )
 

@@ -110,28 +110,18 @@ def dynamic_flow_labels(scene: Mapping[str, Any]) -> List[str]:
 def topic_preview_labels(topic: str) -> List[str]:
     """Return short, deterministic labels for the pre-generation 9:16 preview.
 
-    This is intentionally a lightweight presentation helper: it never calls an API,
-    invents a fixed visual preset, or constrains the eventual generated scene count.
+    Labels are derived purely from the topic's own terms (no topic table), so the
+    preview works for any subject instead of only a handful of hardcoded ones.
     """
     text = " ".join(str(topic or "").split())
     if not text:
         return ["Input", "Process", "Output", "Signal"]
-    words = [word.strip(".,:;!?()[]{}\"'") for word in text.split()]
-    words = [word for word in words if word]
-    anchor = " ".join(words[:2]).title() or "Topic"
-    keywords = {
-        "kafka": ["Producer", "Queue", "Consumer", "Monitor"],
-        "python": ["Input", "Logic", "Data", "Result"],
-        "sql": ["Query", "Join", "Rows", "Result"],
-        "api": ["Request", "Route", "Service", "Response"],
-        "architecture": ["Client", "Service", "Data", "Scale"],
-        "security": ["Threat", "Policy", "Control", "Audit"],
-    }
-    lowered = text.lower()
-    for key, labels in keywords.items():
-        if key in lowered:
-            return labels
-    return [anchor, "Context", "Flow", "Takeaway"]
+    labels = [term[:14] for term in _topic_terms(text)[:3]]
+    for filler in ("Context", "Flow", "Result", "Signal"):
+        if len(labels) >= 4:
+            break
+        labels.append(filler)
+    return labels[:4]
 
 
 def preview_status(topic: str) -> str:
@@ -203,21 +193,6 @@ def _topic_terms(topic: str) -> List[str]:
     return terms or ["your topic"]
 
 
-def _semantic_topic_blocks(topic: str) -> List[tuple[str, str, str]]:
-    """Return meaningful visual blocks for common ETL/database requirement topics."""
-    lowered = str(topic or "").lower()
-    if "requirement" in lowered and any(k in lowered for k in ("etl", "database", "schema", "data")):
-        return [
-            ("Requirement Change", "Business Request", "New Scope"),
-            ("Impact Analysis", "Schema", "Downstream Jobs"),
-            ("Field Mapping", "Source Field", "Target Field"),
-            ("Test Cases", "QA Checks", "Expected Result"),
-            ("Release Decision", "Current Release", "Next Iteration"),
-            ("Approval", "Sign-off", "Documentation"),
-        ]
-    return []
-
-
 def _topic_risk(topic: str, terms: Sequence[str]) -> str:
     lowered = str(topic or "").lower()
     risk_words = ("failure", "fail", "risk", "pitfall", "bottleneck", "latency", "timeout", "duplicate", "loss", "security", "incident", "outage")
@@ -233,15 +208,18 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
     ``core.asset_selector`` (read from ``assets/manifest.json``).
     """
     roles = ["trap" if scene.get("risk_alerts") else str(scene.get("role") or "content") for scene in scenes]
-    selection = select_reel_assets(topic, domain, len(scenes), roles=roles, notes=notes)
+    archetypes = [str((scene.get("visual_data") or {}).get("archetype") or "") for scene in scenes]
+    selection = select_reel_assets(topic, domain, len(scenes), roles=roles, notes=notes, archetypes=archetypes)
     palette = selection["palette"]
     palette_list = [palette[k] for k in ("base", "surface", "primary", "secondary", "accent")]
+    backgrounds = selection.get("backgrounds") or []
     for idx, scene in enumerate(scenes):
         data = scene.setdefault("visual_data", {})
         data["domain"] = domain
         data["palette"] = palette_list
         data["palette_meta"] = palette
-        data["background"] = (selection["background"] or {}).get("path")
+        background = backgrounds[idx] if idx < len(backgrounds) else selection["background"]
+        data["background"] = (background or {}).get("path")
         data["font"] = selection["font"]["path"]
         data["font_bold"] = selection["font"]["bold_path"]
         data["icons"] = [i["path"] for i in selection["icons"][idx * 4: idx * 4 + 4] if i]
@@ -256,30 +234,133 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
     return selection
 
 
-def _apply_voice_language(scenes: List[Dict[str, Any]], topic: str, voice: str) -> List[Dict[str, Any]]:
-    """Create natural language narration instead of merely changing the TTS voice.
+# --- Dynamic role/beat-aware narration ---------------------------------------
+# A reel is narrated by *narrative beat* — a scene's structural position in the
+# story (opening hook -> core mechanisms -> execution/reliability -> failure &
+# trade-offs -> optimisation -> practical application -> takeaway). Every beat
+# owns a DISTINCT sentence pattern, and every slot is filled from the topic's and
+# director-notes' own terms plus the scene's on-screen labels.
+#
+# There is deliberately NO topic table and NO per-topic branch here: the exact
+# same code narrates SQL, Python, AWS, Snowflake, Docker, Kubernetes, APIs, AI
+# Agents, RAG, MCP, Power BI, or anything typed next, because it only ever reads
+# the words the user supplied.
+_MIDDLE_BEATS: tuple = (
+    "mechanism", "component", "execution", "reliability",
+    "failure", "tradeoff", "optimization", "application",
+)
+_EN_BEATS: Dict[str, str] = {
+    "hook": "{anchor} — before anything else, here's the real question: {lead}, and why it matters right now.",
+    "mechanism": "Under the hood, {lead} is the engine: it takes the input, drives the {domain} flow, and hands {secondary} forward.",
+    "component": "Next comes {lead} — a distinct piece that links {secondary} to the rest so the whole {domain} path stays coherent.",
+    "execution": "During execution, {lead} runs step by step while {secondary} keeps the state consistent across every stage.",
+    "reliability": "Reliability shows up under load: {lead} and {secondary} must stay in sync so nothing gets dropped.",
+    "failure": "This is the failure zone — if {lead} slips, {secondary} breaks next and the whole {domain} flow stalls.",
+    "tradeoff": "Every advantage has a price: pushing {lead} harder usually costs you {secondary}, so you pick the trade-off.",
+    "optimization": "To optimize, tighten {lead} first, re-measure {secondary}, and clear the bottleneck before scaling out.",
+    "application": "In practice you apply {lead} to real work, start small with {secondary}, and widen the scope once it holds.",
+    "summary": "Bottom line: {anchor} works when {lead} and {secondary} line up — get that right and the rest follows.",
+}
+_HI_BEATS: Dict[str, str] = {
+    "hook": "{anchor} — सबसे पहले यह समझो कि असली सवाल {lead} का है, और यह अभी इतना ज़रूरी क्यों है।",
+    "mechanism": "अंदर से देखें तो {lead} ही इंजन है: इनपुट लेता है, {domain} फ्लो चलाता है, और {secondary} को आगे भेजता है।",
+    "component": "इसके बाद आता है {lead} — एक अलग हिस्सा जो {secondary} को बाकी से जोड़ता है, ताकि पूरा {domain} पाथ जुड़ा रहे।",
+    "execution": "एक्ज़ीक्यूशन में {lead} स्टेप-बाय-स्टेप चलता है, और {secondary} हर स्टेज पर स्टेट सही रखता है।",
+    "reliability": "रिलायबिलिटी लोड के वक्त दिखती है: {lead} और {secondary} सिंक में रहें, ताकि कुछ गिरे नहीं।",
+    "failure": "यहीं फेल्योर आता है — अगर {lead} फिसला, तो {secondary} अगला टूटता है और पूरा {domain} फ्लो रुक जाता है।",
+    "tradeoff": "हर फ़ायदे की एक कीमत है: {lead} को तेज़ करोगे तो {secondary} पर असर पड़ेगा, इसलिए तुम तय करो।",
+    "optimization": "ऑप्टिमाइज़ करना है तो पहले {lead} टाइट करो, फिर {secondary} दोबारा नापो, और बॉटलनेक हटाकर स्केल करो।",
+    "application": "प्रैक्टिस में {lead} को असली काम पर लगाओ, {secondary} के साथ छोटा शुरू करो, फिर दायरा बढ़ाओ।",
+    "summary": "निचोड़ यही है: {anchor} तब चलता है जब {lead} और {secondary} मेल खाते हैं — यही याद रखो, बाकी अपने आप होगा।",
+}
+_MR_BEATS: Dict[str, str] = {
+    "hook": "{anchor} — सगळ्यात आधी हे समजून घ्या की खरा प्रश्न {lead} चा आहे, आणि तो आत्ता का महत्त्वाचा आहे.",
+    "mechanism": "आतून बघितलं तर {lead} हेच इंजिन आहे: इनपुट घेतो, {domain} फ्लो चालवतो, आणि {secondary} पुढे पाठवतो.",
+    "component": "यानंतर येतो {lead} — एक वेगळा भाग जो {secondary} ला बाकीच्याशी जोडतो, म्हणजे पूर्ण {domain} पाथ जोडलेला राहतो.",
+    "execution": "एक्झिक्युशनमध्ये {lead} स्टेप-बाय-स्टेप चालतो, आणि {secondary} प्रत्येक टप्प्यावर स्टेट स्थिर ठेवतो.",
+    "reliability": "रिलायबिलिटी लोडच्या वेळी दिसते: {lead} आणि {secondary} सिंकमध्ये राहिले पाहिजेत, म्हणजे काहीच गमावले जाणार नाही.",
+    "failure": "इथेच फेल्युअर येते — जर {lead} घसरला, तर {secondary} पुढे तुटतो आणि पूर्ण {domain} फ्लो थांबतो.",
+    "tradeoff": "प्रत्येक फायद्याला किंमत असते: {lead} वेगाने केलं तर {secondary} वर परिणाम होतो, म्हणून तुम्ही ठरवा.",
+    "optimization": "ऑप्टिमाइझ करायचं असेल तर आधी {lead} टाइट करा, मग {secondary} पुन्हा मोजा, आणि बॉटलनेक काढून स्केल करा.",
+    "application": "प्रॅक्टिसमध्ये {lead} प्रत्यक्ष कामावर वापरा, {secondary} सोबत लहान सुरुवात करा, मग व्याप्ती वाढवा.",
+    "summary": "निष्कर्ष हाच: {anchor} तेव्हा चालतो जेव्हा {lead} आणि {secondary} जुळतात — हेच लक्षात ठेवा, बाकी आपोआप होईल.",
+}
+_BEATS_BY_LANG: Dict[str, Dict[str, str]] = {"en": _EN_BEATS, "hi": _HI_BEATS, "mr": _MR_BEATS}
 
-    Edge-TTS does not translate English text when a Hindi voice is selected.  The
-    New NanoPro planner therefore emits a compact Hindi/Hinglish technical script
-    for Hindi voices while retaining product names, SQL keywords and data terms.
+
+def _scene_beats(roles: Sequence[str]) -> List[str]:
+    """Map scene roles/positions onto the narrative beat progression.
+
+    Opening scene -> ``hook``; final scene -> ``summary``; a risk scene -> the
+    ``failure`` beat; all remaining middle scenes are spread proportionally
+    across the mechanism/execution/failure/application beats. This depends only
+    on scene position and count, never on the topic.
     """
-    if not str(voice or "").lower().startswith(("hi-", "hindi")):
-        return scenes
-    topic_short = " ".join(str(topic).split())[:110]
+    count = len(roles)
+    beats: List[Optional[str]] = []
+    middle_positions: List[int] = []
+    for idx, role in enumerate(roles):
+        label = str(role or "content")
+        if idx == 0 or label == "hook":
+            beats.append("hook")
+        elif idx == count - 1 or label == "summary":
+            beats.append("summary")
+        elif label == "trap":
+            beats.append("failure")
+        else:
+            beats.append(None)
+            middle_positions.append(idx)
+    total = len(middle_positions)
+    for order, idx in enumerate(middle_positions):
+        slot = 0 if total <= 1 else round(order * (len(_MIDDLE_BEATS) - 1) / (total - 1))
+        beats[idx] = _MIDDLE_BEATS[slot]
+    return [b or "mechanism" for b in beats]
+
+
+def _narrate_beat(beat: str, lang: str, anchor: str, domain_label: str, lead: str, secondary: str) -> str:
+    patterns = _BEATS_BY_LANG.get(lang, _EN_BEATS)
+    template = patterns.get(beat) or patterns["mechanism"]
+    return template.format(anchor=anchor, domain=str(domain_label or "topic").lower(), lead=lead, secondary=secondary)
+
+
+def _estimate_seconds(narration: str) -> float:
+    """Rough spoken-length estimate (~2.4 words/sec) so preview timing is realistic."""
+    words = len([w for w in str(narration or "").split() if any(ch.isalnum() for ch in w)])
+    return round(max(2.0, words / 2.4), 2)
+
+
+def _apply_dynamic_narration(
+    scenes: List[Dict[str, Any]], topic: str, domain_label: str, voice: str, notes: str = "", overwrite_english: bool = True
+) -> List[Dict[str, Any]]:
+    """Write role/beat-aware narration in the selected language for every scene.
+
+    Terms are pulled from the topic and the director notes, then the scene's own
+    on-screen labels take priority, so each scene's line is grounded in what it
+    actually shows. English voices keep any curated narration unless
+    ``overwrite_english`` is set (used by the default dynamic flow).
+    """
+    lang = _content_language(voice)
+    text = " ".join(str(topic or "").split())
+    anchor = " ".join(_topic_terms(text)[:3]) or text[:42] or "this topic"
+    term_pool = _topic_terms(text) + (_topic_terms(notes) if str(notes or "").strip() else [])
+    if not term_pool:
+        term_pool = ["this concept", "the next step"]
+    beats = _scene_beats([str(scene.get("role") or "content") for scene in scenes])
     for idx, scene in enumerate(scenes):
+        current = str(scene.get("narration") or "").strip()
+        if lang == "en" and not overwrite_english and current:
+            scene["narration_hinglish"] = str(scene.get("narration_hinglish") or current)
+            scene["duration"] = _estimate_seconds(current)
+            continue
         data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
-        blocks = [str((b.get("label") if isinstance(b, dict) else b) or "") for b in (data.get("blocks") or [])]
-        blocks = [x for x in blocks if x]
-        lead = blocks[0] if blocks else str(data.get("title") or "data flow")
-        secondary = blocks[1] if len(blocks) > 1 else "next step"
-        stage_map = {"hook": "शुरुआत", "content": "मुख्य भाग", "summary": "निष्कर्ष"}
-        stage = stage_map.get(str(scene.get("role") or "content"), "प्रक्रिया")
-        opening = f"आज का topic है {topic_short}. " if idx == 0 else ""
-        scene["narration"] = (
-            f"{opening}{stage} में {lead} से डेटा फ्लो शुरू होता है। "
-            f"फिर {secondary} के साथ रिकॉर्ड्स प्रोसेस होते हैं, वैलिडेशन होती है, और रिज़ल्ट सुरक्षित रूप से अगले स्टेप पर जाता है।"
-        )
-        scene["narration_hinglish"] = scene["narration"]
+        blocks = [str((b.get("label") if isinstance(b, dict) else b) or "").strip() for b in (data.get("blocks") or [])]
+        blocks = [b for b in blocks if b]
+        lead = blocks[0] if blocks else term_pool[idx % len(term_pool)]
+        secondary = blocks[1] if len(blocks) > 1 else term_pool[(idx + 1) % len(term_pool)]
+        narration = _narrate_beat(beats[idx], lang, anchor, domain_label, lead, secondary)
+        scene["narration"] = narration
+        scene["narration_hinglish"] = narration
+        scene["duration"] = _estimate_seconds(narration)
     return scenes
 
 
@@ -563,16 +644,12 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         raise ValueError("New NanoPro requires a non-empty topic")
     if reference_paths:
         scenes = fixed_etl_scenes(text, reference_paths)
-        semantic_steps = _semantic_topic_blocks(text)
-        for idx, scene in enumerate(scenes):
-            data = scene.setdefault("visual_data", {})
-            data["topic"] = text
-            if semantic_steps:
-                labels = list(semantic_steps[idx % len(semantic_steps)])
-                data["title"] = labels[0]
-                data["blocks"] = [{"label": value, "text": value} for value in labels]
-                data["nodes"] = [{"label": value} for value in labels]
-        _apply_voice_language(scenes, text, voice)
+        reference_label = str(_DOMAIN_PROFILES.get(_topic_domain(text), {}).get("label") or "topic flow")
+        for scene in scenes:
+            scene.setdefault("visual_data", {})["topic"] = text
+        # Reference mode keeps its curated English narration; the beat generator
+        # only localises it when a Hindi/Marathi voice is selected.
+        _apply_dynamic_narration(scenes, text, reference_label, voice, notes, overwrite_english=False)
         timeline = {
             "engine": "reference_locked_etl",
             "meta_director": {
@@ -594,7 +671,6 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         validate_new_timeline(timeline)
         return timeline
 
-    semantic_steps = _semantic_topic_blocks(text)
     terms = _topic_terms(text)
     domain = _topic_domain(text)
     domain_profile = _DOMAIN_PROFILES.get(domain, _DOMAIN_PROFILES["general"])
@@ -614,34 +690,27 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     if plan:
         stage_count = max(3, min(12, len(plan)))
     risk = _topic_risk(text, terms)
+    # Per-scene narrative role depends only on position/count. Narration is written
+    # afterwards by the beat-aware generator (or the AI Director's own script).
+    roles = ["hook" if idx == 0 else ("summary" if idx == stage_count - 1 else "content") for idx in range(stage_count)]
     scenes: List[Dict[str, Any]] = []
     for idx in range(stage_count):
-        semantic = semantic_steps[idx % len(semantic_steps)] if semantic_steps else None
         stage = domain_stages[idx % len(domain_stages)]
-        lead = semantic[0] if semantic else terms[idx % len(terms)]
-        secondary = semantic[1] if semantic else (terms[(idx + 1) % len(terms)] if len(terms) > 1 else stage)
-        raw_labels = list(semantic) if semantic else [stage, lead, secondary]
-        labels = list(dict.fromkeys(str(value).strip() for value in raw_labels if str(value).strip()))[:4] or [stage]
+        lead = terms[idx % len(terms)]
+        secondary = terms[(idx + 1) % len(terms)] if len(terms) > 1 else stage
+        labels = list(dict.fromkeys(str(value).strip() for value in (stage, lead, secondary) if str(value).strip()))[:4] or [stage]
         title = labels[0][:42]
-        narration = (
-            f"{stage}: {lead} moves through the {domain_label.lower()} flow. "
-            f"We connect {secondary} with the next step, then verify the result before continuing."
-        )
-        # Realistic per-scene estimate so the pre-render storyboard timeline is in
-        # the same ballpark as the measured TTS audio (approx. 2.4 words/sec).
-        narration_words = len([w for w in narration.split() if any(ch.isalnum() for ch in w)])
-        estimate_sec = round(max(2.0, narration_words / 2.4), 2)
         scene_risk = risk if (risk and idx == min(2, stage_count - 1)) else ""
         focus = {"x": round(0.30 + (idx % 3) * 0.20, 3), "y": round(0.22 + (idx % 4) * 0.18, 3)}
         scenes.append({
             "scene_id": idx + 1,
-            "role": "hook" if idx == 0 else ("summary" if idx == stage_count - 1 else "content"),
+            "role": roles[idx],
             "visual_type": "topic_block",
             "routed_engine": "Auto (Topic-Matched)",
             "scene_tone": "auto_2026_director",
-            "narration": narration,
-            "narration_hinglish": narration,
-            "duration": estimate_sec,
+            "narration": "",
+            "narration_hinglish": "",
+            "duration": 2.0,
             "audio_duration_sec": 0.0,
             "focus_coordinates": focus,
             "zoom_direction": "in" if idx % 2 == 0 else "out",
@@ -685,7 +754,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     if plan:
         _apply_plan_to_scenes(scenes, plan)
     else:
-        _apply_voice_language(scenes, text, voice)
+        _apply_dynamic_narration(scenes, text, domain_label, voice, notes)
     selection = _inject_assets(scenes, text, domain, notes)
     timeline["assets"] = {
         "palette": selection["palette_entry"],

@@ -50,6 +50,11 @@
         <select id="modelSel" class="field"></select>
       </div>
 
+      <div class="side-block">
+        <label class="field-label">Export Quality</label>
+        <select id="exportSel" class="field"></select>
+      </div>
+
       <button id="generateBtn" class="primary-btn big">
         <span class="spinner" id="genSpinner" hidden></span>
         Generate AI Video Blueprint (JSON)
@@ -175,7 +180,7 @@
               <div class="status-row"><span class="s-key">✓ Canvas Engine</span><span class="s-val">Active (Pillow / Playwright)</span></div>
               <div class="status-row"><span class="s-key">◐ Motion Engine</span><span class="s-val">Easing &amp; Interpolation Active</span></div>
               <div class="status-row"><span class="s-key">⚡ Hardware Acceleration</span><span class="s-val">NVENC GPU (CUDA Enabled)</span></div>
-              <div class="status-row"><span class="s-key">◉ FPS</span><span class="s-val">30 | Target: 1080x1920</span></div>
+              <div class="status-row"><span class="s-key">◉ FPS</span><span class="s-val" id="statusFps">30 | Target: 1080x1920</span></div>
             </div>
           </div>
 

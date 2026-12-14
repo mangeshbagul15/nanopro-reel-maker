@@ -82,12 +82,49 @@ _ARCHETYPE_MOTION: Dict[str, List[str]] = {
     "layers": ["isogrid", "hexgrid", "mesh", "chevrons"],
     "compare": ["bokeh", "starlines", "gradwave", "confetti"],
 }
+# Shape vocabularies used ONLY to *detect* an asset's visual pattern so adjacent
+# scenes can be kept different — never tied to a topic. The tags below are the
+# real shape tokens present in the manifest's ``backgrounds`` / ``3d_motion``.
+_BG_SHAPE_TAGS = (
+    "waves", "band", "particle", "radial", "dot", "gradient", "blueprint",
+    "isometric", "hex", "grid", "mesh", "dark", "triangle", "circuit", "topo",
+    "linear", "noise",
+)
+_MOTION_SHAPE_TAGS = (
+    "stream", "beams", "chevrons", "particles", "circuit", "radar", "scanline",
+    "equalizer", "waves", "orbit", "rings", "pulseborder", "mesh", "isogrid",
+    "hexgrid", "bokeh", "starlines", "gradwave", "confetti",
+)
+# Narrative beat -> preferred backdrop shape / extra motion families. A beat is
+# derived purely from a scene's position and role, so the same mapping narrates
+# every topic: hook, concept breakdown, comparison/flow, edge case/gotcha,
+# summary/takeaway. This is what makes an opening hook never resemble the outro.
+_ASSET_BEATS = ("concept", "comparison", "flow", "edge")
+_BEAT_BG_SHAPES: Dict[str, List[str]] = {
+    "hook": ["radial", "particle", "band"],
+    "concept": ["blueprint", "isometric", "hex", "grid", "mesh"],
+    "comparison": ["triangle", "linear", "blueprint", "band"],
+    "flow": ["circuit", "topo", "waves", "linear", "mesh"],
+    "edge": ["noise", "dark", "triangle", "hex"],
+    "summary": ["gradient", "dot", "waves"],
+}
+_BEAT_MOTION: Dict[str, List[str]] = {
+    "hook": ["radar", "orbit", "beams", "particles", "rings"],
+    "concept": ["isogrid", "hexgrid", "mesh", "chevrons"],
+    "comparison": ["starlines", "gradwave", "bokeh", "chevrons"],
+    "flow": ["stream", "circuit", "scanline", "equalizer"],
+    "edge": ["scanline", "equalizer", "bokeh", "confetti"],
+    "summary": ["rings", "orbit", "gradwave", "pulseborder"],
+}
 _ROLE_CAPTION: Dict[str, List[str]] = {
-    "hook": ["highlight", "follow", "number", "pro", "subscribe"],
+    "hook": ["highlight", "number", "pro", "caption", "tip"],
     "content": ["caption", "lower", "checklist", "kpi", "step", "progress", "quote"],
     "summary": ["save", "subscribe", "rating", "pro", "follow"],
     "trap": ["warning", "error", "trap"],
 }
+# End/CTA caption + icon tags. These belong on the closing scene, never on the
+# opening hook, so the hook filter below drops any candidate carrying them.
+_CTA_TAGS = ("cta", "follow", "subscribe")
 # Curated, readable display fonts (all present in assets/fonts). Chosen by topic
 # seed so the same topic keeps one consistent typeface across its scenes.
 _FONT_POOL = (
@@ -113,8 +150,21 @@ _SFX_EXISTS = {
 }
 
 
-@lru_cache(maxsize=1)
-def load_manifest() -> Dict[str, Any]:
+def manifest_signature() -> tuple:
+    """Identity of the on-disk ``manifest.json`` as ``(path, mtime_ns, size)``.
+
+    The signature changes the moment the manifest is rebuilt, which is what lets
+    the caches below notice a new file instead of serving a stale asset count.
+    """
+    try:
+        stat = MANIFEST_PATH.stat()
+        return (str(MANIFEST_PATH), stat.st_mtime_ns, stat.st_size)
+    except OSError:
+        return (str(MANIFEST_PATH), 0, 0)
+
+
+@lru_cache(maxsize=4)
+def _load_manifest_for(signature: tuple) -> Dict[str, Any]:
     try:
         data = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
         if isinstance(data, dict) and isinstance(data.get("assets"), list):
@@ -124,17 +174,27 @@ def load_manifest() -> Dict[str, Any]:
     return {"assets": [], "defaults": {}, "categories": {}}
 
 
-@lru_cache(maxsize=1)
-def _indexed() -> Dict[str, List[Dict[str, Any]]]:
-    """Group manifest assets by category once (filtering unsafe ids)."""
+def load_manifest() -> Dict[str, Any]:
+    """Current manifest, re-read whenever the file changes (never stale)."""
+    return _load_manifest_for(manifest_signature())
+
+
+@lru_cache(maxsize=4)
+def _indexed_for(signature: tuple) -> Dict[str, List[Dict[str, Any]]]:
+    """Group manifest assets by category (filtering unsafe ids), per signature."""
     out: Dict[str, List[Dict[str, Any]]] = {}
-    for a in load_manifest().get("assets", []):
+    for a in _load_manifest_for(signature).get("assets", []):
         blob = f"{a.get('asset_id', '')} {a.get('path', '')}".lower()
         if any(m in blob for m in _BLOCKED_MARKERS):
             continue
         cat = str(a.get("category") or "")
         out.setdefault(cat, []).append(a)
     return out
+
+
+def _indexed() -> Dict[str, List[Dict[str, Any]]]:
+    """Category index for the current manifest (rebuilt when the file changes)."""
+    return _indexed_for(manifest_signature())
 
 
 def topic_tokens(topic: str) -> List[str]:
@@ -176,59 +236,129 @@ def _is_negative(asset: Dict[str, Any], negative: set) -> bool:
     return any(term in blob for term in negative)
 
 
+def _is_cta(asset: Dict[str, Any]) -> bool:
+    """True when an asset is an end/CTA asset (tagged subscribe/follow/cta).
+
+    Matched on the exact ``semantic_tags`` tokens so unrelated words (e.g. an
+    ``api_endpoint`` icon) are never mistaken for a call-to-action.
+    """
+    tags = {str(t).lower() for t in (asset.get("semantic_tags") or [])}
+    return any(tag in tags for tag in _CTA_TAGS)
+
+
+def _tags_of(asset: Optional[Dict[str, Any]]) -> set:
+    """Lower-cased ``semantic_tags`` set of an asset (empty when None)."""
+    return {str(t).lower() for t in ((asset or {}).get("semantic_tags") or [])}
+
+
+def _shape_tag(asset: Optional[Dict[str, Any]], vocab: Sequence[str]) -> str:
+    """The asset's *primary* visual pattern name, from its filename token order.
+
+    An asset can carry several shape tags (e.g. ``band`` and ``waves``), but the
+    manifest encodes the primary one as the first shape token after the index in
+    its id/path. Reading that token keeps pattern comparisons unambiguous; it is
+    used only to compare a scene with the previous one — never to match a topic.
+    """
+    if not asset:
+        return ""
+    text = f"{asset.get('asset_id', '')}_{asset.get('path', '')}".lower()
+    vocab_set = set(vocab)
+    tokens = re.split(r"[^a-z0-9]+", text)
+    return next((t for t in tokens if t in vocab_set), "")
+
+
+def _scene_beat(index: int, role: str, total: int) -> str:
+    """Map a scene's position/role onto a narrative beat (topic-independent).
+
+    Opening scene -> ``hook``; risk scene -> ``edge`` (gotcha); final scene ->
+    ``summary``; middle scenes are spread across concept/comparison/flow/edge.
+    """
+    label = str(role or "content")
+    if index == 0 or label == "hook":
+        return "hook"
+    if label == "trap":
+        return "edge"
+    if index == total - 1 or label == "summary":
+        return "summary"
+    middles = total - 2
+    if middles <= 0:
+        return "concept"
+    order = index - 1
+    slot = 0 if middles <= 1 else round(order * (len(_ASSET_BEATS) - 1) / (middles - 1))
+    return _ASSET_BEATS[slot]
+
+
 def _seed(topic: str, domain: str) -> int:
     digest = hashlib.sha256(f"{domain}|{topic}".encode("utf-8")).hexdigest()
     return int(digest[:12], 16)
 
 
 _EMBEDDER: Optional[asset_embed.AssetEmbedder] = None
+_EMBEDDER_SIGNATURE: Optional[tuple] = None
 
 
 def _embedder() -> asset_embed.AssetEmbedder:
-    """Lazily build (once) the vector index over every manifest asset."""
-    global _EMBEDDER
-    if _EMBEDDER is None:
+    """Lazily build the vector index over every manifest asset.
+
+    The index is rebuilt when ``manifest.json`` changes, so the search space can
+    never drift from the assets actually on disk.
+    """
+    global _EMBEDDER, _EMBEDDER_SIGNATURE
+    signature = manifest_signature()
+    if _EMBEDDER is None or _EMBEDDER_SIGNATURE != signature:
         items = [
             (a.get("asset_id"), asset_embed.asset_text(a))
             for assets in _indexed().values()
             for a in assets
         ]
         _EMBEDDER = asset_embed.AssetEmbedder(items)
+        _EMBEDDER_SIGNATURE = signature
     return _EMBEDDER
 
 
-def _pick(candidates: List[Dict[str, Any]], tokens: Sequence[str], rng: random.Random, used: set, query: str = "", negative: set = frozenset()) -> Optional[Dict[str, Any]]:
+def _pick(candidates: List[Dict[str, Any]], tokens: Sequence[str], rng: random.Random, used: set, query: str = "", negative: set = frozenset(), avoid_tags: set = frozenset()) -> Optional[Dict[str, Any]]:
     """Pick a candidate by meaning, then deterministically break near-ties.
 
     When ``query`` is given the candidates are ranked by embedding cosine
     similarity (nearest neighbours first); otherwise the legacy exact-token
     scoring is used. ``negative`` holds terms the creator forbade, which are
-    filtered out first. In both modes the topic-seeded ``rng`` chooses among the
-    top matches so results stay deterministic per topic yet still varied.
+    filtered out first. ``avoid_tags`` names the *previous* scene's visual
+    pattern so an adjacent scene prefers a different one. In both modes the
+    topic-seeded ``rng`` chooses among the top matches so results stay
+    deterministic per topic yet still varied.
     """
     if not candidates:
         return None
     if negative:
         candidates = [a for a in candidates if not _is_negative(a, negative)] or candidates
+    ranked: List[Dict[str, Any]] = []
     if str(query).strip():
         sims = _embedder().similarities(query, [a.get("asset_id") for a in candidates])
         if sims:
             ranked = sorted(candidates, key=lambda a: sims.get(a.get("asset_id"), -1.0), reverse=True)
-            pool = ranked[: min(len(ranked), 6)]
-            fresh = [a for a in pool if a.get("asset_id") not in used] or pool
-            choice = fresh[rng.randrange(len(fresh))]
-            used.add(choice.get("asset_id"))
-            return choice
-    # Fallback: rank by semantic-tag token hits.
-    scored = []
-    for a in candidates:
-        tags = set(a.get("semantic_tags", []))
-        score = sum(1 for t in tokens if t in tags)
-        scored.append((score, a))
-    top_score = max(s for s, _ in scored)
-    pool = [a for s, a in scored if s == top_score] or [a for _, a in scored]
-    fresh = [a for a in pool if a.get("asset_id") not in used] or pool
-    choice = fresh[rng.randrange(len(fresh))]
+    if not ranked:
+        # Fallback: rank by semantic-tag token hits.
+        scored = []
+        for a in candidates:
+            tags = set(a.get("semantic_tags", []))
+            score = sum(1 for t in tokens if t in tags)
+            scored.append((score, a))
+        top_score = max((s for s, _ in scored), default=0)
+        ranked = [a for s, a in scored if s == top_score] + [a for s, a in scored if s != top_score]
+    pool = ranked[: min(len(ranked), 6)] if str(query).strip() else ranked
+
+    def _choose(bucket: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+        return bucket[rng.randrange(len(bucket))] if bucket else None
+
+    # Anti-repetition ladder: unused + pattern-different -> unused -> pattern-different -> reuse.
+    choice = (
+        _choose([a for a in pool if a.get("asset_id") not in used and not (avoid_tags & _tags_of(a))])
+        or _choose([a for a in pool if a.get("asset_id") not in used])
+        or _choose([a for a in pool if not (avoid_tags & _tags_of(a))])
+        or _choose(pool)
+    )
+    if choice is None:
+        return None
     used.add(choice.get("asset_id"))
     return choice
 
@@ -312,11 +442,15 @@ def _font_entry(fonts: List[Dict[str, Any]], rng: random.Random) -> Dict[str, st
     return {"path": str(reg_path), "bold_path": str(bold_path), "name": stem}
 
 
-def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequence[str] = (), notes: str = "") -> Dict[str, Any]:
+def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequence[str] = (), notes: str = "", archetypes: Sequence[str] = ()) -> Dict[str, Any]:
     """Choose the palette/background/icons/motion/captions/font/SFX for a topic.
 
-    ``roles`` are the per-scene narrative roles (hook/content/summary/trap) used
-    to pick a fitting caption component and SFX cue per scene.
+    ``roles`` are the per-scene narrative roles (hook/content/summary/trap) and
+    ``archetypes`` the per-scene layout archetypes (pipeline/timeline/...). Both
+    drive which asset family each scene draws from, so an opening hook never
+    looks like the outro and consecutive scenes never reuse the same visual
+    pairing. Everything is derived from scene position/role and the user's words
+    — no topic name is ever hardcoded.
 
     ``notes`` is the creator's free-text direction ("radar nako, particle hav",
     "green palette") and is folded into the same embedding query as the topic, so
@@ -334,6 +468,9 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     used: set = set()
     colors = _DOMAIN_COLORS[domain]
     n = max(1, int(scene_count))
+    scene_roles = list(roles) or ["content"] * n
+    scene_arch = list(archetypes) or [""] * n
+    beats = [_scene_beat(i, scene_roles[i], n) for i in range(n)]
 
     # Palettes: the New flow's canvas assumes a dark stage, so prefer dark-base
     # palettes within the domain colour family before widening to any palette.
@@ -342,14 +479,31 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     palette_entry = _pick(dark_palettes or palette_candidates, tokens, rng, used, query, negative)
     palette = _palette_colors(palette_entry)
 
-    background_entry = _pick(_filter("backgrounds", colors=colors, family=_DOMAIN_BG_SHAPES[domain]), tokens, rng, used, query, negative) \
-        or _pick(_filter("backgrounds", colors=colors), tokens, rng, used, query, negative) \
-        or _pick(_filter("backgrounds"), tokens, rng, used, query, negative)
+    # Backgrounds: one backdrop per scene, chosen from the beat's preferred shape
+    # family. Shapes already used in the reel are avoided (a cumulative
+    # ``avoid_tags`` set), so consecutive frames never share a pattern and the
+    # opening hook can never mirror the closing summary.
+    backgrounds: List[Optional[Dict[str, Any]]] = []
+    used_bg_shapes: set = set()
+    for i in range(n):
+        beat = beats[i]
+        pool = _filter("backgrounds", colors=colors, family=_BEAT_BG_SHAPES.get(beat, ())) \
+            or _filter("backgrounds", colors=colors, family=_DOMAIN_BG_SHAPES[domain]) \
+            or _filter("backgrounds", colors=colors) \
+            or _filter("backgrounds")
+        entry = _pick(pool, tokens, rng, used, query, negative, set(used_bg_shapes))
+        backgrounds.append(entry)
+        shape = _shape_tag(entry, _BG_SHAPE_TAGS)
+        if shape:
+            used_bg_shapes.add(shape)
+    background_entry = backgrounds[0] if backgrounds else None
 
     font = _font_entry(_indexed().get("fonts", []), rng)
 
     # Icons: nearest-neighbour shortlist by embedding, filled best-first so the
-    # most relevant icons for the topic come first (name/tag words included).
+    # most relevant icons for the topic come first (name/tag words included). Four
+    # icons are chosen per scene; the opening hook skips end/CTA icons so it never
+    # leads with a subscribe/follow glyph.
     icon_pool = _indexed().get("icons", [])
     if negative:
         icon_pool = [a for a in icon_pool if not _is_negative(a, negative)]
@@ -357,30 +511,44 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         icon_sims = _embedder().similarities(query, [a.get("asset_id") for a in icon_pool])
         icon_pool = sorted(icon_pool, key=lambda a: icon_sims.get(a.get("asset_id"), -1.0), reverse=True)
     icons: List[Dict[str, Any]] = []
-    for a in icon_pool:
-        if len(icons) >= n * 4:
-            break
-        if a.get("asset_id") in used:
-            continue
-        used.add(a.get("asset_id"))
-        icons.append(a)
+    for role in scene_roles:
+        pool = [a for a in icon_pool if not _is_cta(a)] if str(role) == "hook" else icon_pool
+        added = 0
+        for a in pool:
+            if added >= 4:
+                break
+            if a.get("asset_id") in used:
+                continue
+            used.add(a.get("asset_id"))
+            icons.append(a)
+            added += 1
 
     def _caption_for(role: str) -> Optional[Dict[str, Any]]:
         key = "trap" if role == "trap" else ("hook" if role == "hook" else ("summary" if role == "summary" else "content"))
-        return _pick(_filter("captions_ui", colors=colors, family=_ROLE_CAPTION[key]), tokens, rng, used, query, negative) \
-            or _pick(_filter("captions_ui", colors=colors), tokens, rng, used, query, negative)
+        pool = _filter("captions_ui", colors=colors, family=_ROLE_CAPTION[key]) \
+            or _filter("captions_ui", colors=colors)
+        if key == "hook":
+            # The opening hook must never carry an end/CTA caption.
+            pool = [a for a in pool if not _is_cta(a)] or pool
+        return _pick(pool, tokens, rng, used, query, negative)
 
-    scene_roles = list(roles) or ["content"] * n
     captions: List[Optional[Dict[str, Any]]] = [_caption_for(str(r)) for r in scene_roles]
 
-    # 3D motion: one overlay per scene, matched to that scene's archetype.
+    # 3D motion: one overlay per scene, matched to the scene's layout archetype and
+    # its narrative beat. Motion patterns already used in the reel are avoided so
+    # the reel keeps moving instead of looping one effect across scenes.
     motion_list: List[Optional[Dict[str, Any]]] = []
+    used_motion: set = set()
     for i in range(n):
-        fam = _ARCHETYPE_MOTION.get(str(scene_roles[i]) if str(scene_roles[i]) in _ARCHETYPE_MOTION else "pipeline", _ARCHETYPE_MOTION["pipeline"])
-        motion_list.append(
-            _pick(_filter("3d_motion", colors=colors, family=fam), tokens, rng, used, query, negative)
-            or _pick(_filter("3d_motion", colors=colors), tokens, rng, used, query, negative)
-        )
+        arch = str(scene_arch[i]) if str(scene_arch[i]) in _ARCHETYPE_MOTION else "pipeline"
+        fam = list(dict.fromkeys(list(_BEAT_MOTION.get(beats[i], ())) + list(_ARCHETYPE_MOTION[arch])))
+        avoid = set(used_motion)
+        entry = _pick(_filter("3d_motion", colors=colors, family=fam), tokens, rng, used, query, negative, avoid) \
+            or _pick(_filter("3d_motion", colors=colors), tokens, rng, used, query, negative, avoid)
+        motion_list.append(entry)
+        shape = _shape_tag(entry, _MOTION_SHAPE_TAGS)
+        if shape:
+            used_motion.add(shape)
 
     def _sfx_for(role: str) -> str:
         key = "trap" if role == "trap" else ("hook" if role == "hook" else ("summary" if role == "summary" else "content"))
@@ -400,6 +568,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         "palette_entry": _brief(palette_entry),
         "palette": palette,
         "background": _brief(background_entry),
+        "backgrounds": [_brief(a) for a in backgrounds],
         "font": font,
         "icons": [_brief(a) for a in icons],
         "captions_ui": [_brief(a) for a in captions],

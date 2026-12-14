@@ -28,6 +28,7 @@ from core.config import (  # noqa: E402
     FORMAT_SPECS,
     OUTPUT_DIR,
     VIDEO_FPS,
+    resolve_export_quality,
 )
 from core.voice import VOICE_CATALOG  # noqa: E402
 from webstudio.jobs import STORE  # noqa: E402
@@ -70,8 +71,8 @@ class RenderRequest(BaseModel):
     voice: str = "hi-IN-MadhurNeural"
     elevenlabs_model: str = "eleven_flash_v2_5"
     format_ratio: str = "9:16"
-    export_key: str = "1080p_30fps_fast"
-    is_local: bool = False
+    export_key: str = "auto_hardware"
+    is_local: Optional[bool] = None
     caption_style: str = "clean_minimal"
     platform_safe_zone: str = "instagram_reels"
     bgm_style: str = "none"
@@ -124,6 +125,18 @@ def options() -> Dict[str, Any]:
         {"id": v["id"], "label": v.get("label", v["id"]), "lang": v.get("lang", ""), "gender": v.get("gender", "")}
         for v in VOICE_CATALOG.get("edge_tts", [])
     ]
+    # Resolve each export mode to concrete FPS/res_scale for *this* machine so the
+    # UI can report FPS that matches the active quality/hardware mode exactly.
+    export_qualities = []
+    for key, label in EXPORT_QUALITY_OPTIONS:
+        spec = resolve_export_quality(key, is_local=None)
+        export_qualities.append({
+            "id": key,
+            "label": label,
+            "fps": int(spec.get("fps") or VIDEO_FPS),
+            "res_scale": float(spec.get("res_scale") or 1.0),
+        })
+    default_spec = resolve_export_quality("auto_hardware", is_local=None)
     return {
         "formats": [{"id": k, "label": v["label"], "width": v["width"], "height": v["height"]} for k, v in FORMAT_SPECS.items()],
         "durations": [
@@ -144,8 +157,13 @@ def options() -> Dict[str, Any]:
             {"id": "gemini-2.5-flash", "label": "Gemini 2.5 Flash (Autonomous)"},
         ],
         "voices": edge,
-        "export_qualities": [{"id": k, "label": v} for k, v in EXPORT_QUALITY_OPTIONS],
-        "defaults": {"format_ratio": "9:16", "fps": VIDEO_FPS},
+        "export_qualities": export_qualities,
+        "defaults": {
+            "format_ratio": "9:16",
+            "fps": int(default_spec.get("fps") or VIDEO_FPS),
+            "export_key": "auto_hardware",
+            "res_scale": float(default_spec.get("res_scale") or 1.0),
+        },
     }
 
 
