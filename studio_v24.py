@@ -242,6 +242,56 @@ def phone_html(topic: str, frame_uri: Optional[str]) -> str:
     )
 
 
+def _stem(path: Any) -> str:
+    return str(path or "").split("/")[-1]
+
+
+def selected_assets_html(timeline: Optional[Dict[str, Any]]) -> str:
+    """Show which manifest assets the current topic actually selected."""
+    if not timeline:
+        return ""
+    assets = timeline.get("assets") if isinstance(timeline.get("assets"), dict) else {}
+    scenes = timeline.get("scenes") or []
+    vd0 = scenes[0].get("visual_data") if scenes and isinstance(scenes[0].get("visual_data"), dict) else {}
+    vd0 = vd0 or {}
+    meta = vd0.get("palette_meta") if isinstance(vd0.get("palette_meta"), dict) else {}
+    palette_name = _stem((assets.get("palette") or {}).get("path")) or str(meta.get("name") or "—")
+    bg_name = _stem((assets.get("background") or {}).get("path")) or "—"
+    font = assets.get("font") if isinstance(assets.get("font"), dict) else {}
+    font_name = str(font.get("name") or _stem(font.get("path")) or "—")
+    motion_name = _stem(vd0.get("motion")) or "—"
+    caption_name = _stem(vd0.get("caption_ui")) or "—"
+    icons = [str(p) for p in (vd0.get("icons") or []) if p]
+    swatches = "".join(
+        f'<span style="display:inline-block;width:14px;height:14px;border-radius:4px;'
+        f'border:1px solid rgba(255,255,255,0.25);background:{esc(str(meta.get(k)))}"></span>'
+        for k in ("base", "surface", "primary", "secondary", "accent") if meta.get(k)
+    )
+    row_style = "display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:12px"
+    ico_k = "color:#9fc1e8;font-weight:600;white-space:nowrap"
+    val = "color:#e8f2ff;text-align:right;overflow-wrap:anywhere"
+
+    def row(ico: str, label: str, value: str) -> str:
+        return (f'<div style="{row_style}"><span style="{ico_k}">{ico} {esc(label)}</span>'
+                f'<span style="{val}">{esc(trunc(value, 52))}</span></div>')
+
+    box = ("background:rgba(10,20,36,0.62);border:1px solid rgba(120,160,220,0.22);"
+           "border-radius:14px;padding:10px 12px;margin-bottom:10px")
+    head = ("display:flex;justify-content:space-between;align-items:center;gap:10px;"
+            "margin-bottom:6px;font-size:12.5px;font-weight:700;color:#cfe6ff")
+    return (
+        f'<div style="{box}"><div style="{head}">◍ Selected Assets · manifest v3.0'
+        f'<span style="display:inline-flex;gap:4px">{swatches}</span></div>'
+        + row("◐", "Theme palette", palette_name)
+        + row("▦", "Background", bg_name)
+        + row("T", "Font", font_name)
+        + row("✧", "3D motion", motion_name)
+        + row("▭", "Caption UI", caption_name)
+        + row("◈", "Node icons", f"{len(icons)} · " + ", ".join(_stem(p) for p in icons) if icons else "—")
+        + "</div>"
+    )
+
+
 def storyboard_html(rows: List[Dict[str, Any]]) -> str:
     if not rows:
         return '<div class="np-empty">No blueprint yet — enter a topic and click <b>Generate AI Video Blueprint</b>.</div>'
@@ -265,7 +315,10 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
       <span class="np-k">🎙 Voiceover:</span> <span>{esc(trunc(r.get("narration"), 110))}</span></div>
     <div class="np-scene-meta"><span class="np-k">⚙ {esc(r.get("engine"))}</span>
       <span class="np-k">▦ {esc(r.get("visual_type"))}</span>
-      <span class="np-k">♪ {esc(r.get("sfx_cue"))}</span></div>
+      <span class="np-k">♪ {esc(r.get("sfx_cue"))}</span>
+      <span class="np-k">✧ {esc(_stem(r.get("motion")) or "motion")}</span>
+      <span class="np-k">▭ {esc(_stem(r.get("caption_ui")) or "caption")}</span>
+      <span class="np-k">◈ {len(r.get("icons") or [])} icons</span></div>
   </div>
 </div>'''
         )
@@ -565,7 +618,7 @@ with st.sidebar:
 
     topic = st.text_area(
         "Enter Topic / Scenario",
-        value="Data Engineering CI/CD Pipeline (Code to Warehouse)",
+        value="Apache Kafka Real-Time Streaming Pipeline for E-commerce Orders",
         height=90,
         key="np_topic",
     )
@@ -715,6 +768,7 @@ with center:
     )
 
     with tab_story:
+        st.markdown(selected_assets_html(timeline), unsafe_allow_html=True)
         st.markdown(storyboard_html(rows), unsafe_allow_html=True)
         st.markdown(timeline_html(rows), unsafe_allow_html=True)
 

@@ -1,6 +1,7 @@
 """Strict New NanoPro renderer: one continuous 9:16 topic canvas only."""
 from __future__ import annotations
 
+import io
 import math
 from functools import lru_cache
 from pathlib import Path
@@ -10,12 +11,26 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
 from core.config import FORMAT_SPECS, OUTPUT_DIR
 
+try:
+    import resvg_py
+    _HAS_RESVG = True
+except Exception:
+    _HAS_RESVG = False
 
-def _font(size: int, bold: bool = False):
-    names = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf",
-    ]
+_ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
+_DEFAULT_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+_DEFAULT_FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+
+@lru_cache(maxsize=256)
+def _font(size: int, bold: bool = False, path: Optional[str] = None):
+    """Load the manifest-selected font (``assets/<path>``) with a safe DejaVu fallback."""
+    names: List[str] = []
+    if path:
+        p = Path(str(path))
+        names.append(str(p if p.is_absolute() else _ASSETS_DIR / p))
+    names.append(_DEFAULT_FONT_BOLD if bold else _DEFAULT_FONT)
+    names.append("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")
     for name in names:
         try:
             return ImageFont.truetype(name, size)
@@ -24,57 +39,59 @@ def _font(size: int, bold: bool = False):
     return ImageFont.load_default()
 
 
-def _cicd_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_scenes: int, width: int, height: int) -> Image.Image:
-    """Content-only CI/CD composition: five explicit visual layers, no presenter."""
-    vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
-    p = float(progress); phase = (p + scene_idx * .13) % 1.0
-    bg = Image.new("RGB", (width, height), (10, 14, 23)); d = ImageDraw.Draw(bg)
-    cyan, violet, mint, amber, white = (53, 225, 238), (155, 105, 255), (60, 220, 165), (245, 183, 76), (236, 244, 255)
-    # Layer 1: grid and ambient glows.
-    for x in range(0, width, max(48, width//12)): d.line((x, 0, x, height), fill=(18, 31, 49), width=1)
-    for y in range(0, height, max(48, height//20)): d.line((0, y, width, y), fill=(18, 31, 49), width=1)
-    glow = Image.new("RGBA", (width, height), (0,0,0,0)); gd = ImageDraw.Draw(glow)
-    gd.ellipse((int(width*.02), int(height*.16), int(width*.72), int(height*.66)), fill=(*cyan, 42)); gd.ellipse((int(width*.35), int(height*.18), int(width*1.1), int(height*.72)), fill=(*violet, 38))
-    glow = glow.filter(ImageFilter.GaussianBlur(int(width*.09))); bg.paste(glow,(0,0),glow); d = ImageDraw.Draw(bg)
-    pad = int(width*.085); d.rounded_rectangle((pad, int(height*.045), width-pad, int(height*.95)), radius=30, outline=(48, 73, 105), width=2)
-    d.text((pad+24, int(height*.075)), str(vd.get("kicker") or "DATA ENGINEERING · CI/CD"), font=_font(max(16,int(width*.016)), True), fill=cyan)
-    d.text((pad+24, int(height*.115)), _fit(str(vd.get("title") or "CI/CD PIPELINE"), 28), font=_font(max(30,int(width*.032)), True), fill=white)
-    d.text((pad+24, int(height*.165)), _fit(str(vd.get("subtitle") or "Content-only deployment flow"), 48), font=_font(max(16,int(width*.018))), fill=(155,177,206))
-    # Layer 2: nodes and glowing pipes.
-    labels = [str(vd.get(k) or "") for k in ("left_label", "mid_label", "right_label")]
-    labels = labels if all(labels) else ["GIT COMMIT", "AUTOMATED TESTS", "PRODUCTION WAREHOUSE"]
-    xs = [int(width*.22), int(width*.50), int(width*.78)]; ny = int(height*.37)
-    def pipe(x1,x2,col,offset):
-        d.line((x1+int(width*.07),ny,x2-int(width*.07),ny), fill=(*col,100), width=max(13,int(width*.018)))
-        d.line((x1+int(width*.07),ny,x2-int(width*.07),ny), fill=(*col,220), width=max(4,int(width*.005)))
-        for j in range(3):
-            t=(phase*1.25+offset+j*.28)%1; xx=int(x1+int(width*.07)+(x2-x1-int(width*.14))*t); d.ellipse((xx-9,ny-9,xx+9,ny+9), fill=col)
-    pipe(xs[0],xs[1],cyan,0); pipe(xs[1],xs[2],violet,.18)
-    for i,(x,label,col) in enumerate(zip(xs,labels,(cyan,mint,violet))):
-        dy=int(8*math.sin(2*math.pi*(phase+i*.22))); box=(x-int(width*.105),ny-int(height*.065)+dy,x+int(width*.105),ny+int(height*.065)+dy)
-        if i in (0,2):
-            d.ellipse((box[0],box[1],box[2],box[3]), fill=(16,27,44), outline=col, width=4)
-        else: d.rounded_rectangle(box, radius=18, fill=(16,27,44), outline=col, width=4)
-        d.text((x,ny+dy), _fit(label,19), anchor="mm", font=_font(max(15,int(width*.015)),True), fill=white)
-    # Layer 3: scanner, trails, sparks and independent packets.
-    scan_x = int(width*(.17 + .66*((phase*1.15)%1))); d.line((scan_x,int(height*.23),scan_x,int(height*.57)), fill=(*cyan,145), width=3)
-    for i in range(6):
-        t=(phase*.9+i*.17)%1; x=int(width*(.14+.72*t)); y=int(height*(.57+.04*math.sin(phase*8+i))); d.ellipse((x-8,y-8,x+8,y+8), fill=cyan if i%2==0 else violet)
-    for i in range(4):
-        x=int(width*(.24+i*.18)); y=int(height*(.62+.025*math.sin(phase*10+i))); d.line((x-24,y+16,x+18,y-16), fill=(*violet,150), width=3)
-    # Layer 4: glass code/callout card, safely above captions.
-    cx1,cx2=int(width*.12),int(width*.88); cy1,cy2=int(height*.60),int(height*.78)
-    d.rounded_rectangle((cx1+8,cy1+10,cx2+8,cy2+10), radius=20, fill=(3,7,15)); d.rounded_rectangle((cx1,cy1,cx2,cy2), radius=20, fill=(15,24,39), outline=(67,108,145), width=2)
-    d.text((cx1+22,cy1+20), "CI/CD YAML · pipeline.yml", font=_font(max(15,int(width*.016)),True), fill=(187,204,229))
-    d.text((cx1+22,cy1+58), str(vd.get("code_line") or "git push  ->  test  ->  deploy"), font=_font(max(18,int(width*.019)),True), fill=white)
-    status = str(vd.get("mid_label") or "PASSED"); d.rounded_rectangle((cx1+22,cy1+98,cx1+int(width*.34),cy1+138), radius=12, fill=(18,111,82), outline=mint, width=2); d.text((cx1+int(width*.18),cy1+118), _fit(status,18), anchor="mm", font=_font(max(15,int(width*.015)),True), fill=white)
-    d.rounded_rectangle((cx2-int(width*.34),cy1+98,cx2-22,cy1+138), radius=12, fill=(105,72,24), outline=amber, width=2); d.text((cx2-int(width*.23),cy1+118), _fit(str(vd.get("right_label") or "SCHEMA CHECK"),18), anchor="mm", font=_font(max(14,int(width*.014)),True), fill=white)
-    # Layer 5: caption-safe bar and progress scrubber.
-    cap = _fit(str(vd.get("layer_5_caption_focus") or vd.get("title") or "CI/CD"), 34)
-    d.rounded_rectangle((pad+12,int(height*.81),width-pad-12,int(height*.87)), radius=14, fill=(3,8,16), outline=(49,91,124), width=2); d.text((width//2,int(height*.84)), cap, anchor="mm", font=_font(max(17,int(width*.018)),True), fill=white)
-    sx1,sx2=int(width*.15),int(width*.85); sy=int(height*.90); d.line((sx1,sy,sx2,sy), fill=(60,78,105), width=6); d.line((sx1,sy,int(sx1+(sx2-sx1)*((scene_idx-1+p)/total_scenes)),sy), fill=cyan, width=6); d.ellipse((int(sx1+(sx2-sx1)*((scene_idx-1+p)/total_scenes))-9,sy-9,int(sx1+(sx2-sx1)*((scene_idx-1+p)/total_scenes))+9,sy+9), fill=white)
-    d.text((pad+20,int(height*.925)), f"SCENE {scene_idx}/{total_scenes} · NO PRESENTER", font=_font(max(13,int(width*.013)),True), fill=(121,150,181))
-    return bg
+@lru_cache(maxsize=96)
+def _raster_svg(path: str, width: int, height: int, tint: Optional[str] = None) -> Optional[Image.Image]:
+    """Rasterise a manifest asset SVG once per (path, size, tint) via Rust resvg_py."""
+    if not _HAS_RESVG or not path:
+        return None
+    full = Path(path)
+    if not full.is_absolute():
+        full = _ASSETS_DIR / full
+    try:
+        text = full.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    if tint and "currentColor" in text:
+        text = text.replace("currentColor", tint)
+    try:
+        png = resvg_py.svg_to_bytes(text, width=int(width), height=int(height))
+        return Image.open(io.BytesIO(png)).convert("RGBA")
+    except Exception:
+        return None
+
+
+def _composite(img: Image.Image, art: Optional[Image.Image], alpha: int = 255) -> Image.Image:
+    """Alpha-composite a prepared RGBA asset over an RGB canvas and return RGB."""
+    if art is None:
+        return img
+    if alpha < 255:
+        art = art.copy()
+        art.putalpha(art.getchannel("A").point(lambda v: int(v * alpha / 255)))
+    base = img.convert("RGBA")
+    if art.size != base.size:
+        art = ImageOps.fit(art, base.size, method=Image.Resampling.LANCZOS)
+    base.alpha_composite(art)
+    return base.convert("RGB")
+
+
+def _is_light(rgb: tuple[int, int, int]) -> bool:
+    return (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) > 150
+
+
+def _paste_scaled(img: Image.Image, art: Optional[Image.Image], cx: int, cy: int, target_w: Optional[int] = None, alpha: int = 255) -> Image.Image:
+    """Scale an RGBA manifest asset to ``target_w`` and paste it centred on ``img``."""
+    if art is None:
+        return img
+    art = art.convert("RGBA")
+    if target_w:
+        ratio = float(target_w) / max(1, art.width)
+        art = art.resize((max(1, int(art.width * ratio)), max(1, int(art.height * ratio))), Image.Resampling.LANCZOS)
+    if alpha < 255:
+        art = art.copy()
+        art.putalpha(art.getchannel("A").point(lambda v: int(v * alpha / 255)))
+    base = img.convert("RGBA")
+    base.alpha_composite(art, (int(cx - art.width / 2), int(cy - art.height / 2)))
+    return base.convert("RGB")
 
 
 def _fit(text: str, limit: int = 24) -> str:
@@ -99,21 +116,37 @@ def _shade(color: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
 
 
 def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_scenes: int, width: int, height: int) -> Image.Image:
-    """Browser-free, topic-driven 9:16 canvas.
+    """Asset-driven 9:16 topic canvas.
 
-    Every value that shapes this composition — palette, kicker, archetype and the
-    node labels — comes from the topic itself. Two different topics therefore can
-    never render the same reel, even when no WebGL/Chromium is available.
+    Consumes the manifest selection injected by the New NanoPro flow — palette,
+    background SVG, node icons, 3d_motion overlay, captions_ui pill and font — so
+    two different topics render visibly different reels from the shared
+    3500-asset library instead of one fixed layout.
     """
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    meta = vd.get("palette_meta") if isinstance(vd.get("palette_meta"), dict) else {}
     raw_palette = vd.get("palette") if isinstance(vd.get("palette"), list) else []
     palette = list(raw_palette) + ["#070A12", "#111827", "#38BDF8", "#A855F7", "#22D3EE"]
-    bg0 = _hex_rgb(palette[0], (7, 10, 18))
-    bg1 = _hex_rgb(palette[1], (17, 24, 39))
-    a1 = _hex_rgb(palette[2], (56, 189, 248))
-    a2 = _hex_rgb(palette[3], (168, 85, 247))
-    a3 = _hex_rgb(palette[4], (34, 211, 238))
+    bg0 = _hex_rgb(meta.get("base") or palette[0], (7, 10, 18))
+    bg1 = _hex_rgb(meta.get("surface") or palette[1], (17, 24, 39))
+    a1 = _hex_rgb(meta.get("primary") or palette[2], (56, 189, 248))
+    a2 = _hex_rgb(meta.get("secondary") or palette[3], (168, 85, 247))
+    a3 = _hex_rgb(meta.get("accent") or palette[4], (34, 211, 238))
     accents = (a1, a2, a3, a1)
+    grid_c = _hex_rgb(meta.get("grid"), _shade(a1, 0.14))
+    white = _hex_rgb(meta.get("text"), (240, 247, 255))
+    muted = _hex_rgb(meta.get("text_muted"), (150, 172, 200))
+
+    font_path = str(vd.get("font") or "") or None
+    font_bold_path = str(vd.get("font_bold") or "") or None
+    icons = [str(p) for p in (vd.get("icons") or []) if p]
+    bg_asset = str(vd.get("background") or "") or None
+    motion_asset = str(vd.get("motion") or "") or None
+    caption_asset = str(vd.get("caption_ui") or "") or None
+
+    def font(size: int, bold: bool = False):
+        return _font(size, bold, font_bold_path if bold else font_path)
+
     kicker = str(vd.get("kicker") or "TOPIC · LIVE FLOW")
     domain_label = str(vd.get("domain_label") or "")
     title = str(vd.get("title") or vd.get("topic") or "Topic")
@@ -123,8 +156,6 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     node_labels = [x for x in node_labels if x][:4] or ["Input", "Process", "Verify", "Output"]
     p = float(progress)
     phase = (p + scene_idx * 0.11) % 1.0
-    white = (240, 247, 255)
-    muted = (150, 172, 200)
 
     img = Image.new("RGB", (width, height), bg0)
     d = ImageDraw.Draw(img)
@@ -139,9 +170,17 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     img.paste(glow, (0, 0), glow)
     d = ImageDraw.Draw(img)
     for gx in range(0, width, max(40, width // 12)):
-        d.line((gx, 0, gx, height), fill=_shade(a1, 0.10), width=1)
+        d.line((gx, 0, gx, height), fill=grid_c, width=1)
     for gy in range(0, height, max(40, height // 22)):
-        d.line((0, gy, width, gy), fill=_shade(a1, 0.07), width=1)
+        d.line((0, gy, width, gy), fill=grid_c, width=1)
+    if bg_asset:
+        img = _composite(img, _raster_svg(bg_asset, width, height), alpha=120)
+        d = ImageDraw.Draw(img)
+    if motion_asset:
+        img = _composite(img, _raster_svg(motion_asset, width, height), alpha=80)
+        d = ImageDraw.Draw(img)
+
+    node_spots: List[tuple] = []
 
     pad = int(width * 0.07)
     d.rounded_rectangle((pad, int(height * .035), width - pad, int(height * .965)), radius=34, outline=_shade(a1, 0.55), width=3)
@@ -152,11 +191,15 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     inset = int(width * 0.10)
     ix0, ix1 = bx0 + inset, bx1 - inset
 
-    def node_box(x: int, y: int, w: int, h: int, color: tuple[int, int, int], label: str, focused: bool = False) -> None:
+    def node_box(x: int, y: int, w: int, h: int, color: tuple[int, int, int], label: str, focused: bool = False, icon_idx: Optional[int] = None) -> None:
         box = (x - w // 2, y - h // 2, x + w // 2, y + h // 2)
         fill = _shade(color, 0.42) if focused else _shade(bg1, 1.15)
         d.rounded_rectangle(box, radius=16, fill=fill, outline=color, width=4 if focused else 2)
-        d.text((x, y), _fit(label, 16), anchor="mm", font=_font(max(15, int(width * .015)), True), fill=white)
+        text_x = x
+        if icon_idx is not None and icons:
+            node_spots.append((x - int(w * 0.30), y, int(h * 0.6), icon_idx))
+            text_x = x + int(w * 0.10)
+        d.text((text_x, y), _fit(label, 15), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
 
     def travel(x1: int, y1: int, x2: int, y2: int, color: tuple[int, int, int], offset: float = 0.0) -> None:
         d.line((x1, y1, x2, y2), fill=_shade(color, 0.5), width=max(6, int(width * .009)))
@@ -178,7 +221,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             ly = ay - int(height * .075) if up else ay + int(height * .075)
             stem_end = ly + int(height * .022) if up else ly - int(height * .022)
             d.line((x, ay, x, stem_end), fill=_shade(a2, .7), width=3)
-            node_box(x, ly, int(width * .18), int(height * .058), accents[i % 4], node_labels[i], i == (scene_idx - 1) % count)
+            node_box(x, ly, int(width * .18), int(height * .058), accents[i % 4], node_labels[i], i == (scene_idx - 1) % count, i)
             d.ellipse((x - 7, ay - 7, x + 7, ay + 7), fill=white)
         phx = int(bx0 + (bx1 - bx0) * phase)
         d.line((phx, ay - int(height * .10), phx, ay + int(height * .10)), fill=a3, width=3)
@@ -198,7 +241,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             y = rcy + int(r * math.sin(ba))
             pulse = max(7, int(width * .008 * (0.7 + 0.5 * (0.5 + 0.5 * math.sin(2 * math.pi * (phase + i * .2))))))
             d.ellipse((x - pulse, y - pulse, x + pulse, y + pulse), fill=accents[i % 4])
-            d.text((rcx, rcy + maxr + 26 + i * int(height * .026)), _fit(node_labels[i], 22), anchor="mm", font=_font(max(13, int(width * .013)), True), fill=white)
+            d.text((rcx, rcy + maxr + 26 + i * int(height * .026)), _fit(node_labels[i], 22), anchor="mm", font=font(max(13, int(width * .013)), True), fill=white)
     elif archetype == "hub":
         hcx, hcy = cx, (by0 + by1) // 2
         rad = int(min(bx1 - bx0, by1 - by0) * 0.30)
@@ -211,10 +254,10 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             ang = -math.pi / 2 + 2 * math.pi * i / max(1, count) + phase * 0.4
             x = hcx + int(rad * math.cos(ang))
             y = hcy + int(rad * math.sin(ang))
-            node_box(x, y, int(width * .19), int(height * .058), accents[i % 4], node_labels[i])
+            node_box(x, y, int(width * .19), int(height * .058), accents[i % 4], node_labels[i], False, i)
         hw, hh = int(width * .28), int(height * .092)
         d.rounded_rectangle((hcx - hw // 2, hcy - hh // 2, hcx + hw // 2, hcy + hh // 2), radius=18, fill=_shade(a1, .34), outline=a1, width=4)
-        d.text((hcx, hcy), _fit(domain_label or title, 15), anchor="mm", font=_font(max(15, int(width * .015)), True), fill=white)
+        d.text((hcx, hcy), _fit(domain_label or title, 15), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
     elif archetype == "layers":
         lw = int((bx1 - bx0) * 0.86)
         lh = int(height * .072)
@@ -226,7 +269,11 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             focused = i == (scene_idx - 1) % count
             color = accents[i % 4]
             d.rounded_rectangle((cx - lw // 2, y - lh // 2, cx + lw // 2, y + lh // 2), radius=14, fill=_shade(color, .34) if focused else _shade(bg1, 1.2), outline=color, width=4 if focused else 2)
-            d.text((cx, y), _fit(node_labels[i], 24), anchor="mm", font=_font(max(15, int(width * .015)), True), fill=white)
+            text_x = cx
+            if icons:
+                node_spots.append((cx - lw // 2 + int(lh * 0.55), y, int(lh * 0.6), i))
+                text_x = cx + int(width * .03)
+            d.text((text_x, y), _fit(node_labels[i], 24), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
     elif archetype == "compare":
         split = max(1, (count + 1) // 2)
         left_labels = node_labels[:split]
@@ -238,43 +285,60 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             for i, label in enumerate(group):
                 yy = by0 + int((by1 - by0) * (i + 1) / (len(group) + 1))
                 d.rounded_rectangle((x - lw // 2 + 16, yy - int(height * .03), x + lw // 2 - 16, yy + int(height * .03)), radius=10, fill=_shade(color, .32), outline=color, width=2)
-                d.text((x, yy), _fit(label, 18), anchor="mm", font=_font(max(14, int(width * .014)), True), fill=white)
-        d.text((cx, (by0 + by1) // 2), "VS", anchor="mm", font=_font(max(18, int(width * .02)), True), fill=a3)
+                d.text((x, yy), _fit(label, 18), anchor="mm", font=font(max(14, int(width * .014)), True), fill=white)
+        d.text((cx, (by0 + by1) // 2), "VS", anchor="mm", font=font(max(18, int(width * .02)), True), fill=a3)
     else:  # pipeline (default)
         xs = [int(ix0 + (ix1 - ix0) * (i / max(1, count - 1))) for i in range(count)] if count > 1 else [cx]
         ny = (by0 + by1) // 2
         for i in range(count - 1):
             travel(xs[i] + int(width * .055), ny, xs[i + 1] - int(width * .055), ny, accents[i % 4], i * 0.16)
         for i, x in enumerate(xs):
-            node_box(x, ny, int(width * .18), int(height * .075), accents[i % 4], node_labels[i], i == (scene_idx - 1) % count)
+            node_box(x, ny, int(width * .18), int(height * .075), accents[i % 4], node_labels[i], i == (scene_idx - 1) % count, i)
+
+    if icons and node_spots:
+        for (nx, sny, edge, icon_idx) in node_spots:
+            tint = "#%02X%02X%02X" % accents[icon_idx % 4]
+            art = _raster_svg(icons[icon_idx % len(icons)], edge, edge, tint)
+            if art is not None:
+                img = _paste_scaled(img, art, nx, sny)
+                d = ImageDraw.Draw(img)
 
     # header
-    d.text((inner, int(height * .058)), _fit(kicker, 42), font=_font(max(15, int(width * .0155)), True), fill=a1)
+    d.text((inner, int(height * .058)), _fit(kicker, 42), font=font(max(15, int(width * .0155)), True), fill=a1)
     if domain_label:
         chip = _fit(domain_label.upper(), 24)
-        chip_font = _font(max(12, int(width * .0125)), True)
+        chip_font = font(max(12, int(width * .0125)), True)
         chip_w = d.textlength(chip, font=chip_font)
         chip_x1 = width - inner
         chip_x0 = int(chip_x1 - chip_w - 26)
         d.rounded_rectangle((chip_x0, int(height * .052), chip_x1, int(height * .086)), radius=14, fill=_shade(a2, .3), outline=a2, width=2)
         d.text(((chip_x0 + chip_x1) // 2, int(height * .069)), chip, anchor="mm", font=chip_font, fill=white)
-    d.text((inner, int(height * .102)), _fit(title, 26), font=_font(max(27, int(width * .03)), True), fill=white)
+    d.text((inner, int(height * .102)), _fit(title, 26), font=font(max(27, int(width * .03)), True), fill=white)
     if subtitle:
-        d.text((inner, int(height * .142)), _fit(subtitle, 46), font=_font(max(15, int(width * .016))), fill=muted)
+        d.text((inner, int(height * .142)), _fit(subtitle, 46), font=font(max(15, int(width * .016))), fill=muted)
     topic_text = str(vd.get("topic") or "")
     if topic_text and topic_text.lower() != title.lower():
-        d.text((inner, int(height * .174)), _fit(f"TOPIC · {topic_text}", 58), font=_font(max(12, int(width * .0125)), True), fill=_shade(a1, .9))
+        d.text((inner, int(height * .174)), _fit(f"TOPIC · {topic_text}", 58), font=font(max(12, int(width * .0125)), True), fill=_shade(a1, .9))
 
-    # caption-safe bar + progress scrubber
-    d.rounded_rectangle((inner + 10, int(height * .80), width - inner - 10, int(height * .855)), radius=14, fill=_shade(bg0, 1.05), outline=_shade(a1, .6), width=2)
-    d.text((cx, int(height * .8275)), _fit(title, 34), anchor="mm", font=_font(max(16, int(width * .017)), True), fill=white)
+    # caption-safe bar (selected captions_ui pill when available) + progress scrubber
+    cap_x0, cap_x1 = inner + 10, width - inner - 10
+    cap_cy = int(height * .8275)
+    d.rounded_rectangle((cap_x0, int(height * .80), cap_x1, int(height * .855)), radius=14, fill=_shade(bg0, 1.05), outline=_shade(a1, .6), width=2)
+    cap_color = white
+    cap_art = _raster_svg(caption_asset, cap_x1 - cap_x0, int(height * .055)) if caption_asset else None
+    if cap_art is not None:
+        avg = cap_art.convert("RGB").resize((1, 1), Image.Resampling.BILINEAR).getpixel((0, 0))
+        img = _paste_scaled(img, cap_art, cx, cap_cy, target_w=cap_x1 - cap_x0)
+        d = ImageDraw.Draw(img)
+        cap_color = bg0 if _is_light(avg) else white
+    d.text((cx, cap_cy), _fit(title, 34), anchor="mm", font=font(max(16, int(width * .017)), True), fill=cap_color)
     sy = int(height * .90)
     d.line((bx0, sy, bx1, sy), fill=_shade(a1, .35), width=6)
     fill_x = int(bx0 + (bx1 - bx0) * ((scene_idx - 1 + p) / max(1, total_scenes)))
     d.line((bx0, sy, fill_x, sy), fill=a1, width=6)
     d.ellipse((fill_x - 9, sy - 9, fill_x + 9, sy + 9), fill=(255, 255, 255))
     tag = archetype.upper() + (" · " + domain_label.upper() if domain_label else "")
-    d.text((inner, int(height * .925)), f"SCENE {scene_idx}/{total_scenes} · {tag}", font=_font(max(12, int(width * .0125)), True), fill=(121, 150, 181))
+    d.text((inner, int(height * .925)), f"SCENE {scene_idx}/{total_scenes} · {tag}", font=font(max(12, int(width * .0125)), True), fill=(121, 150, 181))
     return img
 
 
@@ -693,17 +757,6 @@ def _render_banking_three_frames(
     cannot break the app.
     """
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
-    if str(vd.get("style_key") or "") == "cicd_dark_layers":
-        spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
-        width = int(round(spec["width"] * max(1.0, float(res_scale or 1.0))))
-        height = int(round(spec["height"] * max(1.0, float(res_scale or 1.0))))
-        duration = max(0.05, float(scene.get("audio_duration_sec") or scene.get("duration") or 7.0)); count = max(2, round(duration * max(1, int(fps))))
-        out_dir = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"; out_dir.mkdir(parents=True, exist_ok=True)
-        for old in out_dir.glob("frame_*.*"): old.unlink(missing_ok=True)
-        ext = "png" if str(frame_ext).lower() == "png" else "jpg"; frames=[]
-        for n in range(count):
-            img = _cicd_canvas(scene, n/max(1,count-1), scene_idx, total_scenes, width, height); target=out_dir/f"frame_{n:05d}.{ext}"; img.save(target, quality=92) if ext=="jpg" else img.save(target); frames.append(target)
-        return frames
     # New NanoPro is the universal Data Engineer route. Keep the real
     # component-level Three.js world even when reference images are disabled;
     # the legacy flat topic-card renderer must not be used for this flow.

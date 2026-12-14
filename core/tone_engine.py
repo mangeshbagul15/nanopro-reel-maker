@@ -1039,7 +1039,16 @@ def collect_sfx_timeline(
     # 1. Opening Pattern Interrupt right inside the opening breath lead-in
     _add(0.01, "alert_ping" if str(aligned_scenes[0].get("sfx_cue") or "") == "alert_ping" else "pop_snap", 0.36)
 
-    _valid_wavs = {"alert_ping", "key_tick", "marker_scribble", "pop_snap", "sticky_pop", "success_chime", "whoosh"}
+    # Every name here maps to a real ``assets/sfx/<name>.wav``; the topic-driven
+    # selector (core/asset_selector.py) emits from this same curated set so the
+    # per-topic SFX choice from the 500-file ``sfx/`` library reaches the mix.
+    _valid_wavs = {
+        "alert_ping", "bell", "camera_shutter", "coin", "error_buzz", "glitch",
+        "heartbeat", "impact_boom", "key_tick", "laser", "marker_scribble",
+        "notification", "pop_snap", "riser", "sparkle", "sticky_pop", "sub_boom",
+        "success_chime", "swipe", "swoosh_down", "swoosh_up", "tape_stop",
+        "ui_click", "ui_tick", "ui_toggle", "whoosh_hard", "whoosh_soft", "zap",
+    }
     all_words = word_timestamps or []
     for idx, sc in enumerate(aligned_scenes):
         st = float(sc.get("start_time", 0.0))
@@ -1049,9 +1058,9 @@ def collect_sfx_timeline(
 
         if idx > 0:
             explicit_sfx = str(sc.get("sfx_cue") or "").strip().lower()
-            cue_name = explicit_sfx if explicit_sfx in _valid_wavs else (prof.get("default_sfx", "whoosh") if idx == 1 else "whoosh")
+            cue_name = explicit_sfx if explicit_sfx in _valid_wavs else (prof.get("default_sfx", "whoosh_soft") if idx == 1 else "whoosh_soft")
             if cue_name not in _valid_wavs:
-                cue_name = "whoosh"
+                cue_name = "whoosh_soft"
             _add(st + 0.01, cue_name, 0.36 if cue_name == "success_chime" else 0.32)
 
         if str(sc.get("visual_type") or "") == "v41_mock_interview_4k" and idx == 1 and dur >= 4.0:

@@ -67,6 +67,11 @@ def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
                     str((b.get("label") if isinstance(b, dict) else b) or "")
                     for b in (vd.get("blocks") or [])
                 ],
+                "icons": [str(p) for p in (vd.get("icons") or []) if p][:4],
+                "motion": str(vd.get("motion") or ""),
+                "caption_ui": str(vd.get("caption_ui") or ""),
+                "background": str(vd.get("background") or ""),
+                "font": str(vd.get("font") or ""),
             }
         )
     return rows
