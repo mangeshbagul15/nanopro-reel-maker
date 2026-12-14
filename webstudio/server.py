@@ -67,12 +67,14 @@ class BlueprintRequest(BaseModel):
     voice: str = "hi-IN-MadhurNeural"
     format_ratio: str = "9:16"
     model: str = "auto_topic_matched"
+    notes: str = Field(default="", max_length=2000)
 
 
 class RenderRequest(BaseModel):
     blueprint_id: Optional[str] = None
     timeline: Optional[Dict[str, Any]] = None
     topic: str = ""
+    notes: str = Field(default="", max_length=2000)
     voice: str = "hi-IN-MadhurNeural"
     elevenlabs_model: str = "eleven_flash_v2_5"
     format_ratio: str = "9:16"
@@ -219,6 +221,7 @@ def create_blueprint(req: BlueprintRequest) -> Dict[str, Any]:
             voice=req.voice,
             format_ratio=req.format_ratio,
             model=req.model,
+            notes=req.notes,
         )
         STORE.store_blueprint(j.id, timeline)
         STORE.finish(j.id, {
@@ -246,6 +249,7 @@ def create_render(req: RenderRequest) -> Dict[str, Any]:
             duration_mode="auto",
             voice=req.voice,
             format_ratio=req.format_ratio,
+            notes=req.notes,
         )
     if not timeline:
         raise HTTPException(status_code=400, detail="Provide a blueprint_id, timeline, or topic.")

@@ -9,6 +9,7 @@ import json
 from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
 
 from core.asset_selector import asset_summary, select_reel_assets
+from core.intent_parser import expand_structure, intent_focus, parse_intent, tone_palette
 from core.reference_locked import fixed_etl_scenes
 
 
@@ -200,18 +201,22 @@ def _topic_risk(topic: str, terms: Sequence[str]) -> str:
     return f"Check {found} before production rollout" if found else ""
 
 
-def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes: str = "") -> Dict[str, Any]:
+def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes: str = "", tone: Mapping[str, Any] | None = None) -> Dict[str, Any]:
     """Attach manifest-selected assets to every scene.
 
     Deterministic per topic, so the same topic always renders the same reel while
     a different topic renders a different one. Assets come from
-    ``core.asset_selector`` (read from ``assets/manifest.json``).
+    ``core.asset_selector`` (read from ``assets/manifest.json``). When ``tone`` is
+    supplied its brightness/accent cues override the selected palette's
+    background, surface and accent stops (the domain primary/secondary stay).
     """
     roles = ["trap" if scene.get("risk_alerts") else str(scene.get("role") or "content") for scene in scenes]
     archetypes = [str((scene.get("visual_data") or {}).get("archetype") or "") for scene in scenes]
     selection = select_reel_assets(topic, domain, len(scenes), roles=roles, notes=notes, archetypes=archetypes)
     palette = selection["palette"]
     palette_list = [palette[k] for k in ("base", "surface", "primary", "secondary", "accent")]
+    if tone:
+        palette_list = tone_palette(palette_list, dict(tone))
     backgrounds = selection.get("backgrounds") or []
     for idx, scene in enumerate(scenes):
         data = scene.setdefault("visual_data", {})
@@ -251,6 +256,8 @@ _MIDDLE_BEATS: tuple = (
 )
 _EN_BEATS: Dict[str, str] = {
     "hook": "{anchor} — before anything else, here's the real question: {lead}, and why it matters right now.",
+    "question": "Quick one to test you: {lead} — what actually happens here, and which option is right?",
+    "answer": "The answer is about {lead}: {secondary} is what makes it correct, so remember this pattern.",
     "mechanism": "Under the hood, {lead} is the engine: it takes the input, drives the {domain} flow, and hands {secondary} forward.",
     "component": "Next comes {lead} — a distinct piece that links {secondary} to the rest so the whole {domain} path stays coherent.",
     "execution": "During execution, {lead} runs step by step while {secondary} keeps the state consistent across every stage.",
@@ -263,6 +270,8 @@ _EN_BEATS: Dict[str, str] = {
 }
 _HI_BEATS: Dict[str, str] = {
     "hook": "{anchor} — सबसे पहले यह समझो कि असली सवाल {lead} का है, और यह अभी इतना ज़रूरी क्यों है।",
+    "question": "चलो एक छोटा सवाल: {lead} — यहाँ असल में क्या होता है, और सही विकल्प कौन-सा है?",
+    "answer": "जवाब {lead} से जुड़ा है: {secondary} ही इसे सही बनाता है, इसलिए यह पैटर्न याद रखो।",
     "mechanism": "अंदर से देखें तो {lead} ही इंजन है: इनपुट लेता है, {domain} फ्लो चलाता है, और {secondary} को आगे भेजता है।",
     "component": "इसके बाद आता है {lead} — एक अलग हिस्सा जो {secondary} को बाकी से जोड़ता है, ताकि पूरा {domain} पाथ जुड़ा रहे।",
     "execution": "एक्ज़ीक्यूशन में {lead} स्टेप-बाय-स्टेप चलता है, और {secondary} हर स्टेज पर स्टेट सही रखता है।",
@@ -275,6 +284,8 @@ _HI_BEATS: Dict[str, str] = {
 }
 _MR_BEATS: Dict[str, str] = {
     "hook": "{anchor} — सगळ्यात आधी हे समजून घ्या की खरा प्रश्न {lead} चा आहे, आणि तो आत्ता का महत्त्वाचा आहे.",
+    "question": "चला एक छोटा प्रश्न: {lead} — इथे नक्की काय घडतं, आणि योग्य पर्याय कोणता?",
+    "answer": "उत्तर {lead} शी जोडलेलं आहे: {secondary} मुळेच ते बरोबर ठरतं, म्हणून हा नमुना लक्षात ठेवा.",
     "mechanism": "आतून बघितलं तर {lead} हेच इंजिन आहे: इनपुट घेतो, {domain} फ्लो चालवतो, आणि {secondary} पुढे पाठवतो.",
     "component": "यानंतर येतो {lead} — एक वेगळा भाग जो {secondary} ला बाकीच्याशी जोडतो, म्हणजे पूर्ण {domain} पाथ जोडलेला राहतो.",
     "execution": "एक्झिक्युशनमध्ये {lead} स्टेप-बाय-स्टेप चालतो, आणि {secondary} प्रत्येक टप्प्यावर स्टेट स्थिर ठेवतो.",
@@ -288,15 +299,23 @@ _MR_BEATS: Dict[str, str] = {
 _BEATS_BY_LANG: Dict[str, Dict[str, str]] = {"en": _EN_BEATS, "hi": _HI_BEATS, "mr": _MR_BEATS}
 
 
-def _scene_beats(roles: Sequence[str]) -> List[str]:
+def _scene_beats(roles: Sequence[str], structure: Sequence[str] | None = None) -> List[str]:
     """Map scene roles/positions onto the narrative beat progression.
 
-    Opening scene -> ``hook``; final scene -> ``summary``; a risk scene -> the
-    ``failure`` beat; all remaining middle scenes are spread proportionally
-    across the mechanism/execution/failure/application beats. This depends only
-    on scene position and count, never on the topic.
+    When ``structure`` (an intent beat skeleton from ``core.intent_parser``) is
+    supplied it is expanded to the scene count and used as the beat order, so a
+    "compare"/"step by step"/"mcq"/"pitfall" instruction reshapes the script. A
+    risk scene still forces the ``failure`` beat. Without a skeleton the beats
+    fall back to the neutral position-based progression. This depends only on
+    scene position/count and the supplied skeleton, never on the topic.
     """
     count = len(roles)
+    if structure:
+        beats = expand_structure(structure, count)
+        for idx, role in enumerate(roles):
+            if str(role or "").lower() == "trap":
+                beats[idx] = "failure"
+        return beats
     beats: List[Optional[str]] = []
     middle_positions: List[int] = []
     for idx, role in enumerate(roles):
@@ -347,7 +366,8 @@ _SCENE_BOUNDS: Dict[str, Tuple[int, int]] = {
 # Relative on-screen time per narrative beat: the opening hook and the closing
 # takeaway stay snappy while the mechanism/execution beats get room to breathe.
 _BEAT_PACE: Dict[str, float] = {
-    "hook": 0.90, "mechanism": 1.10, "component": 1.00, "execution": 1.10,
+    "hook": 0.90, "question": 1.05, "answer": 1.05, "mechanism": 1.10,
+    "component": 1.00, "execution": 1.10,
     "reliability": 1.00, "failure": 1.05, "tradeoff": 1.00,
     "optimization": 1.05, "application": 1.00, "summary": 0.92,
 }
@@ -392,17 +412,18 @@ def _plan_scene_count(text: str, notes: str, duration_mode: str, terms: Sequence
     return int(max(lo, min(hi, lo + depth // 3)))
 
 
-def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str) -> float:
+def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, structure: Sequence[str] | None = None) -> float:
     """Assign each scene a duration from its spoken length and narrative beat.
 
     A scene's share follows its narration word count (falling back to its
     on-screen labels) shaped by a small per-beat pacing factor, so scenes are
-    never identical slices. Per-scene and whole-reel values are clamped to safe
+    never identical slices. An optional intent beat skeleton keeps pacing aligned
+    with the reshaped script. Per-scene and whole-reel values are clamped to safe
     9:16 short-form bounds. Returns the total seconds.
     """
     if not scenes:
         return 0.0
-    beats = _scene_beats([str(scene.get("role") or "content") for scene in scenes])
+    beats = _scene_beats([str(scene.get("role") or "content") for scene in scenes], structure)
     durations: List[float] = []
     for idx, scene in enumerate(scenes):
         narration = str(scene.get("narration") or scene.get("narration_hinglish") or "")
@@ -423,13 +444,14 @@ def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str) 
 
 
 def _apply_dynamic_narration(
-    scenes: List[Dict[str, Any]], topic: str, domain_label: str, voice: str, notes: str = "", overwrite_english: bool = True
+    scenes: List[Dict[str, Any]], topic: str, domain_label: str, voice: str, notes: str = "", overwrite_english: bool = True, structure: Sequence[str] | None = None
 ) -> List[Dict[str, Any]]:
     """Write role/beat-aware narration in the selected language for every scene.
 
     Terms are pulled from the topic and the director notes, then the scene's own
     on-screen labels take priority, so each scene's line is grounded in what it
-    actually shows. English voices keep any curated narration unless
+    actually shows. ``structure`` is an optional intent beat skeleton that
+    reshapes the beat order. English voices keep any curated narration unless
     ``overwrite_english`` is set (used by the default dynamic flow).
     """
     lang = _content_language(voice)
@@ -438,7 +460,7 @@ def _apply_dynamic_narration(
     term_pool = _topic_terms(text) + (_topic_terms(notes) if str(notes or "").strip() else [])
     if not term_pool:
         term_pool = ["this concept", "the next step"]
-    beats = _scene_beats([str(scene.get("role") or "content") for scene in scenes])
+    beats = _scene_beats([str(scene.get("role") or "content") for scene in scenes], structure)
     for idx, scene in enumerate(scenes):
         current = str(scene.get("narration") or "").strip()
         if lang == "en" and not overwrite_english and current:
@@ -524,12 +546,15 @@ def _llm_complete(prompt: str) -> str:
 
 
 def _llm_plan_scenes(
-    topic: str, scene_count: int, duration_mode: str, voice: str, notes: str = ""
+    topic: str, scene_count: int, duration_mode: str, voice: str, notes: str = "", intent: Mapping[str, Any] | None = None
 ) -> Optional[List[Dict[str, Any]]]:
     """Ask the AI Director to author the real content for ``scene_count`` scenes.
 
-    Returns a list of ``{title, subtitle, blocks, narration, narration_hinglish}``
-    or ``None`` when no LLM is reachable (caller then keeps the template).
+    ``intent`` (from ``core.intent_parser.parse_intent``) contributes a one-line
+    structural directive and visual tone cues so the AI-ordered scenes follow the
+    creator's structural request. Returns a list of
+    ``{title, subtitle, blocks, narration, narration_hinglish}`` or ``None`` when
+    no LLM is reachable (caller then keeps the template).
     """
     if scene_count <= 0:
         return None
@@ -557,6 +582,18 @@ def _llm_plan_scenes(
         "deep_dive": "Use richer, deeper explanations (3 to 4 sentences per scene).",
     }.get(str(duration_mode), "")
 
+    # Fold the parsed structural intent + tone cues into the director briefing so
+    # the AI-written scenes follow the creator's requested shape (comparison,
+    # step-by-step, quiz, pitfalls, ...) instead of a generic hook/body/takeaway.
+    intent_lines = ""
+    if intent:
+        lead = str(intent.get("lead") or "").strip()
+        cues = ", ".join((intent.get("tone") or {}).get("labels") or [])
+        if lead:
+            intent_lines += f"STRUCTURE INTENT: {lead}\n"
+        if cues:
+            intent_lines += f"VISUAL TONE: {cues} — reflect this in the wording and imagery.\n"
+
     prompt = (
         "You are NanoPro, a script writer for 9:16 vertical tech reels (Reels / Shorts).\n"
         f"TOPIC: {topic}\n"
@@ -569,6 +606,7 @@ def _llm_plan_scenes(
         + f"Write EXACTLY {scene_count} scenes that genuinely teach this topic, in order "
         "(a hook, then the real explanation, then a takeaway).\n"
         + (pacing + "\n" if pacing else "")
+        + intent_lines
         + "Return STRICT JSON only, no markdown:\n"
         '{"scenes":[{"title":"..","subtitle":"..","blocks":["..","..",".."],'
         '"narration":"..","narration_hinglish":".."}]}\n'
@@ -735,6 +773,10 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     text = " ".join(str(topic or "").split())
     if not text:
         raise ValueError("New NanoPro requires a non-empty topic")
+    # Parse the creator's structural intent + visual tone once, then let it shape
+    # the scene order, camera focus, archetype preference and palette below.
+    intent = parse_intent(text, notes)
+    intent_structure = intent["structure"]
     if reference_paths:
         scenes = fixed_etl_scenes(text, reference_paths)
         reference_label = str(_DOMAIN_PROFILES.get(_topic_domain(text), {}).get("label") or "topic flow")
@@ -742,7 +784,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             scene.setdefault("visual_data", {})["topic"] = text
         # Reference mode keeps its curated English narration; the beat generator
         # only localises it when a Hindi/Marathi voice is selected.
-        _apply_dynamic_narration(scenes, text, reference_label, voice, notes, overwrite_english=False)
+        _apply_dynamic_narration(scenes, text, reference_label, voice, notes, overwrite_english=False, structure=intent_structure)
         timeline = {
             "engine": "reference_locked_etl",
             "meta_director": {
@@ -753,6 +795,8 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
                 "format_ratio": format_ratio,
                 "duration_mode": duration_mode,
                 "reference_paths": list(reference_paths),
+                "intent": intent["primary"],
+                "intent_tone": list(intent["tone"]["labels"]),
             },
             "topic": text,
             "format_ratio": format_ratio,
@@ -770,14 +814,20 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     domain_label = str(domain_profile.get("label") or "Topic Flow")
     domain_kicker = str(domain_profile.get("kicker") or "TOPIC · LIVE FLOW")
     domain_palette = list(domain_profile.get("palette") or _DOMAIN_PROFILES["general"]["palette"])
-    domain_archetypes = list(domain_profile.get("archetypes") or ["pipeline", "hub", "timeline"])
+    # A visual-tone cue in the notes ("dark"/"neon", "clean"/"minimal", a colour
+    # name) recolours the palette's background/surface/accent while keeping the
+    # topic's own primary/secondary so identity still shows.
+    domain_palette = tone_palette(domain_palette, intent["tone"])
+    # Prefer the intent's own archetypes first (e.g. "compare"/"layers" for a
+    # comparison request), then the domain's rotation; de-duplicated in order.
+    domain_archetypes = list(dict.fromkeys(list(intent["archetype_bias"]) + list(domain_profile.get("archetypes") or ["pipeline", "hub", "timeline"])))
     domain_stages = list(domain_profile.get("stages") or _DOMAIN_PROFILES["general"]["stages"])
     # Scene count scales with topic depth + director-notes detail and is bounded
     # by the pacing mode, so the reel stays inside 9:16 short-form limits.
     stage_count = _plan_scene_count(text, notes, duration_mode, terms)
     # Ask the AI Director for the real content first; when it answers, the number
     # of scenes it returns becomes authoritative so the depth follows the topic.
-    plan = _llm_plan_scenes(text, stage_count, duration_mode, voice, notes)
+    plan = _llm_plan_scenes(text, stage_count, duration_mode, voice, notes, intent)
     if plan:
         stage_count = max(3, min(12, len(plan)))
     risk = _topic_risk(text, terms)
@@ -792,7 +842,10 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         labels = list(dict.fromkeys(str(value).strip() for value in (stage, lead, secondary) if str(value).strip()))[:4] or [stage]
         title = labels[0][:42]
         scene_risk = risk if (risk and idx == min(2, stage_count - 1)) else ""
-        focus = {"x": round(0.30 + (idx % 3) * 0.20, 3), "y": round(0.22 + (idx % 4) * 0.18, 3)}
+        # The intent's camera-focus pattern (split view for comparisons, a
+        # top-to-bottom descent for steps, centre for quiz/pitfall) drives the
+        # pan when present; otherwise fall back to a neutral rotation.
+        focus = intent_focus(intent["focus"], idx, stage_count) or {"x": round(0.30 + (idx % 3) * 0.20, 3), "y": round(0.22 + (idx % 4) * 0.18, 3)}
         scenes.append({
             "scene_id": idx + 1,
             "role": roles[idx],
@@ -834,6 +887,8 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             "voice": voice,
             "format_ratio": format_ratio,
             "duration_mode": duration_mode,
+            "intent": intent["primary"],
+            "intent_tone": list(intent["tone"]["labels"]),
         },
         "topic": text,
         "domain": domain,
@@ -845,8 +900,8 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     if plan:
         _apply_plan_to_scenes(scenes, plan)
     else:
-        _apply_dynamic_narration(scenes, text, domain_label, voice, notes)
-    selection = _inject_assets(scenes, text, domain, notes)
+        _apply_dynamic_narration(scenes, text, domain_label, voice, notes, structure=intent_structure)
+    selection = _inject_assets(scenes, text, domain, notes, tone=intent["tone"])
     timeline["assets"] = {
         "palette": selection["palette_entry"],
         "background": selection["background"],
@@ -856,7 +911,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     # Pacing: give every scene a length derived from its own spoken line and
     # narrative beat, then lay the scenes out end-to-end so the blueprint
     # storyboard shows real start/end times (refined against measured TTS later).
-    _allocate_scene_durations(scenes, duration_mode)
+    _allocate_scene_durations(scenes, duration_mode, intent_structure)
     cursor = 0.0
     for scene in scenes:
         dur = max(_MIN_SCENE_SEC, _num(scene.get("duration"), _MIN_SCENE_SEC))
