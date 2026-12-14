@@ -162,7 +162,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     Consumes the manifest selection injected by the New NanoPro flow — palette,
     background SVG, node icons, 3d_motion overlay, captions_ui pill and font — so
     two different topics render visibly different reels from the shared
-    3500-asset library instead of one fixed layout.
+    manifest library instead of one fixed layout.
     """
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
     meta = vd.get("palette_meta") if isinstance(vd.get("palette_meta"), dict) else {}

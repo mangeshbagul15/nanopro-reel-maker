@@ -1,7 +1,7 @@
 """Deterministic, manifest-driven asset selection for the New NanoPro flow.
 
 Every reel is planned from the topic alone: the selector reads
-``assets/manifest.json`` (the 3500-asset index) and chooses a palette,
+``assets/manifest.json`` (the full asset index) and chooses a palette,
 background, node icons, motion overlay, caption component, font and SFX cues for
 that topic.  Selection is *deterministic* (the same topic always yields the same
 reel) and *topic-sensitive* (a different topic yields a different selection), and
@@ -40,7 +40,7 @@ _BLOCKED_MARKERS = (
 
 # Per-domain colour family, background shape, motion family, palette mood and
 # SFX cue. These are *style hints*, not topics — they map a classified domain to
-# which slice of the 3500 assets best fits it.
+# which slice of the indexed assets best fits it.
 _DOMAIN_COLORS: Dict[str, List[str]] = {
     "streaming": ["cyan", "sky", "teal", "azure", "blue"],
     "databases": ["amber", "gold", "orange", "bronze", "yellow"],

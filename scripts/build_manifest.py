@@ -245,6 +245,36 @@ def build_manifests() -> dict:
     return full_manifest
 
 
+def _diversify(ranked: list[dict], limit: int) -> list[dict]:
+    """Round-robin a score-ranked list across ``intent`` buckets.
+
+    Keeps a shortlist varied: no single ``intent`` can fill every slot, so a
+    slot gets a spread of candidates instead of several near-identical picks.
+    Topic-agnostic — it only reads the asset's own ``intent`` field.
+    """
+    buckets: dict[str, list[dict]] = {}
+    order: list[str] = []
+    for a in ranked:
+        key = str(a.get("intent") or "")
+        if key not in buckets:
+            buckets[key] = []
+            order.append(key)
+        buckets[key].append(a)
+    out: list[dict] = []
+    while len(out) < limit:
+        progressed = False
+        for key in order:
+            if len(out) >= limit:
+                break
+            bucket = buckets[key]
+            if bucket:
+                out.append(bucket.pop(0))
+                progressed = True
+        if not progressed:
+            break
+    return out
+
+
 def prefilter(
     assets: list[dict],
     *,
@@ -257,27 +287,37 @@ def prefilter(
 ) -> list[dict]:
     """Return at most ``limit`` candidates for a single slot.
 
-    This is the "give the LLM ~15-30 relevant assets, not all 3500" step: filter
-    by role / category / intent / layer, then rank by how many ``search`` tokens
-    appear in the asset's ``semantic_tags``.
+    This is the "give the model a clean shortlist, not the whole library" step:
+    filter by role / category / intent / layer, rank by how many ``search``
+    tokens appear in the asset's ``semantic_tags``, drop duplicate ``asset_id``s,
+    then round-robin the ranked list across ``intent`` so the shortlist stays
+    diverse instead of repeating near-identical items.
     """
     want = [t for t in re.split(r"[^a-z0-9]+", (search or "").lower()) if t]
     scored: list[tuple[int, dict]] = []
+    seen_ids: set = set()
     for a in assets:
-        if role and a["role"] != role:
+        if role and a.get("role") != role:
             continue
-        if category and a["category"] != category:
+        if category and a.get("category") != category:
             continue
-        if intent and a["intent"] != intent:
+        if intent and a.get("intent") != intent:
             continue
-        if layer is not None and layer not in a["layer_fit"]:
+        if layer is not None and layer not in a.get("layer_fit", []):
             continue
-        score = sum(1 for t in want if t in a["semantic_tags"])
+        aid = a.get("asset_id")
+        if aid in seen_ids:
+            continue
+        seen_ids.add(aid)
+        score = sum(1 for t in want if t in a.get("semantic_tags", []))
         if want and score == 0:
             continue
         scored.append((score, a))
     scored.sort(key=lambda s: -s[0])
-    return [a for _, a in scored[:limit]]
+    ranked = [a for _, a in scored]
+    # No query tokens -> keep pure deterministic order; with tokens -> diversify
+    # so the shortlist is not dominated by one intent.
+    return ranked[:limit] if not want else _diversify(ranked, limit)
 
 
 def _cli() -> None:

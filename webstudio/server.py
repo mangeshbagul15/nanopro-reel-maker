@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -30,6 +31,7 @@ from core.config import (  # noqa: E402
     VIDEO_FPS,
     resolve_export_quality,
 )
+from core.asset_selector import load_manifest  # noqa: E402
 from core.voice import VOICE_CATALOG  # noqa: E402
 from webstudio.jobs import STORE  # noqa: E402
 from webstudio.net import enable_egress_proxy  # noqa: E402
@@ -44,6 +46,9 @@ SAMPLE_SCENES = BASE_DIR / "scenes.json"
 CONFIG_JSON = BASE_DIR / "config.json"
 
 app = FastAPI(title="NanoPro Reel Maker v2.4", version="2.4.0")
+# The asset manifest is multi-megabyte (100k+ assets) and is fetched whole by the
+# dashboard's asset browser; gzip keeps that payload small on the wire.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -177,8 +182,10 @@ def get_config() -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 @app.get("/api/assets/manifest")
 def asset_manifest() -> Dict[str, Any]:
-    data = _read_json(ASSETS_DIR / "manifest.json", {"assets": [], "categories": {}})
-    return data
+    # Reuse the selector's signature-keyed loader (re-reads when manifest.json
+    # changes) so the UI can never show a stale count or a different path than
+    # the engine actually plans from.
+    return load_manifest()
 
 
 @app.get("/api/assets/file")
