@@ -99,5 +99,19 @@ nanopro-reel-maker/
 
 ---
 
+## ☁️ Deployment (Render)
+
+`render.yaml` defines three services:
+
+| Service | App | Entry file | Start script |
+|---|---|---|---|
+| `nanopro-reel-maker` | **OLD** — Classic Studio | `app.py` | `start.sh` |
+| `nanopro-new-reel-maker` | **NEW** — Reel Maker v2.4 (Enterprise) | `studio_v24.py` | `start_new.sh` |
+| `nanopro-webstudio` | NanoPro Web Studio (FastAPI, Docker) | `webstudio/server.py` | `Dockerfile` |
+
+Local equivalents: `streamlit run app.py` (old) and `streamlit run studio_v24.py` (new).
+
+---
+
 ## 📜 License
 MIT License. Created by [Mangesh Bagul](https://github.com/mangeshbagul15).
