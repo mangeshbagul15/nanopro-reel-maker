@@ -32,6 +32,7 @@ from core.new_nanopro_flow import (  # noqa: E402
     normalize_word_timestamps,
     rebuild_audio_timeline,
     validate_new_timeline,
+    get_ai_director_status,
 )
 from core.new_nanopro_renderer import render_fallback_scene_frames, render_new_scene_frames  # noqa: E402
 from core.renderer import active_encoder_label, last_encoder_label, render_final_reel  # noqa: E402
@@ -134,6 +135,11 @@ def build_blueprint(
         format_ratio=format_ratio,
         notes=notes,
     )
+    ai_status = get_ai_director_status()
+    if ai_status.startswith(("gemini:", "groq:")):
+        emit(stage="blueprint", progress=12, message=f"AI Director content generated via {ai_status}")
+    else:
+        emit(stage="blueprint", progress=12, message=f"AI Director fallback active: {ai_status}")
     validate_new_timeline(timeline)
     timeline["scenes"] = [
         enrich_scene_metadata(sc, i + 1, base_seed=str(timeline.get("render_seed") or topic))

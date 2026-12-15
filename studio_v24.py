@@ -1413,6 +1413,11 @@ with center:
     with tab_json:
         payload = {"production_contract": production_contract, "config": live_config, "timeline": timeline or {}}
         st.caption("Advanced Production Contract v4.0 + live runtime config + current blueprint")
+        ai_status = str((timeline or {}).get("meta_director", {}).get("ai_content_status") or "not_run")
+        if ai_status.startswith(("gemini:", "groq:")):
+            st.success(f"AI Director content source: `{ai_status}`")
+        else:
+            st.warning(f"AI Director fallback/status: `{ai_status}`. The blueprint remains renderable, but its copy came from the deterministic planner.")
         st.code(json.dumps(payload, indent=2, ensure_ascii=False), language="json")
 
     with tab_assets:

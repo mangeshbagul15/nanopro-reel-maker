@@ -1740,10 +1740,14 @@ def generate_voiceover(
 
 def _extract_word_timestamps(audio_path: Path, prompt_hint: str = "") -> List[Dict[str, Any]]:
     """Calls Groq Whisper Large v3 to get microsecond word-level timestamps with script vocabulary hint."""
-    if not GROQ_API_KEY:
+    # Resolve at call time so a key pasted into the Streamlit session is
+    # available even though this module was imported before the widget ran.
+    from core import config as runtime_config
+    groq_key = str(getattr(runtime_config, "GROQ_API_KEY", "") or GROQ_API_KEY or "").strip()
+    if not groq_key:
         raise ValueError("GROQ_API_KEY is required for word timestamp alignment.")
     
-    client = Groq(api_key=GROQ_API_KEY)
+    client = Groq(api_key=groq_key)
     with open(audio_path, "rb") as file:
         req_kwargs = {
             "file": (audio_path.name, file.read()),

@@ -52,10 +52,11 @@ def set_runtime_keys(gemini: str = "", groq: str = "") -> None:
     without a redeploy or a ``secrets.toml``.
     """
     global GEMINI_API_KEY, GROQ_API_KEY
-    if gemini:
-        GEMINI_API_KEY = gemini
-    if groq:
-        GROQ_API_KEY = groq
+    # Always assign both values. Streamlit reruns the script after widget
+    # interactions; retaining an old non-empty module value could make a
+    # cleared or replaced UI key survive in the current session.
+    GEMINI_API_KEY = str(gemini or "").strip()
+    GROQ_API_KEY = str(groq or "").strip()
 
 
 # Cloudflare R2

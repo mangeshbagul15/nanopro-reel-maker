@@ -6,11 +6,25 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
 
 from core.asset_selector import MOTION_PRIMITIVES, asset_summary, motion_family, motion_primitive, select_reel_assets
 from core.intent_parser import expand_structure, intent_focus, parse_intent, tone_palette
 from core.reference_locked import fixed_etl_scenes
+
+
+AI_DIRECTOR_LAST_STATUS = "not_run"
+
+
+def get_ai_director_status() -> str:
+    """Return a safe provider status string for the UI and production contract."""
+    return str(AI_DIRECTOR_LAST_STATUS or "not_run")
+
+
+def _set_ai_director_status(value: str) -> None:
+    global AI_DIRECTOR_LAST_STATUS
+    AI_DIRECTOR_LAST_STATUS = str(value or "unknown")[:240]
 
 
 def new_export_quality_options(options: Iterable[Tuple[str, str]], profiles: Mapping[str, Mapping[str, Any]]) -> List[Tuple[str, str]]:
@@ -614,12 +628,17 @@ def _parse_json_object(text: str) -> Optional[Dict[str, Any]]:
     """Extract the first JSON object from an LLM response (tolerates code fences)."""
     if not text:
         return None
-    start = text.find("{")
-    end = text.rfind("}")
+    cleaned = re.sub(r"```(?:json)?", "", str(text), flags=re.IGNORECASE).replace("```", "")
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
     if start < 0 or end <= start:
         return None
     try:
-        obj = json.loads(text[start:end + 1])
+        payload = cleaned[start:end + 1]
+        # Be tolerant of the common trailing-comma defect from non-JSON-mode
+        # providers while still validating the final object with json.loads.
+        payload = re.sub(r",\s*([}\]])", r"\1", payload)
+        obj = json.loads(payload)
     except (ValueError, TypeError):
         return None
     return obj if isinstance(obj, dict) else None
@@ -627,9 +646,11 @@ def _parse_json_object(text: str) -> Optional[Dict[str, Any]]:
 
 def _llm_complete(prompt: str) -> str:
     """Single-shot completion via Gemini, then Groq. Returns '' when unavailable."""
+    _set_ai_director_status("starting")
     try:
         from core.config import GEMINI_API_KEY, GROQ_API_KEY
     except Exception:
+        _set_ai_director_status("provider_config_unavailable")
         return ""
 
     if GEMINI_API_KEY:
@@ -637,25 +658,47 @@ def _llm_complete(prompt: str) -> str:
             from google import genai
 
             client = genai.Client(api_key=GEMINI_API_KEY)
-            res = client.models.generate_content(model="gemini-3.5-flash-lite", contents=prompt)
-            text = (getattr(res, "text", "") or "").strip()
-            if text:
-                return text
-        except Exception:
-            pass
+            for model in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"):
+                try:
+                    res = client.models.generate_content(
+                        model=model,
+                        contents=prompt,
+                        config={"response_mime_type": "application/json"},
+                    )
+                    text = (getattr(res, "text", "") or "").strip()
+                    if text:
+                        _set_ai_director_status(f"gemini:{model}")
+                        return text
+                except Exception as exc:
+                    _set_ai_director_status(f"gemini_failed:{model}:{str(exc)[:120]}")
+        except Exception as exc:
+            _set_ai_director_status(f"gemini_client_failed:{str(exc)[:160]}")
     if GROQ_API_KEY:
         try:
             from groq import Groq
 
             client = Groq(api_key=GROQ_API_KEY)
-            res = client.chat.completions.create(
-                model="openai/gpt-oss-120b",
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0.7,
-            )
-            return (res.choices[0].message.content or "").strip()
-        except Exception:
-            pass
+            for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
+                try:
+                    res = client.chat.completions.create(
+                        model=model,
+                        messages=[{"role": "user", "content": prompt}],
+                        temperature=0.4,
+                        max_tokens=8192,
+                        response_format={"type": "json_object"},
+                    )
+                    text = (res.choices[0].message.content or "").strip() if res.choices else ""
+                    if text:
+                        _set_ai_director_status(f"groq:{model}")
+                        return text
+                except Exception as exc:
+                    _set_ai_director_status(f"groq_failed:{model}:{str(exc)[:120]}")
+        except Exception as exc:
+            _set_ai_director_status(f"groq_client_failed:{str(exc)[:160]}")
+    if not (GEMINI_API_KEY or GROQ_API_KEY):
+        _set_ai_director_status("no_api_key")
+    elif not get_ai_director_status().startswith(("gemini:", "groq:")):
+        _set_ai_director_status("all_providers_failed")
     return ""
 
 
@@ -747,9 +790,12 @@ def _llm_plan_scenes(
 
     obj = _parse_json_object(_llm_complete(prompt))
     if not obj:
+        if get_ai_director_status().startswith(("gemini:", "groq:")):
+            _set_ai_director_status("provider_returned_invalid_json")
         return None
     raw = obj.get("scenes")
     if not isinstance(raw, list) or not raw:
+        _set_ai_director_status("provider_json_missing_scenes")
         return None
 
     planned: List[Dict[str, Any]] = []
@@ -1295,6 +1341,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         "meta_director": {
             "engine_style": NEW_ENGINE_STYLE,
             "pipeline": "New NanoPro Dynamic Topic-Matched",
+            "ai_content_status": get_ai_director_status(),
             "topic": text,
             "domain": domain,
             "voice": voice,
