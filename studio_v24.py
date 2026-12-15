@@ -501,6 +501,54 @@ def engine_status_html(export_fps: int, out_w: int, out_h: int, scenes: int, mod
     ) + "</div>"
 
 
+def monitor_snapshot(timeline: Optional[Dict[str, Any]], result: Optional[Dict[str, Any]], logs: List[str]) -> Tuple[Dict[str, Any], List[Dict[str, Any]]]:
+    """Build a lightweight observability snapshot from the live blueprint."""
+    scenes = list((timeline or {}).get("scenes") or [])
+    rows: List[Dict[str, Any]] = []
+    key_terms = ("oom", "partition", "index", "retry", "reconcile", "dlq", "watermark", "cache")
+    semantic_modes: List[str] = []
+    total_duration = 0.0
+    beat_total = 0
+    sync_terms = 0
+    warnings = 0
+    for idx, scene in enumerate(scenes, 1):
+        if not isinstance(scene, dict):
+            continue
+        vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+        duration = float(scene.get("audio_duration_sec") or scene.get("duration") or 0.0)
+        beats = scene.get("beats") if isinstance(scene.get("beats"), list) else []
+        narration = str(scene.get("narration") or "")
+        semantic = str((vd.get("semantic_visual") or {}).get("mode") or vd.get("layout") or "generic")
+        semantic_modes.append(semantic)
+        total_duration += duration
+        beat_total += len(beats)
+        sync_hit = any(term in narration.lower() for term in key_terms) and bool(scene.get("word_timestamps") or scene.get("words") or scene.get("beats"))
+        sync_terms += int(sync_hit)
+        scene_warning = duration < 2.5 or duration > 6.0 or not narration or len(beats) < 2
+        warnings += int(scene_warning)
+        rows.append({
+            "Scene": idx,
+            "Duration": f"{duration:.2f}s",
+            "Beats": len(beats),
+            "Mode": semantic,
+            "Voice": "synced" if sync_hit else "fallback",
+            "Health": "warning" if scene_warning else "ready",
+        })
+    snapshot = {
+        "scenes": len(scenes),
+        "duration": total_duration,
+        "density": (len(scenes) / (total_duration / 30.0)) if total_duration else 0.0,
+        "beats": beat_total,
+        "avg_beats": beat_total / max(1, len(scenes)),
+        "sync": sync_terms / max(1, len(scenes)),
+        "warnings": warnings,
+        "semantic": len(set(semantic_modes)),
+        "last_log": (logs or ["Waiting for activity…"])[-1],
+        "render": "complete" if result else "idle",
+    }
+    return snapshot, rows
+
+
 # ---------------------------------------------------------------------------
 # Voice helpers
 # ---------------------------------------------------------------------------
@@ -851,6 +899,7 @@ else:
 
 total_duration = sum(float(r.get("duration", 0) or 0) for r in rows)
 res_label = f"{out_w}x{out_h}"
+monitor, monitor_rows = monitor_snapshot(timeline, st.session_state.get("result"), st.session_state.get("logs") or [])
 
 # ---------------------------------------------------------------------------
 # CENTER + RIGHT
@@ -874,14 +923,46 @@ with center:
         unsafe_allow_html=True,
     )
 
-    tab_story, tab_json, tab_assets, tab_queue = st.tabs(
-        ["▤ AI Storyboard", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
+    tab_story, tab_monitor, tab_json, tab_assets, tab_queue = st.tabs(
+        ["▤ AI Storyboard", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
     )
 
     with tab_story:
         st.markdown(selected_assets_html(timeline), unsafe_allow_html=True)
         st.markdown(storyboard_html(rows), unsafe_allow_html=True)
         st.markdown(timeline_html(rows), unsafe_allow_html=True)
+
+    with tab_monitor:
+        st.markdown("### Live production monitor")
+        st.caption("Observability for density, beat pacing, semantic coverage, word-sync readiness and render state.")
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Scenes", monitor["scenes"], help="Current blueprint scene count")
+        m2.metric("Duration", f'{monitor["duration"]:.1f}s', help="Voice-aligned timeline duration")
+        m3.metric("Beat density", f'{monitor["avg_beats"]:.1f}/scene', help="Target: at least 2 beats per scene")
+        m4.metric("Render", monitor["render"].title())
+        p1, p2, p3 = st.columns(3)
+        with p1:
+            st.write("**Voice-sync coverage**")
+            st.progress(min(1.0, float(monitor["sync"])))
+            st.caption(f'{int(monitor["sync"] * 100)}% scenes have key-term/timestamp readiness')
+        with p2:
+            st.write("**Scene density**")
+            st.progress(min(1.0, float(monitor["density"]) / 10.0))
+            st.caption(f'{monitor["density"]:.1f} scenes per 30 seconds · target 6–10')
+        with p3:
+            st.write("**Health warnings**")
+            st.progress(min(1.0, float(monitor["warnings"]) / max(1, monitor["scenes"])), text=f'{monitor["warnings"]} scene warnings')
+            st.caption("Warnings flag missing narration, sparse beats, or non-snappy duration")
+        c1, c2 = st.columns([1.1, 1.9])
+        with c1:
+            st.write("**Active systems**")
+            st.code(f'Semantic modes: {monitor["semantic"]}\nTotal beats: {monitor["beats"]}\nLast event: {monitor["last_log"][-72:]}', language="text")
+        with c2:
+            st.write("**Scene health / sync matrix**")
+            if monitor_rows:
+                st.dataframe(monitor_rows, use_container_width=True, hide_index=True)
+            else:
+                st.info("Generate a blueprint to start monitoring scene health.")
 
     with tab_json:
         payload = {"config": config, "timeline": timeline or {}}
