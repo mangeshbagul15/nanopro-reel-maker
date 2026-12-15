@@ -245,17 +245,7 @@ def _static_scene_bg(
     gd.ellipse((int(glow_w * .34), int(glow_h * .52), int(glow_w * 1.32), int(glow_h * 1.06)), fill=(*a2, 48))
     glow = glow.filter(ImageFilter.GaussianBlur(max(6, int(glow_w * .11))))
     glow_full = glow.resize((width, height), Image.Resampling.BILINEAR)
-    img = Image.alpha_composite(img.convert("RGBA"), glow_full).convert("RGB")
-
-    if bg_asset:
-        img = _composite(img, _raster_svg(bg_asset, width, height, strip_text=True), alpha=96)
-    if motion_asset:
-        motif = _raster_svg(motion_asset, max(64, width // 2), max(64, height // 2), strip_text=True)
-        if motif is not None:
-            motif = motif.filter(ImageFilter.GaussianBlur(max(4, int(width * .045))))
-            motif = motif.resize((width, height), Image.Resampling.BILINEAR)
-            img = _composite(img, motif, alpha=42)
-    return img
+    return Image.alpha_composite(img.convert("RGBA"), glow_full).convert("RGB")
 
 
 def _safe_float(value: Any, default: float = 0.0) -> float:
@@ -611,28 +601,19 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     p = float(progress)
     phase = (p + scene_idx * 0.11) % 1.0
 
-    bg_img = _static_scene_bg(width, height, bg0, bg1, a1, a2, bg_asset, motion_asset).copy()
-    bd = ImageDraw.Draw(bg_img)
-    parallax_x = int(math.sin(2 * math.pi * p) * width * .006)
-    parallax_y = int(math.cos(2 * math.pi * p) * height * .004)
-    for gx in range(-max(40, width // 12), width + max(40, width // 12), max(40, width // 12)):
-        bd.line((gx + parallax_x, 0, gx + parallax_x, height), fill=grid_c, width=1)
-    for gy in range(-max(40, height // 22), height + max(40, height // 22), max(40, height // 22)):
-        bd.line((0, gy + parallax_y, width, gy + parallax_y), fill=grid_c, width=1)
-    bg_img = _apply_scene_motion(bg_img, str(vd.get("motion_profile") or ""), accents, p, scene_idx, width, height)
+    bg_img = _static_scene_bg(width, height, bg0, bg1, a1, a2, None, None)
 
     # Render foreground cards & flow diagrams on a transparent RGBA stage so
-    # camera pan/zoom never tears the background grid, SVG waves, or frame borders.
+    # camera pan/zoom keeps the backdrop smooth and clutter-free.
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
     node_spots: List[tuple] = []
 
-    pad = int(width * 0.07)
-    fx0, fy0, fx1, fy1 = pad, int(height * .035), width - pad, int(height * .965)
-    inner = pad + int(width * .025)
+    pad = int(width * 0.065)
+    inner = pad + int(width * .015)
     bx0, bx1 = inner, width - inner
-    by0, by1 = int(height * .260), int(height * .645)
+    by0, by1 = int(height * .215), int(height * .695)
     cx = (bx0 + bx1) // 2
     inset = int(width * 0.095)
     ix0, ix1 = bx0 + inset, bx1 - inset
@@ -744,8 +725,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         badge_x1 = card_x0 + int(width * .28)
         d.rounded_rectangle((card_x0 + 24, card_y0 + 24, badge_x1, card_y0 + int(height * .062)), radius=14, fill=_blend(bg0, a3, 0.32), outline=a3, width=2)
         d.text(((card_x0 + 24 + badge_x1) // 2, card_y0 + 24 + int(height * .062 - 24) // 2), _fit(domain_label or "KEY CONCEPT", 18).upper(), anchor="mm", font=font(max(12, int(width * .013)), True), fill=white)
-        block_text((card_x0 + card_x1) // 2, card_y0 + int(height * .135), int((card_x1 - card_x0) * .88), int(height * .12), title, max(28, int(width * .034)), icon_reserve=0)
-        chip_y = card_y0 + int(height * .235)
+        card_headline = subtitle if (subtitle and subtitle.lower() != title.lower()) else str(vd.get("topic") or title)
+        block_text((card_x0 + card_x1) // 2, card_y0 + int(height * .140), int((card_x1 - card_x0) * .88), int(height * .115), card_headline, max(25, int(width * .029)), icon_reserve=0)
+        chip_y = card_y0 + int(height * .240)
         n_chips = max(1, min(3, len(node_labels)))
         cgap = int(width * .02)
         cw = (card_x1 - card_x0 - 48 - cgap * (n_chips - 1)) // n_chips
@@ -753,14 +735,12 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             cx0 = card_x0 + 24 + ci * (cw + cgap)
             focused_chip = ci == (active_step % n_chips)
             c_col = accents[ci % 4]
-            d.rounded_rectangle((cx0, chip_y, cx0 + cw, chip_y + int(height * .062)), radius=14, fill=_blend(bg0, c_col, 0.28 if focused_chip else 0.12), outline=c_col if focused_chip else _shade(c_col, 0.48), width=3 if focused_chip else 1)
-            block_text(cx0 + cw // 2, chip_y + int(height * .031), cw - 12, int(height * .05), clab, max(15, int(width * .016)), fill=white)
+            d.rounded_rectangle((cx0, chip_y, cx0 + cw, chip_y + int(height * .078)), radius=14, fill=_blend(bg0, c_col, 0.28 if focused_chip else 0.12), outline=c_col if focused_chip else _shade(c_col, 0.48), width=3 if focused_chip else 1)
+            block_text(cx0 + cw // 2, chip_y + int(height * .039), cw - 12, int(height * .062), clab, max(16, int(width * .0175)), fill=white)
         if code_snip:
-            cy_code = card_y1 - int(height * .072)
-            d.rounded_rectangle((card_x0 + 24, cy_code - 22, card_x1 - 24, cy_code + 22), radius=12, fill=(10, 18, 32), outline=_shade(a2, .6), width=2)
-            d.text(((card_x0 + card_x1) // 2, cy_code), _fit(code_snip, 50), anchor="mm", font=font(max(13, int(width * .0135)), True), fill=a3)
-        elif subtitle:
-            d.text(((card_x0 + card_x1) // 2, card_y1 - int(height * .055)), _fit(subtitle, 46), anchor="mm", font=font(max(14, int(width * .015)), True), fill=a3)
+            cy_code = card_y1 - int(height * .065)
+            d.rounded_rectangle((card_x0 + 24, cy_code - 24, card_x1 - 24, cy_code + 24), radius=12, fill=(10, 18, 32), outline=_shade(a2, .6), width=2)
+            d.text(((card_x0 + card_x1) // 2, cy_code), _fit(code_snip, 50), anchor="mm", font=font(max(14, int(width * .0145)), True), fill=a3)
     elif archetype == "terminal_log_view":
         tx0, tx1 = bx0 + int(width * .02), bx1 - int(width * .02)
         ty0, ty1 = by0 + int(height * .01), by1 - int(height * .01)
@@ -812,7 +792,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     elif layout_mode == "timeline":
         xs = [int(ix0 + (ix1 - ix0) * (i / max(1, count - 1))) for i in range(count)] if count > 1 else [cx]
         ay = (by0 + by1) // 2
-        d.line((bx0, ay, bx1, ay), fill=_shade(a1, .6), width=max(4, int(width * .005)))
+        phx = int(bx0 + (bx1 - bx0) * phase)
+        d.line((bx0, ay, bx1, ay), fill=_shade(a1, .45), width=max(4, int(width * .005)))
+        d.line((bx0, ay, phx, ay), fill=a3, width=max(5, int(width * .006)))
         for i, x in enumerate(xs):
             up = i % 2 == 0
             ly = ay - int(height * .075) if up else ay + int(height * .075)
@@ -820,9 +802,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             d.line((x, ay, x, stem_end), fill=_shade(a2, .7), width=3)
             node_box(x, ly, int(width * .19), int(height * .062), accents[i % 4], node_labels[i], i == active_step, i if count <= 3 else None)
             d.ellipse((x - 7, ay - 7, x + 7, ay + 7), fill=white)
-        phx = int(bx0 + (bx1 - bx0) * phase)
-        d.line((phx, ay - int(height * .10), phx, ay + int(height * .10)), fill=a3, width=3)
-        d.ellipse((phx - 9, ay - 9, phx + 9, ay + 9), fill=a3)
+        d.ellipse((phx - 9, ay - 9, phx + 9, ay + 9), fill=a3, outline=white, width=2)
     elif layout_mode == "radar":
         # Radial "wheel": nodes ride a breathing ring, linked by chords and spokes
         # with a travelling highlight. Deliberately NOT concentric range rings plus
@@ -904,7 +884,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         graph_nodes = graph["nodes"]
         graph_ids = {str(node.get("id")): node for node in graph_nodes}
         max_col = max(1, max(int(node.get("column", i)) for i, node in enumerate(graph_nodes)))
-        mid_y = (by0 + int(height * .540)) // 2
+        mid_y = (by0 + by1) // 2
         graph_left, graph_right = int(width * .115), int(width * .885)
         graph_span = graph_right - graph_left
         box_w = min(int(width * .21), max(48, int(graph_span / (max_col + 1) * .76)))
@@ -1035,81 +1015,18 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     img = _camera_focus_crop(img, stage_scene, p)
     bg_rgba = bg_img.convert("RGBA")
     bg_rgba.alpha_composite(img)
-    img = _apply_focal_spotlight(bg_rgba, camera_target, width, height)
-    if not is_database and archetype not in {"hero_alert_card", "split_vs_hook", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare"}:
-        img = _draw_semantic_widgets(img, scene, width, height, font, accents[:3], muted, p, active_step)
-    callout_duration = max(.05, float(scene.get("audio_duration_sec") or scene.get("duration") or 1.0))
-    img = _draw_active_callout(img, beat, camera_target, a1, p * callout_duration, callout_duration)
-    img = img.convert("RGB")
+    img = bg_rgba.convert("RGB")
     d = ImageDraw.Draw(img)
 
-    # Voice-driven 2–5 beat rail (positioned cleanly above y=0.72..0.89 karaoke subtitle zone)
-    beat_labels = [str(b.get("callout_text") or b.get("focus_id") or f"Beat {i+1}") for i, b in enumerate(beats[:beat_count])]
-    rail_y0, rail_y1 = int(height * .658), int(height * .708)
-    rail_x0, rail_x1 = inner, width - inner
-    gap = max(8, int(width * .010))
-    chip_w = (rail_x1 - rail_x0 - gap * (beat_count - 1)) // beat_count
-    for step, label in enumerate(beat_labels):
-        x0 = rail_x0 + step * (chip_w + gap)
-        active = step == beat_idx
-        color = accents[step % len(accents)]
-        fill_rgb = _blend(bg0, color, 0.24 if active else 0.08)
-        border_rgb = color if active else _shade(color, 0.45)
-        d.rounded_rectangle((x0, rail_y0, x0 + chip_w, rail_y1), radius=12, fill=fill_rgb, outline=border_rgb, width=3 if active else 1)
-        chip_fnt = font(max(12, int(width * .0125)), active)
-        d.text(((x0 + x0 + chip_w) // 2, (rail_y0 + rail_y1) // 2), _fit_pixels(d, label, chip_fnt, chip_w - 16, 18), anchor="mm", font=chip_fnt, fill=white if active else muted)
-        if step < beat_count - 1:
-            cx0, cx1 = x0 + chip_w + 1, x0 + chip_w + gap - 1
-            d.line((cx0, (rail_y0 + rail_y1) // 2, cx1, (rail_y0 + rail_y1) // 2), fill=a3 if step < beat_idx else _shade(a3, 0.35), width=2)
+    # Left-side hardcoded @MangeshDataAI watermark ONLY (all extra header/footer/rail/grid overlays removed)
+    wm_font = font(max(16, int(width * .018)), True)
+    d.text((inner, int(height * .050)), "@MangeshDataAI", font=wm_font, fill=(226, 236, 248))
 
-    # Outer frame treatment drawn AFTER _camera_focus_crop so borders never tear at stage seams
-    if style_variant == "brackets":
-        arm = int(width * 0.065)
-        for ax, ay, dx, dy in ((fx0, fy0, 1, 1), (fx1, fy0, -1, 1), (fx0, fy1, 1, -1), (fx1, fy1, -1, -1)):
-            d.line((ax, ay, ax + dx * arm, ay), fill=a1, width=5)
-            d.line((ax, ay, ax, ay + dy * arm), fill=a1, width=5)
-        d.rectangle((fx0, fy0, fx1, fy1), outline=_shade(a1, 0.22), width=1)
-    elif style_variant == "underline":
-        d.rectangle((fx0, fy0, fx1, fy1), outline=_shade(a2, 0.30), width=2)
-        d.rectangle((fx0, fy0, fx1, fy0 + int(height * .006)), fill=a2)
-        d.rectangle((fx0, fy1 - int(height * .006), fx1, fy1), fill=a3)
-    elif style_variant == "panel":
-        d.rectangle((fx0, fy0, fx0 + int(width * .014), fy1), fill=a1)
-        d.rectangle((fx0, fy0, fx1, fy0 + int(height * .005)), fill=a2)
-        d.rectangle((fx0, fy0, fx1, fy1), outline=_shade(a1, 0.32), width=2)
-    else:  # rounded
-        d.rounded_rectangle((fx0, fy0, fx1, fy1), radius=30, outline=_shade(a1, 0.50), width=3)
-
-    # header
-    d.text((inner, int(height * .054)), _fit(kicker, 42), font=font(max(15, int(width * .0155)), True), fill=a1)
-    if domain_label:
-        chip = _fit(domain_label.upper(), 24)
-        chip_font = font(max(12, int(width * .0125)), True)
-        chip_w_lbl = d.textlength(chip, font=chip_font)
-        chip_x1 = width - inner
-        chip_x0 = int(chip_x1 - chip_w_lbl - 28)
-        d.rounded_rectangle((chip_x0, int(height * .049), chip_x1, int(height * .083)), radius=14, fill=_blend(bg0, a2, 0.24), outline=a2, width=2)
-        d.text(((chip_x0 + chip_x1) // 2, int(height * .066)), chip, anchor="mm", font=chip_font, fill=white)
-    title_font = font(max(29, int(width * .032)), True)
-    d.text((inner, int(height * .096)), _fit_pixels(d, title, title_font, width - 2 * inner, 42), font=title_font, fill=white)
+    title_font = font(max(30, int(width * .033)), True)
+    d.text((inner, int(height * .092)), _fit_pixels(d, title, title_font, width - 2 * inner, 42), font=title_font, fill=white)
     if subtitle:
-        subtitle_font = font(max(15, int(width * .016)))
-        d.text((inner, int(height * .145)), _fit_pixels(d, subtitle, subtitle_font, width - 2 * inner, 48), font=subtitle_font, fill=muted)
-    topic_text = str(vd.get("topic") or "")
-    if topic_text and topic_text.lower() != title.lower():
-        topic_font = font(max(13, int(width * .013)), True)
-        d.text((inner, int(height * .173)), _fit_pixels(d, f"TOPIC · {topic_text}", topic_font, width - 2 * inner - 8, 56), font=topic_font, fill=_shade(a1, .92))
-
-    # Keep y=0.79..0.89 open and readable for ASS Karaoke subtitles; show sleek progress bar + footer below.
-    sy = int(height * .905)
-    d.line((bx0, sy, bx1, sy), fill=_shade(a1, .35), width=6)
-    fill_x = int(bx0 + (bx1 - bx0) * ((scene_idx - 1 + p) / max(1, total_scenes)))
-    d.line((bx0, sy, fill_x, sy), fill=a1, width=6)
-    d.ellipse((fill_x - 8, sy - 8, fill_x + 8, sy + 8), fill=(255, 255, 255))
-    tag = archetype.upper() + (" · " + domain_label.upper() if domain_label else "")
-    footer_font = font(max(12, int(width * .0125)), True)
-    footer_text = _fit_pixels(d, f"@MangeshDataAI  ·  SCENE {scene_idx}/{total_scenes} · {_fit(tag, 24)}", footer_font, max(40, width - 2 * inner - 18), 54)
-    d.text((inner, int(height * .928)), footer_text, font=footer_font, fill=(138, 168, 200))
+        subtitle_font = font(max(16, int(width * .0175)))
+        d.text((inner, int(height * .146)), _fit_pixels(d, subtitle, subtitle_font, width - 2 * inner, 48), font=subtitle_font, fill=muted)
     return img
 
 
@@ -1126,19 +1043,15 @@ def _safe_save_frame(img: Image.Image, target: Path, ext: str) -> bool:
 
 
 def _fallback_frame(width: int, height: int, scene_idx: int, total_scenes: int, note: str = "") -> Image.Image:
-    """Neutral, topic-agnostic safety frame so a scene never renders blank or corrupt."""
+    """Neutral, clean fallback frame with left-side @MangeshDataAI watermark."""
     img = Image.new("RGB", (width, height), (9, 16, 30))
     d = ImageDraw.Draw(img)
     for y in range(height):
         t = y / max(1, height - 1)
         d.line((0, y, width, y), fill=(10 + int(12 * t), 22 + int(18 * t), 42 + int(26 * t)))
-    d.rounded_rectangle(
-        (int(width * .08), int(height * .06), int(width * .92), int(height * .94)),
-        radius=max(12, int(width * .03)), outline=(48, 96, 138), width=max(2, int(width * .004)),
-    )
-    d.text((int(width * .12), int(height * .105)), "NanoPro", font=_font(max(20, int(width * .03)), True), fill=(226, 240, 255))
-    d.text((int(width * .12), int(height * .16)), _fit(note or "Rendering fallback frame", 40), font=_font(max(15, int(width * .019))), fill=(150, 182, 214))
-    d.text((int(width * .12), int(height * .90)), f"SCENE {scene_idx}/{total_scenes}", font=_font(max(13, int(width * .015)), True), fill=(120, 150, 181))
+    d.text((int(width * .08), int(height * .050)), "@MangeshDataAI", font=_font(max(16, int(width * .018)), True), fill=(226, 236, 248))
+    d.text((int(width * .08), int(height * .105)), "NanoPro", font=_font(max(24, int(width * .03)), True), fill=(226, 240, 255))
+    d.text((int(width * .08), int(height * .16)), _fit(note or "Rendering fallback frame", 40), font=_font(max(15, int(width * .019))), fill=(150, 182, 214))
     return img
 
 

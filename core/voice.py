@@ -1511,20 +1511,67 @@ def _synthesize_single_scene(
         plain_fallback = _clean_tts_text(text, preserve_pauses=False, voice="hi-IN-MadhurNeural")
         if plain_fallback:
             asyncio.run(_edge_tts_save_with_retry(plain_fallback, "hi-IN-MadhurNeural", output_path, rate="+0%", pitch="+0Hz", min_bytes=800))
+    if not output_path.exists() or output_path.stat().st_size < 1000:
+        lang_hint = "mr" if clean_voice.startswith("mr-") else ("en" if clean_voice.startswith("en-") and "|hi" not in voice else "hi")
+        g_txt = _clean_tts_text(text, preserve_pauses=False, voice=clean_voice) or text
+        _google_tts_fallback(g_txt, output_path, lang=lang_hint)
     return []
 
-def _ensure_valid_audio(path: Path) -> None:
-    """Generates a 2-second silent audio if an audio synthesis failed, guaranteeing FFmpeg never crashes."""
-    if not path.exists() or path.stat().st_size < 100:
-        print(f"[Voice] Generating fallback audio for {path.name}...")
-        cmd = [
-            str(FFMPEG_EXE), "-y",
-            "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
-            "-t", "2.0",
-            "-c:a", "libmp3lame", "-b:a", "128k",
-            str(path.resolve())
-        ]
-        subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+def _google_tts_fallback(text: str, out_path: Path, lang: str = "hi") -> bool:
+    """HTTP HTTPS fallback TTS when Edge-TTS WebSocket is blocked (e.g. cloud datacenter IPs)."""
+    clean_t = " ".join(str(text or "").split()).strip()
+    if not clean_t:
+        return False
+    tl = "mr" if str(lang).lower().startswith("mr") else ("en" if str(lang).lower().startswith("en") else "hi")
+    chunks: List[str] = []
+    cur = ""
+    for word in clean_t.split():
+        if len(cur) + 1 + len(word) <= 170:
+            cur = f"{cur} {word}".strip()
+        else:
+            if cur:
+                chunks.append(cur)
+            cur = word
+    if cur:
+        chunks.append(cur)
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+    buf = bytearray()
+    for ch in chunks[:12]:
+        try:
+            r = requests.get(
+                "https://translate.google.com/translate_tts",
+                params={"ie": "UTF-8", "client": "tw-ob", "tl": tl, "q": ch},
+                headers=headers,
+                timeout=10,
+            )
+            if r.status_code == 200 and r.content and len(r.content) > 400:
+                buf.extend(r.content)
+        except Exception:
+            continue
+    if len(buf) >= 800:
+        try:
+            out_path.write_bytes(bytes(buf))
+            print(f"[Voice] Google HTTP TTS fallback succeeded for {out_path.name} ({len(buf)} bytes)")
+            return True
+        except Exception:
+            pass
+    return False
+
+def _ensure_valid_audio(path: Path) -> bool:
+    """Generates a 2-second silent audio if all TTS synthesis failed; returns True if real audio."""
+    if path.exists() and path.stat().st_size >= 400:
+        return True
+    print(f"[Voice] WARNING: All TTS providers failed; generating silent fallback audio for {path.name}...")
+    cmd = [
+        str(FFMPEG_EXE), "-y",
+        "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+        "-t", "2.0",
+        "-c:a", "libmp3lame", "-b:a", "128k",
+        str(path.resolve())
+    ]
+    subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return False
 
 def generate_voiceover(
     scenes: List[Dict[str, Any]],
@@ -1546,12 +1593,22 @@ def generate_voiceover(
     scene_audio_paths = []
     scene_texts = []
     
+    run_tag = uuid.uuid4().hex[:8]
+    _v_low = str(voice or "").lower()
+    _is_latin_only_voice = (
+        ("en-in-" in _v_low or "en-us-" in _v_low or "en-gb-" in _v_low)
+        and "multilingual" not in _v_low
+    )
     for i, sc in enumerate(scenes):
         sc_text = sc.get("narration", "").strip()
+        if _is_latin_only_voice and re.search(r"[\u0900-\u097F]", sc_text):
+            hing = str(sc.get("narration_hinglish") or "").strip()
+            if hing and not re.search(r"[\u0900-\u097F]", hing):
+                sc_text = hing
         if not sc_text:
             sc_text = sc.get("visual_data", {}).get("title", f"Scene {i + 1}")
         scene_texts.append(sc_text)
-        sc_path = OUTPUT_DIR / f"scene_{i + 1:02d}_voice.mp3"
+        sc_path = OUTPUT_DIR / f"scene_{i + 1:02d}_voice_{run_tag}.mp3"
         scene_audio_paths.append(sc_path)
 
     # 1. Synthesize all scene voiceovers concurrently for 3x-4x speedup (sequential only when ElevenLabs quota requires)
@@ -1641,7 +1698,7 @@ def generate_voiceover(
         scene_durations.append(d_val if d_val > 0.05 else 1.5)
 
     # 3. Concatenate scene audios cleanly (uniform 44.1kHz stereo format, zero single-pass loudnorm pumping)
-    final_audio_path = OUTPUT_DIR / "reel_voiceover.mp3"
+    final_audio_path = OUTPUT_DIR / f"reel_voiceover_{run_tag}.mp3"
     concat_cmd = [str(FFMPEG_EXE), "-y"]
     norm_parts = []
     seq_labels = []

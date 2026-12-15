@@ -110,7 +110,14 @@ def build_viral_pack(
     """Build a platform-ready first draft without requiring an API key."""
     t = _clean_topic(topic)
     style = next((k for k, v in HOOK_STYLES.items() if v == mode), "curiosity")
-    hooks = [_localized(t, language, s) for s in (style, "curiosity", "mistake", "pov", "myth")]
+    key = LANGUAGE_LABELS.get(language, "english")
+    t_clean = t.rstrip("?").strip()
+    if style == "curiosity" and t.endswith("?") and key == "hindi":
+        hooks_0 = f"{t} — चलिए 30 seconds में समझते हैं."
+    else:
+        hooks_0 = _localized(t, language, style)
+    hooks = [hooks_0] + [_localized(t, language, s) for s in ("curiosity", "mistake", "pov", "myth") if s != style]
+    hooks = hooks[:5]
     chosen = hooks[0]
     cta = {
         "YouTube Shorts": "Subscribe for the next part.",
@@ -121,7 +128,10 @@ def build_viral_pack(
         cta = "हे save करा आणि तुमच्या tech मित्राला share करा."
     elif LANGUAGE_LABELS.get(language) in {"hindi", "hinglish"}:
         cta = "Isse save karo aur apne tech friend ko share karo."
-    question = f"What is the biggest real-world challenge in {t}?"
+    if t.endswith("?"):
+        question = f"In production, what matters most for: {t}"
+    else:
+        question = f"What is the biggest real-world challenge in {t_clean}?"
     quiz = {
         "question": question,
         "options": ["Performance", "Cost", "Reliability", "All of the above"],

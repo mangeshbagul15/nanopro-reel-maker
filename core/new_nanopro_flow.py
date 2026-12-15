@@ -664,14 +664,12 @@ def _llm_complete(prompt: str) -> str:
             from google import genai
 
             try:
-                client = genai.Client(api_key=GEMINI_API_KEY, http_options={"api_version": "v1beta", "timeout": 18000})
+                client = genai.Client(api_key=GEMINI_API_KEY, http_options={"api_version": "v1beta", "timeout": 9000})
             except Exception:
                 client = genai.Client(api_key=GEMINI_API_KEY)
             for model in (
                 "gemini-3.1-flash-lite",
                 "gemini-3-flash-preview",
-                "gemini-3.5-flash-lite",
-                "gemini-flash-lite-latest",
             ):
                 try:
                     res = client.models.generate_content(
@@ -703,8 +701,8 @@ def _llm_complete(prompt: str) -> str:
                         "model": model,
                         "messages": [{"role": "user", "content": prompt}],
                         "temperature": 0.4,
-                        "max_tokens": 8192,
-                        "timeout": 15,
+                        "max_tokens": 4096,
+                        "timeout": 10,
                     }
                     if use_json_mode:
                         req_kw["response_format"] = {"type": "json_object"}
@@ -789,26 +787,18 @@ def _llm_plan_scenes(
         + (pacing + "\n" if pacing else "")
         + intent_lines
         + "Return STRICT JSON only, no markdown:\n"
-        '{"scenes":[{"title":"..","subtitle":"..","code_line":"optional short SQL/code/command <=68 chars","blocks":["..","..",".."],'
+        '{"scenes":[{"title":"..","subtitle":"..","code_line":"optional <=64 chars","blocks":["..","..",".."],'
         '"narration":"..","narration_hinglish":"..",'
-        '"beats":[{"focus_id":"node-id","action":"highlight|reveal|verify|compare|warn",'
-        '"visual_hint":"short visual instruction","callout_text":"short annotation",'
-        '"trigger_text":"spoken phrase anchor","active_elements":["node-id"],"dim_others":true,'
-        '"visual_pattern":"progressive_reveal","enter_delay":0.35,"exit_fade":0.18,'
-        '"camera_target":{"x":0.5,"y":0.5},"camera":{"zoom":1.08,"pan_x":0.0,"pan_y":0.0,"easing":"ease_in_out"},"hold_sec":0.4}],'
-        '"data_flow":{"nodes":[{"id":"source","label":"Source","role":"source",'
-        '"state":"active","column":0,"lane":0,"payload":"raw rows"}],"edges":[{"from":"source","to":"sink",'
-        '"kind":"data|fan_out|fan_in|layer|retry|fallback|dead_letter","label":"records"}]}}]}\n'
+        '"beats":[{"focus_id":"..","callout_text":"..","trigger_text":"exact phrase","action":"highlight|reveal|verify|compare|warn"}],'
+        '"data_flow":{"nodes":[{"id":"n1","label":"Source","role":"source","state":"active","column":0,"lane":0}],"edges":[{"from":"n1","to":"n2","kind":"data"}]}}]}\n'
         "Rules:\n"
         "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
-        "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming the concrete concepts on screen "
-        "(e.g. 'INNER JOIN', 'matching keys only', 'unmatched right -> NULL').\n"
-        "- narration: 2 to 3 spoken sentences that actually explain THIS part of the topic, "
-        "not boilerplate. " + narration_rule + "\n"
-        "- beats: 2 to 5 substeps; trigger_text must be an exact short phrase from narration; focus_id should match a block/node; keep callout_text short. Include camera zoom/pan, active_elements, dim_others, visual_pattern, enter_delay and exit_fade.\n"
-        "- data_flow: use only topology justified by this scene; model source-transform-sink; use fan_out/fan_in only for real parallel work; use retry/fallback/dead_letter only for reliability/failure scenes; medallion layers only when relevant. Values are illustrative, not telemetry.\n"
-        "- Keep all on-screen text (title/subtitle/blocks/code_line) in crisp English. Summary blocks must be technical takeaways (never Like/Follow/Share) and omit code_line if the scene does not teach syntax.\n"
+        "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
+        "- narration: 2 to 3 clear spoken sentences. " + narration_rule + "\n"
+        "- beats: 2 to 4 substeps matching phrases in narration.\n"
+        "- data_flow: OPTIONAL — include ONLY on pipeline/flow scenes, omit on hook, compare, log, or summary scenes.\n"
+        "- Keep all on-screen text (title/subtitle/blocks/code_line) in crisp English. Summary blocks must be technical takeaways (never Like/Follow/Share).\n"
         "JSON only."
     )
 
@@ -1330,7 +1320,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             narration=(plan[idx].get("narration") if plan and idx < len(plan) and isinstance(plan[idx], Mapping) else ""),
             prefer_compare=any("compar" in str(value).lower() for value in (intent_structure or [])),
         )
-        if plan and idx < len(plan) and isinstance(plan[idx].get("data_flow"), Mapping) and plan[idx]["data_flow"].get("nodes"):
+        if roles[idx] == "content" and archetype in ("dag_flow_pipeline", "pipeline") and plan and idx < len(plan) and isinstance(plan[idx].get("data_flow"), Mapping) and plan[idx]["data_flow"].get("nodes"):
             archetype = "dag_flow_pipeline"
         # A varied-style note rotates only the middle layout family; hook and
         # summary remain semantically anchored at the reel boundaries.

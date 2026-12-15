@@ -290,7 +290,7 @@ def render_final_reel(
         cmd.extend(["-filter_complex", ";".join(filter_parts)])
     cmd.extend(["-map", video_map, "-map", audio_map])
     cmd.extend(encoder_args)
-    cmd.extend(["-fps_mode", "cfr", "-r", str(eff_fps), "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", str(final_output_path.resolve())])
+    cmd.extend(["-fps_mode", "cfr", "-r", str(eff_fps), "-c:a", "aac", "-ac", "2", "-ar", "44100", "-b:a", "192k", "-movflags", "+faststart", "-shortest", str(final_output_path.resolve())])
 
     try:
         _run_ffmpeg(cmd)
@@ -344,7 +344,7 @@ def render_final_reel(
             "-x264-params", "ref=1:bframes=0:rc-lookahead=2:sync-lookahead=0:aq-mode=1",
             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p",
             "-fps_mode", "cfr", "-r", str(eff_fps),
-            "-c:a", "aac", "-b:a", "192k",
+            "-c:a", "aac", "-ac", "2", "-ar", "44100", "-b:a", "192k",
             "-movflags", "+faststart",
             "-shortest",
             str(final_output_path.resolve())
@@ -364,7 +364,7 @@ def render_final_reel(
                 "-deblock", "0:0", "-x264-params", "ref=1:bframes=1:rc-lookahead=4:sync-lookahead=0:aq-mode=2:psy-rd=0.4,0.0",
                 "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p",
                 "-r", str(eff_fps),
-                "-c:a", "aac", "-b:a", "192k",
+                "-c:a", "aac", "-ac", "2", "-ar", "44100", "-b:a", "192k",
                 "-movflags", "+faststart",
                 "-shortest",
                 str(final_output_path.resolve())

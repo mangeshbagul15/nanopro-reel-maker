@@ -69,7 +69,22 @@ def _topic_slug(topic: str, max_len: int = 56) -> str:
     return (value[:max_len].rstrip("-") or "topic")
 
 
-DEFAULT_BRAND_WATERMARK = "Projects / @MangeshDataAI"
+DEFAULT_BRAND_WATERMARK = "@MangeshDataAI"
+
+
+def _audio_mean_db(audio_path: Path) -> Optional[float]:
+    """Measure average loudness of an audio track via FFmpeg volumedetect."""
+    try:
+        from core.config import FFMPEG_EXE
+        import subprocess
+        res = subprocess.run(
+            [str(FFMPEG_EXE), "-i", str(audio_path), "-af", "volumedetect", "-vn", "-f", "null", "-"],
+            capture_output=True, text=True, timeout=15,
+        )
+        m = re.search(r"mean_volume:\s*([-\d.]+)\s*dB", res.stderr or "")
+        return float(m.group(1)) if m else None
+    except Exception:
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -212,6 +227,9 @@ def render_reel(
         allow_secret_whisper=False,
     )
     audio_duration = float(get_audio_duration(audio_path) or 0.0)
+    mean_db = _audio_mean_db(audio_path)
+    audio_ok = mean_db is None or mean_db > -65.0
+    audio_status = f"ready ({mean_db:.1f} dB)" if mean_db is not None and audio_ok else ("silent (-90 dB)" if not audio_ok else "ready")
     aligned_scenes = rebuild_audio_timeline(
         [dict(sc, audio_duration_sec=float(sc.get("duration", 1.5))) for sc in aligned_scenes],
         audio_duration,
@@ -220,7 +238,11 @@ def render_reel(
     emit(
         stage="voice",
         progress=40,
-        message=f"Voice ready · {audio_duration:.1f}s · {len(word_timestamps)} words aligned",
+        message=(
+            f"Voice ready · {audio_duration:.1f}s · {len(word_timestamps)} words aligned · {audio_status}"
+            if audio_ok
+            else "⚠️ Voiceover track is silent — check TTS connectivity/keys"
+        ),
     )
 
     # --- 2. Render continuous 9:16 frames -----------------------------------
@@ -351,6 +373,9 @@ def render_reel(
         "video_path": str(final_video),
         "video_url": f"/api/media/{Path(final_video).name}",
         "audio_filename": Path(audio_path).name,
+        "audio_path": str(audio_path),
+        "audio_status": audio_status,
+        "audio_mean_db": mean_db,
         "duration_sec": round(audio_duration, 2),
         "scenes": total_scenes,
         "words": len(word_timestamps),

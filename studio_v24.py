@@ -59,7 +59,7 @@ MANIFEST_PATH = BASE_DIR / "assets" / "manifest.json"
 MANIFEST_COMPACT_PATH = BASE_DIR / "assets" / "manifest_runtime.json"
 CONFIG_PATH = BASE_DIR / "config.json"
 CHECKPOINT_DIR = BASE_DIR / "cache" / "studio_checkpoints"
-DEFAULT_BRAND_WATERMARK = "Projects / @MangeshDataAI"
+DEFAULT_BRAND_WATERMARK = "@MangeshDataAI"
 APP_VERSION = "2.5.0"
 APP_EDITION = "Enterprise"
 
@@ -798,16 +798,16 @@ def monitor_snapshot(timeline: Optional[Dict[str, Any]], result: Optional[Dict[s
         semantic_modes.append(semantic)
         total_duration += duration
         beat_total += len(beats)
-        sync_hit = any(term in narration.lower() for term in key_terms) and bool(scene.get("word_timestamps") or scene.get("words") or scene.get("beats"))
+        sync_hit = bool(narration.strip()) and bool(scene.get("word_timestamps") or scene.get("words") or len(beats) >= 2)
         sync_terms += int(sync_hit)
-        scene_warning = duration < 2.5 or duration > 6.0 or not narration or len(beats) < 2
+        scene_warning = duration < 2.0 or duration > 14.0 or not narration.strip() or len(beats) < 2
         warnings += int(scene_warning)
         rows.append({
             "Scene": idx,
             "Duration": f"{duration:.2f}s",
             "Beats": len(beats),
             "Mode": semantic,
-            "Voice": "synced" if sync_hit else "fallback",
+            "Voice": "synced" if sync_hit else "pending",
             "Health": "warning" if scene_warning else "ready",
         })
     snapshot = {
@@ -1467,7 +1467,7 @@ with center:
                 f'<span class="np-role np-role-summary">done</span></div>'
                 f'<div class="np-scene-line"><span class="np-k">◉ {esc(res.get("resolution"))} @ {res.get("fps")} FPS · '
                 f'{res.get("duration_sec")}s · {res.get("scenes")} scenes · {res.get("words")} words · '
-                f'encoded in {res.get("elapsed_sec")}s</span></div></div></div>',
+                f'audio: {esc(str(res.get("audio_status") or "ready"))} · encoded in {res.get("elapsed_sec")}s</span></div></div></div>',
                 unsafe_allow_html=True,
             )
         else:
@@ -1569,9 +1569,11 @@ if result:
         unsafe_allow_html=True,
     )
     st.video(result["video_path"])
+    if result.get("audio_path") and Path(str(result["audio_path"])).exists():
+        st.audio(result["audio_path"])
     st.caption(
         f'{result.get("resolution")} @ {result.get("fps")} FPS · {result.get("duration_sec")}s · '
-        f'{result.get("scenes")} scenes · {result.get("words")} words · encoded in {result.get("elapsed_sec")}s'
+        f'{result.get("scenes")} scenes · {result.get("words")} words · audio: {result.get("audio_status", "ready")} · encoded in {result.get("elapsed_sec")}s'
     )
     with open(result["video_path"], "rb") as vf:
         st.download_button(
