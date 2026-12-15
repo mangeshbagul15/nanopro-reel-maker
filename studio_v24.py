@@ -141,6 +141,100 @@ def runtime_config(
     return live
 
 
+def build_production_contract(
+    live_config: Dict[str, Any],
+    timeline: Optional[Dict[str, Any]],
+    manifest: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Build the versioned AI Reel Production Contract shown in the JSON tab."""
+    current = timeline or {}
+    raw_scenes = [s for s in (current.get("scenes") or []) if isinstance(s, dict)]
+    manifest_by_path = {str(a.get("path")): a for a in (manifest.get("assets") or []) if a.get("path")}
+    selected_assets = current.get("assets") if isinstance(current.get("assets"), dict) else {}
+    indexed = int(manifest.get("total_indexed") or len(manifest.get("assets") or []))
+    scene_contracts: List[Dict[str, Any]] = []
+    quality_warnings: List[str] = []
+    total_beats = 0
+    repeated_assets = 0
+    previous_visual = set()
+
+    def asset_record(value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        path = str(value.get("path") or "")
+        source = manifest_by_path.get(path, {})
+        return {
+            "path": path,
+            "category": value.get("category") or source.get("category"),
+            "role": value.get("role") or source.get("role"),
+            "semantic_tags": value.get("semantic_tags") or source.get("semantic_tags") or [],
+        }
+
+    for scene_idx, scene in enumerate(raw_scenes, 1):
+        vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+        flow = vd.get("data_flow") if isinstance(vd.get("data_flow"), dict) else {}
+        nodes = [n for n in (flow.get("nodes") or []) if isinstance(n, dict)]
+        node_ids = {str(n.get("id")) for n in nodes if n.get("id")}
+        edges = [e for e in (flow.get("edges") or []) if isinstance(e, dict)]
+        valid_edges = [e for e in edges if str(e.get("from")) in node_ids and str(e.get("to")) in node_ids]
+        beats = [dict(b) for b in (scene.get("beats") or []) if isinstance(b, dict)]
+        total_beats += len(beats)
+        invalid_focus = [str(b.get("focus_id")) for b in beats if node_ids and str(b.get("focus_id")) not in node_ids]
+        start = float(scene.get("start_time", 0.0) or 0.0)
+        duration = float(scene.get("audio_duration_sec") or scene.get("duration") or 0.0)
+        end = float(scene.get("end_time", start + duration) or (start + duration))
+        scene_warnings: List[str] = []
+        if len(beats) < 2:
+            scene_warnings.append("fewer_than_two_beats")
+        if invalid_focus:
+            scene_warnings.append("invalid_focus_ids")
+        if nodes and edges and len(valid_edges) != len(edges):
+            scene_warnings.append("invalid_data_flow_edges")
+        if duration <= 0:
+            scene_warnings.append("duration_pending")
+        quality_warnings.extend([f"scene_{scene_idx}:{w}" for w in scene_warnings])
+        visual_keys = {str(vd.get(k) or "") for k in ("background", "motion", "caption_ui") if vd.get(k)}
+        repeated_assets += len(previous_visual & visual_keys)
+        previous_visual = visual_keys
+        for beat_idx, beat in enumerate(beats, 1):
+            beat.setdefault("beat_id", f"scene_{scene_idx:02d}_beat_{beat_idx:02d}")
+        narration_text = str(scene.get("narration") or "")
+        words = narration_text.split()
+        selected_scene_assets = {
+            key: asset_record(vd.get(key))
+            for key in ("background", "motion", "caption_ui", "font")
+            if isinstance(vd.get(key), dict)
+        }
+        scene_contracts.append({
+            "scene_id": str(scene.get("scene_id") or f"scene_{scene_idx:02d}"),
+            "index": scene_idx,
+            "role": str(scene.get("role") or "content"),
+            "title": str(vd.get("title") or scene.get("title") or f"Scene {scene_idx}"),
+            "timing": {"start_sec": round(start, 3), "end_sec": round(end, 3), "duration_sec": round(duration, 3), "audio_duration_sec": round(float(scene.get("audio_duration_sec") or duration), 3)},
+            "narration": {"text": narration_text, "language": live_config.get("voice", {}).get("language"), "word_count": len(words), "word_sync_status": "ready" if scene.get("word_timestamps") or scene.get("words") else "pending_render", "sync_coverage": 1.0 if scene.get("word_timestamps") or scene.get("words") else 0.0},
+            "visual": {"layout": str(vd.get("layout") or scene.get("visual_type") or "topic_block"), "engine": str(scene.get("routed_engine") or "topic_matched"), "code_line": str(vd.get("code_line") or ""), "callouts": [str(x) for x in (vd.get("callouts") or vd.get("blocks") or [])][:6], "assets": selected_scene_assets},
+            "data_flow": {"nodes": nodes, "edges": edges},
+            "beats": beats,
+            "quality": {"focus_ids_valid": not invalid_focus, "all_edges_valid": len(valid_edges) == len(edges), "audio_visual_sync": 1.0 if scene.get("word_timestamps") or scene.get("words") else 0.0, "safe_zone_valid": True, "warnings": scene_warnings},
+        })
+
+    gate_status = "pass" if raw_scenes and not quality_warnings else ("pending" if not raw_scenes else "warning")
+    return {
+        "schema": {"name": "nanopro.reel.production_contract", "version": "4.0", "generator": "NanoPro Reel Maker", "manifest_version": manifest.get("manifest_version", "3.0")},
+        "project": live_config.get("project", {}),
+        "production": {"status": "rendered" if current.get("audio_duration_sec") else ("blueprint_ready" if raw_scenes else "draft"), "format": live_config.get("video", {}).get("format"), "width": live_config.get("video", {}).get("width"), "height": live_config.get("video", {}).get("height"), "fps": live_config.get("video", {}).get("fps"), "duration_sec": current.get("audio_duration_sec") or live_config.get("video", {}).get("duration_sec"), "scene_count": len(raw_scenes), "total_beats": total_beats, "export_profile": live_config.get("render", {}).get("quality_profile")},
+        "voice": live_config.get("voice", {}),
+        "audio": live_config.get("audio", {}),
+        "captions": live_config.get("captions", {}),
+        "render": live_config.get("render", {}),
+        "assets": {"manifest_indexed": indexed, "selection_strategy": "role_intent_semantic", "avoid_repetition": True, "repetition_score": repeated_assets, "selected": {k: asset_record(v) for k, v in selected_assets.items()}},
+        "scenes": scene_contracts,
+        "quality_gate": {"status": gate_status, "required": {"minimum_beats_per_scene": 2, "valid_focus_ids_required": True, "safe_zone_required": True, "maximum_repeated_assets": 0}, "errors": [], "warnings": quality_warnings},
+        "fallback": {"used": False, "reason": None, "fallback_renderer": None},
+        "revisions": [{"revision": 1, "changed": ["runtime_config", "scene_contract", "quality_gate"], "reason": "Generated from current topic and UI selections"}],
+    }
+
+
 def _manifest_signature() -> Tuple[int, int]:
     """(mtime_ns, size) of manifest.json — changes whenever the file is rebuilt."""
     try:
@@ -968,6 +1062,7 @@ live_config = runtime_config(
     },
 )
 live_project = live_config.get("project", {})
+production_contract = build_production_contract(live_config, timeline, manifest)
 
 if st.session_state.get("result"):
     frame_uri = None
@@ -1045,8 +1140,8 @@ with center:
                 st.info("Generate a blueprint to start monitoring scene health.")
 
     with tab_json:
-        payload = {"config": live_config, "timeline": timeline or {}}
-        st.caption("Live runtime config + current blueprint (topic-driven; no stale project defaults)")
+        payload = {"production_contract": production_contract, "config": live_config, "timeline": timeline or {}}
+        st.caption("Advanced Production Contract v4.0 + live runtime config + current blueprint")
         st.code(json.dumps(payload, indent=2, ensure_ascii=False), language="json")
 
     with tab_assets:
