@@ -651,8 +651,24 @@ def _parse_json_object(text: str) -> Optional[Dict[str, Any]]:
     return obj if isinstance(obj, dict) else None
 
 
+def _valid_scene_plan_response(text: str, expected_count: int | None = None) -> bool:
+    """Accept only a complete scene-plan JSON object, never prose or partial output."""
+    obj = _parse_json_object(text)
+    scenes = obj.get("scenes") if isinstance(obj, dict) else None
+    if not isinstance(scenes, list) or not scenes:
+        return False
+    if expected_count is not None and len(scenes) != expected_count:
+        return False
+    return all(
+        isinstance(scene, Mapping)
+        and str(scene.get("title") or "").strip()
+        and str(scene.get("narration") or "").strip()
+        for scene in scenes
+    )
+
+
 def _llm_complete(prompt: str) -> str:
-    """Single-shot completion via Gemini, then Groq. Returns '' when unavailable."""
+    """Return a validated scene-plan JSON response, trying every provider/model."""
     _set_ai_director_status("starting")
     try:
         from core.config import GEMINI_API_KEY, GROQ_API_KEY
@@ -660,29 +676,33 @@ def _llm_complete(prompt: str) -> str:
         _set_ai_director_status("provider_config_unavailable")
         return ""
 
+    match = re.search(r"Write EXACTLY\s+(\d+)\s+scenes", str(prompt), flags=re.IGNORECASE)
+    expected_count = int(match.group(1)) if match else None
     last_err = ""
     if GEMINI_API_KEY:
         try:
             from google import genai
 
             try:
-                client = genai.Client(api_key=GEMINI_API_KEY, http_options={"api_version": "v1beta", "timeout": 9000})
+                client = genai.Client(api_key=GEMINI_API_KEY, http_options={"api_version": "v1beta", "timeout": 30000})
             except Exception:
                 client = genai.Client(api_key=GEMINI_API_KEY)
             for model in (
+                "gemini-3.5-flash-lite",
                 "gemini-3.1-flash-lite",
-                "gemini-3-flash-preview",
             ):
                 try:
                     res = client.models.generate_content(
                         model=model,
                         contents=prompt,
-                        config={"response_mime_type": "application/json"},
+                        config={"response_mime_type": "application/json", "max_output_tokens": 8192},
                     )
                     text = (getattr(res, "text", "") or "").strip()
-                    if text:
+                    if text and _valid_scene_plan_response(text, expected_count):
                         _set_ai_director_status(f"gemini:{model}")
                         return text
+                    last_err = f"gemini_invalid_json_or_scene_count:{model}"
+                    _set_ai_director_status(last_err)
                 except Exception as exc:
                     last_err = f"gemini_failed:{model}:{str(exc)[:120]}"
                     _set_ai_director_status(last_err)
@@ -694,25 +714,23 @@ def _llm_complete(prompt: str) -> str:
             from groq import Groq
 
             client = Groq(api_key=GROQ_API_KEY)
-            for model, use_json_mode in (
-                ("openai/gpt-oss-120b", False),
-                ("openai/gpt-oss-20b", True),
-            ):
+            for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
                 try:
                     req_kw: Dict[str, Any] = {
                         "model": model,
                         "messages": [{"role": "user", "content": prompt}],
-                        "temperature": 0.4,
-                        "max_tokens": 4096,
-                        "timeout": 10,
+                        "temperature": 0.2,
+                        "max_completion_tokens": 8192,
+                        "timeout": 30,
+                        "response_format": {"type": "json_object"},
                     }
-                    if use_json_mode:
-                        req_kw["response_format"] = {"type": "json_object"}
                     res = client.chat.completions.create(**req_kw)
                     text = (res.choices[0].message.content or "").strip() if res.choices else ""
-                    if text:
+                    if text and _valid_scene_plan_response(text, expected_count):
                         _set_ai_director_status(f"groq:{model}")
                         return text
+                    last_err = f"groq_invalid_json_or_scene_count:{model}"
+                    _set_ai_director_status(last_err)
                 except Exception as exc:
                     last_err = f"groq_failed:{model}:{str(exc)[:120]}"
                     _set_ai_director_status(last_err)

@@ -1,9 +1,10 @@
+import json
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from core.new_nanopro_flow import (
-    _plan_scene_count, dynamic_flow_labels, enrich_scene_metadata, generate_new_timeline,
+    _plan_scene_count, _valid_scene_plan_response, dynamic_flow_labels, enrich_scene_metadata, generate_new_timeline,
     new_export_quality_options, normalize_word_timestamps, rebuild_audio_timeline,
     risk_alerts, validate_new_timeline, variation_seed,
 )
@@ -13,6 +14,61 @@ def test_short_form_scene_count_uses_more_visual_beats():
     assert _plan_scene_count("One simple topic", "", "auto") == 8
     assert _plan_scene_count("One simple topic", "", "short") == 8
     assert _plan_scene_count("One simple topic", "", "deep_dive") == 10
+
+
+def test_ai_scene_response_requires_valid_json_and_exact_scene_count():
+    response = json.dumps({"scenes": [
+        {"title": "Hook", "narration": "Protect customer records."},
+        {"title": "Masking", "narration": "Hide sensitive fields."},
+    ]})
+    assert _valid_scene_plan_response(response, 2)
+    assert not _valid_scene_plan_response(response, 3)
+    assert not _valid_scene_plan_response("Here is the JSON: not actually JSON", 2)
+    assert not _valid_scene_plan_response('{"scenes":[{"title":"Missing narration"}]}', 1)
+
+
+def test_llm_complete_retries_until_a_provider_returns_scene_json(monkeypatch):
+    from types import ModuleType, SimpleNamespace
+    import core.new_nanopro_flow as flow
+
+    fake_config = ModuleType("core.config")
+    fake_config.GEMINI_API_KEY = "gemini-test-key"
+    fake_config.GROQ_API_KEY = "groq-test-key"
+    monkeypatch.setitem(sys.modules, "core.config", fake_config)
+
+    class FakeGeminiModels:
+        def generate_content(self, **_kwargs):
+            return SimpleNamespace(text="I cannot format this response as JSON.")
+
+    fake_genai = ModuleType("google.genai")
+    fake_genai.Client = lambda **_kwargs: SimpleNamespace(models=FakeGeminiModels())
+    fake_google = ModuleType("google")
+    fake_google.genai = fake_genai
+    monkeypatch.setitem(sys.modules, "google", fake_google)
+    monkeypatch.setitem(sys.modules, "google.genai", fake_genai)
+
+    calls = []
+    valid = json.dumps({"scenes": [
+        {"title": "Hook", "narration": "Protect customer data."},
+        {"title": "Mask", "narration": "Hide personal identifiers."},
+    ]})
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            calls.append(kwargs)
+            content = "not JSON" if kwargs["model"].endswith("120b") else valid
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content))])
+
+    fake_groq = ModuleType("groq")
+    fake_groq.Groq = lambda **_kwargs: SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions()))
+    monkeypatch.setitem(sys.modules, "groq", fake_groq)
+
+    prompt = 'Write EXACTLY 2 scenes for "PII masking".'
+    response = flow._llm_complete(prompt)
+    assert response == valid
+    assert len(calls) == 2
+    assert all(call["response_format"] == {"type": "json_object"} for call in calls)
+    assert flow.get_ai_director_status() == "groq:openai/gpt-oss-20b"
 
 
 def test_new_quality_labels_are_short_and_deduped_by_resolution_fps():
