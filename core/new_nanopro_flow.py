@@ -723,7 +723,13 @@ def _llm_plan_scenes(
         + intent_lines
         + "Return STRICT JSON only, no markdown:\n"
         '{"scenes":[{"title":"..","subtitle":"..","blocks":["..","..",".."],'
-        '"narration":"..","narration_hinglish":".."}]}\n'
+        '"narration":"..","narration_hinglish":"..",'
+        '"beats":[{"focus_id":"node-id","action":"highlight|reveal|verify|compare|warn",'
+        '"visual_hint":"short visual instruction","callout_text":"short annotation",'
+        '"trigger_text":"spoken phrase anchor","camera_target":{"x":0.5,"y":0.5},"hold_sec":0.4}],'
+        '"data_flow":{"nodes":[{"id":"source","label":"Source","role":"source",'
+        '"state":"active","column":0,"lane":0,"payload":"raw rows"}],"edges":[{"from":"source","to":"sink",'
+        '"kind":"data|fan_out|fan_in|layer|retry|fallback|dead_letter","label":"records"}]}}]}\n'
         "Rules:\n"
         "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
@@ -731,6 +737,8 @@ def _llm_plan_scenes(
         "(e.g. 'INNER JOIN', 'matching keys only', 'unmatched right -> NULL').\n"
         "- narration: 2 to 3 spoken sentences that actually explain THIS part of the topic, "
         "not boilerplate. " + narration_rule + "\n"
+        "- beats: 2 to 5 substeps; trigger_text must be an exact short phrase from narration; focus_id should match a block/node; keep callout_text short.\n"
+        "- data_flow: use only topology justified by this scene; model source-transform-sink; use fan_out/fan_in only for real parallel work; use retry/fallback/dead_letter only for reliability/failure scenes; medallion layers only when relevant. Values are illustrative, not telemetry.\n"
         "- Keep all on-screen text (title/subtitle/blocks) in crisp English.\n"
         "JSON only."
     )
@@ -748,6 +756,54 @@ def _llm_plan_scenes(
             continue
         blocks_raw = item.get("blocks")
         blocks = [str(b).strip() for b in blocks_raw if str(b).strip()][:4] if isinstance(blocks_raw, list) else []
+        beats_raw = item.get("beats")
+        beats = []
+        if isinstance(beats_raw, list):
+            for bi, beat in enumerate(beats_raw[:5]):
+                if not isinstance(beat, Mapping):
+                    continue
+                target = beat.get("camera_target") if isinstance(beat.get("camera_target"), Mapping) else {}
+                beats.append({
+                    "focus_id": str(beat.get("focus_id") or (blocks[bi % len(blocks)] if blocks else f"step-{bi + 1}"))[:36],
+                    "action": str(beat.get("action") or "highlight")[:24],
+                    "visual_hint": str(beat.get("visual_hint") or "Spotlight the active element; fade prior callouts.")[:100],
+                    "callout_text": str(beat.get("callout_text") or "")[:42],
+                    "trigger_text": str(beat.get("trigger_text") or beat.get("focus_id") or "")[:48],
+                    "camera_target": {"x": max(0.08, min(0.92, _num(target.get("x"), .5))), "y": max(.20, min(.76, _num(target.get("y"), .48)))},
+                    "hold_sec": max(0.0, min(1.2, _num(beat.get("hold_sec"), .35))),
+                })
+        flow_raw = item.get("data_flow") if isinstance(item.get("data_flow"), Mapping) else {}
+        flow_nodes = []
+        flow_ids = set()
+        if isinstance(flow_raw.get("nodes"), list):
+            for ni, node in enumerate(flow_raw["nodes"][:6]):
+                if not isinstance(node, Mapping):
+                    continue
+                node_id = str(node.get("id") or f"n{ni}")[:32]
+                if node_id in flow_ids:
+                    continue
+                flow_ids.add(node_id)
+                flow_nodes.append({
+                    "id": node_id,
+                    "label": str(node.get("label") or node.get("id") or "Stage")[:26],
+                    "role": str(node.get("role") or "transform")[:20],
+                    "state": str(node.get("state") or "active")[:20],
+                    "payload": str(node.get("payload") or node.get("detail") or "")[:36],
+                    "column": max(0, min(4, int(_num(node.get("column"), ni)))),
+                    "lane": max(-2, min(2, int(_num(node.get("lane"), 0)))),
+                })
+        valid_ids = {node["id"] for node in flow_nodes}
+        flow_edges = []
+        if isinstance(flow_raw.get("edges"), list):
+            for edge in flow_raw["edges"][:10]:
+                if not isinstance(edge, Mapping):
+                    continue
+                source, target = str(edge.get("from") or ""), str(edge.get("to") or "")
+                if source in valid_ids and target in valid_ids and source != target:
+                    kind = str(edge.get("kind") or "data").lower()
+                    if kind not in {"data", "retry", "fallback", "dead_letter", "fan_out", "fan_in", "layer"}:
+                        kind = "data"
+                    flow_edges.append({"from": source, "to": target, "kind": kind, "label": str(edge.get("label") or "")[:20]})
         planned.append(
             {
                 "title": str(item.get("title") or "").strip(),
@@ -755,10 +811,98 @@ def _llm_plan_scenes(
                 "blocks": blocks,
                 "narration": str(item.get("narration") or "").strip(),
                 "narration_hinglish": str(item.get("narration_hinglish") or "").strip(),
+                "beats": beats,
+                "data_flow": {"nodes": flow_nodes, "edges": flow_edges} if flow_nodes and flow_edges else {},
             }
         )
     planned = [p for p in planned if p["title"] or p["narration"]]
     return planned or None
+
+
+def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
+    """Return a bounded, readable beat plan, with a deterministic fallback."""
+    raw = scene.get("beats")
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    blocks = [str((b.get("label") if isinstance(b, Mapping) else b) or "").strip() for b in (data.get("blocks") or [])]
+    blocks = [label for label in blocks if label][:5] or [str(data.get("title") or "Focus")]
+    measured_duration = _num(scene.get("audio_duration_sec"), 0.0)
+    duration = measured_duration if measured_duration > 0 else _num(scene.get("duration"), 7.0)
+    target_count = 2 if duration < 7.0 else (3 if duration < 11.0 else (4 if duration < 14.0 else 5))
+    if isinstance(raw, list) and raw:
+        cleaned = []
+        for idx, item in enumerate(raw[:5]):
+            if not isinstance(item, Mapping):
+                continue
+            target = item.get("camera_target") if isinstance(item.get("camera_target"), Mapping) else {}
+            focus = str(item.get("focus_id") or blocks[idx % len(blocks)])[:36]
+            cleaned.append({
+                "focus_id": focus,
+                "action": str(item.get("action") or "highlight")[:24],
+                "visual_hint": str(item.get("visual_hint") or "Spotlight the active element; fade prior callouts.")[:100],
+                "callout_text": str(item.get("callout_text") or focus)[:42],
+                "trigger_text": str(item.get("trigger_text") or focus)[:48],
+                "camera_target": {"x": max(.08, min(.92, _num(target.get("x"), .28 + .44 * (idx / max(1, len(raw)-1))))), "y": max(.20, min(.76, _num(target.get("y"), .39 + .16 * (idx % 2))))},
+                "hold_sec": max(0.0, min(1.2, _num(item.get("hold_sec"), .55 if item.get("action") in {"verify", "warn", "compare"} else .28))),
+            })
+        if cleaned:
+            target_count = min(5, max(2, target_count))
+            if len(cleaned) > target_count:
+                cleaned = cleaned[:target_count]
+            while len(cleaned) < target_count:
+                idx = len(cleaned)
+                label = blocks[idx % len(blocks)]
+                cleaned.append({
+                    "focus_id": label[:36], "action": "highlight", "visual_hint": "Spotlight the active element; fade prior annotations.",
+                    "callout_text": label[:42], "trigger_text": label[:48],
+                    "camera_target": {"x": round(.24 + .52 * idx / max(1, target_count-1), 3), "y": round(.40 + .14 * (idx % 2), 3)},
+                    "hold_sec": .28,
+                })
+            return cleaned
+    narration = str(scene.get("narration") or "")
+    result = []
+    for idx in range(target_count):
+        label = blocks[idx % len(blocks)]
+        result.append({
+            "focus_id": label[:36],
+            "action": ("reveal" if idx == 0 else ("verify" if idx == target_count - 1 else "highlight")),
+            "visual_hint": "Illuminate the current node and fade the previous annotation.",
+            "callout_text": label[:42],
+            "trigger_text": label[:48],
+            "camera_target": {"x": round(.24 + .52 * idx / max(1, target_count - 1), 3), "y": round(.40 + .14 * (idx % 2), 3)},
+            "hold_sec": .6 if idx == target_count - 1 else .28,
+        })
+    return result
+
+
+def align_scene_beats(scene: Mapping[str, Any], word_timestamps: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
+    """Align beat starts to real word timestamps, falling back to phrase slots."""
+    beats = structured_scene_beats(scene)
+    start = _num(scene.get("start_time"), 0.0)
+    duration = max(.05, _num(scene.get("audio_duration_sec"), _num(scene.get("duration"), 2.0)))
+    words = [w for w in word_timestamps if start - .1 <= _num(w.get("start"), start) <= start + duration + .1]
+    def clean(value: Any) -> str:
+        return "".join(ch for ch in str(value or "").lower() if ch.isalnum() or "\u0900" <= ch <= "\u097f")
+    starts: List[float] = []
+    cursor = 0
+    for idx, beat in enumerate(beats):
+        key = clean(beat.get("trigger_text") or beat.get("focus_id"))
+        found = None
+        if key:
+            for wi in range(cursor, len(words)):
+                token = clean(words[wi].get("word") or words[wi].get("text"))
+                if token and (key in token or token in key):
+                    found = max(0.0, min(duration, _num(words[wi].get("start"), start) - start))
+                    cursor = wi + 1
+                    break
+        starts.append(found if found is not None else duration * idx / max(1, len(beats)))
+    starts[0] = 0.0
+    for idx in range(1, len(starts)):
+        starts[idx] = max(starts[idx - 1] + min(.12, duration / (len(starts) * 2)), min(duration * .95, starts[idx]))
+    for idx, beat in enumerate(beats):
+        beat["start_sec"] = round(min(duration, starts[idx]), 4)
+        beat["end_sec"] = round(min(duration, starts[idx + 1] if idx + 1 < len(starts) else duration), 4)
+        beat["hold_sec"] = min(_num(beat.get("hold_sec"), .3), max(0.0, beat["end_sec"] - beat["start_sec"]))
+    return beats
 
 
 def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[str, Any]]) -> None:
@@ -776,6 +920,10 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
         if blocks:
             data["blocks"] = [{"label": b, "text": b} for b in blocks]
             data["nodes"] = [{"label": b} for b in blocks]
+        if isinstance(entry.get("data_flow"), Mapping) and entry["data_flow"].get("nodes"):
+            data["data_flow"] = dict(entry["data_flow"])
+        if isinstance(entry.get("beats"), list) and entry["beats"]:
+            scene["beats"] = [dict(b) for b in entry["beats"] if isinstance(b, Mapping)][:5]
         narration = str(entry.get("narration") or "").strip()
         if narration:
             scene["narration"] = narration
@@ -954,6 +1102,8 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         # Reference mode keeps its curated English narration; the beat generator
         # only localises it when a Hindi/Marathi voice is selected.
         _apply_dynamic_narration(scenes, text, reference_label, voice, notes, overwrite_english=False, structure=intent_structure)
+        for scene in scenes:
+            scene["beats"] = structured_scene_beats(scene)
         timeline = {
             "engine": "reference_locked_etl",
             "meta_director": {
@@ -971,6 +1121,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             "format_ratio": format_ratio,
             "art_style": "cinematic_enterprise_3d_reference_locked",
             "reference_locked": True,
+            "render_seed": int(hashlib.sha256((text + "|" + str(duration_mode)).encode("utf-8")).hexdigest()[:8], 16),
             "director_notes": notes,
             "scenes": scenes,
         }
@@ -1031,6 +1182,8 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             narration=(plan[idx].get("narration") if plan and idx < len(plan) and isinstance(plan[idx], Mapping) else ""),
             prefer_compare=any("compar" in str(value).lower() for value in (intent_structure or [])),
         )
+        if plan and idx < len(plan) and isinstance(plan[idx].get("data_flow"), Mapping) and plan[idx]["data_flow"].get("nodes"):
+            archetype = "dag_flow_pipeline"
         # A varied-style note rotates only the middle layout family; hook and
         # summary remain semantically anchored at the reel boundaries.
         if idx not in (0, stage_count - 1) and intent["tone"].get("variety"):
@@ -1091,6 +1244,9 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         _apply_plan_to_scenes(scenes, plan)
     else:
         _apply_dynamic_narration(scenes, text, domain_label, voice, notes, structure=intent_structure)
+    for scene in scenes:
+        scene["beats"] = structured_scene_beats(scene)
+    timeline["render_seed"] = int(hashlib.sha256((text + "|" + str(duration_mode)).encode("utf-8")).hexdigest()[:8], 16)
     selection = _inject_assets(scenes, text, domain, notes, tone=intent["tone"])
     timeline["assets"] = {
         "palette": selection["palette_entry"],
@@ -1104,6 +1260,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     _allocate_scene_durations(scenes, duration_mode, intent_structure)
     cursor = 0.0
     for scene in scenes:
+        scene["beats"] = structured_scene_beats(scene)
         dur = max(_MIN_SCENE_SEC, _num(scene.get("duration"), _MIN_SCENE_SEC))
         scene["start_time"] = round(cursor, 3)
         cursor += dur
@@ -1146,3 +1303,9 @@ def validate_new_timeline(timeline: Mapping[str, Any]) -> None:
                 raise ValueError("New NanoPro scene contains a non-isolated routed engine")
             if scene.get("visual_type") != "topic_block":
                 raise ValueError("New NanoPro scene contains a non-isolated visual type")
+        beats = scene.get("beats")
+        if beats is not None and (not isinstance(beats, list) or len(beats) > 5):
+            raise ValueError("Scene beats must be a list of at most five structured beats")
+        flow = (scene.get("visual_data") or {}).get("data_flow") if isinstance(scene.get("visual_data"), Mapping) else None
+        if flow is not None and (not isinstance(flow, Mapping) or len(flow.get("nodes") or []) > 6 or len(flow.get("edges") or []) > 10):
+            raise ValueError("Scene data-flow graph exceeds safe node/edge bounds")

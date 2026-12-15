@@ -1080,23 +1080,30 @@ def collect_sfx_timeline(
         # Soft ticks mark the same choreography boundaries that advance the
         # scene's four visual beats. Use real aligned word starts, never guessed
         # beat spacing; skip the first trigger because the scene-opening cue covers it.
-        triggers = (sc.get("choreography") or {}).get("triggers", [])
-        word_cursor = 0
-        tick_count = 0
-        for trigger in triggers[:4]:
-            keyword = "".join(ch for ch in str(trigger.get("keyword", "")).lower() if ch.isalnum() or "\u0900" <= ch <= "\u097f")
-            if not keyword:
-                continue
-            for word_idx in range(word_cursor, len(sc_words)):
-                word = "".join(ch for ch in str(sc_words[word_idx].get("word", "")).lower() if ch.isalnum() or "\u0900" <= ch <= "\u097f")
-                if keyword in word or word in keyword:
-                    word_cursor = word_idx + 1
-                    if tick_count > 0:
-                        _add(float(sc_words[word_idx].get("start", st)) + 0.015, "ui_tick", 0.16)
-                        tick_count += 1
-                    else:
-                        tick_count = 1
-                    break
+        beat_plan = sc.get("beats") if isinstance(sc.get("beats"), list) else []
+        if beat_plan:
+            for beat in beat_plan[1:]:
+                beat_start = beat.get("start_sec") if isinstance(beat, dict) else None
+                if beat_start is not None:
+                    _add(st + float(beat_start) + 0.015, "ui_tick", 0.16)
+        else:
+            triggers = (sc.get("choreography") or {}).get("triggers", [])
+            word_cursor = 0
+            tick_count = 0
+            for trigger in triggers[:4]:
+                keyword = "".join(ch for ch in str(trigger.get("keyword", "")).lower() if ch.isalnum() or "\u0900" <= ch <= "\u097f")
+                if not keyword:
+                    continue
+                for word_idx in range(word_cursor, len(sc_words)):
+                    word = "".join(ch for ch in str(sc_words[word_idx].get("word", "")).lower() if ch.isalnum() or "\u0900" <= ch <= "\u097f")
+                    if keyword in word or word in keyword:
+                        word_cursor = word_idx + 1
+                        if tick_count > 0:
+                            _add(float(sc_words[word_idx].get("start", st)) + 0.015, "ui_tick", 0.16)
+                            tick_count += 1
+                        else:
+                            tick_count = 1
+                        break
 
         acts = extract_spoken_actions(sc, dur, sc_words)
         for act in acts[:2]:
