@@ -52,6 +52,7 @@ from core.new_nanopro_flow import (  # noqa: E402
 )
 from core.voice import ELEVENLABS_MODELS, VOICE_CATALOG, get_elevenlabs_usage  # noqa: E402
 from webstudio.pipeline import build_blueprint, render_reel, scene_storyboard  # noqa: E402
+from core.viral_features import HOOK_STYLES, build_viral_pack  # noqa: E402
 
 IS_LOCAL = sys.platform == "win32"
 MANIFEST_PATH = BASE_DIR / "assets" / "manifest.json"
@@ -1075,6 +1076,31 @@ with st.sidebar:
 
     language = st.selectbox("Language", ["🇮🇳 Hindi", "All", "🇺🇸 English", "🇮🇳 Marathi"], key="np_language")
 
+    with st.expander("🚀 Viral Content Toolkit", expanded=True):
+        viral_mode = st.selectbox(
+            "Hook / Story Format",
+            list(HOOK_STYLES.values()),
+            index=0,
+            key="np_viral_mode",
+        )
+        viral_platform = st.selectbox(
+            "Platform Pack",
+            ["Instagram Reels", "YouTube Shorts", "TikTok", "LinkedIn"],
+            key="np_viral_platform",
+        )
+        viral_comment = st.text_area(
+            "Comment to reply to (optional)",
+            height=60,
+            key="np_viral_comment",
+            placeholder="Paste a viewer comment to create a reply reel…",
+        )
+        viral_series_name = st.text_input(
+            "Series name (optional)",
+            key="np_viral_series_name",
+            placeholder="e.g. 30 Days of AI Agents",
+        )
+        viral_episodes = st.slider("Series episodes", 3, 12, 5, key="np_viral_episodes")
+
     voice_engine = st.radio("Voice Engine", ["Edge-TTS (Free)", "ElevenLabs AI"], key="np_voice_engine")
     voice_mode = st.selectbox("Voice Mode", ["👨 Male", "🗣️ Dual Pair", "👩 Female", "All"], key="np_voice_mode")
 
@@ -1190,6 +1216,15 @@ live_config = runtime_config(
 )
 live_project = live_config.get("project", {})
 production_contract = build_production_contract(live_config, timeline, manifest)
+viral_pack = build_viral_pack(
+    topic,
+    language=language,
+    mode=viral_mode,
+    platform=viral_platform,
+    comment=viral_comment,
+    series_name=viral_series_name,
+    episodes=viral_episodes,
+)
 
 if st.session_state.get("result"):
     frame_uri = None
@@ -1225,14 +1260,42 @@ with center:
         unsafe_allow_html=True,
     )
 
-    tab_story, tab_monitor, tab_json, tab_assets, tab_queue = st.tabs(
-        ["▤ AI Storyboard", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
+    tab_story, tab_viral, tab_monitor, tab_json, tab_assets, tab_queue = st.tabs(
+        ["▤ AI Storyboard", "🚀 Viral Toolkit", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
     )
 
     with tab_story:
         st.markdown(selected_assets_html(timeline), unsafe_allow_html=True)
         st.markdown(storyboard_html(rows), unsafe_allow_html=True)
         st.markdown(timeline_html(rows), unsafe_allow_html=True)
+
+    with tab_viral:
+        st.markdown("### Viral Content Toolkit")
+        st.caption("Generate hooks, SEO-ready copy, localization drafts, comment replies, quiz beats and a repeatable series plan from the same topic.")
+        v1, v2, v3 = st.columns(3)
+        with v1:
+            st.metric("Primary hook", viral_pack["mode"])
+        with v2:
+            st.metric("Platform", viral_pack["platform"])
+        with v3:
+            st.metric("Language", viral_pack["language"])
+        st.markdown("#### Hook options")
+        for i, hook in enumerate(viral_pack["hooks"], start=1):
+            st.markdown(f"**{i}.** {hook}")
+        st.markdown("#### Short-form script beats")
+        st.write(" → ".join(viral_pack["script_beats"]))
+        st.markdown("#### SEO description and hashtags")
+        st.code(viral_pack["description"] + "\n\n" + " ".join(viral_pack["hashtags"]), language="text")
+        st.markdown("#### Comment-reply draft")
+        st.info(viral_pack["comment_reply"])
+        st.markdown("#### Interactive quiz beat")
+        quiz = viral_pack["quiz"]
+        st.write(quiz["question"])
+        st.write(" · ".join(f"{chr(65 + i)}. {x}" for i, x in enumerate(quiz["options"])))
+        st.caption(f"Answer: {quiz['answer']} · {quiz['cta']}")
+        st.markdown("#### Series planner")
+        st.dataframe(viral_pack["series"], use_container_width=True, hide_index=True)
+        st.caption(viral_pack["safe_zone"])
 
     with tab_monitor:
         st.markdown("### Live production monitor")
