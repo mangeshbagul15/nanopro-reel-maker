@@ -637,7 +637,16 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
 
 
 def timeline_html(rows: List[Dict[str, Any]]) -> str:
-    total = sum(float(r.get("duration", 0) or 0) for r in rows) or 1.0
+    """Render a scene-aware editorial timeline on one shared time scale."""
+    def scene_times(row: Dict[str, Any]) -> Tuple[float, float, float]:
+        start = max(0.0, float(row.get("start_time", 0) or 0))
+        duration = max(0.0, float(row.get("duration", 0) or 0))
+        end = float(row.get("end_time", start + duration) or (start + duration))
+        end = max(start, end)
+        return start, end, max(duration, end - start)
+
+    timing = [scene_times(r) for r in rows]
+    total = max((end for _, end, _ in timing), default=0.0) or 1.0
     step = 5 if total <= 30 else (10 if total <= 90 else 20)
     ruler = ""
     t = 0.0
@@ -646,36 +655,56 @@ def timeline_html(rows: List[Dict[str, Any]]) -> str:
         ruler += f'<div class="np-tick" style="left:{left}%"></div><div class="np-tlabel" style="left:{left}%">{int(t)}s</div>'
         t += step
 
-    def blk(r: Dict[str, Any], cls: str, label: str) -> str:
-        l = (float(r.get("start_time", 0) or 0) / total) * 100
-        w = max(3.0, (float(r.get("duration", 0) or 0) / total) * 100)
-        return f'<div class="np-block {cls}" style="left:{l:.2f}%;width:{w:.2f}%">{esc(label)}</div>'
+    def blk(r: Dict[str, Any], cls: str, label: str, idx: int) -> str:
+        start, _, duration = timing[idx]
+        l = (start / total) * 100
+        w = max(1.4, (duration / total) * 100)
+        title = f"Scene {idx + 1}: {r.get('title', 'Untitled')} · {start:.2f}s–{start + duration:.2f}s"
+        return f'<div class="np-block {cls}" title="{esc(title)}" aria-label="{esc(title)}" style="left:{l:.2f}%;width:{w:.2f}%">{esc(label)}</div>'
+
+    role_colors = {"hook": "#fb7185", "content": "#38bdf8", "summary": "#34d399", "cta": "#f59e0b"}
+    def scene_label(r: Dict[str, Any], idx: int) -> str:
+        return f"S{idx + 1} · {trunc(r.get('title') or 'Untitled scene', 24)}"
+
+    scene_strip = "".join(
+        f'<div class="np-scene-segment" title="{esc(scene_label(r, i))}" '
+        f'style="left:{(timing[i][0] / total) * 100:.2f}%;width:{max(1.4, (timing[i][2] / total) * 100):.2f}%;--scene-color:{role_colors.get(str(r.get("role", "content")).lower(), "#818cf8")}">'
+        f'<span>{esc(scene_label(r, i))}</span></div>'
+        for i, r in enumerate(rows)
+    )
+    scene_boundaries = "".join(
+        f'<div class="np-scene-boundary" style="left:{(start / total) * 100:.2f}%" title="Scene {i + 1} starts at {start:.2f}s"></div>'
+        for i, (start, _, _) in enumerate(timing)
+    )
 
     lanes: List[str] = []
     lanes.append('<div class="np-lane"><div class="np-block np-b-bg" style="left:0;width:100%">Continuous 9:16 Canvas</div></div>')
-    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-assets", (r.get("blocks") or [r.get("title", "")])[0]) for r in rows) + "</div>")
-    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-motion", "✦") for r in rows) + "</div>")
-    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-code", r.get("code_line") or "</>") for r in rows) + "</div>")
-    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-caption", r.get("subtitle") or r.get("title", "")) for r in rows) + "</div>")
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-assets", (r.get("blocks") or [r.get("title", "")])[0], i) for i, r in enumerate(rows)) + "</div>")
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-motion", "✦", i) for i, r in enumerate(rows)) + "</div>")
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-code", r.get("code_line") or "</>", i) for i, r in enumerate(rows)) + "</div>")
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-caption", r.get("subtitle") or r.get("title", ""), i) for i, r in enumerate(rows)) + "</div>")
     lanes.append('<div class="np-lane"><div class="np-wave np-wave-voice" style="left:0;width:100%"></div></div>')
     lanes.append('<div class="np-lane">' + "".join(
-        f'<div class="np-wave np-wave-sfx" style="left:{(float(r.get("start_time",0) or 0)/total)*100:.2f}%;width:{max(3.0,(float(r.get("duration",0) or 0)/total)*100):.2f}%"></div>'
-        for r in rows
+        f'<div class="np-wave np-wave-sfx" title="SFX: {esc(r.get("sfx_cue") or "cue")}" style="left:{(timing[i][0] / total) * 100:.2f}%;width:{max(1.4, (timing[i][2] / total) * 100):.2f}%"></div>'
+        for i, r in enumerate(rows)
     ) + "</div>")
 
     labels = "".join(
         f'<div class="np-tl-label"><span class="np-lic">{ico}</span>{esc(name)}</div>' for ico, name in TIMELINE_LANES
     )
     head = "".join(f'<div class="np-lane nh"></div>' for _ in TIMELINE_LANES)
-    return f'''<div class="np-timeline">
-  <div class="np-timeline-top"><span class="np-tl-title">Timeline</span>
-    <div class="np-tl-legend"><span class="np-lg"><i style="background:#a855f7"></i>Assets</span><span class="np-lg"><i style="background:#38bdf8"></i>Motion</span><span class="np-lg"><i style="background:#f59e0b"></i>Code</span><span class="np-lg"><i style="background:#34d399"></i>Captions</span></div>
+    total_scenes = len(rows)
+    avg_duration = (sum(duration for _, _, duration in timing) / total_scenes) if total_scenes else 0.0
+    return f'''<div class="np-timeline" role="region" aria-label="NanoPro editorial timeline">
+  <div class="np-timeline-top"><div><span class="np-tl-title">Timeline</span><span class="np-tl-subtitle">{total_scenes} scenes · {total:.1f}s · avg {avg_duration:.1f}s</span></div>
+    <div class="np-tl-legend"><span class="np-lg"><i style="background:#fb7185"></i>Hook</span><span class="np-lg"><i style="background:#38bdf8"></i>Content</span><span class="np-lg"><i style="background:#34d399"></i>Summary</span><span class="np-lg"><i style="background:#a855f7"></i>Assets</span><span class="np-lg"><i style="background:#f59e0b"></i>Code</span></div>
   </div>
   <div class="np-tl-grid">
-    <div class="np-tl-labels">{labels}</div>
+    <div class="np-tl-labels"><div class="np-tl-scene-label">SCENES</div>{labels}</div>
     <div class="np-tl-trackwrap">
       <div class="np-tl-ruler">{ruler}</div>
-      <div class="np-tl-tracks">{head}{''.join(lanes)}</div>
+      <div class="np-tl-scenes">{scene_strip}</div>
+      <div class="np-tl-tracks">{scene_boundaries}{head}{''.join(lanes)}</div>
     </div>
   </div>
 </div>'''
@@ -902,24 +931,31 @@ div[data-testid="stSidebar"] .block-container{ padding-top:1rem; }
 .np-s-key{ color:#cfe0f7; font-weight:600; } .np-s-val{ color:var(--muted); text-align:right; }
 
 /* timeline */
-.np-timeline{ border:1px solid var(--border); border-radius:12px; background:#0a1120; padding:8px 12px 12px; margin-top:12px; }
-.np-timeline-top{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.np-timeline{ border:1px solid var(--border); border-radius:12px; background:#0a1120; padding:10px 12px 12px; margin-top:12px; overflow:hidden; }
+.np-timeline-top{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
 .np-tl-title{ font-size:11.5px; font-weight:700; color:#c4d2e6; letter-spacing:.3px; }
+.np-tl-subtitle{ margin-left:9px; font-size:10px; color:#7185a5; white-space:nowrap; }
 .np-tl-legend{ display:flex; gap:12px; font-size:10.5px; color:var(--muted); }
 .np-lg{ display:inline-flex; align-items:center; gap:5px; } .np-lg i{ width:10px;height:10px;border-radius:3px;display:inline-block; }
 .np-tl-grid{ display:flex; gap:8px; }
-.np-tl-labels{ width:172px; flex:0 0 172px; display:flex; flex-direction:column; padding-top:18px; }
+.np-tl-labels{ width:172px; flex:0 0 172px; display:flex; flex-direction:column; padding-top:48px; }
+.np-tl-scene-label{ height:26px; display:flex; align-items:center; font-size:9px; letter-spacing:.9px; color:#6f819f; font-weight:700; }
 .np-tl-label{ display:flex; align-items:center; gap:7px; height:24px; font-size:11px; color:#c4d2e6; }
 .np-lic{ font-size:11px; color:var(--muted); }
 .np-tl-trackwrap{ flex:1; min-width:0; position:relative; }
 .np-tl-ruler{ height:18px; position:relative; border-bottom:1px solid var(--border); }
 .np-tick{ position:absolute; top:0; bottom:0; border-left:1px solid rgba(255,255,255,.06); }
 .np-tlabel{ position:absolute; top:1px; font-size:9.5px; color:#6f819f; transform:translateX(3px); }
+.np-tl-scenes{ height:26px; position:relative; margin:3px 0 3px; border-radius:6px; background:rgba(255,255,255,.025); }
+.np-scene-segment{ position:absolute; top:0; height:26px; min-width:22px; padding:0 7px; display:flex; align-items:center; overflow:hidden; white-space:nowrap; border-left:1px solid rgba(4,10,24,.75); border-right:1px solid rgba(255,255,255,.08); background:linear-gradient(90deg, color-mix(in srgb, var(--scene-color) 70%, #101a30), color-mix(in srgb, var(--scene-color) 34%, #101a30)); color:#eef6ff; font-size:9px; font-weight:700; transition:filter .15s, transform .15s; }
+.np-scene-segment:hover{ filter:brightness(1.25); z-index:2; transform:translateY(-1px); }
+.np-scene-boundary{ position:absolute; top:0; bottom:0; border-left:1px dashed rgba(224,239,255,.20); pointer-events:none; z-index:3; }
 .np-tl-tracks{ position:relative; }
 .np-lane{ position:relative; height:16px; margin:4px 0; border-radius:5px; background:rgba(255,255,255,.025); }
 .np-lane.nh{ height:16px; }
 .np-block{ position:absolute; top:0; height:16px; border-radius:5px; font-size:9.5px; font-weight:700; padding:0 6px;
-  display:flex; align-items:center; overflow:hidden; white-space:nowrap; color:#04121f; }
+  display:flex; align-items:center; overflow:hidden; white-space:nowrap; color:#04121f; cursor:default; transition:filter .15s, box-shadow .15s; }
+.np-block:hover{ filter:brightness(1.18); box-shadow:0 0 0 1px rgba(255,255,255,.35), 0 3px 10px rgba(0,0,0,.25); z-index:4; }
 .np-b-bg{ background:linear-gradient(90deg,#312e81,#4f46e5); color:#e0e7ff; }
 .np-b-assets{ background:linear-gradient(90deg,#7c3aed,#a855f7); color:#fff; }
 .np-b-motion{ background:linear-gradient(90deg,#0ea5e9,#38bdf8); }
