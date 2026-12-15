@@ -185,6 +185,13 @@ def _shade(color: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
     return tuple(max(0, min(255, int(channel * factor))) for channel in color)
 
 
+def _safe_float(value: Any, default: float = 0.0) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _apply_scene_motion(
     img: Image.Image,
     profile: str,
@@ -914,6 +921,12 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         active_node = next((n for n in graph_nodes if str(n.get("id"))==focus_id or str(n.get("label"))==focus_id), graph_nodes[min(active_step,len(graph_nodes)-1)])
         focus_point = positions[str(active_node.get("id"))]
         scene["_resolved_focus"]={"x":focus_point[0]/width,"y":focus_point[1]/height}
+        word_sync = _word_node_sync(
+            scene,
+            scene.get("_scene_words"),
+            float(scene.get("_elapsed_sec", p * max(.05, _safe_float(scene.get("duration"), 1.0)))),
+            max(.05, _safe_float(scene.get("audio_duration_sec"), _safe_float(scene.get("duration"), 1.0))),
+        )
         for i,node in enumerate(graph_nodes):
             x,y=positions[str(node.get("id"))]
             state=str(node.get("state") or "active").lower()
@@ -921,6 +934,12 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             focused = node is active_node or i==active_step
             fill=_shade(color,.30 if focused else .17)
             d.rounded_rectangle((x-box_w//2,y-box_h//2,x+box_w//2,y+box_h//2),radius=16,fill=fill,outline=color,width=4 if focused else 2)
+            if word_sync and (str(node.get("id")) == word_sync.get("target") or str(node.get("label", "")).lower().find(str(word_sync.get("term", "")).lower()) >= 0 or (focused and not word_sync.get("target"))):
+                pulse = float(word_sync.get("intensity", .7))
+                ring = int(width * (.018 + .026 * pulse))
+                d.ellipse((x-box_w//2-ring, y-box_h//2-ring, x+box_w//2+ring, y+box_h//2+ring), outline=(*a3, int(90 + 140 * pulse)), width=max(2, int(width*.003)))
+                d.rounded_rectangle((x-box_w//2, y-box_h//2-int(height*.032), x-box_w//2+int(width*.16), y-box_h//2-int(height*.008)), radius=8, fill=(*a3, int(120 + 100*pulse)))
+                d.text((x-box_w//2+int(width*.08), y-box_h//2-int(height*.020)), str(word_sync.get("term")), anchor="mm", font=font(max(9, int(width*.009)), True), fill=white)
             d.ellipse((x-box_w//2+9,y-6,x-box_w//2+21,y+6),fill=color)
             node_font=font(max(12,int(width*.012)),focused)
             node_label=_fit_pixels(d,str(node.get("label") or "Stage"),node_font,box_w-24,20)
@@ -1061,6 +1080,42 @@ def _fallback_frame(width: int, height: int, scene_idx: int, total_scenes: int, 
 
 def _scene_frame_count(duration: float, fps: int) -> int:
     return max(2, int(round(max(0.05, float(duration or 1.0)) * max(1, int(fps)))))
+
+
+def _word_node_sync(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]], elapsed: float, duration: float) -> Dict[str, Any]:
+    """Resolve a spoken technical term to a short-lived visual pulse target."""
+    terms = ("oom", "partition", "index", "retry", "reconcile", "dlq", "watermark", "cache")
+    if not scene_words:
+        return {}
+    scene_start = float(scene.get("start_time") or 0.0)
+    now = scene_start + max(0.0, min(float(duration), float(elapsed)))
+    active = None
+    for word in scene_words:
+        start = float(word.get("start", scene_start) or scene_start)
+        end = float(word.get("end", start + .22) or start + .22)
+        if start - .035 <= now <= end + .12:
+            clean = "".join(ch for ch in str(word.get("word") or word.get("text") or "").lower() if ch.isalnum())
+            if clean in terms or any(term in clean for term in terms):
+                active = (clean, start, end)
+                break
+    if not active:
+        return {}
+    term, start, end = active
+    beats = scene.get("beats") if isinstance(scene.get("beats"), list) else []
+    target = ""
+    for beat in beats:
+        if not isinstance(beat, dict):
+            continue
+        text = " ".join(str(beat.get(k) or "") for k in ("focus_id", "trigger_text", "callout_text", "visual_hint")).lower()
+        if term in text:
+            target = str(beat.get("focus_id") or "")
+            break
+    if not target and beats:
+        index = max(0, min(len(beats) - 1, int(scene.get("_voice_beat_index", 0))))
+        target = str(beats[index].get("focus_id") or "")
+    local = max(0.0, min(1.0, (now - start) / max(.08, end - start)))
+    pulse = math.sin(math.pi * local)
+    return {"term": term.upper(), "target": target, "intensity": round(.45 + .55 * pulse, 4)}
 
 
 def _voice_beat_index(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]], elapsed: float, duration: float) -> int:
@@ -1217,6 +1272,8 @@ def _render_topic_frames(
         try:
             progress = frame_no / max(1, count - 1)
             scene_for_frame = dict(scene)
+            scene_for_frame["_scene_words"] = scene_words or []
+            scene_for_frame["_elapsed_sec"] = progress * duration
             scene_for_frame["_voice_beat_index"] = _voice_beat_index(scene, scene_words, progress * duration, duration)
             beat_list = scene.get("beats") if isinstance(scene.get("beats"),list) else []
             beat_index = scene_for_frame["_voice_beat_index"]

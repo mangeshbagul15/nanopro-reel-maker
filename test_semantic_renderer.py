@@ -1,6 +1,6 @@
 from PIL import Image, ImageChops
 
-from core.new_nanopro_renderer import _scene_data_flow, _topic_canvas
+from core.new_nanopro_renderer import _scene_data_flow, _topic_canvas, _word_node_sync
 
 
 def _scene(mode):
@@ -47,3 +47,18 @@ def test_dlq_topology_splits_clean_and_corrupt_packets():
     assert {"validator", "clean", "dlq", "sink"}.issubset(node_ids)
     assert any(edge["kind"] == "quarantine" and edge["to"] == "dlq" for edge in graph["edges"])
     assert any(edge["kind"] == "data" and edge["to"] == "sink" for edge in graph["edges"])
+
+
+def test_word_to_node_sync_matches_key_terms_at_spoken_time():
+    scene = {
+        "start_time": 0.0,
+        "duration": 2.0,
+        "_voice_beat_index": 1,
+        "beats": [{"focus_id": "Index"}, {"focus_id": "OOM Guard"}],
+    }
+    words = [{"word": "Partition", "start": 0.35, "end": 0.65}, {"word": "OOM", "start": 1.2, "end": 1.5}]
+    partition = _word_node_sync(scene, words, 0.5, 2.0)
+    oom = _word_node_sync(scene, words, 1.35, 2.0)
+    assert partition["term"] == "PARTITION"
+    assert oom["term"] == "OOM"
+    assert oom["target"] == "OOM Guard"
