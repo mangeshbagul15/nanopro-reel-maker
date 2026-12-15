@@ -14,6 +14,7 @@ the same orchestration the FastAPI web studio uses.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import re
 import sys
@@ -55,6 +56,7 @@ from webstudio.pipeline import build_blueprint, render_reel, scene_storyboard  #
 IS_LOCAL = sys.platform == "win32"
 MANIFEST_PATH = BASE_DIR / "assets" / "manifest.json"
 CONFIG_PATH = BASE_DIR / "config.json"
+CHECKPOINT_DIR = BASE_DIR / "cache" / "studio_checkpoints"
 DEFAULT_BRAND_WATERMARK = "Projects / @MangeshDataAI"
 APP_VERSION = "2.5.0"
 APP_EDITION = "Enterprise"
@@ -93,6 +95,61 @@ def topic_project_name(topic: str) -> str:
     """Human-readable project label derived from the current topic."""
     value = re.sub(r"[^a-z0-9]+", " ", str(topic or "").lower()).strip()
     return (value[:64].title() if value else "NanoPro Reel") + " Reel"
+
+
+def checkpoint_key(topic: str) -> str:
+    """Return a stable, filesystem-safe key for browser reconnect recovery."""
+    slug = re.sub(r"[^a-z0-9]+", "-", str(topic or "").lower()).strip("-")[:72] or "nanopro-reel"
+    digest = hashlib.sha1(str(topic or "").encode("utf-8")).hexdigest()[:10]
+    return f"{slug}-{digest}"
+
+
+def load_studio_checkpoint(topic: str = "") -> Dict[str, Any]:
+    """Load the last checkpoint for this topic without breaking a fresh session."""
+    candidates: List[Path] = []
+    requested = str(topic or "").strip()
+    if requested:
+        candidates.append(CHECKPOINT_DIR / f"{checkpoint_key(requested)}.json")
+    try:
+        query_topic = str(st.query_params.get("topic") or "").strip()
+    except Exception:  # pragma: no cover - compatibility with older Streamlit
+        query_topic = ""
+    if query_topic and query_topic != requested:
+        candidates.append(CHECKPOINT_DIR / f"{checkpoint_key(query_topic)}.json")
+    if not candidates and CHECKPOINT_DIR.exists():
+        candidates = sorted(CHECKPOINT_DIR.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:1]
+    for path in candidates:
+        try:
+            if path.exists():
+                value = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(value, dict):
+                    return value
+        except (OSError, ValueError, TypeError):
+            continue
+    return {}
+
+
+def save_studio_checkpoint(topic: str, timeline: Optional[Dict[str, Any]], result: Optional[Dict[str, Any]], logs: Optional[List[str]] = None) -> None:
+    """Atomically persist the current studio state for mobile background recovery."""
+    if not str(topic or "").strip():
+        return
+    try:
+        CHECKPOINT_DIR.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "version": APP_VERSION,
+            "topic": str(topic),
+            "saved_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            "timeline": timeline if isinstance(timeline, dict) else None,
+            "result": result if isinstance(result, dict) else None,
+            "logs": list(logs or [])[-80:],
+        }
+        path = CHECKPOINT_DIR / f"{checkpoint_key(topic)}.json"
+        temp = path.with_suffix(".json.tmp")
+        temp.write_text(json.dumps(payload, ensure_ascii=False, default=str), encoding="utf-8")
+        temp.replace(path)
+    except (OSError, TypeError, ValueError):
+        # Recovery is best-effort; a read-only deployment must still render normally.
+        return
 
 
 def runtime_config(
@@ -920,6 +977,18 @@ project_name = project.get("name", "NanoPro Reel")
 st.session_state.setdefault("timeline", None)
 st.session_state.setdefault("result", None)
 st.session_state.setdefault("logs", [])
+_checkpoint = load_studio_checkpoint()
+if st.session_state.get("timeline") is None and isinstance(_checkpoint.get("timeline"), dict):
+    st.session_state.timeline = _checkpoint["timeline"]
+    st.session_state["_checkpoint_restored"] = True
+if st.session_state.get("result") is None and isinstance(_checkpoint.get("result"), dict):
+    _saved_video = str(_checkpoint["result"].get("video_path") or "")
+    if not _saved_video or Path(_saved_video).exists():
+        st.session_state.result = _checkpoint["result"]
+if not st.session_state.get("logs") and isinstance(_checkpoint.get("logs"), list):
+    st.session_state.logs = [str(x) for x in _checkpoint["logs"]][-80:]
+if not st.session_state.get("np_topic") and _checkpoint.get("topic"):
+    st.session_state["np_topic"] = str(_checkpoint["topic"])
 
 st.markdown(
     f'<div class="np-titlebar"><div class="np-traffic"><span class="np-dot red"></span>'
@@ -1084,6 +1153,11 @@ if generate_clicked:
             )
             st.session_state.timeline = tl
             st.session_state.result = None
+            save_studio_checkpoint(topic.strip(), tl, None, st.session_state.logs)
+            try:
+                st.query_params["topic"] = topic.strip()
+            except Exception:  # pragma: no cover - compatibility with older Streamlit
+                pass
             bar.progress(100)
             status.success(f"Blueprint ready · {len(tl.get('scenes', []))} scenes · {tl.get('total_duration_sec')}s")
             st.toast("Blueprint ready", icon="✅")
@@ -1302,6 +1376,7 @@ with right:
                 st.session_state.result = out
                 if out.get("timeline"):
                     st.session_state.timeline = out["timeline"]
+                save_studio_checkpoint(topic.strip(), st.session_state.timeline, out, st.session_state.logs)
                 prog.progress(100)
                 rstatus.success(f"Reel ready in {out.get('elapsed_sec')}s 🎉")
                 st.toast("Reel rendered", icon="🎉")

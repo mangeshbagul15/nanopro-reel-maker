@@ -14,3 +14,5 @@ headless = true
 enableCORS = false
 enableXsrfProtection = false
 maxUploadSize = 200
+websocketPingInterval = 20
+disconnectedSessionTTL = 3600
