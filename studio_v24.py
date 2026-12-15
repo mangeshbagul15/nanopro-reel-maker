@@ -93,6 +93,25 @@ def topic_project_name(topic: str) -> str:
     return (value[:64].title() if value else "NanoPro Reel") + " Reel"
 
 
+def runtime_config(base: Dict[str, Any], topic: str, timeline: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Return a live config view; never expose stale config.json project values."""
+    live = json.loads(json.dumps(base or {}))
+    project_cfg = live.setdefault("project", {})
+    current = timeline or {}
+    project_cfg["name"] = str(current.get("project_name") or topic_project_name(topic))
+    project_cfg["workspace"] = "Projects"
+    project_cfg["brand"] = "@MangeshDataAI"
+    project_cfg["watermark"] = DEFAULT_BRAND_WATERMARK
+    project_cfg["topic"] = str(current.get("topic") or topic or "")
+    project_cfg["topic_slug"] = str(current.get("topic_slug") or re.sub(r"[^a-z0-9]+", "-", str(topic or "").lower()).strip("-"))
+    video_cfg = live.setdefault("video", {})
+    if current.get("audio_duration_sec") is not None:
+        video_cfg["duration_sec"] = round(float(current.get("audio_duration_sec") or 0.0), 2)
+    video_cfg["scenes"] = len(current.get("scenes") or [])
+    video_cfg["watermark_position"] = "left_safe_zone"
+    return live
+
+
 def _manifest_signature() -> Tuple[int, int]:
     """(mtime_ns, size) of manifest.json — changes whenever the file is rebuilt."""
     try:
@@ -898,6 +917,8 @@ if generate_clicked:
 # current state
 timeline = st.session_state.get("timeline")
 rows = rows_from_timeline(timeline)
+live_config = runtime_config(config, topic, timeline)
+live_project = live_config.get("project", {})
 
 if st.session_state.get("result"):
     frame_uri = None
@@ -919,8 +940,9 @@ with center:
     st.markdown(
         f'''<div class="np-topbar">
   <div class="np-crumbs"><span class="np-crumb-muted">Projects</span><span class="np-sep">/</span>
-  <span class="np-crumb-muted">{esc(project.get("workspace", "@MangeshDataAI"))}</span><span class="np-sep">/</span>
-  <span class="np-crumb-active">{esc((timeline or {}).get("project_name") or topic_project_name(topic))}</span></div>
+  <span class="np-crumb-muted">{esc(live_project.get("workspace", "Projects"))}</span><span class="np-sep">/</span>
+  <span class="np-crumb-muted">{esc(live_project.get("brand", "@MangeshDataAI"))}</span><span class="np-sep">/</span>
+  <span class="np-crumb-active">{esc(live_project.get("name") or topic_project_name(topic))}</span></div>
   <div class="np-chips">
     <span class="np-chip">{len(rows)} Scenes</span>
     <span class="np-chip">{total_duration:.1f}s</span>
@@ -974,8 +996,8 @@ with center:
                 st.info("Generate a blueprint to start monitoring scene health.")
 
     with tab_json:
-        payload = {"config": config, "timeline": timeline or {}}
-        st.caption("config.json + live blueprint (JSON)")
+        payload = {"config": live_config, "timeline": timeline or {}}
+        st.caption("Live runtime config + current blueprint (topic-driven; no stale project defaults)")
         st.code(json.dumps(payload, indent=2, ensure_ascii=False), language="json")
 
     with tab_assets:
