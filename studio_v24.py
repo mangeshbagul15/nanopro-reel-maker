@@ -1173,6 +1173,7 @@ with st.sidebar:
                 f'Assets Tree (manifest.json) · <span class="np-chip-mini">{manifest.get("total_indexed", len(manifest.get("assets", [])))}</span></div>',
                 unsafe_allow_html=True)
     st.caption(f"Brand watermark: `{DEFAULT_BRAND_WATERMARK}` · applied on the left safe zone")
+    st.caption("Indexed = full manifest catalog · Shown = lightweight UI samples; blueprint selection remains deterministic and memory-safe.")
     st.markdown(assets_tree_html(manifest), unsafe_allow_html=True)
 
 # derived export spec
