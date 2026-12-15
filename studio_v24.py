@@ -17,6 +17,7 @@ import base64
 import hashlib
 import json
 import re
+import subprocess
 import sys
 import time
 from html import escape
@@ -38,6 +39,7 @@ from core.config import (  # noqa: E402
     EXPORT_QUALITY_OPTIONS,
     EXPORT_QUALITY_PROFILES,
     FORMAT_SPECS,
+    FFMPEG_EXE,
     GEMINI_API_KEY,
     GROQ_API_KEY,
     OUTPUT_DIR,
@@ -448,6 +450,53 @@ def first_frame(scene_idx: int) -> Optional[Path]:
     return frames[int(len(frames) * 0.7)] if frames else None
 
 
+def _preview_video_path(video_path: Optional[Path]) -> Optional[Path]:
+    if video_path and video_path.exists():
+        return video_path
+    candidates = sorted(OUTPUT_DIR.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
+    return candidates[0] if candidates else None
+
+
+def scene_preview_assets(
+    scene_idx: int,
+    start: float,
+    end: float,
+    video_path: Optional[Path],
+) -> Tuple[Optional[str], Optional[str]]:
+    """Return poster and tiny MP4 data URIs, falling back to the final reel."""
+    frame = first_frame(scene_idx)
+    poster = to_data_uri(frame, width=300) if frame else None
+    source = _preview_video_path(video_path)
+    if not source or end <= start:
+        return poster, None
+    cache_dir = OUTPUT_DIR / ".preview_cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    stem = hashlib.sha1(f"{source}:{scene_idx}:{start:.3f}:{end:.3f}".encode()).hexdigest()[:16]
+    thumb_path = cache_dir / f"{stem}.jpg"
+    clip_path = cache_dir / f"{stem}.mp4"
+    duration = max(0.35, min(3.0, end - start))
+    try:
+        if not poster or not thumb_path.exists() or thumb_path.stat().st_mtime < source.stat().st_mtime:
+            subprocess.run(
+                [FFMPEG_EXE, "-hide_banner", "-loglevel", "error", "-ss", str(max(0.0, start)),
+                 "-i", str(source), "-frames:v", "1", "-vf", "scale=300:-2", "-y", str(thumb_path)],
+                check=True, timeout=20,
+            )
+            poster = to_data_uri(thumb_path, width=300)
+        if not clip_path.exists() or clip_path.stat().st_mtime < source.stat().st_mtime:
+            subprocess.run(
+                [FFMPEG_EXE, "-hide_banner", "-loglevel", "error", "-ss", str(max(0.0, start)),
+                 "-i", str(source), "-t", str(duration), "-an", "-vf", "scale=178:-2",
+                 "-r", "8", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "30",
+                 "-movflags", "+faststart", "-y", str(clip_path)],
+                check=True, timeout=45,
+            )
+        clip_uri = "data:video/mp4;base64," + base64.b64encode(clip_path.read_bytes()).decode("ascii")
+        return poster, clip_uri
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return poster, None
+
+
 # ---------------------------------------------------------------------------
 # HTML builders
 # ---------------------------------------------------------------------------
@@ -552,7 +601,11 @@ def phone_html(topic: str, frame_uri: Optional[str], notes: str = "") -> str:
     )
 
 
-def scene_gallery_html(rows: List[Dict[str, Any]], scene_count: int = 0) -> str:
+def scene_gallery_html(
+    rows: List[Dict[str, Any]],
+    scene_count: int = 0,
+    video_path: Optional[Path] = None,
+) -> str:
     """Render every scene keyframe inside a horizontal touch-scroll rail."""
     gallery_rows = list(rows or [])
     if not gallery_rows and scene_count:
@@ -561,16 +614,21 @@ def scene_gallery_html(rows: List[Dict[str, Any]], scene_count: int = 0) -> str:
         return '<div class="np-preview-empty">Generate and render a reel to browse all scene frames here.</div>'
     cards: List[str] = []
     for idx, row in enumerate(gallery_rows, 1):
-        frame = first_frame(idx)
-        uri = to_data_uri(frame, width=300) if frame else None
         start = fmt(row.get("start_time"))
-        end = fmt(row.get("end_time") or (float(row.get("start_time", 0) or 0) + float(row.get("duration", 0) or 0)))
+        start_sec = float(row.get("start_time", 0) or 0)
+        end_sec = float(row.get("end_time") or (start_sec + float(row.get("duration", 0) or 0)))
+        end = fmt(end_sec)
+        poster_uri, video_uri = scene_preview_assets(idx, start_sec, end_sec, video_path)
         title = trunc(row.get("title") or f"Scene {idx}", 48)
-        image = (
-            f'<img src="{uri}" alt="Scene {idx}: {esc(title)}" loading="lazy" />'
-            if uri
-            else '<div class="np-preview-missing">Frame pending<br><small>Render the reel to populate this scene</small></div>'
-        )
+        if video_uri:
+            image = (f'<video class="np-preview-video" muted playsinline loop preload="metadata"'
+                     f' poster="{poster_uri or ""}" aria-label="Scene {idx}: {esc(title)}"'
+                     f' onmouseenter="this.play()" onmouseleave="this.pause();this.currentTime=0"'
+                     f' ontouchstart="this.play()"><source src="{video_uri}" type="video/mp4"></video>')
+        elif poster_uri:
+            image = f'<img src="{poster_uri}" alt="Scene {idx}: {esc(title)}" loading="lazy" />'
+        else:
+            image = '<div class="np-preview-missing">Frame pending<br><small>Render the reel to populate this scene</small></div>'
         cards.append(
             f'<article class="np-preview-item">'
             f'<div class="np-preview-item-head"><strong>S{idx} · {esc(title)}</strong><span>{start}–{end}s</span></div>'
@@ -957,7 +1015,8 @@ div[data-testid="stSidebar"] .block-container{ padding-top:1rem; }
 .np-preview-item-head strong{ min-width:0; overflow-wrap:anywhere; }
 .np-preview-item-head span{ flex:0 0 auto; color:#7f93b3; font-size:9.5px; }
 .np-preview-frame{ width:100%; margin:0 auto; aspect-ratio:9/16; overflow:hidden; border-radius:9px; background:#05080f; border:1px solid rgba(255,255,255,.08); }
-.np-preview-frame img{ display:block; width:100%; height:100%; object-fit:cover; }
+.np-preview-frame img,.np-preview-frame video{ display:block; width:100%; height:100%; object-fit:cover; }
+.np-preview-video{ cursor:zoom-in; }
 .np-preview-missing{ width:100%; height:100%; display:grid; place-items:center; text-align:center; color:#8094b2; font-size:11px; padding:20px; }
 .np-preview-missing small{ color:#607493; font-size:9px; }
 .np-preview-empty{ border:1px dashed rgba(255,255,255,.15); border-radius:10px; padding:18px 12px; color:#8094b2; font-size:11px; text-align:center; }
@@ -1549,7 +1608,8 @@ with right:
     rendered_count = int(result.get("scenes", 0) or 0) if isinstance(result, dict) else 0
     gallery_rows = rows or []
     gallery_scene_count = max(rendered_count, len(gallery_rows))
-    st.markdown(scene_gallery_html(gallery_rows, gallery_scene_count), unsafe_allow_html=True)
+    result_video = Path(str(result.get("video_path"))) if isinstance(result, dict) and result.get("video_path") else None
+    st.markdown(scene_gallery_html(gallery_rows, gallery_scene_count, result_video), unsafe_allow_html=True)
     st.markdown('<div style="text-align:center;font-size:11px;color:#8da0bd;margin-top:8px">'
                 f'Preview: {gallery_scene_count} scene{"s" if gallery_scene_count != 1 else ""} · swipe horizontally to browse all frames</div></div>',
                 unsafe_allow_html=True)
