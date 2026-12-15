@@ -828,6 +828,26 @@ def _llm_plan_scenes(
     return planned or None
 
 
+def _compact_scene_beats(beats: List[Dict[str, Any]], duration: float) -> List[Dict[str, Any]]:
+    """Make short scenes dense without letting micro-motion outlive the scene."""
+    if not beats:
+        return beats
+    slot = max(.12, duration / len(beats))
+    for idx, beat in enumerate(beats):
+        # Fast reels use labels as visual anchors, not mini paragraphs.
+        words = str(beat.get("callout_text") or beat.get("focus_id") or "").split()
+        beat["callout_text"] = " ".join(words[:4])[:32]
+        beat["trigger_text"] = " ".join(str(beat.get("trigger_text") or beat.get("focus_id") or "").split()[:6])[:42]
+        beat["enter_delay"] = round(min(_num(beat.get("enter_delay"), idx * .12), slot * .18), 3)
+        beat["exit_fade"] = round(min(_num(beat.get("exit_fade"), .14), slot * .16), 3)
+        beat["hold_sec"] = round(min(_num(beat.get("hold_sec"), .28), slot * .42), 3)
+        # A short scene should visibly change state, not merely move the camera.
+        if len(beats) >= 2 and idx == len(beats) - 1 and beat.get("action") in {None, "highlight", "reveal"}:
+            beat["action"] = "verify"
+            beat["visual_pattern"] = "state_flip"
+    return beats
+
+
 def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
     """Return a bounded, readable beat plan, with a deterministic fallback."""
     raw = scene.get("beats")
@@ -876,7 +896,7 @@ def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
                     "enter_delay": round(idx * .18, 3), "exit_fade": .18,
                     "hold_sec": .28,
                 })
-            return cleaned
+            return _compact_scene_beats(cleaned, duration)
     narration = str(scene.get("narration") or "")
     result = []
     for idx in range(target_count):
@@ -893,7 +913,7 @@ def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
             "enter_delay": round(idx * .18, 3), "exit_fade": .18,
             "hold_sec": .6 if idx == target_count - 1 else .28,
         })
-    return result
+    return _compact_scene_beats(result, duration)
 
 
 def align_scene_beats(scene: Mapping[str, Any], word_timestamps: Sequence[Mapping[str, Any]]) -> List[Dict[str, Any]]:
