@@ -308,7 +308,24 @@ def _scene_data_flow(scene: Dict[str, Any], labels: List[str]) -> Dict[str, Any]
             {"id": "sink", "label": labels[-1] if labels else "Sink", "role": "sink", "state": "success", "column": 3, "lane": 0},
         ]
         graph_edges = [{"from":"source","to":"branch-a","kind":"fan_out"},{"from":"source","to":"branch-b","kind":"fan_out"},{"from":"branch-a","to":"join","kind":"fan_in"},{"from":"branch-b","to":"join","kind":"fan_in"},{"from":"join","to":"sink","kind":"data"}]
-    elif any(k in probe for k in ("retry", "fallback", "dead-letter", "dead letter", "failure", "error")):
+    elif (
+        any(k in probe for k in ("dlq", "dead letter", "quarantine", "corrupt record", "schema mismatch"))
+        or ("dead-letter" in probe and not any(k in probe for k in ("retry", "fallback", "failure", "error")))
+    ):
+        graph_nodes = [
+            {"id":"source","label":labels[0] if labels else "Ingest","role":"source","state":"active","column":0,"lane":0},
+            {"id":"validator","label":"Validate","role":"transform","state":"warning","column":1,"lane":0},
+            {"id":"clean","label":"Clean records","role":"sink","state":"success","column":2,"lane":-1},
+            {"id":"dlq","label":"DLQ / Quarantine","role":"dead_letter","state":"quarantine","column":2,"lane":1},
+            {"id":"sink","label":labels[-1] if labels else "Warehouse","role":"sink","state":"active","column":3,"lane":-1},
+        ]
+        graph_edges = [
+            {"from":"source","to":"validator","kind":"data"},
+            {"from":"validator","to":"clean","kind":"clean"},
+            {"from":"clean","to":"sink","kind":"data"},
+            {"from":"validator","to":"dlq","kind":"quarantine"},
+        ]
+    elif any(k in probe for k in ("retry", "fallback", "failure", "error")):
         graph_nodes = [
             {"id":"source","label":labels[0] if labels else "Source","role":"source","state":"success","column":0,"lane":0},
             {"id":"transform","label":labels[1] if len(labels)>1 else "Transform","role":"transform","state":"failed","column":1,"lane":0},
@@ -840,7 +857,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             x = int(span0 + (span1-span0)*col/max_col + math.sin(2*math.pi*p)*width*.004)
             y = int(mid_y + lane*height*.075 + drift*height*.006)
             positions[str(node.get("id"))] = (x,y)
-        edge_palette = {"data":a1,"layer":a3,"fan_out":a2,"fan_in":a3,"retry":(248,113,113),"fallback":(251,191,36),"dead_letter":(251,191,36)}
+        edge_palette = {"data":a1,"clean":(52,211,153),"layer":a3,"fan_out":a2,"fan_in":a3,"retry":(248,113,113),"fallback":(251,191,36),"dead_letter":(251,191,36),"quarantine":(248,113,113)}
         for ei, edge in enumerate(graph["edges"]):
             source, dest = str(edge.get("from")), str(edge.get("to"))
             if source not in positions or dest not in positions:
@@ -851,7 +868,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             finish=(x2-direction*box_w//2,y2)
             kind=str(edge.get("kind") or "data")
             color=edge_palette.get(kind,a1)
-            if kind in {"retry","fallback","dead_letter"} or x2 <= x1:
+            if kind in {"retry","fallback","dead_letter","quarantine"} or x2 <= x1:
                 route_y = min(by1-10,max(by0+10, (y1+y2)//2 + (1 if ei%2 else -1)*int(height*.055)))
                 pts=[start,(start[0]+direction*int(width*.035),start[1]),(start[0]+direction*int(width*.035),route_y),(finish[0]-direction*int(width*.035),route_y),(finish[0]-direction*int(width*.035),finish[1]),finish]
             elif y1 != y2:
@@ -869,7 +886,27 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
                 if distance <= length or j==len(seg_len)-1:
                     q=distance/max(1.0,length)
                     qx=int(pts[j][0]+(pts[j+1][0]-pts[j][0])*q); qy=int(pts[j][1]+(pts[j+1][1]-pts[j][1])*q)
-                    r=max(4,int(width*.006)); d.ellipse((qx-r,qy-r,qx+r,qy+r),fill=(245,250,255))
+                    r=max(4,int(width*.006))
+                    # A short luminous trail makes clean and corrupt packets
+                    # readable at mobile speed without adding another widget.
+                    trail_color = color if kind in {"quarantine", "retry", "fallback"} else (220, 245, 255)
+                    for trail_i in range(3, 0, -1):
+                        trail_t = max(0.0, t - trail_i * .035)
+                        trail_distance = trail_t * total_len
+                        for trail_j, trail_length in enumerate(seg_len):
+                            if trail_distance <= trail_length or trail_j == len(seg_len) - 1:
+                                trail_q = trail_distance / max(1.0, trail_length)
+                                tx = int(pts[trail_j][0] + (pts[trail_j+1][0] - pts[trail_j][0]) * trail_q)
+                                ty = int(pts[trail_j][1] + (pts[trail_j+1][1] - pts[trail_j][1]) * trail_q)
+                                tr = max(2, r - trail_i)
+                                d.ellipse((tx-tr, ty-tr, tx+tr, ty+tr), fill=(*trail_color, max(35, 160-trail_i*38)))
+                                break
+                            trail_distance -= trail_length
+                    d.ellipse((qx-r,qy-r,qx+r,qy+r),fill=(245,250,255))
+                    # Ripple when the packet reaches its destination node.
+                    if t > .84:
+                        ripple = int(width * (.012 + .035 * ((t - .84) / .16)))
+                        d.ellipse((finish[0]-ripple, finish[1]-ripple, finish[0]+ripple, finish[1]+ripple), outline=(*color, int(190 * (1.0 - (t-.84)/.16))), width=max(2, int(width*.002)))
                     break
                 distance-=length
         beat_list = scene.get("beats") if isinstance(scene.get("beats"),list) and scene.get("beats") else [{}]
@@ -880,7 +917,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         for i,node in enumerate(graph_nodes):
             x,y=positions[str(node.get("id"))]
             state=str(node.get("state") or "active").lower()
-            color={"failed":(248,113,113),"error":(248,113,113),"warning":(251,191,36),"retry":(251,191,36),"success":(52,211,153),"verified":(52,211,153)}.get(state,accents[i%len(accents)])
+            color={"failed":(248,113,113),"error":(248,113,113),"warning":(251,191,36),"retry":(251,191,36),"quarantine":(248,113,113),"success":(52,211,153),"verified":(52,211,153)}.get(state,accents[i%len(accents)])
             focused = node is active_node or i==active_step
             fill=_shade(color,.30 if focused else .17)
             d.rounded_rectangle((x-box_w//2,y-box_h//2,x+box_w//2,y+box_h//2),radius=16,fill=fill,outline=color,width=4 if focused else 2)
@@ -895,6 +932,8 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
                 d.text((x,y+box_h//2+7),payload_label,anchor="mt",font=payload_font,fill=muted)
             if focused and state in {"failed","error","warning","retry"}:
                 d.text((x,y+box_h//2+12),"RETRY / SAFE ROUTE",anchor="mt",font=font(max(10,int(width*.009)),True),fill=color)
+            elif focused and state == "quarantine":
+                d.text((x,y+box_h//2+12),"CORRUPT → ISOLATED",anchor="mt",font=font(max(10,int(width*.009)),True),fill=color)
 
     # Semantic widgets sit in the lower stage band, leaving the header and
     # caption-safe region untouched while adding lineage/cache/recovery detail.

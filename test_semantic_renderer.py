@@ -1,6 +1,6 @@
 from PIL import Image, ImageChops
 
-from core.new_nanopro_renderer import _topic_canvas
+from core.new_nanopro_renderer import _scene_data_flow, _topic_canvas
 
 
 def _scene(mode):
@@ -35,3 +35,15 @@ def test_keyword_fallback_adds_semantic_overlay():
     # FFmpeg/Pillow encoding even when the director omitted semantic_visual.
     assert isinstance(image, Image.Image)
     assert image.getbbox() is not None
+
+
+def test_dlq_topology_splits_clean_and_corrupt_packets():
+    scene = {
+        "visual_data": {"topic": "schema mismatch and dead letter quarantine"},
+        "narration": "Corrupt records move to the DLQ while clean rows continue.",
+    }
+    graph = _scene_data_flow(scene, ["Ingest", "Warehouse"])
+    node_ids = {node["id"] for node in graph["nodes"]}
+    assert {"validator", "clean", "dlq", "sink"}.issubset(node_ids)
+    assert any(edge["kind"] == "quarantine" and edge["to"] == "dlq" for edge in graph["edges"])
+    assert any(edge["kind"] == "data" and edge["to"] == "sink" for edge in graph["edges"])
