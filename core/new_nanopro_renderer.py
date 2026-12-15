@@ -1193,7 +1193,7 @@ def _camera_focus_crop(img: Image.Image, scene: Dict[str, Any], progress: float)
     beat_zoom = float(camera.get("zoom", 1.0)) + (float(next_camera.get("zoom", camera.get("zoom", 1.0))) - float(camera.get("zoom", 1.0))) * local
     pan_x = float(camera.get("pan_x", 0.0)) + (float(next_camera.get("pan_x", camera.get("pan_x", 0.0))) - float(camera.get("pan_x", 0.0))) * local
     pan_y = float(camera.get("pan_y", 0.0)) + (float(next_camera.get("pan_y", camera.get("pan_y", 0.0))) - float(camera.get("pan_y", 0.0))) * local
-    zoom = max(1.0, min(1.18, start + (end - start) * ease + (beat_zoom - 1.0) * .35))
+    zoom = max(1.0, min(1.24, start + (end - start) * ease + (beat_zoom - 1.0) * .35))
     crop_w = max(2, int(width / zoom))
     stage_h = y1 - y0
     crop_h = max(2, int(stage_h / zoom))

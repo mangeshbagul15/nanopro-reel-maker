@@ -106,6 +106,7 @@ def render_final_reel(
     bgm_volume: float = 0.18,
     fps: int = VIDEO_FPS,
     export_spec: Optional[Dict[str, Any]] = None,
+    watermark: str = "Projects / @MangeshDataAI",
 ) -> Path:
     """
     Assembles all scene image frames, audio, micro-SFX cues, selected BGM track/volume,
@@ -218,11 +219,27 @@ def render_final_reel(
 
     # Filter Complex Construction
     filter_parts = []
+    # Apply branding at the final video layer so it survives every renderer,
+    # including Pillow/WebGL fallback scenes.  The y-position is below the
+    # top safe zone and the compact box keeps it readable over dark/bright art.
+    brand = str(watermark or "Projects / @MangeshDataAI").strip()
+    if brand:
+        wm_text = (brand.replace("\\", "\\\\").replace(":", "\\:")
+                   .replace("'", "\\'").replace("%", "\\%"))
+        filter_parts.append(
+            "[0:v]drawtext="
+            f"font='DejaVu Sans':text='{wm_text}':fontcolor=white@0.78:"
+            "fontsize=26:x=38:y=232:box=1:boxcolor=black@0.34:boxborderw=8"
+            "[v_brand]"
+        )
+        branded_video = "[v_brand]"
+    else:
+        branded_video = "[0:v]"
     if has_subs:
-        filter_parts.append(f"[0:v]subtitles='{safe_subs_path}'[v_out]")
+        filter_parts.append(f"{branded_video}subtitles='{safe_subs_path}'[v_out]")
         video_map = "[v_out]"
     else:
-        video_map = "0:v"
+        video_map = branded_video
 
     sfx_base_idx = 3 if has_bgm else 2
     sfx_labels: List[str] = []

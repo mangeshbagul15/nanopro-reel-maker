@@ -854,6 +854,31 @@ def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
     data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
     blocks = [str((b.get("label") if isinstance(b, Mapping) else b) or "").strip() for b in (data.get("blocks") or [])]
     blocks = [label for label in blocks if label][:5] or [str(data.get("title") or "Focus")]
+    flow = data.get("data_flow") if isinstance(data.get("data_flow"), Mapping) else {}
+    flow_nodes = [n for n in (flow.get("nodes") or []) if isinstance(n, Mapping)]
+    node_ids = [str(n.get("id") or "").strip() for n in flow_nodes if str(n.get("id") or "").strip()]
+    node_labels = {str(n.get("label") or "").strip().lower(): str(n.get("id") or "").strip() for n in flow_nodes}
+
+    def canonical_focus(value: Any, fallback_index: int) -> str:
+        """Return a resolvable data-flow node id instead of a display label."""
+        raw_focus = str(value or "").strip()
+        if raw_focus in node_ids:
+            return raw_focus
+        mapped = node_labels.get(raw_focus.lower())
+        if mapped:
+            return mapped
+        if node_ids:
+            return node_ids[fallback_index % len(node_ids)]
+        return raw_focus[:36] or blocks[fallback_index % len(blocks)][:36]
+
+    def camera_defaults(idx: int, count: int) -> Dict[str, Any]:
+        span = max(1, count - 1)
+        return {
+            "zoom": round(min(1.22, 1.04 + 0.055 * (idx % 3)), 3),
+            "pan_x": round(max(-0.22, min(0.22, (idx / span - 0.5) * 0.34)), 3),
+            "pan_y": round(0.10 if idx % 2 else -0.06, 3),
+            "easing": "ease_in_out",
+        }
     measured_duration = _num(scene.get("audio_duration_sec"), 0.0)
     duration = measured_duration if measured_duration > 0 else _num(scene.get("duration"), 7.0)
     target_count = 2 if duration < 7.0 else (3 if duration < 11.0 else (4 if duration < 14.0 else 5))
@@ -864,7 +889,8 @@ def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
                 continue
             target = item.get("camera_target") if isinstance(item.get("camera_target"), Mapping) else {}
             camera = item.get("camera") if isinstance(item.get("camera"), Mapping) else {}
-            focus = str(item.get("focus_id") or blocks[idx % len(blocks)])[:36]
+            focus = canonical_focus(item.get("focus_id") or blocks[idx % len(blocks)], idx)
+            cam_default = camera_defaults(idx, max(2, target_count))
             cleaned.append({
                 "focus_id": focus,
                 "action": str(item.get("action") or "highlight")[:24],
@@ -872,7 +898,7 @@ def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
                 "callout_text": str(item.get("callout_text") or focus)[:42],
                 "trigger_text": str(item.get("trigger_text") or focus)[:48],
                 "camera_target": {"x": max(.08, min(.92, _num(target.get("x"), .28 + .44 * (idx / max(1, len(raw)-1))))), "y": max(.20, min(.76, _num(target.get("y"), .39 + .16 * (idx % 2))))},
-                "camera": {"zoom": max(1.0, min(1.18, _num(camera.get("zoom"), 1.04 + .02 * (idx % 2)))), "pan_x": max(-.30, min(.30, _num(camera.get("pan_x"), 0.0))), "pan_y": max(-.20, min(.20, _num(camera.get("pan_y"), 0.0))), "easing": str(camera.get("easing") or "ease_in_out")[:20]},
+                "camera": {"zoom": max(1.0, min(1.22, _num(camera.get("zoom"), cam_default["zoom"]))), "pan_x": max(-.30, min(.30, _num(camera.get("pan_x"), cam_default["pan_x"]))), "pan_y": max(-.20, min(.20, _num(camera.get("pan_y"), cam_default["pan_y"]))), "easing": str(camera.get("easing") or cam_default["easing"])[:20]},
                 "active_elements": [str(x)[:36] for x in (item.get("active_elements") or [focus]) if str(x).strip()][:6],
                 "dim_others": bool(item.get("dim_others", True)),
                 "visual_pattern": str(item.get("visual_pattern") or "progressive_reveal")[:32],
@@ -888,10 +914,10 @@ def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
                 idx = len(cleaned)
                 label = blocks[idx % len(blocks)]
                 cleaned.append({
-                    "focus_id": label[:36], "action": "highlight", "visual_hint": "Spotlight the active element; fade prior annotations.",
+                    "focus_id": canonical_focus(label, idx), "action": "highlight", "visual_hint": "Spotlight the active element; fade prior annotations.",
                     "callout_text": label[:42], "trigger_text": label[:48],
                     "camera_target": {"x": round(.24 + .52 * idx / max(1, target_count-1), 3), "y": round(.40 + .14 * (idx % 2), 3)},
-                    "camera": {"zoom": round(1.04 + .02 * (idx % 2), 3), "pan_x": 0.0, "pan_y": 0.0, "easing": "ease_in_out"},
+                    "camera": camera_defaults(idx, target_count),
                     "active_elements": [label[:36]], "dim_others": True, "visual_pattern": "progressive_reveal",
                     "enter_delay": round(idx * .18, 3), "exit_fade": .18,
                     "hold_sec": .28,
@@ -902,13 +928,13 @@ def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
     for idx in range(target_count):
         label = blocks[idx % len(blocks)]
         result.append({
-            "focus_id": label[:36],
+            "focus_id": canonical_focus(label, idx),
             "action": ("reveal" if idx == 0 else ("verify" if idx == target_count - 1 else "highlight")),
             "visual_hint": "Illuminate the current node and fade the previous annotation.",
             "callout_text": label[:42],
             "trigger_text": label[:48],
             "camera_target": {"x": round(.24 + .52 * idx / max(1, target_count - 1), 3), "y": round(.40 + .14 * (idx % 2), 3)},
-            "camera": {"zoom": round(1.04 + .02 * (idx % 2), 3), "pan_x": 0.0, "pan_y": 0.0, "easing": "ease_in_out"},
+            "camera": camera_defaults(idx, target_count),
             "active_elements": [label[:36]], "dim_others": True, "visual_pattern": "progressive_reveal",
             "enter_delay": round(idx * .18, 3), "exit_fade": .18,
             "hold_sec": .6 if idx == target_count - 1 else .28,

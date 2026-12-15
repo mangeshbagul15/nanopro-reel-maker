@@ -11,6 +11,7 @@ from __future__ import annotations
 import shutil
 import sys
 import time
+import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
@@ -57,6 +58,15 @@ def _safe_float(value: Any, default: float) -> float:
 
 def _scene_duration(scene: Dict[str, Any]) -> float:
     return max(0.05, _safe_float(scene.get("audio_duration_sec") or scene.get("duration"), 2.0))
+
+
+def _topic_slug(topic: str, max_len: int = 56) -> str:
+    """Create a stable, filesystem-safe, human-readable reel slug from the topic."""
+    value = re.sub(r"[^a-z0-9]+", "-", str(topic or "").lower()).strip("-")
+    return (value[:max_len].rstrip("-") or "topic")
+
+
+DEFAULT_BRAND_WATERMARK = "Projects / @MangeshDataAI"
 
 
 # ---------------------------------------------------------------------------
@@ -133,6 +143,10 @@ def build_blueprint(
 
     total = sum(float(sc.get("duration", 0.0)) for sc in timeline.get("scenes", []))
     timeline["total_duration_sec"] = round(total, 2)
+    timeline["topic"] = topic
+    timeline["project_name"] = f"{_topic_slug(topic).replace('-', ' ').title()} Reel"
+    timeline["topic_slug"] = _topic_slug(topic)
+    timeline["watermark"] = DEFAULT_BRAND_WATERMARK
     timeline["storyboard"] = scene_storyboard(timeline)
     emit(
         stage="blueprint",
@@ -158,6 +172,7 @@ def render_reel(
     platform_safe_zone: str = "instagram_reels",
     bgm_style: str = "none",
     bgm_volume: float = 0.0,
+    watermark: str = DEFAULT_BRAND_WATERMARK,
 ) -> Dict[str, Any]:
     t0 = time.perf_counter()
     scenes = [dict(sc) for sc in timeline.get("scenes", [])]
@@ -275,7 +290,9 @@ def render_reel(
         for ev in raw_sfx
     ]
 
-    out_name = f"nanopro_{format_ratio.replace(':', 'x')}_{int(time.time())}.mp4"
+    brand = str(watermark or DEFAULT_BRAND_WATERMARK).strip() or DEFAULT_BRAND_WATERMARK
+    topic_slug = str(timeline.get("topic_slug") or _topic_slug(timeline.get("topic") or "topic"))
+    out_name = f"nanopro_{topic_slug}_{format_ratio.replace(':', 'x')}_{int(time.time())}.mp4"
     final_video = render_final_reel(
         all_scene_frame_dirs=frame_dirs,
         audio_path=audio_path,
@@ -286,12 +303,14 @@ def render_reel(
         bgm_volume=bgm_volume,
         fps=fps,
         export_spec=spec,
+        watermark=brand,
     )
     used_encoder = last_encoder_label() or enc_label
     emit(stage="encode", progress=100, message=f"Reel ready in {time.perf_counter() - t0:.1f}s · {used_encoder}")
 
     timeline["scenes"] = aligned_scenes
     timeline["audio_duration_sec"] = round(audio_duration, 2)
+    timeline["watermark"] = brand
     timeline["storyboard"] = scene_storyboard(timeline)
 
     return {

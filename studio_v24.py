@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import base64
 import json
+import re
 import sys
 import time
 from html import escape
@@ -54,6 +55,7 @@ from webstudio.pipeline import build_blueprint, render_reel, scene_storyboard  #
 IS_LOCAL = sys.platform == "win32"
 MANIFEST_PATH = BASE_DIR / "assets" / "manifest.json"
 CONFIG_PATH = BASE_DIR / "config.json"
+DEFAULT_BRAND_WATERMARK = "Projects / @MangeshDataAI"
 
 TIMELINE_LANES: List[Tuple[str, str]] = [
     ("▤", "Layer 1: Ambient BG"),
@@ -83,6 +85,12 @@ def fmt(v: Any) -> str:
         return f"{float(v):.2f}"
     except (TypeError, ValueError):
         return "0.00"
+
+
+def topic_project_name(topic: str) -> str:
+    """Human-readable project label derived from the current topic."""
+    value = re.sub(r"[^a-z0-9]+", " ", str(topic or "").lower()).strip()
+    return (value[:64].title() if value else "NanoPro Reel") + " Reel"
 
 
 def _manifest_signature() -> Tuple[int, int]:
@@ -714,7 +722,7 @@ div[data-testid="stSidebar"] .stTextArea label, div[data-testid="stSidebar"] .st
 manifest = load_manifest()
 config = load_config()
 project = config.get("project", {})
-project_name = project.get("name", "DE_CICD_60s_Reel")
+project_name = project.get("name", "NanoPro Reel")
 
 st.session_state.setdefault("timeline", None)
 st.session_state.setdefault("result", None)
@@ -837,6 +845,7 @@ with st.sidebar:
     st.markdown('<div class="field-label" style="font-size:11.5px;font-weight:600;color:#8da0bd">'
                 f'Assets Tree (manifest.json) · <span class="np-chip-mini">{len(manifest.get("assets", []))}</span></div>',
                 unsafe_allow_html=True)
+    st.caption(f"Brand watermark: `{DEFAULT_BRAND_WATERMARK}` · applied on the left safe zone")
     st.markdown(assets_tree_html(manifest), unsafe_allow_html=True)
 
 # derived export spec
@@ -911,7 +920,7 @@ with center:
         f'''<div class="np-topbar">
   <div class="np-crumbs"><span class="np-crumb-muted">Projects</span><span class="np-sep">/</span>
   <span class="np-crumb-muted">{esc(project.get("workspace", "@MangeshDataAI"))}</span><span class="np-sep">/</span>
-  <span class="np-crumb-active">{esc(project_name)}</span></div>
+  <span class="np-crumb-active">{esc((timeline or {}).get("project_name") or topic_project_name(topic))}</span></div>
   <div class="np-chips">
     <span class="np-chip">{len(rows)} Scenes</span>
     <span class="np-chip">{total_duration:.1f}s</span>
@@ -1069,6 +1078,7 @@ with right:
                     platform_safe_zone="instagram_reels",
                     bgm_style="none",
                     bgm_volume=0.0,
+                    watermark=DEFAULT_BRAND_WATERMARK,
                 )
                 st.session_state.result = out
                 if out.get("timeline"):
