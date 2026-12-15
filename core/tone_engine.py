@@ -1050,6 +1050,8 @@ def collect_sfx_timeline(
         "ui_click", "ui_tick", "ui_toggle", "whoosh_hard", "whoosh_soft", "zap",
     }
     all_words = word_timestamps or []
+    last_boundary_sfx = ""
+    rotation_fallbacks = ("whoosh_soft", "ui_tick", "swipe", "pop_snap", "notification", "key_tick", "sparkle")
     for idx, sc in enumerate(aligned_scenes):
         st = float(sc.get("start_time", 0.0))
         dur = max(1.0, float(sc.get("duration", 4.0)))
@@ -1061,7 +1063,10 @@ def collect_sfx_timeline(
             cue_name = explicit_sfx if explicit_sfx in _valid_wavs else (prof.get("default_sfx", "whoosh_soft") if idx == 1 else "whoosh_soft")
             if cue_name not in _valid_wavs:
                 cue_name = "whoosh_soft"
+            if cue_name == last_boundary_sfx:
+                cue_name = next((candidate for candidate in rotation_fallbacks if candidate in _valid_wavs and candidate != last_boundary_sfx), "whoosh_soft")
             _add(st + 0.01, cue_name, 0.36 if cue_name == "success_chime" else 0.32)
+            last_boundary_sfx = cue_name
 
         if str(sc.get("visual_type") or "") == "v41_mock_interview_4k" and idx == 1 and dur >= 4.0:
             _add(st + dur * 0.42, "pop_snap", 0.28)

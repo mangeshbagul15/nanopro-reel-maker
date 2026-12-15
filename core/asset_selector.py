@@ -174,7 +174,7 @@ _FONT_REG_FALLBACK = "fonts/DejaVuSans.ttf"
 # Curated real SFX (excludes the generated tone_sine/tone_square test tones).
 _SFX_POOL = {
     "hook": ["riser", "impact_boom", "whoosh_hard", "swoosh_up", "sub_boom", "laser"],
-    "content": ["ui_tick", "key_tick", "pop_snap", "whoosh_soft", "ui_click", "swipe", "notification"],
+    "content": ["ui_tick", "key_tick", "pop_snap", "whoosh_soft", "ui_click", "swipe", "notification", "sticky_pop", "swoosh_down", "zap"],
     "summary": ["success_chime", "sparkle", "bell", "coin", "ui_toggle"],
     "trap": ["error_buzz", "glitch", "alert_ping", "heartbeat", "zap"],
 }
@@ -683,12 +683,20 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         if shape:
             used_motion.add(shape)
 
+    sfx: List[str] = []
+
     def _sfx_for(role: str) -> str:
         key = "trap" if role == "trap" else ("hook" if role == "hook" else ("summary" if role == "summary" else "content"))
         pool = [s for s in _SFX_POOL[key] if s in _SFX_EXISTS]
-        return pool[rng.randrange(len(pool))] if pool else "whoosh"
+        if not pool:
+            return "whoosh"
+        last = sfx[-1] if sfx else ""
+        fresh = [cue for cue in pool if cue != last and cue not in sfx]
+        choices = fresh or [cue for cue in pool if cue != last] or pool
+        return choices[rng.randrange(len(choices))]
 
-    sfx = [_sfx_for(str(r)) for r in scene_roles]
+    for scene_role in scene_roles:
+        sfx.append(_sfx_for(str(scene_role)))
 
     def _brief(a: Optional[Dict[str, Any]]) -> Optional[Dict[str, str]]:
         if not a:

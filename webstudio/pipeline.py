@@ -77,7 +77,10 @@ def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "duration": round(float(sc.get("duration", 5.0)), 2),
                 "narration": str(sc.get("narration") or ""),
                 "engine": str(sc.get("routed_engine") or timeline.get("engine") or "Auto (Topic-Matched)"),
-                "visual_type": str(sc.get("visual_type") or vd.get("layout") or "topic_block"),
+                # ``visual_type`` remains topic_block for New-flow validation;
+                # the user-facing storyboard should show the real per-scene
+                # layout selected by the dynamic router.
+                "visual_type": str(vd.get("layout") or sc.get("visual_type") or "topic_block"),
                 "sfx_cue": str(sc.get("sfx_cue") or "whoosh"),
                 "subtitle": str(vd.get("subtitle") or vd.get("layer_2_diagram") or ""),
                 "code_line": str(vd.get("code_line") or ""),

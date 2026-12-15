@@ -446,12 +446,16 @@ def _estimate_seconds(narration: str) -> float:
 # Kubernetes, RAG or anything typed next.
 _WORDS_PER_SEC = 2.4          # conservative conversational speaking rate
 _MIN_SCENE_SEC = 2.0          # never shorter than one clean caption beat
-_MAX_SCENE_SEC = 11.0         # never one endlessly long scene
+_MAX_SCENE_SEC = 13.0         # allow short-form scenes to fit the 45–55s target window
 _PACE_CEILING: Dict[str, float] = {
-    "short": 45.0, "standard": 90.0, "deep_dive": 210.0, "auto": 120.0,
+    "short": 55.0, "standard": 90.0, "deep_dive": 210.0, "auto": 55.0,
 }
 _SCENE_BOUNDS: Dict[str, Tuple[int, int]] = {
-    "short": (3, 5), "standard": (4, 8), "deep_dive": (6, 12), "auto": (3, 9),
+    "short": (4, 6), "standard": (4, 8), "deep_dive": (6, 12), "auto": (5, 9),
+}
+_PACE_WINDOWS: Dict[str, Tuple[float, float, float]] = {
+    "short": (45.0, 55.0, 50.0),
+    "auto": (45.0, 55.0, 52.0),
 }
 # Relative on-screen time per narrative beat: the opening hook and the closing
 # takeaway stay snappy while the mechanism/execution beats get room to breathe.
@@ -523,11 +527,31 @@ def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, 
             words = len(data.get("blocks") or []) or 3
         seconds = max(_MIN_SCENE_SEC, words / _WORDS_PER_SEC) * _BEAT_PACE.get(beats[idx], 1.0)
         durations.append(max(_MIN_SCENE_SEC, min(_MAX_SCENE_SEC, seconds)))
-    ceiling = _PACE_CEILING.get(str(duration_mode or "auto").lower(), _PACE_CEILING["auto"])
+    mode = str(duration_mode or "auto").lower()
+    ceiling = _PACE_CEILING.get(mode, _PACE_CEILING["auto"])
     total = sum(durations)
     if total > ceiling > 0:
         factor = ceiling / total
         durations = [max(_MIN_SCENE_SEC, min(_MAX_SCENE_SEC, value * factor)) for value in durations]
+    # Default/short reels are intentionally kept in the retention-friendly
+    # 45–55 second window. Scale short scripts up when there is headroom, then
+    # distribute any rounding/clamp remainder across scenes without exceeding
+    # the per-scene maximum.
+    if mode in _PACE_WINDOWS:
+        low, high, preferred = _PACE_WINDOWS[mode]
+        total = sum(durations)
+        target = min(high, max(low, preferred))
+        if total < low:
+            factor = target / max(0.01, total)
+            durations = [min(_MAX_SCENE_SEC, max(_MIN_SCENE_SEC, value * factor)) for value in durations]
+            remaining = target - sum(durations)
+            for idx in range(len(durations)):
+                if remaining <= 0.01:
+                    break
+                room = _MAX_SCENE_SEC - durations[idx]
+                add = min(room, remaining)
+                durations[idx] += add
+                remaining -= add
     for scene, value in zip(scenes, durations):
         scene["duration"] = round(value, 3)
     return round(sum(durations), 3)
@@ -886,9 +910,11 @@ def route_scene_layout(index: int, total: int, role: str = "content", stage: str
         return "cta_summary_card" if any(w in text for w in ("follow", "save", "subscribe", "cta")) else "checklist_takeaway"
     if any(w in text for w in ("log", "logs", "debug", "error", "alert", "incident", "monitor", "check")):
         return "terminal_log_view"
-    if any(w in text for w in ("flow", "pipeline", "stage", "input", "output", "data")):
+    if any(w in text for w in ("flow", "pipeline", "input", "output")):
         return "dag_flow_pipeline"
-    return "step_timeline_card"
+    # When the narration is structurally neutral, rotate safe middle layouts so
+    # a long reel does not show the same card treatment repeatedly.
+    return ("dag_flow_pipeline", "terminal_log_view", "step_timeline_card")[(index - 1) % 3]
 
 
 # Generic presentation variants applied per scene. Each only changes the frame,
