@@ -1021,6 +1021,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     bg_rgba = bg_img.convert("RGBA")
     bg_rgba.alpha_composite(img)
     img = bg_rgba.convert("RGB")
+    motion_profile = str(vd.get("motion_profile") or "")
+    if motion_profile in MOTION_PRIMITIVES:
+        img = _apply_scene_motion(img, motion_profile, accents, p, scene_idx, width, height)
     d = ImageDraw.Draw(img)
 
     # Left-side hardcoded @MangeshDataAI watermark ONLY (all extra header/footer/rail/grid overlays removed)

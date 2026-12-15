@@ -54,6 +54,31 @@ def test_database_topic_renders_distinct_voice_active_scene():
     assert a.tobytes() != b.tobytes()
 
 
+def test_topic_canvas_applies_the_selected_motion_profile(monkeypatch):
+    import core.new_nanopro_renderer as renderer
+
+    applied = []
+
+    def record_motion(img, profile, accents, progress, scene_idx, width, height):
+        applied.append((profile, progress, scene_idx, width, height))
+        return img
+
+    monkeypatch.setattr(renderer, "_apply_scene_motion", record_motion)
+    scene = {
+        "visual_type": "topic_block",
+        "visual_data": {
+            "title": "Motion check",
+            "blocks": [{"label": "Source"}, {"label": "Flow"}],
+            "layout": "pipeline",
+            "palette": ["#070A12", "#111827", "#38BDF8", "#A855F7", "#22D3EE"],
+            "motion_profile": "flow",
+        },
+    }
+    image = renderer._topic_canvas(scene, 0.4, 2, 12, 270, 480)
+    assert image.size == (270, 480)
+    assert applied == [("flow", 0.4, 2, 270, 480)]
+
+
 def test_structured_beats_scale_with_scene_duration_and_align_to_words():
     from core.new_nanopro_flow import align_scene_beats, structured_scene_beats
     from core.new_nanopro_renderer import _voice_beat_index

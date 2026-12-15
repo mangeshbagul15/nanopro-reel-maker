@@ -465,9 +465,9 @@ _PACE_CEILING: Dict[str, float] = {
     "short": 55.0, "standard": 90.0, "deep_dive": 210.0, "auto": 55.0,
 }
 _SCENE_BOUNDS: Dict[str, Tuple[int, int]] = {
-    # Keep the reel inside its existing short-form duration, but use more,
-    # shorter visual beats so scenes feel distinct without extra render passes.
-    "short": (8, 12), "standard": (8, 12), "deep_dive": (10, 12), "auto": (8, 12),
+    # Always plan the supported maximum; the chosen pacing mode controls voice
+    # density and duration, not whether visual beats are omitted.
+    "short": (12, 12), "standard": (12, 12), "deep_dive": (12, 12), "auto": (12, 12),
 }
 _PACE_WINDOWS: Dict[str, Tuple[float, float, float]] = {
     "short": (45.0, 55.0, 50.0),

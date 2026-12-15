@@ -29,5 +29,4 @@ def test_motion_and_icons_are_unique_per_scene():
     assert len(background_ids) == len(set(background_ids))
     assert len(caption_ids) == len(set(caption_ids))
     assert len(icon_ids) == len(set(icon_ids))
-    assert all(2 <= len(group) <= 4 for group in icon_groups)
-    assert len({len(group) for group in icon_groups}) >= 3
+    assert all(len(group) == 4 for group in icon_groups)

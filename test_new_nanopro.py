@@ -12,9 +12,10 @@ from core.new_nanopro_flow import (
 
 
 def test_short_form_scene_count_uses_more_visual_beats():
-    assert _plan_scene_count("One simple topic", "", "auto") == 8
-    assert _plan_scene_count("One simple topic", "", "short") == 8
-    assert _plan_scene_count("One simple topic", "", "deep_dive") == 10
+    assert _plan_scene_count("One simple topic", "", "auto") == 12
+    assert _plan_scene_count("One simple topic", "", "short") == 12
+    assert _plan_scene_count("One simple topic", "", "standard") == 12
+    assert _plan_scene_count("One simple topic", "", "deep_dive") == 12
 
 
 def test_ai_scene_response_requires_valid_json_and_exact_scene_count():
@@ -144,12 +145,15 @@ def test_new_timeline_is_strictly_topic_matched_and_legacy_free():
     assert any("Data" in str(scene["visual_data"]) or "SQL" in str(scene["visual_data"]) for scene in timeline["scenes"])
     layouts = [scene["visual_data"]["layout"] for scene in timeline["scenes"]]
     assert len(layouts) == len(set(layouts))
+    assert len(timeline["scenes"]) == 12
     for key in ("background", "motion", "caption_ui"):
         paths = [scene["visual_data"].get(key) for scene in timeline["scenes"]]
         assert None not in paths
         assert len(paths) == len(set(paths))
     icon_paths = [path for scene in timeline["scenes"] for path in scene["visual_data"].get("icons", [])]
+    assert all(len(scene["visual_data"].get("icons", [])) == 4 for scene in timeline["scenes"])
     assert len(icon_paths) == len(set(icon_paths))
+    assert all(scene["visual_data"].get("motion_profile") for scene in timeline["scenes"])
 
 
 def test_new_timeline_rejects_legacy_engine_markers():
