@@ -1003,6 +1003,13 @@ div[data-testid="stSidebar"] .stTextArea label, div[data-testid="stSidebar"] .st
 }
 @media (max-width: 760px){
   .block-container{ padding:.45rem .65rem 1.5rem; }
+  /* Mobile app shell: Streamlit's native sidebar toggle becomes the burger
+     control; the drawer is wide enough for controls without squeezing text. */
+  div[data-testid="stSidebar"]{ width:min(88vw, 360px) !important; min-width:min(88vw, 360px) !important; z-index:100000; box-shadow:18px 0 45px rgba(0,0,0,.45); }
+  div[data-testid="stSidebar"] > div:first-child{ width:min(88vw, 360px) !important; }
+  div[data-testid="stSidebarCollapseButton"]{ z-index:100001; }
+  div[data-testid="stSidebar"] button{ min-height:2.35rem; }
+  div[data-testid="stSidebar"] .block-container{ padding:.75rem .8rem 1.5rem; overflow-x:hidden; }
   .np-titlebar{ align-items:flex-start; flex-wrap:wrap; padding:10px 11px; margin-bottom:8px; }
   .np-traffic{ display:none; }
   .np-tb-brand{ font-size:14px; }
@@ -1021,12 +1028,22 @@ div[data-testid="stSidebar"] .stTextArea label, div[data-testid="stSidebar"] .st
   .np-phone{ width:min(220px, 72vw); }
   .np-timeline{ overflow-x:auto; }
   .np-tl-grid{ min-width:520px; }
-  .np-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .np-grid{ grid-template-columns:1fr; gap:7px; }
   .np-tile{ padding:8px; }
-  div[data-testid="stHorizontalBlock"]{ flex-wrap:wrap !important; gap:.65rem !important; }
-  div[data-testid="stColumn"]{ min-width:0 !important; }
+  /* All desktop column groups become one card/section below another. */
+  div[data-testid="stHorizontalBlock"]{ flex-direction:column !important; flex-wrap:nowrap !important; align-items:stretch !important; gap:.7rem !important; width:100% !important; }
+  div[data-testid="stHorizontalBlock"] > div[data-testid="column"]{ width:100% !important; min-width:100% !important; flex:1 1 auto !important; }
+  div[data-testid="stColumn"]{ min-width:100% !important; width:100% !important; }
+  div[data-testid="stHorizontalBlock"] > div[data-testid="column"] > div{ width:100% !important; max-width:100% !important; }
+  /* Streamlit widgets and generated cards must never escape their parent. */
+  .np-card,.np-story,.np-scene,.np-scene-info,.np-topbar,.np-titlebar,.np-status,.np-tree,
+  [data-testid="stVerticalBlock"], [data-testid="stExpander"], [data-testid="stDataFrame"]{ min-width:0 !important; max-width:100% !important; overflow-wrap:anywhere; }
+  .np-scene-title,.np-scene-line,.np-scene-meta,.np-tile-name,.np-tile-path,.np-s-chip,.np-empty,
+  [data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"]{ overflow-wrap:anywhere !important; word-break:break-word !important; max-width:100%; }
+  textarea,input,[data-baseweb="select"], [data-testid="stTextInput"] input{ max-width:100% !important; box-sizing:border-box !important; }
+  textarea{ min-height:78px !important; }
+  [data-testid="stDataFrame"]{ overflow-x:auto !important; }
   .stTabs [data-baseweb="tab"]{ font-size:11px; padding-left:8px; padding-right:8px; }
-  div[data-testid="stSidebar"] .block-container{ padding:.7rem .7rem 1.5rem; }
 }
 @media (max-width: 480px){
   .np-tb-brand span{ display:none; }
@@ -1036,7 +1053,11 @@ div[data-testid="stSidebar"] .stTextArea label, div[data-testid="stSidebar"] .st
   .np-role{ display:block; width:max-content; margin:4px 0 0; }
   .np-phone{ width:min(205px, 78vw); }
   .stButton>button{ min-height:2.55rem; font-size:12px; }
-  div[data-testid="stMetric"]{ padding:.55rem .4rem; }
+  div[data-testid="stMetric"]{ padding:.55rem .4rem; width:100%; }
+  .np-timeline{ padding-left:8px; padding-right:8px; }
+  .np-timeline-top{ align-items:flex-start; flex-direction:column; }
+  .np-tl-legend{ flex-wrap:wrap; gap:7px 10px; }
+  .np-tl-subtitle{ display:block; margin:3px 0 0; }
 }
 </style>
 """,
