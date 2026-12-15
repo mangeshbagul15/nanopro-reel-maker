@@ -22,7 +22,7 @@ import random
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from core import asset_embed
 
@@ -546,7 +546,7 @@ def _font_entry(fonts: List[Dict[str, Any]], rng: random.Random) -> Dict[str, st
     return {"path": str(reg_path), "bold_path": str(bold_path), "name": stem}
 
 
-def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequence[str] = (), notes: str = "", archetypes: Sequence[str] = (), variety: bool = False) -> Dict[str, Any]:
+def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequence[str] = (), notes: str = "", archetypes: Sequence[str] = (), variety: bool = False, scene_contexts: Sequence[Mapping[str, Any]] = ()) -> Dict[str, Any]:
     """Choose the palette/background/icons/motion/captions/font/SFX for a topic.
 
     ``roles`` are the per-scene narrative roles (hook/content/summary/trap) and
@@ -582,6 +582,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     n = max(1, int(scene_count))
     scene_roles = list(roles) or ["content"] * n
     scene_arch = list(archetypes) or [""] * n
+    scene_context_list = list(scene_contexts or ())
     beats = [_scene_beat(i, scene_roles[i], n) for i in range(n)]
 
     # Palettes: the New flow's canvas assumes a dark stage, so prefer dark-base
@@ -612,28 +613,32 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
 
     font = _font_entry(_indexed().get("fonts", []), rng)
 
-    # Icons: nearest-neighbour shortlist by embedding, filled best-first so the
-    # most relevant icons for the topic come first (name/tag words included). Four
-    # icons are chosen per scene; the opening hook skips end/CTA icons so it never
-    # leads with a subscribe/follow glyph.
+    # Icons: rank separately for every scene using its title/narration/action
+    # context. A global topic shortlist followed by ``icons[idx * 4: ...]`` made
+    # every scene inherit the same pipeline icon family even when the narration
+    # changed from logs to alerts or backup.
     icon_pool = _indexed().get("icons", [])
     if negative:
         icon_pool = [a for a in icon_pool if not _is_negative(a, negative)]
-    if str(query).strip():
-        icon_sims = _embedder().similarities(query, [a.get("asset_id") for a in icon_pool])
-        icon_pool = sorted(icon_pool, key=lambda a: icon_sims.get(a.get("asset_id"), -1.0), reverse=True)
     icons: List[Dict[str, Any]] = []
-    for role in scene_roles:
+    icons_by_scene: List[List[Dict[str, Any]]] = []
+    used_icons: set = set()
+    for idx, role in enumerate(scene_roles):
+        context = scene_context_list[idx] if idx < len(scene_context_list) else {}
+        scene_text = " ".join(
+            str(context.get(key) or "") for key in ("title", "stage", "narration", "subtitle", "archetype")
+        ).strip()
+        scene_query = f"{topic} {scene_text}".strip()
+        scene_tokens = topic_tokens(scene_query)
         pool = [a for a in icon_pool if not _is_cta(a)] if str(role) == "hook" else icon_pool
-        added = 0
-        for a in pool:
-            if added >= 4:
+        scene_icons: List[Dict[str, Any]] = []
+        for _ in range(4):
+            icon = _pick(pool, scene_tokens, rng, used_icons, scene_query, negative)
+            if not icon:
                 break
-            if a.get("asset_id") in used:
-                continue
-            used.add(a.get("asset_id"))
-            icons.append(a)
-            added += 1
+            scene_icons.append(icon)
+            icons.append(icon)
+        icons_by_scene.append(scene_icons)
 
     def _caption_for(role: str) -> Optional[Dict[str, Any]]:
         key = "trap" if role == "trap" else ("hook" if role == "hook" else ("summary" if role == "summary" else "content"))
@@ -660,12 +665,19 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     # the reel keeps moving instead of looping one effect across scenes.
     motion_list: List[Optional[Dict[str, Any]]] = []
     used_motion: set = set()
+    used_motion_ids: set = set()
     for i in range(n):
         arch = str(scene_arch[i]) if str(scene_arch[i]) in _ARCHETYPE_MOTION else "pipeline"
         fam = list(dict.fromkeys(list(_BEAT_MOTION.get(beats[i], ())) + list(_ARCHETYPE_MOTION[arch])))
         avoid = set(used_motion)
-        entry = _pick(_filter("3d_motion", colors=colors, family=fam), tokens, rng, used, query, negative, avoid) \
-            or _pick(_filter("3d_motion", colors=colors), tokens, rng, used, query, negative, avoid)
+        motion_query = query
+        if i < len(scene_context_list):
+            context = scene_context_list[i]
+            motion_query = f"{query} {context.get('title', '')} {context.get('stage', '')} {context.get('narration', '')}".strip()
+        candidates = _filter("3d_motion", colors=colors, family=fam)
+        entry = _pick(candidates, topic_tokens(motion_query), rng, used_motion_ids, motion_query, negative, avoid)
+        if entry is None:
+            entry = _pick(_filter("3d_motion", colors=colors), topic_tokens(motion_query), rng, used_motion_ids, motion_query, negative, avoid)
         motion_list.append(entry)
         shape = _shape_tag(entry, _MOTION_SHAPE_TAGS)
         if shape:
@@ -692,6 +704,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         "backgrounds": [_brief(a) for a in backgrounds],
         "font": font,
         "icons": [_brief(a) for a in icons],
+        "icons_by_scene": [[_brief(a) for a in group] for group in icons_by_scene],
         "captions_ui": [_brief(a) for a in captions],
         "motion": [_brief(a) for a in motion_list],
         "sfx": sfx,

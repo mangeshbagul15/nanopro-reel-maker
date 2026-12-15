@@ -262,7 +262,25 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
     roles = ["trap" if scene.get("risk_alerts") else str(scene.get("role") or "content") for scene in scenes]
     archetypes = [str((scene.get("visual_data") or {}).get("archetype") or "") for scene in scenes]
     variety = bool((tone or {}).get("variety"))
-    selection = select_reel_assets(topic, domain, len(scenes), roles=roles, notes=notes, archetypes=archetypes, variety=variety)
+    scene_contexts = [
+        {
+            "title": str((scene.get("visual_data") or {}).get("title") or scene.get("title") or ""),
+            "stage": str((scene.get("visual_data") or {}).get("subtitle") or ""),
+            "narration": str(scene.get("narration") or ""),
+            "archetype": archetypes[idx] if idx < len(archetypes) else "",
+        }
+        for idx, scene in enumerate(scenes)
+    ]
+    selection = select_reel_assets(
+        topic,
+        domain,
+        len(scenes),
+        roles=roles,
+        notes=notes,
+        archetypes=archetypes,
+        variety=variety,
+        scene_contexts=scene_contexts,
+    )
     palette = selection["palette"]
     palette_list = [palette[k] for k in ("base", "surface", "primary", "secondary", "accent")]
     if tone:
@@ -283,7 +301,8 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
         data["background"] = (background or {}).get("path")
         data["font"] = selection["font"]["path"]
         data["font_bold"] = selection["font"]["bold_path"]
-        data["icons"] = [i["path"] for i in selection["icons"][idx * 4: idx * 4 + 4] if i]
+        scene_icons = (selection.get("icons_by_scene") or [])[idx] if idx < len(selection.get("icons_by_scene") or []) else []
+        data["icons"] = [i["path"] for i in scene_icons if i]
         data["icon"] = data["icons"][0] if data["icons"] else None
         motion = selection["motion"][idx] if idx < len(selection["motion"]) else None
         data["motion"] = (motion or {}).get("path")
