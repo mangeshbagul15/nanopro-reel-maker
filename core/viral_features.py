@@ -137,6 +137,21 @@ def build_viral_pack(
             "angle": ["Hook + definition", "How it works", "Real example", "Common mistake", "Interview challenge", "Myth buster", "Cost and trade-offs", "Production checklist", "Tool comparison", "Case study", "Quiz recap", "Next steps"][i],
         })
     description = f"{chosen}\n\nIn this reel, we break down {t} with a practical example. {cta}"
+    thumbnail_variants = [
+        {"variant": "A", "headline": t[:34].upper(), "style": "High-contrast keyword + expressive reaction", "accent": "electric lime"},
+        {"variant": "B", "headline": "THE TRUTH ABOUT " + t[:23].upper(), "style": "Question card + before/after visual", "accent": "signal orange"},
+    ]
+    platform_rules = {
+        "Instagram Reels": {"caption": "Lead with the hook; use 3–8 focused hashtags; design for sound-off."},
+        "YouTube Shorts": {"caption": "Put the searchable phrase in the first line; end with a subscribe CTA."},
+        "TikTok": {"caption": "Use a spoken keyword, a comment prompt, and a fast loop ending."},
+        "LinkedIn": {"caption": "Open with a practical insight; add a professional takeaway and save CTA."},
+    }
+    trend_score = min(98, 58 + len(_topic_words(t)) * 4 + (8 if "AI" in t.upper() else 0) + (5 if "MCP" in t.upper() else 0))
+    calendar = [{"day": f"Day {i + 1}", "format": x, "goal": y} for i, (x, y) in enumerate([
+        ("Hook + explainer", "Reach"), ("Comment reply", "Conversation"), ("Quiz / poll", "Retention"),
+        ("Behind the scenes", "Trust"), ("Myth buster", "Shares"), ("Case study", "Authority"), ("Recap + next episode", "Series return"),
+    ])]
     return {
         "topic": t,
         "platform": platform,
@@ -151,4 +166,8 @@ def build_viral_pack(
         "series": series,
         "script_beats": ["0–2s hook", "2–8s direct answer", "8–25s visual example", "25–35s takeaway", f"CTA: {cta}"],
         "safe_zone": "Keep key text inside the 9:16 center safe zone; captions must remain readable without sound.",
+        "thumbnail_variants": thumbnail_variants,
+        "platform_rules": platform_rules.get(platform, platform_rules["Instagram Reels"]),
+        "trend_score": trend_score,
+        "content_calendar": calendar,
     }

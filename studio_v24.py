@@ -1295,6 +1295,13 @@ with center:
         st.caption(f"Answer: {quiz['answer']} · {quiz['cta']}")
         st.markdown("#### Series planner")
         st.dataframe(viral_pack["series"], use_container_width=True, hide_index=True)
+        st.markdown("#### A/B thumbnail concepts")
+        st.dataframe(viral_pack["thumbnail_variants"], use_container_width=True, hide_index=True)
+        st.markdown("#### Platform rule and trend score")
+        st.info(viral_pack["platform_rules"]["caption"])
+        st.metric("Topic trend-fit score", f"{viral_pack['trend_score']}/100")
+        st.markdown("#### 7-day content calendar")
+        st.dataframe(viral_pack["content_calendar"], use_container_width=True, hide_index=True)
         st.caption(viral_pack["safe_zone"])
 
     with tab_monitor:
