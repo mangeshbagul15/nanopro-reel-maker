@@ -205,7 +205,7 @@ def render_final_reel(
 
     valid_sfx: List[Dict[str, Any]] = []
     if sfx_events:
-        for ev in sfx_events[:16]:
+        for ev in sfx_events[:48]:
             s_name = str(ev.get("sfx") or "").strip().lower()
             s_file = SFX_DIR / f"{s_name}.wav"
             if s_file.exists():

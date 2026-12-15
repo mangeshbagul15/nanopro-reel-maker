@@ -1077,6 +1077,27 @@ def collect_sfx_timeline(
             w for w in all_words
             if st - 0.1 <= float(w.get("start", 0.0)) <= st + dur + 0.1
         ]
+        # Soft ticks mark the same choreography boundaries that advance the
+        # scene's four visual beats. Use real aligned word starts, never guessed
+        # beat spacing; skip the first trigger because the scene-opening cue covers it.
+        triggers = (sc.get("choreography") or {}).get("triggers", [])
+        word_cursor = 0
+        tick_count = 0
+        for trigger in triggers[:4]:
+            keyword = "".join(ch for ch in str(trigger.get("keyword", "")).lower() if ch.isalnum() or "\u0900" <= ch <= "\u097f")
+            if not keyword:
+                continue
+            for word_idx in range(word_cursor, len(sc_words)):
+                word = "".join(ch for ch in str(sc_words[word_idx].get("word", "")).lower() if ch.isalnum() or "\u0900" <= ch <= "\u097f")
+                if keyword in word or word in keyword:
+                    word_cursor = word_idx + 1
+                    if tick_count > 0:
+                        _add(float(sc_words[word_idx].get("start", st)) + 0.015, "ui_tick", 0.16)
+                        tick_count += 1
+                    else:
+                        tick_count = 1
+                    break
+
         acts = extract_spoken_actions(sc, dur, sc_words)
         for act in acts[:2]:
             verb = str(act.get("verb") or "")
@@ -1093,5 +1114,5 @@ def collect_sfx_timeline(
 
     # Sort chronologically and scale clean upper cap smoothly for multi-scene deep dives
     events.sort(key=lambda e: e["time"])
-    max_sfx = min(24, max(12, len(aligned_scenes) * 2))
+    max_sfx = min(48, max(16, len(aligned_scenes) * 4))
     return events[:max_sfx]
