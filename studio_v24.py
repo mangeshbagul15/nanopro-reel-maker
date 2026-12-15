@@ -1205,6 +1205,28 @@ with st.sidebar:
     generate_clicked = st.button("Generate AI Video Blueprint (JSON)", type="primary", use_container_width=True)
 
     st.markdown("---")
+    st.markdown("### ⚡ Compute & Studio Switcher")
+    if IS_LOCAL:
+        st.success("🟢 Active: **Local RTX 3050 Studio (:8502)**")
+        c_sw1, c_sw2 = st.columns(2)
+        with c_sw1:
+            st.link_button("🎛️ Classic (:8501)", "http://localhost:8501", use_container_width=True)
+        with c_sw2:
+            st.link_button("🌐 Cloud v2.5", "https://nanopro-reel-maker-8502.streamlit.app/", use_container_width=True)
+    else:
+        st.info("☁️ Active: **Online Cloud Studio (v2.5)**")
+        c_sw1, c_sw2 = st.columns(2)
+        with c_sw1:
+            st.link_button("⚡ Local v2.5 (:8502)", "http://localhost:8502", type="primary", use_container_width=True)
+        with c_sw2:
+            st.link_button("🎛️ Classic (:8501)", "http://localhost:8501", use_container_width=True)
+        st.link_button("🌐 Classic Cloud Studio", "https://nanopro-reel-maker.streamlit.app/", use_container_width=True)
+        st.caption(
+            "⚡ Local Studio auto-starts at login (`install-autostart.bat`). "
+            "If stopped, double-click `Start-Studio.bat` then click a Local button above."
+        )
+
+    st.markdown("---")
     st.markdown('<div class="field-label" style="font-size:11.5px;font-weight:600;color:#8da0bd">'
                 f'Assets Tree (manifest.json) · <span class="np-chip-mini">{manifest.get("total_indexed", len(manifest.get("assets", [])))}</span></div>',
                 unsafe_allow_html=True)

@@ -1,8 +1,7 @@
 """Streamlit app entry point (app_new.py).
 
-Serves the new "NanoPro Reel Maker v2.4 (Enterprise Edition)" dashboard
-defined in studio_v24.py. The previous app_new.py code is preserved
-untouched in app_new_classic.py.
+Serves the "NanoPro Reel Maker v2.5 (Enterprise Edition)" dashboard
+defined in studio_v24.py alongside Classic Studio in app.py.
 """
 import runpy
 from pathlib import Path
