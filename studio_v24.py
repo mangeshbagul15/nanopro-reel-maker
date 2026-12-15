@@ -1,4 +1,4 @@
-"""NanoPro Reel Maker v2.4 (Enterprise Edition) — Streamlit dashboard.
+"""NanoPro Reel Maker v2.5.0 (Enterprise Edition) — Streamlit dashboard.
 
 A fresh, standalone Streamlit front-end that mirrors the 3-panel enterprise
 studio (left config rail · centre storyboard + timeline · right 9:16 preview)
@@ -56,6 +56,8 @@ IS_LOCAL = sys.platform == "win32"
 MANIFEST_PATH = BASE_DIR / "assets" / "manifest.json"
 CONFIG_PATH = BASE_DIR / "config.json"
 DEFAULT_BRAND_WATERMARK = "Projects / @MangeshDataAI"
+APP_VERSION = "2.5.0"
+APP_EDITION = "Enterprise"
 
 TIMELINE_LANES: List[Tuple[str, str]] = [
     ("▤", "Layer 1: Ambient BG"),
@@ -447,7 +449,7 @@ def svg_preview(topic: str, notes: str = "") -> str:
 <rect x="70" y="700" width="340" height="40" rx="10" fill="rgba(6,12,24,0.85)" stroke="rgba(255,255,255,0.14)"/>
 <text x="240" y="725" text-anchor="middle" fill="#eaf2ff" font-size="13">{esc(trunc(caption, 40))}</text>
 <text x="24" y="34" fill="{esc(accent)}" font-size="11">{esc(domain_label.upper())} · {esc(intent_label.upper())}</text>
-<text x="24" y="828" fill="{esc(accent)}" font-size="11">NANOPRO v2.4 · {esc(style_note.upper())}</text>
+<text x="24" y="828" fill="{esc(accent)}" font-size="11">NANOPRO v{APP_VERSION} · {esc(style_note.upper())}</text>
 </svg>'''
 
 
@@ -726,10 +728,10 @@ def edge_voice_pool(lang_label: str, mode_label: str) -> List[Dict[str, Any]]:
 # Page
 # ---------------------------------------------------------------------------
 st.set_page_config(
-    page_title="NanoPro Reel Maker v2.4 (Enterprise Edition)",
+    page_title=f"NanoPro Reel Maker · v{APP_VERSION}",
     page_icon="🎬",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 st.markdown(
@@ -750,7 +752,10 @@ div[data-testid="stSidebar"] .block-container{ padding-top:1rem; }
   background:linear-gradient(180deg,#0d1526,#0a1120); border:1px solid var(--border); border-radius:12px; }
 .np-traffic{ display:flex; gap:8px; } .np-dot{ width:12px; height:12px; border-radius:50%; display:inline-block; }
 .np-dot.red{background:#ff5f57}.np-dot.amber{background:#febc2e}.np-dot.green{background:#28c840}
+.np-tb-brand{ display:flex; align-items:baseline; gap:6px; white-space:nowrap; color:#eaf2ff; font-size:14px; }
+.np-tb-brand span{ color:#91a5c4; font-size:12px; font-weight:600; }
 .np-tb-title{ flex:1; text-align:center; font-size:12.5px; font-weight:600; color:#cfdcef; letter-spacing:.2px; }
+.np-version{ color:#9bdcff; background:rgba(56,189,248,.10); border:1px solid rgba(56,189,248,.25); border-radius:999px; padding:3px 8px; font-size:10px; font-weight:700; white-space:nowrap; }
 .np-conn{ display:flex; align-items:center; gap:7px; font-size:11.5px; color:var(--muted); }
 .np-conn i{ width:8px;height:8px;border-radius:50%;background:var(--green); box-shadow:0 0 8px var(--green); display:inline-block; }
 
@@ -855,7 +860,53 @@ div[data-testid="stSidebar"] .stRadio label, div[data-testid="stSidebar"] .stSel
 div[data-testid="stSidebar"] .stTextArea label, div[data-testid="stSidebar"] .stTextInput label{ font-size:12px; color:#a9bdd6; }
 .stButton>button[kind="primary"]{ background:linear-gradient(100deg,#22d3ee,#38bdf8 45%,#7c8cff); border:0; color:#04121f; font-weight:700; }
 .stButton>button{ border-radius:9px; }
-.stTabs [data-baseweb="tab-list"]{ gap:6px; }
+.stTabs [data-baseweb="tab-list"]{ gap:6px; overflow-x:auto; scrollbar-width:thin; }
+.stTabs [data-baseweb="tab"]{ white-space:nowrap; }
+
+/* Responsive layout: keep the studio usable without horizontal scrolling. */
+@media (max-width: 1100px){
+  .block-container{ padding-left:.8rem; padding-right:.8rem; }
+  .np-titlebar{ gap:9px; }
+  .np-tb-title{ font-size:11.5px; }
+  .np-phone{ width:min(236px, 54vw); }
+}
+@media (max-width: 760px){
+  .block-container{ padding:.45rem .65rem 1.5rem; }
+  .np-titlebar{ align-items:flex-start; flex-wrap:wrap; padding:10px 11px; margin-bottom:8px; }
+  .np-traffic{ display:none; }
+  .np-tb-brand{ font-size:14px; }
+  .np-tb-title{ order:5; flex-basis:100%; text-align:left; font-size:11px; color:#91a5c4; }
+  .np-version{ margin-left:auto; }
+  .np-conn{ font-size:10px; }
+  .np-topbar{ gap:7px; padding:9px 10px; overflow:hidden; }
+  .np-crumbs{ min-width:0; width:100%; overflow-x:auto; white-space:nowrap; padding-bottom:2px; font-size:11px; }
+  .np-chips{ width:100%; margin-left:0; gap:5px; }
+  .np-chip{ font-size:9.5px; padding:4px 7px; }
+  .np-card{ padding:10px; border-radius:10px; }
+  .np-scene{ align-items:flex-start; padding:9px; gap:9px; }
+  .np-thumb{ width:52px; height:38px; flex-basis:52px; font-size:16px; }
+  .np-scene-title{ font-size:12px; }
+  .np-scene-line,.np-scene-meta{ font-size:10.5px; gap:5px; }
+  .np-phone{ width:min(220px, 72vw); }
+  .np-timeline{ overflow-x:auto; }
+  .np-tl-grid{ min-width:520px; }
+  .np-grid{ grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .np-tile{ padding:8px; }
+  div[data-testid="stHorizontalBlock"]{ flex-wrap:wrap !important; gap:.65rem !important; }
+  div[data-testid="stColumn"]{ min-width:0 !important; }
+  .stTabs [data-baseweb="tab"]{ font-size:11px; padding-left:8px; padding-right:8px; }
+  div[data-testid="stSidebar"] .block-container{ padding:.7rem .7rem 1.5rem; }
+}
+@media (max-width: 480px){
+  .np-tb-brand span{ display:none; }
+  .np-version{ font-size:9px; }
+  .np-conn{ margin-left:auto; }
+  .np-grid{ grid-template-columns:1fr; }
+  .np-role{ display:block; width:max-content; margin:4px 0 0; }
+  .np-phone{ width:min(205px, 78vw); }
+  .stButton>button{ min-height:2.55rem; font-size:12px; }
+  div[data-testid="stMetric"]{ padding:.55rem .4rem; }
+}
 </style>
 """,
     unsafe_allow_html=True,
@@ -873,7 +924,9 @@ st.session_state.setdefault("logs", [])
 st.markdown(
     f'<div class="np-titlebar"><div class="np-traffic"><span class="np-dot red"></span>'
     f'<span class="np-dot amber"></span><span class="np-dot green"></span></div>'
-    f'<div class="np-tb-title">NanoPro Reel Maker v2.4 (Enterprise Edition) — AI Video Generation Studio</div>'
+    f'<div class="np-tb-brand"><strong>NanoPro</strong><span>Reel Maker</span></div>'
+    f'<div class="np-tb-title">AI Video Generation Studio</div>'
+    f'<span class="np-version">v{APP_VERSION}</span>'
     f'<div class="np-conn"><i></i>pipeline ready</div></div>',
     unsafe_allow_html=True,
 )
@@ -882,8 +935,8 @@ st.markdown(
 # LEFT RAIL — configuration (sidebar)
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown('<div style="font-size:20px;font-weight:800;font-style:italic;color:#eaf2ff">🎬 NanoPro</div>'
-                '<div style="font-size:13px;font-weight:700;color:#cdd9ee;margin-bottom:8px">Reel Maker · v2.4 Enterprise</div>',
+    st.markdown(f'<div style="font-size:20px;font-weight:800;font-style:italic;color:#eaf2ff">🎬 NanoPro</div>'
+                f'<div style="font-size:13px;font-weight:700;color:#cdd9ee;margin-bottom:8px">Reel Maker · v{APP_VERSION} {APP_EDITION}</div>',
                 unsafe_allow_html=True)
 
     with st.expander("🔑 AI Director API Keys", expanded=not (GEMINI_API_KEY or GROQ_API_KEY)):

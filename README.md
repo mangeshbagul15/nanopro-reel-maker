@@ -106,7 +106,7 @@ nanopro-reel-maker/
 | Service | App | Entry file | Start script |
 |---|---|---|---|
 | `nanopro-reel-maker` | **OLD** — Classic Studio | `app.py` | `start.sh` |
-| `nanopro-new-reel-maker` | **NEW** — Reel Maker v2.4 (Enterprise) | `studio_v24.py` | `start_new.sh` |
+| `nanopro-new-reel-maker` | **CURRENT** — Reel Maker v2.5.0 (Enterprise, responsive UI) | `studio_v24.py` | `start_new.sh` |
 | `nanopro-webstudio` | NanoPro Web Studio (FastAPI, Docker) | `webstudio/server.py` | `Dockerfile` |
 
 Local equivalents: `streamlit run app.py` (old) and `streamlit run studio_v24.py` (new).

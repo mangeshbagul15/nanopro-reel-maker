@@ -1,4 +1,4 @@
-"""NanoPro Reel Maker v2.4 (Enterprise Edition) — FastAPI web studio server.
+"""NanoPro Reel Maker v2.5.0 (Enterprise Edition) — FastAPI web studio server.
 
 Serves the custom 3-panel dashboard (``webstudio/frontend``) and exposes the
 real pipeline (blueprint -> voice -> frames -> MP4) as JSON + background jobs.
@@ -45,7 +45,7 @@ FRONTEND_DIR = Path(__file__).resolve().parent / "frontend"
 SAMPLE_SCENES = BASE_DIR / "scenes.json"
 CONFIG_JSON = BASE_DIR / "config.json"
 
-app = FastAPI(title="NanoPro Reel Maker v2.4", version="2.4.0")
+app = FastAPI(title="NanoPro Reel Maker", version="2.5.0")
 # The asset manifest is multi-megabyte (100k+ assets) and is fetched whole by the
 # dashboard's asset browser; gzip keeps that payload small on the wire.
 app.add_middleware(GZipMiddleware, minimum_size=1024)
@@ -123,7 +123,7 @@ def _safe_asset_path(rel: str) -> Optional[Path]:
 # ---------------------------------------------------------------------------
 @app.get("/api/health")
 def health() -> Dict[str, Any]:
-    return {"ok": True, "app": "NanoPro Reel Maker", "version": "2.4.0", "engine": "auto_topic_matched"}
+    return {"ok": True, "app": "NanoPro Reel Maker", "version": "2.5.0", "engine": "auto_topic_matched"}
 
 
 @app.get("/api/options")

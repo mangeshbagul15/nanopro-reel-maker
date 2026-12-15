@@ -1,4 +1,4 @@
-# NanoPro Reel Maker v2.4 — NanoPro Web Studio (FastAPI + static dashboard)
+# NanoPro Reel Maker v2.5.0 — NanoPro Web Studio (FastAPI + static dashboard)
 # Deploy on Render / Railway / Fly.io / any Docker host.
 FROM python:3.11-slim
 
