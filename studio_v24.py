@@ -684,9 +684,17 @@ def timeline_html(rows: List[Dict[str, Any]]) -> str:
 def assets_tree_html(manifest: Dict[str, Any]) -> str:
     folders = manifest_folders(manifest)
     assets = manifest.get("assets", [])
+    category_meta = manifest.get("categories") if isinstance(manifest.get("categories"), dict) else {}
     out: List[str] = ['<div class="np-tree">']
     for f in folders:
         items = [a for a in assets if asset_kind(a) == f.get("kind")]
+        meta = category_meta.get(f.get("kind"), {}) if isinstance(category_meta, dict) else {}
+        indexed_count = meta.get("count_expected") if isinstance(meta, dict) else None
+        try:
+            indexed_count = int(indexed_count)
+        except (TypeError, ValueError):
+            indexed_count = len(items)
+        count_label = str(indexed_count) if indexed_count == len(items) else f"{indexed_count:,} indexed · {len(items)} shown"
         rows = "".join(
             f'<div class="np-tree-item"><span class="np-ic">{"T" if asset_kind(a) == "fonts" else "•"}</span>{esc(asset_name(a))}</div>'
             for a in items[:40]
@@ -695,7 +703,7 @@ def assets_tree_html(manifest: Dict[str, Any]) -> str:
         out.append(
             f'<details class="np-tree-folder"{open_attr}><summary><span class="np-caret">▶</span>'
             f'<span class="np-ic">{esc(f.get("icon", "▸"))}</span>{esc(f.get("label"))}'
-            f'<span class="np-chip-mini">{len(items)}</span></summary><div class="np-tree-items">{rows}</div></details>'
+            f'<span class="np-chip-mini" title="Full manifest count; only bounded samples are rendered below">{esc(count_label)}</span></summary><div class="np-tree-items">{rows}</div></details>'
         )
     out.append("</div>")
     return "".join(out)
