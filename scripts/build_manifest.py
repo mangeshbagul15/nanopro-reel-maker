@@ -198,7 +198,7 @@ def build_manifests() -> dict:
         "project": "NanoPro Reel Maker",
         "handle": "@MangeshDataAI",
         "base_dir": "assets/",
-        "total_assets_target": 120000,
+        "total_assets_target": max(120000, len(assets_list)),
         "per_category_capacity": 3000,
         "total_indexed": len(assets_list),
         "selection_policy": {
@@ -230,7 +230,7 @@ def build_manifests() -> dict:
 
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
     (ASSETS_DIR / "manifest.json").write_text(
-        json.dumps(full_manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        json.dumps(full_manifest, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
     (ASSETS_DIR / "manifest_compact.json").write_text(
         json.dumps(compact_list, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
 

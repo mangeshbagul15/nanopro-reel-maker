@@ -1926,7 +1926,7 @@ def build_backgrounds() -> list[dict]:
 # builder crosses every category with every topic (suitable match) x colour
 # variants, so the filename-derived manifest indexes each asset under its
 # category *and* topic.
-LIB_VARIANTS = 4  # colour variants per (category x topic) -> 308 assets / category
+LIB_VARIANTS = 12  # threefold variants per (category x topic) -> 924 assets / category
 
 
 def _libsvg(w: int, h: int, body: str) -> str:
@@ -2141,7 +2141,7 @@ def build_library() -> list[dict]:
             supp = "_".join(_supp_tokens(sc_tags))
             for vi in range(LIB_VARIANTS):
                 cslug, chex, cmood, ctags = SCENE_COLORS[(ti + vi + len(slug)) % len(SCENE_COLORS)]
-                stem = "_".join([slug, sc_slug, cslug] + ([supp] if supp else []))
+                stem = "_".join([slug, sc_slug, cslug, f"v{vi + 1:02d}"] + ([supp] if supp else []))
                 dark = (ti + vi) % 5 != 0
                 (folder / f"{stem}.svg").write_text(render(chex, dark), encoding="utf-8")
                 entries.append({
