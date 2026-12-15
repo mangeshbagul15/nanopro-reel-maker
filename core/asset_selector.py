@@ -392,22 +392,30 @@ def _seed(topic: str, domain: str) -> int:
 
 _EMBEDDER: Optional[asset_embed.AssetEmbedder] = None
 _EMBEDDER_SIGNATURE: Optional[tuple] = None
+_EMBED_CATEGORIES = frozenset({"theme_palettes", "backgrounds", "icons", "captions_ui", "3d_motion"})
+_EMBED_CATEGORY_CAP = 768
 
 
 def _embedder() -> asset_embed.AssetEmbedder:
-    """Lazily build the vector index over every manifest asset.
+    """Lazily build a bounded vector index over runtime-ranked asset families.
 
-    The index is rebuilt when ``manifest.json`` changes, so the search space can
-    never drift from the assets actually on disk.
+    The full manifest remains available to deterministic category filtering, but
+    embedding every asset is needlessly expensive for Cloud runtimes: the New
+    flow only ranks five visual families semantically. Capping each of those
+    families keeps the index representative while preventing a multi-gigabyte
+    allocation when the expanded 254k manifest is loaded.
     """
     global _EMBEDDER, _EMBEDDER_SIGNATURE
     signature = manifest_signature()
     if _EMBEDDER is None or _EMBEDDER_SIGNATURE != signature:
-        items = [
-            (a.get("asset_id"), asset_embed.asset_text(a))
-            for assets in _indexed().values()
-            for a in assets
-        ]
+        items = []
+        for category in sorted(_EMBED_CATEGORIES):
+            assets = _indexed().get(category, [])
+            # Keep deterministic coverage across the category rather than always
+            # selecting only the first generated variants.
+            step = max(1, len(assets) // _EMBED_CATEGORY_CAP)
+            sampled = assets[::step][:_EMBED_CATEGORY_CAP]
+            items.extend((a.get("asset_id"), asset_embed.asset_text(a)) for a in sampled)
         _EMBEDDER = asset_embed.AssetEmbedder(items)
         _EMBEDDER_SIGNATURE = signature
     return _EMBEDDER
@@ -450,6 +458,11 @@ def _pick(candidates: List[Dict[str, Any]], tokens: Sequence[str], rng: random.R
         top_score = max((s for s, _ in scored), default=0)
         ranked = [a for s, a in scored if s == top_score] + [a for s, a in scored if s != top_score]
     pool = ranked[: min(len(ranked), 6)] if str(query).strip() else ranked
+    # A bounded semantic index can make several scene queries share the same
+    # top-six candidates. Expand only when that shortlist is exhausted so the
+    # anti-repetition ladder still has unused choices across a reel.
+    if used and pool and not any(a.get("asset_id") not in used for a in pool):
+        pool = ranked
 
     def _choose(bucket: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
         return bucket[rng.randrange(len(bucket))] if bucket else None
