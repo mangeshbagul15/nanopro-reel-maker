@@ -847,6 +847,31 @@ def _archetype_rotation(notes: str, variety: bool) -> int:
     return int(hashlib.sha256(str(notes or "").encode("utf-8")).hexdigest()[:6], 16)
 
 
+SCENE_LAYOUT_ARCHETYPES = (
+    "hero_alert_card", "split_vs_hook", "dag_flow_pipeline", "terminal_log_view",
+    "step_timeline_card", "checklist_takeaway", "cta_summary_card",
+)
+
+
+def route_scene_layout(index: int, total: int, role: str = "content", stage: str = "", narration: str = "", prefer_compare: bool = False) -> str:
+    """Choose a visual layout from the scene's narrative job, not its topic.
+
+    The router intentionally uses structural cues (position, role and action
+    words) so it works for any engineering topic. Renderer support is kept
+    behind the existing topic canvas and unknown values still fall back safely.
+    """
+    text = f"{stage} {narration}".lower()
+    if index <= 0 or str(role).lower() == "hook":
+        return "split_vs_hook" if prefer_compare or any(w in text for w in (" vs ", "versus", "compare", "difference")) else "hero_alert_card"
+    if index >= max(0, total - 1) or str(role).lower() in {"summary", "cta", "takeaway"}:
+        return "cta_summary_card" if any(w in text for w in ("follow", "save", "subscribe", "cta")) else "checklist_takeaway"
+    if any(w in text for w in ("log", "logs", "debug", "error", "alert", "incident", "monitor", "check")):
+        return "terminal_log_view"
+    if any(w in text for w in ("flow", "pipeline", "stage", "input", "output", "data")):
+        return "dag_flow_pipeline"
+    return "step_timeline_card"
+
+
 # Generic presentation variants applied per scene. Each only changes the frame,
 # card and backdrop treatment (never a topic), so consecutive scenes never share
 # one look and a "use a different style" note reshuffles the presentation as well
@@ -953,7 +978,19 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         # intent ordering (rotated when the notes asked for a varied style), so
         # the scene JSON itself carries a per-scene layout instead of one fixed
         # canvas id shared by every scene.
-        archetype = domain_archetypes[(idx + archetype_offset) % len(domain_archetypes)]
+        archetype = route_scene_layout(
+            idx,
+            stage_count,
+            role=roles[idx],
+            stage=stage,
+            narration=(plan[idx].get("narration") if plan and idx < len(plan) and isinstance(plan[idx], Mapping) else ""),
+            prefer_compare=any("compar" in str(value).lower() for value in (intent_structure or [])),
+        )
+        # A varied-style note rotates only the middle layout family; hook and
+        # summary remain semantically anchored at the reel boundaries.
+        if idx not in (0, stage_count - 1) and intent["tone"].get("variety"):
+            middle = ["dag_flow_pipeline", "terminal_log_view", "step_timeline_card"]
+            archetype = middle[(idx + archetype_offset) % len(middle)]
         scenes.append({
             "scene_id": idx + 1,
             "role": roles[idx],

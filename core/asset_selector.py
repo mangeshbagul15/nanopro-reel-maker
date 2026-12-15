@@ -81,6 +81,13 @@ _ARCHETYPE_MOTION: Dict[str, List[str]] = {
     "hub": ["orbit", "mesh", "particles", "chevrons"],
     "layers": ["isogrid", "hexgrid", "mesh", "chevrons"],
     "compare": ["bokeh", "starlines", "gradwave", "confetti"],
+    "hero_alert_card": ["beams", "pulseborder", "particles"],
+    "split_vs_hook": ["bokeh", "gradwave", "starlines"],
+    "dag_flow_pipeline": ["stream", "circuit", "beams"],
+    "terminal_log_view": ["scanline", "equalizer", "circuit"],
+    "step_timeline_card": ["equalizer", "stream", "waves"],
+    "checklist_takeaway": ["gradwave", "particles", "waves"],
+    "cta_summary_card": ["confetti", "particles", "beams"],
 }
 # Shape vocabularies used ONLY to *detect* an asset's visual pattern so adjacent
 # scenes can be kept different — never tied to a topic. The tags below are the

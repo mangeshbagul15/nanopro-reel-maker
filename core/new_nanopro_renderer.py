@@ -36,7 +36,11 @@ _CAPTION_BAR_FAMILIES = (
 # The flow tags every scene's ``layout`` with its own archetype, so the scene JSON
 # records which structure/renderer a scene uses — not one fixed canvas id shared by
 # all scenes.
-TOPIC_CANVAS_LAYOUTS = frozenset({"pipeline", "timeline", "radar", "hub", "layers", "compare"})
+TOPIC_CANVAS_LAYOUTS = frozenset({
+    "pipeline", "timeline", "radar", "hub", "layers", "compare",
+    "hero_alert_card", "split_vs_hook", "dag_flow_pipeline", "terminal_log_view",
+    "step_timeline_card", "checklist_takeaway", "cta_summary_card",
+})
 
 # Presentation vocabulary consumed per scene via ``visual_data["style_variant"]``.
 # Each entry is a frame/card/backdrop treatment — a layout treatment, never a
@@ -436,7 +440,58 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255))
 
     count = min(4, len(node_labels))
-    if archetype == "timeline":
+    # New semantic layout names share the proven drawing primitives where
+    # appropriate, while the hook/log/checklist cards get dedicated compositions.
+    layout_mode = {
+        "split_vs_hook": "compare",
+        "dag_flow_pipeline": "pipeline",
+        "step_timeline_card": "timeline",
+    }.get(archetype, archetype)
+    if archetype == "hero_alert_card":
+        card_x0, card_x1 = bx0 + int(width * .03), bx1 - int(width * .03)
+        card_y0, card_y1 = by0 + int(height * .025), by1 - int(height * .025)
+        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=28, fill=_shade(a2, .26), outline=a3, width=5)
+        d.rounded_rectangle((card_x0 + 24, card_y0 + 24, card_x0 + int(width * .22), card_y0 + int(height * .075)), radius=16, fill=_shade(a3, .55))
+        d.text((card_x0 + int(width * .12), card_y0 + int(height * .050)), "LIVE ALERT", anchor="mm", font=font(max(15, int(width * .016)), True), fill=white)
+        d.ellipse((card_x0 + int(width * .12) - 16, card_y0 + int(height * .16) - 16, card_x0 + int(width * .12) + 16, card_y0 + int(height * .16) + 16), fill=a3)
+        d.line((card_x0 + int(width * .12), card_y0 + int(height * .16) + 24, card_x0 + int(width * .12), card_y1 - int(height * .12)), fill=_shade(a3, .6), width=4)
+        block_text((card_x0 + card_x1) // 2, card_y0 + int(height * .19), int(width * .62), int(height * .13), title, max(25, int(width * .032)), icon_reserve=0)
+        d.text(((card_x0 + card_x1) // 2, card_y1 - int(height * .10)), "ACT NOW  ·  FOLLOW THE FLOW", anchor="mm", font=font(max(13, int(width * .014)), True), fill=a1)
+    elif archetype == "terminal_log_view":
+        tx0, tx1 = bx0 + int(width * .03), bx1 - int(width * .03)
+        ty0, ty1 = by0 + int(height * .02), by1 - int(height * .02)
+        d.rounded_rectangle((tx0, ty0, tx1, ty1), radius=20, fill=(5, 11, 20), outline=_shade(a1, .8), width=4)
+        d.rectangle((tx0, ty0, tx1, ty0 + int(height * .065)), fill=_shade(a1, .24))
+        for i, col in enumerate((a3, a2, a1)):
+            d.ellipse((tx0 + 28 + i * 28, ty0 + int(height * .032) - 7, tx0 + 42 + i * 28, ty0 + int(height * .032) + 7), fill=col)
+        d.text((tx0 + int(width * .15), ty0 + int(height * .032)), "PIPELINE LOGS / OBSERVE", anchor="mm", font=font(max(13, int(width * .013)), True), fill=white)
+        for i, label in enumerate(node_labels):
+            yy = ty0 + int(height * (.14 + i * .105))
+            status = "WARN" if i == (scene_idx - 1) % count else "OK"
+            color = a3 if status == "OK" else a2
+            d.text((tx0 + 34, yy), f"{i + 1:02d}  {status}", font=font(max(13, int(width * .013)), True), fill=color)
+            d.text((tx0 + int(width * .19), yy), _fit(label, 30), font=font(max(13, int(width * .013))), fill=white)
+            d.line((tx0 + 34, yy + int(height * .045), tx1 - 34, yy + int(height * .045)), fill=_shade(a1, .25), width=2)
+    elif archetype == "checklist_takeaway":
+        card_x0, card_x1 = bx0 + int(width * .05), bx1 - int(width * .05)
+        card_y0, card_y1 = by0 + int(height * .02), by1 - int(height * .02)
+        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=26, fill=_shade(a1, .22), outline=a1, width=4)
+        d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .065)), "TAKEAWAY CHECKLIST", anchor="mm", font=font(max(17, int(width * .018)), True), fill=white)
+        for i, label in enumerate(node_labels):
+            yy = card_y0 + int(height * (.15 + i * .105))
+            color = accents[i % 4]
+            d.ellipse((card_x0 + int(width * .07) - 13, yy - 13, card_x0 + int(width * .07) + 13, yy + 13), outline=color, width=5)
+            d.line((card_x0 + int(width * .07) - 6, yy, card_x0 + int(width * .07), yy + 7), fill=color, width=3)
+            d.line((card_x0 + int(width * .07), yy + 7, card_x0 + int(width * .07) + 12, yy - 8), fill=color, width=3)
+            d.text((card_x0 + int(width * .13), yy), _fit(label, 34), anchor="lm", font=font(max(15, int(width * .015)), True), fill=white)
+    elif archetype == "cta_summary_card":
+        card_x0, card_x1 = bx0 + int(width * .07), bx1 - int(width * .07)
+        card_y0, card_y1 = by0 + int(height * .06), by1 - int(height * .06)
+        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=34, fill=_shade(a2, .38), outline=a3, width=5)
+        d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .12)), "SAVE THIS FLOW", anchor="mm", font=font(max(23, int(width * .026)), True), fill=white)
+        block_text((card_x0 + card_x1) // 2, (card_y0 + card_y1) // 2, int(width * .62), int(height * .16), title, max(22, int(width * .026)))
+        d.text(((card_x0 + card_x1) // 2, card_y1 - int(height * .12)), "FOLLOW FOR MORE PRACTICAL SYSTEMS", anchor="mm", font=font(max(13, int(width * .013)), True), fill=a1)
+    elif layout_mode == "timeline":
         xs = [int(ix0 + (ix1 - ix0) * (i / max(1, count - 1))) for i in range(count)] if count > 1 else [cx]
         ay = (by0 + by1) // 2
         d.line((bx0, ay, bx1, ay), fill=_shade(a1, .6), width=max(4, int(width * .005)))
@@ -450,7 +505,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         phx = int(bx0 + (bx1 - bx0) * phase)
         d.line((phx, ay - int(height * .10), phx, ay + int(height * .10)), fill=a3, width=3)
         d.ellipse((phx - 9, ay - 9, phx + 9, ay + 9), fill=a3)
-    elif archetype == "radar":
+    elif layout_mode == "radar":
         # Radial "wheel": nodes ride a breathing ring, linked by chords and spokes
         # with a travelling highlight. Deliberately NOT concentric range rings plus
         # a sweeping needle, so this archetype can never read as a radar sweep.
@@ -475,7 +530,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             lx = max(bx0 + int(width * .06), min(bx1 - int(width * .06), lx))
             ly = max(by0 + 14, min(by1 - 14, ly))
             d.text((lx, ly), _fit(node_labels[i], 18), anchor="mm", font=font(max(12, int(width * .0125)), True), fill=white)
-    elif archetype == "hub":
+    elif layout_mode == "hub":
         hcx, hcy = cx, (by0 + by1) // 2
         rad = int(min(bx1 - bx0, by1 - by0) * 0.34)
         for i in range(count):
@@ -491,7 +546,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         hw, hh = int(width * .27), int(height * .092)
         d.rounded_rectangle((hcx - hw // 2, hcy - hh // 2, hcx + hw // 2, hcy + hh // 2), radius=18, fill=_shade(a1, .34), outline=a1, width=4)
         d.text((hcx, hcy), _fit(domain_label or title, 15), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
-    elif archetype == "layers":
+    elif layout_mode in ("layers", "checklist"):
         lw = int((bx1 - bx0) * 0.86)
         lh = int(height * .072)
         gap = int(height * .026)
@@ -507,7 +562,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
                 node_spots.append((cx - lw // 2 + int(lh * 0.55), y, int(lh * 0.6), i))
                 text_x = cx + int(width * .03)
             d.text((text_x, y), _fit(node_labels[i], 24), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
-    elif archetype == "compare":
+    elif layout_mode == "compare":
         cols = max(1, min(4, count))
         labels_c = node_labels[:cols]
         span = bx1 - bx0
