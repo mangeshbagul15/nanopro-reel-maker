@@ -1198,29 +1198,45 @@ def _archetype_rotation(notes: str, variety: bool) -> int:
 
 SCENE_LAYOUT_ARCHETYPES = (
     "hero_alert_card", "split_vs_hook", "dag_flow_pipeline", "terminal_log_view",
-    "step_timeline_card", "checklist_takeaway", "cta_summary_card",
+    "step_timeline_card", "checklist_takeaway", "cta_summary_card", "pipeline",
+    "timeline", "radar", "hub", "layers", "compare",
 )
 
 
-def route_scene_layout(index: int, total: int, role: str = "content", stage: str = "", narration: str = "", prefer_compare: bool = False) -> str:
+def route_scene_layout(
+    index: int,
+    total: int,
+    role: str = "content",
+    stage: str = "",
+    narration: str = "",
+    prefer_compare: bool = False,
+    used_layouts: set[str] | None = None,
+) -> str:
     """Choose a visual layout from the scene's narrative job, not its topic.
 
     The router intentionally uses structural cues (position, role and action
-    words) so it works for any engineering topic. Renderer support is kept
-    behind the existing topic canvas and unknown values still fall back safely.
+    words) so it works for any engineering topic. ``used_layouts`` makes the
+    main scene composition unique across a reel; the complete vocabulary has
+    more layouts than the maximum 12-scene plan.
     """
     text = f"{stage} {narration}".lower()
+    used = used_layouts if used_layouts is not None else set()
     if index <= 0 or str(role).lower() == "hook":
-        return "split_vs_hook" if prefer_compare or any(w in text for w in (" vs ", "versus", "compare", "difference")) else "hero_alert_card"
-    if index >= max(0, total - 1) or str(role).lower() in {"summary", "cta", "takeaway"}:
-        return "cta_summary_card" if any(w in text for w in ("follow", "save", "subscribe", "cta")) else "checklist_takeaway"
-    if any(w in text for w in ("log", "logs", "debug", "error", "alert", "incident", "monitor", "check")):
-        return "terminal_log_view"
-    if any(w in text for w in ("flow", "pipeline", "input", "output")):
-        return "dag_flow_pipeline"
-    # When the narration is structurally neutral, rotate safe middle layouts so
-    # a long reel does not show the same card treatment repeatedly.
-    return ("dag_flow_pipeline", "terminal_log_view", "step_timeline_card")[(index - 1) % 3]
+        preferred = ("split_vs_hook", "hero_alert_card") if prefer_compare or any(w in text for w in (" vs ", "versus", "compare", "difference")) else ("hero_alert_card", "split_vs_hook")
+    elif index >= max(0, total - 1) or str(role).lower() in {"summary", "cta", "takeaway"}:
+        preferred = ("cta_summary_card", "checklist_takeaway", "layers", "hub") if any(w in text for w in ("follow", "save", "subscribe", "cta")) else ("checklist_takeaway", "cta_summary_card", "layers", "hub")
+    elif any(w in text for w in ("log", "logs", "debug", "error", "alert", "incident", "monitor", "check")):
+        preferred = ("terminal_log_view", "radar", "compare", "timeline")
+    elif any(w in text for w in ("flow", "pipeline", "input", "output")):
+        preferred = ("dag_flow_pipeline", "pipeline", "hub", "layers")
+    else:
+        preferred = ("step_timeline_card", "timeline", "layers", "radar", "hub", "compare")
+
+    ordered = tuple(preferred) + tuple(layout for layout in SCENE_LAYOUT_ARCHETYPES if layout not in preferred)
+    available = [layout for layout in ordered if layout not in used]
+    if not available:
+        raise ValueError("No unique scene layout remains for this reel")
+    return available[0]
 
 
 # Generic presentation variants applied per scene. Each only changes the frame,
@@ -1240,10 +1256,10 @@ def _style_rotation(notes: str, variety: bool) -> int:
 def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = "hi-IN-MadhurNeural", format_ratio: str = "9:16", reference_paths: Sequence[str] | None = None, notes: str = "") -> Dict[str, Any]:
     """Create a New-only, topic-derived blueprint with no legacy router fallback.
 
-    The number of stages is derived from topic complexity. Every visual is a
-    neutral topic block on one continuous canvas; no named style/preset catalog
-    is consulted. If this function cannot form a valid blueprint it raises,
-    allowing the UI to show an in-pipeline error instead of changing engines.
+    The number of stages is derived from topic complexity. Every scene uses the
+    same topic-matched renderer with a unique supported layout and per-scene
+    assets selected from ``assets/manifest.json``. If this function cannot form
+    a valid blueprint it raises instead of changing engines.
     """
     text = " ".join(str(topic or "").split())
     if not text:
@@ -1296,13 +1312,6 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     # name) recolours the palette's background/surface/accent while keeping the
     # topic's own primary/secondary so identity still shows.
     domain_palette = tone_palette(domain_palette, intent["tone"])
-    # Prefer the intent's own archetypes first (e.g. "compare"/"layers" for a
-    # comparison request), then the domain's rotation; de-duplicated in order.
-    domain_archetypes = list(dict.fromkeys(list(intent["archetype_bias"]) + list(domain_profile.get("archetypes") or ["pipeline", "hub", "timeline"])))
-    # A "use a different style" note rotates which archetype each scene uses, so
-    # the layout order itself varies with the creator's direction (not just the
-    # palette). Zero when no such note is given.
-    archetype_offset = _archetype_rotation(notes, bool(intent["tone"].get("variety")))
     domain_stages = list(domain_profile.get("stages") or _DOMAIN_PROFILES["general"]["stages"])
     # Scene count scales with topic depth + director-notes detail and is bounded
     # by the pacing mode, so the reel stays inside 9:16 short-form limits.
@@ -1317,6 +1326,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     # afterwards by the beat-aware generator (or the AI Director's own script).
     roles = ["hook" if idx == 0 else ("summary" if idx == stage_count - 1 else "content") for idx in range(stage_count)]
     scenes: List[Dict[str, Any]] = []
+    used_layouts: set[str] = set()
     for idx in range(stage_count):
         stage = domain_stages[idx % len(domain_stages)]
         lead = terms[idx % len(terms)]
@@ -1328,10 +1338,8 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
         # top-to-bottom descent for steps, centre for quiz/pitfall) drives the
         # pan when present; otherwise fall back to a neutral rotation.
         focus = intent_focus(intent["focus"], idx, stage_count) or {"x": round(0.30 + (idx % 3) * 0.20, 3), "y": round(0.22 + (idx % 4) * 0.18, 3)}
-        # Each scene picks its own layout/renderer archetype from the domain +
-        # intent ordering (rotated when the notes asked for a varied style), so
-        # the scene JSON itself carries a per-scene layout instead of one fixed
-        # canvas id shared by every scene.
+        # Select the next supported layout that has not appeared earlier in this
+        # reel; each scene JSON keeps its own composition identifier.
         archetype = route_scene_layout(
             idx,
             stage_count,
@@ -1339,14 +1347,9 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             stage=stage,
             narration=(plan[idx].get("narration") if plan and idx < len(plan) and isinstance(plan[idx], Mapping) else ""),
             prefer_compare=any("compar" in str(value).lower() for value in (intent_structure or [])),
+            used_layouts=used_layouts,
         )
-        if roles[idx] == "content" and archetype in ("dag_flow_pipeline", "pipeline") and plan and idx < len(plan) and isinstance(plan[idx].get("data_flow"), Mapping) and plan[idx]["data_flow"].get("nodes"):
-            archetype = "dag_flow_pipeline"
-        # A varied-style note rotates only the middle layout family; hook and
-        # summary remain semantically anchored at the reel boundaries.
-        if idx not in (0, stage_count - 1) and intent["tone"].get("variety"):
-            middle = ["dag_flow_pipeline", "terminal_log_view", "step_timeline_card"]
-            archetype = middle[(idx + archetype_offset) % len(middle)]
+        used_layouts.add(archetype)
         scenes.append({
             "scene_id": idx + 1,
             "role": roles[idx],

@@ -4,7 +4,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from core.new_nanopro_flow import (
-    _plan_scene_count, _valid_scene_plan_response, dynamic_flow_labels, enrich_scene_metadata, generate_new_timeline,
+    SCENE_LAYOUT_ARCHETYPES, _plan_scene_count, _valid_scene_plan_response, dynamic_flow_labels,
+    enrich_scene_metadata, generate_new_timeline, route_scene_layout,
     new_export_quality_options, normalize_word_timestamps, rebuild_audio_timeline,
     risk_alerts, validate_new_timeline, variation_seed,
 )
@@ -71,6 +72,25 @@ def test_llm_complete_retries_until_a_provider_returns_scene_json(monkeypatch):
     assert flow.get_ai_director_status() == "groq:openai/gpt-oss-20b"
 
 
+def test_twelve_scene_layouts_never_repeat():
+    used = set()
+    layouts = []
+    for index in range(12):
+        role = "hook" if index == 0 else ("summary" if index == 11 else "content")
+        layout = route_scene_layout(
+            index,
+            12,
+            role=role,
+            stage=f"scene {index} log flow comparison",
+            used_layouts=used,
+        )
+        layouts.append(layout)
+        used.add(layout)
+    assert len(layouts) == 12
+    assert len(set(layouts)) == 12
+    assert len(SCENE_LAYOUT_ARCHETYPES) >= 12
+
+
 def test_new_quality_labels_are_short_and_deduped_by_resolution_fps():
     options = [("auto_hardware", "long auto"), ("4k_60fps_ultra", "long 4k60"), ("4k_30fps_ultra", "long 4k30"), ("1080p_60fps_png", "long 1080p60"), ("1080p_60fps_lossless", "duplicate 1080p60"), ("1080p_30fps_fast", "long 1080p30")]
     profiles = {"auto_hardware": {}, "4k_60fps_ultra": {"res_scale": 2, "fps": 60}, "4k_30fps_ultra": {"res_scale": 2, "fps": 30}, "1080p_60fps_png": {"res_scale": 1, "fps": 60}, "1080p_60fps_lossless": {"res_scale": 1, "fps": 60}, "1080p_30fps_fast": {"res_scale": 1, "fps": 30}}
@@ -122,6 +142,14 @@ def test_new_timeline_is_strictly_topic_matched_and_legacy_free():
     assert all(scene["routed_engine"] == "Auto (Topic-Matched)" for scene in timeline["scenes"])
     assert all(scene["visual_type"] == "topic_block" for scene in timeline["scenes"])
     assert any("Data" in str(scene["visual_data"]) or "SQL" in str(scene["visual_data"]) for scene in timeline["scenes"])
+    layouts = [scene["visual_data"]["layout"] for scene in timeline["scenes"]]
+    assert len(layouts) == len(set(layouts))
+    for key in ("background", "motion", "caption_ui"):
+        paths = [scene["visual_data"].get(key) for scene in timeline["scenes"]]
+        assert None not in paths
+        assert len(paths) == len(set(paths))
+    icon_paths = [path for scene in timeline["scenes"] for path in scene["visual_data"].get("icons", [])]
+    assert len(icon_paths) == len(set(icon_paths))
 
 
 def test_new_timeline_rejects_legacy_engine_markers():
