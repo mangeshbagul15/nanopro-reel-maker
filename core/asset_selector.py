@@ -27,7 +27,9 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 from core import asset_embed
 
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
-MANIFEST_PATH = ASSETS_DIR / "manifest.json"
+# The full manifest remains the canonical catalog, but the deployed runtime
+# uses this prebuilt bounded index so Cloud never parses 254k records at once.
+MANIFEST_PATH = ASSETS_DIR / "manifest_selector.json"
 
 # Asset ids/paths containing these substrings are skipped so the resulting
 # blueprint can never trip the New-flow legacy-marker validation. Mirrors

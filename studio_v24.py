@@ -56,7 +56,7 @@ from core.viral_features import HOOK_STYLES, build_viral_pack  # noqa: E402
 
 IS_LOCAL = sys.platform == "win32"
 MANIFEST_PATH = BASE_DIR / "assets" / "manifest.json"
-MANIFEST_COMPACT_PATH = BASE_DIR / "assets" / "manifest_compact.json"
+MANIFEST_COMPACT_PATH = BASE_DIR / "assets" / "manifest_runtime.json"
 CONFIG_PATH = BASE_DIR / "config.json"
 CHECKPOINT_DIR = BASE_DIR / "cache" / "studio_checkpoints"
 DEFAULT_BRAND_WATERMARK = "Projects / @MangeshDataAI"
@@ -309,6 +309,8 @@ def _manifest_signature() -> Tuple[int, int]:
 def _load_manifest_cached(_signature: Tuple[int, int]) -> Dict[str, Any]:
     try:
         compact = json.loads(MANIFEST_COMPACT_PATH.read_text(encoding="utf-8"))
+        if isinstance(compact, dict) and isinstance(compact.get("assets"), list):
+            return compact
         if isinstance(compact, list):
             counts: Dict[str, int] = {}
             samples: Dict[str, List[Dict[str, Any]]] = {}
