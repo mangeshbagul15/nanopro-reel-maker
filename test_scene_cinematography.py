@@ -79,6 +79,51 @@ def test_topic_canvas_applies_the_selected_motion_profile(monkeypatch):
     assert applied == [("flow", 0.4, 2, 270, 480)]
 
 
+def test_topic_canvas_renders_manifest_layers_and_voice_synced_caption(monkeypatch):
+    import core.new_nanopro_renderer as renderer
+
+    rasterized = []
+
+    def fake_raster(path, width, height, tint=None, strip_text=False):
+        rasterized.append((str(path), strip_text))
+        return Image.new("RGBA", (width, height), (80, 120, 160, 190))
+
+    monkeypatch.setattr(renderer, "_raster_svg", fake_raster)
+    renderer._static_scene_bg.cache_clear()
+    icon_paths = [f"icons/scene-icon-{idx}.svg" for idx in range(4)]
+    scene = {
+        "visual_type": "topic_block",
+        "narration": "The voice moves from the source to the verified result.",
+        "beats": [
+            {"focus_id": "Source", "trigger_text": "Source enters the pipeline", "callout_text": "Source"},
+            {"focus_id": "Verified", "trigger_text": "Result is verified", "callout_text": "Verified"},
+        ],
+        "_voice_beat_index": 0,
+        "visual_data": {
+            "title": "Voice-aligned assets",
+            "subtitle": "Scene-specific visuals",
+            "blocks": [{"label": "Source"}, {"label": "Transform"}, {"label": "Verified"}, {"label": "Result"}],
+            "layout": "hero_alert_card",
+            "palette": ["#070A12", "#111827", "#38BDF8", "#A855F7", "#22D3EE"],
+            "background": "backgrounds/scene-bg.svg",
+            "motion": "motion/scene-motion.svg",
+            "caption_ui": "captions_ui/scene-caption.svg",
+            "icons": icon_paths,
+        },
+    }
+    first = renderer._topic_canvas(scene, .3, 1, 2, 270, 480)
+    second_scene = dict(scene, _voice_beat_index=1)
+    second = renderer._topic_canvas(second_scene, .3, 1, 2, 270, 480)
+
+    rendered_paths = [path for path, _ in rasterized]
+    assert first.size == second.size == (270, 480)
+    assert "backgrounds/scene-bg.svg" in rendered_paths
+    assert "motion/scene-motion.svg" in rendered_paths
+    assert "captions_ui/scene-caption.svg" in rendered_paths
+    assert all(rendered_paths.count(path) == 2 for path in icon_paths)
+    assert first.crop((0, 395, 270, 445)).tobytes() != second.crop((0, 395, 270, 445)).tobytes()
+
+
 def test_structured_beats_scale_with_scene_duration_and_align_to_words():
     from core.new_nanopro_flow import align_scene_beats, structured_scene_beats
     from core.new_nanopro_renderer import _voice_beat_index

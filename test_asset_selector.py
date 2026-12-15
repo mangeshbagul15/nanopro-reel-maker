@@ -41,3 +41,34 @@ def test_etl_selection_does_not_bleed_unmentioned_products_into_captions():
     )
     paths = [str(item.get("path", "")).lower() for item in selection["captions_ui"] if item]
     assert not any(any(term in path for term in ("redis", "powerbi", "pandas", "numpy")) for path in paths)
+
+
+def test_background_and_caption_queries_include_each_scene_narration(monkeypatch):
+    import core.asset_selector as selector
+
+    queries = {"backgrounds": [], "captions_ui": []}
+    original_pick = selector._pick
+
+    def capture_pick(*args, **kwargs):
+        category = kwargs.get("category", args[7] if len(args) > 7 else "")
+        query = kwargs.get("query", args[4] if len(args) > 4 else "")
+        if category in queries:
+            queries[category].append(str(query).lower())
+        return original_pick(*args, **kwargs)
+
+    monkeypatch.setattr(selector, "_pick", capture_pick)
+    selector.select_reel_assets(
+        "general analytics overview",
+        "data_engineering",
+        2,
+        roles=["content", "content"],
+        scene_contexts=[
+            {"title": "Battery anode stability", "narration": "Lithium ions cross the porous membrane."},
+            {"title": "Rainforest canopy diversity", "narration": "Toucans and orchids depend on upper forest layers."},
+        ],
+    )
+
+    assert len(queries["backgrounds"]) == 2
+    assert len(queries["captions_ui"]) == 2
+    assert all("battery" in query for query in [queries["backgrounds"][0], queries["captions_ui"][0]])
+    assert all("rainforest" in query for query in [queries["backgrounds"][1], queries["captions_ui"][1]])

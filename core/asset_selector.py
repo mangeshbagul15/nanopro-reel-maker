@@ -623,6 +623,14 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     scene_context_list = list(scene_contexts or ())
     beats = [_scene_beat(i, scene_roles[i], n) for i in range(n)]
 
+    def _scene_query(index: int) -> str:
+        context = scene_context_list[index] if index < len(scene_context_list) else {}
+        details = " ".join(
+            str(context.get(key) or "")
+            for key in ("title", "stage", "narration", "subtitle", "archetype")
+        ).strip()
+        return f"{query} {details}".strip()
+
     # Palettes: the New flow's canvas assumes a dark stage, so prefer dark-base
     # palettes within the domain colour family before widening to any palette.
     palette_candidates = _filter("theme_palettes", colors=colors) or _filter("theme_palettes")
@@ -638,11 +646,12 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     used_bg_shapes: set = set()
     for i in range(n):
         beat = beats[i]
+        scene_query = _scene_query(i)
         pool = _filter("backgrounds", colors=colors, family=_BEAT_BG_SHAPES.get(beat, ())) \
             or _filter("backgrounds", colors=colors, family=_DOMAIN_BG_SHAPES[domain]) \
             or _filter("backgrounds", colors=colors) \
             or _filter("backgrounds")
-        entry = _pick(pool, tokens, rng, used, query, negative, set(used_bg_shapes), category="backgrounds", strict_topic=True)
+        entry = _pick(pool, topic_tokens(scene_query), rng, used, scene_query, negative, set(used_bg_shapes), category="backgrounds", strict_topic=True)
         backgrounds.append(entry)
         shape = _shape_tag(entry, _BG_SHAPE_TAGS)
         if shape:
@@ -661,11 +670,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     icons_by_scene: List[List[Dict[str, Any]]] = []
     used_icons: set = set()
     for idx, role in enumerate(scene_roles):
-        context = scene_context_list[idx] if idx < len(scene_context_list) else {}
-        scene_text = " ".join(
-            str(context.get(key) or "") for key in ("title", "stage", "narration", "subtitle", "archetype")
-        ).strip()
-        scene_query = f"{topic} {scene_text}".strip()
+        scene_query = _scene_query(idx)
         scene_tokens = topic_tokens(scene_query)
         pool = [a for a in icon_pool if not _is_cta(a)] if str(role) == "hook" else icon_pool
         scene_icons: List[Dict[str, Any]] = []
@@ -678,25 +683,26 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
             icons.append(icon)
         icons_by_scene.append(scene_icons)
 
-    def _caption_for(role: str) -> Optional[Dict[str, Any]]:
+    def _caption_for(index: int, role: str) -> Optional[Dict[str, Any]]:
         key = "trap" if role == "trap" else ("hook" if role == "hook" else ("summary" if role == "summary" else "content"))
         pool = _filter("captions_ui", colors=colors, family=_ROLE_CAPTION[key]) \
             or _filter("captions_ui", colors=colors)
         if key == "hook":
             # The opening hook must never carry an end/CTA caption.
             pool = [a for a in pool if not _is_cta(a)] or pool
+        scene_query = _scene_query(index)
         return _pick(
             pool,
-            tokens,
+            topic_tokens(scene_query),
             rng,
             used,
-            query,
+            scene_query,
             negative,
             category="captions_ui",
             strict_topic=True,
         )
 
-    captions: List[Optional[Dict[str, Any]]] = [_caption_for(str(r)) for r in scene_roles]
+    captions: List[Optional[Dict[str, Any]]] = [_caption_for(i, str(r)) for i, r in enumerate(scene_roles)]
 
     # 3D motion: one overlay per scene, matched to the scene's layout archetype and
     # its narrative beat. Motion patterns already used in the reel are avoided so
@@ -708,10 +714,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         arch = str(scene_arch[i]) if str(scene_arch[i]) in _ARCHETYPE_MOTION else "pipeline"
         fam = list(dict.fromkeys(list(_BEAT_MOTION.get(beats[i], ())) + list(_ARCHETYPE_MOTION[arch])))
         avoid = set(used_motion)
-        motion_query = query
-        if i < len(scene_context_list):
-            context = scene_context_list[i]
-            motion_query = f"{query} {context.get('title', '')} {context.get('stage', '')} {context.get('narration', '')}".strip()
+        motion_query = _scene_query(i)
         candidates = _filter("3d_motion", colors=colors, family=fam)
         entry = _pick(candidates, topic_tokens(motion_query), rng, used_motion_ids, motion_query, negative, avoid, category="3d_motion", strict_topic=True)
         if entry is None:

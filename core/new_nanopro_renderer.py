@@ -89,7 +89,7 @@ def _raster_svg(path: str, width: int, height: int, tint: Optional[str] = None, 
         full = _ASSETS_DIR / full
     try:
         text = full.read_text(encoding="utf-8")
-    except OSError:
+    except (OSError, UnicodeError):
         return None
     if tint and "currentColor" in text:
         text = text.replace("currentColor", tint)
@@ -245,7 +245,14 @@ def _static_scene_bg(
     gd.ellipse((int(glow_w * .34), int(glow_h * .52), int(glow_w * 1.32), int(glow_h * 1.06)), fill=(*a2, 48))
     glow = glow.filter(ImageFilter.GaussianBlur(max(6, int(glow_w * .11))))
     glow_full = glow.resize((width, height), Image.Resampling.BILINEAR)
-    return Image.alpha_composite(img.convert("RGBA"), glow_full).convert("RGB")
+    img = Image.alpha_composite(img.convert("RGBA"), glow_full).convert("RGB")
+    # These manifest assets were previously selected and stored on each scene
+    # but never composed into the actual video frame.
+    if bg_asset:
+        img = _composite(img, _raster_svg(bg_asset, width, height, strip_text=True), alpha=118)
+    if motion_asset:
+        img = _composite(img, _raster_svg(motion_asset, width, height, strip_text=True), alpha=86)
+    return img
 
 
 def _safe_float(value: Any, default: float = 0.0) -> float:
@@ -606,14 +613,12 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     p = float(progress)
     phase = (p + scene_idx * 0.11) % 1.0
 
-    bg_img = _static_scene_bg(width, height, bg0, bg1, a1, a2, None, None)
+    bg_img = _static_scene_bg(width, height, bg0, bg1, a1, a2, bg_asset, motion_asset)
 
     # Render foreground cards & flow diagrams on a transparent RGBA stage so
     # camera pan/zoom keeps the backdrop smooth and clutter-free.
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-
-    node_spots: List[tuple] = []
 
     pad = int(width * 0.065)
     inner = pad + int(width * .015)
@@ -650,7 +655,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         for i, line in enumerate(lines):
             d.text((cx, y0 + i * lh), line, anchor="mm", font=fnt, fill=fill)
 
-    def node_box(x: int, y: int, w: int, h: int, color: tuple[int, int, int], label: str, focused: bool = False, icon_idx: Optional[int] = None) -> None:
+    def node_box(x: int, y: int, w: int, h: int, color: tuple[int, int, int], label: str, focused: bool = False) -> None:
         box = (x - w // 2, y - h // 2, x + w // 2, y + h // 2)
         fill = _shade(color, 0.42) if focused else _shade(bg1, 1.15)
         # Card shape follows the scene's presentation variant so consecutive
@@ -659,12 +664,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         d.rounded_rectangle(box, radius=radius, fill=fill, outline=color, width=4 if focused else 2)
         if style_variant == "underline":
             d.line((box[0] + int(w * .08), box[3] - 5, box[2] - int(w * .08), box[3] - 5), fill=color, width=3)
-        text_cx, icon_reserve = x, 0
-        if icon_idx is not None and icons:
-            icon_reserve = int(w * 0.30)
-            node_spots.append((x - int(w * 0.30), y, int(h * 0.50), icon_idx))
-            text_cx = x + int(icon_reserve * 0.45)
-        block_text(text_cx, y, w, h, label, max(15, int(width * .015)), icon_reserve=icon_reserve)
+        # Scene icons are rendered in the consistent four-card rail below;
+        # keep node labels centred instead of reserving blank in-node slots.
+        block_text(x, y, w, h, label, max(15, int(width * .015)))
 
     def travel(x1: int, y1: int, x2: int, y2: int, color: tuple[int, int, int], offset: float = 0.0) -> None:
         d.line((x1, y1, x2, y2), fill=_shade(color, 0.5), width=max(6, int(width * .009)))
@@ -805,7 +807,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             ly = ay - int(height * .075) if up else ay + int(height * .075)
             stem_end = ly + int(height * .022) if up else ly - int(height * .022)
             d.line((x, ay, x, stem_end), fill=_shade(a2, .7), width=3)
-            node_box(x, ly, int(width * .19), int(height * .062), accents[i % 4], node_labels[i], i == active_step, i if count <= 3 else None)
+            node_box(x, ly, int(width * .19), int(height * .062), accents[i % 4], node_labels[i], i == active_step)
             d.ellipse((x - 7, ay - 7, x + 7, ay + 7), fill=white)
         d.ellipse((phx - 9, ay - 9, phx + 9, ay + 9), fill=a3, outline=white, width=2)
     elif layout_mode == "radar":
@@ -845,7 +847,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             ang = -math.pi / 2 + 2 * math.pi * i / max(1, count) + phase * 0.4
             x = hcx + int(rad * math.cos(ang))
             y = hcy + int(rad * math.sin(ang))
-            node_box(x, y, int(width * .21), int(height * .062), accents[i % 4], node_labels[i], i == active_step, i if count <= 3 else None)
+            node_box(x, y, int(width * .21), int(height * .062), accents[i % 4], node_labels[i], i == active_step)
         hw, hh = int(width * .27), int(height * .092)
         d.rounded_rectangle((hcx - hw // 2, hcy - hh // 2, hcx + hw // 2, hcy + hh // 2), radius=18, fill=_shade(a1, .34), outline=a1, width=4)
         d.text((hcx, hcy), _fit(domain_label or title, 15), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
@@ -860,11 +862,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             focused = i == active_step
             color = accents[i % 4]
             d.rounded_rectangle((cx - lw // 2, y - lh // 2, cx + lw // 2, y + lh // 2), radius=14, fill=_shade(color, .34) if focused else _shade(bg1, 1.2), outline=color, width=4 if focused else 2)
-            text_x = cx
-            if icons:
-                node_spots.append((cx - lw // 2 + int(lh * 0.55), y, int(lh * 0.6), i))
-                text_x = cx + int(width * .03)
-            d.text((text_x, y), _fit(node_labels[i], 24), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
+            d.text((cx, y), _fit(node_labels[i], 24), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
     elif layout_mode == "compare":
         cols = max(1, min(4, count))
         labels_c = node_labels[:cols]
@@ -993,18 +991,10 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             elif focused and state == "quarantine":
                 d.text((x, y + box_h // 2 + (26 if payload else 10)), "CORRUPT → ISOLATED", anchor="mt", font=font(max(10, int(width * .0095)), True), fill=color)
 
-    if icons and node_spots:
-        for (nx, sny, edge, icon_idx) in node_spots:
-            tint = "#%02X%02X%02X" % accents[icon_idx % 4]
-            art = _raster_svg(icons[icon_idx % len(icons)], edge, edge, tint)
-            if art is not None:
-                img = _paste_scaled(img, art, nx, sny)
-                d = ImageDraw.Draw(img)
-
     beats = scene.get("beats") if isinstance(scene.get("beats"), list) and scene.get("beats") else []
     if not beats:
         beats = [{"focus_id": label, "callout_text": label, "camera_target": {"x": .28 + .44 * i / max(1, min(4, len(node_labels)) - 1), "y": .48}} for i, label in enumerate(node_labels[:4])]
-    beat_count = max(2, min(5, len(beats)))
+    beat_count = max(1, min(5, len(beats)))
     beat_idx = int(scene.get("_voice_beat_index", int(p * beat_count)))
     beat_idx = max(0, min(beat_count - 1, beat_idx))
     beat = beats[beat_idx]
@@ -1025,6 +1015,59 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     if motion_profile in MOTION_PRIMITIVES:
         img = _apply_scene_motion(img, motion_profile, accents, p, scene_idx, width, height)
     d = ImageDraw.Draw(img)
+
+    # Show all four distinct manifest icons on every scene, including layouts
+    # (hero/terminal/checklist) that do not create node-attached icon positions.
+    if icons:
+        rail_w = int(width * .90)
+        gap = max(3, int(width * .012))
+        slot_w = (rail_w - gap * 3) // 4
+        rail_x = (width - rail_w) // 2
+        rail_y = int(height * .735)
+        rail_h = max(34, int(height * .064))
+        for icon_idx, icon_path in enumerate(icons[:4]):
+            x0 = rail_x + icon_idx * (slot_w + gap)
+            color = accents[icon_idx % len(accents)]
+            d.rounded_rectangle(
+                (x0, rail_y, x0 + slot_w, rail_y + rail_h),
+                radius=max(6, int(width * .014)),
+                fill=_blend(bg0, color, .28),
+                outline=color,
+                width=max(1, int(width * .002)),
+            )
+            icon_size = max(12, min(int(width * .038), int(slot_w * .32)))
+            art = _raster_svg(icon_path, icon_size, icon_size, "#%02X%02X%02X" % color)
+            if art is not None:
+                img = _paste_scaled(img, art, x0 + int(slot_w * .19), rail_y + rail_h // 2, target_w=icon_size)
+                d = ImageDraw.Draw(img)
+            label = node_labels[icon_idx % len(node_labels)] if node_labels else f"ICON {icon_idx + 1}"
+            label_font = font(max(9, int(width * .012)), True)
+            label_x = x0 + int(slot_w * .36)
+            label_w = slot_w - (label_x - x0) - max(3, int(width * .012))
+            label = _fit_pixels(d, label, label_font, label_w, 20)
+            d.text((label_x, rail_y + rail_h // 2), label, anchor="lm", font=label_font, fill=white)
+
+    # The selected caption UI is the live subtitle card: its phrase is taken
+    # from the current voice-aligned beat and changes as the spoken beat advances.
+    panel_w = int(width * .90)
+    panel_h = max(36, int(height * .082))
+    panel_y = int(height * .825)
+    caption_art = _raster_svg(caption_asset, panel_w, panel_h, strip_text=True) if caption_asset else None
+    if caption_art is not None:
+        img = _paste_scaled(img, caption_art, width // 2, panel_y + panel_h // 2, target_w=panel_w, alpha=238)
+        d = ImageDraw.Draw(img)
+    else:
+        d.rounded_rectangle(
+            ((width - panel_w) // 2, panel_y, (width + panel_w) // 2, panel_y + panel_h),
+            radius=max(8, int(width * .018)),
+            fill=_blend(bg0, a1, .30),
+            outline=a1,
+            width=max(1, int(width * .002)),
+        )
+    caption_text = str(beat.get("trigger_text") or beat.get("callout_text") or scene.get("narration") or subtitle).strip()
+    caption_font = font(max(11, int(width * .016)), True)
+    caption_text = _fit_pixels(d, caption_text, caption_font, int(panel_w * .84), 72)
+    d.text((width // 2, panel_y + panel_h // 2), caption_text, anchor="mm", font=caption_font, fill=white)
 
     # Left-side hardcoded @MangeshDataAI watermark ONLY (all extra header/footer/rail/grid overlays removed)
     wm_font = font(max(16, int(width * .018)), True)
