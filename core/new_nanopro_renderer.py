@@ -946,26 +946,58 @@ def _voice_beat_index(scene: Dict[str, Any], scene_words: Optional[List[Dict[str
     return min(count-1,int((spoken/max(1,len(scene_words)))*count))
 
 
+def _ease_camera(value: float, name: str = "ease_in_out") -> float:
+    """Use a small, deterministic easing vocabulary for camera paths."""
+    p = max(0.0, min(1.0, float(value)))
+    key = str(name or "ease_in_out").lower().replace("-", "_")
+    if key in {"linear", "none"}:
+        return p
+    if key in {"ease_in", "in"}:
+        return p * p
+    if key in {"ease_out", "out"}:
+        return 1.0 - (1.0 - p) * (1.0 - p)
+    # cubic smoothstep: zero velocity at both ends, without a robotic snap
+    return p * p * (3.0 - 2.0 * p)
+
+
 def _camera_focus_crop(img: Image.Image, scene: Dict[str, Any], progress: float) -> Image.Image:
-    """Apply a gentle pan/zoom only to the visual stage, preserving UI safe zones."""
+    """Apply the active beat's pan/zoom only to the visual stage.
+
+    Header and caption bands are never cropped. Beat camera values are treated as
+    a path: the current beat eases toward the next beat, then clamps the crop to
+    the stage bounds so important content cannot escape the safe frame.
+    """
     width, height = img.size
     y0, y1 = int(height * .19), int(height * .79)  # header and captions remain untouched
     active_beats = scene.get("beats") if isinstance(scene.get("beats"), list) else []
     active_index = max(0,min(len(active_beats)-1,int(scene.get("_voice_beat_index",0)))) if active_beats else -1
-    beat_target = active_beats[active_index].get("camera_target") if active_index >= 0 and isinstance(active_beats[active_index],dict) else {}
-    focus = scene.get("_resolved_focus") or beat_target or scene.get("focus_coordinates") or (scene.get("visual_data") or {}).get("focus_coordinates") or {}
+    active = active_beats[active_index] if active_index >= 0 and isinstance(active_beats[active_index], dict) else {}
+    next_beat = active_beats[active_index + 1] if active_index >= 0 and active_index + 1 < len(active_beats) and isinstance(active_beats[active_index + 1], dict) else active
+    beat_target = active.get("camera_target") if isinstance(active.get("camera_target"), dict) else {}
+    next_target = next_beat.get("camera_target") if isinstance(next_beat.get("camera_target"), dict) else beat_target
+    beat_start = float(active.get("start_sec", 0.0) or 0.0)
+    beat_end = max(beat_start + .01, float(active.get("end_sec", 1.0) or 1.0))
+    local = _ease_camera((float(progress) * max(.05, float(scene.get("duration") or 1.0)) - beat_start) / (beat_end - beat_start), str((active.get("camera") or {}).get("easing", "ease_in_out")))
+    target = {"x": float(beat_target.get("x", .5)) + (float(next_target.get("x", beat_target.get("x", .5))) - float(beat_target.get("x", .5))) * local,
+              "y": float(beat_target.get("y", .48)) + (float(next_target.get("y", beat_target.get("y", .48))) - float(beat_target.get("y", .48))) * local}
+    focus = scene.get("_resolved_focus") or target or scene.get("focus_coordinates") or (scene.get("visual_data") or {}).get("focus_coordinates") or {}
     fx = max(0.0, min(1.0, float(focus.get("x", .5))))
     fy = max(0.0, min(1.0, float(focus.get("y", .5))))
     p = 0.5 if scene.get("_beat_hold") else max(0.0, min(1.0, float(progress)))
-    ease = math.sin(math.pi * p)  # wide -> focus -> wide, with smooth zero-velocity endpoints
+    ease = _ease_camera(p, "ease_in_out")
     start = max(1.0, float(scene.get("zoom_start", 1.0) or 1.0))
     end = max(1.0, float(scene.get("zoom_end", 1.08) or 1.08))
-    zoom = max(1.0, min(1.16, start + (end - start) * p + .035 * math.sin(math.pi * p)))
+    camera = active.get("camera") if isinstance(active.get("camera"), dict) else {}
+    next_camera = next_beat.get("camera") if isinstance(next_beat.get("camera"), dict) else camera
+    beat_zoom = float(camera.get("zoom", 1.0)) + (float(next_camera.get("zoom", camera.get("zoom", 1.0))) - float(camera.get("zoom", 1.0))) * local
+    pan_x = float(camera.get("pan_x", 0.0)) + (float(next_camera.get("pan_x", camera.get("pan_x", 0.0))) - float(camera.get("pan_x", 0.0))) * local
+    pan_y = float(camera.get("pan_y", 0.0)) + (float(next_camera.get("pan_y", camera.get("pan_y", 0.0))) - float(camera.get("pan_y", 0.0))) * local
+    zoom = max(1.0, min(1.18, start + (end - start) * ease + (beat_zoom - 1.0) * .35))
     crop_w = max(2, int(width / zoom))
     stage_h = y1 - y0
     crop_h = max(2, int(stage_h / zoom))
-    cx = width * .5 + (fx - .5) * width * .58 * ease
-    cy = (y0 + y1) * .5 + (fy - .5) * stage_h * .58 * ease
+    cx = width * .5 + (fx - .5) * width * .58 * ease + pan_x * width
+    cy = (y0 + y1) * .5 + (fy - .5) * stage_h * .58 * ease + pan_y * stage_h
     left = max(0, min(width - crop_w, int(cx - crop_w / 2)))
     top = max(y0, min(y1 - crop_h, int(cy - crop_h / 2)))
     crop = img.crop((left, top, left + crop_w, top + crop_h)).resize((width, stage_h), Image.Resampling.LANCZOS)

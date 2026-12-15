@@ -726,7 +726,9 @@ def _llm_plan_scenes(
         '"narration":"..","narration_hinglish":"..",'
         '"beats":[{"focus_id":"node-id","action":"highlight|reveal|verify|compare|warn",'
         '"visual_hint":"short visual instruction","callout_text":"short annotation",'
-        '"trigger_text":"spoken phrase anchor","camera_target":{"x":0.5,"y":0.5},"hold_sec":0.4}],'
+        '"trigger_text":"spoken phrase anchor","active_elements":["node-id"],"dim_others":true,'
+        '"visual_pattern":"progressive_reveal","enter_delay":0.35,"exit_fade":0.18,'
+        '"camera_target":{"x":0.5,"y":0.5},"camera":{"zoom":1.08,"pan_x":0.0,"pan_y":0.0,"easing":"ease_in_out"},"hold_sec":0.4}],'
         '"data_flow":{"nodes":[{"id":"source","label":"Source","role":"source",'
         '"state":"active","column":0,"lane":0,"payload":"raw rows"}],"edges":[{"from":"source","to":"sink",'
         '"kind":"data|fan_out|fan_in|layer|retry|fallback|dead_letter","label":"records"}]}}]}\n'
@@ -737,7 +739,7 @@ def _llm_plan_scenes(
         "(e.g. 'INNER JOIN', 'matching keys only', 'unmatched right -> NULL').\n"
         "- narration: 2 to 3 spoken sentences that actually explain THIS part of the topic, "
         "not boilerplate. " + narration_rule + "\n"
-        "- beats: 2 to 5 substeps; trigger_text must be an exact short phrase from narration; focus_id should match a block/node; keep callout_text short.\n"
+        "- beats: 2 to 5 substeps; trigger_text must be an exact short phrase from narration; focus_id should match a block/node; keep callout_text short. Include camera zoom/pan, active_elements, dim_others, visual_pattern, enter_delay and exit_fade.\n"
         "- data_flow: use only topology justified by this scene; model source-transform-sink; use fan_out/fan_in only for real parallel work; use retry/fallback/dead_letter only for reliability/failure scenes; medallion layers only when relevant. Values are illustrative, not telemetry.\n"
         "- Keep all on-screen text (title/subtitle/blocks) in crisp English.\n"
         "JSON only."
@@ -763,6 +765,7 @@ def _llm_plan_scenes(
                 if not isinstance(beat, Mapping):
                     continue
                 target = beat.get("camera_target") if isinstance(beat.get("camera_target"), Mapping) else {}
+                camera = beat.get("camera") if isinstance(beat.get("camera"), Mapping) else {}
                 beats.append({
                     "focus_id": str(beat.get("focus_id") or (blocks[bi % len(blocks)] if blocks else f"step-{bi + 1}"))[:36],
                     "action": str(beat.get("action") or "highlight")[:24],
@@ -770,6 +773,12 @@ def _llm_plan_scenes(
                     "callout_text": str(beat.get("callout_text") or "")[:42],
                     "trigger_text": str(beat.get("trigger_text") or beat.get("focus_id") or "")[:48],
                     "camera_target": {"x": max(0.08, min(0.92, _num(target.get("x"), .5))), "y": max(.20, min(.76, _num(target.get("y"), .48)))},
+                    "camera": {"zoom": max(1.0, min(1.18, _num(camera.get("zoom"), 1.04))), "pan_x": max(-.30, min(.30, _num(camera.get("pan_x"), 0.0))), "pan_y": max(-.20, min(.20, _num(camera.get("pan_y"), 0.0))), "easing": str(camera.get("easing") or "ease_in_out")[:20]},
+                    "active_elements": [str(x)[:36] for x in (beat.get("active_elements") or [beat.get("focus_id")]) if str(x).strip()][:6],
+                    "dim_others": bool(beat.get("dim_others", True)),
+                    "visual_pattern": str(beat.get("visual_pattern") or "progressive_reveal")[:32],
+                    "enter_delay": max(0.0, min(1.5, _num(beat.get("enter_delay"), bi * .18))),
+                    "exit_fade": max(0.0, min(1.0, _num(beat.get("exit_fade"), .18))),
                     "hold_sec": max(0.0, min(1.2, _num(beat.get("hold_sec"), .35))),
                 })
         flow_raw = item.get("data_flow") if isinstance(item.get("data_flow"), Mapping) else {}
@@ -834,6 +843,7 @@ def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
             if not isinstance(item, Mapping):
                 continue
             target = item.get("camera_target") if isinstance(item.get("camera_target"), Mapping) else {}
+            camera = item.get("camera") if isinstance(item.get("camera"), Mapping) else {}
             focus = str(item.get("focus_id") or blocks[idx % len(blocks)])[:36]
             cleaned.append({
                 "focus_id": focus,
@@ -842,6 +852,12 @@ def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
                 "callout_text": str(item.get("callout_text") or focus)[:42],
                 "trigger_text": str(item.get("trigger_text") or focus)[:48],
                 "camera_target": {"x": max(.08, min(.92, _num(target.get("x"), .28 + .44 * (idx / max(1, len(raw)-1))))), "y": max(.20, min(.76, _num(target.get("y"), .39 + .16 * (idx % 2))))},
+                "camera": {"zoom": max(1.0, min(1.18, _num(camera.get("zoom"), 1.04 + .02 * (idx % 2)))), "pan_x": max(-.30, min(.30, _num(camera.get("pan_x"), 0.0))), "pan_y": max(-.20, min(.20, _num(camera.get("pan_y"), 0.0))), "easing": str(camera.get("easing") or "ease_in_out")[:20]},
+                "active_elements": [str(x)[:36] for x in (item.get("active_elements") or [focus]) if str(x).strip()][:6],
+                "dim_others": bool(item.get("dim_others", True)),
+                "visual_pattern": str(item.get("visual_pattern") or "progressive_reveal")[:32],
+                "enter_delay": max(0.0, min(1.5, _num(item.get("enter_delay"), idx * .18))),
+                "exit_fade": max(0.0, min(1.0, _num(item.get("exit_fade"), .18))),
                 "hold_sec": max(0.0, min(1.2, _num(item.get("hold_sec"), .55 if item.get("action") in {"verify", "warn", "compare"} else .28))),
             })
         if cleaned:
@@ -855,6 +871,9 @@ def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
                     "focus_id": label[:36], "action": "highlight", "visual_hint": "Spotlight the active element; fade prior annotations.",
                     "callout_text": label[:42], "trigger_text": label[:48],
                     "camera_target": {"x": round(.24 + .52 * idx / max(1, target_count-1), 3), "y": round(.40 + .14 * (idx % 2), 3)},
+                    "camera": {"zoom": round(1.04 + .02 * (idx % 2), 3), "pan_x": 0.0, "pan_y": 0.0, "easing": "ease_in_out"},
+                    "active_elements": [label[:36]], "dim_others": True, "visual_pattern": "progressive_reveal",
+                    "enter_delay": round(idx * .18, 3), "exit_fade": .18,
                     "hold_sec": .28,
                 })
             return cleaned
@@ -869,6 +888,9 @@ def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
             "callout_text": label[:42],
             "trigger_text": label[:48],
             "camera_target": {"x": round(.24 + .52 * idx / max(1, target_count - 1), 3), "y": round(.40 + .14 * (idx % 2), 3)},
+            "camera": {"zoom": round(1.04 + .02 * (idx % 2), 3), "pan_x": 0.0, "pan_y": 0.0, "easing": "ease_in_out"},
+            "active_elements": [label[:36]], "dim_others": True, "visual_pattern": "progressive_reveal",
+            "enter_delay": round(idx * .18, 3), "exit_fade": .18,
             "hold_sec": .6 if idx == target_count - 1 else .28,
         })
     return result
@@ -901,6 +923,8 @@ def align_scene_beats(scene: Mapping[str, Any], word_timestamps: Sequence[Mappin
     for idx, beat in enumerate(beats):
         beat["start_sec"] = round(min(duration, starts[idx]), 4)
         beat["end_sec"] = round(min(duration, starts[idx + 1] if idx + 1 < len(starts) else duration), 4)
+        beat["start_ratio"] = round(beat["start_sec"] / duration, 5)
+        beat["end_ratio"] = round(beat["end_sec"] / duration, 5)
         beat["hold_sec"] = min(_num(beat.get("hold_sec"), .3), max(0.0, beat["end_sec"] - beat["start_sec"]))
     return beats
 
