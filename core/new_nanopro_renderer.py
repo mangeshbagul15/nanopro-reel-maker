@@ -440,6 +440,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255))
 
     count = min(4, len(node_labels))
+    active_step = max(0, min(count - 1, int(scene.get("_voice_beat_index", (scene_idx - 1) % max(1, count)))))
     # New semantic layout names share the proven drawing primitives where
     # appropriate, while the hook/log/checklist cards get dedicated compositions.
     layout_mode = {
@@ -447,7 +448,43 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         "dag_flow_pipeline": "pipeline",
         "step_timeline_card": "timeline",
     }.get(archetype, archetype)
-    if archetype == "hero_alert_card":
+    topic_probe = " ".join((str(vd.get("topic") or ""), str(title), str(subtitle), str(vd.get("code_line") or ""))).lower()
+    is_database = str(vd.get("domain") or "") == "databases" or any(term in topic_probe for term in ("sql", "query", "database", "index", "partition", "postgres", "snowflake"))
+    if is_database:
+        # Database explainer: query -> indexed path -> selected row; values are
+        # illustrative labels only (no fabricated latency or benchmark figures).
+        panel = (bx0 + int(width * .035), int(height * .30), bx1 - int(width * .035), int(height * .67))
+        d.rounded_rectangle(panel, radius=22, fill=(7, 13, 24), outline=_shade(a1, .72), width=3)
+        qy = panel[1] + int(height * .045)
+        d.rounded_rectangle((panel[0] + 18, panel[1] + 14, panel[2] - 18, qy + int(height * .025)), radius=12, fill=(17, 28, 43), outline=_shade(a2, .7), width=2)
+        qtext = str(vd.get("code_line") or "SELECT id, status FROM records WHERE key = ?")
+        d.text((panel[0] + 34, qy), _fit(qtext, 58), anchor="lm", font=font(max(12, int(width * .013)), True), fill=white)
+        table_y = panel[1] + int(height * .13)
+        col_x = [panel[0] + int(width * x) for x in (.11, .34, .57, .79)]
+        headers = ("ROW", "KEY", "STATUS", "DATE")
+        for x, head in zip(col_x, headers):
+            d.text((x, table_y), head, font=font(max(10, int(width * .0105)), True), fill=muted)
+        row_y0 = table_y + int(height * .035)
+        row_h = max(22, int(height * .033))
+        active = min(4, max(0, int(scene.get("_voice_beat_index", 0))))
+        selected_row = (active + 1) % 5
+        for row in range(5):
+            yy = row_y0 + row * row_h
+            selected = row == selected_row
+            if selected:
+                d.rounded_rectangle((panel[0] + 14, yy - 4, panel[2] - 14, yy + row_h - 2), radius=8, fill=(*a1, 50), outline=(*a1, 180), width=2)
+            values = (f"{row + 1:02d}", f"key-{row + 1:02d}", "MATCH" if selected else "…", "partition")
+            for col, (x, value) in enumerate(zip(col_x, values)):
+                color = a3 if selected and col == 2 else (white if selected else muted)
+                d.text((x, yy + row_h // 2), value, anchor="lm", font=font(max(10, int(width * .0105)), selected), fill=color)
+        base_y = panel[3] - int(height * .025)
+        d.text((panel[0] + 22, base_y), "INDEX PATH  ──▶  MATCHED ROW", font=font(max(11, int(width * .011)), True), fill=a3)
+        # Moving highlight travels along the index-to-row connector as the voice advances.
+        path_x0, path_x1 = panel[0] + int(width * .43), panel[2] - int(width * .10)
+        d.line((path_x0, base_y, path_x1, base_y), fill=_shade(a1, .55), width=max(3, int(width * .004)))
+        dot_x = int(path_x0 + (path_x1 - path_x0) * (active / 3.0))
+        d.ellipse((dot_x - 8, base_y - 8, dot_x + 8, base_y + 8), fill=a1)
+    elif archetype == "hero_alert_card":
         card_x0, card_x1 = bx0 + int(width * .03), bx1 - int(width * .03)
         card_y0, card_y1 = by0 + int(height * .025), by1 - int(height * .025)
         d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=28, fill=_shade(a2, .26), outline=a3, width=5)
@@ -467,7 +504,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         d.text((tx0 + int(width * .15), ty0 + int(height * .032)), "PIPELINE LOGS / OBSERVE", anchor="mm", font=font(max(13, int(width * .013)), True), fill=white)
         for i, label in enumerate(node_labels):
             yy = ty0 + int(height * (.14 + i * .105))
-            status = "WARN" if i == (scene_idx - 1) % count else "OK"
+            status = "WARN" if i == active_step else "OK"
             color = a3 if status == "OK" else a2
             d.text((tx0 + 34, yy), f"{i + 1:02d}  {status}", font=font(max(13, int(width * .013)), True), fill=color)
             d.text((tx0 + int(width * .19), yy), _fit(label, 30), font=font(max(13, int(width * .013))), fill=white)
@@ -500,7 +537,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             ly = ay - int(height * .075) if up else ay + int(height * .075)
             stem_end = ly + int(height * .022) if up else ly - int(height * .022)
             d.line((x, ay, x, stem_end), fill=_shade(a2, .7), width=3)
-            node_box(x, ly, int(width * .19), int(height * .062), accents[i % 4], node_labels[i], i == (scene_idx - 1) % count, i if count <= 3 else None)
+            node_box(x, ly, int(width * .19), int(height * .062), accents[i % 4], node_labels[i], i == active_step, i if count <= 3 else None)
             d.ellipse((x - 7, ay - 7, x + 7, ay + 7), fill=white)
         phx = int(bx0 + (bx1 - bx0) * phase)
         d.line((phx, ay - int(height * .10), phx, ay + int(height * .10)), fill=a3, width=3)
@@ -542,7 +579,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             ang = -math.pi / 2 + 2 * math.pi * i / max(1, count) + phase * 0.4
             x = hcx + int(rad * math.cos(ang))
             y = hcy + int(rad * math.sin(ang))
-            node_box(x, y, int(width * .21), int(height * .062), accents[i % 4], node_labels[i], False, i if count <= 3 else None)
+            node_box(x, y, int(width * .21), int(height * .062), accents[i % 4], node_labels[i], i == active_step, i if count <= 3 else None)
         hw, hh = int(width * .27), int(height * .092)
         d.rounded_rectangle((hcx - hw // 2, hcy - hh // 2, hcx + hw // 2, hcy + hh // 2), radius=18, fill=_shade(a1, .34), outline=a1, width=4)
         d.text((hcx, hcy), _fit(domain_label or title, 15), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
@@ -554,7 +591,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         y0 = (by0 + by1) // 2 - total // 2 + lh // 2
         for i in range(count):
             y = y0 + i * (lh + gap)
-            focused = i == (scene_idx - 1) % count
+            focused = i == active_step
             color = accents[i % 4]
             d.rounded_rectangle((cx - lw // 2, y - lh // 2, cx + lw // 2, y + lh // 2), radius=14, fill=_shade(color, .34) if focused else _shade(bg1, 1.2), outline=color, width=4 if focused else 2)
             text_x = cx
@@ -573,7 +610,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         for i in range(cols):
             x0 = bx0 + i * (col_w + pad_x)
             col = accents[i % 4]
-            focused = i == (scene_idx - 1) % cols
+            focused = i == active_step % cols
             d.rounded_rectangle((x0, top, x0 + col_w, bot), radius=18,
                                 fill=_shade(col, .30) if focused else _shade(bg1, 1.15),
                                 outline=col, width=4 if focused else 2)
@@ -594,7 +631,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         # label, so only keep icons when the boxes are roomy (2-3 stages).
         use_icons = count <= 3
         for i, x in enumerate(xs):
-            node_box(x, ny, box_w, box_h, accents[i % 4], node_labels[i], i == (scene_idx - 1) % count, i if use_icons else None)
+            node_box(x, ny, box_w, box_h, accents[i % 4], node_labels[i], i == active_step, i if use_icons else None)
 
     if icons and node_spots:
         for (nx, sny, edge, icon_idx) in node_spots:
@@ -603,6 +640,32 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             if art is not None:
                 img = _paste_scaled(img, art, nx, sny)
                 d = ImageDraw.Draw(img)
+
+    # Camera treatment is confined to the content stage; title/header and the
+    # bottom caption-safe area are composited afterwards and cannot be cropped.
+    img = _camera_focus_crop(img, scene, p)
+    d = ImageDraw.Draw(img)
+
+    # Four synchronized beat chips make each scene visibly unfold with narration.
+    # The source labels come from the actual scene blueprint; no canned lesson text.
+    beat_labels = node_labels[:4]
+    while len(beat_labels) < 4:
+        beat_labels.append(str((vd.get("blocks") or [{}])[0].get("label", "Next step") if vd.get("blocks") and isinstance(vd.get("blocks")[0], dict) else "Next step"))
+    beat_idx = max(0, min(3, int(scene.get("_voice_beat_index", min(3, int(p * 4))))))
+    rail_y0, rail_y1 = int(height * .704), int(height * .782)
+    rail_x0, rail_x1 = inner, width - inner
+    gap = max(7, int(width * .009))
+    chip_w = (rail_x1 - rail_x0 - gap * 3) // 4
+    for step, label in enumerate(beat_labels):
+        x0 = rail_x0 + step * (chip_w + gap)
+        active = step == beat_idx
+        color = accents[step % len(accents)]
+        fill = (*color, 82 if active else 24)
+        d.rounded_rectangle((x0, rail_y0, x0 + chip_w, rail_y1), radius=12, fill=fill, outline=(*color, 230 if active else 72), width=3 if active else 1)
+        d.text((x0 + 10, (rail_y0 + rail_y1) // 2), _fit(label, 18), anchor="lm", font=font(max(11, int(width * .0115)), active), fill=white if active else muted)
+        if step < 3:
+            cx0, cx1 = x0 + chip_w + 1, x0 + chip_w + gap - 1
+            d.line((cx0, (rail_y0 + rail_y1) // 2, cx1, (rail_y0 + rail_y1) // 2), fill=(*a3, 190 if step < beat_idx else 65), width=2)
 
     # header
     d.text((inner, int(height * .058)), _fit(kicker, 42), font=font(max(15, int(width * .0155)), True), fill=a1)
@@ -682,6 +745,60 @@ def _scene_frame_count(duration: float, fps: int) -> int:
     return max(2, int(round(max(0.05, float(duration or 1.0)) * max(1, int(fps)))))
 
 
+def _voice_beat_index(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]], elapsed: float, duration: float) -> int:
+    """Map the current scene time to one of four voice-led visual beats.
+
+    Choreography keywords are matched against real Whisper word timestamps when
+    available; normalized word progress is the robust fallback for any language.
+    """
+    beats = 4
+    if not scene_words:
+        return min(beats - 1, int(max(0.0, min(.999, elapsed / max(.05, duration))) * beats))
+    triggers = (scene.get("choreography") or {}).get("triggers", [])
+    start = float(scene.get("start_time") or 0.0)
+    matched = []
+    cursor = 0
+    for trigger in triggers[:beats - 1]:
+        keyword = "".join(c for c in str(trigger.get("keyword", "")).lower() if c.isalnum() or "\u0900" <= c <= "\u097f")
+        if not keyword:
+            continue
+        for i in range(cursor, len(scene_words)):
+            word = "".join(c for c in str(scene_words[i].get("word", "")).lower() if c.isalnum() or "\u0900" <= c <= "\u097f")
+            if keyword in word or word in keyword:
+                matched.append(max(0.0, float(scene_words[i].get("start", start)) - start))
+                cursor = i + 1
+                break
+    if matched:
+        return min(beats - 1, sum(elapsed >= t for t in matched[1:]))
+    spoken = sum(float(w.get("start", start)) <= start + elapsed for w in scene_words)
+    return min(beats - 1, int((spoken / max(1, len(scene_words))) * beats))
+
+
+def _camera_focus_crop(img: Image.Image, scene: Dict[str, Any], progress: float) -> Image.Image:
+    """Apply a gentle pan/zoom only to the visual stage, preserving UI safe zones."""
+    width, height = img.size
+    y0, y1 = int(height * .19), int(height * .79)  # header and captions remain untouched
+    focus = scene.get("focus_coordinates") or (scene.get("visual_data") or {}).get("focus_coordinates") or {}
+    fx = max(0.0, min(1.0, float(focus.get("x", .5))))
+    fy = max(0.0, min(1.0, float(focus.get("y", .5))))
+    p = max(0.0, min(1.0, float(progress)))
+    ease = math.sin(math.pi * p)  # wide -> focus -> wide, with smooth zero-velocity endpoints
+    start = max(1.0, float(scene.get("zoom_start", 1.0) or 1.0))
+    end = max(1.0, float(scene.get("zoom_end", 1.08) or 1.08))
+    zoom = max(1.0, min(1.16, start + (end - start) * p + .035 * math.sin(math.pi * p)))
+    crop_w = max(2, int(width / zoom))
+    stage_h = y1 - y0
+    crop_h = max(2, int(stage_h / zoom))
+    cx = width * .5 + (fx - .5) * width * .58 * ease
+    cy = (y0 + y1) * .5 + (fy - .5) * stage_h * .58 * ease
+    left = max(0, min(width - crop_w, int(cx - crop_w / 2)))
+    top = max(y0, min(y1 - crop_h, int(cy - crop_h / 2)))
+    crop = img.crop((left, top, left + crop_w, top + crop_h)).resize((width, stage_h), Image.Resampling.LANCZOS)
+    result = img.copy()
+    result.paste(crop, (0, y0))
+    return result
+
+
 def _write_frames(out_dir: Path, ext: str, frames: List[Path], count: int, base: Image.Image) -> List[Path]:
     """Write ``count`` fallback frames unless the directory already has usable frames."""
     if not frames:
@@ -728,6 +845,7 @@ def _render_topic_frames(
     fps: int,
     res_scale: float,
     frame_ext: str,
+    scene_words: Optional[List[Dict[str, Any]]] = None,
 ) -> List[Path]:
     """Render one topic-driven 9:16 scene to a fresh frame directory."""
     spec = FORMAT_SPECS.get("9:16", FORMAT_SPECS["9:16"])
@@ -744,7 +862,10 @@ def _render_topic_frames(
     frames: List[Path] = []
     for frame_no in range(count):
         try:
-            img = _topic_canvas(scene, frame_no / max(1, count - 1), scene_idx, total_scenes, width, height)
+            progress = frame_no / max(1, count - 1)
+            scene_for_frame = dict(scene)
+            scene_for_frame["_voice_beat_index"] = _voice_beat_index(scene, scene_words, progress * duration, duration)
+            img = _topic_canvas(scene_for_frame, progress, scene_idx, total_scenes, width, height)
         except Exception:
             img = _fallback_frame(width, height, scene_idx, total_scenes, "canvas recovery")
         target = out_dir / f"frame_{frame_no:05d}.{ext}"
@@ -1282,7 +1403,7 @@ def render_new_scene_frames(
         raise ValueError("New NanoPro renderer only supports its continuous 9:16 canvas")
     data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
     if str(data.get("layout") or "") in TOPIC_CANVAS_LAYOUTS:
-        return _render_topic_frames(scene, scene_idx, total_scenes, fps, res_scale, frame_ext)
+        return _render_topic_frames(scene, scene_idx, total_scenes, fps, res_scale, frame_ext, scene_words)
     three_frames = _render_banking_three_frames(
         scene, scene_idx, total_scenes, format_ratio, fps, res_scale, frame_ext, scene_words
     )
