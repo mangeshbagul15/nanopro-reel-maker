@@ -136,6 +136,16 @@ def _fit(text: str, limit: int = 24) -> str:
     return value if len(value) <= limit else value[: max(1, limit - 1)] + "…"
 
 
+def _fit_pixels(draw: ImageDraw.ImageDraw, text: str, font_obj: Any, max_width: int, max_chars: int = 120) -> str:
+    """Trim to both a character and measured-pixel bound for safe-zone text."""
+    value = _fit(text, max_chars)
+    while value and draw.textlength(value, font=font_obj) > max_width and len(value) > 2:
+        value = value[:-2].rstrip() + "…"
+    if value and draw.textlength(value, font=font_obj) > max_width:
+        return ""
+    return value
+
+
 def _wrap(text: str, max_chars: int, max_lines: int = 2) -> List[str]:
     """Wrap ``text`` into at most ``max_lines`` lines of about ``max_chars``."""
     words = str(text or "").split()
@@ -273,6 +283,95 @@ def _apply_scene_motion(
     return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
 
 
+def _scene_data_flow(scene: Dict[str, Any], labels: List[str]) -> Dict[str, Any]:
+    """Use bounded Director topology when valid, else infer a safe illustrative graph."""
+    vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    supplied = vd.get("data_flow") if isinstance(vd.get("data_flow"), dict) else {}
+    nodes = [n for n in supplied.get("nodes", []) if isinstance(n, dict)][:6]
+    edges = [e for e in supplied.get("edges", []) if isinstance(e, dict)][:10]
+    ids = {str(n.get("id")) for n in nodes}
+    edges = [e for e in edges if str(e.get("from")) in ids and str(e.get("to")) in ids]
+    if nodes and edges:
+        return {"nodes": nodes, "edges": edges}
+    probe = " ".join((str(vd.get("topic") or ""), str(vd.get("title") or ""), str(vd.get("subtitle") or ""), str(scene.get("narration") or ""))).lower()
+    if any(k in probe for k in ("medallion", "bronze", "silver", "gold")):
+        names = ["Raw · Bronze", "Clean · Silver", "Business · Gold"]
+        payloads = ["Raw JSON / CSV", "Cleaned · typed", "Aggregated · business-ready"]
+        graph_nodes = [{"id": f"layer-{i}", "label": names[i], "payload": payloads[i], "role": "layer", "state": "active", "column": i, "lane": 0} for i in range(3)]
+        graph_edges = [{"from": "layer-0", "to": "layer-1", "kind": "layer"}, {"from": "layer-1", "to": "layer-2", "kind": "layer"}]
+    elif any(k in probe for k in ("fan-out", "fan out", "parallel", "branch", "concurrent")):
+        graph_nodes = [
+            {"id": "source", "label": labels[0] if labels else "Source", "role": "source", "state": "active", "column": 0, "lane": 0},
+            {"id": "branch-a", "label": labels[1] if len(labels)>1 else "Branch A", "role": "task", "state": "success", "column": 1, "lane": -1},
+            {"id": "branch-b", "label": labels[2] if len(labels)>2 else "Branch B", "role": "task", "state": "success", "column": 1, "lane": 1},
+            {"id": "join", "label": "Join", "role": "join", "state": "active", "column": 2, "lane": 0},
+            {"id": "sink", "label": labels[-1] if labels else "Sink", "role": "sink", "state": "success", "column": 3, "lane": 0},
+        ]
+        graph_edges = [{"from":"source","to":"branch-a","kind":"fan_out"},{"from":"source","to":"branch-b","kind":"fan_out"},{"from":"branch-a","to":"join","kind":"fan_in"},{"from":"branch-b","to":"join","kind":"fan_in"},{"from":"join","to":"sink","kind":"data"}]
+    elif any(k in probe for k in ("retry", "fallback", "dead-letter", "dead letter", "failure", "error")):
+        graph_nodes = [
+            {"id":"source","label":labels[0] if labels else "Source","role":"source","state":"success","column":0,"lane":0},
+            {"id":"transform","label":labels[1] if len(labels)>1 else "Transform","role":"transform","state":"failed","column":1,"lane":0},
+            {"id":"retry","label":"Retry","role":"retry","state":"warning","column":2,"lane":-1},
+            {"id":"fallback","label":"Safe fallback","role":"dead_letter","state":"warning","column":2,"lane":1},
+            {"id":"sink","label":labels[-1] if labels else "Sink","role":"sink","state":"active","column":3,"lane":0},
+        ]
+        graph_edges = [{"from":"source","to":"transform","kind":"data"},{"from":"transform","to":"retry","kind":"retry"},{"from":"retry","to":"transform","kind":"retry"},{"from":"transform","to":"fallback","kind":"fallback"},{"from":"fallback","to":"sink","kind":"dead_letter"}]
+    else:
+        chosen = (labels or ["Source", "Transform", "Sink"])[:4]
+        graph_nodes = [{"id":f"node-{i}","label":label,"role":"source" if i==0 else ("sink" if i==len(chosen)-1 else "transform"),"state":"active" if i==0 else "success","column":i,"lane":0} for i,label in enumerate(chosen)]
+        graph_edges = [{"from":f"node-{i}","to":f"node-{i+1}","kind":"data"} for i in range(len(chosen)-1)]
+    return {"nodes": graph_nodes, "edges": graph_edges}
+
+
+def _apply_focal_spotlight(img: Image.Image, target: Dict[str, Any], width: int, height: int) -> Image.Image:
+    """Softly dim only the animation stage, keeping top and subtitle safe-zones clear."""
+    x = max(.08, min(.92, float(target.get("x", .5))))
+    y = max(.22, min(.75, float(target.get("y", .48))))
+    overlay = Image.new("RGBA", (width, height), (3, 8, 18, 86))
+    mask = Image.new("L", (width, height), 0)
+    md = ImageDraw.Draw(mask)
+    y0, y1 = int(height*.19), int(height*.79)
+    md.rectangle((0, y0, width, y1), fill=255)
+    radius_x, radius_y = int(width*.32), int(height*.19)
+    md.ellipse((int(width*x)-radius_x, int(height*y)-radius_y, int(width*x)+radius_x, int(height*y)+radius_y), fill=0)
+    mask = mask.filter(ImageFilter.GaussianBlur(max(8, int(width*.045))))
+    alpha = overlay.getchannel("A")
+    overlay.putalpha(Image.eval(mask, lambda v: int(v*86/255)))
+    return Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
+
+
+def _draw_active_callout(img: Image.Image, beat: Dict[str, Any], target: Dict[str, Any], accent: tuple[int, int, int], elapsed: float, duration: float) -> Image.Image:
+    """Draw one fading callout at a time so annotations never accumulate."""
+    text = str(beat.get("callout_text") or "").strip()
+    if not text:
+        return img
+    width, height = img.size
+    # Short ease-in at each beat boundary; keep a meaningful hold after the reveal.
+    start = float(beat.get("start_sec", 0.0)); end = max(start+.01, float(beat.get("end_sec", 1.0)))
+    local = max(0.0, min(1.0, (elapsed-start)/max(.05, end-start)))
+    alpha = int(255 * min(1.0, local/.16 if local else .12))
+    draw_layer = Image.new("RGBA", (width, height), (0,0,0,0))
+    d = ImageDraw.Draw(draw_layer)
+    tx, ty = max(.08,min(.92,float(target.get("x",.5))),), max(.22,min(.75,float(target.get("y",.48))))
+    px, py = int(width*tx), int(height*ty)
+    box_w, box_h = int(width*.50), int(height*.055)
+    box_x = max(int(width*.06), min(width-box_w-int(width*.06), px-box_w//2))
+    box_y = int(height*(.245 if ty > .48 else .63))
+    d.line((px, py, box_x+box_w//2, box_y+box_h//2), fill=(*accent, alpha), width=max(2,int(width*.003)))
+    d.rounded_rectangle((box_x,box_y,box_x+box_w,box_y+box_h),radius=12,fill=(7,15,28,int(alpha*.92)),outline=(*accent,alpha),width=2)
+    fnt=_font(max(12,int(width*.013)),bold=True)
+    callout_label=_fit_pixels(d,text,fnt,box_w-82,28)
+    d.text((box_x+12,box_y+box_h//2),callout_label,anchor="lm",font=fnt,fill=(242,248,255,alpha))
+    action=str(beat.get("action") or "").lower()
+    status="VERIFIED" if action in {"verify","verified"} else ("RETRY" if action in {"warn","retry","error"} else "RUNNING")
+    d.text((box_x+box_w-10,box_y+box_h//2),status,anchor="rm",font=_font(max(9,int(width*.009)),True),fill=(*accent,alpha))
+    d.rectangle((box_x+8,box_y+box_h-5,box_x+box_w-8,box_y+box_h-2),fill=(90,110,135,int(alpha*.55)))
+    d.rectangle((box_x+8,box_y+box_h-5,box_x+8+int((box_w-16)*max(0.05,min(1.0,local))),box_y+box_h-2),fill=(*accent,alpha))
+    d.ellipse((px-6,py-6,px+6,py+6),fill=(*accent,alpha))
+    return Image.alpha_composite(img.convert("RGBA"),draw_layer).convert("RGB")
+
+
 def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_scenes: int, width: int, height: int) -> Image.Image:
     """Asset-driven 9:16 topic canvas.
 
@@ -330,10 +429,12 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     glow = glow.filter(ImageFilter.GaussianBlur(int(width * .11)))
     img.paste(glow, (0, 0), glow)
     d = ImageDraw.Draw(img)
-    for gx in range(0, width, max(40, width // 12)):
-        d.line((gx, 0, gx, height), fill=grid_c, width=1)
-    for gy in range(0, height, max(40, height // 22)):
-        d.line((0, gy, width, gy), fill=grid_c, width=1)
+    parallax_x = int(math.sin(2 * math.pi * p) * width * .006)
+    parallax_y = int(math.cos(2 * math.pi * p) * height * .004)
+    for gx in range(-max(40, width // 12), width + max(40, width // 12), max(40, width // 12)):
+        d.line((gx + parallax_x, 0, gx + parallax_x, height), fill=grid_c, width=1)
+    for gy in range(-max(40, height // 22), height + max(40, height // 22), max(40, height // 22)):
+        d.line((0, gy + parallax_y, width, gy + parallax_y), fill=grid_c, width=1)
     if bg_asset:
         img = _composite(img, _raster_svg(bg_asset, width, height), alpha=120)
         d = ImageDraw.Draw(img)
@@ -618,20 +719,80 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             block_text(x0 + col_w // 2, (top + bot) // 2 + int(height * .01), col_w, bot - top - int(height * .06), labels_c[i], max(14, int(width * .015)))
             if cols == 2 and i == 0:
                 d.text((x0 + col_w + pad_x // 2, (top + bot) // 2), "VS", anchor="mm", font=font(max(16, int(width * .017)), True), fill=a3)
-    else:  # pipeline (default)
-        span0, span1 = bx0 + int(width * .02), bx1 - int(width * .02)
-        slot = (span1 - span0) / max(1, count)
-        box_w = int(min(width * .21, slot * 0.94))
-        box_h = int(height * .09)
-        xs = [int(span0 + slot * (i + 0.5)) for i in range(count)]
-        ny = (by0 + by1) // 2
-        for i in range(count - 1):
-            travel(xs[i] + box_w // 2, ny, xs[i + 1] - box_w // 2, ny, accents[i % 4], i * 0.16)
-        # With 4 tight stages across a 9:16 frame the inline icon competes with the
-        # label, so only keep icons when the boxes are roomy (2-3 stages).
-        use_icons = count <= 3
-        for i, x in enumerate(xs):
-            node_box(x, ny, box_w, box_h, accents[i % 4], node_labels[i], i == active_step, i if use_icons else None)
+    else:  # data-flow graph (default pipeline)
+        graph = _scene_data_flow(scene, node_labels)
+        graph_nodes = graph["nodes"]
+        graph_ids = {str(node.get("id")): node for node in graph_nodes}
+        max_col = max(1, max(int(node.get("column", i)) for i, node in enumerate(graph_nodes)))
+        mid_y = (by0 + by1) // 2
+        graph_left, graph_right = int(width * .08), int(width * .92)
+        graph_span = graph_right - graph_left
+        box_w = min(int(width * .24), max(48, int(graph_span / (max_col + 1) * .76)))
+        box_h = int(height*.066)
+        span0, span1 = graph_left + box_w // 2 + 2, graph_right - box_w // 2 - 2
+        positions = {}
+        for i, node in enumerate(graph_nodes):
+            col = max(0, min(max_col, int(node.get("column", i))))
+            lane = max(-2, min(2, int(node.get("lane", 0))))
+            drift = math.sin(2*math.pi*(p + i*.17))
+            x = int(span0 + (span1-span0)*col/max_col + math.sin(2*math.pi*p)*width*.004)
+            y = int(mid_y + lane*height*.075 + drift*height*.006)
+            positions[str(node.get("id"))] = (x,y)
+        edge_palette = {"data":a1,"layer":a3,"fan_out":a2,"fan_in":a3,"retry":(248,113,113),"fallback":(251,191,36),"dead_letter":(251,191,36)}
+        for ei, edge in enumerate(graph["edges"]):
+            source, dest = str(edge.get("from")), str(edge.get("to"))
+            if source not in positions or dest not in positions:
+                continue
+            x1,y1=positions[source]; x2,y2=positions[dest]
+            direction = -1 if x2 <= x1 else 1
+            start=(x1+direction*box_w//2,y1)
+            finish=(x2-direction*box_w//2,y2)
+            kind=str(edge.get("kind") or "data")
+            color=edge_palette.get(kind,a1)
+            if kind in {"retry","fallback","dead_letter"} or x2 <= x1:
+                route_y = min(by1-10,max(by0+10, (y1+y2)//2 + (1 if ei%2 else -1)*int(height*.055)))
+                pts=[start,(start[0]+direction*int(width*.035),start[1]),(start[0]+direction*int(width*.035),route_y),(finish[0]-direction*int(width*.035),route_y),(finish[0]-direction*int(width*.035),finish[1]),finish]
+            elif y1 != y2:
+                mid_x=(start[0]+finish[0])//2
+                pts=[start,(mid_x,y1),(mid_x,y2),finish]
+            else:
+                pts=[start,finish]
+            d.line(pts,fill=_shade(color,.45),width=max(7,int(width*.010)),joint="curve")
+            d.line(pts,fill=color,width=max(3,int(width*.003)),joint="curve")
+            # Frame-time packets are pure functions of progress, edge index and topology.
+            t=(p*1.4 + ei*.23)%1.0
+            seg_len=[math.hypot(pts[j+1][0]-pts[j][0],pts[j+1][1]-pts[j][1]) for j in range(len(pts)-1)]
+            total_len=max(1.0,sum(seg_len)); distance=t*total_len
+            for j,length in enumerate(seg_len):
+                if distance <= length or j==len(seg_len)-1:
+                    q=distance/max(1.0,length)
+                    qx=int(pts[j][0]+(pts[j+1][0]-pts[j][0])*q); qy=int(pts[j][1]+(pts[j+1][1]-pts[j][1])*q)
+                    r=max(4,int(width*.006)); d.ellipse((qx-r,qy-r,qx+r,qy+r),fill=(245,250,255))
+                    break
+                distance-=length
+        beat_list = scene.get("beats") if isinstance(scene.get("beats"),list) and scene.get("beats") else [{}]
+        focus_id = str(beat_list[max(0,min(len(beat_list)-1,int(scene.get("_voice_beat_index",active_step))))].get("focus_id") or "")
+        active_node = next((n for n in graph_nodes if str(n.get("id"))==focus_id or str(n.get("label"))==focus_id), graph_nodes[min(active_step,len(graph_nodes)-1)])
+        focus_point = positions[str(active_node.get("id"))]
+        scene["_resolved_focus"]={"x":focus_point[0]/width,"y":focus_point[1]/height}
+        for i,node in enumerate(graph_nodes):
+            x,y=positions[str(node.get("id"))]
+            state=str(node.get("state") or "active").lower()
+            color={"failed":(248,113,113),"error":(248,113,113),"warning":(251,191,36),"retry":(251,191,36),"success":(52,211,153),"verified":(52,211,153)}.get(state,accents[i%len(accents)])
+            focused = node is active_node or i==active_step
+            fill=_shade(color,.30 if focused else .17)
+            d.rounded_rectangle((x-box_w//2,y-box_h//2,x+box_w//2,y+box_h//2),radius=16,fill=fill,outline=color,width=4 if focused else 2)
+            d.ellipse((x-box_w//2+9,y-6,x-box_w//2+21,y+6),fill=color)
+            node_font=font(max(12,int(width*.012)),focused)
+            node_label=_fit_pixels(d,str(node.get("label") or "Stage"),node_font,box_w-24,20)
+            d.text((x+5,y),node_label,anchor="mm",font=node_font,fill=white)
+            payload=str(node.get("payload") or node.get("detail") or "")
+            if payload:
+                payload_font=font(max(9,int(width*.009)),False)
+                payload_label=_fit_pixels(d,payload,payload_font,box_w+int(width*.045),28)
+                d.text((x,y+box_h//2+7),payload_label,anchor="mt",font=payload_font,fill=muted)
+            if focused and state in {"failed","error","warning","retry"}:
+                d.text((x,y+box_h//2+12),"RETRY / SAFE ROUTE",anchor="mt",font=font(max(10,int(width*.009)),True),fill=color)
 
     if icons and node_spots:
         for (nx, sny, edge, icon_idx) in node_spots:
@@ -641,29 +802,35 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
                 img = _paste_scaled(img, art, nx, sny)
                 d = ImageDraw.Draw(img)
 
-    # Camera treatment is confined to the content stage; title/header and the
-    # bottom caption-safe area are composited afterwards and cannot be cropped.
-    img = _camera_focus_crop(img, scene, p)
+    beats = scene.get("beats") if isinstance(scene.get("beats"), list) and scene.get("beats") else []
+    if not beats:
+        beats = [{"focus_id":label,"callout_text":label,"camera_target":{"x":.28+.44*i/max(1,min(4,len(node_labels))-1),"y":.48}} for i,label in enumerate(node_labels[:4])]
+    beat_count = max(2,min(5,len(beats)))
+    beat_idx = int(scene.get("_voice_beat_index", int(p * beat_count)))
+    beat_idx = max(0, min(beat_count - 1, beat_idx))
+    beat = beats[beat_idx]
+    resolved = scene.get("_resolved_focus") if isinstance(scene.get("_resolved_focus"),dict) else {}
+    camera_target = resolved or (beat.get("camera_target") if isinstance(beat.get("camera_target"),dict) else scene.get("focus_coordinates") or {"x":.5,"y":.48})
+    img = _apply_focal_spotlight(img,camera_target,width,height)
+    img = _camera_focus_crop(img,scene,p)
+    callout_duration = max(.05, float(scene.get("audio_duration_sec") or scene.get("duration") or 1.0))
+    img = _draw_active_callout(img,beat,camera_target,a1,p*callout_duration,callout_duration)
     d = ImageDraw.Draw(img)
 
-    # Four synchronized beat chips make each scene visibly unfold with narration.
-    # The source labels come from the actual scene blueprint; no canned lesson text.
-    beat_labels = node_labels[:4]
-    while len(beat_labels) < 4:
-        beat_labels.append(str((vd.get("blocks") or [{}])[0].get("label", "Next step") if vd.get("blocks") and isinstance(vd.get("blocks")[0], dict) else "Next step"))
-    beat_idx = max(0, min(3, int(scene.get("_voice_beat_index", min(3, int(p * 4))))))
+    # Voice-driven 2–5 beat rail: count depends on the director's per-scene plan.
+    beat_labels = [str(b.get("callout_text") or b.get("focus_id") or f"Beat {i+1}") for i,b in enumerate(beats[:beat_count])]
     rail_y0, rail_y1 = int(height * .704), int(height * .782)
     rail_x0, rail_x1 = inner, width - inner
-    gap = max(7, int(width * .009))
-    chip_w = (rail_x1 - rail_x0 - gap * 3) // 4
+    gap = max(5, int(width * .007))
+    chip_w = (rail_x1 - rail_x0 - gap * (beat_count - 1)) // beat_count
     for step, label in enumerate(beat_labels):
         x0 = rail_x0 + step * (chip_w + gap)
         active = step == beat_idx
         color = accents[step % len(accents)]
         fill = (*color, 82 if active else 24)
         d.rounded_rectangle((x0, rail_y0, x0 + chip_w, rail_y1), radius=12, fill=fill, outline=(*color, 230 if active else 72), width=3 if active else 1)
-        d.text((x0 + 10, (rail_y0 + rail_y1) // 2), _fit(label, 18), anchor="lm", font=font(max(11, int(width * .0115)), active), fill=white if active else muted)
-        if step < 3:
+        d.text((x0 + 8, (rail_y0 + rail_y1) // 2), _fit(label, 16), anchor="lm", font=font(max(10, int(width * .0105)), active), fill=white if active else muted)
+        if step < beat_count-1:
             cx0, cx1 = x0 + chip_w + 1, x0 + chip_w + gap - 1
             d.line((cx0, (rail_y0 + rail_y1) // 2, cx1, (rail_y0 + rail_y1) // 2), fill=(*a3, 190 if step < beat_idx else 65), width=2)
 
@@ -677,12 +844,15 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         chip_x0 = int(chip_x1 - chip_w - 26)
         d.rounded_rectangle((chip_x0, int(height * .052), chip_x1, int(height * .086)), radius=14, fill=_shade(a2, .3), outline=a2, width=2)
         d.text(((chip_x0 + chip_x1) // 2, int(height * .069)), chip, anchor="mm", font=chip_font, fill=white)
-    d.text((inner, int(height * .102)), _fit(title, 26), font=font(max(27, int(width * .03)), True), fill=white)
+    title_font=font(max(27, int(width * .03)), True)
+    d.text((inner, int(height * .102)), _fit_pixels(d,title,title_font,width-2*inner,42), font=title_font, fill=white)
     if subtitle:
-        d.text((inner, int(height * .142)), _fit(subtitle, 46), font=font(max(15, int(width * .016))), fill=muted)
+        subtitle_font=font(max(15, int(width * .016)))
+        d.text((inner, int(height * .151)), _fit_pixels(d,subtitle,subtitle_font,width-2*inner,48), font=subtitle_font, fill=muted)
     topic_text = str(vd.get("topic") or "")
     if topic_text and topic_text.lower() != title.lower():
-        d.text((inner, int(height * .174)), _fit(f"TOPIC · {topic_text}", 58), font=font(max(12, int(width * .0125)), True), fill=_shade(a1, .9))
+        topic_font=font(max(12, int(width * .0125)), True)
+        d.text((inner, int(height * .178)), _fit_pixels(d,f"TOPIC · {topic_text}",topic_font,width-2*inner-8,52), font=topic_font, fill=_shade(a1, .9))
 
     # caption-safe bar (selected captions_ui pill when available) + progress scrubber
     cap_x0, cap_x1 = inner + 10, width - inner - 10
@@ -708,7 +878,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     d.line((bx0, sy, fill_x, sy), fill=a1, width=6)
     d.ellipse((fill_x - 9, sy - 9, fill_x + 9, sy + 9), fill=(255, 255, 255))
     tag = archetype.upper() + (" · " + domain_label.upper() if domain_label else "")
-    d.text((inner, int(height * .925)), f"SCENE {scene_idx}/{total_scenes} · {tag}", font=font(max(12, int(width * .0125)), True), fill=(121, 150, 181))
+    footer_font=font(max(12, int(width * .0125)), True)
+    footer_text=_fit_pixels(d,f"SCENE {scene_idx}/{total_scenes} · {_fit(tag,24)}",footer_font,max(40,width-2*inner-18),36)
+    d.text((inner, int(height * .925)), footer_text, font=footer_font, fill=(121, 150, 181))
     return img
 
 
@@ -746,42 +918,45 @@ def _scene_frame_count(duration: float, fps: int) -> int:
 
 
 def _voice_beat_index(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]], elapsed: float, duration: float) -> int:
-    """Map the current scene time to one of four voice-led visual beats.
-
-    Choreography keywords are matched against real Whisper word timestamps when
-    available; normalized word progress is the robust fallback for any language.
-    """
-    beats = 4
+    """Select a 2–5 step visual beat using aligned phrase bounds when available."""
+    beats = scene.get("beats") if isinstance(scene.get("beats"), list) else []
+    count = max(2,min(5,len(beats))) if beats else 4
+    t=max(0.0,min(max(.05,duration),float(elapsed)))
+    if beats and all(isinstance(b,dict) and "start_sec" in b for b in beats):
+        idx=0
+        for i,beat in enumerate(beats):
+            if t >= float(beat.get("start_sec",0.0)):
+                idx=i
+        return min(count-1,idx)
     if not scene_words:
-        return min(beats - 1, int(max(0.0, min(.999, elapsed / max(.05, duration))) * beats))
-    triggers = (scene.get("choreography") or {}).get("triggers", [])
-    start = float(scene.get("start_time") or 0.0)
-    matched = []
-    cursor = 0
-    for trigger in triggers[:beats - 1]:
-        keyword = "".join(c for c in str(trigger.get("keyword", "")).lower() if c.isalnum() or "\u0900" <= c <= "\u097f")
-        if not keyword:
-            continue
-        for i in range(cursor, len(scene_words)):
-            word = "".join(c for c in str(scene_words[i].get("word", "")).lower() if c.isalnum() or "\u0900" <= c <= "\u097f")
+        return min(count-1,int(max(0.0,min(.999,t/max(.05,duration)))*count))
+    triggers=(scene.get("choreography") or {}).get("triggers",[])
+    start=float(scene.get("start_time") or 0.0)
+    matched=[]; cursor=0
+    for trigger in triggers[:count-1]:
+        keyword="".join(c for c in str(trigger.get("keyword","")).lower() if c.isalnum() or "\u0900"<=c<="\u097f")
+        if not keyword: continue
+        for i in range(cursor,len(scene_words)):
+            word="".join(c for c in str(scene_words[i].get("word","")).lower() if c.isalnum() or "\u0900"<=c<="\u097f")
             if keyword in word or word in keyword:
-                matched.append(max(0.0, float(scene_words[i].get("start", start)) - start))
-                cursor = i + 1
-                break
+                matched.append(max(0.0,float(scene_words[i].get("start",start))-start)); cursor=i+1; break
     if matched:
-        return min(beats - 1, sum(elapsed >= t for t in matched[1:]))
-    spoken = sum(float(w.get("start", start)) <= start + elapsed for w in scene_words)
-    return min(beats - 1, int((spoken / max(1, len(scene_words))) * beats))
+        return min(count-1,sum(t>=x for x in matched[1:]))
+    spoken=sum(float(w.get("start",start))<=start+t for w in scene_words)
+    return min(count-1,int((spoken/max(1,len(scene_words)))*count))
 
 
 def _camera_focus_crop(img: Image.Image, scene: Dict[str, Any], progress: float) -> Image.Image:
     """Apply a gentle pan/zoom only to the visual stage, preserving UI safe zones."""
     width, height = img.size
     y0, y1 = int(height * .19), int(height * .79)  # header and captions remain untouched
-    focus = scene.get("focus_coordinates") or (scene.get("visual_data") or {}).get("focus_coordinates") or {}
+    active_beats = scene.get("beats") if isinstance(scene.get("beats"), list) else []
+    active_index = max(0,min(len(active_beats)-1,int(scene.get("_voice_beat_index",0)))) if active_beats else -1
+    beat_target = active_beats[active_index].get("camera_target") if active_index >= 0 and isinstance(active_beats[active_index],dict) else {}
+    focus = scene.get("_resolved_focus") or beat_target or scene.get("focus_coordinates") or (scene.get("visual_data") or {}).get("focus_coordinates") or {}
     fx = max(0.0, min(1.0, float(focus.get("x", .5))))
     fy = max(0.0, min(1.0, float(focus.get("y", .5))))
-    p = max(0.0, min(1.0, float(progress)))
+    p = 0.5 if scene.get("_beat_hold") else max(0.0, min(1.0, float(progress)))
     ease = math.sin(math.pi * p)  # wide -> focus -> wide, with smooth zero-velocity endpoints
     start = max(1.0, float(scene.get("zoom_start", 1.0) or 1.0))
     end = max(1.0, float(scene.get("zoom_end", 1.08) or 1.08))
@@ -865,6 +1040,11 @@ def _render_topic_frames(
             progress = frame_no / max(1, count - 1)
             scene_for_frame = dict(scene)
             scene_for_frame["_voice_beat_index"] = _voice_beat_index(scene, scene_words, progress * duration, duration)
+            beat_list = scene.get("beats") if isinstance(scene.get("beats"),list) else []
+            beat_index = scene_for_frame["_voice_beat_index"]
+            if beat_list and beat_index < len(beat_list):
+                current_beat = beat_list[beat_index]
+                scene_for_frame["_beat_hold"] = progress * duration >= float(current_beat.get("end_sec",duration)) - float(current_beat.get("hold_sec",0.0))
             img = _topic_canvas(scene_for_frame, progress, scene_idx, total_scenes, width, height)
         except Exception:
             img = _fallback_frame(width, height, scene_idx, total_scenes, "canvas recovery")

@@ -25,6 +25,7 @@ from core.config import (  # noqa: E402
     resolve_export_quality,
 )
 from core.new_nanopro_flow import (  # noqa: E402
+    align_scene_beats,
     enrich_scene_metadata,
     generate_new_timeline,
     normalize_word_timestamps,
@@ -93,6 +94,8 @@ def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "caption_ui": str(vd.get("caption_ui") or ""),
                 "background": str(vd.get("background") or ""),
                 "font": str(vd.get("font") or ""),
+                "beats": [dict(b) for b in (sc.get("beats") or []) if isinstance(b, dict)],
+                "data_flow": dict(vd.get("data_flow") or {}),
             }
         )
     return rows
@@ -123,7 +126,7 @@ def build_blueprint(
     )
     validate_new_timeline(timeline)
     timeline["scenes"] = [
-        enrich_scene_metadata(sc, i + 1, base_seed=topic)
+        enrich_scene_metadata(sc, i + 1, base_seed=str(timeline.get("render_seed") or topic))
         for i, sc in enumerate(timeline.get("scenes", []))
     ]
     validate_new_timeline(timeline)
@@ -165,6 +168,7 @@ def render_reel(
     fps = _safe_int(spec.get("fps"), VIDEO_FPS)
     if fps < 15 or fps > 120:
         fps = VIDEO_FPS
+    timeline["render_fps"] = fps
     res_scale = _safe_float(spec.get("res_scale"), 1.0)
     if res_scale <= 0:
         res_scale = 1.0
@@ -211,6 +215,8 @@ def render_reel(
             w for w in word_timestamps
             if sc_start - 0.1 <= _safe_float(w.get("start"), 0.0) <= sc_end + 0.1
         ]
+        sc["beats"] = align_scene_beats(sc, sc_words)
+        aligned_scenes[i]["beats"] = sc["beats"]
         try:
             render_new_scene_frames(
                 sc,
