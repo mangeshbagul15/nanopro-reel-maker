@@ -56,6 +56,7 @@ from core.viral_features import HOOK_STYLES, build_viral_pack  # noqa: E402
 
 IS_LOCAL = sys.platform == "win32"
 MANIFEST_PATH = BASE_DIR / "assets" / "manifest.json"
+MANIFEST_COMPACT_PATH = BASE_DIR / "assets" / "manifest_compact.json"
 CONFIG_PATH = BASE_DIR / "config.json"
 CHECKPOINT_DIR = BASE_DIR / "cache" / "studio_checkpoints"
 DEFAULT_BRAND_WATERMARK = "Projects / @MangeshDataAI"
@@ -307,6 +308,32 @@ def _manifest_signature() -> Tuple[int, int]:
 @st.cache_data(show_spinner=False)
 def _load_manifest_cached(_signature: Tuple[int, int]) -> Dict[str, Any]:
     try:
+        compact = json.loads(MANIFEST_COMPACT_PATH.read_text(encoding="utf-8"))
+        if isinstance(compact, list):
+            counts: Dict[str, int] = {}
+            samples: Dict[str, List[Dict[str, Any]]] = {}
+            for item in compact:
+                category = str(item.get("cat") or "")
+                counts[category] = counts.get(category, 0) + 1
+                bucket = samples.setdefault(category, [])
+                if len(bucket) < 40:
+                    asset_id = str(item.get("id") or "")
+                    bucket.append({
+                        "asset_id": asset_id,
+                        "category": category,
+                        "name": asset_id.split("_", 1)[-1].replace("_", " "),
+                        "path": "",
+                        "role": item.get("role"),
+                        "intent": item.get("intent"),
+                        "semantic_tags": item.get("tags") or [],
+                    })
+            return {
+                "manifest_version": "3.0",
+                "total_indexed": len(compact),
+                "total_assets_target": len(compact),
+                "categories": {cat: {"count_expected": count} for cat, count in counts.items()},
+                "assets": [asset for cat in sorted(samples) for asset in samples[cat]],
+            }
         return json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     except Exception:
         return {"categories": {}, "assets": []}
@@ -1133,7 +1160,7 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown('<div class="field-label" style="font-size:11.5px;font-weight:600;color:#8da0bd">'
-                f'Assets Tree (manifest.json) · <span class="np-chip-mini">{len(manifest.get("assets", []))}</span></div>',
+                f'Assets Tree (manifest.json) · <span class="np-chip-mini">{manifest.get("total_indexed", len(manifest.get("assets", [])))}</span></div>',
                 unsafe_allow_html=True)
     st.caption(f"Brand watermark: `{DEFAULT_BRAND_WATERMARK}` · applied on the left safe zone")
     st.markdown(assets_tree_html(manifest), unsafe_allow_html=True)
@@ -1254,7 +1281,7 @@ with center:
     <span class="np-chip">{total_duration:.1f}s</span>
     <span class="np-chip">{res_label}</span>
     <span class="np-chip ok"><i></i>FFmpeg Render Ready</span>
-    <span class="np-chip">Manifest: {len(manifest.get("assets", []))} Assets</span>
+    <span class="np-chip">Manifest: {manifest.get("total_indexed", len(manifest.get("assets", [])))} Assets</span>
   </div>
 </div>''',
         unsafe_allow_html=True,

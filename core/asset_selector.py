@@ -205,6 +205,12 @@ def _load_manifest_for(signature: tuple) -> Dict[str, Any]:
     try:
         data = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
         if isinstance(data, dict) and isinstance(data.get("assets"), list):
+            selected: Dict[str, List[Dict[str, Any]]] = {cat: [] for cat in _RUNTIME_CATEGORIES}
+            for asset in data["assets"]:
+                category = str(asset.get("category") or "")
+                if category in selected and len(selected[category]) < _RUNTIME_CATEGORY_CAP:
+                    selected[category].append(asset)
+            data["assets"] = [asset for cat in sorted(selected) for asset in selected[cat]]
             return data
     except (OSError, ValueError):
         pass
@@ -394,6 +400,8 @@ _EMBEDDER: Optional[asset_embed.AssetEmbedder] = None
 _EMBEDDER_SIGNATURE: Optional[tuple] = None
 _EMBED_CATEGORIES = frozenset({"theme_palettes", "backgrounds", "icons", "captions_ui", "3d_motion"})
 _EMBED_CATEGORY_CAP = 768
+_RUNTIME_CATEGORIES = frozenset(_EMBED_CATEGORIES | {"fonts"})
+_RUNTIME_CATEGORY_CAP = 768
 
 
 def _embedder() -> asset_embed.AssetEmbedder:
