@@ -3,10 +3,16 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from core.new_nanopro_flow import (
-    dynamic_flow_labels, enrich_scene_metadata, generate_new_timeline,
+    _plan_scene_count, dynamic_flow_labels, enrich_scene_metadata, generate_new_timeline,
     new_export_quality_options, normalize_word_timestamps, rebuild_audio_timeline,
     risk_alerts, validate_new_timeline, variation_seed,
 )
+
+
+def test_short_form_scene_count_uses_more_visual_beats():
+    assert _plan_scene_count("One simple topic", "", "auto") == 8
+    assert _plan_scene_count("One simple topic", "", "short") == 8
+    assert _plan_scene_count("One simple topic", "", "deep_dive") == 10
 
 
 def test_new_quality_labels_are_short_and_deduped_by_resolution_fps():

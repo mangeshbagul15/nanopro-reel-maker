@@ -652,9 +652,8 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     font = _font_entry(_indexed().get("fonts", []), rng)
 
     # Icons: rank separately for every scene using its title/narration/action
-    # context. A global topic shortlist followed by ``icons[idx * 4: ...]`` made
-    # every scene inherit the same pipeline icon family even when the narration
-    # changed from logs to alerts or backup.
+    # context. Also vary the count with the visual beat so every scene does not
+    # repeat the same four-icon composition.
     icon_pool = _indexed().get("icons", [])
     if negative:
         icon_pool = [a for a in icon_pool if not _is_negative(a, negative)]
@@ -670,7 +669,16 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         scene_tokens = topic_tokens(scene_query)
         pool = [a for a in icon_pool if not _is_cta(a)] if str(role) == "hook" else icon_pool
         scene_icons: List[Dict[str, Any]] = []
-        for _ in range(4):
+        archetype = str(scene_arch[idx] or "").lower() if idx < len(scene_arch) else ""
+        if str(role) == "hook" or any(key in archetype for key in ("hero", "alert", "terminal", "checklist", "summary")):
+            icon_count = 2
+        elif any(key in archetype for key in ("pipeline", "dag", "flow")):
+            icon_count = 4
+        elif any(key in archetype for key in ("timeline", "step", "compare", "split")) or str(role) == "summary":
+            icon_count = 3
+        else:
+            icon_count = 2 + (idx % 3)
+        for _ in range(icon_count):
             icon = _pick(pool, scene_tokens, rng, used_icons, scene_query, negative)
             if not icon:
                 break

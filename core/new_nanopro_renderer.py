@@ -573,7 +573,12 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     a1 = _hex_rgb(meta.get("primary") or palette[2], (56, 189, 248))
     a2 = _hex_rgb(meta.get("secondary") or palette[3], (168, 85, 247))
     a3 = _hex_rgb(meta.get("accent") or palette[4], (34, 211, 238))
-    accents = (a1, a2, a3, a1)
+    # Keep the reel's brand palette, but rotate its foreground accents by scene
+    # so adjacent scenes do not share the same colored node/icon treatment.
+    base_accents = (a1, a2, a3)
+    accent_shift = max(0, int(scene_idx) - 1) % len(base_accents)
+    rotated_accents = base_accents[accent_shift:] + base_accents[:accent_shift]
+    accents = (*rotated_accents, rotated_accents[0])
     grid_c = _hex_rgb(meta.get("grid"), _shade(a1, 0.14))
     white = _hex_rgb(meta.get("text"), (240, 247, 255))
     muted = _hex_rgb(meta.get("text_muted"), (150, 172, 200))

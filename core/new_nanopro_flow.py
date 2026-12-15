@@ -465,7 +465,9 @@ _PACE_CEILING: Dict[str, float] = {
     "short": 55.0, "standard": 90.0, "deep_dive": 210.0, "auto": 55.0,
 }
 _SCENE_BOUNDS: Dict[str, Tuple[int, int]] = {
-    "short": (4, 6), "standard": (4, 8), "deep_dive": (6, 12), "auto": (5, 9),
+    # Keep the reel inside its existing short-form duration, but use more,
+    # shorter visual beats so scenes feel distinct without extra render passes.
+    "short": (8, 12), "standard": (8, 12), "deep_dive": (10, 12), "auto": (8, 12),
 }
 _PACE_WINDOWS: Dict[str, Tuple[float, float, float]] = {
     "short": (45.0, 55.0, 50.0),
@@ -517,7 +519,7 @@ def _plan_scene_count(text: str, notes: str, duration_mode: str, terms: Sequence
     """
     lo, hi = _SCENE_BOUNDS.get(str(duration_mode or "auto").lower(), _SCENE_BOUNDS["auto"])
     depth = _topic_depth(text, notes)
-    return int(max(lo, min(hi, lo + depth // 3)))
+    return int(max(lo, min(hi, lo + max(0, depth - 8) // 3)))
 
 
 def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, structure: Sequence[str] | None = None) -> float:
@@ -756,7 +758,7 @@ def _llm_plan_scenes(
         )
 
     pacing = {
-        "short": "Keep every narration very tight (1 to 2 short sentences).",
+        "short": "Keep every narration to ONE short sentence (about 8–12 words); prioritize fast visual cuts.",
         "standard": "Keep every narration concise (2 to 3 sentences).",
         "deep_dive": "Use richer, deeper explanations (3 to 4 sentences per scene).",
     }.get(str(duration_mode), "")
@@ -795,7 +797,7 @@ def _llm_plan_scenes(
         "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
-        "- narration: 2 to 3 clear spoken sentences. " + narration_rule + "\n"
+        + ("- narration: ONE concise spoken sentence (about 8–12 words). " if str(duration_mode) == "short" else "- narration: 2 to 3 clear spoken sentences. ") + narration_rule + "\n"
         "- beats: 2 to 4 substeps matching phrases in narration.\n"
         "- data_flow: OPTIONAL — include ONLY on pipeline/flow scenes, omit on hook, compare, log, or summary scenes.\n"
         "- Keep all on-screen text (title/subtitle/blocks/code_line) in crisp English. Summary blocks must be technical takeaways (never Like/Follow/Share).\n"

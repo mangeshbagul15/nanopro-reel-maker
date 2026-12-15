@@ -25,4 +25,5 @@ def test_motion_and_icons_are_unique_per_scene():
     icon_ids = [asset_id for group in icon_groups for asset_id in group]
     assert len(motion_ids) == len(set(motion_ids))
     assert len(icon_ids) == len(set(icon_ids))
-    assert all(len(group) == 4 for group in icon_groups)
+    assert all(2 <= len(group) <= 4 for group in icon_groups)
+    assert len({len(group) for group in icon_groups}) >= 3
