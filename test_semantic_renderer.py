@@ -17,7 +17,7 @@ def _scene(mode):
 
 
 def test_semantic_modes_render_deterministically():
-    for mode in ("sql_lineage", "cache", "recovery", "validation"):
+    for mode in ("sql_lineage", "cache", "recovery", "validation", "dlq", "watermark", "scd2", "scaling", "rate_limit"):
         scene = _scene(mode)
         first = _topic_canvas(scene, 0.37, 0, 1, 540, 960)
         second = _topic_canvas(scene, 0.37, 0, 1, 540, 960)

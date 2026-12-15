@@ -399,6 +399,16 @@ def _draw_semantic_widgets(
             mode = "sql_lineage"
         elif any(k in probe for k in ("cache", "snapshot", "hit", "miss")):
             mode = "cache"
+        elif any(k in probe for k in ("dead letter", "dlq", "quarantine", "corrupt record")):
+            mode = "dlq"
+        elif any(k in probe for k in ("watermark", "incremental", "cursor", "delta load")):
+            mode = "watermark"
+        elif any(k in probe for k in ("scd", "slowly changing", "is_current", "versioning")):
+            mode = "scd2"
+        elif any(k in probe for k in ("autoscale", "auto-scale", "scale up", "warehouse size", "resource spike")):
+            mode = "scaling"
+        elif any(k in probe for k in ("rate limit", "429", "circuit breaker", "backoff")):
+            mode = "rate_limit"
         elif any(k in probe for k in ("retry", "fallback", "failure", "error", "outage")):
             mode = "recovery"
         elif any(k in probe for k in ("schema", "validate", "null", "reconcile", "quality")):
@@ -412,6 +422,11 @@ def _draw_semantic_widgets(
             "cache": ["REQUEST", "CACHE HIT", "ORIGIN FALLBACK"],
             "recovery": ["TRANSFORM", "RETRY", "SAFE FALLBACK"],
             "validation": ["NULL CHECK", "TYPE CAST", "ROW COUNT ✓"],
+            "dlq": ["CLEAN RECORDS", "MAIN PIPELINE", "DLQ / QUARANTINE"],
+            "watermark": ["last_watermark", "NEW DELTA", "INCREMENTAL LOAD"],
+            "scd2": ["OLD VERSION · FALSE", "END DATE", "NEW VERSION · TRUE"],
+            "scaling": ["WAREHOUSE XS", "AUTO-SCALE M", "SCALE DOWN"],
+            "rate_limit": ["429 TOO MANY", "BACKOFF 1→2→4s", "CIRCUIT CLOSED"],
         }.get(mode, [])
     cards = [str(x)[:22] for x in cards[:4] if str(x).strip()]
     if not cards:
@@ -444,6 +459,16 @@ def _draw_semantic_widgets(
         d.text((x0, y - int(height * .014)), "CACHE ROUTE · HIT / MISS", font=font_fn(max(9, int(width * .009)), True), fill=(*palette[0], 210))
     elif mode == "recovery":
         d.text((x0, y - int(height * .014)), "RELIABILITY · RETRY / FALLBACK", font=font_fn(max(9, int(width * .009)), True), fill=(248, 191, 36, 220))
+    elif mode == "dlq":
+        d.text((x0, y - int(height * .014)), "DATA ROUTING · CLEAN / QUARANTINE", font=font_fn(max(9, int(width * .009)), True), fill=(248, 191, 36, 220))
+    elif mode == "watermark":
+        d.text((x0, y - int(height * .014)), "INCREMENTAL CURSOR · DELTA ONLY", font=font_fn(max(9, int(width * .009)), True), fill=(*palette[0], 210))
+    elif mode == "scd2":
+        d.text((x0, y - int(height * .014)), "DIMENSION HISTORY · SCD TYPE 2", font=font_fn(max(9, int(width * .009)), True), fill=(*palette[1], 220))
+    elif mode == "scaling":
+        d.text((x0, y - int(height * .014)), "COMPUTE ELASTICITY · SCALE / SUSPEND", font=font_fn(max(9, int(width * .009)), True), fill=(*palette[0], 210))
+    elif mode == "rate_limit":
+        d.text((x0, y - int(height * .014)), "API PROTECTION · BACKOFF / CIRCUIT", font=font_fn(max(9, int(width * .009)), True), fill=(248, 191, 36, 220))
     else:
         d.text((x0, y - int(height * .014)), "DATA QUALITY · VALIDATION GATES", font=font_fn(max(9, int(width * .009)), True), fill=(*palette[0], 210))
     return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
