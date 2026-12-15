@@ -300,6 +300,7 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
     if tone:
         palette_list = tone_palette(palette_list, dict(tone))
     backgrounds = selection.get("backgrounds") or []
+    scene_visuals = selection.get("scene_visuals") or []
     style_offset = _style_rotation(notes, variety)
     used_primitives: set = set()
     for idx, scene in enumerate(scenes):
@@ -313,6 +314,9 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
         data["style_variant"] = STYLE_VARIANTS[(idx + style_offset) % len(STYLE_VARIANTS)]
         background = backgrounds[idx] if idx < len(backgrounds) else selection["background"]
         data["background"] = (background or {}).get("path")
+        scene_visual = scene_visuals[idx] if idx < len(scene_visuals) else None
+        data["scene_visual"] = (scene_visual or {}).get("path")
+        data["scene_visual_category"] = (scene_visual or {}).get("category")
         data["font"] = selection["font"]["path"]
         data["font_bold"] = selection["font"]["bold_path"]
         scene_icons = (selection.get("icons_by_scene") or [])[idx] if idx < len(selection.get("icons_by_scene") or []) else []
@@ -359,46 +363,46 @@ _MIDDLE_BEATS: tuple = (
     "failure", "tradeoff", "optimization", "application",
 )
 _EN_BEATS: Dict[str, str] = {
-    "hook": "{anchor} — before anything else, here's the real question: {lead}, and why it matters right now.",
-    "question": "Quick one to test you: {lead} — what actually happens here, and which option is right?",
-    "answer": "The answer is about {lead}: {secondary} is what makes it correct, so remember this pattern.",
-    "mechanism": "Under the hood, {lead} is the engine: it takes the input, drives the {domain} flow, and hands {secondary} forward.",
-    "component": "Next comes {lead} — a distinct piece that links {secondary} to the rest so the whole {domain} path stays coherent.",
-    "execution": "During execution, {lead} runs step by step while {secondary} keeps the state consistent across every stage.",
-    "reliability": "Reliability shows up under load: {lead} and {secondary} must stay in sync so nothing gets dropped.",
-    "failure": "This is the failure zone — if {lead} slips, {secondary} breaks next and the whole {domain} flow stalls.",
-    "tradeoff": "Every advantage has a price: pushing {lead} harder usually costs you {secondary}, so you pick the trade-off.",
-    "optimization": "To optimize, tighten {lead} first, re-measure {secondary}, and clear the bottleneck before scaling out.",
-    "application": "In practice you apply {lead} to real work, start small with {secondary}, and widen the scope once it holds.",
-    "summary": "Bottom line: {anchor} works when {lead} and {secondary} line up — get that right and the rest follows.",
+    "hook": "Here's the useful bit about {anchor}: {lead} is where it starts.",
+    "question": "Quick question: what does {lead} actually do here?",
+    "answer": "Simply put, {secondary} helps {lead} reach the right result.",
+    "mechanism": "{lead} takes the input; then {secondary} moves it forward.",
+    "component": "Here, {lead} links {secondary} to the next step.",
+    "execution": "{lead} runs first, while {secondary} keeps things in sync.",
+    "reliability": "When load rises, {lead} and {secondary} still need to line up.",
+    "failure": "If {lead} slips, {secondary} is usually where things stall.",
+    "tradeoff": "Make {lead} faster, and {secondary} may take the hit.",
+    "optimization": "Tune {lead} first; then check whether {secondary} improved.",
+    "application": "Try {lead} on a small case before adding {secondary}.",
+    "summary": "For {anchor}, the key is keeping {lead} and {secondary} in sync.",
 }
 _HI_BEATS: Dict[str, str] = {
-    "hook": "{anchor} — सबसे पहले यह समझो कि असली सवाल {lead} का है, और यह अभी इतना ज़रूरी क्यों है।",
-    "question": "चलो एक छोटा सवाल: {lead} — यहाँ असल में क्या होता है, और सही विकल्प कौन-सा है?",
-    "answer": "जवाब {lead} से जुड़ा है: {secondary} ही इसे सही बनाता है, इसलिए यह पैटर्न याद रखो।",
-    "mechanism": "अंदर से देखें तो {lead} ही इंजन है: इनपुट लेता है, {domain} फ्लो चलाता है, और {secondary} को आगे भेजता है।",
-    "component": "इसके बाद आता है {lead} — एक अलग हिस्सा जो {secondary} को बाकी से जोड़ता है, ताकि पूरा {domain} पाथ जुड़ा रहे।",
-    "execution": "एक्ज़ीक्यूशन में {lead} स्टेप-बाय-स्टेप चलता है, और {secondary} हर स्टेज पर स्टेट सही रखता है।",
-    "reliability": "रिलायबिलिटी लोड के वक्त दिखती है: {lead} और {secondary} सिंक में रहें, ताकि कुछ गिरे नहीं।",
-    "failure": "यहीं फेल्योर आता है — अगर {lead} फिसला, तो {secondary} अगला टूटता है और पूरा {domain} फ्लो रुक जाता है।",
-    "tradeoff": "हर फ़ायदे की एक कीमत है: {lead} को तेज़ करोगे तो {secondary} पर असर पड़ेगा, इसलिए तुम तय करो।",
-    "optimization": "ऑप्टिमाइज़ करना है तो पहले {lead} टाइट करो, फिर {secondary} दोबारा नापो, और बॉटलनेक हटाकर स्केल करो।",
-    "application": "प्रैक्टिस में {lead} को असली काम पर लगाओ, {secondary} के साथ छोटा शुरू करो, फिर दायरा बढ़ाओ।",
-    "summary": "निचोड़ यही है: {anchor} तब चलता है जब {lead} और {secondary} मेल खाते हैं — यही याद रखो, बाकी अपने आप होगा।",
+    "hook": "{anchor} में एक बात समझिए: शुरुआत {lead} से होती है।",
+    "question": "ज़रा सोचिए—यहाँ {lead} असल में करता क्या है?",
+    "answer": "सीधी बात: {secondary}, {lead} को सही नतीजे तक पहुँचाता है।",
+    "mechanism": "{lead} इनपुट लेता है; फिर {secondary} उसे आगे भेजता है।",
+    "component": "यहाँ {lead}, {secondary} को अगले कदम से जोड़ता है।",
+    "execution": "{lead} चलते ही {secondary} हर कदम का स्टेट अपडेट करता है।",
+    "reliability": "लोड बढ़े, तब भी {lead} और {secondary} का मेल बना रहना चाहिए।",
+    "failure": "अगर {lead} अटका, तो {secondary} भी आगे नहीं बढ़ेगा।",
+    "tradeoff": "{lead} को तेज़ करें, तो {secondary} पर असर पड़ सकता है।",
+    "optimization": "पहले {lead} सुधारें; फिर देखें, {secondary} बेहतर हुआ या नहीं।",
+    "application": "पहले छोटे केस में {lead} आज़माएँ; फिर {secondary} जोड़ें।",
+    "summary": "{anchor} के लिए बस इतना—{lead} और {secondary} साथ चलें।",
 }
 _MR_BEATS: Dict[str, str] = {
-    "hook": "{anchor} — सगळ्यात आधी हे समजून घ्या की खरा प्रश्न {lead} चा आहे, आणि तो आत्ता का महत्त्वाचा आहे.",
-    "question": "चला एक छोटा प्रश्न: {lead} — इथे नक्की काय घडतं, आणि योग्य पर्याय कोणता?",
-    "answer": "उत्तर {lead} शी जोडलेलं आहे: {secondary} मुळेच ते बरोबर ठरतं, म्हणून हा नमुना लक्षात ठेवा.",
-    "mechanism": "आतून बघितलं तर {lead} हेच इंजिन आहे: इनपुट घेतो, {domain} फ्लो चालवतो, आणि {secondary} पुढे पाठवतो.",
-    "component": "यानंतर येतो {lead} — एक वेगळा भाग जो {secondary} ला बाकीच्याशी जोडतो, म्हणजे पूर्ण {domain} पाथ जोडलेला राहतो.",
-    "execution": "एक्झिक्युशनमध्ये {lead} स्टेप-बाय-स्टेप चालतो, आणि {secondary} प्रत्येक टप्प्यावर स्टेट स्थिर ठेवतो.",
-    "reliability": "रिलायबिलिटी लोडच्या वेळी दिसते: {lead} आणि {secondary} सिंकमध्ये राहिले पाहिजेत, म्हणजे काहीच गमावले जाणार नाही.",
-    "failure": "इथेच फेल्युअर येते — जर {lead} घसरला, तर {secondary} पुढे तुटतो आणि पूर्ण {domain} फ्लो थांबतो.",
-    "tradeoff": "प्रत्येक फायद्याला किंमत असते: {lead} वेगाने केलं तर {secondary} वर परिणाम होतो, म्हणून तुम्ही ठरवा.",
-    "optimization": "ऑप्टिमाइझ करायचं असेल तर आधी {lead} टाइट करा, मग {secondary} पुन्हा मोजा, आणि बॉटलनेक काढून स्केल करा.",
-    "application": "प्रॅक्टिसमध्ये {lead} प्रत्यक्ष कामावर वापरा, {secondary} सोबत लहान सुरुवात करा, मग व्याप्ती वाढवा.",
-    "summary": "निष्कर्ष हाच: {anchor} तेव्हा चालतो जेव्हा {lead} आणि {secondary} जुळतात — हेच लक्षात ठेवा, बाकी आपोआप होईल.",
+    "hook": "{anchor} मध्ये आधी {lead} समजून घ्या—पुढची गोष्ट त्यावर ठरते.",
+    "question": "एक छोटा प्रश्न—इथे {lead} नेमकं काय करतं?",
+    "answer": "थोडक्यात, {secondary} मुळे {lead} नीट काम करतं.",
+    "mechanism": "{lead} इनपुट घेतं; मग {secondary} पुढे नेतं.",
+    "component": "इथे {lead}, {secondary} ला पुढच्या टप्प्याशी जोडतं.",
+    "execution": "{lead} सुरू झालं की {secondary} प्रत्येक टप्प्याचा स्टेट अपडेट करतं.",
+    "reliability": "लोड वाढला तरी {lead} आणि {secondary} यांचा मेळ टिकायला हवा.",
+    "failure": "{lead} अडलं की {secondary} पुढे जाऊ शकत नाही—हीच अडचण.",
+    "tradeoff": "{lead} जलद केलं, तर {secondary} वर तडजोड होऊ शकते.",
+    "optimization": "आधी {lead} सुधारा; मग {secondary} मध्ये फरक पडला का बघा.",
+    "application": "आधी छोट्या केसवर {lead} वापरून पाहा, मग {secondary} जोडा.",
+    "summary": "{anchor} साठी एवढंच—{lead} आणि {secondary} जुळून काम करायला हवेत.",
 }
 _BEATS_BY_LANG: Dict[str, Dict[str, str]] = {"en": _EN_BEATS, "hi": _HI_BEATS, "mr": _MR_BEATS}
 
@@ -779,7 +783,15 @@ def _llm_plan_scenes(
         "short": "Keep every narration to ONE short sentence (about 8–12 words); prioritize fast visual cuts.",
         "standard": "Keep every narration concise (2 to 3 sentences).",
         "deep_dive": "Use richer, deeper explanations (3 to 4 sentences per scene).",
+        "auto": "Use ONE short, natural spoken sentence per scene (about 8–12 words); keep the reel moving.",
     }.get(str(duration_mode), "")
+    length_rule = (
+        "- narration: ONE short, conversational spoken sentence (about 8–12 words). "
+        if str(duration_mode).lower() in {"short", "auto"}
+        else "- narration: 2 short spoken sentences maximum. "
+        if str(duration_mode).lower() == "standard"
+        else "- narration: 3 to 4 spoken sentences, still conversational and uncluttered. "
+    )
 
     # Fold the parsed structural intent + tone cues into the director briefing so
     # the AI-written scenes follow the creator's requested shape (comparison,
@@ -815,8 +827,10 @@ def _llm_plan_scenes(
         "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
-        + ("- narration: ONE concise spoken sentence (about 8–12 words). " if str(duration_mode) == "short" else "- narration: 2 to 3 clear spoken sentences. ") + narration_rule + "\n"
-        "- beats: 2 to 4 substeps matching phrases in narration.\n"
+        + length_rule + narration_rule + "\n"
+        "- Speak like a person explaining one useful idea to a friend, not a presenter reading a teleprompter. Use natural native-language word order, short breath-friendly phrases, and varied openings; avoid textbook transitions, list-reading, and literal translation.\n"
+        "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
+        "- beats: 2 to 4 substeps; each trigger_text must quote a short phrase that occurs in the spoken narration.\n"
         "- data_flow: OPTIONAL — include ONLY on pipeline/flow scenes, omit on hook, compare, log, or summary scenes.\n"
         "- Keep all on-screen text (title/subtitle/blocks/code_line) in crisp English. Summary blocks must be technical takeaways (never Like/Follow/Share).\n"
         "JSON only."
@@ -906,6 +920,13 @@ def _llm_plan_scenes(
             }
         )
     planned = [p for p in planned if p["title"] or p["narration"]]
+    if str(duration_mode).lower() in {"short", "auto"} and any(
+        len(str(item.get("narration") or "").split()) > 14 for item in planned
+    ):
+        # Prefer the short deterministic spoken line over forcing a long script
+        # into a 45–55 second reel and making the voice sound rushed.
+        _set_ai_director_status("scene_plan_rejected_verbose_narration")
+        return None
     return planned or None
 
 

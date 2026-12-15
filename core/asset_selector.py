@@ -1,7 +1,8 @@
 """Deterministic, manifest-driven asset selection for the New NanoPro flow.
 
-Every reel is planned from the topic alone: the selector reads
-``assets/manifest.json`` (the full asset index) and chooses a palette,
+Every reel is planned from the topic alone: the selector reads the bounded
+``assets/manifest_selector.json`` index derived from canonical
+``assets/manifest.json`` and chooses a palette,
 background, node icons, motion overlay, caption component, font and SFX cues for
 that topic.  Selection is *deterministic* (the same topic always yields the same
 reel) and *topic-sensitive* (a different topic yields a different selection), and
@@ -91,6 +92,20 @@ _ARCHETYPE_MOTION: Dict[str, List[str]] = {
     "checklist_takeaway": ["gradwave", "particles", "waves"],
     "cta_summary_card": ["confetti", "particles", "beams"],
 }
+
+# Additional full-tree visual families are selected by the actual scene layout,
+# then composited as a restrained underlay behind the foreground card.
+_LAYOUT_SCENE_VISUAL: Dict[str, str] = {
+    "pipeline": "flow_nodes_edges", "dag_flow_pipeline": "flow_nodes_edges",
+    "timeline": "timelines", "step_timeline_card": "timelines",
+    "compare": "comparison_matrices", "split_vs_hook": "comparison_matrices",
+    "terminal_log_view": "screen_recordings",
+    "hero_alert_card": "infographics",
+    "checklist_takeaway": "takeaway_summaries", "cta_summary_card": "takeaway_summaries",
+    "radar": "heatmaps", "hub": "mindmaps", "layers": "roadmaps",
+}
+_SCENE_VISUAL_CATEGORIES = frozenset(_LAYOUT_SCENE_VISUAL.values())
+
 # Shape vocabularies used ONLY to *detect* an asset's visual pattern so adjacent
 # scenes can be kept different — never tied to a topic. The tags below are the
 # real shape tokens present in the manifest's ``backgrounds`` / ``3d_motion``.
@@ -157,9 +172,12 @@ _GENERIC_UI_TAGS = frozenset({
     "ui", "overlay", "text", "title", "amber", "azure", "blue", "cyan",
     "crimson", "emerald", "fuchsia", "gold", "green", "indigo", "lime",
     "mint", "orange", "pink", "purple", "red", "sky", "teal", "violet",
-    "yellow", "neutral", "dark", "light",
+    "yellow", "neutral", "dark", "light", "infographics", "timeline",
+    "timelines", "flow", "nodes", "edges", "comparison", "matrices",
+    "screen", "recordings", "takeaway", "summaries", "mindmap", "mindmaps",
+    "heatmap", "heatmaps", "roadmap", "roadmaps",
 })
-_STRICT_TOPIC_CATEGORIES = frozenset({"captions_ui", "backgrounds", "3d_motion"})
+_STRICT_TOPIC_CATEGORIES = frozenset({"captions_ui", "backgrounds", "3d_motion"} | _SCENE_VISUAL_CATEGORIES)
 _TOPIC_BLEED_PENALTY = 18.0
 # End/CTA caption + icon tags. These belong on the closing scene, never on the
 # opening hook, so the hook filter below drops any candidate carrying them.
@@ -399,7 +417,11 @@ def _seed(topic: str, domain: str) -> int:
 
 _EMBEDDER: Optional[asset_embed.AssetEmbedder] = None
 _EMBEDDER_SIGNATURE: Optional[tuple] = None
-_EMBED_CATEGORIES = frozenset({"theme_palettes", "backgrounds", "icons", "captions_ui", "3d_motion"})
+_EMBED_CATEGORIES = frozenset({
+    "theme_palettes", "backgrounds", "icons", "captions_ui", "3d_motion",
+    "flow_nodes_edges", "timelines", "comparison_matrices", "screen_recordings",
+    "takeaway_summaries", "mindmaps", "heatmaps", "roadmaps", "infographics",
+})
 _EMBED_CATEGORY_CAP = 768
 _RUNTIME_CATEGORIES = frozenset(_EMBED_CATEGORIES | {"fonts"})
 _RUNTIME_CATEGORY_CAP = 768
@@ -724,6 +746,27 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         if shape:
             used_motion.add(shape)
 
+    # One extra full-tree schematic per scene, selected from the category that
+    # best matches its layout. A shared used-id set prevents repeats in a reel.
+    scene_visuals: List[Optional[Dict[str, Any]]] = []
+    used_scene_visuals: set = set()
+    for i in range(n):
+        arch = str(scene_arch[i]).strip().lower()
+        category = _LAYOUT_SCENE_VISUAL.get(arch, "infographics")
+        scene_query = _scene_query(i)
+        pool = _filter(category, colors=colors) or _filter(category)
+        entry = _pick(
+            pool,
+            topic_tokens(scene_query),
+            rng,
+            used_scene_visuals,
+            scene_query,
+            negative,
+            category=category,
+            strict_topic=True,
+        )
+        scene_visuals.append(entry)
+
     sfx: List[str] = []
 
     def _sfx_for(role: str) -> str:
@@ -756,6 +799,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         "icons_by_scene": [[_brief(a) for a in group] for group in icons_by_scene],
         "captions_ui": [_brief(a) for a in captions],
         "motion": [_brief(a) for a in motion_list],
+        "scene_visuals": [_brief(a) for a in scene_visuals],
         "sfx": sfx,
     }
 
@@ -775,4 +819,7 @@ def asset_summary(selection: Dict[str, Any]) -> str:
     motion = [m for m in (selection.get("motion") or []) if m]
     if motion:
         parts.append(f"motion {Path(motion[0]['path']).stem}")
+    visual_categories = sorted({str(v.get("category")) for v in (selection.get("scene_visuals") or []) if v})
+    if visual_categories:
+        parts.append("scene visuals " + ", ".join(visual_categories[:4]))
     return " · ".join(parts)

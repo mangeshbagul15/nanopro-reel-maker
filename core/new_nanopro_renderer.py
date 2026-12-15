@@ -28,6 +28,14 @@ except Exception:
 _ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 _DEFAULT_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 _DEFAULT_FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+_FONT_SCALE = 1.65
+
+
+def _scaled_font_size(size: int, scale: float = _FONT_SCALE) -> int:
+    """Grow design-size labels while keeping a readable absolute minimum."""
+    return max(10, int(round(max(1, int(size)) * float(scale))))
+
+
 # Only these manifest captions_ui families are bar/pill shaped. Square or
 # multi-row components (kpi_stat, progress_ring, checklist, banners...) look
 # broken when forced into the single caption bar, so they fall back to the
@@ -176,6 +184,44 @@ def _wrap(text: str, max_chars: int, max_lines: int = 2) -> List[str]:
     return lines
 
 
+def _fit_text_block(
+    draw: ImageDraw.ImageDraw,
+    font_factory: Any,
+    text: str,
+    size_hi: int,
+    max_width: int,
+    max_height: int,
+    max_lines: int = 2,
+    scale: float = _FONT_SCALE,
+) -> tuple[List[str], Any, int, int]:
+    """Choose the largest scaled font whose wrapped lines fit both box axes."""
+    max_width = max(24, int(max_width))
+    max_height = max(12, int(max_height))
+    start_size = max(6, int(size_hi))
+    for raw_size in range(start_size, 5, -1):
+        font_obj = font_factory(raw_size, True)
+        pixel_size = _scaled_font_size(raw_size, scale)
+        char_limit = max(4, int(max_width / max(1.0, pixel_size * 0.58)))
+        lines = _wrap(text, char_limit, max_lines)
+        lines = [_fit_pixels(draw, line, font_obj, max_width, 120) for line in lines]
+        line_height = max(10, int(round(pixel_size * 1.16)))
+        if (
+            len(lines) * line_height <= max_height
+            and all(not line or draw.textlength(line, font=font_obj) <= max_width for line in lines)
+        ):
+            return lines, font_obj, line_height, raw_size
+
+    # A very short box must never force text outside its shape; blank it rather
+    # than drawing a clipped line over adjacent scene content.
+    font_obj = font_factory(6, True)
+    pixel_size = _scaled_font_size(6, scale)
+    line_height = max(10, int(round(pixel_size * 1.16)))
+    lines = [_fit_pixels(draw, line, font_obj, max_width, 120) for line in _wrap(text, max(4, int(max_width / (pixel_size * 0.58))), 1)]
+    if line_height > max_height:
+        lines = [""]
+    return lines, font_obj, line_height, 6
+
+
 def _hex_rgb(value: Any, fallback: tuple[int, int, int] = (56, 189, 248)) -> tuple[int, int, int]:
     text = str(value or "").strip().lstrip("#")
     if len(text) == 3:
@@ -225,6 +271,7 @@ def _static_scene_bg(
     a2: tuple[int, int, int],
     bg_asset: Optional[str],
     motion_asset: Optional[str],
+    scene_visual_asset: Optional[str] = None,
 ) -> Image.Image:
     """Pre-compute the static vertical gradient, ambient glow and stripped SVG art once per scene."""
     if _HAS_NUMPY:
@@ -252,6 +299,10 @@ def _static_scene_bg(
         img = _composite(img, _raster_svg(bg_asset, width, height, strip_text=True), alpha=118)
     if motion_asset:
         img = _composite(img, _raster_svg(motion_asset, width, height, strip_text=True), alpha=86)
+    if scene_visual_asset:
+        # Topic/layout schematic remains behind the opaque foreground UI so it
+        # adds visual detail without creating collisions with visible text.
+        img = _composite(img, _raster_svg(scene_visual_asset, width, height, strip_text=True), alpha=46)
     return img
 
 
@@ -595,10 +646,15 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     icons = [str(p) for p in (vd.get("icons") or []) if p]
     bg_asset = str(vd.get("background") or "") or None
     motion_asset = str(vd.get("motion") or "") or None
+    scene_visual_asset = str(vd.get("scene_visual") or "") or None
     caption_asset = str(vd.get("caption_ui") or "") or None
 
+    # The original design sizes are width-relative; compensate on wide formats
+    # so a 16:9 frame does not inherit portrait-sized headers.
+    font_scale = _FONT_SCALE * min(1.0, height / max(1, width))
+
     def font(size: int, bold: bool = False):
-        return _font(size, bold, font_bold_path if bold else font_path)
+        return _font(_scaled_font_size(size, font_scale), bold, font_bold_path if bold else font_path)
 
     kicker = str(vd.get("kicker") or "TOPIC · LIVE FLOW")
     domain_label = str(vd.get("domain_label") or "")
@@ -613,7 +669,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     p = float(progress)
     phase = (p + scene_idx * 0.11) % 1.0
 
-    bg_img = _static_scene_bg(width, height, bg0, bg1, a1, a2, bg_asset, motion_asset)
+    bg_img = _static_scene_bg(width, height, bg0, bg1, a1, a2, bg_asset, motion_asset, scene_visual_asset)
 
     # Render foreground cards & flow diagrams on a transparent RGBA stage so
     # camera pan/zoom keeps the backdrop smooth and clutter-free.
@@ -632,25 +688,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         """Draw label text wrapped and auto-shrunk so it always fits inside a box."""
         avail_w = max(24, w - icon_reserve - int(w * 0.10))
         avail_h = max(14, h - int(h * 0.18))
-        size = max(10, int(size_hi))
-        fnt = font(size, True)
-        lines = _wrap(text, max(4, int(avail_w / (size * 0.60))), 2)
-        for trial in range(size, 6, -1):
-            fnt = font(trial, True)
-            lines = _wrap(text, max(4, int(avail_w / (trial * 0.60))), 2)
-            widest = max((d.textlength(line, font=fnt) for line in lines), default=0.0)
-            size = trial
-            if widest <= avail_w and len(lines) * trial * 1.2 <= avail_h:
-                break
-        # Manifest display fonts are wider than DejaVu, so a label can still be
-        # too wide at the smallest size; trim it until it can never spill out.
-        widest = max((d.textlength(line, font=fnt) for line in lines), default=0.0)
-        guard = 0
-        while lines and widest > avail_w and guard < 24:
-            lines = [_fit(line, max(3, len(line) - 1)) for line in lines]
-            widest = max((d.textlength(line, font=fnt) for line in lines), default=0.0)
-            guard += 1
-        lh = size * 1.2
+        lines, fnt, lh, _ = _fit_text_block(d, font, text, size_hi, avail_w, avail_h, 2, font_scale)
         y0 = cy - (len(lines) - 1) * lh / 2
         for i, line in enumerate(lines):
             d.text((cx, y0 + i * lh), line, anchor="mm", font=fnt, fill=fill)
@@ -705,7 +743,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         box_sql_bot = panel[1] + 16 + int(height * .062)
         d.rounded_rectangle((panel[0] + 18, box_sql_top, panel[2] - 18, box_sql_bot), radius=12, fill=(14, 24, 40), outline=_shade(a2, .75), width=2)
         qtext = code_snip or "SELECT key, COUNT(*) FROM events WHERE status='OK' GROUP BY key"
-        d.text((panel[0] + 34, (box_sql_top + box_sql_bot) // 2), _fit(qtext, 54), anchor="lm", font=font(max(14, int(width * .0145)), True), fill=a3)
+        q_font = font(max(14, int(width * .0145)), True)
+        q_fit = _fit_pixels(d, qtext, q_font, panel[2] - panel[0] - 76, 64)
+        d.text((panel[0] + 34, (box_sql_top + box_sql_bot) // 2), q_fit, anchor="lm", font=q_font, fill=a3)
         row_y0 = box_sql_bot + int(height * .026)
         row_h = max(32, int((panel[3] - row_y0 - int(height * .055)) / max(1, len(node_labels) + 0.3)))
         active = min(max(0, len(node_labels) - 1), max(0, int(scene.get("_voice_beat_index", 0))))
@@ -715,23 +755,47 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             r_box = (panel[0] + 22, yy, panel[2] - 22, yy + row_h - 10)
             r_fill = _blend(bg0, a1, 0.24) if selected else _blend(bg0, bg1, 0.72)
             d.rounded_rectangle(r_box, radius=12, fill=r_fill, outline=a1 if selected else _shade(a1, 0.38), width=3 if selected else 1)
-            d.text((r_box[0] + 18, (r_box[1] + r_box[3]) // 2), f"{row + 1:02d}", anchor="lm", font=font(max(13, int(width * .014)), True), fill=a3 if selected else muted)
-            d.text((r_box[0] + int(width * .085), (r_box[1] + r_box[3]) // 2), _fit_pixels(d, lbl, font(max(15, int(width * .017)), selected), r_box[2] - r_box[0] - int(width * .24), 40), anchor="lm", font=font(max(15, int(width * .017)), selected), fill=white if selected else muted)
             badge_txt = "ACTIVE" if selected else "STAGE"
-            d.text((r_box[2] - 18, (r_box[1] + r_box[3]) // 2), badge_txt, anchor="rm", font=font(max(11, int(width * .0115)), True), fill=a1 if selected else muted)
+            badge_font = font(max(11, int(width * .0115)), True)
+            badge_txt = _fit_pixels(d, badge_txt, badge_font, int(width * .13), 12)
+            d.text((r_box[2] - 18, (r_box[1] + r_box[3]) // 2), badge_txt, anchor="rm", font=badge_font, fill=a1 if selected else muted)
+            status_font = font(max(13, int(width * .014)), True)
+            status_text = f"{row + 1:02d}"
+            status_x = r_box[0] + 18
+            d.text((status_x, (r_box[1] + r_box[3]) // 2), status_text, anchor="lm", font=status_font, fill=a3 if selected else muted)
+            badge_left = r_box[2] - 18 - int(d.textlength(badge_txt, font=badge_font))
+            label_x = max(
+                r_box[0] + int(width * .085),
+                int(status_x + d.textlength(status_text, font=status_font) + width * .025),
+            )
+            label_width = max(24, badge_left - label_x - int(width * .025))
+            label_font = font(max(15, int(width * .017)), selected)
+            label_text = _fit_pixels(d, lbl, label_font, label_width, 40)
+            d.text((label_x, (r_box[1] + r_box[3]) // 2), label_text, anchor="lm", font=label_font, fill=white if selected else muted)
         base_y = panel[3] - int(height * .026)
-        d.text((panel[0] + 24, base_y), "EXECUTION PATH", anchor="lm", font=font(max(11, int(width * .012)), True), fill=a3)
-        path_x0, path_x1 = panel[0] + int(width * .34), panel[2] - int(width * .06)
-        d.line((path_x0, base_y, path_x1, base_y), fill=_shade(a1, .45), width=max(3, int(width * .004)))
-        dot_x = int(path_x0 + (path_x1 - path_x0) * (active / max(1, min(3, len(node_labels) - 1))))
-        d.ellipse((dot_x - 8, base_y - 8, dot_x + 8, base_y + 8), fill=a1)
+        path_font = font(max(11, int(width * .012)), True)
+        path_text_x = panel[0] + 24
+        path_label_width = max(24, panel[2] - path_text_x - int(width * .13))
+        path_label = _fit_pixels(d, "EXECUTION PATH", path_font, path_label_width, 24)
+        d.text((path_text_x, base_y), path_label, anchor="lm", font=path_font, fill=a3)
+        path_x0 = max(
+            panel[0] + int(width * .34),
+            int(path_text_x + d.textlength(path_label, font=path_font) + width * .04),
+        )
+        path_x1 = panel[2] - int(width * .06)
+        if path_x0 < path_x1:
+            d.line((path_x0, base_y, path_x1, base_y), fill=_shade(a1, .45), width=max(3, int(width * .004)))
+            dot_x = int(path_x0 + (path_x1 - path_x0) * (active / max(1, min(3, len(node_labels) - 1))))
+            d.ellipse((dot_x - 8, base_y - 8, dot_x + 8, base_y + 8), fill=a1)
     elif archetype == "hero_alert_card":
         card_x0, card_x1 = bx0 + int(width * .02), bx1 - int(width * .02)
         card_y0, card_y1 = by0 + int(height * .015), by1 - int(height * .015)
         d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=28, fill=_blend(bg0, a2, 0.16), outline=a1, width=3)
         badge_x1 = card_x0 + int(width * .28)
         d.rounded_rectangle((card_x0 + 24, card_y0 + 24, badge_x1, card_y0 + int(height * .062)), radius=14, fill=_blend(bg0, a3, 0.32), outline=a3, width=2)
-        d.text(((card_x0 + 24 + badge_x1) // 2, card_y0 + 24 + int(height * .062 - 24) // 2), _fit(domain_label or "KEY CONCEPT", 18).upper(), anchor="mm", font=font(max(12, int(width * .013)), True), fill=white)
+        badge_font = font(max(12, int(width * .013)), True)
+        badge_text = _fit_pixels(d, (domain_label or "KEY CONCEPT").upper(), badge_font, badge_x1 - card_x0 - 54, 32)
+        d.text(((card_x0 + 24 + badge_x1) // 2, card_y0 + 24 + int(height * .062 - 24) // 2), badge_text, anchor="mm", font=badge_font, fill=white)
         card_headline = subtitle if (subtitle and subtitle.lower() != title.lower()) else str(vd.get("topic") or title)
         block_text((card_x0 + card_x1) // 2, card_y0 + int(height * .140), int((card_x1 - card_x0) * .88), int(height * .115), card_headline, max(25, int(width * .029)), icon_reserve=0)
         chip_y = card_y0 + int(height * .240)
@@ -747,7 +811,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         if code_snip:
             cy_code = card_y1 - int(height * .065)
             d.rounded_rectangle((card_x0 + 24, cy_code - 24, card_x1 - 24, cy_code + 24), radius=12, fill=(10, 18, 32), outline=_shade(a2, .6), width=2)
-            d.text(((card_x0 + card_x1) // 2, cy_code), _fit(code_snip, 50), anchor="mm", font=font(max(14, int(width * .0145)), True), fill=a3)
+            code_font = font(max(14, int(width * .0145)), True)
+            code_text = _fit_pixels(d, code_snip, code_font, card_x1 - card_x0 - 76, 88)
+            d.text(((card_x0 + card_x1) // 2, cy_code), code_text, anchor="mm", font=code_font, fill=a3)
     elif archetype == "terminal_log_view":
         tx0, tx1 = bx0 + int(width * .02), bx1 - int(width * .02)
         ty0, ty1 = by0 + int(height * .01), by1 - int(height * .01)
@@ -756,7 +822,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         d.rounded_rectangle((tx0, ty0, tx1, ty0 + hdr_h), radius=18, fill=_blend((7, 13, 24), a1, 0.18))
         for i, col in enumerate((a3, a2, a1)):
             d.ellipse((tx0 + 26 + i * 26, ty0 + hdr_h // 2 - 7, tx0 + 40 + i * 26, ty0 + hdr_h // 2 + 7), fill=col)
-        d.text((tx0 + 122, ty0 + hdr_h // 2), _fit(code_snip or "EXECUTION TRACE", 34), anchor="lm", font=font(max(13, int(width * .014)), True), fill=white)
+        terminal_font = font(max(13, int(width * .014)), True)
+        terminal_header = _fit_pixels(d, code_snip or "EXECUTION TRACE", terminal_font, tx1 - tx0 - 154, 72)
+        d.text((tx0 + 122, ty0 + hdr_h // 2), terminal_header, anchor="lm", font=terminal_font, fill=white)
         items = node_labels[:4]
         row_span = (ty1 - (ty0 + hdr_h + 24) - 18) // max(1, len(items))
         for i, label in enumerate(items):
@@ -767,14 +835,25 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             color = a1 if active_row else (a3 if i < active_step else muted)
             if active_row:
                 d.rounded_rectangle((tx0 + 18, yy, tx1 - 18, yy + row_span - 18), radius=12, fill=_blend((7, 13, 24), a1, 0.18), outline=_shade(a1, 0.65), width=2)
-            d.text((tx0 + 34, row_mid), f"{i + 1:02d}  {status}", anchor="lm", font=font(max(13, int(width * .014)), True), fill=color)
+            status_font = font(max(13, int(width * .014)), True)
+            status_text = _fit_pixels(d, f"{i + 1:02d}  {status}", status_font, int(width * .16), 24)
+            status_x = tx0 + 34
+            d.text((status_x, row_mid), status_text, anchor="lm", font=status_font, fill=color)
+            label_x = max(
+                tx0 + int(width * .22),
+                int(status_x + d.textlength(status_text, font=status_font) + width * .035),
+            )
+            label_width = max(24, tx1 - 18 - label_x - int(width * .025))
             txt_font = font(max(16, int(width * .0175)), active_row)
-            d.text((tx0 + int(width * .22), row_mid), _fit_pixels(d, label, txt_font, tx1 - tx0 - int(width * .26), 34), anchor="lm", font=txt_font, fill=white if active_row else muted)
+            label_text = _fit_pixels(d, label, txt_font, label_width, 34)
+            d.text((label_x, row_mid), label_text, anchor="lm", font=txt_font, fill=white if active_row else muted)
     elif archetype == "checklist_takeaway":
         card_x0, card_x1 = bx0 + int(width * .025), bx1 - int(width * .025)
         card_y0, card_y1 = by0 + int(height * .015), by1 - int(height * .015)
         d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=26, fill=_blend(bg0, a1, 0.15), outline=a1, width=3)
-        d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .050)), _fit(title, 32), anchor="mm", font=font(max(19, int(width * .020)), True), fill=white)
+        checklist_title_font = font(max(19, int(width * .020)), True)
+        checklist_title = _fit_pixels(d, title, checklist_title_font, card_x1 - card_x0 - 56, 42)
+        d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .050)), checklist_title, anchor="mm", font=checklist_title_font, fill=white)
         items = node_labels[:4]
         row_span = (card_y1 - card_y0 - int(height * .12)) // max(1, len(items))
         for i, label in enumerate(items):
@@ -795,7 +874,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         for ci, clab in enumerate(items):
             yy = card_y0 + int(height * .235) + ci * int(height * .055)
             d.rounded_rectangle((card_x0 + 28, yy - 20, card_x1 - 28, yy + 20), radius=12, fill=_blend(bg0, accents[ci % 4], 0.22), outline=accents[ci % 4], width=2)
-            d.text(((card_x0 + card_x1) // 2, yy), _fit(clab, 34), anchor="mm", font=font(max(15, int(width * .016)), True), fill=white)
+            takeaway_font = font(max(15, int(width * .016)), True)
+            takeaway_text = _fit_pixels(d, clab, takeaway_font, card_x1 - card_x0 - 84, 40)
+            d.text(((card_x0 + card_x1) // 2, yy), takeaway_text, anchor="mm", font=takeaway_font, fill=white)
     elif layout_mode == "timeline":
         xs = [int(ix0 + (ix1 - ix0) * (i / max(1, count - 1))) for i in range(count)] if count > 1 else [cx]
         ay = (by0 + by1) // 2
@@ -833,8 +914,10 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             lx = rcx + int(lab_r * math.cos(ba))
             ly = rcy + int(lab_r * math.sin(ba))
             lx = max(bx0 + int(width * .06), min(bx1 - int(width * .06), lx))
-            ly = max(by0 + 14, min(by1 - 14, ly))
-            d.text((lx, ly), _fit(node_labels[i], 18), anchor="mm", font=font(max(12, int(width * .0125)), True), fill=white)
+            ly = max(by0 + int(height * .03), min(by1 - int(height * .03), ly))
+            radar_font = font(max(12, int(width * .0125)), True)
+            radar_label = _fit_pixels(d, node_labels[i], radar_font, int(width * .20), 32)
+            d.text((lx, ly), radar_label, anchor="mm", font=radar_font, fill=white)
     elif layout_mode == "hub":
         hcx, hcy = cx, (by0 + by1) // 2
         rad = int(min(bx1 - bx0, by1 - by0) * 0.34)
@@ -850,7 +933,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             node_box(x, y, int(width * .21), int(height * .062), accents[i % 4], node_labels[i], i == active_step)
         hw, hh = int(width * .27), int(height * .092)
         d.rounded_rectangle((hcx - hw // 2, hcy - hh // 2, hcx + hw // 2, hcy + hh // 2), radius=18, fill=_shade(a1, .34), outline=a1, width=4)
-        d.text((hcx, hcy), _fit(domain_label or title, 15), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
+        hub_font = font(max(15, int(width * .015)), True)
+        hub_text = _fit_pixels(d, domain_label or title, hub_font, hw - 24, 40)
+        d.text((hcx, hcy), hub_text, anchor="mm", font=hub_font, fill=white)
     elif layout_mode in ("layers", "checklist"):
         lw = int((bx1 - bx0) * 0.86)
         lh = int(height * .072)
@@ -862,7 +947,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             focused = i == active_step
             color = accents[i % 4]
             d.rounded_rectangle((cx - lw // 2, y - lh // 2, cx + lw // 2, y + lh // 2), radius=14, fill=_shade(color, .34) if focused else _shade(bg1, 1.2), outline=color, width=4 if focused else 2)
-            d.text((cx, y), _fit(node_labels[i], 24), anchor="mm", font=font(max(15, int(width * .015)), True), fill=white)
+            layer_font = font(max(15, int(width * .015)), True)
+            layer_text = _fit_pixels(d, node_labels[i], layer_font, lw - 40, 32)
+            d.text((cx, y), layer_text, anchor="mm", font=layer_font, fill=white)
     elif layout_mode == "compare":
         cols = max(1, min(4, count))
         labels_c = node_labels[:cols]
@@ -976,20 +1063,34 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
                 ring = int(width * (.018 + .026 * pulse))
                 d.ellipse((x-box_w//2-ring, y-box_h//2-ring, x+box_w//2+ring, y+box_h//2+ring), outline=(*a3, int(90 + 140 * pulse)), width=max(2, int(width*.003)))
                 d.rounded_rectangle((x-box_w//2, y-box_h//2-int(height*.032), x-box_w//2+int(width*.16), y-box_h//2-int(height*.008)), radius=8, fill=(*a3, int(120 + 100*pulse)))
-                d.text((x-box_w//2+int(width*.08), y-box_h//2-int(height*.020)), str(word_sync.get("term")), anchor="mm", font=font(max(9, int(width*.009)), True), fill=white)
+                sync_font = font(max(9, int(width*.009)), True)
+                sync_text = _fit_pixels(d, str(word_sync.get("term")), sync_font, int(width * .14), 28)
+                d.text((x-box_w//2+int(width*.08), y-box_h//2-int(height*.020)), sync_text, anchor="mm", font=sync_font, fill=white)
             d.ellipse((x-box_w//2+9,y-6,x-box_w//2+21,y+6),fill=color)
             node_font=font(max(12,int(width*.012)),focused)
             node_label=_fit_pixels(d,str(node.get("label") or "Stage"),node_font,box_w-24,20)
             d.text((x+5,y),node_label,anchor="mm",font=node_font,fill=white)
             payload=str(node.get("payload") or node.get("detail") or "")
+            lower_gap = min((other_y - y - box_h for _, other_y in positions.values() if other_y > y), default=height)
+            used_lower = 0
             if payload:
                 payload_font=font(max(9,int(width*.009)),False)
-                payload_label=_fit_pixels(d,payload,payload_font,box_w+int(width*.045),28)
-                d.text((x,y+box_h//2+7),payload_label,anchor="mt",font=payload_font,fill=muted)
+                payload_label=_fit_pixels(d,payload,payload_font,box_w+int(width*.025),28)
+                payload_height = d.textbbox((0, 0), payload_label, font=payload_font)[3] - d.textbbox((0, 0), payload_label, font=payload_font)[1] if payload_label else 0
+                if payload_label and lower_gap >= payload_height + 14:
+                    d.text((x,y+box_h//2+7),payload_label,anchor="mt",font=payload_font,fill=muted)
+                    used_lower = payload_height + 8
+            warning_text = ""
             if focused and state in {"failed", "error", "warning", "retry"}:
-                d.text((x, y + box_h // 2 + (26 if payload else 10)), "RETRY / SAFE ROUTE", anchor="mt", font=font(max(10, int(width * .0095)), True), fill=color)
+                warning_text = "RETRY / SAFE ROUTE"
             elif focused and state == "quarantine":
-                d.text((x, y + box_h // 2 + (26 if payload else 10)), "CORRUPT → ISOLATED", anchor="mt", font=font(max(10, int(width * .0095)), True), fill=color)
+                warning_text = "CORRUPT → ISOLATED"
+            if warning_text:
+                warning_font = font(max(10, int(width * .0095)), True)
+                warning_text = _fit_pixels(d, warning_text, warning_font, box_w + int(width * .025), 28)
+                warning_height = d.textbbox((0, 0), warning_text, font=warning_font)[3] - d.textbbox((0, 0), warning_text, font=warning_font)[1] if warning_text else 0
+                if warning_text and lower_gap >= used_lower + warning_height + 16:
+                    d.text((x, y + box_h // 2 + used_lower + 10), warning_text, anchor="mt", font=warning_font, fill=color)
 
     beats = scene.get("beats") if isinstance(scene.get("beats"), list) and scene.get("beats") else []
     if not beats:

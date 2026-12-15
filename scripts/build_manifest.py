@@ -1,10 +1,12 @@
 """Zero-hardcode asset indexer for NanoPro Reel Maker.
 
-Scans every file under ``assets/<category>/`` on disk and writes two manifests:
+Scans every file under ``assets/<category>/`` on disk and writes three manifests:
 
   * ``assets/manifest.json``          — full v3.0 manifest (schema documented below)
   * ``assets/manifest_compact.json``  — a tiny ``[id, cat, role, intent, tags]`` list
                                         meant for LLM prompts / pre-filtering.
+  * ``assets/manifest_selector.json`` — a bounded, evenly sampled runtime index
+                                        for fast topic/layout-based asset selection.
 
 Nothing about any *topic* is hardcoded: ``asset_id``, ``semantic_tags`` and
 ``intent`` are all derived from the file name (plus, for theme palettes, the
@@ -57,6 +59,18 @@ CATEGORIES: dict[str, dict] = {
 CORE_EXPECTED: dict[str, int] = {
     "icons": 3000, "3d_motion": 3000, "sfx": 3000, "fonts": 500,
     "theme_palettes": 3000, "captions_ui": 3000, "backgrounds": 3000,
+}
+
+# The deployed selector is intentionally much smaller than the canonical
+# manifest. Core families keep their existing first-N coverage; scene graphics
+# are evenly sampled so the runtime can match more layouts without parsing the
+# 88 MB catalog on every app start.
+RUNTIME_SELECTOR_CAPS: dict[str, int] = {
+    "3d_motion": 768, "backgrounds": 768, "captions_ui": 768,
+    "fonts": 500, "icons": 768, "theme_palettes": 768,
+    "flow_nodes_edges": 256, "timelines": 256, "comparison_matrices": 256,
+    "screen_recordings": 256, "takeaway_summaries": 256, "mindmaps": 256,
+    "heatmaps": 256, "roadmaps": 256, "infographics": 256,
 }
 
 # The extended library (transitions, overlays, charts, mockups, quiz, cloud /
@@ -233,6 +247,28 @@ def build_manifests() -> dict:
         json.dumps(full_manifest, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
     (ASSETS_DIR / "manifest_compact.json").write_text(
         json.dumps(compact_list, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+
+    assets_by_category: dict[str, list[dict]] = {}
+    for asset in assets_list:
+        assets_by_category.setdefault(str(asset.get("category") or ""), []).append(asset)
+    selector_assets: list[dict] = []
+    for category, limit in RUNTIME_SELECTOR_CAPS.items():
+        candidates = assets_by_category.get(category, [])
+        if category in {"3d_motion", "backgrounds", "captions_ui", "fonts", "icons", "theme_palettes"}:
+            selected = candidates[:limit]
+        elif len(candidates) > limit > 1:
+            selected = [candidates[round(i * (len(candidates) - 1) / (limit - 1))] for i in range(limit)]
+        else:
+            selected = candidates[:limit]
+        selector_assets.extend(selected)
+    selector_manifest = {
+        "manifest_version": full_manifest["manifest_version"],
+        "total_indexed": full_manifest["total_indexed"],
+        "categories": {cat: full_manifest["categories"][cat] for cat in RUNTIME_SELECTOR_CAPS if cat in full_manifest["categories"]},
+        "assets": selector_assets,
+    }
+    (ASSETS_DIR / "manifest_selector.json").write_text(
+        json.dumps(selector_manifest, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
 
     counts: dict[str, int] = {}
     for a in assets_list:

@@ -72,3 +72,34 @@ def test_background_and_caption_queries_include_each_scene_narration(monkeypatch
     assert len(queries["captions_ui"]) == 2
     assert all("battery" in query for query in [queries["backgrounds"][0], queries["captions_ui"][0]])
     assert all("rainforest" in query for query in [queries["backgrounds"][1], queries["captions_ui"][1]])
+
+
+def test_layouts_select_relevant_additional_visual_categories_without_repeats():
+    from core.asset_selector import asset_summary
+
+    layouts = [
+        "hero_alert_card", "pipeline", "timeline", "compare", "terminal_log_view",
+        "checklist_takeaway", "radar", "hub", "layers", "pipeline",
+    ]
+    selection = select_reel_assets(
+        "Kafka consumer groups, partition lag and recovery",
+        "streaming",
+        len(layouts),
+        roles=["hook"] + ["content"] * (len(layouts) - 2) + ["summary"],
+        archetypes=layouts,
+        scene_contexts=[
+            {"title": f"{layout} about Kafka lag", "narration": "Partition progress stays visible while consumers recover."}
+            for layout in layouts
+        ],
+    )
+
+    visuals = selection["scene_visuals"]
+    categories = [visual["category"] for visual in visuals]
+    assert categories == [
+        "infographics", "flow_nodes_edges", "timelines", "comparison_matrices",
+        "screen_recordings", "takeaway_summaries", "heatmaps", "mindmaps",
+        "roadmaps", "flow_nodes_edges",
+    ]
+    assert all(visual and visual["path"] for visual in visuals)
+    assert len({visual["asset_id"] for visual in visuals}) == len(visuals)
+    assert "scene visuals" in asset_summary(selection)

@@ -146,10 +146,12 @@ def test_new_timeline_is_strictly_topic_matched_and_legacy_free():
     layouts = [scene["visual_data"]["layout"] for scene in timeline["scenes"]]
     assert len(layouts) == len(set(layouts))
     assert len(timeline["scenes"]) == 12
-    for key in ("background", "motion", "caption_ui"):
+    for key in ("background", "motion", "caption_ui", "scene_visual"):
         paths = [scene["visual_data"].get(key) for scene in timeline["scenes"]]
         assert None not in paths
         assert len(paths) == len(set(paths))
+    visual_categories = {scene["visual_data"].get("scene_visual_category") for scene in timeline["scenes"]}
+    assert len(visual_categories) >= 6
     icon_paths = [path for scene in timeline["scenes"] for path in scene["visual_data"].get("icons", [])]
     assert all(len(scene["visual_data"].get("icons", [])) == 4 for scene in timeline["scenes"])
     assert len(icon_paths) == len(set(icon_paths))
@@ -165,3 +167,41 @@ def test_new_timeline_rejects_legacy_engine_markers():
         assert "legacy" in str(exc).lower() or "dynamic engine" in str(exc).lower()
     else:
         raise AssertionError("legacy engine marker was not rejected")
+
+
+def test_auto_narration_prompt_is_conversational_and_uses_short_spoken_lines(monkeypatch):
+    import core.new_nanopro_flow as flow
+
+    prompts = []
+    valid = json.dumps({"scenes": [{
+        "title": "Index lookup", "subtitle": "A faster path to the row",
+        "blocks": ["Query", "Index", "Matched row"],
+        "narration": "इंडेक्स क्वेरीला पटकन योग्य रेकॉर्डपर्यंत पोहोचवतो.",
+        "narration_hinglish": "Index query la patkan yogya record paryant pohachavto.",
+    }]})
+    monkeypatch.setattr(flow, "_llm_complete", lambda prompt: (prompts.append(prompt) or valid))
+
+    plan = flow._llm_plan_scenes("SQL index lookup", 1, "auto", "mr-IN-AarohiNeural")
+
+    assert plan and prompts
+    prompt = prompts[0].lower()
+    assert "8–12 words" in prompt
+    assert "teleprompter" in prompt
+    assert "do not read the title, blocks, or code aloud verbatim" in prompt
+    assert "trigger_text must quote a short phrase" in prompt
+
+
+def test_short_form_rejects_overlong_ai_narration_and_fallback_templates_are_compact(monkeypatch):
+    import core.new_nanopro_flow as flow
+
+    verbose = json.dumps({"scenes": [{
+        "title": "Query lookup",
+        "narration": "This is a much longer written explanation that keeps listing every label instead of sounding like natural speech.",
+    }]})
+    monkeypatch.setattr(flow, "_llm_complete", lambda _prompt: verbose)
+    assert flow._llm_plan_scenes("SQL index lookup", 1, "short", "en-US-AriaNeural") is None
+
+    for lang in ("en", "hi", "mr"):
+        line = flow._narrate_beat("mechanism", lang, "Kafka consumer flow", "Streaming", "consumer group", "partition offset")
+        assert len(line.split()) <= 14
+    assert "Under the hood" not in flow._narrate_beat("mechanism", "en", "topic", "domain", "input", "output")

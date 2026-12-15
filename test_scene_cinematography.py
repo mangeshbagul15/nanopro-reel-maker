@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from PIL import Image
+from PIL import Image, ImageDraw
 from core.new_nanopro_renderer import _camera_focus_crop, _topic_canvas, _voice_beat_index
 
 
@@ -107,6 +107,7 @@ def test_topic_canvas_renders_manifest_layers_and_voice_synced_caption(monkeypat
             "palette": ["#070A12", "#111827", "#38BDF8", "#A855F7", "#22D3EE"],
             "background": "backgrounds/scene-bg.svg",
             "motion": "motion/scene-motion.svg",
+            "scene_visual": "flow_nodes_edges/scene-graph.svg",
             "caption_ui": "captions_ui/scene-caption.svg",
             "icons": icon_paths,
         },
@@ -119,9 +120,30 @@ def test_topic_canvas_renders_manifest_layers_and_voice_synced_caption(monkeypat
     assert first.size == second.size == (270, 480)
     assert "backgrounds/scene-bg.svg" in rendered_paths
     assert "motion/scene-motion.svg" in rendered_paths
+    assert "flow_nodes_edges/scene-graph.svg" in rendered_paths
     assert "captions_ui/scene-caption.svg" in rendered_paths
     assert all(rendered_paths.count(path) == 2 for path in icon_paths)
     assert first.crop((0, 395, 270, 445)).tobytes() != second.crop((0, 395, 270, 445)).tobytes()
+
+
+def test_enlarged_text_fitting_respects_pixel_width_and_box_height():
+    import core.new_nanopro_renderer as renderer
+
+    draw = ImageDraw.Draw(Image.new("RGB", (220, 48)))
+    font_factory = lambda size, bold=False: renderer._font(renderer._scaled_font_size(size), bold)
+    lines, fitted_font, line_height, raw_size = renderer._fit_text_block(
+        draw, font_factory, "Persistent consumer lag checkpoint", 28, 200, 48, 2, 1.65
+    )
+
+    assert renderer._scaled_font_size(22) == 36
+    assert fitted_font.size == renderer._scaled_font_size(raw_size)
+    assert len(lines) * line_height <= 48
+    assert all(draw.textlength(line, font=fitted_font) <= 200 for line in lines)
+
+    direct_font = renderer._font(renderer._scaled_font_size(18), True)
+    clipped = renderer._fit_pixels(draw, "An exceptionally long direct label", direct_font, 110, 120)
+    assert clipped
+    assert draw.textlength(clipped, font=direct_font) <= 110
 
 
 def test_structured_beats_scale_with_scene_duration_and_align_to_words():
