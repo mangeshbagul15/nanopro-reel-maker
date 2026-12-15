@@ -372,6 +372,83 @@ def _draw_active_callout(img: Image.Image, beat: Dict[str, Any], target: Dict[st
     return Image.alpha_composite(img.convert("RGBA"),draw_layer).convert("RGB")
 
 
+def _draw_semantic_widgets(
+    img: Image.Image,
+    scene: Dict[str, Any],
+    width: int,
+    height: int,
+    font_fn: Any,
+    accents: tuple[tuple[int, int, int], ...],
+    muted: tuple[int, int, int],
+    progress: float,
+    active_step: int,
+) -> Image.Image:
+    """Draw compact, topic-aware widgets without replacing the main composition.
+
+    These are intentionally data-driven overlays: a director can provide a
+    ``semantic_visual`` block, while a safe keyword fallback keeps older plans
+    useful. They make SQL, cache, recovery, and validation scenes read as real
+    technical systems instead of a single generic card.
+    """
+    vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    semantic = vd.get("semantic_visual") if isinstance(vd.get("semantic_visual"), dict) else {}
+    probe = " ".join(str(vd.get(k) or "") for k in ("topic", "title", "subtitle", "code_line" )).lower()
+    mode = str(semantic.get("mode") or "")
+    if not mode:
+        if any(k in probe for k in ("index", "sql", "query", "join", "partition", "lineage")):
+            mode = "sql_lineage"
+        elif any(k in probe for k in ("cache", "snapshot", "hit", "miss")):
+            mode = "cache"
+        elif any(k in probe for k in ("retry", "fallback", "failure", "error", "outage")):
+            mode = "recovery"
+        elif any(k in probe for k in ("schema", "validate", "null", "reconcile", "quality")):
+            mode = "validation"
+    if not mode:
+        return img
+    cards = semantic.get("cards") if isinstance(semantic.get("cards"), list) else None
+    if not cards:
+        cards = {
+            "sql_lineage": ["orders.amount", "INDEX SEEK", "fact.amount"],
+            "cache": ["REQUEST", "CACHE HIT", "ORIGIN FALLBACK"],
+            "recovery": ["TRANSFORM", "RETRY", "SAFE FALLBACK"],
+            "validation": ["NULL CHECK", "TYPE CAST", "ROW COUNT ✓"],
+        }.get(mode, [])
+    cards = [str(x)[:22] for x in cards[:4] if str(x).strip()]
+    if not cards:
+        return img
+    layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    x0, x1 = int(width * .10), int(width * .90)
+    y = int(height * .615)
+    gap = max(8, int(width * .018))
+    card_w = max(50, (x1 - x0 - gap * (len(cards) - 1)) // len(cards))
+    palette = accents or ((56, 189, 248), (168, 85, 247), (34, 211, 238))
+    for idx, label in enumerate(cards):
+        cx = x0 + idx * (card_w + gap)
+        focused = idx == (active_step % len(cards))
+        color = (248, 113, 113) if mode == "recovery" and idx == 1 else palette[idx % len(palette)]
+        alpha = 225 if focused else 105
+        fill = (*(_shade(color, .26 if focused else .12)), 220 if focused else 145)
+        d.rounded_rectangle((cx, y, cx + card_w, y + int(height * .052)), radius=12, fill=fill, outline=(*color, alpha), width=3 if focused else 1)
+        d.text(((cx + cx + card_w) // 2, y + int(height * .026)), _fit(label, 20), anchor="mm", font=font_fn(max(10, int(width * .0105)), focused), fill=(*((240, 248, 255) if focused else muted), alpha))
+        if idx < len(cards) - 1:
+            lx = cx + card_w + 2
+            rx = cx + card_w + gap - 2
+            d.line((lx, y + int(height * .026), rx, y + int(height * .026)), fill=(*color, 135), width=max(2, int(width * .0025)))
+            packet = (progress * 1.4 + idx * .23) % 1.0
+            px = int(lx + (rx - lx) * packet)
+            d.ellipse((px - 4, y + int(height * .026) - 4, px + 4, y + int(height * .026) + 4), fill=(*color, 230))
+    if mode == "sql_lineage":
+        d.text((x0, y - int(height * .014)), "COLUMN LINEAGE · EXECUTION PATH", font=font_fn(max(9, int(width * .009)), True), fill=(*palette[0], 210))
+    elif mode == "cache":
+        d.text((x0, y - int(height * .014)), "CACHE ROUTE · HIT / MISS", font=font_fn(max(9, int(width * .009)), True), fill=(*palette[0], 210))
+    elif mode == "recovery":
+        d.text((x0, y - int(height * .014)), "RELIABILITY · RETRY / FALLBACK", font=font_fn(max(9, int(width * .009)), True), fill=(248, 191, 36, 220))
+    else:
+        d.text((x0, y - int(height * .014)), "DATA QUALITY · VALIDATION GATES", font=font_fn(max(9, int(width * .009)), True), fill=(*palette[0], 210))
+    return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
+
+
 def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_scenes: int, width: int, height: int) -> Image.Image:
     """Asset-driven 9:16 topic canvas.
 
@@ -793,6 +870,11 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
                 d.text((x,y+box_h//2+7),payload_label,anchor="mt",font=payload_font,fill=muted)
             if focused and state in {"failed","error","warning","retry"}:
                 d.text((x,y+box_h//2+12),"RETRY / SAFE ROUTE",anchor="mt",font=font(max(10,int(width*.009)),True),fill=color)
+
+    # Semantic widgets sit in the lower stage band, leaving the header and
+    # caption-safe region untouched while adding lineage/cache/recovery detail.
+    img = _draw_semantic_widgets(img, scene, width, height, font, accents[:3], muted, p, active_step)
+    d = ImageDraw.Draw(img)
 
     if icons and node_spots:
         for (nx, sny, edge, icon_idx) in node_spots:
