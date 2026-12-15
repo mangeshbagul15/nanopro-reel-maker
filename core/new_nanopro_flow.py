@@ -251,10 +251,10 @@ def _topic_terms(topic: str) -> List[str]:
     terms = []
     for token in raw.replace("/", " ").replace("-", " ").split():
         cleaned = "".join(ch for ch in token if ch.isalnum() or ch in "+.#_")
-        if len(cleaned) >= 3 and cleaned.lower() not in {"the", "and", "for", "with", "from", "how", "what", "into"}:
+        if len(cleaned) >= 3 and cleaned.lower() not in _TOPIC_STOPWORDS:
             if cleaned.lower() not in {x.lower() for x in terms}:
                 terms.append(cleaned)
-    return terms or ["your topic"]
+    return terms or ["Core Concept"]
 
 
 def _topic_risk(topic: str, terms: Sequence[str]) -> str:
@@ -568,7 +568,12 @@ def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, 
                 remaining -= add
     for scene, value in zip(scenes, durations):
         scene["duration"] = round(value, 3)
-    return round(sum(durations), 3)
+    if ceiling > 0:
+        excess = round(sum(float(sc["duration"]) for sc in scenes) - ceiling, 3)
+        if excess > 0:
+            last_dur = float(scenes[-1]["duration"])
+            scenes[-1]["duration"] = round(max(_MIN_SCENE_SEC, last_dur - excess), 3)
+    return round(sum(float(sc["duration"]) for sc in scenes), 3)
 
 
 def _apply_dynamic_narration(
@@ -653,12 +658,21 @@ def _llm_complete(prompt: str) -> str:
         _set_ai_director_status("provider_config_unavailable")
         return ""
 
+    last_err = ""
     if GEMINI_API_KEY:
         try:
             from google import genai
 
-            client = genai.Client(api_key=GEMINI_API_KEY)
-            for model in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-flash-latest"):
+            try:
+                client = genai.Client(api_key=GEMINI_API_KEY, http_options={"api_version": "v1beta", "timeout": 18000})
+            except Exception:
+                client = genai.Client(api_key=GEMINI_API_KEY)
+            for model in (
+                "gemini-3.1-flash-lite",
+                "gemini-3-flash-preview",
+                "gemini-3.5-flash-lite",
+                "gemini-flash-lite-latest",
+            ):
                 try:
                     res = client.models.generate_content(
                         model=model,
@@ -670,35 +684,45 @@ def _llm_complete(prompt: str) -> str:
                         _set_ai_director_status(f"gemini:{model}")
                         return text
                 except Exception as exc:
-                    _set_ai_director_status(f"gemini_failed:{model}:{str(exc)[:120]}")
+                    last_err = f"gemini_failed:{model}:{str(exc)[:120]}"
+                    _set_ai_director_status(last_err)
         except Exception as exc:
-            _set_ai_director_status(f"gemini_client_failed:{str(exc)[:160]}")
+            last_err = f"gemini_client_failed:{str(exc)[:160]}"
+            _set_ai_director_status(last_err)
     if GROQ_API_KEY:
         try:
             from groq import Groq
 
             client = Groq(api_key=GROQ_API_KEY)
-            for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
+            for model, use_json_mode in (
+                ("openai/gpt-oss-120b", False),
+                ("openai/gpt-oss-20b", True),
+            ):
                 try:
-                    res = client.chat.completions.create(
-                        model=model,
-                        messages=[{"role": "user", "content": prompt}],
-                        temperature=0.4,
-                        max_tokens=8192,
-                        response_format={"type": "json_object"},
-                    )
+                    req_kw: Dict[str, Any] = {
+                        "model": model,
+                        "messages": [{"role": "user", "content": prompt}],
+                        "temperature": 0.4,
+                        "max_tokens": 8192,
+                        "timeout": 15,
+                    }
+                    if use_json_mode:
+                        req_kw["response_format"] = {"type": "json_object"}
+                    res = client.chat.completions.create(**req_kw)
                     text = (res.choices[0].message.content or "").strip() if res.choices else ""
                     if text:
                         _set_ai_director_status(f"groq:{model}")
                         return text
                 except Exception as exc:
-                    _set_ai_director_status(f"groq_failed:{model}:{str(exc)[:120]}")
+                    last_err = f"groq_failed:{model}:{str(exc)[:120]}"
+                    _set_ai_director_status(last_err)
         except Exception as exc:
-            _set_ai_director_status(f"groq_client_failed:{str(exc)[:160]}")
+            last_err = f"groq_client_failed:{str(exc)[:160]}"
+            _set_ai_director_status(last_err)
     if not (GEMINI_API_KEY or GROQ_API_KEY):
         _set_ai_director_status("no_api_key")
     elif not get_ai_director_status().startswith(("gemini:", "groq:")):
-        _set_ai_director_status("all_providers_failed")
+        _set_ai_director_status(last_err or "all_providers_failed")
     return ""
 
 
@@ -765,7 +789,7 @@ def _llm_plan_scenes(
         + (pacing + "\n" if pacing else "")
         + intent_lines
         + "Return STRICT JSON only, no markdown:\n"
-        '{"scenes":[{"title":"..","subtitle":"..","blocks":["..","..",".."],'
+        '{"scenes":[{"title":"..","subtitle":"..","code_line":"optional short SQL/code/command <=68 chars","blocks":["..","..",".."],'
         '"narration":"..","narration_hinglish":"..",'
         '"beats":[{"focus_id":"node-id","action":"highlight|reveal|verify|compare|warn",'
         '"visual_hint":"short visual instruction","callout_text":"short annotation",'
@@ -784,7 +808,7 @@ def _llm_plan_scenes(
         "not boilerplate. " + narration_rule + "\n"
         "- beats: 2 to 5 substeps; trigger_text must be an exact short phrase from narration; focus_id should match a block/node; keep callout_text short. Include camera zoom/pan, active_elements, dim_others, visual_pattern, enter_delay and exit_fade.\n"
         "- data_flow: use only topology justified by this scene; model source-transform-sink; use fan_out/fan_in only for real parallel work; use retry/fallback/dead_letter only for reliability/failure scenes; medallion layers only when relevant. Values are illustrative, not telemetry.\n"
-        "- Keep all on-screen text (title/subtitle/blocks) in crisp English.\n"
+        "- Keep all on-screen text (title/subtitle/blocks/code_line) in crisp English. Summary blocks must be technical takeaways (never Like/Follow/Share) and omit code_line if the scene does not teach syntax.\n"
         "JSON only."
     )
 
@@ -863,6 +887,7 @@ def _llm_plan_scenes(
             {
                 "title": str(item.get("title") or "").strip(),
                 "subtitle": str(item.get("subtitle") or "").strip(),
+                "code_line": str(item.get("code_line") or "").strip()[:88],
                 "blocks": blocks,
                 "narration": str(item.get("narration") or "").strip(),
                 "narration_hinglish": str(item.get("narration_hinglish") or "").strip(),
@@ -1032,6 +1057,9 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
         subtitle = str(entry.get("subtitle") or "").strip()
         if subtitle:
             data["subtitle"] = subtitle[:48]
+        code_line = str(entry.get("code_line") or "").strip()
+        if code_line:
+            data["code_line"] = code_line[:88]
         blocks = [str(b).strip()[:40] for b in (entry.get("blocks") or []) if str(b).strip()][:4]
         if blocks:
             data["blocks"] = [{"label": b, "text": b} for b in blocks]
@@ -1054,10 +1082,14 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
 # is classified into a domain which selects a palette, a kicker and a rotating
 # set of visual archetypes; scene text is built from the topic's own terms.
 _TOPIC_STOPWORDS = {
-    "the", "and", "for", "with", "from", "into", "your", "how", "what", "a", "an",
-    "of", "to", "in", "on", "using", "vs", "via", "guide", "tutorial", "basics",
-    "beginner", "beginners", "explained", "introduction", "intro", "overview",
-    "complete", "full", "step", "step-by-step", "concept", "concepts", "101",
+    "the", "and", "for", "with", "from", "into", "your", "how", "what", "why",
+    "when", "which", "does", "work", "works", "mean", "means", "are", "you",
+    "that", "this", "their", "them", "they", "have", "has", "was", "were",
+    "difference", "between", "compare", "comparison", "versus", "vs", "via",
+    "of", "to", "in", "on", "using", "guide", "tutorial", "basics", "about",
+    "beginner", "beginners", "explained", "explain", "introduction", "intro",
+    "overview", "complete", "full", "step", "step-by-step", "concept",
+    "concepts", "101", "should", "use", "used", "best", "real", "interview",
 }
 
 _DOMAIN_PROFILES: Dict[str, Dict[str, Any]] = {
@@ -1118,9 +1150,9 @@ _DOMAIN_PROFILES: Dict[str, Dict[str, Any]] = {
 }
 
 _DOMAIN_KEYWORDS: List[tuple[str, tuple[str, ...]]] = [
-    ("streaming", ("kafka", "stream", "streaming", "real-time", "realtime", "event", "pubsub", "pub/sub", "flink", "kinesis", "rabbitmq", "nats", "websocket", "sse", "ingest", "message queue")),
-    ("databases", ("sql", "postgres", "postgresql", "mysql", "sqlite", "oracle", "database", "index", "indexing", "query", "join", "mongodb", "redis", "cassandra", "snowflake", "bigquery", "redshift", "nosql", "elasticsearch", "clickhouse", "duckdb")),
-    ("data_engineering", ("etl", "elt", "data engineering", "warehouse", "airflow", "dbt", "lakehouse", "data pipeline", "spark", "databricks", "pipeline", "data lake", "medallion", "orchestration")),
+    ("streaming", ("kafka", "stream", "streaming", "real-time", "realtime", "event", "pubsub", "pub/sub", "flink", "kinesis", "rabbitmq", "nats", "websocket", "sse", "ingest", "message queue", "dlq", "dead letter", "dead-letter", "offset", "consumer", "producer", "partition", "broker")),
+    ("databases", ("sql", "postgres", "postgresql", "mysql", "sqlite", "oracle", "database", "index", "indexing", "query", "join", "mongodb", "redis", "cassandra", "snowflake", "bigquery", "redshift", "nosql", "elasticsearch", "clickhouse", "duckdb", "where", "having", "group by", "order by", "select", "window", "cte", "subquery", "aggregate", "acid", "mvcc", "wal", "btree", "b-tree", "transaction", "primary key", "foreign key", "rank", "dense_rank", "row_number")),
+    ("data_engineering", ("etl", "elt", "data engineering", "warehouse", "airflow", "dbt", "lakehouse", "data pipeline", "spark", "databricks", "pipeline", "data lake", "medallion", "orchestration", "cdc", "debezium", "iceberg", "delta", "parquet", "scd", "backfill", "idempoten", "batch", "sla")),
     ("ai_ml", ("ai", "ml", "llm", "model", "neural", "transformer", "embedding", "rag", "genai", "machine learning", "deep learning", "pytorch", "tensorflow", "agent", "inference", "vector", "fine-tune")),
     ("security", ("security", "auth", "authentication", "oauth", "encryption", "tls", "vulnerability", "threat", "zero trust", "firewall", "iam", "rbac", "crypto", "secure")),
     ("cloud_devops", ("kubernetes", "k8s", "docker", "container", "aws", "gcp", "azure", "cloud", "devops", "ci/cd", "cicd", "deploy", "deployment", "helm", "terraform", "ansible", "jenkins", "argocd", "serverless")),

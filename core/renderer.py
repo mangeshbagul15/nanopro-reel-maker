@@ -56,7 +56,7 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
         ),
         # Candidate 2: libx264 High Profile CPU (stillimage tuning preserves razor-sharp UI strokes without ringing/dropouts)
         (
-            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", crf, "-g", "60", "-threads", "2", "-x264-params", "ref=2:bframes=2:rc-lookahead=6:sync-lookahead=0:aq-mode=1", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"],
+            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", crf, "-g", "60", "-x264-params", "ref=1:bframes=1:rc-lookahead=4:sync-lookahead=0:aq-mode=1", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"],
             f"libx264 High Profile StillImage Crisp (CRF {crf})"
         ),
         # Candidate 3: Windows Media Foundation Hardware Acceleration
@@ -174,14 +174,17 @@ def render_final_reel(
     has_subs = subtitles_path is not None and subtitles_path.exists()
     safe_subs_path = str(subtitles_path.resolve()).replace("\\", "/").replace(":", "\\:") if has_subs else ""
 
-    # Upgrade encoder spec automatically when actual frames are 4K (>= 1800px wide) so UI text stays razor-sharp
+    # Only restrict FFmpeg decoder/filter threads on 4K inputs (>= 1800px) where
+    # multi-threaded PNG buffering can trigger ENOMEM; 1080p uses fast multi-core.
     eff_spec = dict(export_spec or {})
+    is_4k_frames = False
     if frames:
         try:
             from PIL import Image
             with Image.open(frames[0]) as _im0:
                 _fw, _fh = _im0.size
             if max(_fw, _fh) >= 2400 or min(_fw, _fh) >= 1800:
+                is_4k_frames = True
                 eff_spec["nvenc_cq"] = "12"
                 eff_spec["x264_crf"] = "11"
                 eff_spec["nvenc_bv"] = "45M" if eff_fps >= 50 else "38M"
@@ -192,15 +195,15 @@ def render_final_reel(
     _LAST_ENCODER_LABEL = _ENCODER_LABELS.get(_spec_key(eff_spec), "libx264 High Profile (software)")
     print(f"[Renderer] Encoding {len(frames)} frames @ {eff_fps} FPS · {_LAST_ENCODER_LABEL}")
 
-    # Build High-Speed Single-Pass FFmpeg Command (single-thread PNG decode prevents ENOMEM on 4K frame sequences)
-    inputs = [
-        str(FFMPEG_EXE), "-y",
-        "-threads", "1",
+    inputs = [str(FFMPEG_EXE), "-y"]
+    if is_4k_frames:
+        inputs.extend(["-threads", "1"])
+    inputs.extend([
         "-f", "concat",
         "-safe", "0",
         "-i", str(concat_list_file.resolve()),
         "-i", str(audio_path.resolve())
-    ]
+    ])
     if has_bgm:
         inputs.extend(["-stream_loop", "-1", "-i", str(bgm_path.resolve())])
 
@@ -222,7 +225,7 @@ def render_final_reel(
     # Apply branding at the final video layer so it survives every renderer,
     # including Pillow/WebGL fallback scenes.  The y-position is below the
     # top safe zone and the compact box keeps it readable over dark/bright art.
-    brand = str(watermark or "Projects / @MangeshDataAI").strip()
+    brand = str("Projects / @MangeshDataAI" if watermark is None else watermark).strip()
     if brand:
         wm_text = (brand.replace("\\", "\\\\").replace(":", "\\:")
                    .replace("'", "\\'").replace("%", "\\%"))
@@ -278,9 +281,11 @@ def render_final_reel(
     else:
         audio_map = "1:a"
 
-    # Filter-level thread cap = 1 avoids allocating multiple simultaneous 4K image buffers on concat demuxer
     cmd = list(inputs)
-    cmd.extend(["-filter_threads", "1", "-filter_complex_threads", "1"])
+    if is_4k_frames:
+        cmd.extend(["-filter_threads", "1", "-filter_complex_threads", "1"])
+    else:
+        cmd.extend(["-threads", "0"])
     if filter_parts:
         cmd.extend(["-filter_complex", ";".join(filter_parts)])
     cmd.extend(["-map", video_map, "-map", audio_map])

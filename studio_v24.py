@@ -1540,9 +1540,9 @@ with right:
                     is_local=is_local_machine,
                     caption_style="clean_minimal",
                     platform_safe_zone="instagram_reels",
-                    bgm_style="none",
-                    bgm_volume=0.0,
-                    watermark=DEFAULT_BRAND_WATERMARK,
+                    bgm_style="lofi_cyber",
+                    bgm_volume=0.06,
+                    watermark="",
                 )
                 st.session_state.result = out
                 if out.get("timeline"):

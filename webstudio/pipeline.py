@@ -8,6 +8,8 @@ Streamlit studio uses) and exposes them as two honest background actions:
 """
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import os
 import shutil
 import sys
 import time
@@ -229,6 +231,7 @@ def render_reel(
     scene_fallbacks: List[int] = []
     emit(stage="frames", progress=42, message=f"Rendering {total_scenes} scenes @ {fps} FPS...")
 
+    scene_inputs = []
     for i, sc in enumerate(aligned_scenes):
         sc_start = _safe_float(sc.get("start_time"), 0.0)
         sc_end = _safe_float(sc.get("end_time"), sc_start + _scene_duration(sc))
@@ -238,10 +241,14 @@ def render_reel(
         ]
         sc["beats"] = align_scene_beats(sc, sc_words)
         aligned_scenes[i]["beats"] = sc["beats"]
+        scene_inputs.append((i, sc, sc_words))
+
+    def _render_one(item):
+        idx, sc_item, sc_words = item
         try:
             render_new_scene_frames(
-                sc,
-                i + 1,
+                sc_item,
+                idx + 1,
                 total_scenes=total_scenes,
                 format_ratio="9:16",
                 scene_words=sc_words,
@@ -249,23 +256,43 @@ def render_reel(
                 res_scale=res_scale,
                 frame_ext=frame_ext,
             )
+            used_fb = False
         except Exception as exc:  # noqa: BLE001 - one bad scene must never abort the reel
-            print(f"[Pipeline] Scene {i + 1} render failed ({exc}); emitting fallback frames.")
-            scene_fallbacks.append(i + 1)
+            print(f"[Pipeline] Scene {idx + 1} render failed ({exc}); emitting fallback frames.")
             render_fallback_scene_frames(
-                i + 1, total_scenes, duration=_scene_duration(sc),
+                idx + 1, total_scenes, duration=_scene_duration(sc_item),
                 fps=fps, res_scale=res_scale, frame_ext=frame_ext, note="scene recovery",
             )
-        if not any(frame_dirs[i].glob("frame_*.*")):
-            print(f"[Pipeline] Scene {i + 1} produced no frames; emitting fallback frames.")
-            if (i + 1) not in scene_fallbacks:
-                scene_fallbacks.append(i + 1)
+            used_fb = True
+        if not any(frame_dirs[idx].glob("frame_*.*")):
+            print(f"[Pipeline] Scene {idx + 1} produced no frames; emitting fallback frames.")
             render_fallback_scene_frames(
-                i + 1, total_scenes, duration=_scene_duration(sc),
+                idx + 1, total_scenes, duration=_scene_duration(sc_item),
                 fps=fps, res_scale=res_scale, frame_ext=frame_ext, note="scene recovery",
             )
-        pct = 42 + int(38 * (i + 1) / max(1, total_scenes))
-        emit(stage="frames", progress=pct, message=f"Rendered scene {i + 1}/{total_scenes}")
+            used_fb = True
+        return idx, used_fb
+
+    workers = min(4, total_scenes, max(1, (os.cpu_count() or 2)))
+    if workers > 1:
+        done_count = 0
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futs = [pool.submit(_render_one, item) for item in scene_inputs]
+            for fut in as_completed(futs):
+                idx, used_fb = fut.result()
+                if used_fb:
+                    scene_fallbacks.append(idx + 1)
+                done_count += 1
+                pct = 42 + int(38 * done_count / max(1, total_scenes))
+                emit(stage="frames", progress=pct, message=f"Rendered {done_count}/{total_scenes} scenes")
+        scene_fallbacks.sort()
+    else:
+        for item in scene_inputs:
+            idx, used_fb = _render_one(item)
+            if used_fb:
+                scene_fallbacks.append(idx + 1)
+            pct = 42 + int(38 * (idx + 1) / max(1, total_scenes))
+            emit(stage="frames", progress=pct, message=f"Rendered scene {idx + 1}/{total_scenes}")
 
     if scene_fallbacks:
         emit(
@@ -296,7 +323,7 @@ def render_reel(
         for ev in raw_sfx
     ]
 
-    brand = str(watermark or DEFAULT_BRAND_WATERMARK).strip() or DEFAULT_BRAND_WATERMARK
+    brand = str(DEFAULT_BRAND_WATERMARK if watermark is None else watermark).strip()
     topic_slug = str(timeline.get("topic_slug") or _topic_slug(timeline.get("topic") or "topic"))
     out_name = f"nanopro_{topic_slug}_{format_ratio.replace(':', 'x')}_{int(time.time())}.mp4"
     final_video = render_final_reel(

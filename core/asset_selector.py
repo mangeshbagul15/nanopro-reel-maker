@@ -159,17 +159,16 @@ _GENERIC_UI_TAGS = frozenset({
     "mint", "orange", "pink", "purple", "red", "sky", "teal", "violet",
     "yellow", "neutral", "dark", "light",
 })
-_STRICT_TOPIC_CATEGORIES = frozenset({"captions_ui"})
+_STRICT_TOPIC_CATEGORIES = frozenset({"captions_ui", "backgrounds", "3d_motion"})
 _TOPIC_BLEED_PENALTY = 18.0
 # End/CTA caption + icon tags. These belong on the closing scene, never on the
 # opening hook, so the hook filter below drops any candidate carrying them.
 _CTA_TAGS = ("cta", "follow", "subscribe")
-# Curated, readable display fonts (all present in assets/fonts). Chosen by topic
-# seed so the same topic keeps one consistent typeface across its scenes.
+# Curated, readable geometric/sans-serif fonts (all present in assets/fonts).
 _FONT_POOL = (
-    "Poppins", "Lato", "Montserrat", "Roboto", "Oswald", "Anton", "Rubik",
-    "Nunito", "Manrope", "SpaceGrotesk", "OpenSans", "Raleway", "WorkSans",
-    "Barlow", "Inter", "Cabin", "Sora", "Outfit", "Mulish", "Karla", "Urbanist",
+    "Inter", "PlusJakartaSans", "SpaceGrotesk", "Manrope", "DM_Sans", "DMSans",
+    "Poppins", "Roboto", "Rubik", "Outfit", "Nunito", "WorkSans", "Barlow",
+    "Sora", "Urbanist", "Karla", "OpenSans", "Lato", "Montserrat",
 )
 _FONT_BOLD_FALLBACK = "fonts/DejaVuSans-Bold.ttf"
 _FONT_REG_FALLBACK = "fonts/DejaVuSans.ttf"
@@ -556,15 +555,31 @@ def _palette_is_dark(entry: Dict[str, Any]) -> bool:
 
 
 def _font_entry(fonts: List[Dict[str, Any]], rng: random.Random) -> Dict[str, str]:
-    pool = [f for f in fonts if any(name.lower() in str(f.get("path", "")).lower() for name in _FONT_POOL)]
+    # Discover clean geometric/sans TTFs directly on disk when the sampled
+    # manifest slice (500 A-D entries) omits modern tech fonts like Inter/Roboto.
+    fonts_dir = ASSETS_DIR / "fonts"
+    preferred_disk: List[Dict[str, Any]] = []
+    if fonts_dir.exists():
+        for name in ("Inter", "SpaceGrotesk", "Manrope", "PlusJakarta", "Poppins", "Roboto", "Rubik", "Outfit", "WorkSans"):
+            for p in sorted(fonts_dir.glob(f"{name}*.ttf")):
+                if "italic" in p.name.lower() or "thin" in p.name.lower() or "light" in p.name.lower():
+                    continue
+                preferred_disk.append({"asset_id": f"disk_{p.stem}", "path": f"fonts/{p.name}", "semantic_tags": []})
+    pool = [f for f in fonts if any(name.lower() in str(f.get("path", "")).lower() for name in _FONT_POOL) and "croissant" not in str(f.get("path", "")).lower() and "anton" not in str(f.get("path", "")).lower()]
+    if preferred_disk:
+        pool = preferred_disk + [f for f in pool if f.get("path") not in {d["path"] for d in preferred_disk}]
     regular = _pick(pool, (), rng, set()) if pool else _pick(fonts, (), rng, set())
     reg_path = regular.get("path") if regular else _FONT_REG_FALLBACK
     stem = Path(str(reg_path)).name.split("-")[0].split("_")[0]
-    bolds = [f for f in fonts if "bold" in str(f.get("path", "")).lower()]
+    bolds = preferred_disk + [f for f in fonts if "bold" in str(f.get("path", "")).lower()]
     bold_path = _FONT_BOLD_FALLBACK
     for f in bolds:
-        if stem.lower() in str(f.get("path", "")).lower():
+        if stem.lower() in str(f.get("path", "")).lower() and "bold" in str(f.get("path", "")).lower():
             bold_path = f["path"]
+            break
+    if bold_path == _FONT_BOLD_FALLBACK and fonts_dir.exists():
+        for p in sorted(fonts_dir.glob(f"{stem}*Bold*.ttf")):
+            bold_path = f"fonts/{p.name}"
             break
     return {"path": str(reg_path), "bold_path": str(bold_path), "name": stem}
 
@@ -627,7 +642,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
             or _filter("backgrounds", colors=colors, family=_DOMAIN_BG_SHAPES[domain]) \
             or _filter("backgrounds", colors=colors) \
             or _filter("backgrounds")
-        entry = _pick(pool, tokens, rng, used, query, negative, set(used_bg_shapes))
+        entry = _pick(pool, tokens, rng, used, query, negative, set(used_bg_shapes), category="backgrounds", strict_topic=True)
         backgrounds.append(entry)
         shape = _shape_tag(entry, _BG_SHAPE_TAGS)
         if shape:
@@ -698,9 +713,9 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
             context = scene_context_list[i]
             motion_query = f"{query} {context.get('title', '')} {context.get('stage', '')} {context.get('narration', '')}".strip()
         candidates = _filter("3d_motion", colors=colors, family=fam)
-        entry = _pick(candidates, topic_tokens(motion_query), rng, used_motion_ids, motion_query, negative, avoid)
+        entry = _pick(candidates, topic_tokens(motion_query), rng, used_motion_ids, motion_query, negative, avoid, category="3d_motion", strict_topic=True)
         if entry is None:
-            entry = _pick(_filter("3d_motion", colors=colors), topic_tokens(motion_query), rng, used_motion_ids, motion_query, negative, avoid)
+            entry = _pick(_filter("3d_motion", colors=colors), topic_tokens(motion_query), rng, used_motion_ids, motion_query, negative, avoid, category="3d_motion", strict_topic=True)
         motion_list.append(entry)
         shape = _shape_tag(entry, _MOTION_SHAPE_TAGS)
         if shape:

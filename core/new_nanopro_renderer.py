@@ -10,6 +10,12 @@ from typing import Any, Dict, List, Optional
 
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
+try:
+    import numpy as np
+    _HAS_NUMPY = True
+except Exception:
+    _HAS_NUMPY = False
+
 from core.config import FORMAT_SPECS, OUTPUT_DIR
 from core.asset_selector import MOTION_PRIMITIVES
 
@@ -88,6 +94,7 @@ def _raster_svg(path: str, width: int, height: int, tint: Optional[str] = None, 
     if tint and "currentColor" in text:
         text = text.replace("currentColor", tint)
     if strip_text:
+        text = re.sub(r"<g\b[^>]*>(?:(?!</g>).)*?<text\b[^>]*>.*?</text>\s*</g>", "", text, flags=re.DOTALL)
         text = re.sub(r"<text\b[^>]*>.*?</text>", "", text, flags=re.DOTALL)
         text = re.sub(r"<text\b[^>]*/>", "", text)
     try:
@@ -128,7 +135,7 @@ def _paste_scaled(img: Image.Image, art: Optional[Image.Image], cx: int, cy: int
         art.putalpha(art.getchannel("A").point(lambda v: int(v * alpha / 255)))
     base = img.convert("RGBA")
     base.alpha_composite(art, (int(cx - art.width / 2), int(cy - art.height / 2)))
-    return base.convert("RGB")
+    return base if img.mode == "RGBA" else base.convert("RGB")
 
 
 def _fit(text: str, limit: int = 24) -> str:
@@ -185,6 +192,72 @@ def _shade(color: tuple[int, int, int], factor: float) -> tuple[int, int, int]:
     return tuple(max(0, min(255, int(channel * factor))) for channel in color)
 
 
+def _blend(bg: tuple[int, int, int], fg: tuple[int, int, int], ratio: float) -> tuple[int, int, int]:
+    t = max(0.0, min(1.0, float(ratio)))
+    return (
+        int(bg[0] + (fg[0] - bg[0]) * t),
+        int(bg[1] + (fg[1] - bg[1]) * t),
+        int(bg[2] + (fg[2] - bg[2]) * t),
+    )
+
+
+@lru_cache(maxsize=48)
+def _glow_sprite(radius: int, color: tuple[int, int, int], alpha: int = 210) -> Image.Image:
+    r = max(2, int(radius))
+    pad = r * 3
+    size = pad * 2 + 1
+    spr = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(spr)
+    sd.ellipse((pad - r * 2, pad - r * 2, pad + r * 2, pad + r * 2), fill=(*color, 72))
+    spr = spr.filter(ImageFilter.GaussianBlur(max(2, r)))
+    sd = ImageDraw.Draw(spr)
+    sd.ellipse((pad - r, pad - r, pad + r, pad + r), fill=(*color, alpha))
+    return spr
+
+
+@lru_cache(maxsize=16)
+def _static_scene_bg(
+    width: int,
+    height: int,
+    bg0: tuple[int, int, int],
+    bg1: tuple[int, int, int],
+    a1: tuple[int, int, int],
+    a2: tuple[int, int, int],
+    bg_asset: Optional[str],
+    motion_asset: Optional[str],
+) -> Image.Image:
+    """Pre-compute the static vertical gradient, ambient glow and stripped SVG art once per scene."""
+    if _HAS_NUMPY:
+        grad = np.linspace(bg0, bg1, height, dtype=np.float32)
+        arr = np.broadcast_to(grad[:, None, :], (height, width, 3)).astype(np.uint8)
+        img = Image.fromarray(arr, mode="RGB")
+    else:
+        img = Image.new("RGB", (width, height), bg0)
+        d = ImageDraw.Draw(img)
+        for y in range(height):
+            t = y / max(1, height - 1)
+            d.line((0, y, width, y), fill=tuple(int(bg0[i] + (bg1[i] - bg0[i]) * t) for i in range(3)))
+
+    glow_w, glow_h = max(64, width // 4), max(64, height // 4)
+    glow = Image.new("RGBA", (glow_w, glow_h), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow)
+    gd.ellipse((-int(glow_w * .28), -int(glow_h * .08), int(glow_w * .82), int(glow_h * .44)), fill=(*a1, 56))
+    gd.ellipse((int(glow_w * .34), int(glow_h * .52), int(glow_w * 1.32), int(glow_h * 1.06)), fill=(*a2, 48))
+    glow = glow.filter(ImageFilter.GaussianBlur(max(6, int(glow_w * .11))))
+    glow_full = glow.resize((width, height), Image.Resampling.BILINEAR)
+    img = Image.alpha_composite(img.convert("RGBA"), glow_full).convert("RGB")
+
+    if bg_asset:
+        img = _composite(img, _raster_svg(bg_asset, width, height, strip_text=True), alpha=96)
+    if motion_asset:
+        motif = _raster_svg(motion_asset, max(64, width // 2), max(64, height // 2), strip_text=True)
+        if motif is not None:
+            motif = motif.filter(ImageFilter.GaussianBlur(max(4, int(width * .045))))
+            motif = motif.resize((width, height), Image.Resampling.BILINEAR)
+            img = _composite(img, motif, alpha=42)
+    return img
+
+
 def _safe_float(value: Any, default: float = 0.0) -> float:
     try:
         return float(value)
@@ -218,12 +291,9 @@ def _apply_scene_motion(
     a3 = palette[2 % len(palette)]
 
     def glow_dot(x: int, y: int, radius: int, color: tuple[int, int, int], alpha: int = 210) -> None:
-        glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-        gd = ImageDraw.Draw(glow)
-        gd.ellipse((x - radius * 3, y - radius * 3, x + radius * 3, y + radius * 3), fill=(*color, 80))
-        glow = glow.filter(ImageFilter.GaussianBlur(max(4, radius * 2)))
-        layer.alpha_composite(glow)
-        draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=(*color, alpha))
+        spr = _glow_sprite(radius, color, alpha)
+        sw, sh = spr.size
+        layer.alpha_composite(spr, (int(x - sw // 2), int(y - sh // 2)))
 
     if primitive == "flow":
         for i in range(3):
@@ -231,23 +301,22 @@ def _apply_scene_motion(
             glow_dot(int(width * (0.10 + 0.80 * t)), int(height * (0.30 + i * 0.06)),
                      max(7, int(width * .008)), (a1, a2, a3)[i % 3])
     elif primitive == "sweep":
-        # A travelling light curtain — a soft band with a bright leading edge and
-        # a trail of small nodes. Deliberately NOT concentric rings / a radar arc,
-        # so this primitive can never read as the old radar look.
         t = phase if scene_idx % 2 == 0 else 1.0 - phase
         lead = int(width * (0.14 + 0.72 * t))
         band = max(10, int(width * .05))
-        curtain = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        qw, qh = max(32, width // 4), max(32, height // 4)
+        ql, qb = max(2, lead // 4), max(2, band // 4)
+        curtain = Image.new("RGBA", (qw, qh), (0, 0, 0, 0))
         cd = ImageDraw.Draw(curtain)
-        cd.rectangle((lead - band * 2, 0, lead - band, height), fill=(*a2, 34))
-        cd.rectangle((lead - band, 0, lead + band, height), fill=(*a1, 66))
-        curtain = curtain.filter(ImageFilter.GaussianBlur(max(6, band // 2)))
-        layer.alpha_composite(curtain)
-        draw.line((lead, int(height * .16), lead, int(height * .86)), fill=(*a3, 150), width=max(2, int(width * .004)))
+        cd.rectangle((ql - qb * 2, 0, ql - qb, qh), fill=(*a2, 28))
+        cd.rectangle((ql - qb, 0, ql + qb, qh), fill=(*a1, 52))
+        curtain = curtain.filter(ImageFilter.GaussianBlur(max(2, qb // 2)))
+        layer.alpha_composite(curtain.resize((width, height), Image.Resampling.BILINEAR))
+        draw.line((lead, int(height * .20), lead, int(height * .76)), fill=(*a3, 130), width=max(2, int(width * .0035)))
         for k in range(5):
-            ty = int(height * (0.22 + 0.145 * k))
+            ty = int(height * (0.24 + 0.125 * k))
             tr = max(3, int(width * .0045))
-            draw.ellipse((lead - tr, ty - tr, lead + tr, ty + tr), fill=(*a3, 150))
+            draw.ellipse((lead - tr, ty - tr, lead + tr, ty + tr), fill=(*a3, 140))
     elif primitive == "orbit":
         cx, cy = width // 2, int(height * 0.42)
         for i in range(4):
@@ -287,7 +356,8 @@ def _apply_scene_motion(
             r = max(2, int(width * (0.003 + 0.003 * seed)))
             draw.ellipse((x - r, y - r, x + r, y + r), fill=(*a1, 110))
 
-    return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
+    out = Image.alpha_composite(img.convert("RGBA"), layer)
+    return out if img.mode == "RGBA" else out.convert("RGB")
 
 
 def _scene_data_flow(scene: Dict[str, Any], labels: List[str]) -> Dict[str, Any]:
@@ -349,51 +419,48 @@ def _scene_data_flow(scene: Dict[str, Any], labels: List[str]) -> Dict[str, Any]
 
 
 def _apply_focal_spotlight(img: Image.Image, target: Dict[str, Any], width: int, height: int) -> Image.Image:
-    """Softly dim only the animation stage, keeping top and subtitle safe-zones clear."""
+    """Softly vignette only the outer stage edge at 1/4 resolution so non-focal content remains readable."""
     x = max(.08, min(.92, float(target.get("x", .5))))
     y = max(.22, min(.75, float(target.get("y", .48))))
-    overlay = Image.new("RGBA", (width, height), (3, 8, 18, 86))
-    mask = Image.new("L", (width, height), 0)
+    qw, qh = max(32, width // 4), max(32, height // 4)
+    mask = Image.new("L", (qw, qh), 0)
     md = ImageDraw.Draw(mask)
-    y0, y1 = int(height*.19), int(height*.79)
-    md.rectangle((0, y0, width, y1), fill=255)
-    radius_x, radius_y = int(width*.32), int(height*.19)
-    md.ellipse((int(width*x)-radius_x, int(height*y)-radius_y, int(width*x)+radius_x, int(height*y)+radius_y), fill=0)
-    mask = mask.filter(ImageFilter.GaussianBlur(max(8, int(width*.045))))
-    alpha = overlay.getchannel("A")
-    overlay.putalpha(Image.eval(mask, lambda v: int(v*86/255)))
-    return Image.alpha_composite(img.convert("RGBA"), overlay).convert("RGB")
+    y0, y1 = int(qh * .19), int(qh * .79)
+    md.rectangle((0, y0, qw, y1), fill=42)
+    radius_x, radius_y = int(qw * .36), int(qh * .22)
+    md.ellipse((int(qw * x) - radius_x, int(qh * y) - radius_y, int(qw * x) + radius_x, int(qh * y) + radius_y), fill=0)
+    mask = mask.filter(ImageFilter.GaussianBlur(max(2, int(qw * .05))))
+    alpha_full = mask.resize((width, height), Image.Resampling.BILINEAR)
+    overlay = Image.new("RGBA", (width, height), (3, 8, 18, 0))
+    overlay.putalpha(alpha_full)
+    out = Image.alpha_composite(img.convert("RGBA"), overlay)
+    return out if img.mode == "RGBA" else out.convert("RGB")
 
 
 def _draw_active_callout(img: Image.Image, beat: Dict[str, Any], target: Dict[str, Any], accent: tuple[int, int, int], elapsed: float, duration: float) -> Image.Image:
-    """Draw one fading callout at a time so annotations never accumulate."""
+    """Draw a compact status chip inside the stage top-right margin without slicing diagram text."""
     text = str(beat.get("callout_text") or "").strip()
     if not text:
         return img
     width, height = img.size
-    # Short ease-in at each beat boundary; keep a meaningful hold after the reveal.
-    start = float(beat.get("start_sec", 0.0)); end = max(start+.01, float(beat.get("end_sec", 1.0)))
-    local = max(0.0, min(1.0, (elapsed-start)/max(.05, end-start)))
-    alpha = int(255 * min(1.0, local/.16 if local else .12))
-    draw_layer = Image.new("RGBA", (width, height), (0,0,0,0))
+    start = float(beat.get("start_sec", 0.0)); end = max(start + .01, float(beat.get("end_sec", 1.0)))
+    local = max(0.0, min(1.0, (elapsed - start) / max(.05, end - start)))
+    alpha = int(245 * min(1.0, local / .16 if local else .18))
+    draw_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(draw_layer)
-    tx, ty = max(.08,min(.92,float(target.get("x",.5))),), max(.22,min(.75,float(target.get("y",.48))))
-    px, py = int(width*tx), int(height*ty)
-    box_w, box_h = int(width*.50), int(height*.055)
-    box_x = max(int(width*.06), min(width-box_w-int(width*.06), px-box_w//2))
-    box_y = int(height*(.245 if ty > .48 else .63))
-    d.line((px, py, box_x+box_w//2, box_y+box_h//2), fill=(*accent, alpha), width=max(2,int(width*.003)))
-    d.rounded_rectangle((box_x,box_y,box_x+box_w,box_y+box_h),radius=12,fill=(7,15,28,int(alpha*.92)),outline=(*accent,alpha),width=2)
-    fnt=_font(max(12,int(width*.013)),bold=True)
-    callout_label=_fit_pixels(d,text,fnt,box_w-82,28)
-    d.text((box_x+12,box_y+box_h//2),callout_label,anchor="lm",font=fnt,fill=(242,248,255,alpha))
-    action=str(beat.get("action") or "").lower()
-    status="VERIFIED" if action in {"verify","verified"} else ("RETRY" if action in {"warn","retry","error"} else "RUNNING")
-    d.text((box_x+box_w-10,box_y+box_h//2),status,anchor="rm",font=_font(max(9,int(width*.009)),True),fill=(*accent,alpha))
-    d.rectangle((box_x+8,box_y+box_h-5,box_x+box_w-8,box_y+box_h-2),fill=(90,110,135,int(alpha*.55)))
-    d.rectangle((box_x+8,box_y+box_h-5,box_x+8+int((box_w-16)*max(0.05,min(1.0,local))),box_y+box_h-2),fill=(*accent,alpha))
-    d.ellipse((px-6,py-6,px+6,py+6),fill=(*accent,alpha))
-    return Image.alpha_composite(img.convert("RGBA"),draw_layer).convert("RGB")
+    box_w, box_h = int(width * .56), int(height * .044)
+    box_x = width - int(width * .09) - box_w
+    box_y = int(height * .206)
+    d.rounded_rectangle((box_x, box_y, box_x + box_w, box_y + box_h), radius=12, fill=(9, 17, 30, int(alpha * .92)), outline=(*accent, alpha), width=2)
+    fnt = _font(max(14, int(width * .0155)), bold=True)
+    callout_label = _fit_pixels(d, text, fnt, box_w - 104, 30)
+    d.text((box_x + 16, box_y + box_h // 2), callout_label, anchor="lm", font=fnt, fill=(242, 248, 255, alpha))
+    action = str(beat.get("action") or "").lower()
+    status = "VERIFIED" if action in {"verify", "verified"} else ("RETRY" if action in {"warn", "retry", "error"} else "ACTIVE")
+    d.text((box_x + box_w - 14, box_y + box_h // 2), status, anchor="rm", font=_font(max(11, int(width * .0115)), True), fill=(*accent, alpha))
+    d.rectangle((box_x + 12, box_y + box_h - 4, box_x + 12 + int((box_w - 24) * max(0.08, min(1.0, local))), box_y + box_h - 2), fill=(*accent, alpha))
+    out = Image.alpha_composite(img.convert("RGBA"), draw_layer)
+    return out if img.mode == "RGBA" else out.convert("RGB")
 
 
 def _draw_semantic_widgets(
@@ -458,7 +525,7 @@ def _draw_semantic_widgets(
     layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
     x0, x1 = int(width * .10), int(width * .90)
-    y = int(height * .615)
+    y = int(height * .578)
     gap = max(8, int(width * .018))
     card_w = max(50, (x1 - x0 - gap * (len(cards) - 1)) // len(cards))
     palette = accents or ((56, 189, 248), (168, 85, 247), (34, 211, 238))
@@ -495,7 +562,8 @@ def _draw_semantic_widgets(
         d.text((x0, y - int(height * .014)), "API PROTECTION · BACKOFF / CIRCUIT", font=font_fn(max(9, int(width * .009)), True), fill=(248, 191, 36, 220))
     else:
         d.text((x0, y - int(height * .014)), "DATA QUALITY · VALIDATION GATES", font=font_fn(max(9, int(width * .009)), True), fill=(*palette[0], 210))
-    return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
+    out = Image.alpha_composite(img.convert("RGBA"), layer)
+    return out if img.mode == "RGBA" else out.convert("RGB")
 
 
 def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_scenes: int, width: int, height: int) -> Image.Image:
@@ -543,74 +611,30 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     p = float(progress)
     phase = (p + scene_idx * 0.11) % 1.0
 
-    img = Image.new("RGB", (width, height), bg0)
-    d = ImageDraw.Draw(img)
-    for y in range(height):
-        t = y / max(1, height - 1)
-        d.line((0, y, width, y), fill=tuple(int(bg0[i] + (bg1[i] - bg0[i]) * t) for i in range(3)))
-    glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    gd.ellipse((-int(width * .28), -int(height * .08), int(width * .82), int(height * .44)), fill=(*a1, 66))
-    gd.ellipse((int(width * .34), int(height * .52), int(width * 1.32), int(height * 1.06)), fill=(*a2, 56))
-    glow = glow.filter(ImageFilter.GaussianBlur(int(width * .11)))
-    img.paste(glow, (0, 0), glow)
-    d = ImageDraw.Draw(img)
+    bg_img = _static_scene_bg(width, height, bg0, bg1, a1, a2, bg_asset, motion_asset).copy()
+    bd = ImageDraw.Draw(bg_img)
     parallax_x = int(math.sin(2 * math.pi * p) * width * .006)
     parallax_y = int(math.cos(2 * math.pi * p) * height * .004)
     for gx in range(-max(40, width // 12), width + max(40, width // 12), max(40, width // 12)):
-        d.line((gx + parallax_x, 0, gx + parallax_x, height), fill=grid_c, width=1)
+        bd.line((gx + parallax_x, 0, gx + parallax_x, height), fill=grid_c, width=1)
     for gy in range(-max(40, height // 22), height + max(40, height // 22), max(40, height // 22)):
-        d.line((0, gy + parallax_y, width, gy + parallax_y), fill=grid_c, width=1)
-    if bg_asset:
-        img = _composite(img, _raster_svg(bg_asset, width, height), alpha=120)
-        d = ImageDraw.Draw(img)
-    if motion_asset:
-        # Manifest motion SVGs bake literal radar/scanline artwork; composited
-        # full-frame they make every scene read as the same radar. Render them as
-        # a soft ambient light field instead, so the scene's own motion primitive
-        # (derived from this same asset's family) is what actually reads as motion.
-        motif = _raster_svg(motion_asset, width, height)
-        if motif is not None:
-            motif = motif.filter(ImageFilter.GaussianBlur(int(width * .09)))
-            img = _composite(img, motif, alpha=48)
-            d = ImageDraw.Draw(img)
-    # Animated per-scene motion, keyed to the scene's own motion profile
-    # (derived from its manifest motion asset), so scenes move differently
-    # instead of repeating one default radar/scanline effect.
-    img = _apply_scene_motion(img, str(vd.get("motion_profile") or ""), accents, p, scene_idx, width, height)
+        bd.line((0, gy + parallax_y, width, gy + parallax_y), fill=grid_c, width=1)
+    bg_img = _apply_scene_motion(bg_img, str(vd.get("motion_profile") or ""), accents, p, scene_idx, width, height)
+
+    # Render foreground cards & flow diagrams on a transparent RGBA stage so
+    # camera pan/zoom never tears the background grid, SVG waves, or frame borders.
+    img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
 
     node_spots: List[tuple] = []
 
     pad = int(width * 0.07)
     fx0, fy0, fx1, fy1 = pad, int(height * .035), width - pad, int(height * .965)
-    # Frame treatment follows the scene's presentation variant (never a topic):
-    # rounded frame, corner brackets, accent rules, or a tinted side panel.
-    if style_variant == "brackets":
-        arm = int(width * 0.07)
-        for ax, ay, dx, dy in ((fx0, fy0, 1, 1), (fx1, fy0, -1, 1), (fx0, fy1, 1, -1), (fx1, fy1, -1, -1)):
-            d.line((ax, ay, ax + dx * arm, ay), fill=a1, width=6)
-            d.line((ax, ay, ax, ay + dy * arm), fill=a1, width=6)
-        d.rectangle((fx0, fy0, fx1, fy1), outline=_shade(a1, 0.22), width=1)
-    elif style_variant == "underline":
-        d.rectangle((fx0, fy0, fx1, fy1), outline=_shade(a2, 0.35), width=2)
-        d.rectangle((fx0, fy0, fx1, fy0 + int(height * .009)), fill=a2)
-        d.rectangle((fx0, fy1 - int(height * .009), fx1, fy1), fill=a3)
-    elif style_variant == "panel":
-        band = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-        bd = ImageDraw.Draw(band)
-        bd.rectangle((fx0, fy0, fx1, fy1), fill=(*bg1, 130))
-        bd.rectangle((fx0, fy0, fx0 + int(width * .022), fy1), fill=(*a1, 235))
-        bd.rectangle((fx0, fy0, fx1, fy0 + int(height * .008)), fill=(*a2, 235))
-        img = Image.alpha_composite(img.convert("RGBA"), band).convert("RGB")
-        d = ImageDraw.Draw(img)
-    else:  # rounded
-        d.rounded_rectangle((fx0, fy0, fx1, fy1), radius=34, outline=_shade(a1, 0.55), width=3)
-    inner = pad + int(width * .02)
+    inner = pad + int(width * .025)
     bx0, bx1 = inner, width - inner
-    by0, by1 = int(height * .29), int(height * .70)
+    by0, by1 = int(height * .260), int(height * .645)
     cx = (bx0 + bx1) // 2
-    inset = int(width * 0.10)
+    inset = int(width * 0.095)
     ix0, ix1 = bx0 + inset, bx1 - inset
 
     def block_text(cx: int, cy: int, w: int, h: int, text: str, size_hi: int, fill=white, icon_reserve: int = 0) -> None:
@@ -676,85 +700,115 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         "step_timeline_card": "timeline",
     }.get(archetype, archetype)
     topic_probe = " ".join((str(vd.get("topic") or ""), str(title), str(subtitle), str(vd.get("code_line") or ""))).lower()
-    is_database = str(vd.get("domain") or "") == "databases" or any(term in topic_probe for term in ("sql", "query", "database", "index", "partition", "postgres", "snowflake"))
+    has_flow_nodes = bool(isinstance(vd.get("data_flow"), dict) and vd["data_flow"].get("nodes"))
+    is_database = (
+        layout_mode not in {"hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare", "timeline"}
+        and not has_flow_nodes
+        and (
+            str(vd.get("domain") or "") == "databases"
+            or any(term in topic_probe for term in ("sql", "query", "database", "index", "partition", "postgres", "snowflake"))
+        )
+    )
+    code_snip = str(vd.get("code_line") or "").strip()
     if is_database:
-        # Database explainer: query -> indexed path -> selected row; values are
-        # illustrative labels only (no fabricated latency or benchmark figures).
-        panel = (bx0 + int(width * .035), int(height * .30), bx1 - int(width * .035), int(height * .67))
-        d.rounded_rectangle(panel, radius=22, fill=(7, 13, 24), outline=_shade(a1, .72), width=3)
-        qy = panel[1] + int(height * .045)
-        d.rounded_rectangle((panel[0] + 18, panel[1] + 14, panel[2] - 18, qy + int(height * .025)), radius=12, fill=(17, 28, 43), outline=_shade(a2, .7), width=2)
-        qtext = str(vd.get("code_line") or "SELECT id, status FROM records WHERE key = ?")
-        d.text((panel[0] + 34, qy), _fit(qtext, 58), anchor="lm", font=font(max(12, int(width * .013)), True), fill=white)
-        table_y = panel[1] + int(height * .13)
-        col_x = [panel[0] + int(width * x) for x in (.11, .34, .57, .79)]
-        headers = ("ROW", "KEY", "STATUS", "DATE")
-        for x, head in zip(col_x, headers):
-            d.text((x, table_y), head, font=font(max(10, int(width * .0105)), True), fill=muted)
-        row_y0 = table_y + int(height * .035)
-        row_h = max(22, int(height * .033))
-        active = min(4, max(0, int(scene.get("_voice_beat_index", 0))))
-        selected_row = (active + 1) % 5
-        for row in range(5):
+        panel = (bx0 + int(width * .025), by0 + int(height * .01), bx1 - int(width * .025), by1 - int(height * .015))
+        d.rounded_rectangle(panel, radius=22, fill=_blend(bg0, (12, 20, 36), 0.92), outline=_shade(a1, .75), width=3)
+        box_sql_top = panel[1] + 16
+        box_sql_bot = panel[1] + 16 + int(height * .062)
+        d.rounded_rectangle((panel[0] + 18, box_sql_top, panel[2] - 18, box_sql_bot), radius=12, fill=(14, 24, 40), outline=_shade(a2, .75), width=2)
+        qtext = code_snip or "SELECT key, COUNT(*) FROM events WHERE status='OK' GROUP BY key"
+        d.text((panel[0] + 34, (box_sql_top + box_sql_bot) // 2), _fit(qtext, 54), anchor="lm", font=font(max(14, int(width * .0145)), True), fill=a3)
+        row_y0 = box_sql_bot + int(height * .026)
+        row_h = max(32, int((panel[3] - row_y0 - int(height * .055)) / max(1, len(node_labels) + 0.3)))
+        active = min(max(0, len(node_labels) - 1), max(0, int(scene.get("_voice_beat_index", 0))))
+        for row, lbl in enumerate(node_labels[:4]):
             yy = row_y0 + row * row_h
-            selected = row == selected_row
-            if selected:
-                d.rounded_rectangle((panel[0] + 14, yy - 4, panel[2] - 14, yy + row_h - 2), radius=8, fill=(*a1, 50), outline=(*a1, 180), width=2)
-            values = (f"{row + 1:02d}", f"key-{row + 1:02d}", "MATCH" if selected else "…", "partition")
-            for col, (x, value) in enumerate(zip(col_x, values)):
-                color = a3 if selected and col == 2 else (white if selected else muted)
-                d.text((x, yy + row_h // 2), value, anchor="lm", font=font(max(10, int(width * .0105)), selected), fill=color)
-        base_y = panel[3] - int(height * .025)
-        d.text((panel[0] + 22, base_y), "INDEX PATH  ──▶  MATCHED ROW", font=font(max(11, int(width * .011)), True), fill=a3)
-        # Moving highlight travels along the index-to-row connector as the voice advances.
-        path_x0, path_x1 = panel[0] + int(width * .43), panel[2] - int(width * .10)
-        d.line((path_x0, base_y, path_x1, base_y), fill=_shade(a1, .55), width=max(3, int(width * .004)))
-        dot_x = int(path_x0 + (path_x1 - path_x0) * (active / 3.0))
+            selected = row == (active % max(1, len(node_labels[:4])))
+            r_box = (panel[0] + 22, yy, panel[2] - 22, yy + row_h - 10)
+            r_fill = _blend(bg0, a1, 0.24) if selected else _blend(bg0, bg1, 0.72)
+            d.rounded_rectangle(r_box, radius=12, fill=r_fill, outline=a1 if selected else _shade(a1, 0.38), width=3 if selected else 1)
+            d.text((r_box[0] + 18, (r_box[1] + r_box[3]) // 2), f"{row + 1:02d}", anchor="lm", font=font(max(13, int(width * .014)), True), fill=a3 if selected else muted)
+            d.text((r_box[0] + int(width * .085), (r_box[1] + r_box[3]) // 2), _fit_pixels(d, lbl, font(max(15, int(width * .017)), selected), r_box[2] - r_box[0] - int(width * .24), 40), anchor="lm", font=font(max(15, int(width * .017)), selected), fill=white if selected else muted)
+            badge_txt = "ACTIVE" if selected else "STAGE"
+            d.text((r_box[2] - 18, (r_box[1] + r_box[3]) // 2), badge_txt, anchor="rm", font=font(max(11, int(width * .0115)), True), fill=a1 if selected else muted)
+        base_y = panel[3] - int(height * .026)
+        d.text((panel[0] + 24, base_y), "EXECUTION PATH", anchor="lm", font=font(max(11, int(width * .012)), True), fill=a3)
+        path_x0, path_x1 = panel[0] + int(width * .34), panel[2] - int(width * .06)
+        d.line((path_x0, base_y, path_x1, base_y), fill=_shade(a1, .45), width=max(3, int(width * .004)))
+        dot_x = int(path_x0 + (path_x1 - path_x0) * (active / max(1, min(3, len(node_labels) - 1))))
         d.ellipse((dot_x - 8, base_y - 8, dot_x + 8, base_y + 8), fill=a1)
     elif archetype == "hero_alert_card":
-        card_x0, card_x1 = bx0 + int(width * .03), bx1 - int(width * .03)
-        card_y0, card_y1 = by0 + int(height * .025), by1 - int(height * .025)
-        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=28, fill=_shade(a2, .26), outline=a3, width=5)
-        d.rounded_rectangle((card_x0 + 24, card_y0 + 24, card_x0 + int(width * .22), card_y0 + int(height * .075)), radius=16, fill=_shade(a3, .55))
-        d.text((card_x0 + int(width * .12), card_y0 + int(height * .050)), "LIVE ALERT", anchor="mm", font=font(max(15, int(width * .016)), True), fill=white)
-        d.ellipse((card_x0 + int(width * .12) - 16, card_y0 + int(height * .16) - 16, card_x0 + int(width * .12) + 16, card_y0 + int(height * .16) + 16), fill=a3)
-        d.line((card_x0 + int(width * .12), card_y0 + int(height * .16) + 24, card_x0 + int(width * .12), card_y1 - int(height * .12)), fill=_shade(a3, .6), width=4)
-        block_text((card_x0 + card_x1) // 2, card_y0 + int(height * .19), int(width * .62), int(height * .13), title, max(25, int(width * .032)), icon_reserve=0)
-        d.text(((card_x0 + card_x1) // 2, card_y1 - int(height * .10)), "ACT NOW  ·  FOLLOW THE FLOW", anchor="mm", font=font(max(13, int(width * .014)), True), fill=a1)
+        card_x0, card_x1 = bx0 + int(width * .02), bx1 - int(width * .02)
+        card_y0, card_y1 = by0 + int(height * .015), by1 - int(height * .015)
+        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=28, fill=_blend(bg0, a2, 0.16), outline=a1, width=3)
+        badge_x1 = card_x0 + int(width * .28)
+        d.rounded_rectangle((card_x0 + 24, card_y0 + 24, badge_x1, card_y0 + int(height * .062)), radius=14, fill=_blend(bg0, a3, 0.32), outline=a3, width=2)
+        d.text(((card_x0 + 24 + badge_x1) // 2, card_y0 + 24 + int(height * .062 - 24) // 2), _fit(domain_label or "KEY CONCEPT", 18).upper(), anchor="mm", font=font(max(12, int(width * .013)), True), fill=white)
+        block_text((card_x0 + card_x1) // 2, card_y0 + int(height * .135), int((card_x1 - card_x0) * .88), int(height * .12), title, max(28, int(width * .034)), icon_reserve=0)
+        chip_y = card_y0 + int(height * .235)
+        n_chips = max(1, min(3, len(node_labels)))
+        cgap = int(width * .02)
+        cw = (card_x1 - card_x0 - 48 - cgap * (n_chips - 1)) // n_chips
+        for ci, clab in enumerate(node_labels[:n_chips]):
+            cx0 = card_x0 + 24 + ci * (cw + cgap)
+            focused_chip = ci == (active_step % n_chips)
+            c_col = accents[ci % 4]
+            d.rounded_rectangle((cx0, chip_y, cx0 + cw, chip_y + int(height * .062)), radius=14, fill=_blend(bg0, c_col, 0.28 if focused_chip else 0.12), outline=c_col if focused_chip else _shade(c_col, 0.48), width=3 if focused_chip else 1)
+            block_text(cx0 + cw // 2, chip_y + int(height * .031), cw - 12, int(height * .05), clab, max(15, int(width * .016)), fill=white)
+        if code_snip:
+            cy_code = card_y1 - int(height * .072)
+            d.rounded_rectangle((card_x0 + 24, cy_code - 22, card_x1 - 24, cy_code + 22), radius=12, fill=(10, 18, 32), outline=_shade(a2, .6), width=2)
+            d.text(((card_x0 + card_x1) // 2, cy_code), _fit(code_snip, 50), anchor="mm", font=font(max(13, int(width * .0135)), True), fill=a3)
+        elif subtitle:
+            d.text(((card_x0 + card_x1) // 2, card_y1 - int(height * .055)), _fit(subtitle, 46), anchor="mm", font=font(max(14, int(width * .015)), True), fill=a3)
     elif archetype == "terminal_log_view":
-        tx0, tx1 = bx0 + int(width * .03), bx1 - int(width * .03)
-        ty0, ty1 = by0 + int(height * .02), by1 - int(height * .02)
-        d.rounded_rectangle((tx0, ty0, tx1, ty1), radius=20, fill=(5, 11, 20), outline=_shade(a1, .8), width=4)
-        d.rectangle((tx0, ty0, tx1, ty0 + int(height * .065)), fill=_shade(a1, .24))
+        tx0, tx1 = bx0 + int(width * .02), bx1 - int(width * .02)
+        ty0, ty1 = by0 + int(height * .01), by1 - int(height * .01)
+        d.rounded_rectangle((tx0, ty0, tx1, ty1), radius=20, fill=(7, 13, 24), outline=_shade(a1, .75), width=3)
+        hdr_h = int(height * .056)
+        d.rounded_rectangle((tx0, ty0, tx1, ty0 + hdr_h), radius=18, fill=_blend((7, 13, 24), a1, 0.18))
         for i, col in enumerate((a3, a2, a1)):
-            d.ellipse((tx0 + 28 + i * 28, ty0 + int(height * .032) - 7, tx0 + 42 + i * 28, ty0 + int(height * .032) + 7), fill=col)
-        d.text((tx0 + int(width * .15), ty0 + int(height * .032)), "PIPELINE LOGS / OBSERVE", anchor="mm", font=font(max(13, int(width * .013)), True), fill=white)
-        for i, label in enumerate(node_labels):
-            yy = ty0 + int(height * (.14 + i * .105))
-            status = "WARN" if i == active_step else "OK"
-            color = a3 if status == "OK" else a2
-            d.text((tx0 + 34, yy), f"{i + 1:02d}  {status}", font=font(max(13, int(width * .013)), True), fill=color)
-            d.text((tx0 + int(width * .19), yy), _fit(label, 30), font=font(max(13, int(width * .013))), fill=white)
-            d.line((tx0 + 34, yy + int(height * .045), tx1 - 34, yy + int(height * .045)), fill=_shade(a1, .25), width=2)
+            d.ellipse((tx0 + 26 + i * 26, ty0 + hdr_h // 2 - 7, tx0 + 40 + i * 26, ty0 + hdr_h // 2 + 7), fill=col)
+        d.text((tx0 + 122, ty0 + hdr_h // 2), _fit(code_snip or "EXECUTION TRACE", 34), anchor="lm", font=font(max(13, int(width * .014)), True), fill=white)
+        items = node_labels[:4]
+        row_span = (ty1 - (ty0 + hdr_h + 24) - 18) // max(1, len(items))
+        for i, label in enumerate(items):
+            yy = ty0 + hdr_h + 28 + i * row_span
+            row_mid = yy + max(16, (row_span - 24) // 2)
+            active_row = i == active_step
+            status = "ACTIVE" if active_row else ("DONE" if i < active_step else "NEXT")
+            color = a1 if active_row else (a3 if i < active_step else muted)
+            if active_row:
+                d.rounded_rectangle((tx0 + 18, yy, tx1 - 18, yy + row_span - 18), radius=12, fill=_blend((7, 13, 24), a1, 0.18), outline=_shade(a1, 0.65), width=2)
+            d.text((tx0 + 34, row_mid), f"{i + 1:02d}  {status}", anchor="lm", font=font(max(13, int(width * .014)), True), fill=color)
+            txt_font = font(max(16, int(width * .0175)), active_row)
+            d.text((tx0 + int(width * .22), row_mid), _fit_pixels(d, label, txt_font, tx1 - tx0 - int(width * .26), 34), anchor="lm", font=txt_font, fill=white if active_row else muted)
     elif archetype == "checklist_takeaway":
-        card_x0, card_x1 = bx0 + int(width * .05), bx1 - int(width * .05)
-        card_y0, card_y1 = by0 + int(height * .02), by1 - int(height * .02)
-        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=26, fill=_shade(a1, .22), outline=a1, width=4)
-        d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .065)), "TAKEAWAY CHECKLIST", anchor="mm", font=font(max(17, int(width * .018)), True), fill=white)
-        for i, label in enumerate(node_labels):
-            yy = card_y0 + int(height * (.15 + i * .105))
+        card_x0, card_x1 = bx0 + int(width * .025), bx1 - int(width * .025)
+        card_y0, card_y1 = by0 + int(height * .015), by1 - int(height * .015)
+        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=26, fill=_blend(bg0, a1, 0.15), outline=a1, width=3)
+        d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .050)), _fit(title, 32), anchor="mm", font=font(max(19, int(width * .020)), True), fill=white)
+        items = node_labels[:4]
+        row_span = (card_y1 - card_y0 - int(height * .12)) // max(1, len(items))
+        for i, label in enumerate(items):
+            yy = card_y0 + int(height * .115) + i * row_span
             color = accents[i % 4]
-            d.ellipse((card_x0 + int(width * .07) - 13, yy - 13, card_x0 + int(width * .07) + 13, yy + 13), outline=color, width=5)
-            d.line((card_x0 + int(width * .07) - 6, yy, card_x0 + int(width * .07), yy + 7), fill=color, width=3)
-            d.line((card_x0 + int(width * .07), yy + 7, card_x0 + int(width * .07) + 12, yy - 8), fill=color, width=3)
-            d.text((card_x0 + int(width * .13), yy), _fit(label, 34), anchor="lm", font=font(max(15, int(width * .015)), True), fill=white)
+            d.ellipse((card_x0 + int(width * .06) - 13, yy - 13, card_x0 + int(width * .06) + 13, yy + 13), outline=color, width=4)
+            d.line((card_x0 + int(width * .06) - 6, yy, card_x0 + int(width * .06), yy + 7), fill=color, width=3)
+            d.line((card_x0 + int(width * .06), yy + 7, card_x0 + int(width * .06) + 11, yy - 8), fill=color, width=3)
+            chk_font = font(max(16, int(width * .0175)), True)
+            d.text((card_x0 + int(width * .11), yy), _fit_pixels(d, label, chk_font, card_x1 - card_x0 - int(width * .15), 36), anchor="lm", font=chk_font, fill=white)
     elif archetype == "cta_summary_card":
-        card_x0, card_x1 = bx0 + int(width * .07), bx1 - int(width * .07)
-        card_y0, card_y1 = by0 + int(height * .06), by1 - int(height * .06)
-        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=34, fill=_shade(a2, .38), outline=a3, width=5)
-        d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .12)), "SAVE THIS FLOW", anchor="mm", font=font(max(23, int(width * .026)), True), fill=white)
-        block_text((card_x0 + card_x1) // 2, (card_y0 + card_y1) // 2, int(width * .62), int(height * .16), title, max(22, int(width * .026)))
-        d.text(((card_x0 + card_x1) // 2, card_y1 - int(height * .12)), "FOLLOW FOR MORE PRACTICAL SYSTEMS", anchor="mm", font=font(max(13, int(width * .013)), True), fill=a1)
+        card_x0, card_x1 = bx0 + int(width * .03), bx1 - int(width * .03)
+        card_y0, card_y1 = by0 + int(height * .02), by1 - int(height * .02)
+        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=30, fill=_blend(bg0, a2, 0.22), outline=a3, width=3)
+        d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .055)), "KEY TAKEAWAYS", anchor="mm", font=font(max(18, int(width * .020)), True), fill=a3)
+        block_text((card_x0 + card_x1) // 2, card_y0 + int(height * .14), int((card_x1 - card_x0) * .86), int(height * .10), title, max(23, int(width * .026)))
+        items = node_labels[:3]
+        for ci, clab in enumerate(items):
+            yy = card_y0 + int(height * .235) + ci * int(height * .055)
+            d.rounded_rectangle((card_x0 + 28, yy - 20, card_x1 - 28, yy + 20), radius=12, fill=_blend(bg0, accents[ci % 4], 0.22), outline=accents[ci % 4], width=2)
+            d.text(((card_x0 + card_x1) // 2, yy), _fit(clab, 34), anchor="mm", font=font(max(15, int(width * .016)), True), fill=white)
     elif layout_mode == "timeline":
         xs = [int(ix0 + (ix1 - ix0) * (i / max(1, count - 1))) for i in range(count)] if count > 1 else [cx]
         ay = (by0 + by1) // 2
@@ -850,12 +904,12 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         graph_nodes = graph["nodes"]
         graph_ids = {str(node.get("id")): node for node in graph_nodes}
         max_col = max(1, max(int(node.get("column", i)) for i, node in enumerate(graph_nodes)))
-        mid_y = (by0 + by1) // 2
-        graph_left, graph_right = int(width * .08), int(width * .92)
+        mid_y = (by0 + int(height * .540)) // 2
+        graph_left, graph_right = int(width * .115), int(width * .885)
         graph_span = graph_right - graph_left
-        box_w = min(int(width * .24), max(48, int(graph_span / (max_col + 1) * .76)))
-        box_h = int(height*.066)
-        span0, span1 = graph_left + box_w // 2 + 2, graph_right - box_w // 2 - 2
+        box_w = min(int(width * .21), max(48, int(graph_span / (max_col + 1) * .76)))
+        box_h = int(height * .066)
+        span0, span1 = graph_left + box_w // 2 + 4, graph_right - box_w // 2 - 4
         positions = {}
         for i, node in enumerate(graph_nodes):
             col = max(0, min(max_col, int(node.get("column", i))))
@@ -949,15 +1003,10 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
                 payload_font=font(max(9,int(width*.009)),False)
                 payload_label=_fit_pixels(d,payload,payload_font,box_w+int(width*.045),28)
                 d.text((x,y+box_h//2+7),payload_label,anchor="mt",font=payload_font,fill=muted)
-            if focused and state in {"failed","error","warning","retry"}:
-                d.text((x,y+box_h//2+12),"RETRY / SAFE ROUTE",anchor="mt",font=font(max(10,int(width*.009)),True),fill=color)
+            if focused and state in {"failed", "error", "warning", "retry"}:
+                d.text((x, y + box_h // 2 + (26 if payload else 10)), "RETRY / SAFE ROUTE", anchor="mt", font=font(max(10, int(width * .0095)), True), fill=color)
             elif focused and state == "quarantine":
-                d.text((x,y+box_h//2+12),"CORRUPT → ISOLATED",anchor="mt",font=font(max(10,int(width*.009)),True),fill=color)
-
-    # Semantic widgets sit in the lower stage band, leaving the header and
-    # caption-safe region untouched while adding lineage/cache/recovery detail.
-    img = _draw_semantic_widgets(img, scene, width, height, font, accents[:3], muted, p, active_step)
-    d = ImageDraw.Draw(img)
+                d.text((x, y + box_h // 2 + (26 if payload else 10)), "CORRUPT → ISOLATED", anchor="mt", font=font(max(10, int(width * .0095)), True), fill=color)
 
     if icons and node_spots:
         for (nx, sny, edge, icon_idx) in node_spots:
@@ -969,83 +1018,98 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
 
     beats = scene.get("beats") if isinstance(scene.get("beats"), list) and scene.get("beats") else []
     if not beats:
-        beats = [{"focus_id":label,"callout_text":label,"camera_target":{"x":.28+.44*i/max(1,min(4,len(node_labels))-1),"y":.48}} for i,label in enumerate(node_labels[:4])]
-    beat_count = max(2,min(5,len(beats)))
+        beats = [{"focus_id": label, "callout_text": label, "camera_target": {"x": .28 + .44 * i / max(1, min(4, len(node_labels)) - 1), "y": .48}} for i, label in enumerate(node_labels[:4])]
+    beat_count = max(2, min(5, len(beats)))
     beat_idx = int(scene.get("_voice_beat_index", int(p * beat_count)))
     beat_idx = max(0, min(beat_count - 1, beat_idx))
     beat = beats[beat_idx]
-    resolved = scene.get("_resolved_focus") if isinstance(scene.get("_resolved_focus"),dict) else {}
-    camera_target = resolved or (beat.get("camera_target") if isinstance(beat.get("camera_target"),dict) else scene.get("focus_coordinates") or {"x":.5,"y":.48})
-    img = _apply_focal_spotlight(img,camera_target,width,height)
-    img = _camera_focus_crop(img,scene,p)
+    resolved = scene.get("_resolved_focus") if isinstance(scene.get("_resolved_focus"), dict) else {}
+    camera_target = resolved or (beat.get("camera_target") if isinstance(beat.get("camera_target"), dict) else scene.get("focus_coordinates") or {"x": .5, "y": .48})
+    # Keep centered card archetypes stable on X while still allowing smooth depth motion
+    stage_scene = scene
+    if is_database or archetype in {"hero_alert_card", "split_vs_hook", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare"}:
+        stage_scene = dict(scene)
+        stage_scene["zoom_start"] = 1.0
+        stage_scene["zoom_end"] = 1.03
+        stage_scene["_resolved_focus"] = {"x": 0.5, "y": 0.48}
+    img = _camera_focus_crop(img, stage_scene, p)
+    bg_rgba = bg_img.convert("RGBA")
+    bg_rgba.alpha_composite(img)
+    img = _apply_focal_spotlight(bg_rgba, camera_target, width, height)
+    if not is_database and archetype not in {"hero_alert_card", "split_vs_hook", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare"}:
+        img = _draw_semantic_widgets(img, scene, width, height, font, accents[:3], muted, p, active_step)
     callout_duration = max(.05, float(scene.get("audio_duration_sec") or scene.get("duration") or 1.0))
-    img = _draw_active_callout(img,beat,camera_target,a1,p*callout_duration,callout_duration)
+    img = _draw_active_callout(img, beat, camera_target, a1, p * callout_duration, callout_duration)
+    img = img.convert("RGB")
     d = ImageDraw.Draw(img)
 
-    # Voice-driven 2–5 beat rail: count depends on the director's per-scene plan.
-    beat_labels = [str(b.get("callout_text") or b.get("focus_id") or f"Beat {i+1}") for i,b in enumerate(beats[:beat_count])]
-    rail_y0, rail_y1 = int(height * .704), int(height * .782)
+    # Voice-driven 2–5 beat rail (positioned cleanly above y=0.72..0.89 karaoke subtitle zone)
+    beat_labels = [str(b.get("callout_text") or b.get("focus_id") or f"Beat {i+1}") for i, b in enumerate(beats[:beat_count])]
+    rail_y0, rail_y1 = int(height * .658), int(height * .708)
     rail_x0, rail_x1 = inner, width - inner
-    gap = max(5, int(width * .007))
+    gap = max(8, int(width * .010))
     chip_w = (rail_x1 - rail_x0 - gap * (beat_count - 1)) // beat_count
     for step, label in enumerate(beat_labels):
         x0 = rail_x0 + step * (chip_w + gap)
         active = step == beat_idx
         color = accents[step % len(accents)]
-        fill = (*color, 82 if active else 24)
-        d.rounded_rectangle((x0, rail_y0, x0 + chip_w, rail_y1), radius=12, fill=fill, outline=(*color, 230 if active else 72), width=3 if active else 1)
-        d.text((x0 + 8, (rail_y0 + rail_y1) // 2), _fit(label, 16), anchor="lm", font=font(max(10, int(width * .0105)), active), fill=white if active else muted)
-        if step < beat_count-1:
+        fill_rgb = _blend(bg0, color, 0.24 if active else 0.08)
+        border_rgb = color if active else _shade(color, 0.45)
+        d.rounded_rectangle((x0, rail_y0, x0 + chip_w, rail_y1), radius=12, fill=fill_rgb, outline=border_rgb, width=3 if active else 1)
+        chip_fnt = font(max(12, int(width * .0125)), active)
+        d.text(((x0 + x0 + chip_w) // 2, (rail_y0 + rail_y1) // 2), _fit_pixels(d, label, chip_fnt, chip_w - 16, 18), anchor="mm", font=chip_fnt, fill=white if active else muted)
+        if step < beat_count - 1:
             cx0, cx1 = x0 + chip_w + 1, x0 + chip_w + gap - 1
-            d.line((cx0, (rail_y0 + rail_y1) // 2, cx1, (rail_y0 + rail_y1) // 2), fill=(*a3, 190 if step < beat_idx else 65), width=2)
+            d.line((cx0, (rail_y0 + rail_y1) // 2, cx1, (rail_y0 + rail_y1) // 2), fill=a3 if step < beat_idx else _shade(a3, 0.35), width=2)
+
+    # Outer frame treatment drawn AFTER _camera_focus_crop so borders never tear at stage seams
+    if style_variant == "brackets":
+        arm = int(width * 0.065)
+        for ax, ay, dx, dy in ((fx0, fy0, 1, 1), (fx1, fy0, -1, 1), (fx0, fy1, 1, -1), (fx1, fy1, -1, -1)):
+            d.line((ax, ay, ax + dx * arm, ay), fill=a1, width=5)
+            d.line((ax, ay, ax, ay + dy * arm), fill=a1, width=5)
+        d.rectangle((fx0, fy0, fx1, fy1), outline=_shade(a1, 0.22), width=1)
+    elif style_variant == "underline":
+        d.rectangle((fx0, fy0, fx1, fy1), outline=_shade(a2, 0.30), width=2)
+        d.rectangle((fx0, fy0, fx1, fy0 + int(height * .006)), fill=a2)
+        d.rectangle((fx0, fy1 - int(height * .006), fx1, fy1), fill=a3)
+    elif style_variant == "panel":
+        d.rectangle((fx0, fy0, fx0 + int(width * .014), fy1), fill=a1)
+        d.rectangle((fx0, fy0, fx1, fy0 + int(height * .005)), fill=a2)
+        d.rectangle((fx0, fy0, fx1, fy1), outline=_shade(a1, 0.32), width=2)
+    else:  # rounded
+        d.rounded_rectangle((fx0, fy0, fx1, fy1), radius=30, outline=_shade(a1, 0.50), width=3)
 
     # header
-    d.text((inner, int(height * .058)), _fit(kicker, 42), font=font(max(15, int(width * .0155)), True), fill=a1)
+    d.text((inner, int(height * .054)), _fit(kicker, 42), font=font(max(15, int(width * .0155)), True), fill=a1)
     if domain_label:
         chip = _fit(domain_label.upper(), 24)
         chip_font = font(max(12, int(width * .0125)), True)
-        chip_w = d.textlength(chip, font=chip_font)
+        chip_w_lbl = d.textlength(chip, font=chip_font)
         chip_x1 = width - inner
-        chip_x0 = int(chip_x1 - chip_w - 26)
-        d.rounded_rectangle((chip_x0, int(height * .052), chip_x1, int(height * .086)), radius=14, fill=_shade(a2, .3), outline=a2, width=2)
-        d.text(((chip_x0 + chip_x1) // 2, int(height * .069)), chip, anchor="mm", font=chip_font, fill=white)
-    title_font=font(max(27, int(width * .03)), True)
-    d.text((inner, int(height * .102)), _fit_pixels(d,title,title_font,width-2*inner,42), font=title_font, fill=white)
+        chip_x0 = int(chip_x1 - chip_w_lbl - 28)
+        d.rounded_rectangle((chip_x0, int(height * .049), chip_x1, int(height * .083)), radius=14, fill=_blend(bg0, a2, 0.24), outline=a2, width=2)
+        d.text(((chip_x0 + chip_x1) // 2, int(height * .066)), chip, anchor="mm", font=chip_font, fill=white)
+    title_font = font(max(29, int(width * .032)), True)
+    d.text((inner, int(height * .096)), _fit_pixels(d, title, title_font, width - 2 * inner, 42), font=title_font, fill=white)
     if subtitle:
-        subtitle_font=font(max(15, int(width * .016)))
-        d.text((inner, int(height * .151)), _fit_pixels(d,subtitle,subtitle_font,width-2*inner,48), font=subtitle_font, fill=muted)
+        subtitle_font = font(max(15, int(width * .016)))
+        d.text((inner, int(height * .145)), _fit_pixels(d, subtitle, subtitle_font, width - 2 * inner, 48), font=subtitle_font, fill=muted)
     topic_text = str(vd.get("topic") or "")
     if topic_text and topic_text.lower() != title.lower():
-        topic_font=font(max(12, int(width * .0125)), True)
-        d.text((inner, int(height * .178)), _fit_pixels(d,f"TOPIC · {topic_text}",topic_font,width-2*inner-8,52), font=topic_font, fill=_shade(a1, .9))
+        topic_font = font(max(13, int(width * .013)), True)
+        d.text((inner, int(height * .173)), _fit_pixels(d, f"TOPIC · {topic_text}", topic_font, width - 2 * inner - 8, 56), font=topic_font, fill=_shade(a1, .92))
 
-    # caption-safe bar (selected captions_ui pill when available) + progress scrubber
-    cap_x0, cap_x1 = inner + 10, width - inner - 10
-    cap_cy = int(height * .8275)
-    d.rounded_rectangle((cap_x0, int(height * .80), cap_x1, int(height * .855)), radius=14, fill=_shade(bg0, 1.05), outline=_shade(a1, .6), width=2)
-    cap_color = white
-    cap_w, cap_h = cap_x1 - cap_x0, int(height * .055)
-    cap_family = Path(str(caption_asset)).stem.lower() if caption_asset else ""
-    if any(cap_family.startswith(prefix) for prefix in _CAPTION_BAR_FAMILIES):
-        cap_art = _raster_svg(caption_asset, cap_w, cap_h, strip_text=True)
-        if cap_art is not None:
-            # Fit the bar-shaped template exactly into the bar so its baked demo
-            # text is gone and it can never spill over the rest of the frame.
-            cap_art = ImageOps.fit(cap_art.convert("RGBA"), (cap_w, cap_h), method=Image.Resampling.LANCZOS)
-            avg = cap_art.convert("RGB").resize((1, 1), Image.Resampling.BILINEAR).getpixel((0, 0))
-            img = _paste_scaled(img, cap_art, cx, cap_cy)
-            d = ImageDraw.Draw(img)
-            cap_color = bg0 if _is_light(avg) else white
-    d.text((cx, cap_cy), _fit(title, 34), anchor="mm", font=font(max(16, int(width * .017)), True), fill=cap_color)
-    sy = int(height * .90)
+    # Keep y=0.79..0.89 open and readable for ASS Karaoke subtitles; show sleek progress bar + footer below.
+    sy = int(height * .905)
     d.line((bx0, sy, bx1, sy), fill=_shade(a1, .35), width=6)
     fill_x = int(bx0 + (bx1 - bx0) * ((scene_idx - 1 + p) / max(1, total_scenes)))
     d.line((bx0, sy, fill_x, sy), fill=a1, width=6)
-    d.ellipse((fill_x - 9, sy - 9, fill_x + 9, sy + 9), fill=(255, 255, 255))
+    d.ellipse((fill_x - 8, sy - 8, fill_x + 8, sy + 8), fill=(255, 255, 255))
     tag = archetype.upper() + (" · " + domain_label.upper() if domain_label else "")
-    footer_font=font(max(12, int(width * .0125)), True)
-    footer_text=_fit_pixels(d,f"SCENE {scene_idx}/{total_scenes} · {_fit(tag,24)}",footer_font,max(40,width-2*inner-18),36)
-    d.text((inner, int(height * .925)), footer_text, font=footer_font, fill=(121, 150, 181))
+    footer_font = font(max(12, int(width * .0125)), True)
+    footer_text = _fit_pixels(d, f"@MangeshDataAI  ·  SCENE {scene_idx}/{total_scenes} · {_fit(tag, 24)}", footer_font, max(40, width - 2 * inner - 18), 54)
+    d.text((inner, int(height * .928)), footer_text, font=footer_font, fill=(138, 168, 200))
     return img
 
 
@@ -1055,7 +1119,7 @@ def _safe_save_frame(img: Image.Image, target: Path, ext: str) -> bool:
         if ext == "jpg":
             img.convert("RGB").save(target, quality=92)
         else:
-            img.convert("RGB").save(target)
+            img.convert("RGB").save(target, compress_level=1)
         return True
     except Exception:
         return False
@@ -1201,7 +1265,7 @@ def _camera_focus_crop(img: Image.Image, scene: Dict[str, Any], progress: float)
     cy = (y0 + y1) * .5 + (fy - .5) * stage_h * .58 * ease + pan_y * stage_h
     left = max(0, min(width - crop_w, int(cx - crop_w / 2)))
     top = max(y0, min(y1 - crop_h, int(cy - crop_h / 2)))
-    crop = img.crop((left, top, left + crop_w, top + crop_h)).resize((width, stage_h), Image.Resampling.LANCZOS)
+    crop = img.crop((left, top, left + crop_w, top + crop_h)).resize((width, stage_h), Image.Resampling.BICUBIC)
     result = img.copy()
     result.paste(crop, (0, y0))
     return result
@@ -1268,26 +1332,39 @@ def _render_topic_frames(
         old.unlink(missing_ok=True)
     ext = "png" if str(frame_ext).lower() == "png" else "jpg"
     frames: List[Path] = []
+    prev_target: Optional[Path] = None
+    prev_beat: int = -1
+    stride = 3 if (fps >= 48 and count > 36) else (2 if (fps >= 28 and count > 24) else 1)
     for frame_no in range(count):
+        target = out_dir / f"frame_{frame_no:05d}.{ext}"
         try:
             progress = frame_no / max(1, count - 1)
+            beat_index = _voice_beat_index(scene, scene_words, progress * duration, duration)
+            if stride > 1 and (frame_no % stride) != 0 and frame_no < count - 1 and prev_target is not None and beat_index == prev_beat:
+                try:
+                    import os
+                    os.link(prev_target, target)
+                    frames.append(target)
+                    continue
+                except OSError:
+                    pass
             scene_for_frame = dict(scene)
             scene_for_frame["_scene_words"] = scene_words or []
             scene_for_frame["_elapsed_sec"] = progress * duration
-            scene_for_frame["_voice_beat_index"] = _voice_beat_index(scene, scene_words, progress * duration, duration)
-            beat_list = scene.get("beats") if isinstance(scene.get("beats"),list) else []
-            beat_index = scene_for_frame["_voice_beat_index"]
+            scene_for_frame["_voice_beat_index"] = beat_index
+            beat_list = scene.get("beats") if isinstance(scene.get("beats"), list) else []
             if beat_list and beat_index < len(beat_list):
                 current_beat = beat_list[beat_index]
-                scene_for_frame["_beat_hold"] = progress * duration >= float(current_beat.get("end_sec",duration)) - float(current_beat.get("hold_sec",0.0))
+                scene_for_frame["_beat_hold"] = progress * duration >= float(current_beat.get("end_sec", duration)) - float(current_beat.get("hold_sec", 0.0))
             img = _topic_canvas(scene_for_frame, progress, scene_idx, total_scenes, width, height)
+            prev_beat = beat_index
         except Exception:
             img = _fallback_frame(width, height, scene_idx, total_scenes, "canvas recovery")
-        target = out_dir / f"frame_{frame_no:05d}.{ext}"
         if not _safe_save_frame(img, target, ext):
             if not _safe_save_frame(_fallback_frame(width, height, scene_idx, total_scenes, "frame recovery"), target, ext):
                 target.unlink(missing_ok=True)
                 continue
+        prev_target = target
         frames.append(target)
     if not frames:
         frames = _write_frames(
@@ -1660,7 +1737,8 @@ def _draw_motion_overlays(img: Image.Image, profile: str, progress: float, scene
             if active:
                 glow_dot(x, y, 6, color)
 
-    return Image.alpha_composite(img.convert("RGBA"), layer).convert("RGB")
+    out = Image.alpha_composite(img.convert("RGBA"), layer)
+    return out if img.mode == "RGBA" else out.convert("RGB")
 
 
 def _render_banking_three_frames(
