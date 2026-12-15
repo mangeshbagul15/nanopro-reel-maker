@@ -137,6 +137,21 @@ _ROLE_CAPTION: Dict[str, List[str]] = {
     "summary": ["save", "subscribe", "rating", "pro", "follow"],
     "trap": ["warning", "error", "trap"],
 }
+# Structural/style tags are not topic evidence. Without this separation, a
+# subject-specific badge (for example Redis or Power BI) can win merely because
+# it shares the requested colour and role with a generic step badge.
+_GENERIC_UI_TAGS = frozenset({
+    "caption", "card", "banner", "badge", "progress", "lower", "third",
+    "checklist", "error", "follow", "highlight", "pill", "kpi", "stat",
+    "number", "pro", "tip", "bar", "ring", "quote", "rating", "stars",
+    "save", "step", "subscribe", "tag", "chip", "trap", "warning", "cta",
+    "ui", "overlay", "text", "title", "amber", "azure", "blue", "cyan",
+    "crimson", "emerald", "fuchsia", "gold", "green", "indigo", "lime",
+    "mint", "orange", "pink", "purple", "red", "sky", "teal", "violet",
+    "yellow", "neutral", "dark", "light",
+})
+_STRICT_TOPIC_CATEGORIES = frozenset({"captions_ui"})
+_TOPIC_BLEED_PENALTY = 18.0
 # End/CTA caption + icon tags. These belong on the closing scene, never on the
 # opening hook, so the hook filter below drops any candidate carrying them.
 _CTA_TAGS = ("cta", "follow", "subscribe")
@@ -251,6 +266,44 @@ def _is_negative(asset: Dict[str, Any], negative: set) -> bool:
     return any(term in blob for term in negative)
 
 
+def _topic_specific_terms(asset: Dict[str, Any]) -> set:
+    """Return subject-matter tags while excluding UI and palette vocabulary."""
+    tags = {str(t).lower() for t in (asset.get("semantic_tags") or [])}
+    return {tag for tag in tags if tag not in _GENERIC_UI_TAGS and len(tag) >= 3}
+
+
+def _topic_tokens_for_query(query: str, tokens: Sequence[str]) -> set:
+    """Build a normalized vocabulary from the topic and optional director notes."""
+    values = {str(token).lower() for token in tokens if len(str(token)) >= 3}
+    values.update(topic_tokens(query))
+    expanded = set(values)
+    for token in values:
+        if token.endswith("s") and len(token) > 4:
+            expanded.add(token[:-1])
+        if token.endswith("ing") and len(token) > 6:
+            expanded.add(token[:-3])
+    return expanded
+
+
+def _topic_bleed_penalty(asset: Dict[str, Any], query: str, tokens: Sequence[str], category: str = "") -> float:
+    """Penalize a subject-specific UI asset when its subject is absent from the query."""
+    if category not in _STRICT_TOPIC_CATEGORIES:
+        return 0.0
+    specific = _topic_specific_terms(asset)
+    if not specific:
+        return 0.0
+    query_terms = _topic_tokens_for_query(query, tokens)
+    return 0.0 if specific & query_terms else _TOPIC_BLEED_PENALTY
+
+
+def _remove_topic_bleed(candidates: List[Dict[str, Any]], query: str, tokens: Sequence[str], category: str = "") -> List[Dict[str, Any]]:
+    """Keep relevant subject-specific candidates and generic UI fallbacks."""
+    if category not in _STRICT_TOPIC_CATEGORIES:
+        return candidates
+    clean = [a for a in candidates if _topic_bleed_penalty(a, query, tokens, category) == 0.0]
+    return clean or [a for a in candidates if not _topic_specific_terms(a)] or candidates
+
+
 def _is_cta(asset: Dict[str, Any]) -> bool:
     """True when an asset is an end/CTA asset (tagged subscribe/follow/cta).
 
@@ -353,7 +406,7 @@ def _embedder() -> asset_embed.AssetEmbedder:
     return _EMBEDDER
 
 
-def _pick(candidates: List[Dict[str, Any]], tokens: Sequence[str], rng: random.Random, used: set, query: str = "", negative: set = frozenset(), avoid_tags: set = frozenset()) -> Optional[Dict[str, Any]]:
+def _pick(candidates: List[Dict[str, Any]], tokens: Sequence[str], rng: random.Random, used: set, query: str = "", negative: set = frozenset(), avoid_tags: set = frozenset(), category: str = "", strict_topic: bool = False) -> Optional[Dict[str, Any]]:
     """Pick a candidate by meaning, then deterministically break near-ties.
 
     When ``query`` is given the candidates are ranked by embedding cosine
@@ -368,11 +421,18 @@ def _pick(candidates: List[Dict[str, Any]], tokens: Sequence[str], rng: random.R
         return None
     if negative:
         candidates = [a for a in candidates if not _is_negative(a, negative)] or candidates
+    if strict_topic:
+        candidates = _remove_topic_bleed(candidates, query, tokens, category)
     ranked: List[Dict[str, Any]] = []
     if str(query).strip():
         sims = _embedder().similarities(query, [a.get("asset_id") for a in candidates])
         if sims:
-            ranked = sorted(candidates, key=lambda a: sims.get(a.get("asset_id"), -1.0), reverse=True)
+            ranked = sorted(
+                candidates,
+                key=lambda a: sims.get(a.get("asset_id"), -1.0)
+                - _topic_bleed_penalty(a, query, tokens, category),
+                reverse=True,
+            )
     if not ranked:
         # Fallback: rank by semantic-tag token hits.
         scored = []
@@ -575,7 +635,16 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         if key == "hook":
             # The opening hook must never carry an end/CTA caption.
             pool = [a for a in pool if not _is_cta(a)] or pool
-        return _pick(pool, tokens, rng, used, query, negative)
+        return _pick(
+            pool,
+            tokens,
+            rng,
+            used,
+            query,
+            negative,
+            category="captions_ui",
+            strict_topic=True,
+        )
 
     captions: List[Optional[Dict[str, Any]]] = [_caption_for(str(r)) for r in scene_roles]
 
