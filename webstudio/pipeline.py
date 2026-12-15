@@ -9,9 +9,12 @@ Streamlit studio uses) and exposes them as two honest background actions:
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import json
+import math
 import os
 import shutil
 import sys
+import tempfile
 import time
 import re
 from pathlib import Path
@@ -37,6 +40,7 @@ from core.new_nanopro_flow import (  # noqa: E402
     get_ai_director_status,
 )
 from core.new_nanopro_renderer import render_fallback_scene_frames, render_new_scene_frames  # noqa: E402
+from core import new_nanopro_renderer as _scene_renderer  # noqa: E402
 from core.renderer import active_encoder_label, last_encoder_label, render_final_reel  # noqa: E402
 from core.subtitles import generate_ass_subtitles  # noqa: E402
 from core.tone_engine import DEFAULT_TONE_KEY, collect_sfx_timeline  # noqa: E402
@@ -70,6 +74,225 @@ def _topic_slug(topic: str, max_len: int = 56) -> str:
 
 
 DEFAULT_BRAND_WATERMARK = "@MangeshDataAI"
+
+
+def _build_visual_preview_sheet(scenes: List[Dict[str, Any]], word_timestamps: List[Dict[str, Any]]) -> Optional[Path]:
+    """Render one timing-aware representative frame per scene into a temp sheet.
+
+    The renderer writes to its configured output directory, so temporarily point
+    it at a private directory; preview frames can never collide with final frames.
+    The contact sheet is saved alongside those frames for the caller to review.
+    """
+    if not scenes:
+        return None
+    from PIL import Image, ImageDraw, ImageFont
+
+    preview_root = Path(tempfile.mkdtemp(prefix="nanopro_visual_qa_", dir=str(OUTPUT_DIR)))
+    sheet_path = preview_root / "visual_qa_contact_sheet.jpg"
+    original_dir = _scene_renderer.OUTPUT_DIR
+    try:
+        _scene_renderer.OUTPUT_DIR = preview_root
+        tiles = []
+        tile_w, tile_h, label_h = 300, 540, 38
+        for idx, scene in enumerate(scenes):
+            start = _safe_float(scene.get("start_time"), 0.0)
+            end = _safe_float(scene.get("end_time"), start + _scene_duration(scene))
+            scene_words = [w for w in word_timestamps if start - 0.1 <= _safe_float(w.get("start"), 0.0) <= end + 0.1]
+            try:
+                frames = render_new_scene_frames(
+                    scene, idx + 1, len(scenes), format_ratio="9:16", scene_words=scene_words,
+                    fps=1, res_scale=1.0, frame_ext="jpg",
+                )
+                if not frames:
+                    continue
+                chosen = frames[len(frames) // 2]
+                with Image.open(chosen) as source:
+                    tile = source.convert("RGB")
+                    sample_time = (start + end) / 2.0
+                    active = [w for w in scene_words if _safe_float(w.get("start"), -1.0) <= sample_time <= _safe_float(w.get("end"), -1.0)]
+                    karaoke_word = str((active[-1].get("word") or active[-1].get("text") or "") if active else "").strip()[:36]
+                    if karaoke_word:
+                        draw = ImageDraw.Draw(tile)
+                        try:
+                            caption_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 44)
+                        except Exception:
+                            caption_font = ImageFont.load_default()
+                        text_box = draw.textbbox((0, 0), karaoke_word, font=caption_font)
+                        caption_w = min(tile.width - 100, text_box[2] - text_box[0] + 72)
+                        caption_h = text_box[3] - text_box[1] + 42
+                        cx = (tile.width - caption_w) // 2
+                        cy = int(tile.height * 0.80)
+                        draw.rounded_rectangle((cx, cy, cx + caption_w, cy + caption_h), radius=20, fill=(5, 10, 20), outline=(67, 218, 245), width=3)
+                        draw.text((tile.width // 2, cy + caption_h // 2), karaoke_word, anchor="mm", font=caption_font, fill=(249, 252, 255))
+                    tile.thumbnail((tile_w, tile_h), Image.Resampling.LANCZOS)
+                    canvas = Image.new("RGB", (tile_w, tile_h + label_h), (12, 18, 28))
+                    canvas.paste(tile, ((tile_w - tile.width) // 2, 0))
+                    ImageDraw.Draw(canvas).text((12, tile_h + 9), f"Scene {idx + 1} · preview", fill=(235, 244, 255))
+                    tiles.append(canvas)
+            except Exception as exc:  # preview is best-effort per scene, QA still validates coverage below
+                print(f"[Visual QA] Preview render failed for scene {idx + 1}: {exc}")
+        if len(tiles) != len(scenes):
+            shutil.rmtree(preview_root, ignore_errors=True)
+            return None
+        cols = min(3, len(tiles))
+        rows = math.ceil(len(tiles) / cols)
+        sheet = Image.new("RGB", (cols * tile_w, rows * (tile_h + label_h)), (5, 9, 15))
+        for i, tile in enumerate(tiles):
+            sheet.paste(tile, ((i % cols) * tile_w, (i // cols) * (tile_h + label_h)))
+        sheet.save(sheet_path, "JPEG", quality=82, optimize=True)
+        return sheet_path
+    except Exception:
+        shutil.rmtree(preview_root, ignore_errors=True)
+        raise
+    finally:
+        _scene_renderer.OUTPUT_DIR = original_dir
+
+
+def _visual_qa_response(topic: str, scenes: List[Dict[str, Any]], words: List[Dict[str, Any]], sheet_path: Optional[Path]) -> Dict[str, Any]:
+    """Ask Gemini vision or Groq multimodal to audit previews and return bounded corrections."""
+    if sheet_path is None or not sheet_path.exists():
+        return {"status": "unavailable", "reason": "preview_sheet_missing"}
+    try:
+        from core.config import GEMINI_API_KEY, GROQ_API_KEY
+
+        details = []
+        for i, sc in enumerate(scenes):
+            start = _safe_float(sc.get("start_time"), 0.0)
+            end = _safe_float(sc.get("end_time"), start + _scene_duration(sc))
+            data = sc.get("visual_data") if isinstance(sc.get("visual_data"), dict) else {}
+            visible_words = [str(w.get("word") or w.get("text") or "") for w in words if start - .1 <= _safe_float(w.get("start"), 0.0) <= end + .1]
+            details.append({
+                "scene_num": i + 1, "title": str(data.get("title") or ""),
+                "layout": str(data.get("layout") or ""), "narration": str(sc.get("narration") or ""),
+                "time_window_sec": [round(start, 2), round(end, 2)],
+                "aligned_words": visible_words[:40], "beats": sc.get("beats") or [],
+                "subtitle": str(data.get("subtitle") or ""),
+            })
+        prompt = f"""You are the visual QA director for a short-form video. Inspect every numbered scene tile in this contact sheet against the topic, spoken line, word timing, and beat map below.
+Topic/scenario: {topic}
+Timing and narration context (word alignment drives karaoke captions in the final video):
+{json.dumps(details, ensure_ascii=False)}
+
+Check topic correctness, scene-to-voice match, logical sequence, text legibility/containment, element collisions, visual variety, and whether composition leaves a safe lower caption area. The sample karaoke word overlaid on each tile is selected from the word-level timing at the midpoint; check it against scene graphics. Do not rewrite narration, alter scene count/order/layout IDs/assets, or change any timing: voice and karaoke timing are already aligned. If needed, propose only concise visual-data edits for title, subtitle, blocks, focus_coordinates (x/y 0..1), or motion. Keep block count <= 4 and each text field short enough to fit. Return STRICT JSON only in this schema:
+{{"verdict":"pass|corrected|needs_attention","summary":"short reason","corrections":[{{"scene_num":1,"title":"optional","subtitle":"optional","blocks":["optional"],"focus_coordinates":{{"x":0.5,"y":0.5}},"motion":"optional"}}]}}
+Return an empty corrections list if the scenes are sound. Never include narration or timing changes."""
+        def _validated(text: str, provider: str, model: str) -> Optional[Dict[str, Any]]:
+            obj = json.loads((text or "").strip())
+            if isinstance(obj, dict) and obj.get("verdict") in {"pass", "corrected", "needs_attention"} and isinstance(obj.get("corrections"), list):
+                return {"status": "reviewed", "provider": provider, "model": model, "verdict": obj["verdict"], "summary": str(obj.get("summary") or "")[:300], "corrections": obj["corrections"]}
+            return None
+
+        errors = []
+        if GEMINI_API_KEY:
+            try:
+                from google import genai
+                from PIL import Image
+                client = genai.Client(api_key=GEMINI_API_KEY, http_options={"api_version": "v1beta", "timeout": 30000})
+                with Image.open(sheet_path) as image:
+                    for model in ("gemini-3-flash-preview", "gemini-flash-latest"):
+                        try:
+                            response = client.models.generate_content(
+                                model=model, contents=[prompt, image],
+                                config={"response_mime_type": "application/json", "max_output_tokens": 4096},
+                            )
+                            parsed = _validated(getattr(response, "text", "") or "", "gemini", model)
+                            if parsed:
+                                return parsed
+                        except Exception as exc:
+                            errors.append(f"gemini:{model}:{str(exc)[:100]}")
+            except Exception as exc:
+                errors.append(f"gemini:{str(exc)[:140]}")
+
+        if GROQ_API_KEY:
+            try:
+                import base64
+                from groq import Groq
+                image_b64 = base64.b64encode(sheet_path.read_bytes()).decode("ascii")
+                model = "qwen/qwen3.8-27b"
+                client = Groq(api_key=GROQ_API_KEY, timeout=30.0)
+                response = client.chat.completions.create(
+                    model=model,
+                    messages=[{"role": "user", "content": [
+                        {"type": "text", "text": prompt},
+                        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}},
+                    ]}],
+                    temperature=0.2, max_completion_tokens=4096,
+                    response_format={"type": "json_object"}, timeout=30.0,
+                )
+                text = response.choices[0].message.content if response.choices else ""
+                parsed = _validated(text or "", "groq", model)
+                if parsed:
+                    return parsed
+                errors.append("groq:invalid_json_or_schema")
+            except Exception as exc:
+                errors.append(f"groq:{str(exc)[:160]}")
+        if not (GEMINI_API_KEY or GROQ_API_KEY):
+            return {"status": "unavailable", "reason": "gemini_and_groq_api_keys_missing"}
+        return {"status": "unavailable", "reason": "; ".join(errors) or "no_valid_vision_response"}
+    except Exception as exc:
+        return {"status": "unavailable", "reason": f"vision_call_failed:{str(exc)[:180]}"}
+
+
+def _apply_visual_qa_corrections(scenes: List[Dict[str, Any]], report: Dict[str, Any]) -> tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Apply only validated visual edits; narration and all timing stay immutable."""
+    import copy
+    candidate = copy.deepcopy(scenes)
+    if report.get("status") != "reviewed":
+        return candidate, report
+    applied, rejected = 0, []
+    for correction in report.get("corrections", []):
+        if not isinstance(correction, dict):
+            rejected.append("invalid_correction_object")
+            continue
+        allowed = {"scene_num", "title", "subtitle", "blocks", "focus_coordinates", "motion"}
+        if set(correction) - allowed:
+            rejected.append("unsupported_correction_fields")
+            continue
+        n = correction.get("scene_num")
+        if not isinstance(n, int) or isinstance(n, bool) or n < 1 or n > len(candidate):
+            rejected.append("invalid_scene_num")
+            continue
+        scene = candidate[n - 1]
+        before = copy.deepcopy(scene)
+        data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+        scene["visual_data"] = data
+        ok = True
+        for key in ("title", "subtitle"):
+            if key in correction:
+                value = correction[key]
+                if not isinstance(value, str) or not value.strip() or len(value.strip()) > (60 if key == "title" else 100):
+                    ok = False
+                    break
+                data[key] = value.strip()
+        if ok and "blocks" in correction:
+            blocks = correction["blocks"]
+            if not isinstance(blocks, list) or not 1 <= len(blocks) <= 4 or any(not isinstance(x, str) or not x.strip() or len(x.strip()) > 48 for x in blocks):
+                ok = False
+            else:
+                data["blocks"] = [{"label": x.strip(), "text": x.strip()} for x in blocks]
+                data["nodes"] = [{"label": x.strip()} for x in blocks]
+        if ok and "focus_coordinates" in correction:
+            focus = correction["focus_coordinates"]
+            if not isinstance(focus, dict) or any(not isinstance(focus.get(axis), (int, float)) or isinstance(focus.get(axis), bool) or not 0 <= float(focus[axis]) <= 1 for axis in ("x", "y")):
+                ok = False
+            else:
+                data["focus_coordinates"] = {axis: round(float(focus[axis]), 3) for axis in ("x", "y")}
+                scene["focus_coordinates"] = dict(data["focus_coordinates"])
+        if ok and "motion" in correction:
+            motion = correction["motion"]
+            if not isinstance(motion, str) or not motion.strip() or len(motion.strip()) > 48:
+                ok = False
+            else:
+                data["motion"] = motion.strip()
+        if ok:
+            applied += 1
+        else:
+            candidate[n - 1] = before
+            rejected.append(f"scene_{n}_invalid_visual_edit")
+    result = dict(report)
+    result.pop("corrections", None)
+    result.update({"corrections_applied": applied, "corrections_rejected": rejected})
+    return candidate, result
 
 
 def _audio_mean_db(audio_path: Path) -> Optional[float]:
@@ -245,15 +468,9 @@ def render_reel(
         ),
     )
 
-    # --- 2. Render continuous 9:16 frames -----------------------------------
-    for old_dir in OUTPUT_DIR.glob("scene_*_frames"):
-        shutil.rmtree(old_dir, ignore_errors=True)
+    # --- 2. Align scene beats to measured voice timing ----------------------
     total_scenes = len(aligned_scenes)
-    frame_dirs = [OUTPUT_DIR / f"scene_{i + 1:02d}_frames" for i in range(total_scenes)]
-    scene_fallbacks: List[int] = []
-    emit(stage="frames", progress=42, message=f"Rendering {total_scenes} scenes @ {fps} FPS...")
 
-    scene_inputs = []
     for i, sc in enumerate(aligned_scenes):
         sc_start = _safe_float(sc.get("start_time"), 0.0)
         sc_end = _safe_float(sc.get("end_time"), sc_start + _scene_duration(sc))
@@ -263,6 +480,49 @@ def render_reel(
         ]
         sc["beats"] = align_scene_beats(sc, sc_words)
         aligned_scenes[i]["beats"] = sc["beats"]
+
+    # --- 3. Pre-render visual QA -> corrected, validated story JSON ----------
+    emit(stage="visual_qa", progress=41, message="Rendering low-cost scene previews for visual/voice timing QA...")
+    try:
+        preview_sheet = _build_visual_preview_sheet(aligned_scenes, word_timestamps)
+        qa_raw = _visual_qa_response(str(timeline.get("topic") or ""), aligned_scenes, word_timestamps, preview_sheet)
+    except Exception as exc:
+        preview_sheet = None
+        qa_raw = {"status": "unavailable", "reason": f"preview_generation_failed:{str(exc)[:180]}"}
+    corrected_scenes, visual_qa = _apply_visual_qa_corrections(aligned_scenes, qa_raw)
+    if qa_raw.get("status") == "reviewed":
+        candidate_timeline = dict(timeline)
+        candidate_timeline["scenes"] = corrected_scenes
+        try:
+            validate_new_timeline(candidate_timeline)
+            aligned_scenes = corrected_scenes
+            timeline["scenes"] = corrected_scenes
+            visual_qa["story_json_validated"] = True
+            emit(stage="visual_qa", progress=42, message=f"{visual_qa.get('provider', 'Vision')} visual QA complete · {visual_qa.get('corrections_applied', 0)} bounded visual correction(s) applied and story JSON validated")
+        except Exception as exc:
+            visual_qa["status"] = "corrections_rejected"
+            visual_qa["story_json_validated"] = False
+            visual_qa["corrections_applied"] = 0
+            visual_qa["validation_error"] = str(exc)[:240]
+            emit(stage="visual_qa", progress=42, message="Vision suggestions failed story validation; using the original voice-aligned plan")
+    else:
+        visual_qa["story_json_validated"] = False
+        emit(stage="visual_qa", progress=42, message=f"Visual QA not completed ({qa_raw.get('reason', 'review unavailable')}); continuing with original plan")
+    timeline["visual_qa"] = visual_qa
+    if preview_sheet is not None:
+        shutil.rmtree(preview_sheet.parent, ignore_errors=True)
+    # --- 4. Render continuous 9:16 final frames ------------------------------
+    for old_dir in OUTPUT_DIR.glob("scene_*_frames"):
+        shutil.rmtree(old_dir, ignore_errors=True)
+    frame_dirs = [OUTPUT_DIR / f"scene_{i + 1:02d}_frames" for i in range(total_scenes)]
+    scene_fallbacks: List[int] = []
+    emit(stage="frames", progress=43, message=f"Rendering {total_scenes} scenes @ {fps} FPS...")
+
+    scene_inputs = []
+    for i, sc in enumerate(aligned_scenes):
+        sc_start = _safe_float(sc.get("start_time"), 0.0)
+        sc_end = _safe_float(sc.get("end_time"), sc_start + _scene_duration(sc))
+        sc_words = [w for w in word_timestamps if sc_start - 0.1 <= _safe_float(w.get("start"), 0.0) <= sc_end + 0.1]
         scene_inputs.append((i, sc, sc_words))
 
     def _render_one(item):
@@ -305,7 +565,7 @@ def render_reel(
                 if used_fb:
                     scene_fallbacks.append(idx + 1)
                 done_count += 1
-                pct = 42 + int(38 * done_count / max(1, total_scenes))
+                pct = 43 + int(37 * done_count / max(1, total_scenes))
                 emit(stage="frames", progress=pct, message=f"Rendered {done_count}/{total_scenes} scenes")
         scene_fallbacks.sort()
     else:
@@ -313,7 +573,7 @@ def render_reel(
             idx, used_fb = _render_one(item)
             if used_fb:
                 scene_fallbacks.append(idx + 1)
-            pct = 42 + int(38 * (idx + 1) / max(1, total_scenes))
+            pct = 43 + int(37 * (idx + 1) / max(1, total_scenes))
             emit(stage="frames", progress=pct, message=f"Rendered scene {idx + 1}/{total_scenes}")
 
     if scene_fallbacks:
@@ -323,7 +583,7 @@ def render_reel(
             message=f"Fallback frames used for scene(s) {', '.join(map(str, scene_fallbacks))}",
         )
 
-    # --- 3. Captions + SFX + MP4 encode -------------------------------------
+    # --- 5. Captions + SFX + MP4 encode -------------------------------------
     enc_label = active_encoder_label(spec)
     emit(
         stage="encode",
@@ -385,6 +645,7 @@ def render_reel(
         "fallback_scenes": scene_fallbacks,
         "elapsed_sec": round(time.perf_counter() - t0, 1),
         "timeline": timeline,
+        "visual_qa": visual_qa,
         "frame_dirs": [d.name for d in frame_dirs],
     }
 

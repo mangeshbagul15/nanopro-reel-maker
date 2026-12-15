@@ -557,8 +557,12 @@ function showResult(r) {
   v.src = r.video_url; v.load();
   $("#downloadLink").href = r.video_url;
   $("#downloadLink").setAttribute("download", r.video_filename);
+  const qa = r.visual_qa || (r.timeline && r.timeline.visual_qa) || {};
+  const qaLabel = qa.status === "reviewed"
+    ? `Visual QA: ${qa.provider || "vision"} ${qa.verdict || "reviewed"} · ${qa.corrections_applied || 0} correction(s)`
+    : `Visual QA: ${qa.reason || qa.status || "not reported"}`;
   $("#resultMeta").innerHTML =
-    `◉ ${r.video_filename}<br>${r.resolution} @ ${r.fps} FPS · ${r.duration_sec}s · ${r.scenes} scenes · ${r.words} words<br>Encoded in ${r.elapsed_sec}s`;
+    `◉ ${r.video_filename}<br>${r.resolution} @ ${r.fps} FPS · ${r.duration_sec}s · ${r.scenes} scenes · ${r.words} words<br>Encoded in ${r.elapsed_sec}s · ${esc(qaLabel)}`;
   const fpsRow = $("#statusFps");
   if (fpsRow && r.fps) fpsRow.textContent = `${r.fps} | Target: ${r.resolution}`;
   setProgress(100, `Rendered ${r.video_filename} (${r.elapsed_sec}s)`);
