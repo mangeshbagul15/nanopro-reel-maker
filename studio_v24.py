@@ -93,9 +93,15 @@ def topic_project_name(topic: str) -> str:
     return (value[:64].title() if value else "NanoPro Reel") + " Reel"
 
 
-def runtime_config(base: Dict[str, Any], topic: str, timeline: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+def runtime_config(
+    base: Dict[str, Any],
+    topic: str,
+    timeline: Optional[Dict[str, Any]],
+    runtime: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
     """Return a live config view; never expose stale config.json project values."""
     live = json.loads(json.dumps(base or {}))
+    runtime = runtime or {}
     project_cfg = live.setdefault("project", {})
     current = timeline or {}
     project_cfg["name"] = str(current.get("project_name") or topic_project_name(topic))
@@ -105,10 +111,33 @@ def runtime_config(base: Dict[str, Any], topic: str, timeline: Optional[Dict[str
     project_cfg["topic"] = str(current.get("topic") or topic or "")
     project_cfg["topic_slug"] = str(current.get("topic_slug") or re.sub(r"[^a-z0-9]+", "-", str(topic or "").lower()).strip("-"))
     video_cfg = live.setdefault("video", {})
+    video_cfg["format"] = str(runtime.get("format") or video_cfg.get("format") or "9:16")
+    video_cfg["width"] = int(runtime.get("width") or video_cfg.get("width") or 1080)
+    video_cfg["height"] = int(runtime.get("height") or video_cfg.get("height") or 1920)
+    video_cfg["fps"] = int(runtime.get("fps") or video_cfg.get("fps") or 30)
+    video_cfg["duration_mode"] = str(runtime.get("duration_mode") or "auto")
     if current.get("audio_duration_sec") is not None:
         video_cfg["duration_sec"] = round(float(current.get("audio_duration_sec") or 0.0), 2)
     video_cfg["scenes"] = len(current.get("scenes") or [])
     video_cfg["watermark_position"] = "left_safe_zone"
+    voice_cfg = live.setdefault("voice", {})
+    voice_cfg["engine"] = str(runtime.get("voice_engine") or voice_cfg.get("engine") or "edge-tts")
+    voice_cfg["voice"] = str(runtime.get("voice") or voice_cfg.get("voice") or "")
+    voice_cfg["language"] = str(runtime.get("language") or voice_cfg.get("language") or "Hindi")
+    audio_cfg = live.setdefault("audio", {})
+    audio_cfg["bgm_style"] = str(runtime.get("bgm_style") or "none")
+    audio_cfg["bgm_volume"] = float(runtime.get("bgm_volume", audio_cfg.get("bgm_volume", 0.0)) or 0.0)
+    audio_cfg["sfx_gain_max"] = float(audio_cfg.get("sfx_gain_max") or 0.22)
+    caption_cfg = live.setdefault("captions", {})
+    caption_cfg["style"] = str(runtime.get("caption_style") or caption_cfg.get("style") or "clean_minimal")
+    caption_cfg["platform_safe_zone"] = str(runtime.get("platform_safe_zone") or caption_cfg.get("platform_safe_zone") or "instagram_reels")
+    render_cfg = live.setdefault("render", {})
+    render_cfg["quality_profile"] = str(runtime.get("export_key") or "auto_hardware")
+    render_cfg["resolved_mode"] = str(runtime.get("export_mode") or "Cloud · auto hardware")
+    if current.get("render_fps") is not None:
+        render_cfg["fps"] = int(current.get("render_fps") or video_cfg["fps"])
+    if isinstance(current.get("assets"), dict):
+        live["selected_assets"] = current["assets"]
     return live
 
 
@@ -917,7 +946,27 @@ if generate_clicked:
 # current state
 timeline = st.session_state.get("timeline")
 rows = rows_from_timeline(timeline)
-live_config = runtime_config(config, topic, timeline)
+live_config = runtime_config(
+    config,
+    topic,
+    timeline,
+    runtime={
+        "format": chosen_format,
+        "width": out_w,
+        "height": out_h,
+        "fps": export_fps,
+        "duration_mode": dur_pick[0],
+        "voice_engine": "elevenlabs" if voice_engine == "ElevenLabs AI" else "edge-tts",
+        "voice": chosen_voice,
+        "language": language,
+        "caption_style": "clean_minimal",
+        "platform_safe_zone": "instagram_reels",
+        "bgm_style": "none",
+        "bgm_volume": 0.0,
+        "export_key": export_key,
+        "export_mode": export_mode,
+    },
+)
 live_project = live_config.get("project", {})
 
 if st.session_state.get("result"):
