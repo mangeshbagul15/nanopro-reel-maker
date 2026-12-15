@@ -552,12 +552,15 @@ def phone_html(topic: str, frame_uri: Optional[str], notes: str = "") -> str:
     )
 
 
-def scene_gallery_html(rows: List[Dict[str, Any]]) -> str:
-    """Render all available scene keyframes inside a vertically scrollable rail."""
-    if not rows:
+def scene_gallery_html(rows: List[Dict[str, Any]], scene_count: int = 0) -> str:
+    """Render every scene keyframe inside a horizontal touch-scroll rail."""
+    gallery_rows = list(rows or [])
+    if not gallery_rows and scene_count:
+        gallery_rows = [{"title": f"Scene {idx}"} for idx in range(1, scene_count + 1)]
+    if not gallery_rows:
         return '<div class="np-preview-empty">Generate and render a reel to browse all scene frames here.</div>'
     cards: List[str] = []
-    for idx, row in enumerate(rows, 1):
+    for idx, row in enumerate(gallery_rows, 1):
         frame = first_frame(idx)
         uri = to_data_uri(frame, width=300) if frame else None
         start = fmt(row.get("start_time"))
@@ -947,13 +950,13 @@ div[data-testid="stSidebar"] .block-container{ padding-top:1rem; }
 .np-notch{ position:absolute; top:6px; left:50%; transform:translateX(-50%); width:66px; height:7px; border-radius:6px; background:#060a12; z-index:3; }
 .np-screen{ width:100%; aspect-ratio:9/16; border-radius:22px; overflow:hidden; background:#05080f; position:relative; }
 .np-screen svg, .np-screen img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
-.np-preview-gallery{ max-height:720px; overflow-y:auto; overflow-x:hidden; padding:2px 5px 5px 2px; scrollbar-width:thin; scrollbar-color:#385278 transparent; }
-.np-preview-item{ background:rgba(5,10,20,.72); border:1px solid var(--border); border-radius:12px; padding:8px; margin-bottom:9px; }
-.np-preview-item:last-child{ margin-bottom:0; }
+.np-preview-gallery{ display:flex; gap:10px; max-width:100%; overflow-x:auto; overflow-y:hidden; padding:2px 3px 7px 2px; scrollbar-width:thin; scrollbar-color:#385278 transparent; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch; }
+.np-preview-item{ flex:0 0 178px; width:178px; background:rgba(5,10,20,.72); border:1px solid var(--border); border-radius:12px; padding:8px; scroll-snap-align:start; }
+.np-preview-item:last-child{ margin-right:2px; }
 .np-preview-item-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:8px; margin-bottom:7px; color:#dbe7f8; font-size:10.5px; line-height:1.3; }
 .np-preview-item-head strong{ min-width:0; overflow-wrap:anywhere; }
 .np-preview-item-head span{ flex:0 0 auto; color:#7f93b3; font-size:9.5px; }
-.np-preview-frame{ width:min(100%, 260px); margin:0 auto; aspect-ratio:9/16; overflow:hidden; border-radius:9px; background:#05080f; border:1px solid rgba(255,255,255,.08); }
+.np-preview-frame{ width:100%; margin:0 auto; aspect-ratio:9/16; overflow:hidden; border-radius:9px; background:#05080f; border:1px solid rgba(255,255,255,.08); }
 .np-preview-frame img{ display:block; width:100%; height:100%; object-fit:cover; }
 .np-preview-missing{ width:100%; height:100%; display:grid; place-items:center; text-align:center; color:#8094b2; font-size:11px; padding:20px; }
 .np-preview-missing small{ color:#607493; font-size:9px; }
@@ -1062,9 +1065,9 @@ div[data-testid="stSidebar"] .stTextArea label, div[data-testid="stSidebar"] .st
   .np-scene-title{ font-size:12px; }
   .np-scene-line,.np-scene-meta{ font-size:10.5px; gap:5px; }
   .np-phone{ width:min(220px, 72vw); }
-  .np-preview-gallery{ max-height:620px; overflow-y:auto; overflow-x:hidden; padding:0 3px 4px 0; -webkit-overflow-scrolling:touch; }
+  .np-preview-gallery{ max-width:100%; overflow-x:auto; overflow-y:hidden; padding:0 2px 7px 0; -webkit-overflow-scrolling:touch; }
   .np-preview-item{ margin-bottom:10px; }
-  .np-preview-frame{ width:min(100%, 290px); }
+  .np-preview-item{ flex-basis:170px; width:170px; }
   .np-timeline{ overflow-x:auto; }
   .np-tl-grid{ min-width:520px; }
   .np-grid{ grid-template-columns:1fr; gap:7px; }
@@ -1544,10 +1547,11 @@ with right:
                 unsafe_allow_html=True)
     result = st.session_state.get("result")
     rendered_count = int(result.get("scenes", 0) or 0) if isinstance(result, dict) else 0
-    gallery_rows = rows[:rendered_count] if rendered_count else []
-    st.markdown(scene_gallery_html(gallery_rows), unsafe_allow_html=True)
+    gallery_rows = rows or []
+    gallery_scene_count = max(rendered_count, len(gallery_rows))
+    st.markdown(scene_gallery_html(gallery_rows, gallery_scene_count), unsafe_allow_html=True)
     st.markdown('<div style="text-align:center;font-size:11px;color:#8da0bd;margin-top:8px">'
-                f'Preview: {rendered_count} rendered scene{"s" if rendered_count != 1 else ""} · scroll to browse all frames</div></div>',
+                f'Preview: {gallery_scene_count} scene{"s" if gallery_scene_count != 1 else ""} · swipe horizontally to browse all frames</div></div>',
                 unsafe_allow_html=True)
 
     st.markdown(
