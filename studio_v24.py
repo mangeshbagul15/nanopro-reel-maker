@@ -70,6 +70,7 @@ from core.voice import (  # noqa: E402
     preview_edge_voice_sample,
 )
 from core.clay_sprite_gen import sync_clay_from_r2  # noqa: E402
+from core.repository_assets import normalize_github_repo  # noqa: E402
 from webstudio.pipeline import active_encoder_label, build_blueprint, render_reel, scene_storyboard  # noqa: E402
 from core.viral_features import HOOK_STYLES, build_viral_pack  # noqa: E402
 
@@ -1729,6 +1730,20 @@ with st.sidebar:
         help="Opt-in only: changes the opening Hero Card illustration using a vendored MIT-licensed public GitHub asset. All other scenes, layers, audio, captions and the canonical manifest remain unchanged.",
         key="np_public_hero_cards",
     )
+    st.markdown("**Repository Visual Source**")
+    repository_source = st.text_input(
+        "Selected public GitHub repository",
+        value=st.session_state.get("np_repository_source", ""),
+        key="np_repository_source",
+        placeholder="https://github.com/owner/repository",
+        help="The selected public repository is used for the opening Hero Card. Add one repository URL at a time; changing it rebuilds the blueprint and changes the selected asset.",
+    )
+    repository_source = normalize_github_repo(repository_source)
+    if repository_source:
+        public_hero_cards = True
+        st.caption(f"✓ Active repository source: `{repository_source}` · Hero/3D routing enabled")
+    elif public_hero_cards:
+        st.caption("✓ Bundled public sources active · add a repository URL to use repository-specific assets")
     if public_hero_cards:
         st.caption("✓ Only Layer 2A / opening Hero Card changes · Flowbite Illustrations · MIT")
 
@@ -1787,7 +1802,7 @@ def _timeline_dur_mode(tl: Optional[Dict[str, Any]]) -> str:
     return str(tl.get("duration_mode") or meta.get("duration_mode") or "").strip().lower()
 
 
-def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_val: str, notes_val: str) -> str:
+def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_val: str, notes_val: str, repository_val: str = "") -> str:
     if not isinstance(tl, dict) or not (tl.get("scenes") or []):
         return "missing"
     tl_topic = str(tl.get("topic") or "").strip()
@@ -1799,6 +1814,9 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
     tl_notes = str(tl.get("director_notes") or "").strip()
     if tl_notes != notes_val.strip():
         return "notes_changed"
+    tl_repo = str((tl.get("meta_director") or {}).get("repository_source") or "").strip()
+    if tl_repo != str(repository_val or "").strip():
+        return "repository_source_changed"
     scenes_list = tl.get("scenes") or []
     multi_block = [sc for sc in scenes_list if len(((sc.get("visual_data") or {}).get("blocks") or [])) >= 3]
     if multi_block and all(len(sc.get("beats") or []) < 3 for sc in multi_block):
@@ -1867,6 +1885,7 @@ if generate_clicked or _need_auto_refresh or reroll_requested:
                     "auto_generate_3d": bool(auto_gen_clay),
                     "visual_emphasis": visual_emphasis,
                     "public_hero_cards": bool(public_hero_cards),
+                    "repository_source": repository_source,
                 },
                 variation_run=None if (auto_vary_cards or reroll_requested) else 0,
             )
@@ -2262,7 +2281,7 @@ with right:
     if flash_msg:
         rstatus.success(flash_msg)
 
-    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes)
+    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source)
     if _active_stale and timeline and timeline.get("scenes"):
         _tl_d = _timeline_dur_mode(timeline) or "unknown"
         st.warning(
@@ -2285,7 +2304,7 @@ with right:
                     st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] {stage}: {message}")
 
             try:
-                _render_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes)
+                _render_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source)
                 _repeat_rerender = bool(
                     auto_vary_cards
                     and isinstance(st.session_state.get("result"), dict)
@@ -2311,6 +2330,7 @@ with right:
                             "auto_generate_3d": bool(auto_gen_clay),
                             "visual_emphasis": visual_emphasis,
                             "public_hero_cards": bool(public_hero_cards),
+                            "repository_source": repository_source,
                         },
                         variation_run=None if auto_vary_cards else 0,
                     )

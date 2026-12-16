@@ -23,6 +23,7 @@ from core.asset_selector import (
 from core.clay_sprite_gen import ensure_topic_clay_sprite
 from core.intent_parser import expand_structure, intent_focus, parse_intent, tone_palette
 from core.reference_locked import fixed_etl_scenes
+from core.repository_assets import choose_repository_asset, normalize_github_repo
 
 
 AI_DIRECTOR_LAST_STATUS = "not_run"
@@ -2109,6 +2110,7 @@ def generate_new_timeline(
             "intent": intent["primary"],
             "intent_tone": list(intent["tone"]["labels"]),
             "variation_run": eff_variation_run,
+            "repository_source": normalize_github_repo(str((viral_context or {}).get("repository_source") or "")),
         },
         "topic": text,
         "domain": domain,
@@ -2133,9 +2135,22 @@ def generate_new_timeline(
         hero_data["visual_mode"] = "public_hero_all"
         hero_data["public_hero_label"] = "FLOWBITE + ANTV + TABLER · MIT"
         hero_data["public_hero_source"] = "https://github.com/themesberg/flowbite-illustrations | https://github.com/antvis/Infographic | https://github.com/tabler/tabler-icons"
+        repository_source = normalize_github_repo(str((viral_context or {}).get("repository_source") or ""))
+        if repository_source:
+            repo_pick = choose_repository_asset(repository_source, text, scene_index=0, hero_only=True)
+            hero_data["repository_source"] = repository_source
+            hero_data["repository_assets_found"] = int(repo_pick.get("assets_found") or 0)
+            if repo_pick.get("asset"):
+                hero_data["public_hero_asset"] = str(repo_pick["asset"].get("local_path") or "")
+                hero_data["public_hero_asset_path"] = str(repo_pick["asset"].get("path") or "")
+                hero_data["public_hero_source"] = repository_source
+                hero_data["repository_3d_assets_available"] = bool(choose_repository_asset(repository_source, text, scene_index=0, hero_only=False).get("assets_found"))
+            else:
+                hero_data["repository_asset_error"] = str(repo_pick.get("error") or "No repository Hero asset found")
     for scene in scenes:
         scene["beats"] = structured_scene_beats(scene)
-    seed_tag = f"{text}|{duration_mode}|v{eff_variation_run}" if eff_variation_run > 0 else f"{text}|{duration_mode}"
+    seed_repo = normalize_github_repo(str((viral_context or {}).get("repository_source") or ""))
+    seed_tag = f"{text}|{duration_mode}|{seed_repo}|v{eff_variation_run}" if eff_variation_run > 0 else f"{text}|{duration_mode}|{seed_repo}"
     timeline["render_seed"] = int(hashlib.sha256(seed_tag.encode("utf-8")).hexdigest()[:8], 16)
     clay_status: Dict[str, Any] = {}
     if bool((viral_context or {}).get("auto_generate_3d", False)):
