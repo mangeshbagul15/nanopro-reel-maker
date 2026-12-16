@@ -164,6 +164,67 @@ def _category_block(cat: str, stem: str, tags: list[str], intent: str) -> dict:
     return {}
 
 
+def _sample_dark_backgrounds(candidates: list[dict], limit: int) -> list[dict]:
+    """Sample dark #0B1220 backgrounds evenly across all visual pattern families and colors."""
+    dark = [
+        a for a in candidates
+        if "light_grid" not in str(a.get("path") or "").lower()
+    ]
+    if len(dark) <= limit:
+        return dark[:limit]
+    buckets: dict[str, list[dict]] = {}
+    order: list[str] = []
+    for a in dark:
+        stem = Path(str(a.get("path") or "")).stem.lower()
+        parts = stem.split("_")
+        fam = parts[0] if parts[0] == "blueprint" else "_".join(parts[:2])
+        if fam not in buckets:
+            buckets[fam] = []
+            order.append(fam)
+        buckets[fam].append(a)
+    per_fam = max(1, limit // max(1, len(order)))
+    sampled_buckets: dict[str, list[dict]] = {}
+    for fam in order:
+        items = buckets[fam]
+        take = min(len(items), per_fam + 4)
+        if len(items) > take > 1:
+            sampled_buckets[fam] = [items[round(i * (len(items) - 1) / (take - 1))] for i in range(take)]
+        else:
+            sampled_buckets[fam] = list(items)
+    out: list[dict] = []
+    while len(out) < limit:
+        progressed = False
+        for fam in order:
+            if len(out) >= limit:
+                break
+            bkt = sampled_buckets[fam]
+            if bkt:
+                out.append(bkt.pop(0))
+                progressed = True
+        if not progressed:
+            break
+    return out[:limit]
+
+
+def _select_runtime_slice(assets_list: list[dict]) -> list[dict]:
+    assets_by_category: dict[str, list[dict]] = {}
+    for asset in assets_list:
+        assets_by_category.setdefault(str(asset.get("category") or ""), []).append(asset)
+    selector_assets: list[dict] = []
+    for category, limit in RUNTIME_SELECTOR_CAPS.items():
+        candidates = assets_by_category.get(category, [])
+        if category == "backgrounds":
+            selected = _sample_dark_backgrounds(candidates, limit)
+        elif category in {"3d_motion", "captions_ui", "fonts", "icons", "theme_palettes"}:
+            selected = candidates[:limit]
+        elif len(candidates) > limit > 1:
+            selected = [candidates[round(i * (len(candidates) - 1) / (limit - 1))] for i in range(limit)]
+        else:
+            selected = candidates[:limit]
+        selector_assets.extend(selected)
+    return selector_assets
+
+
 def build_manifests() -> dict:
     assets_list: list[dict] = []
     compact_list: list[dict] = []
@@ -250,19 +311,7 @@ def build_manifests() -> dict:
     (ASSETS_DIR / "manifest_compact.json").write_text(
         json.dumps(compact_list, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
 
-    assets_by_category: dict[str, list[dict]] = {}
-    for asset in assets_list:
-        assets_by_category.setdefault(str(asset.get("category") or ""), []).append(asset)
-    selector_assets: list[dict] = []
-    for category, limit in RUNTIME_SELECTOR_CAPS.items():
-        candidates = assets_by_category.get(category, [])
-        if category in {"3d_motion", "backgrounds", "captions_ui", "fonts", "icons", "theme_palettes"}:
-            selected = candidates[:limit]
-        elif len(candidates) > limit > 1:
-            selected = [candidates[round(i * (len(candidates) - 1) / (limit - 1))] for i in range(limit)]
-        else:
-            selected = candidates[:limit]
-        selector_assets.extend(selected)
+    selector_assets = _select_runtime_slice(assets_list)
     selector_manifest = {
         "manifest_version": full_manifest["manifest_version"],
         "total_indexed": full_manifest["total_indexed"],

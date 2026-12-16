@@ -112,7 +112,7 @@ _SCENE_VISUAL_CATEGORIES = frozenset(_LAYOUT_SCENE_VISUAL.values())
 _BG_SHAPE_TAGS = (
     "waves", "band", "particle", "radial", "dot", "gradient", "blueprint",
     "isometric", "hex", "grid", "mesh", "dark", "triangle", "circuit", "topo",
-    "linear", "noise",
+    "linear", "noise", "rings", "stripes", "bars",
 )
 _MOTION_SHAPE_TAGS = (
     "stream", "beams", "chevrons", "particles", "circuit", "radar", "scanline",
@@ -140,12 +140,12 @@ _MOTION_FAMILY_PRIMITIVE: Dict[str, str] = {
 # summary/takeaway. This is what makes an opening hook never resemble the outro.
 _ASSET_BEATS = ("concept", "comparison", "flow", "edge")
 _BEAT_BG_SHAPES: Dict[str, List[str]] = {
-    "hook": ["radial", "particle", "band"],
+    "hook": ["radial", "particle", "band", "rings"],
     "concept": ["blueprint", "isometric", "hex", "grid", "mesh"],
-    "comparison": ["triangle", "linear", "blueprint", "band"],
+    "comparison": ["triangle", "linear", "stripes", "blueprint", "band"],
     "flow": ["circuit", "topo", "waves", "linear", "mesh"],
-    "edge": ["noise", "dark", "triangle", "hex"],
-    "summary": ["gradient", "dot", "waves"],
+    "edge": ["noise", "dark", "rings", "stripes", "hex"],
+    "summary": ["gradient", "dot", "bars", "waves"],
 }
 _BEAT_MOTION: Dict[str, List[str]] = {
     "hook": ["beams", "particles", "gradwave", "chevrons", "orbit"],
@@ -553,6 +553,8 @@ def _filter(cat: str, *, colors: Sequence[str] = (), family: Sequence[str] = (),
     items = _indexed().get(cat, [])
     result = []
     for a in items:
+        if cat == "backgrounds" and "light_grid" in str(a.get("path") or "").lower():
+            continue
         tags = a.get("semantic_tags", [])
         if colors and not any(c in tags for c in colors):
             continue

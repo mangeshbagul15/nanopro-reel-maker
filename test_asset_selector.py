@@ -103,3 +103,26 @@ def test_layouts_select_relevant_additional_visual_categories_without_repeats():
     assert all(visual and visual["path"] for visual in visuals)
     assert len({visual["asset_id"] for visual in visuals}) == len(visuals)
     assert "scene visuals" in asset_summary(selection)
+
+
+def test_dark_backgrounds_cover_diverse_families_and_avoid_light_grid():
+    import core.asset_selector as selector
+
+    bgs = selector._indexed().get("backgrounds", [])
+    assert len(bgs) >= 700
+    assert not any("light_grid" in str(a.get("path", "")).lower() for a in bgs)
+    families = {
+        str(a.get("path", "")).split("/")[-1].split("_")[0]
+        for a in bgs
+    }
+    assert len(families) >= 12
+    sel = selector.select_reel_assets(
+        "Snowflake Lakehouse ETL Streaming Architecture",
+        "data_engineering",
+        8,
+        roles=["hook"] + ["content"] * 6 + ["summary"],
+    )
+    picked = [str(b.get("path", "")) for b in sel.get("backgrounds", []) if b]
+    assert len(picked) == 8 and len(set(picked)) == 8
+    assert not any("light_grid" in p.lower() for p in picked)
+

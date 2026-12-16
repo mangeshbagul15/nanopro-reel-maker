@@ -317,11 +317,11 @@ def _static_scene_bg(
     # These manifest assets were previously selected and stored on each scene
     # but never composed into the actual video frame.
     if bg_asset:
-        img = _composite(img, _raster_svg(bg_asset, width, height, strip_text=True), alpha=18)
+        img = _composite(img, _raster_svg(bg_asset, width, height, strip_text=True), alpha=135)
     if motion_asset:
-        img = _composite(img, _raster_svg(motion_asset, width, height, strip_text=True), alpha=10)
+        img = _composite(img, _raster_svg(motion_asset, width, height, strip_text=True), alpha=14)
     if scene_visual_asset:
-        img = _composite(img, _raster_svg(scene_visual_asset, width, height, strip_text=True), alpha=8)
+        img = _composite(img, _raster_svg(scene_visual_asset, width, height, strip_text=True), alpha=12)
     return img
 
 
@@ -1124,7 +1124,7 @@ def _draw_tree_card(
     root_lbl = node_labels[0] if node_labels else "Root Node"
     left_lbl = node_labels[1] if len(node_labels) > 1 else "Left Branch"
     right_lbl = node_labels[2] if len(node_labels) > 2 else "Active Path"
-    leaf_lbl = node_labels[3] if len(node_labels) > 3 else "Leaf Page"
+    leaf_lbl = node_labels[3] if len(node_labels) > 3 else "Target Sink"
 
     ry0 = y0 + int(height * .026)
     rw, rh = int((x1 - x0) * 0.48), int(height * .072)
