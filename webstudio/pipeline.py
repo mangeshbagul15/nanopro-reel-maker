@@ -41,6 +41,7 @@ from core.new_nanopro_flow import (  # noqa: E402
 )
 from core.new_nanopro_renderer import render_fallback_scene_frames, render_new_scene_frames  # noqa: E402
 from core import new_nanopro_renderer as _scene_renderer  # noqa: E402
+from core.repository_assets import choose_repository_asset, normalize_github_repo  # noqa: E402
 from core.renderer import active_encoder_label, last_encoder_label, render_final_reel  # noqa: E402
 from core.subtitles import generate_ass_subtitles  # noqa: E402
 from core.tone_engine import DEFAULT_TONE_KEY, collect_sfx_timeline  # noqa: E402
@@ -442,6 +443,36 @@ def render_reel(
     scenes = [dict(sc) for sc in timeline.get("scenes", [])]
     if not scenes:
         raise ValueError("No scenes found in the blueprint. Generate a blueprint first.")
+
+    # Hard render-time guard: an old Streamlit session may retain a blueprint
+    # created before repository-only routing. Never let stale scene data reach
+    # the video renderer when a repository is selected.
+    repository_source = normalize_github_repo(
+        str((timeline.get("meta_director") or {}).get("repository_source") or "")
+    )
+    if repository_source:
+        for scene_index, scene in enumerate(scenes):
+            vd = dict(scene.get("visual_data") or {})
+            pick = choose_repository_asset(
+                repository_source,
+                str(timeline.get("topic") or ""),
+                scene_index=scene_index,
+                hero_only=True,
+            )
+            vd["visual_mode"] = "public_hero_all"
+            vd["repository_only_cards"] = True
+            vd["repository_source"] = repository_source
+            vd["public_hero_label"] = "REPOSITORY HERO CARD"
+            vd["repository_assets_found"] = int(pick.get("assets_found") or 0)
+            if pick.get("asset"):
+                vd["public_hero_asset"] = str(pick["asset"].get("local_path") or "")
+                vd["public_hero_asset_path"] = str(pick["asset"].get("path") or "")
+                vd["public_hero_source"] = repository_source
+            else:
+                vd.pop("public_hero_asset", None)
+                vd["repository_asset_error"] = str(pick.get("error") or "No repository image asset found")
+            scene["visual_data"] = vd
+        timeline["scenes"] = scenes
 
     spec = resolve_export_quality(export_key, is_local=is_local)
     fps = _safe_int(spec.get("fps"), VIDEO_FPS)

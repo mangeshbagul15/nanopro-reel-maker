@@ -3443,6 +3443,32 @@ def _render_topic_stage(
         # visual modes continue through their original renderer paths unchanged.
         public_item = choose_public_hero(str(vd.get("topic") or title), scene_idx - 1)
         public_path = str(vd.get("public_hero_asset") or public_item["path"])
+        if bool(vd.get("repository_only_cards")) and vd.get("public_hero_asset"):
+            # Strict repository mode intentionally renders no bundled NanoPro
+            # card, AntV diagram, Tabler icon, topic chips, or generated bars.
+            # The selected public repository asset is the complete visual card.
+            strict = bg_img.convert("RGBA")
+            sd = ImageDraw.Draw(strict)
+            margin_x = int(width * 0.055)
+            top = int(height * 0.18)
+            bottom = int(height * 0.79)
+            sd.rounded_rectangle(
+                (margin_x, top, width - margin_x, bottom),
+                radius=max(18, int(width * 0.035)),
+                fill=(10, 19, 36, 238),
+                outline=(*a1, 235),
+                width=max(2, int(width * 0.006)),
+            )
+            art = _raster_svg(public_path, int(width * 0.78), int((bottom - top) * 0.72), strip_text=False)
+            if art is not None:
+                art.thumbnail((int(width * 0.78), int((bottom - top) * 0.72)), Image.Resampling.LANCZOS)
+                strict.alpha_composite(art, ((width - art.width) // 2, top + int((bottom - top - art.height) * 0.42 + bob_y)))
+            sd = ImageDraw.Draw(strict)
+            badge = str(vd.get("public_hero_label") or "PUBLIC REPOSITORY CARD")[:32]
+            sd.text((margin_x + 26, top + 22), badge, fill=(*a3, 255), font=font(max(13, int(width * 0.014)), True))
+            sd.text((margin_x + 26, int(height * 0.085)), "@MangeshDataAI", fill=(226, 236, 248, 255), font=font(max(16, int(width * 0.018)), True))
+            sd.text((margin_x + 26, int(height * 0.115)), _fit_pixels(sd, title or "Public repository asset", font(max(20, int(width * 0.022)), True), width - 2 * margin_x - 52, 42), fill=white, font=font(max(20, int(width * 0.022)), True))
+            return strict.convert("RGB")
         img = _clay_card(img, card_panel, _blend(bg0, a2, 0.18), a1, _shade(a1, 0.56), radius=30, depth=12, shadow_blur=12)
         d = ImageDraw.Draw(img)
         badge_font = font(max(14, int(width * .014)), True)
