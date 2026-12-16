@@ -20,6 +20,7 @@ Run:  python3 scripts/expand_assets.py
 from __future__ import annotations
 
 import colorsys
+import hashlib
 import json
 import math
 import re
@@ -2450,7 +2451,136 @@ _COMPACT_LIB_SLUGS = {
 }
 
 
+def _lib_chat_bubbles(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "ch") + _clay_shell(100, 580, 880, 720, c, 34, "ch")
+    rows = [(150, 650, 560, 120, c), (370, 800, 560, 120, "#38BDF8"), (150, 950, 520, 120, c), (390, 1100, 540, 120, "#34D399")]
+    for i, (bx, by, bw, bh, bc) in enumerate(rows):
+        body += _clay_shell(bx, by, bw, bh, bc, 26, "ch")
+        body += f'<rect x="{bx+36}" y="{by+48}" width="{bw-110}" height="22" rx="11" fill="#EAF2FF" opacity="0.86"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_pr_diff(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "pr") + _clay_shell(100, 580, 880, 700, "#A855F7", 34, "pr")
+    body += f'<rect x="148" y="622" width="180" height="48" rx="18" fill="#8B5CF6"/><rect x="356" y="634" width="380" height="24" rx="12" fill="#EAF2FF" opacity="0.86"/>'
+    for i in range(4):
+        yy = 716 + i * 130
+        rc = "#F87171" if i == 0 else "#34D399"
+        body += f'<rect x="148" y="{yy}" width="784" height="98" rx="18" fill="{rc}" fill-opacity="0.18" stroke="{rc}" stroke-width="2.5"/>'
+        body += f'<rect x="184" y="{yy+38}" width="{420 + (i % 2) * 140}" height="20" rx="10" fill="#EAF2FF" opacity="0.86"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_mcq_quiz(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "mq") + _clay_shell(100, 560, 880, 740, c, 34, "mq")
+    body += f'<rect x="148" y="608" width="784" height="84" rx="22" fill="{c}" fill-opacity="0.22" stroke="{c}" stroke-width="2"/>'
+    for i in range(4):
+        yy = 724 + i * 134
+        win = i == 1
+        bc = "#34D399" if win else c
+        body += _clay_shell(148, yy, 784, 104, bc, 22, "mq")
+        body += f'<circle cx="204" cy="{yy+52}" r="24" fill="{bc}"/><rect x="250" y="{yy+40}" width="{440 - i*40}" height="22" rx="11" fill="#EAF2FF" opacity="{"0.95" if win else "0.55"}"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_prompt_agent(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "pa") + _clay_shell(100, 570, 880, 730, c, 34, "pa")
+    body += _clay_shell(148, 616, 784, 170, c, 24, "pa")
+    for i in range(3):
+        body += _clay_shell(148 + i * 270, 820, 244, 120, "#38BDF8" if i == 1 else c, 20, "pa")
+    body += _clay_shell(148, 976, 784, 270, "#34D399", 24, "pa")
+    body += f'<rect x="190" y="1032" width="520" height="24" rx="12" fill="#EAF2FF" opacity="0.88"/><rect x="190" y="1084" width="400" height="20" rx="10" fill="#34D399" opacity="0.72"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_kpi_spark(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "kp") + _clay_shell(100, 570, 880, 720, c, 34, "kp")
+    for r in range(2):
+        for col in range(2):
+            tx, ty = 144 + col * 408, 614 + r * 324
+            tc = "#34D399" if (r + col) % 2 == 0 else c
+            body += _clay_shell(tx, ty, 380, 294, tc, 26, "kp")
+            body += f'<rect x="{tx+32}" y="{ty+42}" width="180" height="44" rx="16" fill="{tc}" opacity="0.82"/>'
+            body += f'<polyline points="{tx+34},{ty+235} {tx+114},{ty+198} {tx+196},{ty+214} {tx+280},{ty+152} {tx+344},{ty+126}" fill="none" stroke="{tc}" stroke-width="6" stroke-linecap="round"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_api_payload(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "rq") + _clay_shell(100, 580, 880, 700, c, 34, "rq")
+    body += _clay_shell(148, 628, 784, 150, c, 24, "rq")
+    body += f'<rect x="178" y="668" width="130" height="68" rx="16" fill="{c}"/><rect x="334" y="688" width="460" height="28" rx="14" fill="#EAF2FF" opacity="0.88"/>'
+    body += f'<line x1="540" y1="778" x2="540" y2="862" stroke="#38BDF8" stroke-width="5"/><circle cx="540" cy="820" r="12" fill="#FFFFFF"/>'
+    body += _clay_shell(148, 862, 784, 368, "#34D399", 24, "rq")
+    body += f'<rect x="184" y="906" width="210" height="44" rx="14" fill="#34D399"/>'
+    for i in range(3):
+        body += f'<rect x="184" y="{982 + i * 70}" width="{520 - i * 80}" height="22" rx="11" fill="#EAF2FF" opacity="0.72"/>'
+    return _libsvg(1080, 1920, body)
+
+
+_SECONDARY_HEX_RING = (
+    "#38BDF8", "#34D399", "#A855F7", "#FBBF24", "#FB7185", "#22D3EE",
+    "#818CF8", "#4ADE80", "#F472B6", "#FB923C", "#2DD4BF", "#E879F9",
+)
+
+
+def _unique_svg_variant(svg: str, slug: str, idx: int, c_hex: str) -> str:
+    """Inject genuine deterministic vector variation per (slug, idx) so 1000/1000 SVGs are distinct."""
+    h = int(hashlib.md5(f"{slug}:{idx}".encode("utf-8")).hexdigest()[:12], 16)
+    c2 = _SECONDARY_HEX_RING[(h + idx) % len(_SECONDARY_HEX_RING)]
+    if c2.upper() == c_hex.upper():
+        c2 = _SECONDARY_HEX_RING[(h + idx + 3) % len(_SECONDARY_HEX_RING)]
+    cx = 18 + (h % 64)
+    cy = 14 + ((h >> 6) % 58)
+    dx = ((h >> 12) % 33) - 16
+    dy = ((h >> 18) % 41) - 20
+    rx = 180 + ((h >> 22) % 240)
+    ry = 620 + ((h >> 28) % 620)
+    r_orb = 85 + ((h >> 32) % 190)
+    v_mode = idx % 8
+    if v_mode == 0:
+        deco = f'<circle cx="{rx}" cy="{ry}" r="{r_orb}" fill="{c2}" opacity="0.09"/><circle cx="{1080-rx}" cy="{1920-ry}" r="{r_orb//2}" fill="none" stroke="{c2}" stroke-width="2.5" opacity="0.28"/>'
+    elif v_mode == 1:
+        deco = f'<path d="M{120+dx} {460+dy} Q {540+dx} {360+(h%140)} {960-dx} {480-dy}" fill="none" stroke="{c2}" stroke-width="3" stroke-dasharray="10 8" opacity="0.34"/><circle cx="{540+dx}" cy="{430+dy}" r="7" fill="{c2}" opacity="0.72"/>'
+    elif v_mode == 2:
+        pts = " ".join(f"{160 + k*125},{1370 + ((h >> (k*4)) % 64)}" for k in range(7))
+        deco = f'<polyline points="{pts}" fill="none" stroke="{c2}" stroke-width="3.5" opacity="0.40" stroke-linecap="round"/>'
+    elif v_mode == 3:
+        deco = "".join(f'<rect x="{140 + k*190 + (dx//2)}" y="{455 + (k%2)*14}" width="64" height="10" rx="5" fill="{c2 if k%2 else c_hex}" opacity="0.42"/>' for k in range(4))
+    elif v_mode == 4:
+        deco = f'<ellipse cx="540" cy="{930+dy}" rx="{380+(h%90)}" ry="{280+(h%70)}" fill="none" stroke="{c2}" stroke-width="2" stroke-dasharray="14 12" opacity="0.24"/>'
+    elif v_mode == 5:
+        deco = "".join(f'<circle cx="{150 + k*155}" cy="{1410 + ((h >> (k*3)) % 48)}" r="{4 + (k%3)*3}" fill="{c2}" opacity="0.52"/>' for k in range(6))
+    elif v_mode == 6:
+        deco = f'<polygon points="{rx},{ry} {rx+36},{ry+24} {rx+14},{ry+62} {rx-22},{ry+38}" fill="{c2}" opacity="0.18" stroke="{c2}" stroke-width="2"/>'
+    else:
+        deco = f'<line x1="{120+dx}" y1="1388" x2="{960+dx}" y2="1388" stroke="{c2}" stroke-width="3" opacity="0.30"/><circle cx="{220 + (h%640)}" cy="1388" r="10" fill="{c2}" opacity="0.78"/>'
+
+    # Shift radial glow origin & inject unique geometric accents inside SVG
+    patched = re.sub(r'cx="30%" cy="22%"', f'cx="{cx}%" cy="{cy}%"', svg, count=1)
+    if '</svg>' in patched:
+        patched = patched.replace('</svg>', f'<g id="v{idx:04d}">{deco}</g></svg>')
+    return patched
+
+
 def _pick_category_renderer(slug: str, kind: str):
+    if slug in {"chat_bubbles", "speech_bubbles", "comment_replies"}:
+        return _lib_chat_bubbles
+    if slug in {"pull_request_cards", "diff_highlights", "repo_structures"}:
+        return _lib_pr_diff
+    if slug in {"mcq_templates", "poll_cards", "fill_in_the_blanks", "flashcards", "myth_busters"}:
+        return _lib_mcq_quiz
+    if slug in {"prompt_cards", "prompt_templates", "rag_pipelines", "agent_loops"}:
+        return _lib_prompt_agent
+    if slug in {"kpi_cards", "executive_scorecards", "interview_scorecards", "dashboard_widgets", "trend_sparklines", "variance_bars"}:
+        return _lib_kpi_spark
+    if slug in {"api_schemas", "rest_endpoints", "request_response_pairs", "webhooks_events", "http_status_badges"}:
+        return _lib_api_payload
+    if slug in {"iam_access_cards", "audit_compliance_seals", "pii_masking_overlays", "encryption_locks", "security_shields"}:
+        return _lib_security_gate
+    if slug in {"notification_popups", "modal_dialogs", "monitoring_alerts", "schema_drift_alerts"}:
+        return _lib_alert_popup
+    if slug in {"timelines", "roadmaps"}:
+        return _lib_process_motion
     if slug == "interactive_process_motion":
         return _lib_process_motion
     if slug == "data_storytelling_motion":
@@ -2527,23 +2657,25 @@ def build_library(only_slugs: set[str] | None = None) -> list[dict]:
         folder.mkdir(parents=True, exist_ok=True)
         for p in folder.glob("*.svg"):  # wipe so the count stays exact on re-runs
             p.unlink()
-        variants = 6 if slug in _COMPACT_LIB_SLUGS else LIB_VARIANTS
-        for ti, (sc_slug, sc_tags) in enumerate(TOPICS):
+        for idx in range(1000):
+            ti = idx % len(TOPICS)
+            vi = idx // len(TOPICS)
+            sc_slug, sc_tags = TOPICS[ti]
             supp = "_".join(_supp_tokens(sc_tags))
-            for vi in range(variants):
-                cslug, chex, cmood, ctags = SCENE_COLORS[(ti + vi + len(slug)) % len(SCENE_COLORS)]
-                stem = "_".join([slug, sc_slug, cslug, f"v{vi + 1:02d}"] + ([supp] if supp else []))
-                dark = True
-                (folder / f"{stem}.svg").write_text(render(chex, dark), encoding="utf-8")
-                entries.append({
-                    "id": f"lib.{stem}", "kind": kind, "name": f"{pretty(slug)} {pretty(sc_slug)} {cslug.title()}",
-                    "path": f"assets/{slug}/{stem}.svg",
-                    "tags": sorted(set(cat_tags) | set(ctags) | set(sc_tags) | {"library", kind, slug}),
-                    "role": {"overlay": "effect", "wallpaper": "background", "audio": "sfx"}.get(kind, "overlay"),
-                    "mood": cmood, "category": slug,
-                    "use_when": sorted(set(cat_tags) | set(sc_tags))[:6],
-                    "avoid_with": [], "meta": {"kind": kind, "color": cslug, "scene": sc_slug},
-                })
+            cslug, chex, cmood, ctags = SCENE_COLORS[(ti + vi + len(slug) + idx) % len(SCENE_COLORS)]
+            stem = "_".join([slug, sc_slug, cslug, f"v{vi + 1:02d}_{idx + 1:04d}"] + ([supp] if supp else []))
+            dark = True
+            svg_txt = _unique_svg_variant(render(chex, dark), slug, idx, chex)
+            (folder / f"{stem}.svg").write_text(svg_txt, encoding="utf-8")
+            entries.append({
+                "id": f"lib.{stem}", "kind": kind, "name": f"{pretty(slug)} {pretty(sc_slug)} {cslug.title()}",
+                "path": f"assets/{slug}/{stem}.svg",
+                "tags": sorted(set(cat_tags) | set(ctags) | set(sc_tags) | {"library", kind, slug}),
+                "role": {"overlay": "effect", "wallpaper": "background", "audio": "sfx"}.get(kind, "overlay"),
+                "mood": cmood, "category": slug,
+                "use_when": sorted(set(cat_tags) | set(sc_tags))[:6],
+                "avoid_with": [], "meta": {"kind": kind, "color": cslug, "scene": sc_slug},
+            })
     print(f"[library] {len(entries)} assets across {len({e['category'] for e in entries})} categories")
     return entries
 

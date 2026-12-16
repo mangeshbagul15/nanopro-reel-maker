@@ -2445,6 +2445,632 @@ def _extract_scene_metrics(
     return extracted if len(extracted) >= 2 else []
 
 
+def _draw_mobile_app_mockup_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: List[tuple[int, int, int]],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Realistic 9:16 mobile smartphone screen mockup with live animated cards & status pills."""
+    x0, y0, x1, y1 = panel
+    a1, a2, a3, _ = (list(accents) + [accents[0]] * 4)[:4]
+    cx = (x0 + x1) // 2
+    pw = int((x1 - x0) * 0.72)
+    px0, px1 = cx - pw // 2, cx + pw // 2
+    py0, py1 = y0 + 4, y1 - 4
+    img = _clay_card(img, (px0, py0, px1, py1), (10, 16, 30), a1, _shade(a1, 0.58), radius=36, depth=14)
+    d = ImageDraw.Draw(img)
+    # Dynamic Island + Status Bar
+    di_w = max(72, int(pw * 0.30))
+    d.rounded_rectangle((cx - di_w // 2, py0 + 14, cx + di_w // 2, py0 + 34), radius=10, fill=(4, 7, 14))
+    d.ellipse((cx + di_w // 2 - 20, py0 + 19, cx + di_w // 2 - 10, py0 + 29), fill=(26, 56, 92))
+    st_f = font(max(10, int(width * .010)), True)
+    d.text((px0 + 24, py0 + 24), "9:41", anchor="lm", font=st_f, fill=white)
+    d.text((px1 - 24, py0 + 24), "5G  100%", anchor="rm", font=st_f, fill=a3)
+
+    # Top App Header inside Phone
+    hdr_y0, hdr_y1 = py0 + 48, py0 + 96
+    d.rounded_rectangle((px0 + 16, hdr_y0, px1 - 16, hdr_y1), radius=14, fill=_blend((14, 24, 44), a1, 0.22))
+    app_title = str(vd.get("title") or "Live Mobile App")[:22]
+    d.text((px0 + 30, (hdr_y0 + hdr_y1) // 2), _fit_pixels(d, app_title, font(max(12, int(width * .013)), True), pw - 110, 22), anchor="lm", font=font(max(12, int(width * .013)), True), fill=white)
+    d.rounded_rectangle((px1 - 84, hdr_y0 + 10, px1 - 26, hdr_y1 - 10), radius=10, fill=(16, 185, 129))
+    d.text((px1 - 55, (hdr_y0 + hdr_y1) // 2), "LIVE", anchor="mm", font=font(max(9, int(width * .0095)), True), fill=(4, 18, 12))
+
+    # Staggered Mobile Feed Items
+    items = (node_labels[:4] if node_labels else ["Incoming Event", "Stream Sync", "Alert Verified", "Push Sent"])
+    n_it = len(items)
+    act = min(active_step, max(0, n_it - 1))
+    top_f = hdr_y1 + 16
+    bot_f = py1 - 30
+    row_h = min(int(height * .078), max(46, (bot_f - top_f - 10 * (n_it - 1)) // max(1, n_it)))
+    for i, lbl in enumerate(items):
+        ry0 = top_f + i * (row_h + 10)
+        ry1 = ry0 + row_h
+        col = [a1, a3, a2, (52, 211, 153)][i % 4]
+        focused = i == act
+        pop = 4 if focused else 0
+        img = _clay_card(
+            img,
+            (px0 + 18 - pop, ry0 - pop // 2, px1 - 18 + pop, ry1 + pop // 2),
+            _blend((14, 22, 40), col, 0.30 if focused else 0.12),
+            col if focused else _blend(muted, bg0, 0.35),
+            _shade(col, 0.50 if focused else 0.22),
+            radius=16,
+            depth=6 if focused else 3,
+            shadow_blur=6,
+        )
+        img, drew = _draw_card_node_badge(img, lbl, px0 + 44, (ry0 + ry1) // 2, max(16, int(row_h * 0.44)), col)
+        d = ImageDraw.Draw(img)
+        if not drew:
+            d.ellipse((px0 + 34, (ry0 + ry1) // 2 - 8, px0 + 50, (ry0 + ry1) // 2 + 8), fill=col)
+        rf = font(max(13, int(width * .014)), focused)
+        d.text((px0 + 68, (ry0 + ry1) // 2), _fit_pixels(d, lbl, rf, pw - 135, 24), anchor="lm", font=rf, fill=white if focused else _blend(white, muted, 0.35))
+        tag = "ACTIVE" if focused else ("OK" if i < act else "QUEUED")
+        d.text((px1 - 30, (ry0 + ry1) // 2), tag, anchor="rm", font=font(max(9, int(width * .0095)), True), fill=col if focused else muted)
+    # Home bar
+    d.rounded_rectangle((cx - 48, py1 - 16, cx + 48, py1 - 11), radius=3, fill=_blend(muted, white, 0.35))
+    return img
+
+
+def _draw_chat_thread_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: List[tuple[int, int, int]],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Modern left/right chat dialogue thread popping messages cleanly across beats."""
+    x0, y0, x1, y1 = panel
+    a1, a2, a3, _ = (list(accents) + [accents[0]] * 4)[:4]
+    img = _clay_card(img, (x0, y0, x1, y1), (10, 16, 30), a2, _shade(a2, 0.52), radius=24, depth=10)
+    d = ImageDraw.Draw(img)
+    hdr_h = int(height * .048)
+    d.rounded_rectangle((x0 + 8, y0 + 8, x1 - 8, y0 + hdr_h), radius=16, fill=_blend((14, 24, 46), a1, 0.20))
+    d.ellipse((x0 + 24, y0 + 8 + (hdr_h - 8) // 2 - 6, x0 + 36, y0 + 8 + (hdr_h - 8) // 2 + 6), fill=(52, 211, 153))
+    d.text((x0 + 48, y0 + 8 + (hdr_h - 8) // 2), _fit_pixels(d, f"THREAD · {str(vd.get('title') or 'LIVE REVIEW')[:26]}", font(max(11, int(width * .0115)), True), x1 - x0 - 90, 28), anchor="lm", font=font(max(11, int(width * .0115)), True), fill=white)
+
+    msgs = (node_labels[:4] if node_labels else ["Check input schema", "Detected null key", "Apply clean rule", "Verified 100%"])
+    act = min(active_step, max(0, len(msgs) - 1))
+    top_m = y0 + hdr_h + 18
+    bot_m = y1 - 18
+    slot_h = (bot_m - top_m - 12 * (len(msgs) - 1)) // max(1, len(msgs))
+    bw_max = int((x1 - x0) * 0.72)
+    for i, msg in enumerate(msgs):
+        is_right = i % 2 == 1
+        my0 = top_m + i * (slot_h + 12)
+        my1 = my0 + slot_h
+        col = a3 if is_right else a1
+        focused = i == act
+        future = i > act
+        bx_a = (x1 - 24 - bw_max) if is_right else (x0 + 62)
+        bx_b = (x1 - 62) if is_right else (x0 + 24 + bw_max)
+        if not is_right:
+            bx_a, bx_b = x0 + 62, min(x1 - 24, x0 + 62 + bw_max)
+        else:
+            bx_b, bx_a = x1 - 62, max(x0 + 24, x1 - 62 - bw_max)
+        ax = x1 - 36 if is_right else x0 + 36
+        ay = (my0 + my1) // 2
+        d.ellipse((ax - 15, ay - 15, ax + 15, ay + 15), fill=_shade(col, 0.45), outline=col, width=2)
+        d.text((ax, ay), "AI" if is_right else "Q", anchor="mm", font=font(max(10, int(width * .010)), True), fill=white)
+        img = _clay_card(
+            img,
+            (bx_a, my0, bx_b, my1),
+            _blend((14, 22, 40), col, 0.32 if focused else (0.14 if not future else 0.06)),
+            col if focused else _blend(muted, bg0, 0.35),
+            _shade(col, 0.50 if focused else 0.22),
+            radius=18,
+            depth=6 if focused else 3,
+            shadow_blur=6,
+        )
+        d = ImageDraw.Draw(img)
+        mf = font(max(13, int(width * .014)), focused)
+        d.text((bx_a + 18, (my0 + my1) // 2), _fit_pixels(d, msg, mf, (bx_b - bx_a) - 62, 30), anchor="lm", font=mf, fill=white if not future else muted)
+        d.text((bx_b - 14, my1 - 12), "✓✓" if not future else "…", anchor="rb", font=font(max(10, int(width * .010)), True), fill=(52, 211, 153) if not future else muted)
+    return img
+
+
+def _draw_pr_diff_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: List[tuple[int, int, int]],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """GitHub Pull Request diff card with red removed lines, green added lines & MERGED badge."""
+    x0, y0, x1, y1 = panel
+    a1, a2, a3, _ = (list(accents) + [accents[0]] * 4)[:4]
+    img = _clay_card(img, (x0, y0, x1, y1), (11, 15, 25), (168, 85, 247), _shade((168, 85, 247), 0.50), radius=24, depth=10)
+    d = ImageDraw.Draw(img)
+    hdr_y1 = y0 + int(height * .058)
+    d.rounded_rectangle((x0 + 10, y0 + 10, x1 - 10, hdr_y1), radius=14, fill=(18, 24, 40))
+    d.rounded_rectangle((x0 + 22, y0 + 18, x0 + 128, hdr_y1 - 8), radius=12, fill=(139, 92, 246))
+    d.text((x0 + 75, (y0 + 10 + hdr_y1) // 2), "MERGED ✓" if p > 0.5 else "OPEN PR", anchor="mm", font=font(max(10, int(width * .0105)), True), fill=white)
+    pr_title = str(vd.get("title") or "feat/pipeline-upgrade")[:28]
+    d.text((x0 + 144, (y0 + 10 + hdr_y1) // 2), _fit_pixels(d, f"main <- {pr_title}", font(max(12, int(width * .0125)), True), x1 - x0 - 250, 28), anchor="lm", font=font(max(12, int(width * .0125)), True), fill=white)
+    d.text((x1 - 24, (y0 + 10 + hdr_y1) // 2), "+142  -28", anchor="rm", font=font(max(11, int(width * .011)), True), fill=(52, 211, 153))
+
+    items = (node_labels[:4] if node_labels else ["Full Table Scan (Slow)", "Add Partition Filter", "Enable Streaming Sink", "Zero-Downtime Check"])
+    top_d = hdr_y1 + 18
+    bot_d = y1 - 22
+    rh = (bot_d - top_d - 10 * (len(items) - 1)) // max(1, len(items))
+    act = min(active_step, max(0, len(items) - 1))
+    for i, line in enumerate(items):
+        ry0 = top_d + i * (rh + 10)
+        ry1 = ry0 + rh
+        is_del = i == 0
+        col = (248, 113, 113) if is_del else (52, 211, 153)
+        focused = i == act
+        d.rounded_rectangle((x0 + 20, ry0, x1 - 20, ry1), radius=12, fill=_blend((12, 18, 30), col, 0.28 if focused else 0.14), outline=col if focused else _blend(col, bg0, 0.65), width=2 if focused else 1)
+        d.text((x0 + 38, (ry0 + ry1) // 2), "-" if is_del else "+", anchor="mm", font=font(max(18, int(width * .019)), True), fill=col)
+        lf = font(max(13, int(width * .014)), focused)
+        d.text((x0 + 62, (ry0 + ry1) // 2), _fit_pixels(d, line, lf, x1 - x0 - 150, 28), anchor="lm", font=lf, fill=white)
+        d.text((x1 - 34, (ry0 + ry1) // 2), "OLD" if is_del else "PRO", anchor="rm", font=font(max(9, int(width * .0095)), True), fill=col)
+    return img
+
+
+def _draw_mcq_quiz_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: List[tuple[int, int, int]],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Interactive A/B/C/D MCQ quiz card with sweeping highlight & winner reveal."""
+    x0, y0, x1, y1 = panel
+    a1, a2, a3, _ = (list(accents) + [accents[0]] * 4)[:4]
+    img = _clay_card(img, (x0, y0, x1, y1), (11, 17, 32), a3, _shade(a3, 0.52), radius=24, depth=10)
+    d = ImageDraw.Draw(img)
+    qh = int(height * .055)
+    d.rounded_rectangle((x0 + 16, y0 + 14, x1 - 16, y0 + 14 + qh), radius=14, fill=_blend((16, 26, 48), a3, 0.22))
+    q_title = str(vd.get("subtitle") or vd.get("title") or "QUICK CHECK QUIZ")
+    d.text((x0 + 32, y0 + 14 + qh // 2), _fit_pixels(d, f"QUIZ · {q_title}", font(max(12, int(width * .0125)), True), x1 - x0 - 150, 34), anchor="lm", font=font(max(12, int(width * .0125)), True), fill=white)
+    d.text((x1 - 30, y0 + 14 + qh // 2), "ANSWER ✓" if p > 0.65 else "PICK 1", anchor="rm", font=font(max(10, int(width * .0105)), True), fill=(52, 211, 153) if p > 0.65 else a3)
+
+    opts = (node_labels[:4] if node_labels else ["Option A", "Option B", "Option C", "Option D"])
+    letters = ("A", "B", "C", "D")
+    top_o = y0 + 14 + qh + 16
+    bot_o = y1 - 18
+    oh = (bot_o - top_o - 10 * (len(opts) - 1)) // max(1, len(opts))
+    winner = len(opts) - 1 if len(opts) <= 2 else 1
+    scan_idx = int(p * len(opts)) % len(opts) if p < 0.65 else winner
+    for i, opt in enumerate(opts):
+        oy0 = top_o + i * (oh + 10)
+        oy1 = oy0 + oh
+        is_win = p >= 0.65 and i == winner
+        is_cur = i == scan_idx
+        col = (52, 211, 153) if is_win else (a1 if is_cur else muted)
+        img = _clay_card(
+            img,
+            (x0 + 18, oy0, x1 - 18, oy1),
+            _blend((14, 22, 40), col, 0.34 if is_win else (0.24 if is_cur else 0.08)),
+            col if (is_win or is_cur) else _blend(muted, bg0, 0.4),
+            _shade(col, 0.50 if (is_win or is_cur) else 0.22),
+            radius=16,
+            depth=7 if (is_win or is_cur) else 3,
+            shadow_blur=6,
+        )
+        d = ImageDraw.Draw(img)
+        d.ellipse((x0 + 34, (oy0 + oy1) // 2 - 16, x0 + 66, (oy0 + oy1) // 2 + 16), fill=col)
+        d.text((x0 + 50, (oy0 + oy1) // 2), letters[i], anchor="mm", font=font(max(13, int(width * .013)), True), fill=(6, 12, 22))
+        of = font(max(14, int(width * .0145)), is_win or is_cur)
+        d.text((x0 + 82, (oy0 + oy1) // 2), _fit_pixels(d, opt, of, x1 - x0 - 175, 28), anchor="lm", font=of, fill=white)
+        if is_win:
+            d.text((x1 - 34, (oy0 + oy1) // 2), "BEST ✓", anchor="rm", font=font(max(10, int(width * .0105)), True), fill=(52, 211, 153))
+    return img
+
+
+def _draw_prompt_agent_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: List[tuple[int, int, int]],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """AI Prompt -> Agent Tool Calls -> Streaming Response execution card."""
+    x0, y0, x1, y1 = panel
+    a1, a2, a3, _ = (list(accents) + [accents[0]] * 4)[:4]
+    img = _clay_card(img, (x0, y0, x1, y1), (10, 16, 30), a1, _shade(a1, 0.54), radius=24, depth=10)
+    d = ImageDraw.Draw(img)
+    # Prompt Bubble
+    pr_y1 = y0 + int((y1 - y0) * 0.25)
+    d.rounded_rectangle((x0 + 18, y0 + 16, x1 - 18, pr_y1), radius=16, fill=(18, 28, 48), outline=a1, width=2)
+    d.text((x0 + 34, y0 + 34), "USER PROMPT", anchor="lm", font=font(max(10, int(width * .010)), True), fill=a1)
+    pr_txt = str(vd.get("title") or "Optimize & automate workflow")
+    d.text((x0 + 34, (y0 + 46 + pr_y1) // 2), _fit_pixels(d, f"> {pr_txt}", font(max(14, int(width * .0145)), True), x1 - x0 - 76, 36), anchor="lm", font=font(max(14, int(width * .0145)), True), fill=white)
+
+    # Tool-Calling Chips row
+    items = (node_labels[:3] if node_labels else ["Parse Context", "Execute Tool", "Verify Output"])
+    tr_y0, tr_y1 = pr_y1 + 14, pr_y1 + int((y1 - y0) * 0.22)
+    cw = (x1 - x0 - 36 - 12 * (len(items) - 1)) // max(1, len(items))
+    act = min(active_step, max(0, len(items) - 1))
+    for i, step in enumerate(items):
+        cx0 = x0 + 18 + i * (cw + 12)
+        col = accents[i % 4]
+        focused = i == act
+        img = _clay_card(img, (cx0, tr_y0, cx0 + cw, tr_y1), _blend((12, 20, 38), col, 0.34 if focused else 0.14), col if focused else _blend(muted, bg0, 0.4), _shade(col, 0.5), radius=14, depth=5 if focused else 2, shadow_blur=5)
+        img, _ = _draw_card_node_badge(img, step, cx0 + cw // 2, tr_y0 + 22, 18, col)
+        d = ImageDraw.Draw(img)
+        d.text((cx0 + cw // 2, tr_y1 - 20), _fit_pixels(d, step, font(max(11, int(width * .011)), focused), cw - 16, 18), anchor="mm", font=font(max(11, int(width * .011)), focused), fill=white if focused else muted)
+
+    # Agent Output Box
+    out_y0, out_y1 = tr_y1 + 16, y1 - 18
+    d.rounded_rectangle((x0 + 18, out_y0, x1 - 18, out_y1), radius=16, fill=(10, 26, 34), outline=(52, 211, 153), width=2)
+    d.text((x0 + 34, out_y0 + 22), "AGENT OUTPUT · VERIFIED", anchor="lm", font=font(max(10, int(width * .010)), True), fill=(52, 211, 153))
+    out_lbl = (node_labels[-1] if node_labels else str(vd.get("subtitle") or "Pipeline Verified & Deployed"))
+    ol_lines, ol_font, ol_lh, _ = _fit_text_block(d, font, out_lbl, max(16, int(width * .017)), x1 - x0 - 70, out_y1 - out_y0 - 44, 3)
+    ol_y0 = (out_y0 + 30 + out_y1) // 2 - (len(ol_lines) - 1) * ol_lh / 2
+    for oi, oline in enumerate(ol_lines):
+        d.text(((x0 + x1) // 2, ol_y0 + oi * ol_lh), oline, anchor="mm", font=ol_font, fill=white)
+    return img
+
+
+def _draw_kpi_glass_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: List[tuple[int, int, int]],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """2x2 Dark Glassmorphism KPI metric tiles with ascending sparklines & delta pills."""
+    x0, y0, x1, y1 = panel
+    items = (node_labels[:4] if node_labels else ["Throughput", "Latency", "Accuracy", "Uptime"])
+    while len(items) < 4:
+        items.append(items[len(items) % max(1, len(items))])
+    fake_nums = ["99.9%", "14ms", "3.8x", "ZERO"]
+    gap = 14
+    cw = (x1 - x0 - gap) // 2
+    ch = (y1 - y0 - gap) // 2
+    act = min(active_step, 3)
+    for i in range(4):
+        col_i, row_i = i % 2, i // 2
+        tx0 = x0 + col_i * (cw + gap)
+        ty0 = y0 + row_i * (ch + gap)
+        tx1, ty1 = tx0 + cw, ty0 + ch
+        col = accents[i % 4]
+        focused = i == act
+        pop = 4 if focused else 0
+        img = _clay_card(
+            img,
+            (tx0 - pop, ty0 - pop, tx1 + pop, ty1 + pop),
+            _blend((12, 20, 36), col, 0.28 if focused else 0.14),
+            col if focused else _blend(col, white, 0.22),
+            _shade(col, 0.52 if focused else 0.24),
+            radius=22,
+            depth=10 if focused else 5,
+            shadow_blur=8,
+        )
+        d = ImageDraw.Draw(img)
+        d.text((tx0 + 20, ty0 + 24), _fit_pixels(d, items[i], font(max(12, int(width * .012)), True), cw - 70, 20), anchor="lm", font=font(max(12, int(width * .012)), True), fill=muted)
+        # Hero KPI value
+        val_s = fake_nums[i]
+        d.text((tx0 + 20, (ty0 + ty1) // 2 - 4), val_s, anchor="lm", font=font(max(24, int(width * .026)), True), fill=white if focused else col)
+        # Sparkline polyline at bottom of tile
+        pts = []
+        sx0, sx1 = tx0 + 20, tx1 - 20
+        sy_base = ty1 - 24
+        for si in range(6):
+            sp_x = int(sx0 + (sx1 - sx0) * si / 5)
+            sp_y = int(sy_base - (10 + 18 * ((si + i) % 4) / 3) * (0.65 + 0.35 * math.sin(2 * math.pi * p + i)))
+            pts.append((sp_x, sp_y))
+        d.line(pts, fill=col, width=3)
+        d.ellipse((pts[-1][0] - 4, pts[-1][1] - 4, pts[-1][0] + 4, pts[-1][1] + 4), fill=white)
+    return img
+
+
+def _draw_notification_stack_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: List[tuple[int, int, int]],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Stacked floating 3D alert/event notification cards popping in sequence."""
+    x0, y0, x1, y1 = panel
+    items = (node_labels[:4] if node_labels else ["Event Triggered", "Schema Validated", "Sync Complete", "Audit Saved"])
+    tags = ("NOW", "2s AGO", "5s AGO", "OK")
+    n_it = len(items)
+    act = min(active_step, max(0, n_it - 1))
+    rh = min(int(height * .082), max(54, (y1 - y0 - 14 * (n_it - 1)) // max(1, n_it)))
+    start_y = (y0 + y1) // 2 - (n_it * rh + (n_it - 1) * 14) // 2
+    for i, item in enumerate(items):
+        ry0 = start_y + i * (rh + 14)
+        ry1 = ry0 + rh
+        indent = 16 if i % 2 else 0
+        col = accents[i % 4]
+        focused = i == act
+        pop = 5 if focused else 0
+        img = _clay_card(
+            img,
+            (x0 + indent - pop, ry0 - pop // 2, x1 - (16 - indent) + pop, ry1 + pop // 2),
+            _blend((12, 20, 36), col, 0.34 if focused else 0.14),
+            col if focused else _blend(muted, bg0, 0.35),
+            _shade(col, 0.56 if focused else 0.24),
+            radius=20,
+            depth=8 if focused else 4,
+            shadow_blur=8,
+        )
+        img, drew = _draw_card_node_badge(img, item, x0 + indent + 40, (ry0 + ry1) // 2, max(20, int(rh * 0.44)), col)
+        d = ImageDraw.Draw(img)
+        if not drew:
+            d.ellipse((x0 + indent + 24, (ry0 + ry1) // 2 - 10, x0 + indent + 44, (ry0 + ry1) // 2 + 10), fill=col)
+        nf = font(max(14, int(width * .015)), focused)
+        d.text((x0 + indent + 78, (ry0 + ry1) // 2), _fit_pixels(d, item, nf, x1 - x0 - 190, 26), anchor="lm", font=nf, fill=white)
+        d.rounded_rectangle((x1 - (16 - indent) - 96, (ry0 + ry1) // 2 - 14, x1 - (16 - indent) - 16, (ry0 + ry1) // 2 + 14), radius=10, fill=_shade(col, 0.45))
+        d.text((x1 - (16 - indent) - 56, (ry0 + ry1) // 2), tags[i % len(tags)], anchor="mm", font=font(max(9, int(width * .0095)), True), fill=white)
+    return img
+
+
+def _draw_iam_security_matrix_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: List[tuple[int, int, int]],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Zero-Trust RBAC & Security Policy permission matrix with ALLOW/DENY pills."""
+    x0, y0, x1, y1 = panel
+    sec_col = (52, 211, 153)
+    img = _clay_card(img, (x0, y0, x1, y1), (9, 18, 28), sec_col, _shade(sec_col, 0.52), radius=24, depth=10)
+    d = ImageDraw.Draw(img)
+    hdr_y1 = y0 + int(height * .054)
+    d.rounded_rectangle((x0 + 12, y0 + 12, x1 - 12, hdr_y1), radius=14, fill=(14, 34, 42))
+    d.text((x0 + 28, (y0 + 12 + hdr_y1) // 2), "ZERO-TRUST POLICY MATRIX", anchor="lm", font=font(max(12, int(width * .012)), True), fill=sec_col)
+    d.text((x1 - 26, (y0 + 12 + hdr_y1) // 2), "AES-256", anchor="rm", font=font(max(11, int(width * .011)), True), fill=white)
+
+    rows = (node_labels[:4] if node_labels else ["Raw PII Read", "Masked View", "Audit Log", "Admin Key"])
+    top_r = hdr_y1 + 16
+    bot_r = y1 - 18
+    rh = (bot_r - top_r - 10 * (len(rows) - 1)) // max(1, len(rows))
+    act = min(active_step, max(0, len(rows) - 1))
+    for i, rname in enumerate(rows):
+        ry0 = top_r + i * (rh + 10)
+        ry1 = ry0 + rh
+        is_deny = i == 0 or any(k in rname.lower() for k in ("unmask", "raw", "deny", "block", "public", "leak"))
+        col = (248, 113, 113) if is_deny else sec_col
+        focused = i == act
+        d.rounded_rectangle((x0 + 18, ry0, x1 - 18, ry1), radius=14, fill=_blend((10, 18, 30), col, 0.28 if focused else 0.11), outline=col if focused else _blend(muted, bg0, 0.45), width=2 if focused else 1)
+        rf = font(max(13, int(width * .014)), focused)
+        d.text((x0 + 36, (ry0 + ry1) // 2), _fit_pixels(d, rname, rf, x1 - x0 - 200, 26), anchor="lm", font=rf, fill=white)
+        badge_txt = "DENY ✕" if is_deny else "ALLOW ✓"
+        d.rounded_rectangle((x1 - 134, (ry0 + ry1) // 2 - 16, x1 - 30, (ry0 + ry1) // 2 + 16), radius=12, fill=col)
+        d.text((x1 - 82, (ry0 + ry1) // 2), badge_txt, anchor="mm", font=font(max(10, int(width * .0105)), True), fill=(8, 14, 20))
+    return img
+
+
+def _draw_api_request_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: List[tuple[int, int, int]],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """REST/Webhook Request -> Status -> JSON Response inspector card."""
+    x0, y0, x1, y1 = panel
+    a1, a2, a3, _ = (list(accents) + [accents[0]] * 4)[:4]
+    img = _clay_card(img, (x0, y0, x1, y1), (9, 15, 28), a1, _shade(a1, 0.54), radius=24, depth=10)
+    d = ImageDraw.Draw(img)
+    req_y1 = y0 + int((y1 - y0) * 0.24)
+    d.rounded_rectangle((x0 + 18, y0 + 16, x1 - 18, req_y1), radius=16, fill=(14, 26, 48), outline=a1, width=2)
+    d.rounded_rectangle((x0 + 30, y0 + 26, x0 + 104, req_y1 - 10), radius=10, fill=a1)
+    d.text((x0 + 67, (y0 + 16 + req_y1) // 2), "POST", anchor="mm", font=font(max(12, int(width * .0125)), True), fill=(6, 12, 22))
+    ep = f"/v1/{str(vd.get('domain') or 'data').replace('_','-')}/events"
+    d.text((x0 + 120, (y0 + 16 + req_y1) // 2), _fit_pixels(d, ep, font(max(14, int(width * .0145)), True), x1 - x0 - 155, 32), anchor="lm", font=font(max(14, int(width * .0145)), True), fill=white)
+
+    # Response Pill + Body
+    res_y0 = req_y1 + 26
+    d.line(((x0 + x1) // 2, req_y1 + 2, (x0 + x1) // 2, res_y0 - 2), fill=a3, width=4)
+    dot_y = int(req_y1 + (res_y0 - req_y1) * ((p * 2.0) % 1.0))
+    d.ellipse(((x0 + x1) // 2 - 6, dot_y - 6, (x0 + x1) // 2 + 6, dot_y + 6), fill=white)
+    d.rounded_rectangle((x0 + 18, res_y0, x1 - 18, y1 - 18), radius=16, fill=(10, 22, 34), outline=(52, 211, 153), width=2)
+    d.rounded_rectangle((x0 + 30, res_y0 + 14, x0 + 150, res_y0 + 44), radius=10, fill=(52, 211, 153))
+    d.text((x0 + 90, res_y0 + 29), "200 OK · 12ms", anchor="mm", font=font(max(10, int(width * .0105)), True), fill=(6, 18, 12))
+    items = (node_labels[:3] if node_labels else ["status: active", "sync: true", "latency_ms: 12"])
+    for i, kv in enumerate(items):
+        ky = res_y0 + 74 + i * int(height * .048)
+        if ky < y1 - 28:
+            d.text((x0 + 36, ky), _fit_pixels(d, f'"{kv.lower().replace(" ", "_")}": "verified"', font(max(13, int(width * .0135)), i == active_step % 3), x1 - x0 - 80, 34), anchor="lm", font=font(max(13, int(width * .0135)), i == active_step % 3), fill=a3 if i == active_step % 3 else white)
+    return img
+
+
+def _draw_roadmap_timeline_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: List[tuple[int, int, int]],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Vertical glowing milestone / CI-CD stage rail with traveling signal pulse."""
+    x0, y0, x1, y1 = panel
+    a1, a2, a3, _ = (list(accents) + [accents[0]] * 4)[:4]
+    items = (node_labels[:4] if node_labels else ["Build", "Test", "Stage", "Production"])
+    n_it = len(items)
+    act = min(active_step, max(0, n_it - 1))
+    rail_x = x0 + 38
+    top_r = y0 + 24
+    bot_r = y1 - 24
+    rh = (bot_r - top_r - 12 * (n_it - 1)) // max(1, n_it)
+    d = ImageDraw.Draw(img)
+    d.line((rail_x, top_r + rh // 2, rail_x, bot_r - rh // 2), fill=_shade(a1, 0.45), width=5)
+    pulse_y = int((top_r + rh // 2) + ((bot_r - top_r - rh) * (p % 1.0)))
+    d.line((rail_x, top_r + rh // 2, rail_x, pulse_y), fill=a3, width=6)
+    d.ellipse((rail_x - 8, pulse_y - 8, rail_x + 8, pulse_y + 8), fill=white, outline=a3, width=2)
+    for i, stage in enumerate(items):
+        ry0 = top_r + i * (rh + 12)
+        ry1 = ry0 + rh
+        cy = (ry0 + ry1) // 2
+        col = accents[i % 4]
+        focused = i == act
+        d.ellipse((rail_x - 16, cy - 16, rail_x + 16, cy + 16), fill=col if (focused or i < act) else bg0, outline=col, width=3)
+        d.text((rail_x, cy), str(i + 1), anchor="mm", font=font(max(12, int(width * .012)), True), fill=(6, 12, 22) if (focused or i < act) else white)
+        img = _clay_card(img, (rail_x + 30, ry0, x1 - 6, ry1), _blend((12, 20, 36), col, 0.30 if focused else 0.12), col if focused else _blend(muted, bg0, 0.38), _shade(col, 0.50 if focused else 0.22), radius=18, depth=7 if focused else 3, shadow_blur=7)
+        img, _ = _draw_card_node_badge(img, stage, x1 - 44, cy, max(18, int(rh * 0.42)), col)
+        d = ImageDraw.Draw(img)
+        sf = font(max(14, int(width * .015)), focused)
+        d.text((rail_x + 50, cy), _fit_pixels(d, stage, sf, x1 - rail_x - 120, 26), anchor="lm", font=sf, fill=white)
+    return img
+
+
+def _draw_flashcard_flip_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: List[tuple[int, int, int]],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Editorial high-contrast Myth vs Truth / Concept flashcard flip layout."""
+    x0, y0, x1, y1 = panel
+    a1, a2, a3, _ = (list(accents) + [accents[0]] * 4)[:4]
+    col = a3 if p >= 0.45 else (248, 113, 113)
+    img = _clay_card(img, (x0 + 10, y0 + 10, x1 - 10, y1 - 10), _blend((10, 18, 32), col, 0.22), col, _shade(col, 0.55), radius=28, depth=12)
+    d = ImageDraw.Draw(img)
+    pill_txt = "CORE TRUTH ✓" if p >= 0.45 else "COMMON MYTH ✕"
+    d.rounded_rectangle(((x0 + x1) // 2 - 110, y0 + 28, (x0 + x1) // 2 + 110, y0 + 64), radius=18, fill=col)
+    d.text(((x0 + x1) // 2, y0 + 46), pill_txt, anchor="mm", font=font(max(12, int(width * .012)), True), fill=(6, 12, 22))
+    hero_line = (node_labels[1] if (p >= 0.45 and len(node_labels) > 1) else (node_labels[0] if node_labels else str(vd.get("title") or "Key Concept")))
+    fl_lines, fl_font, fl_lh, _ = _fit_text_block(d, font, hero_line, max(24, int(width * .025)), x1 - x0 - 90, int((y1 - y0) * 0.48), 3)
+    fl_y0 = (y0 + 70 + y1 - 70) // 2 - (len(fl_lines) - 1) * fl_lh / 2
+    for fi, fline in enumerate(fl_lines):
+        d.text(((x0 + x1) // 2, fl_y0 + fi * fl_lh), fline, anchor="mm", font=fl_font, fill=white)
+    sub_hint = str(vd.get("subtitle") or "Remember this in production")
+    d.text(((x0 + x1) // 2, y1 - 42), _fit_pixels(d, sub_hint, font(max(13, int(width * .0135))), x1 - x0 - 80, 44), anchor="mm", font=font(max(13, int(width * .0135))), fill=muted)
+    return img
+
+
+def _draw_scoreboard_leaderboard_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: List[tuple[int, int, int]],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Ranked Top-3/4 benchmark scoreboard with animated progress bars & #1/#2/#3 badges."""
+    x0, y0, x1, y1 = panel
+    a1, a2, a3, _ = (list(accents) + [accents[0]] * 4)[:4]
+    img = _clay_card(img, (x0, y0, x1, y1), (10, 16, 30), a1, _shade(a1, 0.50), radius=24, depth=10)
+    d = ImageDraw.Draw(img)
+    items = (node_labels[:4] if node_labels else ["Tier 1 Engine", "Tier 2 Cache", "Tier 3 Batch", "Baseline"])
+    scores = [96, 84, 68, 42]
+    medals = ("#1", "#2", "#3", "#4")
+    top_s = y0 + 22
+    bot_s = y1 - 22
+    rh = (bot_s - top_s - 12 * (len(items) - 1)) // max(1, len(items))
+    ease = _ease_camera(min(1.0, p / 0.60), "ease_out")
+    act = min(active_step, max(0, len(items) - 1))
+    for i, item in enumerate(items):
+        ry0 = top_s + i * (rh + 12)
+        ry1 = ry0 + rh
+        col = (52, 211, 153) if i == 0 else accents[i % 4]
+        focused = i == act
+        d.rounded_rectangle((x0 + 18, ry0, x1 - 18, ry1), radius=14, fill=_blend((12, 20, 36), col, 0.26 if focused else 0.10), outline=col if focused else _blend(muted, bg0, 0.4), width=2 if focused else 1)
+        d.rounded_rectangle((x0 + 28, ry0 + 10, x0 + 70, ry1 - 10), radius=10, fill=col)
+        d.text((x0 + 49, (ry0 + ry1) // 2), medals[i], anchor="mm", font=font(max(13, int(width * .013)), True), fill=(6, 12, 22))
+        d.text((x0 + 84, ry0 + 20), _fit_pixels(d, item, font(max(13, int(width * .014)), focused), x1 - x0 - 180, 24), anchor="lm", font=font(max(13, int(width * .014)), focused), fill=white)
+        bar_x0, bar_x1 = x0 + 84, x1 - 90
+        bar_y0, bar_y1 = ry1 - 22, ry1 - 12
+        d.rounded_rectangle((bar_x0, bar_y0, bar_x1, bar_y1), radius=5, fill=(22, 34, 56))
+        bw = max(12, int((bar_x1 - bar_x0) * (scores[i] / 100.0) * ease))
+        d.rounded_rectangle((bar_x0, bar_y0, bar_x0 + bw, bar_y1), radius=5, fill=col)
+        d.text((x1 - 30, (ry0 + ry1) // 2), f"{int(scores[i] * ease)}%", anchor="rm", font=font(max(13, int(width * .0135)), True), fill=col)
+    return img
+
+
 def _draw_metric_bars_card(
     img: Image.Image,
     panel: tuple[int, int, int, int],
@@ -2752,8 +3378,25 @@ def _render_topic_stage(
     is_tunnel_helix = visual_mode == "tunnel_helix"
     is_browser_highlight = visual_mode == "browser_highlight"
     is_extrude_stat = visual_mode == "extrude_stat"
+    is_mobile_mockup = visual_mode == "mobile_app_mockup"
+    is_chat_thread = visual_mode == "chat_thread"
+    is_pr_diff = visual_mode == "pr_diff_card"
+    is_mcq_quiz = visual_mode == "mcq_quiz_card"
+    is_prompt_agent = visual_mode == "prompt_agent_card"
+    is_kpi_glass = visual_mode == "kpi_glass_card"
+    is_notif_stack = visual_mode == "notification_stack"
+    is_iam_matrix = visual_mode == "iam_security_matrix"
+    is_api_req = visual_mode == "api_request_card"
+    is_roadmap_tl = visual_mode == "roadmap_timeline"
+    is_flashcard = visual_mode == "flashcard_flip"
+    is_scoreboard = visual_mode == "scoreboard_leaderboard"
+    _any_new_modern_card = any((
+        is_mobile_mockup, is_chat_thread, is_pr_diff, is_mcq_quiz, is_prompt_agent,
+        is_kpi_glass, is_notif_stack, is_iam_matrix, is_api_req, is_roadmap_tl,
+        is_flashcard, is_scoreboard,
+    ))
     is_funnel = visual_mode in {"funnel", "gauge"} or (
-        visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not is_before_after_slider and not is_marker_draw and not is_bento_grid and not is_tunnel_helix and not is_browser_highlight and not is_extrude_stat
+        visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not is_before_after_slider and not is_marker_draw and not is_bento_grid and not is_tunnel_helix and not is_browser_highlight and not is_extrude_stat and not _any_new_modern_card
         and bool(metrics)
         and (
             any(any(k in str(m.get("label") or "").lower() for k in ("raw", "clean", "valid", "gold", "stage", "funnel", "sla")) for m in metrics)
@@ -2789,7 +3432,7 @@ def _render_topic_stage(
             and not has_flow_nodes
             and layout_mode not in {"hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare", "timeline", "pipeline"}
         )
-    ) and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not is_before_after_slider and not is_marker_draw and not is_bento_grid and not is_tunnel_helix and not is_browser_highlight and not is_extrude_stat and not has_explicit_metrics and not is_sql_table and not is_venn and not is_funnel and not is_mistake_diff and not is_tree
+    ) and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not is_before_after_slider and not is_marker_draw and not is_bento_grid and not is_tunnel_helix and not is_browser_highlight and not is_extrude_stat and not _any_new_modern_card and not has_explicit_metrics and not is_sql_table and not is_venn and not is_funnel and not is_mistake_diff and not is_tree
     card_panel = (bx0 + int(width * .022), by0 + int(height * .012), bx1 - int(width * .022), by1 - int(height * .015))
     bob_y = int(height * .0055 * math.sin(2 * math.pi * (p + scene_idx * 0.19)))
 
@@ -2828,6 +3471,42 @@ def _render_topic_stage(
         d = ImageDraw.Draw(img)
     elif is_extrude_stat:
         img = _draw_extrude_stat_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_mobile_mockup:
+        img = _draw_mobile_app_mockup_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_chat_thread:
+        img = _draw_chat_thread_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_pr_diff:
+        img = _draw_pr_diff_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_mcq_quiz:
+        img = _draw_mcq_quiz_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_prompt_agent:
+        img = _draw_prompt_agent_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_kpi_glass:
+        img = _draw_kpi_glass_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_notif_stack:
+        img = _draw_notification_stack_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_iam_matrix:
+        img = _draw_iam_security_matrix_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_api_req:
+        img = _draw_api_request_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_roadmap_tl:
+        img = _draw_roadmap_timeline_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_flashcard:
+        img = _draw_flashcard_flip_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_scoreboard:
+        img = _draw_scoreboard_leaderboard_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
         d = ImageDraw.Draw(img)
     elif is_sql_table:
         img = _draw_sql_table_card(img, card_panel, vd, node_labels, active_step, bg0, accents, white, muted, font, width, height)
@@ -3310,7 +3989,7 @@ def _render_topic_stage(
     stage_scene = scene
     if (
         is_star_hub or is_normalized_chain or is_side_by_side or is_file_transfer or is_laptop_demo or is_page_scroll
-        or is_before_after_slider or is_marker_draw or is_bento_grid or is_tunnel_helix or is_browser_highlight or is_extrude_stat
+        or is_before_after_slider or is_marker_draw or is_bento_grid or is_tunnel_helix or is_browser_highlight or is_extrude_stat or _any_new_modern_card
         or is_code_scene or is_sql_table or is_venn or is_tree or is_funnel or is_mistake_diff or metrics
         or archetype in {"hero_alert_card", "split_vs_hook", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare"}
     ):
@@ -3380,19 +4059,18 @@ def _render_topic_stage(
             for li, ltext in enumerate(lbl_lines):
                 d.text((label_x, ly0 + li * lbl_lh), ltext, anchor="lm", font=lbl_font, fill=ic_txt_col)
 
-    # Bottom karaoke zone: keep completely borderless when ASS karaoke burns on top;
-    # positioned right below the bottom icon strip (~0.805 * height).
+    # Bottom karaoke zone: keep completely borderless (no repetitive bordered checklist boxes);
     if not scene.get("_ass_karaoke_active"):
-        panel_w = int(width * .90)
-        panel_h = max(36, int(height * .076))
-        panel_y = int(height * .810)
-        caption_art = _raster_svg(caption_asset, panel_w, panel_h, strip_text=True) if caption_asset else None
-        if caption_art is not None:
-            img = _paste_scaled(img, caption_art, width // 2, panel_y + panel_h // 2, target_w=panel_w, alpha=200)
-            d = ImageDraw.Draw(img)
+        panel_w = int(width * .86)
+        panel_h = max(36, int(height * .064))
+        panel_y = int(height * .816)
         caption_text = str(beat.get("trigger_text") or beat.get("callout_text") or scene.get("narration") or subtitle).strip()
-        caption_font = font(max(11, int(width * .016)), True)
-        caption_text = _fit_pixels(d, caption_text, caption_font, int(panel_w * .84), 72)
+        caption_font = font(max(13, int(width * .018)), True)
+        caption_text = _fit_pixels(d, caption_text, caption_font, int(panel_w * .88), 72)
+        tw = max(140, int(d.textlength(caption_text, font=caption_font)) + 44)
+        px0_c = max(int(width * .06), width // 2 - tw // 2)
+        px1_c = min(int(width * .94), width // 2 + tw // 2)
+        d.rounded_rectangle((px0_c, panel_y, px1_c, panel_y + panel_h), radius=panel_h // 2, fill=(8, 14, 28))
         d.text((width // 2, panel_y + panel_h // 2), caption_text, anchor="mm", font=caption_font, fill=white)
 
     # Left-side hardcoded @MangeshDataAI watermark ONLY (all extra header/footer/rail/grid overlays removed)

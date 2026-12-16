@@ -85,6 +85,12 @@ RUNTIME_SELECTOR_CAPS: dict[str, int] = {
     "kinetic_helix_tunnels": 128, "browser_highlighter_demos": 128, "extrude_typography_stats": 128,
     "claude_ai_agents": 128, "database_cylinders_3d": 128, "server_rack_clusters": 128,
     "network_vpc_tunnels": 128, "mobile_app_devices": 128, "git_branch_workflows": 128,
+    "chat_bubbles": 128, "speech_bubbles": 128, "pull_request_cards": 128,
+    "mcq_templates": 128, "poll_cards": 128, "flashcards": 128,
+    "prompt_cards": 128, "kpi_cards": 128, "glassmorphism_cards": 128,
+    "executive_scorecards": 128, "notification_popups": 128, "modal_dialogs": 128,
+    "iam_access_cards": 128, "api_schemas": 128, "rest_endpoints": 128,
+    "scoreboards": 128, "interview_scorecards": 128, "roadmaps": 128,
 }
 
 # The extended library (transitions, overlays, charts, mockups, quiz, cloud /
@@ -290,7 +296,8 @@ def build_manifests() -> dict:
             else:
                 block = _category_block(cat, stem, tags, intent)
 
-            asset_id = f"{cat}_{idx:04d}_{re.sub(r'[^a-z0-9]+', '_', stem.lower()).strip('_')}"
+            stem_short = re.sub(r'[^a-z0-9]+', '_', stem.lower()).strip('_')[:24].rstrip('_')
+            asset_id = f"{cat}_{idx:04d}_{stem_short}" if stem_short else f"{cat}_{idx:04d}"
             entry = {
                 "asset_id": asset_id,
                 "category": cat,

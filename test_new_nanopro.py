@@ -540,6 +540,56 @@ def test_same_topic_three_runs_generate_distinct_cards_and_assets(monkeypatch):
         assert all(a != b for a, b in zip(mid, mid[1:])), f"Consecutive duplicate card inside reel: {mid}"
 
 
+def test_twelve_new_modern_cards_render_cleanly():
+    import hashlib
+    import core.new_nanopro_renderer as ren
+
+    modes = (
+        "mobile_app_mockup",
+        "chat_thread",
+        "pr_diff_card",
+        "mcq_quiz_card",
+        "prompt_agent_card",
+        "kpi_glass_card",
+        "notification_stack",
+        "iam_security_matrix",
+        "api_request_card",
+        "roadmap_timeline",
+        "flashcard_flip",
+        "scoreboard_leaderboard",
+    )
+    hashes = set()
+    for idx, vm in enumerate(modes, 1):
+        sc = {
+            "scene_id": idx,
+            "role": "content",
+            "duration": 1.0,
+            "start_time": 0.0,
+            "end_time": 1.0,
+            "narration": f"Testing modern card {vm} cleanly.",
+            "visual_data": {
+                "title": vm.replace("_", " ").title(),
+                "subtitle": "Modern interactive full canvas card",
+                "layout": "pipeline",
+                "archetype": "pipeline",
+                "visual_mode": vm,
+                "domain": "data_engineering",
+                "blocks": [
+                    {"label": "Kafka Stream"},
+                    {"label": "Spark Job"},
+                    {"label": "Snowflake Gold"},
+                    {"label": "Audit Passed"},
+                ],
+                "icons": [],
+            },
+        }
+        frames = ren.render_new_scene_frames(sc, idx, total_scenes=len(modes), fps=2, res_scale=0.5)
+        assert frames and frames[0].exists(), f"No frame rendered for {vm}"
+        hashes.add(hashlib.md5(frames[0].read_bytes()).hexdigest())
+    assert len(hashes) == len(modes), "Each new modern card must render a distinct image"
+
+
+
 
 
 

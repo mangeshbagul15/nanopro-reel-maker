@@ -1037,7 +1037,7 @@ def _llm_plan_scenes(
         + (pacing + "\n" if pacing else "")
         + intent_lines
         + "Return STRICT JSON only, no markdown:\n"
-        '{"scenes":[{"title":"..","subtitle":"..","visual_mode":"auto|file_transfer|bento_grid|laptop_demo|before_after_slider|marker_draw|tunnel_helix|browser_highlight|extrude_stat|page_scroll|code_snippet|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
+        '{"scenes":[{"title":"..","subtitle":"..","visual_mode":"auto|mobile_app_mockup|chat_thread|pr_diff_card|mcq_quiz_card|prompt_agent_card|kpi_glass_card|notification_stack|iam_security_matrix|api_request_card|roadmap_timeline|flashcard_flip|scoreboard_leaderboard|file_transfer|bento_grid|laptop_demo|before_after_slider|marker_draw|tunnel_helix|browser_highlight|extrude_stat|page_scroll|code_snippet|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
         '"metrics":[{"label":"Full Scan","value":420,"unit":"ms","tone":"warn"}],'
         '"table_rows":[{"cols":["T-801","104","12900","MATCH"],"match":true}],'
         '"narration":"..","narration_hinglish":"..",'
@@ -1049,7 +1049,7 @@ def _llm_plan_scenes(
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
         "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
         "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
-        "- visual_mode: Vary visual cards across scenes (NEVER use the same visual_mode twice in adjacent scenes). Use modern interactive cards freely: 'file_transfer' (data/packet sync), 'laptop_demo' (live UI/tool demo), 'before_after_slider' (before vs after fix), 'bento_grid' (3-4 core pillars/toolkit), 'marker_draw' (key insight/secret), 'tunnel_helix' (scale/parallel processing), 'extrude_stat' (3D big number/metric highlight), 'page_scroll' (config/spec walkthrough), 'browser_highlight' (docs/repo/query plan spotlight), 'code_snippet' (real SQL/Python lines), 'star_hub' (hub/star schema), 'normalized_chain' (multi-hop pipeline/lineage), 'side_by_side_vs' (A vs B comparison), 'metric_bars' (benchmark bars), 'sql_table' (SQL row scan), 'venn' (ONLY SQL JOIN set overlap), 'tree' (B-Tree/JSON tree), 'funnel' (pipeline funnel/SLA), 'mistake_diff' (bad pattern vs exact fix)."
+        "- visual_mode: Vary visual cards across scenes (NEVER use the same visual_mode twice in adjacent scenes). Use modern full-canvas cards freely: 'mobile_app_mockup' (phone UI/live order feed), 'chat_thread' (Q&A/Slack/interview dialogue), 'pr_diff_card' (Git PR +/- diff), 'mcq_quiz_card' (A/B/C/D quiz check), 'prompt_agent_card' (Prompt -> Tool -> Output), 'kpi_glass_card' (2x2 frosted KPI sparkline tiles), 'notification_stack' (stacked 3D alert toasts), 'iam_security_matrix' (RBAC allow/deny & PII lock), 'api_request_card' (POST /v1 -> 200 OK JSON), 'roadmap_timeline' (vertical CI/CD milestone rail), 'flashcard_flip' (Myth vs Truth card), 'scoreboard_leaderboard' (ranked #1/#2/#3 leaderboard), plus 'file_transfer', 'laptop_demo', 'before_after_slider', 'bento_grid', 'marker_draw', 'tunnel_helix', 'extrude_stat', 'page_scroll', 'browser_highlight', 'code_snippet', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'sql_table', 'venn', 'tree', 'funnel', 'mistake_diff'."
         + length_rule + narration_rule + "\n"
         "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
         "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
@@ -1400,6 +1400,18 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
 
 
 _CREATIVE_CARD_POOL: Tuple[str, ...] = (
+    "mobile_app_mockup",
+    "kpi_glass_card",
+    "pr_diff_card",
+    "prompt_agent_card",
+    "notification_stack",
+    "api_request_card",
+    "roadmap_timeline",
+    "iam_security_matrix",
+    "chat_thread",
+    "mcq_quiz_card",
+    "flashcard_flip",
+    "scoreboard_leaderboard",
     "file_transfer",
     "bento_grid",
     "laptop_demo",
@@ -1542,6 +1554,18 @@ def _resolve_meaning_visuals(
         is_bento = bool(re.search(r"\b(bento|modules|toolkit|features|components|tile grid)\b", probe)) and not is_star_structure
         is_tunnel = bool(re.search(r"\b(throughput|concurrency|distributed layers|scale|helix|parallel stream)\b", probe)) and not is_star_structure
         is_extrude = bool(re.search(r"\b(\d+(?:x|ms|k|\+)|speedup|faster)\b", probe)) and not is_star_structure and not is_perf_compare
+        is_mobile_mockup = bool(re.search(r"\b(mobile|phone|ios|android|smartphone|checkout app|push notification)\b", probe)) and not is_star_structure
+        is_chat_thread = bool(re.search(r"\b(chat|dialogue|conversation|interview|slack|reply|ask)\b", probe)) and not is_star_structure
+        is_pr_diff = bool(re.search(r"\b(pull request|pr merge|git diff|commit|branch|code review)\b", probe)) and not is_star_structure
+        is_mcq_quiz = bool(re.search(r"\b(quiz|mcq|poll|question|guess|which option)\b", probe)) and not is_star_structure
+        is_prompt_agent = bool(re.search(r"\b(prompt|claude|agent|tool call|copilot|llm)\b", probe)) and not is_star_structure
+        is_kpi_glass = bool(re.search(r"\b(kpi|glass|scorecard|uptime|sla|roi|telemetry)\b", probe)) and not is_star_structure
+        is_notif_stack = bool(re.search(r"\b(alert stack|notification|toast|incident|paging|pagerduty)\b", probe)) and not is_star_structure
+        is_iam_matrix = bool(re.search(r"\b(iam|rbac|zero trust|permission|masking|aes-256|pii|compliance)\b", probe)) and not is_star_structure
+        is_api_req = bool(re.search(r"\b(api|rest|webhook|endpoint|json|payload|http|status 200)\b", probe)) and not is_star_structure
+        is_roadmap_tl = bool(re.search(r"\b(ci/cd|cicd|roadmap|milestone|deploy|stage|airflow dag)\b", probe)) and not is_star_structure
+        is_flashcard = bool(re.search(r"\b(flashcard|misconception|myth vs|rule of thumb)\b", probe)) and not is_star_structure
+        is_scoreboard = bool(re.search(r"\b(leaderboard|rank|top 3|benchmark tier|winner)\b", probe)) and not is_star_structure
 
         # Validate explicit LLM visual_mode choices against spoken words so AI Director
         # never forces unrelated sql_table / tree / mistake_diff / venn onto concepts.
@@ -1608,11 +1632,47 @@ def _resolve_meaning_visuals(
                 ]
             elif is_tradeoff_vs and prev_vm != "side_by_side_vs":
                 inferred = "side_by_side_vs"
+            elif is_mobile_mockup and prev_vm != "mobile_app_mockup":
+                inferred = "mobile_app_mockup"
+            elif is_pr_diff and prev_vm != "pr_diff_card":
+                inferred = "pr_diff_card"
+            elif is_prompt_agent and prev_vm != "prompt_agent_card":
+                inferred = "prompt_agent_card"
+            elif is_iam_matrix and prev_vm != "iam_security_matrix":
+                inferred = "iam_security_matrix"
+            elif is_api_req and prev_vm != "api_request_card":
+                inferred = "api_request_card"
+            elif is_kpi_glass and prev_vm != "kpi_glass_card":
+                inferred = "kpi_glass_card"
+            elif is_mcq_quiz and prev_vm != "mcq_quiz_card":
+                inferred = "mcq_quiz_card"
+            elif is_chat_thread and prev_vm != "chat_thread":
+                inferred = "chat_thread"
+            elif is_notif_stack and prev_vm != "notification_stack":
+                inferred = "notification_stack"
+            elif is_roadmap_tl and prev_vm != "roadmap_timeline":
+                inferred = "roadmap_timeline"
+            elif is_flashcard and prev_vm != "flashcard_flip":
+                inferred = "flashcard_flip"
+            elif is_scoreboard and prev_vm != "scoreboard_leaderboard":
+                inferred = "scoreboard_leaderboard"
 
         if var_run >= 1 and not is_strict_lock and inferred not in _LOCKED_SEMANTIC_MODES:
             # Build ordered candidate pool tailored by topic signals + rotated by variation_run
             matched_cands: List[str] = []
             for flag, mode_name in (
+                (is_mobile_mockup, "mobile_app_mockup"),
+                (is_chat_thread, "chat_thread"),
+                (is_pr_diff, "pr_diff_card"),
+                (is_mcq_quiz, "mcq_quiz_card"),
+                (is_prompt_agent, "prompt_agent_card"),
+                (is_kpi_glass, "kpi_glass_card"),
+                (is_notif_stack, "notification_stack"),
+                (is_iam_matrix, "iam_security_matrix"),
+                (is_api_req, "api_request_card"),
+                (is_roadmap_tl, "roadmap_timeline"),
+                (is_flashcard, "flashcard_flip"),
+                (is_scoreboard, "scoreboard_leaderboard"),
                 (is_before_after, "before_after_slider"),
                 (is_browser_hl, "browser_highlight"),
                 (is_laptop_demo, "laptop_demo"),

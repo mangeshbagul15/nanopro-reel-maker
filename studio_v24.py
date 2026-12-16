@@ -96,6 +96,18 @@ TIMELINE_LANES: List[Tuple[str, str]] = [
 
 TIMELINE_VISUAL_MODELS: List[str] = [
     "auto",
+    "mobile_app_mockup",
+    "chat_thread",
+    "pr_diff_card",
+    "mcq_quiz_card",
+    "prompt_agent_card",
+    "kpi_glass_card",
+    "notification_stack",
+    "iam_security_matrix",
+    "api_request_card",
+    "roadmap_timeline",
+    "flashcard_flip",
+    "scoreboard_leaderboard",
     "file_transfer",
     "laptop_demo",
     "before_after_slider",
