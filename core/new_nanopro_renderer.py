@@ -308,13 +308,11 @@ def _static_scene_bg(
     # These manifest assets were previously selected and stored on each scene
     # but never composed into the actual video frame.
     if bg_asset:
-        img = _composite(img, _raster_svg(bg_asset, width, height, strip_text=True), alpha=118)
+        img = _composite(img, _raster_svg(bg_asset, width, height, strip_text=True), alpha=38)
     if motion_asset:
-        img = _composite(img, _raster_svg(motion_asset, width, height, strip_text=True), alpha=86)
+        img = _composite(img, _raster_svg(motion_asset, width, height, strip_text=True), alpha=24)
     if scene_visual_asset:
-        # Topic/layout schematic remains behind the opaque foreground UI so it
-        # adds visual detail without creating collisions with visible text.
-        img = _composite(img, _raster_svg(scene_visual_asset, width, height, strip_text=True), alpha=46)
+        img = _composite(img, _raster_svg(scene_visual_asset, width, height, strip_text=True), alpha=14)
     return img
 
 
@@ -707,15 +705,11 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
 
     def node_box(x: int, y: int, w: int, h: int, color: tuple[int, int, int], label: str, focused: bool = False) -> None:
         box = (x - w // 2, y - h // 2, x + w // 2, y + h // 2)
-        fill = _shade(color, 0.42) if focused else _shade(bg1, 1.15)
-        # Card shape follows the scene's presentation variant so consecutive
-        # scenes never share an identical card treatment.
+        fill = _shade(color, 0.36) if focused else _blend(bg0, bg1, 0.72)
         radius = {"brackets": 4, "underline": 10, "panel": 22}.get(style_variant, 16)
-        d.rounded_rectangle(box, radius=radius, fill=fill, outline=color, width=4 if focused else 2)
-        if style_variant == "underline":
-            d.line((box[0] + int(w * .08), box[3] - 5, box[2] - int(w * .08), box[3] - 5), fill=color, width=3)
-        # Scene icons are rendered in the consistent four-card rail below;
-        # keep node labels centred instead of reserving blank in-node slots.
+        d.rounded_rectangle(box, radius=radius, fill=fill, outline=color if focused else None, width=2 if focused else 0)
+        if style_variant == "underline" or focused:
+            d.line((box[0] + int(w * .10), box[3] - 4, box[2] - int(w * .10), box[3] - 4), fill=color, width=3)
         block_text(x, y, w, h, label, max(15, int(width * .015)))
 
     def travel(x1: int, y1: int, x2: int, y2: int, color: tuple[int, int, int], offset: float = 0.0) -> None:
@@ -750,10 +744,10 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     code_snip = str(vd.get("code_line") or "").strip()
     if is_database:
         panel = (bx0 + int(width * .025), by0 + int(height * .01), bx1 - int(width * .025), by1 - int(height * .015))
-        d.rounded_rectangle(panel, radius=22, fill=_blend(bg0, (12, 20, 36), 0.92), outline=_shade(a1, .75), width=3)
+        d.rounded_rectangle(panel, radius=22, fill=_blend(bg0, (12, 20, 36), 0.78), outline=None)
         box_sql_top = panel[1] + 16
         box_sql_bot = panel[1] + 16 + int(height * .062)
-        d.rounded_rectangle((panel[0] + 18, box_sql_top, panel[2] - 18, box_sql_bot), radius=12, fill=(14, 24, 40), outline=_shade(a2, .75), width=2)
+        d.rounded_rectangle((panel[0] + 18, box_sql_top, panel[2] - 18, box_sql_bot), radius=12, fill=(14, 24, 40), outline=None)
         qtext = code_snip or "SELECT key, COUNT(*) FROM events WHERE status='OK' GROUP BY key"
         q_font = font(max(14, int(width * .0145)), True)
         q_fit = _fit_pixels(d, qtext, q_font, panel[2] - panel[0] - 76, 64)
@@ -766,7 +760,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             selected = row == (active % max(1, len(node_labels[:4])))
             r_box = (panel[0] + 22, yy, panel[2] - 22, yy + row_h - 10)
             r_fill = _blend(bg0, a1, 0.24) if selected else _blend(bg0, bg1, 0.72)
-            d.rounded_rectangle(r_box, radius=12, fill=r_fill, outline=a1 if selected else _shade(a1, 0.38), width=3 if selected else 1)
+            d.rounded_rectangle(r_box, radius=12, fill=r_fill, outline=a1 if selected else None, width=2 if selected else 0)
             badge_txt = "ACTIVE" if selected else "STAGE"
             badge_font = font(max(11, int(width * .0115)), True)
             badge_txt = _fit_pixels(d, badge_txt, badge_font, int(width * .13), 12)
@@ -802,9 +796,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     elif archetype == "hero_alert_card":
         card_x0, card_x1 = bx0 + int(width * .02), bx1 - int(width * .02)
         card_y0, card_y1 = by0 + int(height * .015), by1 - int(height * .015)
-        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=28, fill=_blend(bg0, a2, 0.16), outline=a1, width=3)
+        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=28, fill=_blend(bg0, a2, 0.14), outline=None)
         badge_x1 = card_x0 + int(width * .28)
-        d.rounded_rectangle((card_x0 + 24, card_y0 + 24, badge_x1, card_y0 + int(height * .062)), radius=14, fill=_blend(bg0, a3, 0.32), outline=a3, width=2)
+        d.rounded_rectangle((card_x0 + 24, card_y0 + 24, badge_x1, card_y0 + int(height * .062)), radius=14, fill=_blend(bg0, a3, 0.28), outline=None)
         badge_font = font(max(12, int(width * .013)), True)
         badge_text = _fit_pixels(d, (domain_label or "KEY CONCEPT").upper(), badge_font, badge_x1 - card_x0 - 54, 32)
         d.text(((card_x0 + 24 + badge_x1) // 2, card_y0 + 24 + int(height * .062 - 24) // 2), badge_text, anchor="mm", font=badge_font, fill=white)
@@ -818,18 +812,18 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             cx0 = card_x0 + 24 + ci * (cw + cgap)
             focused_chip = ci == (active_step % n_chips)
             c_col = accents[ci % 4]
-            d.rounded_rectangle((cx0, chip_y, cx0 + cw, chip_y + int(height * .078)), radius=14, fill=_blend(bg0, c_col, 0.28 if focused_chip else 0.12), outline=c_col if focused_chip else _shade(c_col, 0.48), width=3 if focused_chip else 1)
+            d.rounded_rectangle((cx0, chip_y, cx0 + cw, chip_y + int(height * .078)), radius=14, fill=_blend(bg0, c_col, 0.28 if focused_chip else 0.13), outline=c_col if focused_chip else None, width=2 if focused_chip else 0)
             block_text(cx0 + cw // 2, chip_y + int(height * .039), cw - 12, int(height * .062), clab, max(16, int(width * .0175)), fill=white)
         if code_snip:
             cy_code = card_y1 - int(height * .065)
-            d.rounded_rectangle((card_x0 + 24, cy_code - 24, card_x1 - 24, cy_code + 24), radius=12, fill=(10, 18, 32), outline=_shade(a2, .6), width=2)
+            d.rounded_rectangle((card_x0 + 24, cy_code - 24, card_x1 - 24, cy_code + 24), radius=12, fill=(10, 18, 32), outline=None)
             code_font = font(max(14, int(width * .0145)), True)
             code_text = _fit_pixels(d, code_snip, code_font, card_x1 - card_x0 - 76, 88)
             d.text(((card_x0 + card_x1) // 2, cy_code), code_text, anchor="mm", font=code_font, fill=a3)
     elif archetype == "terminal_log_view":
         tx0, tx1 = bx0 + int(width * .02), bx1 - int(width * .02)
         ty0, ty1 = by0 + int(height * .01), by1 - int(height * .01)
-        d.rounded_rectangle((tx0, ty0, tx1, ty1), radius=20, fill=(7, 13, 24), outline=_shade(a1, .75), width=3)
+        d.rounded_rectangle((tx0, ty0, tx1, ty1), radius=20, fill=(7, 13, 24), outline=None)
         hdr_h = int(height * .056)
         d.rounded_rectangle((tx0, ty0, tx1, ty0 + hdr_h), radius=18, fill=_blend((7, 13, 24), a1, 0.18))
         for i, col in enumerate((a3, a2, a1)):
@@ -846,7 +840,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             status = "ACTIVE" if active_row else ("DONE" if i < active_step else "NEXT")
             color = a1 if active_row else (a3 if i < active_step else muted)
             if active_row:
-                d.rounded_rectangle((tx0 + 18, yy, tx1 - 18, yy + row_span - 18), radius=12, fill=_blend((7, 13, 24), a1, 0.18), outline=_shade(a1, 0.65), width=2)
+                d.rounded_rectangle((tx0 + 18, yy, tx1 - 18, yy + row_span - 18), radius=12, fill=_blend((7, 13, 24), a1, 0.20), outline=None)
             status_font = font(max(13, int(width * .014)), True)
             status_text = _fit_pixels(d, f"{i + 1:02d}  {status}", status_font, int(width * .16), 24)
             status_x = tx0 + 34
@@ -862,7 +856,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     elif archetype == "checklist_takeaway":
         card_x0, card_x1 = bx0 + int(width * .025), bx1 - int(width * .025)
         card_y0, card_y1 = by0 + int(height * .015), by1 - int(height * .015)
-        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=26, fill=_blend(bg0, a1, 0.15), outline=a1, width=3)
+        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=26, fill=_blend(bg0, a1, 0.14), outline=None)
         checklist_title_font = font(max(19, int(width * .020)), True)
         checklist_title = _fit_pixels(d, title, checklist_title_font, card_x1 - card_x0 - 56, 42)
         d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .050)), checklist_title, anchor="mm", font=checklist_title_font, fill=white)
@@ -879,13 +873,13 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     elif archetype == "cta_summary_card":
         card_x0, card_x1 = bx0 + int(width * .03), bx1 - int(width * .03)
         card_y0, card_y1 = by0 + int(height * .02), by1 - int(height * .02)
-        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=30, fill=_blend(bg0, a2, 0.22), outline=a3, width=3)
+        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=30, fill=_blend(bg0, a2, 0.18), outline=None)
         d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .055)), "KEY TAKEAWAYS", anchor="mm", font=font(max(18, int(width * .020)), True), fill=a3)
         block_text((card_x0 + card_x1) // 2, card_y0 + int(height * .14), int((card_x1 - card_x0) * .86), int(height * .10), title, max(23, int(width * .026)))
         items = node_labels[:3]
         for ci, clab in enumerate(items):
             yy = card_y0 + int(height * .235) + ci * int(height * .055)
-            d.rounded_rectangle((card_x0 + 28, yy - 20, card_x1 - 28, yy + 20), radius=12, fill=_blend(bg0, accents[ci % 4], 0.22), outline=accents[ci % 4], width=2)
+            d.rounded_rectangle((card_x0 + 28, yy - 20, card_x1 - 28, yy + 20), radius=12, fill=_blend(bg0, accents[ci % 4], 0.20), outline=None)
             takeaway_font = font(max(15, int(width * .016)), True)
             takeaway_text = _fit_pixels(d, clab, takeaway_font, card_x1 - card_x0 - 84, 40)
             d.text(((card_x0 + card_x1) // 2, yy), takeaway_text, anchor="mm", font=takeaway_font, fill=white)
@@ -944,7 +938,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             y = hcy + int(rad * math.sin(ang))
             node_box(x, y, int(width * .21), int(height * .062), accents[i % 4], node_labels[i], i == active_step)
         hw, hh = int(width * .27), int(height * .092)
-        d.rounded_rectangle((hcx - hw // 2, hcy - hh // 2, hcx + hw // 2, hcy + hh // 2), radius=18, fill=_shade(a1, .34), outline=a1, width=4)
+        d.rounded_rectangle((hcx - hw // 2, hcy - hh // 2, hcx + hw // 2, hcy + hh // 2), radius=18, fill=_shade(a1, .34), outline=a1, width=2)
         hub_font = font(max(15, int(width * .015)), True)
         hub_text = _fit_pixels(d, domain_label or title, hub_font, hw - 24, 40)
         d.text((hcx, hcy), hub_text, anchor="mm", font=hub_font, fill=white)
@@ -958,7 +952,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             y = y0 + i * (lh + gap)
             focused = i == active_step
             color = accents[i % 4]
-            d.rounded_rectangle((cx - lw // 2, y - lh // 2, cx + lw // 2, y + lh // 2), radius=14, fill=_shade(color, .34) if focused else _shade(bg1, 1.2), outline=color, width=4 if focused else 2)
+            d.rounded_rectangle((cx - lw // 2, y - lh // 2, cx + lw // 2, y + lh // 2), radius=14, fill=_shade(color, .34) if focused else _blend(bg0, bg1, .72), outline=color if focused else None, width=2 if focused else 0)
             layer_font = font(max(15, int(width * .015)), True)
             layer_text = _fit_pixels(d, node_labels[i], layer_font, lw - 40, 32)
             d.text((cx, y), layer_text, anchor="mm", font=layer_font, fill=white)
@@ -975,8 +969,8 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             col = accents[i % 4]
             focused = i == active_step % cols
             d.rounded_rectangle((x0, top, x0 + col_w, bot), radius=18,
-                                fill=_shade(col, .30) if focused else _shade(bg1, 1.15),
-                                outline=col, width=4 if focused else 2)
+                                fill=_shade(col, .30) if focused else _blend(bg0, bg1, .75),
+                                outline=col if focused else None, width=2 if focused else 0)
             d.rounded_rectangle((x0, top, x0 + col_w, top + int(height * .045)), radius=14, fill=_shade(col, .5))
             block_text(x0 + col_w // 2, (top + bot) // 2 + int(height * .01), col_w, bot - top - int(height * .06), labels_c[i], max(14, int(width * .015)))
             if cols == 2 and i == 0:
@@ -1069,7 +1063,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             color={"failed":(248,113,113),"error":(248,113,113),"warning":(251,191,36),"retry":(251,191,36),"quarantine":(248,113,113),"success":(52,211,153),"verified":(52,211,153)}.get(state,accents[i%len(accents)])
             focused = node is active_node or i==active_step
             fill=_shade(color,.30 if focused else .17)
-            d.rounded_rectangle((x-box_w//2,y-box_h//2,x+box_w//2,y+box_h//2),radius=16,fill=fill,outline=color,width=4 if focused else 2)
+            d.rounded_rectangle((x-box_w//2,y-box_h//2,x+box_w//2,y+box_h//2),radius=16,fill=fill,outline=color if focused else None,width=2 if focused else 0)
             if word_sync and (str(node.get("id")) == word_sync.get("target") or str(node.get("label", "")).lower().find(str(word_sync.get("term", "")).lower()) >= 0 or (focused and not word_sync.get("target"))):
                 pulse = float(word_sync.get("intensity", .7))
                 ring = int(width * (.018 + .026 * pulse))
@@ -1129,8 +1123,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         img = _apply_scene_motion(img, motion_profile, accents, p, scene_idx, width, height)
     d = ImageDraw.Draw(img)
 
-    # Show all four distinct manifest icons on every scene, including layouts
-    # (hero/terminal/checklist) that do not create node-attached icon positions.
+    # Render the four topic icons cleanly without repetitive bordered card frames.
     if icons:
         rail_w = int(width * .90)
         gap = max(3, int(width * .012))
@@ -1141,43 +1134,32 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         for icon_idx, icon_path in enumerate(icons[:4]):
             x0 = rail_x + icon_idx * (slot_w + gap)
             color = accents[icon_idx % len(accents)]
-            d.rounded_rectangle(
-                (x0, rail_y, x0 + slot_w, rail_y + rail_h),
-                radius=max(6, int(width * .014)),
-                fill=_blend(bg0, color, .28),
-                outline=color,
-                width=max(1, int(width * .002)),
-            )
             icon_size = max(12, min(int(width * .038), int(slot_w * .32)))
+            icon_cx = x0 + int(slot_w * .19)
+            icon_cy = rail_y + rail_h // 2
+            pad_r = max(10, icon_size // 2 + 7)
+            d.ellipse((icon_cx - pad_r, icon_cy - pad_r, icon_cx + pad_r, icon_cy + pad_r), fill=_blend(bg0, color, .26))
             art = _raster_svg(icon_path, icon_size, icon_size, "#%02X%02X%02X" % color)
             if art is not None:
-                img = _paste_scaled(img, art, x0 + int(slot_w * .19), rail_y + rail_h // 2, target_w=icon_size)
+                img = _paste_scaled(img, art, icon_cx, icon_cy, target_w=icon_size)
                 d = ImageDraw.Draw(img)
             label = node_labels[icon_idx % len(node_labels)] if node_labels else f"ICON {icon_idx + 1}"
             label_font = font(max(9, int(width * .012)), True)
             label_x = x0 + int(slot_w * .36)
             label_w = slot_w - (label_x - x0) - max(3, int(width * .012))
             label = _fit_pixels(d, label, label_font, label_w, 20)
-            d.text((label_x, rail_y + rail_h // 2), label, anchor="lm", font=label_font, fill=white)
+            d.text((label_x, icon_cy), label, anchor="lm", font=label_font, fill=white)
 
-    # The selected caption UI is the live subtitle card: its phrase is taken
-    # from the current voice-aligned beat and changes as the spoken beat advances.
-    panel_w = int(width * .90)
-    panel_h = max(36, int(height * .082))
-    panel_y = int(height * .825)
-    caption_art = _raster_svg(caption_asset, panel_w, panel_h, strip_text=True) if caption_asset else None
-    if caption_art is not None:
-        img = _paste_scaled(img, caption_art, width // 2, panel_y + panel_h // 2, target_w=panel_w, alpha=238)
-        d = ImageDraw.Draw(img)
-    else:
-        d.rounded_rectangle(
-            ((width - panel_w) // 2, panel_y, (width + panel_w) // 2, panel_y + panel_h),
-            radius=max(8, int(width * .018)),
-            fill=_blend(bg0, a1, .30),
-            outline=a1,
-            width=max(1, int(width * .002)),
-        )
+    # Bottom karaoke zone: keep completely borderless when ASS karaoke burns on top;
+    # only render standalone frame preview caption when _ass_karaoke_active is False.
     if not scene.get("_ass_karaoke_active"):
+        panel_w = int(width * .90)
+        panel_h = max(36, int(height * .082))
+        panel_y = int(height * .825)
+        caption_art = _raster_svg(caption_asset, panel_w, panel_h, strip_text=True) if caption_asset else None
+        if caption_art is not None:
+            img = _paste_scaled(img, caption_art, width // 2, panel_y + panel_h // 2, target_w=panel_w, alpha=200)
+            d = ImageDraw.Draw(img)
         caption_text = str(beat.get("trigger_text") or beat.get("callout_text") or scene.get("narration") or subtitle).strip()
         caption_font = font(max(11, int(width * .016)), True)
         caption_text = _fit_pixels(d, caption_text, caption_font, int(panel_w * .84), 72)
