@@ -1981,6 +1981,8 @@ else:
     frame_uri = None
 
 total_duration = sum(float(r.get("duration", 0) or 0) for r in rows)
+hero_card_count = sum(1 for r in rows if str(r.get("visual_mode") or "").startswith("public_hero_") or r.get("repository_asset_path"))
+repository_3d_card_count = sum(1 for r in rows if str(r.get("repository_asset_kind") or "").lower() == "3d")
 res_label = f"{out_w}x{out_h}"
 monitor, monitor_rows = monitor_snapshot(timeline, st.session_state.get("result"), st.session_state.get("logs") or [])
 
@@ -2000,6 +2002,8 @@ with center:
   <span class="np-crumb-active">{esc(live_project.get("name") or topic_project_name(topic))}</span></div>
   <div class="np-chips">
     <span class="np-chip">{len(rows)} Scenes</span>
+    <span class="np-chip">{hero_card_count} Main Visual / Hero Cards</span>
+    {f'<span class="np-chip ok">{repository_3d_card_count} 3D Repo Cards</span>' if repository_3d_card_count else ''}
     <span class="np-chip">{total_duration:.1f}s</span>
     {_var_chip}
     <span class="np-chip">{res_label}</span>

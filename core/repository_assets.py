@@ -19,6 +19,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 CACHE_DIR = BASE_DIR / "assets" / "repository_cache"
 _ALLOWED = {".svg", ".png", ".jpg", ".jpeg", ".webp", ".glb", ".gltf", ".fbx", ".obj"}
 _HERO_ALLOWED = {".svg", ".png", ".jpg", ".jpeg", ".webp"}
+_THREE_D_ALLOWED = {".glb", ".gltf", ".fbx", ".obj"}
 
 
 def normalize_github_repo(value: str) -> str:
@@ -151,8 +152,19 @@ def _asset_relevance(path: str, topic: str) -> tuple[int, int]:
     return positive, penalty
 
 
-def choose_repository_asset(repo_url: str, topic: str, scene_index: int = 0, hero_only: bool = True) -> Dict[str, Any]:
-    """Choose and cache a stable repository asset based on repo + topic + scene."""
+def choose_repository_asset(
+    repo_url: str,
+    topic: str,
+    scene_index: int = 0,
+    hero_only: bool = True,
+    prefer_3d: bool = False,
+) -> Dict[str, Any]:
+    """Choose and cache a stable repository asset based on repo + topic + scene.
+
+    Repository-card mode can include real 3D model files. When ``prefer_3d`` is
+    enabled, a supported model wins whenever the selected repositories contain
+    one, instead of silently selecting the first SVG/PNG hero asset.
+    """
     repositories = normalize_github_repos(repo_url)
     if not repositories:
         return {"repo_url": "", "error": "Enter at least one valid public GitHub repository URL.", "asset": None, "assets_found": 0}
@@ -175,11 +187,35 @@ def choose_repository_asset(repo_url: str, topic: str, scene_index: int = 0, her
         # Prefer neutral illustrations over obvious account/e-commerce artwork.
         lowest_penalty = min(penalty for _, _, penalty in scored)
         ranked = [row for row in scored if row[2] == lowest_penalty]
-    ranked.sort(key=lambda row: str(row[0].get("path") or "").lower())
+        if prefer_3d:
+            model_ranked = [
+                row for row in ranked
+                if Path(str(row[0].get("path") or "")).suffix.lower() in _THREE_D_ALLOWED
+                or row[0].get("kind") == "3d"
+            ]
+            if model_ranked:
+                ranked = model_ranked
+    # Keep both formats eligible for topic-specific matches, but make a model
+    # win deterministic ties so 3D cards are actually exercised.
+    ranked.sort(
+        key=lambda row: (
+            0 if prefer_3d and (Path(str(row[0].get("path") or "")).suffix.lower() in _THREE_D_ALLOWED or row[0].get("kind") == "3d") else 1,
+            str(row[0].get("path") or "").lower(),
+        )
+    )
     digest = hashlib.sha256(f"{'|'.join(repositories)}|{str(topic).strip().lower()}|{int(scene_index)}".encode()).hexdigest()
     item = ranked[int(digest[:8], 16) % len(ranked)][0]
     try:
         local_path = _download_asset(item, str(item.get("repository_url") or repositories[0]))
     except Exception as exc:
         return {"repo_url": "|".join(repositories), "error": str(exc)[:240], "asset": None, "assets_found": len(candidates)}
-    return {"repo_url": "|".join(repositories), "error": "", "asset": {**item, "local_path": local_path}, "assets_found": len(candidates)}
+    return {
+        "repo_url": "|".join(repositories),
+        "error": "",
+        "asset": {
+            **item,
+            "local_path": local_path,
+            "asset_kind": "3d" if Path(str(item.get("path") or "")).suffix.lower() in _THREE_D_ALLOWED or item.get("kind") == "3d" else "hero",
+        },
+        "assets_found": len(candidates),
+    }

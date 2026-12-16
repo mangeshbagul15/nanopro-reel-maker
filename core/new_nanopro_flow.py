@@ -2154,7 +2154,13 @@ def generate_new_timeline(
                     )
                 ).strip() or text
                 hero_data["repository_asset_query"] = semantic_query[:700]
-                repo_pick = choose_repository_asset(repository_sources, semantic_query, scene_index=scene_index, hero_only=True)
+                repo_pick = choose_repository_asset(
+                    repository_sources,
+                    semantic_query,
+                    scene_index=scene_index,
+                    hero_only=False,
+                    prefer_3d=True,
+                )
                 hero_data["repository_source"] = repository_source
                 hero_data["repository_sources"] = repository_sources
                 hero_data["repository_assets_found"] = int(repo_pick.get("assets_found") or 0)
@@ -2162,6 +2168,7 @@ def generate_new_timeline(
                 if repo_pick.get("asset"):
                     hero_data["public_hero_asset"] = str(repo_pick["asset"].get("local_path") or "")
                     hero_data["public_hero_asset_path"] = str(repo_pick["asset"].get("path") or "")
+                    hero_data["repository_asset_kind"] = str(repo_pick["asset"].get("asset_kind") or repo_pick["asset"].get("kind") or "hero")
                     hero_data["public_hero_source"] = str(repo_pick["asset"].get("repository_url") or repository_source)
                 else:
                     hero_data["repository_asset_error"] = str(repo_pick.get("error") or "No repository image asset found")

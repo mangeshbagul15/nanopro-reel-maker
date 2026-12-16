@@ -870,6 +870,72 @@ def _cached_clay_sprite(rel_path: str, max_dim: int) -> Optional[Image.Image]:
         return None
 
 
+@lru_cache(maxsize=48)
+def _load_repository_mesh(path: str) -> Optional[tuple]:
+    """Load a repository model once and return normalized vertices/faces."""
+    try:
+        import trimesh
+        loaded = trimesh.load(path, force="scene", process=False)
+        if isinstance(loaded, trimesh.Scene):
+            meshes = [g for g in loaded.geometry.values() if hasattr(g, "vertices") and hasattr(g, "faces")]
+            if not meshes:
+                return None
+            mesh = trimesh.util.concatenate(meshes)
+        else:
+            mesh = loaded
+        vertices = np.asarray(mesh.vertices, dtype=float)
+        faces = np.asarray(mesh.faces, dtype=int)
+        if vertices.size == 0 or faces.size == 0:
+            return None
+        if len(faces) > 18000:
+            faces = faces[:: max(1, len(faces) // 18000)][:18000]
+        center = (vertices.min(axis=0) + vertices.max(axis=0)) / 2.0
+        vertices = vertices - center
+        radius = float(np.max(np.linalg.norm(vertices, axis=1))) or 1.0
+        return vertices / radius, faces
+    except Exception:
+        return None
+
+
+def _repository_3d_preview(path: str, width: int, height: int, progress: float, accent: tuple[int, int, int]) -> Optional[Image.Image]:
+    """Project a repository mesh into a lit, slowly rotating RGBA card preview."""
+    if not path or not Path(path).exists() or not _HAS_NUMPY:
+        return None
+    model = _load_repository_mesh(str(path))
+    if not model:
+        return None
+    vertices, faces = model
+    angle = (float(progress) * 2.0 - 0.35) * math.pi
+    ca, sa = math.cos(angle), math.sin(angle)
+    rot = vertices.copy()
+    x, z = rot[:, 0].copy(), rot[:, 2].copy()
+    rot[:, 0] = x * ca - z * sa
+    rot[:, 2] = x * sa + z * ca
+    pitch = -0.22
+    y, zz = rot[:, 1].copy(), rot[:, 2].copy()
+    rot[:, 1] = y * math.cos(pitch) - zz * math.sin(pitch)
+    rot[:, 2] = y * math.sin(pitch) + zz * math.cos(pitch)
+    scale = min(width, height) * 0.34
+    px = rot[:, 0] * scale + width / 2.0
+    py = -rot[:, 1] * scale + height / 2.0
+    canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(canvas, "RGBA")
+    light = np.array([0.35, 0.75, 0.6])
+    ordered = []
+    for face in faces:
+        pts = rot[face]
+        normal = np.cross(pts[1] - pts[0], pts[2] - pts[0])
+        norm = float(np.linalg.norm(normal)) or 1.0
+        shade = max(0.18, min(1.0, 0.45 + float(np.dot(normal / norm, light))))
+        ordered.append((float(pts[:, 2].mean()), face, shade))
+    for _, face, shade in sorted(ordered, key=lambda row: row[0]):
+        poly = [(int(px[i]), int(py[i])) for i in face]
+        fill = tuple(max(0, min(255, int(c * shade))) for c in accent) + (235,)
+        draw.polygon(poly, fill=fill)
+        draw.line(poly + [poly[0]], fill=(220, 240, 255, 105), width=max(1, int(scale / 180)))
+    return canvas
+
+
 def _draw_code_snippet_card(
     img: Image.Image,
     panel: tuple[int, int, int, int],
@@ -3485,7 +3551,12 @@ def _render_topic_stage(
                 drift_x += math.sin(p * math.pi * 12.0) * width * 0.012 * word_intensity
             art_w = max(80, int(width * 0.72 * motion_zoom))
             art_h = max(80, int((bottom - top) * 0.66 * motion_zoom))
-            art = _raster_svg(public_path, art_w, art_h, strip_text=False)
+            is_repository_3d = str(vd.get("repository_asset_kind") or "").lower() == "3d" or Path(public_path).suffix.lower() in {".glb", ".gltf", ".fbx", ".obj"}
+            art = (
+                _repository_3d_preview(public_path, art_w, art_h, p, a3)
+                if is_repository_3d
+                else _raster_svg(public_path, art_w, art_h, strip_text=False)
+            )
             if art is not None:
                 art.thumbnail((art_w, art_h), Image.Resampling.LANCZOS)
                 art_x = int((width - art.width) // 2 + drift_x)
@@ -3495,7 +3566,7 @@ def _render_topic_stage(
                 art_y = max(top + 64, min(bottom - art.height - 18, art_y))
                 strict.alpha_composite(art, (art_x, art_y))
             sd = ImageDraw.Draw(strict)
-            badge = str(vd.get("public_hero_label") or "PUBLIC REPOSITORY CARD")[:32]
+            badge = str(vd.get("public_hero_label") or ("3D REPOSITORY CARD" if is_repository_3d else "PUBLIC REPOSITORY CARD"))[:32]
             sd.text((margin_x + 26, top + 22), badge, fill=(*a3, 255), font=font(max(13, int(width * 0.014)), True))
             # A small animated beat indicator makes the audio-driven motion
             # visible even when the source illustration has a large flat area.
