@@ -1766,6 +1766,7 @@ def _align_scenes_to_continuous_words(
         s_copy["start_time"] = round(st_t, 3)
         s_copy["end_time"] = round(en_t, 3)
         s_copy["duration"] = round(en_t - st_t, 3)
+        s_copy["audio_duration_sec"] = s_copy["duration"]
         aligned.append(s_copy)
     return aligned
 
@@ -1779,57 +1780,49 @@ def _synthesize_continuous_voiceover(
     pitch: str = "+2Hz",
     run_tag: str = "",
 ) -> Optional[Tuple[Path, List[Dict[str, Any]], List[Dict[str, Any]]]]:
-    """Synthesize scenes as 1-2 flowing conversational passages and align scenes on spoken word boundaries."""
+    """Synthesize conversational per-scene Edge-TTS segments with tight breath trims so voice stays fluid AND cuts align 100% with every scene."""
+    from concurrent.futures import ThreadPoolExecutor
+
     clean_voice = str(voice or DEFAULT_VOICE).replace("edge:", "").split("|", 1)[0].strip() or DEFAULT_VOICE
     n = len(scenes)
-    # Prepare natural continuous clauses (preserve ?, !, or convert dangling hard stops to soft breath space)
-    clauses: List[str] = []
-    for idx, txt in enumerate(scene_texts):
-        part = re.sub(r"\s+", " ", re.sub(r"\[pause\]", ", ", str(txt or ""), flags=re.IGNORECASE)).strip()
-        if idx < n - 1 and part.endswith((".", "।")):
-            part = part[:-1] + ","
-        clauses.append(part)
+    fallback_lang = "hi" if "hi-in-" in clean_voice.lower() else ("mr" if "mr-in-" in clean_voice.lower() else "en")
+    chunk_paths: List[Path] = [OUTPUT_DIR / f"voice_flow_{run_tag}_{idx:02d}.mp3" for idx in range(n)]
 
-    # Group into 1 continuous paragraph (<= 110 words) or 2 balanced halves for natural breath flow
-    total_w = sum(len(c.split()) for c in clauses)
-    groups: List[str]
-    if total_w <= 110 or n <= 6:
-        groups = [" ".join(c for c in clauses if c)]
-    else:
-        mid = n // 2
-        groups = [
-            " ".join(c for c in clauses[:mid] if c),
-            " ".join(c for c in clauses[mid:] if c),
-        ]
+    def _synth_scene_flow(idx: int) -> Tuple[int, bool]:
+        txt = re.sub(r"\s+", " ", re.sub(r"\[pause\]", ", ", str(scene_texts[idx] or ""), flags=re.IGNORECASE)).strip()
+        if idx < n - 1 and txt.endswith((".", "।")):
+            txt = txt[:-1] + ","
+        cp = chunk_paths[idx]
+        cleaned = _clean_tts_text(txt, preserve_pauses=False, voice=clean_voice)
+        if not cleaned:
+            return idx, False
+        ok = False
+        try:
+            ok = bool(asyncio.run(_edge_tts_save_with_retry(
+                cleaned, clean_voice, cp, rate=rate, pitch=pitch, min_bytes=900,
+            )))
+        except Exception:
+            ok = False
+        if not ok:
+            ok = bool(_google_tts_fallback(txt, cp, fallback_lang))
+        if not ok or not cp.exists() or cp.stat().st_size < 700:
+            return idx, False
+        # Trim dead leading/trailing Edge-TTS padding tightly so adjacent scenes flow naturally without long pauses
+        _trim_tts_edge_silence(cp, keep_start_sec=0.025, keep_tail_sec=0.075 if idx < n - 1 else 0.14)
+        return idx, True
 
-    chunk_paths: List[Path] = []
-    ok_all = True
     try:
-        for gi, g_text in enumerate(groups):
-            if not g_text.strip():
-                continue
-            cp = OUTPUT_DIR / f"voice_flow_{run_tag}_{gi}.mp3"
-            cleaned_g = _clean_tts_text(g_text, preserve_pauses=False, voice=clean_voice)
-            if not cleaned_g:
-                ok_all = False
-                break
-            synth_ok = False
-            try:
-                synth_ok = bool(asyncio.run(_edge_tts_save_with_retry(
-                    cleaned_g, clean_voice, cp, rate=rate, pitch=pitch, min_bytes=1200,
-                )))
-            except Exception:
-                synth_ok = False
-            if not synth_ok:
-                synth_ok = bool(_google_tts_fallback(g_text, cp, "hi" if "hi-in-" in clean_voice.lower() else ("mr" if "mr-in-" in clean_voice.lower() else "en")))
-            if not synth_ok or not cp.exists() or cp.stat().st_size < 1000:
-                ok_all = False
-                break
-            _trim_tts_edge_silence(cp, keep_start_sec=0.04, keep_tail_sec=0.14)
-            chunk_paths.append(cp)
-
-        if not ok_all or not chunk_paths:
+        results = []
+        if n > 1:
+            with ThreadPoolExecutor(max_workers=min(4, n)) as ex:
+                results = list(ex.map(_synth_scene_flow, range(n)))
+        else:
+            results = [_synth_scene_flow(0)]
+        if not results or not all(ok for _, ok in results):
             return None
+
+        # Measure each scene's EXACT rendered audio duration before concatenating
+        raw_durs = [max(0.25, float(get_audio_duration(cp) or 0.0)) for cp in chunk_paths]
 
         concat_cmd = [str(FFMPEG_EXE), "-y"]
         norm_parts, seq_labels = [], []
@@ -1846,24 +1839,52 @@ def _synthesize_continuous_voiceover(
         if res.returncode != 0 or not final_audio_path.exists() or final_audio_path.stat().st_size < 1000:
             return None
 
-        total_audio_duration = get_audio_duration(final_audio_path)
+        total_audio_duration = float(get_audio_duration(final_audio_path) or 0.0)
         if total_audio_duration <= 0.2:
-            return None
+            total_audio_duration = sum(raw_durs)
 
-        hint_texts = [(sc.get("narration_hinglish") or sc.get("narration") or "").strip() for sc in scenes]
+        # Scale slightly ONLY for MP3 encoder framing discrepancy (never shifting scene cuts away from voice)
+        dur_sum = max(0.25, sum(raw_durs))
+        scale_f = total_audio_duration / dur_sum if 0.85 <= (total_audio_duration / dur_sum) <= 1.15 else 1.0
+        scenes_with_timestamps: List[Dict[str, Any]] = []
+        cursor = 0.0
+        for i, sc in enumerate(scenes):
+            dur = round(max(0.25, raw_durs[i] * scale_f), 3)
+            en_t = round(total_audio_duration, 3) if i == n - 1 else round(cursor + dur, 3)
+            dur_actual = round(max(0.25, en_t - cursor), 3)
+            s_copy = dict(sc)
+            s_copy["start_time"] = round(cursor, 3)
+            s_copy["end_time"] = round(cursor + dur_actual, 3)
+            s_copy["duration"] = dur_actual
+            s_copy["audio_duration_sec"] = dur_actual
+            scenes_with_timestamps.append(s_copy)
+            cursor += dur_actual
+
+        hint_texts = [(sc.get("narration_hinglish") or sc.get("narration") or "").strip() for sc in scenes_with_timestamps]
         combined_prompt = re.sub(r"\[pause\]", " ", " ".join(hint_texts), flags=re.IGNORECASE)[:750]
         try:
             word_timestamps = _extract_word_timestamps(final_audio_path, prompt_hint=combined_prompt)
         except Exception as e:
-            print(f"[Voice] Continuous Whisper notice ({e}), using proportional timestamps...")
+            print(f"[Voice] Continuous Whisper notice ({e}), using scene-exact timestamps...")
             word_timestamps = []
 
-        scenes_with_timestamps = _align_scenes_to_continuous_words(
-            scenes, scene_texts, word_timestamps, total_audio_duration,
-        )
         expected_cnt = sum(len(re.sub(r"\[pause\]", " ", (sc.get("narration_hinglish") or sc.get("narration") or ""), flags=re.IGNORECASE).split()) for sc in scenes_with_timestamps)
         if len(word_timestamps) < max(3, int(expected_cnt * 0.55)):
             word_timestamps = _generate_fallback_word_timestamps(scenes_with_timestamps)
+        else:
+            healed_words: List[Dict[str, Any]] = []
+            for sc in scenes_with_timestamps:
+                st_t = float(sc.get("start_time", 0.0))
+                en_t = float(sc.get("end_time", 0.0))
+                sc_script = re.sub(r"\[pause\]", " ", (sc.get("narration_hinglish") or sc.get("narration") or ""), flags=re.IGNORECASE).strip()
+                sc_exp = len([w for w in sc_script.split() if any(ch.isalnum() for ch in w)])
+                sc_ws = [w for w in word_timestamps if st_t - 0.12 <= float(w.get("start", 0.0)) < en_t - 0.02]
+                if sc_exp >= 4 and len(sc_ws) < int(sc_exp * 0.58):
+                    healed_words.extend(_generate_fallback_word_timestamps([sc]))
+                else:
+                    healed_words.extend(sc_ws)
+            if len(healed_words) >= len(word_timestamps):
+                word_timestamps = healed_words
 
         from core.subtitles import normalize_hinglish_subtitle_words
         word_timestamps = normalize_hinglish_subtitle_words(word_timestamps, aligned_scenes=scenes_with_timestamps)
