@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import io
+import hashlib
 import math
 import re
 from contextvars import ContextVar
@@ -895,6 +896,166 @@ def _load_repository_mesh(path: str) -> Optional[tuple]:
         return vertices / radius, faces
     except Exception:
         return None
+
+
+def _repository_vfx_card(
+    base: Image.Image,
+    public_path: str,
+    source_repo: str,
+    title: str,
+    label: str,
+    width: int,
+    height: int,
+    progress: float,
+    scene_idx: int,
+    total_scenes: int,
+    accent: tuple[int, int, int],
+    accent2: tuple[int, int, int],
+    is_3d: bool,
+    word_action: str = "focus",
+    word_intensity: float = 0.0,
+) -> Image.Image:
+    """Compose a repository asset as a deterministic VFX/motion-industry card.
+
+    This is intentionally a compositor, not a decorative fallback: the source
+    asset remains the hero while depth layers, volumetric light, particles,
+    bloom, contact grounding, motion trails and readable metadata are rendered
+    around it. All variation is seeded from the scene and asset path so a reel
+    is reproducible frame-to-frame and across renders.
+    """
+    p = max(0.0, min(1.0, float(progress)))
+    seed_bytes = hashlib.sha256(f"{public_path}|{scene_idx}|{width}x{height}".encode("utf-8")).digest()
+    seed = int.from_bytes(seed_bytes[:8], "big")
+    def rnd(i: int) -> float:
+        return ((seed + i * 2654435761) % 1000003) / 1000003.0
+
+    out = base.convert("RGBA")
+    margin_x = int(width * .055)
+    top = int(height * .18)
+    bottom = int(height * .79)
+    card_w, card_h = width - 2 * margin_x, bottom - top
+
+    # Deep stage gradient plus two large, blurred light volumes.
+    stage = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(stage, "RGBA")
+    for y in range(top, bottom + 1):
+        t = (y - top) / max(1, bottom - top)
+        sd.line((margin_x, y, width - margin_x, y), fill=(7 + int(10*t), 17 + int(17*t), 35 + int(28*t), 244))
+    glow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glow, "RGBA")
+    for cx, cy, col, radius in (
+        (int(width*.30), int(height*.36), accent, int(width*.30)),
+        (int(width*.76), int(height*.62), accent2, int(width*.24)),
+    ):
+        gd.ellipse((cx-radius, cy-radius, cx+radius, cy+radius), fill=(*col, 72))
+    glow = glow.filter(ImageFilter.GaussianBlur(max(20, int(width*.08))))
+    stage.alpha_composite(glow)
+    out.alpha_composite(stage)
+
+    # Perspective grid and a restrained volumetric beam pass.
+    grid = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    q = ImageDraw.Draw(grid, "RGBA")
+    horizon = int(top + card_h*.48)
+    for i in range(-10, 11):
+        x = width//2 + i * int(width*.085)
+        q.line((width//2, horizon, x, bottom), fill=(*accent, 42), width=max(1, int(width*.0014)))
+    for j in range(7):
+        yy = horizon + int((bottom-horizon) * (j/6.0)**1.7)
+        q.line((margin_x+12, yy, width-margin_x-12, yy), fill=(150, 190, 220, 28), width=1)
+    beams = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(beams, "RGBA")
+    sweep = (p * 2.0 - .5) * width
+    bd.polygon([(sweep, top), (sweep + width*.10, top), (width*.82, bottom), (width*.70, bottom)], fill=(*accent, 30))
+    bd.polygon([(width-sweep, top), (width-sweep + width*.05, top), (width*.48, bottom), (width*.38, bottom)], fill=(*accent2, 20))
+    beams = beams.filter(ImageFilter.GaussianBlur(max(8, int(width*.018))))
+    grid.alpha_composite(beams)
+    out.alpha_composite(grid)
+
+    # Deterministic volumetric particles with a focus bias around the hero.
+    particles = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    pd = ImageDraw.Draw(particles, "RGBA")
+    phase = p * math.tau
+    for i in range(74):
+        x = margin_x + int(rnd(i*3) * card_w)
+        y = top + int(rnd(i*3+1) * card_h)
+        drift = math.sin(phase * (1.1 + rnd(i*3+2)*1.8) + i) * width * .012
+        x = int(x + drift)
+        r = max(1, int(width * (.0012 + rnd(i+31)*.0035)))
+        alpha = int(34 + 120 * (0.5 + 0.5*math.sin(phase*(1.0+rnd(i+47)*2.0)+i)))
+        col = accent if i % 3 else accent2
+        pd.ellipse((x-r, y-r, x+r, y+r), fill=(*col, alpha))
+    out.alpha_composite(particles.filter(ImageFilter.GaussianBlur(0.35)))
+
+    # Card glass and edge treatment are rendered before the hero for real depth.
+    glass = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glass, "RGBA")
+    gd.rounded_rectangle((margin_x, top, width-margin_x, bottom), radius=max(22, int(width*.035)), fill=(5, 13, 28, 174), outline=(*accent, 205), width=max(2, int(width*.004)))
+    gd.line((margin_x+20, top+int(card_h*.13), width-margin_x-20, top+int(card_h*.13)), fill=(255,255,255,38), width=1)
+    out.alpha_composite(glass)
+
+    # Contact shadow / pedestal anchors either the real mesh or the 2D artwork.
+    ground_y = int(top + card_h*.69)
+    shadow = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    shd = ImageDraw.Draw(shadow, "RGBA")
+    shd.ellipse((int(width*.25), ground_y-14, int(width*.75), ground_y+34), fill=(0, 0, 0, 210))
+    out.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(max(10, int(width*.018)))))
+
+    art_w = max(80, int(card_w*.73))
+    art_h = max(80, int(card_h*.66))
+    art = _repository_3d_preview(public_path, art_w, art_h, p, accent) if is_3d else _repository_raster_asset(public_path, art_w, art_h)
+    if art is not None:
+        art.thumbnail((art_w, art_h), Image.Resampling.LANCZOS)
+        bob = math.sin(phase + scene_idx*.7) * height*.012
+        action_x = {"forward": 1, "reverse": -1, "split": 0, "warning": .35, "connect": .65}.get(word_action, 0)
+        ax = int(width/2 + action_x * width*.028*word_intensity)
+        ay = int(top + card_h*.39 + bob + math.sin(phase*1.7)*height*.008)
+        ax = max(margin_x+18+art.width//2, min(width-margin_x-18-art.width//2, ax))
+        ay = max(top+int(card_h*.20)+art.height//2, min(ground_y-art.height//2+8, ay))
+        # Bloom behind silhouette, then a crisp source pass on top.
+        silhouette = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        silhouette.alpha_composite(art, (ax-art.width//2, ay-art.height//2))
+        alpha = silhouette.getchannel("A")
+        bloom = Image.new("RGBA", (width, height), (*accent, 0)); bloom.putalpha(alpha.filter(ImageFilter.GaussianBlur(max(8, int(width*.018)))))
+        out.alpha_composite(bloom)
+        # A thin moving echo communicates motion without duplicating the subject.
+        echo = art.copy(); echo.putalpha(echo.getchannel("A").point(lambda v: int(v*.16)))
+        trail_x = int(ax - math.sin(phase)*width*.045)
+        out.alpha_composite(echo, (trail_x-art.width//2, ay-art.height//2+int(height*.012)))
+        out.alpha_composite(art, (ax-art.width//2, ay-art.height//2))
+        fx = ImageDraw.Draw(out, "RGBA")
+        fx.ellipse((ax-art.width*.34, ground_y-6, ax+art.width*.34, ground_y+10), outline=(*accent, 125), width=max(1, int(width*.002)))
+    else:
+        fx = ImageDraw.Draw(out, "RGBA")
+        cx, cy = width//2, int(top+card_h*.42)
+        fx.rounded_rectangle((cx-int(width*.18), cy-int(height*.07), cx+int(width*.18), cy+int(height*.07)), radius=18, outline=(*accent, 210), width=3)
+        fx.text((cx, cy), "ASSET UNAVAILABLE", anchor="mm", fill=(225,235,250,230), font=_font(max(13, int(width*.014)), True))
+
+    # Scanning pass and restrained HUD, kept away from title/source readability.
+    hud = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    hd = ImageDraw.Draw(hud, "RGBA")
+    scan_y = int(top + card_h * (.16 + .60*p))
+    hd.line((margin_x+12, scan_y, width-margin_x-12, scan_y), fill=(*accent, 150), width=max(1, int(width*.002)))
+    for i in range(5):
+        xx = margin_x + 24 + i * int(card_w*.18)
+        hd.line((xx, top+18, xx, top+34), fill=(*accent2, 95), width=2)
+    out.alpha_composite(hud)
+    out = out.convert("RGB")
+    d = ImageDraw.Draw(out)
+    white = (232, 241, 252)
+    d.text((margin_x+26, int(height*.085)), "@MangeshDataAI", fill=white, font=_font(max(16, int(width*.018)), True))
+    d.text((margin_x+26, int(height*.115)), _fit_pixels(d, title or "Repository visual", _font(max(20, int(width*.022)), True), width-2*margin_x-52, 42), fill=white, font=_font(max(20, int(width*.022)), True))
+    badge = label[:32] or ("3D REPOSITORY ASSET" if is_3d else "2D REPOSITORY ASSET")
+    badge_font = _font(max(11, int(width*.011)), True)
+    badge_w = min(int(card_w*.72), max(int(width*.17), int(d.textlength(badge, font=badge_font))+22))
+    d.rounded_rectangle((margin_x+24, top+22, margin_x+24+badge_w, top+52), radius=14, fill=(*accent, 38), outline=(*accent, 175), width=1)
+    d.text((margin_x+34, top+29), _fit_pixels(d, badge, badge_font, badge_w-20, 32), fill=(*accent2, 255), font=badge_font)
+    repo_label = source_repo.replace("https://github.com/", "").strip("/") or "public repository"
+    d.text((margin_x+26, bottom-56), f"SOURCE  {repo_label[:58]}", fill=(170, 198, 224), font=_font(max(11, int(width*.011)), True))
+    tx0, tx1, ty = margin_x+26, width-margin_x-26, bottom-28
+    d.rounded_rectangle((tx0, ty, tx1, ty+5), radius=3, fill=(65,84,112))
+    d.rounded_rectangle((tx0, ty, max(tx0+4, int(tx0+(tx1-tx0)*p)), ty+5), radius=3, fill=accent2)
+    d.text((tx1, ty-4), f"{scene_idx:02d}/{total_scenes:02d}", anchor="ra", fill=(194,213,232), font=_font(max(10, int(width*.010)), True))
+    return out
 
 
 def _repository_3d_preview(path: str, width: int, height: int, progress: float, accent: tuple[int, int, int]) -> Optional[Image.Image]:
@@ -3532,22 +3693,6 @@ def _render_topic_stage(
             # Strict repository mode intentionally renders no bundled NanoPro
             # card, AntV diagram, Tabler icon, topic chips, or generated bars.
             # The selected public repository asset is the complete visual card.
-            strict = bg_img.convert("RGBA")
-            sd = ImageDraw.Draw(strict)
-            margin_x = int(width * 0.055)
-            top = int(height * 0.18)
-            bottom = int(height * 0.79)
-            sd.rounded_rectangle(
-                (margin_x, top, width - margin_x, bottom),
-                radius=max(18, int(width * 0.035)),
-                fill=(10, 19, 36, 238),
-                outline=(*a1, 235),
-                width=max(2, int(width * 0.006)),
-            )
-            # Repository assets are still animated inside the selected card:
-            # p follows the audio-aligned scene timeline, while the active beat
-            # changes the direction/strength of the camera drift. This avoids
-            # the old failure mode where public images were correct but static.
             beat_index = max(0, int(scene.get("_voice_beat_index", 0) or 0))
             beat_wave = math.sin(math.pi * max(0.0, min(1.0, p)))
             beat_phase = (beat_index % 4) * (math.pi / 2.0)
@@ -3560,56 +3705,24 @@ def _render_topic_stage(
             word_action = str(word_cue.get("action") or "focus")
             word_intensity = float(word_cue.get("intensity") or 0.0)
             direction = {"forward": 1.0, "reverse": -1.0, "split": 0.0, "warning": 0.25, "connect": 0.6}.get(word_action, 0.0)
-            motion_zoom = 1.0 + 0.075 * beat_wave + (0.045 * word_intensity if word_action in {"warning", "split"} else 0.0)
-            drift_x = math.sin((p * 2.0 * math.pi) + beat_phase) * width * 0.045
-            drift_x += direction * width * 0.035 * word_intensity
-            drift_y = math.cos((p * 2.0 * math.pi) + beat_phase) * height * 0.018
-            if word_action == "split":
-                drift_y += math.sin(p * math.pi * 2.0) * height * 0.026 * word_intensity
-            elif word_action == "warning":
-                drift_x += math.sin(p * math.pi * 12.0) * width * 0.012 * word_intensity
-            art_w = max(80, int(width * 0.72 * motion_zoom))
-            art_h = max(80, int((bottom - top) * 0.66 * motion_zoom))
             is_repository_3d = str(vd.get("repository_asset_kind") or "").lower() == "3d" or Path(public_path).suffix.lower() in {".glb", ".gltf", ".fbx", ".obj"}
-            art = (
-                _repository_3d_preview(public_path, art_w, art_h, p, a3)
-                if is_repository_3d
-                else _repository_raster_asset(public_path, art_w, art_h)
+            return _repository_vfx_card(
+                bg_img,
+                public_path,
+                str(vd.get("public_hero_source") or ""),
+                title or "Public repository asset",
+                str(vd.get("public_hero_label") or ("3D REPOSITORY ASSET" if is_repository_3d else "2D REPOSITORY ASSET")),
+                width,
+                height,
+                p,
+                scene_idx,
+                total_scenes,
+                a1,
+                a3,
+                is_repository_3d,
+                word_action,
+                word_intensity,
             )
-            if art is not None:
-                art.thumbnail((art_w, art_h), Image.Resampling.LANCZOS)
-                art_x = int((width - art.width) // 2 + drift_x)
-                art_y = int(top + (bottom - top - art.height) * 0.42 + drift_y + bob_y)
-                # Keep the moving public artwork safely inside its card.
-                art_x = max(margin_x + 12, min(width - margin_x - art.width - 12, art_x))
-                art_y = max(top + 64, min(bottom - art.height - 18, art_y))
-                strict.alpha_composite(art, (art_x, art_y))
-            else:
-                # Never leave a repository scene blank when a remote model is
-                # unsupported or a malformed image was downloaded. This keeps
-                # the card animated and gives the user a visible asset cue.
-                fallback = ImageDraw.Draw(strict, "RGBA")
-                cx, cy = width // 2, int(top + (bottom - top) * 0.47)
-                pulse = 1.0 + 0.18 * math.sin(p * math.pi * 2.0)
-                radius = max(34, int(min(width, height) * 0.105 * pulse))
-                fallback.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=(*a3, 38), outline=(*a3, 220), width=4)
-                fallback.ellipse((cx - radius // 2, cy - radius // 2, cx + radius // 2, cy + radius // 2), outline=(*a1, 210), width=3)
-                fallback.line((cx - radius, cy, cx + radius, cy), fill=(*a3, 180), width=2)
-                fallback.line((cx, cy - radius, cx, cy + radius), fill=(*a3, 180), width=2)
-                fallback.text((cx, cy + radius + 18), _fit(Path(public_path).name or "repository asset", 34), anchor="ma", fill=(220, 235, 255, 235), font=font(max(14, int(width * 0.014)), True))
-            sd = ImageDraw.Draw(strict)
-            badge = str(vd.get("public_hero_label") or ("3D REPOSITORY CARD" if is_repository_3d else "PUBLIC REPOSITORY CARD"))[:32]
-            sd.text((margin_x + 26, top + 22), badge, fill=(*a3, 255), font=font(max(13, int(width * 0.014)), True))
-            # A small animated beat indicator makes the audio-driven motion
-            # visible even when the source illustration has a large flat area.
-            track_x0, track_x1 = margin_x + 26, width - margin_x - 26
-            track_y = bottom - 28
-            sd.rounded_rectangle((track_x0, track_y, track_x1, track_y + 5), radius=3, fill=(65, 84, 112, 210))
-            progress_x = int(track_x0 + (track_x1 - track_x0) * max(0.0, min(1.0, p)))
-            sd.rounded_rectangle((track_x0, track_y, max(track_x0 + 4, progress_x), track_y + 5), radius=3, fill=(*a3, 245))
-            sd.text((margin_x + 26, int(height * 0.085)), "@MangeshDataAI", fill=(226, 236, 248, 255), font=font(max(16, int(width * 0.018)), True))
-            sd.text((margin_x + 26, int(height * 0.115)), _fit_pixels(sd, title or "Public repository asset", font(max(20, int(width * 0.022)), True), width - 2 * margin_x - 52, 42), fill=white, font=font(max(20, int(width * 0.022)), True))
-            return strict.convert("RGB")
         img = _clay_card(img, card_panel, _blend(bg0, a2, 0.18), a1, _shade(a1, 0.56), radius=30, depth=12, shadow_blur=12)
         d = ImageDraw.Draw(img)
         badge_font = font(max(14, int(width * .014)), True)
