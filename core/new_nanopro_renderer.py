@@ -3459,13 +3459,37 @@ def _render_topic_stage(
                 outline=(*a1, 235),
                 width=max(2, int(width * 0.006)),
             )
-            art = _raster_svg(public_path, int(width * 0.78), int((bottom - top) * 0.72), strip_text=False)
+            # Repository assets are still animated inside the selected card:
+            # p follows the audio-aligned scene timeline, while the active beat
+            # changes the direction/strength of the camera drift. This avoids
+            # the old failure mode where public images were correct but static.
+            beat_index = max(0, int(scene.get("_voice_beat_index", 0) or 0))
+            beat_wave = math.sin(math.pi * max(0.0, min(1.0, p)))
+            beat_phase = (beat_index % 4) * (math.pi / 2.0)
+            motion_zoom = 1.0 + 0.075 * beat_wave
+            drift_x = math.sin((p * 2.0 * math.pi) + beat_phase) * width * 0.045
+            drift_y = math.cos((p * 2.0 * math.pi) + beat_phase) * height * 0.018
+            art_w = max(80, int(width * 0.72 * motion_zoom))
+            art_h = max(80, int((bottom - top) * 0.66 * motion_zoom))
+            art = _raster_svg(public_path, art_w, art_h, strip_text=False)
             if art is not None:
-                art.thumbnail((int(width * 0.78), int((bottom - top) * 0.72)), Image.Resampling.LANCZOS)
-                strict.alpha_composite(art, ((width - art.width) // 2, top + int((bottom - top - art.height) * 0.42 + bob_y)))
+                art.thumbnail((art_w, art_h), Image.Resampling.LANCZOS)
+                art_x = int((width - art.width) // 2 + drift_x)
+                art_y = int(top + (bottom - top - art.height) * 0.42 + drift_y + bob_y)
+                # Keep the moving public artwork safely inside its card.
+                art_x = max(margin_x + 12, min(width - margin_x - art.width - 12, art_x))
+                art_y = max(top + 64, min(bottom - art.height - 18, art_y))
+                strict.alpha_composite(art, (art_x, art_y))
             sd = ImageDraw.Draw(strict)
             badge = str(vd.get("public_hero_label") or "PUBLIC REPOSITORY CARD")[:32]
             sd.text((margin_x + 26, top + 22), badge, fill=(*a3, 255), font=font(max(13, int(width * 0.014)), True))
+            # A small animated beat indicator makes the audio-driven motion
+            # visible even when the source illustration has a large flat area.
+            track_x0, track_x1 = margin_x + 26, width - margin_x - 26
+            track_y = bottom - 28
+            sd.rounded_rectangle((track_x0, track_y, track_x1, track_y + 5), radius=3, fill=(65, 84, 112, 210))
+            progress_x = int(track_x0 + (track_x1 - track_x0) * max(0.0, min(1.0, p)))
+            sd.rounded_rectangle((track_x0, track_y, max(track_x0 + 4, progress_x), track_y + 5), radius=3, fill=(*a3, 245))
             sd.text((margin_x + 26, int(height * 0.085)), "@MangeshDataAI", fill=(226, 236, 248, 255), font=font(max(16, int(width * 0.018)), True))
             sd.text((margin_x + 26, int(height * 0.115)), _fit_pixels(sd, title or "Public repository asset", font(max(20, int(width * 0.022)), True), width - 2 * margin_x - 52, 42), fill=white, font=font(max(20, int(width * 0.022)), True))
             return strict.convert("RGB")
