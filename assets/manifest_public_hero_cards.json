@@ -207,6 +207,42 @@
       "license": "CC-BY 4.0 graphics",
       "role": "Emoji cards",
       "asset_count": 6
+    },
+    {
+      "name": "Three.js",
+      "source": "https://github.com/mrdoob/three.js",
+      "license": "MIT",
+      "role": "3D renderer"
+    },
+    {
+      "name": "React Three Fiber",
+      "source": "https://github.com/pmndrs/react-three-fiber",
+      "license": "MIT",
+      "role": "3D React renderer"
+    },
+    {
+      "name": "glTF Sample Assets",
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets",
+      "license": "Per-model license",
+      "role": "3D model samples"
+    },
+    {
+      "name": "Blender",
+      "source": "https://github.com/blender/blender",
+      "license": "GPL-3.0",
+      "role": "3D authoring/rendering"
+    },
+    {
+      "name": "Godot",
+      "source": "https://github.com/godotengine/godot",
+      "license": "MIT",
+      "role": "3D engine"
+    },
+    {
+      "name": "GSAP",
+      "source": "https://github.com/greensock/GSAP",
+      "license": "GreenSock Standard License",
+      "role": "Motion engine"
     }
   ],
   "categories": {
@@ -245,6 +281,19 @@
       "Lottie Web",
       "Rive",
       "Motion"
+    ],
+    "three_d_adapters": [
+      "Three.js",
+      "React Three Fiber",
+      "glTF Sample Assets",
+      "Blender",
+      "Godot"
+    ],
+    "motion_engines": [
+      "GSAP",
+      "Lottie Web",
+      "Rive"
     ]
-  }
+  },
+  "notes": "3D and JS motion engines are cataloged as optional adapters. The current Python/PIL render path remains the safe default; individual 3D model licenses must be verified before vendoring."
 }

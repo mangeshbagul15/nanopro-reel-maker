@@ -69,6 +69,18 @@ PUBLIC_CARD_REGISTRY = {
     "diagrams": [{"source": "Mermaid", "templates": ["flowchart", "sequence", "timeline", "state"]}, {"source": "D2", "templates": ["cloud-architecture", "deployment"]}],
     "charts": [{"source": "Apache ECharts", "templates": ["bar", "line", "pie", "radar", "funnel", "gauge"]}, {"source": "Vega-Lite", "templates": ["bar", "line", "scatter", "area"]}],
     "animation_adapters": [{"source": "Lottie Web"}, {"source": "Rive"}, {"source": "Motion"}],
+    "three_d_adapters": [
+        {"source": "Three.js", "license": "MIT", "source_url": "https://github.com/mrdoob/three.js"},
+        {"source": "React Three Fiber", "license": "MIT", "source_url": "https://github.com/pmndrs/react-three-fiber"},
+        {"source": "glTF Sample Assets", "license": "Per-model license", "source_url": "https://github.com/KhronosGroup/glTF-Sample-Assets"},
+        {"source": "Blender", "license": "GPL-3.0", "source_url": "https://github.com/blender/blender"},
+        {"source": "Godot", "license": "MIT", "source_url": "https://github.com/godotengine/godot"},
+    ],
+    "motion_engines": [
+        {"source": "GSAP", "license": "GreenSock Standard License", "source_url": "https://github.com/greensock/GSAP"},
+        {"source": "Lottie Web", "license": "MIT", "source_url": "https://github.com/airbnb/lottie-web"},
+        {"source": "Rive", "license": "MIT", "source_url": "https://github.com/rive-app/rive"},
+    ],
 }
 
 
