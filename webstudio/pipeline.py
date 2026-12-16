@@ -114,9 +114,13 @@ def _build_visual_preview_sheet(scenes: List[Dict[str, Any]], word_timestamps: L
                     if karaoke_word:
                         draw = ImageDraw.Draw(tile)
                         try:
-                            caption_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 44)
+                            from core.new_nanopro_renderer import _font as _nr_font
+                            caption_font = _nr_font(44, True)
                         except Exception:
-                            caption_font = ImageFont.load_default()
+                            try:
+                                caption_font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 44)
+                            except Exception:
+                                caption_font = ImageFont.load_default()
                         text_box = draw.textbbox((0, 0), karaoke_word, font=caption_font)
                         caption_w = min(tile.width - 100, text_box[2] - text_box[0] + 72)
                         caption_h = text_box[3] - text_box[1] + 42

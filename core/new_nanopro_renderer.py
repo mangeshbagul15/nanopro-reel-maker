@@ -28,6 +28,14 @@ except Exception:
 _ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 _DEFAULT_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 _DEFAULT_FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+_WIN_FALLBACK_FONTS = (
+    "C:/Windows/Fonts/segoeuib.ttf",
+    "C:/Windows/Fonts/arialbd.ttf",
+)
+_WIN_FALLBACK_REGULAR = (
+    "C:/Windows/Fonts/segoeui.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+)
 _FONT_SCALE = 1.65
 
 
@@ -67,19 +75,23 @@ STYLE_VARIANTS: tuple = ("rounded", "brackets", "underline", "panel")
 
 @lru_cache(maxsize=256)
 def _font(size: int, bold: bool = False, path: Optional[str] = None):
-    """Load the manifest-selected font (``assets/<path>``) with a safe DejaVu fallback."""
+    """Load the manifest-selected font (``assets/<path>``) with cross-platform TrueType fallback."""
     names: List[str] = []
     if path:
         p = Path(str(path))
         names.append(str(p if p.is_absolute() else _ASSETS_DIR / p))
     names.append(_DEFAULT_FONT_BOLD if bold else _DEFAULT_FONT)
     names.append("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")
+    names.extend(_WIN_FALLBACK_FONTS if bold else _WIN_FALLBACK_REGULAR)
     for name in names:
         try:
             return ImageFont.truetype(name, size)
         except OSError:
             continue
-    return ImageFont.load_default()
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
 
 
 @lru_cache(maxsize=128)
