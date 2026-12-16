@@ -21,6 +21,8 @@ cache/studio_checkpoints/
 *.png
 !assets/reference_etl/
 !assets/reference_etl/*.png
+!assets/clay_3d/
+!assets/clay_3d/*.png
 
 # Streamlit
 .streamlit/secrets.toml
