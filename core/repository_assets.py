@@ -11,6 +11,7 @@ import json
 import re
 import urllib.parse
 import urllib.request
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -59,6 +60,7 @@ def _cache_key(repo_url: str) -> str:
     return hashlib.sha256(normalize_github_repo(repo_url).encode()).hexdigest()[:20]
 
 
+@lru_cache(maxsize=32)
 def discover_repository_assets(repo_url: str, max_items: int = 120) -> Dict[str, Any]:
     """Discover repository visual files through the GitHub contents API."""
     canonical = normalize_github_repo(repo_url)

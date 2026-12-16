@@ -1741,11 +1741,11 @@ with st.sidebar:
     repository_source = normalize_github_repo(repository_source)
     if repository_source:
         public_hero_cards = True
-        st.caption(f"✓ Active repository source: `{repository_source}` · Hero/3D routing enabled")
+        st.caption(f"✓ Active repository source: `{repository_source}` · Repository-only cards for every scene")
     elif public_hero_cards:
         st.caption("✓ Bundled public sources active · add a repository URL to use repository-specific assets")
     if public_hero_cards:
-        st.caption("✓ Only Layer 2A / opening Hero Card changes · Flowbite Illustrations · MIT")
+        st.caption("✓ Repository URL active: every scene foreground card uses the selected public repository; no bundled-card fallback")
 
     generate_clicked = st.button("Generate AI Video Blueprint (JSON)", type="primary", use_container_width=True)
 
