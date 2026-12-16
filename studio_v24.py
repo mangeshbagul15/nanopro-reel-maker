@@ -54,6 +54,7 @@ from core.new_nanopro_flow import (  # noqa: E402
     preview_status,
 )
 from core.voice import ELEVENLABS_MODELS, VOICE_CATALOG, get_elevenlabs_usage  # noqa: E402
+from core.clay_sprite_gen import sync_clay_from_r2  # noqa: E402
 from webstudio.pipeline import active_encoder_label, build_blueprint, render_reel, scene_storyboard  # noqa: E402
 from core.viral_features import HOOK_STYLES, build_viral_pack  # noqa: E402
 
@@ -299,17 +300,26 @@ def build_production_contract(
     }
 
 
-def _manifest_signature() -> Tuple[int, int]:
-    """(mtime_ns, size) of manifest.json — changes whenever the file is rebuilt."""
+def _manifest_signature() -> Tuple[int, int, int, int]:
+    """(mtime_ns, size) of manifest files — changes whenever manifests update."""
     try:
-        stat = MANIFEST_PATH.stat()
-        return (stat.st_mtime_ns, stat.st_size)
+        s1 = MANIFEST_PATH.stat()
+        s2 = MANIFEST_COMPACT_PATH.stat() if MANIFEST_COMPACT_PATH.exists() else s1
+        return (s1.st_mtime_ns, s1.st_size, s2.st_mtime_ns, s2.st_size)
     except OSError:
-        return (0, 0)
+        return (0, 0, 0, 0)
+
+
+@st.cache_resource(show_spinner=False)
+def _sync_r2_clay_once() -> int:
+    try:
+        return sync_clay_from_r2()
+    except Exception:
+        return 0
 
 
 @st.cache_data(show_spinner=False)
-def _load_manifest_cached(_signature: Tuple[int, int]) -> Dict[str, Any]:
+def _load_manifest_cached(_signature: Tuple[int, int, int, int]) -> Dict[str, Any]:
     try:
         compact = json.loads(MANIFEST_COMPACT_PATH.read_text(encoding="utf-8"))
         if isinstance(compact, dict) and isinstance(compact.get("assets"), list):
@@ -356,11 +366,11 @@ def load_manifest() -> Dict[str, Any]:
 
 FOLDER_ICONS: Dict[str, str] = {
     "icons": "◈", "3d_motion": "❖", "sfx": "♪", "fonts": "T",
-    "theme_palettes": "◐", "captions_ui": "▭", "backgrounds": "▦",
+    "theme_palettes": "◐", "captions_ui": "▭", "backgrounds": "▦", "clay_3d": "🧸",
 }
 KIND_GLYPHS: Dict[str, str] = {
     "sfx": "♪", "fonts": "T", "theme_palettes": "◐", "3d_motion": "❖",
-    "icons": "▦", "captions_ui": "▭", "backgrounds": "▧",
+    "icons": "▦", "captions_ui": "▭", "backgrounds": "▧", "clay_3d": "🧸",
 }
 
 
@@ -1367,6 +1377,14 @@ with st.sidebar:
     export_key = st.selectbox("🎞️ Export Quality", [k for k, _ in quality_opts],
                               format_func=lambda k: q_map.get(k, str(k)), key="np_export")
 
+    has_ai_keys = bool(runtime_gemini or runtime_groq)
+    auto_gen_clay = st.toggle(
+        "✨ Auto-Generate Missing 3D Sprite (Gemini)",
+        value=has_ai_keys,
+        help="Reuses matching sprites from assets/clay_3d first; generates & saves max 1 missing 3D sprite per reel to manifests + Cloudflare R2.",
+        key="np_auto_gen_clay",
+    )
+
     generate_clicked = st.button("Generate AI Video Blueprint (JSON)", type="primary", use_container_width=True)
 
     st.markdown("---")
@@ -1430,6 +1448,7 @@ if generate_clicked:
                 st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] {stage}: {message}")
 
         try:
+            _sync_r2_clay_once()
             tl = build_blueprint(
                 emit,
                 topic=topic.strip(),
@@ -1441,8 +1460,14 @@ if generate_clicked:
                     "mode": viral_mode,
                     "platform": viral_platform,
                     "comment": viral_comment,
+                    "auto_generate_3d": bool(auto_gen_clay),
                 },
             )
+            clay_st = str((tl.get("assets") or {}).get("clay_3d_status") or "")
+            if clay_st == "generated":
+                st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] clay_3d: generated & saved new 3D sprite (+ manifests/R2)")
+            elif clay_st:
+                st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] clay_3d: status={clay_st}")
             st.session_state.timeline = tl
             st.session_state.result = None
             save_studio_checkpoint(topic.strip(), tl, None, st.session_state.logs)

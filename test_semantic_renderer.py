@@ -164,4 +164,111 @@ def test_director_notes_4_style_families_render_cleanly():
         assert paths and any(expected_token in p or "recon" in p or "cyber" in p or "security" in p or "streaming" in p or "cloud" in p for p in paths)
 
 
+def test_clay_match_threshold_and_auto_fallback_without_network(monkeypatch):
+    from core import asset_selector, clay_sprite_gen
+
+    pool = asset_selector._indexed().get("clay_3d", [])
+    assert len(pool) >= 13
+    hit, score = clay_sprite_gen.best_clay_match("SQL B-Tree Index Query", pool, style_family="claymorphism")
+    assert hit and score >= 0.45
+
+    miss, miss_score = clay_sprite_gen.best_clay_match("Zookeeper QuorumPaxos Election", pool, style_family="claymorphism")
+    assert miss is not None and miss_score < 0.45
+
+    monkeypatch.setattr(clay_sprite_gen, "_generate_gemini_image_bytes", lambda _p, _k: None)
+    res = clay_sprite_gen.ensure_topic_clay_sprite(
+        "Zookeeper Quorum Election",
+        auto_generate=False,
+        sync_full_manifest=False,
+        upload_r2=False,
+    )
+    assert res["status"] == "fallback_existing"
+    assert res["asset"] is not None
+
+
+def test_ensure_topic_clay_sprite_generates_registers_and_backs_up(monkeypatch):
+    import io
+    import json
+    import tempfile
+    from pathlib import Path
+    from PIL import Image
+    from core import asset_selector, clay_sprite_gen, uploader
+
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td)
+        clay_dir = tmp / "clay_3d"
+        sel_p = tmp / "manifest_selector.json"
+        rt_p = tmp / "manifest_runtime.json"
+        sel_p.write_text(json.dumps({"assets": [], "categories": {}}), encoding="utf-8")
+        rt_p.write_text(json.dumps({"total_indexed": 254883, "assets": [], "categories": {}}), encoding="utf-8")
+
+        monkeypatch.setattr(clay_sprite_gen, "CLAY_DIR", clay_dir)
+        monkeypatch.setattr(clay_sprite_gen, "MANIFEST_SELECTOR_PATH", sel_p)
+        monkeypatch.setattr(clay_sprite_gen, "MANIFEST_RUNTIME_PATH", rt_p)
+        monkeypatch.setattr(clay_sprite_gen, "MANIFEST_FULL_PATH", tmp / "missing_full.json")
+        monkeypatch.setattr(clay_sprite_gen, "MANIFEST_COMPACT_PATH", tmp / "missing_compact.json")
+        monkeypatch.setattr(asset_selector, "_indexed", lambda: {"clay_3d": []})
+
+        # Create a 64x64 test studio image: dark background #070B14 + cyan rounded square at center
+        img = Image.new("RGB", (64, 64), (7, 11, 20))
+        for y in range(16, 48):
+            for x in range(16, 48):
+                img.putpixel((x, y), (56, 189, 248))
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        png_bytes = buf.getvalue()
+
+        monkeypatch.setenv("GEMINI_API_KEY", "test-fake-key")
+        monkeypatch.setattr(clay_sprite_gen, "_generate_gemini_image_bytes", lambda _p, _k: png_bytes)
+        r2_calls = []
+        monkeypatch.setattr(
+            clay_sprite_gen,
+            "backup_clay_to_r2",
+            lambda p, meta: r2_calls.append((p.name, list(meta.get("semantic_tags") or []))) or True,
+        )
+
+        res = clay_sprite_gen.ensure_topic_clay_sprite(
+            "Zookeeper Quorum Consensus",
+            domain="data_engineering",
+            style_family="claymorphism",
+            auto_generate=True,
+            sync_full_manifest=False,
+            upload_r2=True,
+        )
+        assert res["status"] == "generated"
+        assert res["r2_backup"] is True
+        assert r2_calls and r2_calls[0][0].startswith("claymorphism_zookeeper")
+
+        out_png = clay_dir / Path(res["asset"]["path"]).name
+        assert out_png.exists()
+        saved = Image.open(out_png).convert("RGBA")
+        assert saved.getpixel((0, 0))[3] == 0
+        assert saved.getpixel((32, 32))[3] >= 200
+
+        sel_data = json.loads(sel_p.read_text(encoding="utf-8"))
+        rt_data = json.loads(rt_p.read_text(encoding="utf-8"))
+        assert sel_data["categories"]["clay_3d"]["count_expected"] == 1
+        assert rt_data["total_indexed"] == 254884
+
+        # Verify list_r2_videos filters out clay_3d/ sprites & metadata JSONs
+        from datetime import datetime, timezone
+
+        class FakeS3:
+            def list_objects_v2(self, **_kw):
+                dt = datetime(2026, 12, 16, 12, 0, 0, tzinfo=timezone.utc)
+                return {
+                    "Contents": [
+                        {"Key": "clay_3d/clay_sql.png", "Size": 1024, "LastModified": dt},
+                        {"Key": "clay_3d/_meta/clay_sql.json", "Size": 128, "LastModified": dt},
+                        {"Key": "nanopro_sql_9x16.mp4", "Size": 5000000, "LastModified": dt},
+                    ]
+                }
+
+        monkeypatch.setattr(uploader, "_get_s3_client", lambda: FakeS3())
+        vids = uploader.list_r2_videos()
+        assert [v["name"] for v in vids] == ["nanopro_sql_9x16.mp4"]
+
+
+
+
 

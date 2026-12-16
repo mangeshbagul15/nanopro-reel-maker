@@ -7,9 +7,18 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
 
-from core.asset_selector import MOTION_PRIMITIVES, asset_summary, motion_family, motion_primitive, select_reel_assets
+from core.asset_selector import (
+    MOTION_PRIMITIVES,
+    _detect_style_3d_family,
+    asset_summary,
+    motion_family,
+    motion_primitive,
+    select_reel_assets,
+)
+from core.clay_sprite_gen import ensure_topic_clay_sprite
 from core.intent_parser import expand_structure, intent_focus, parse_intent, tone_palette
 from core.reference_locked import fixed_etl_scenes
 
@@ -1513,12 +1522,26 @@ def generate_new_timeline(
     for scene in scenes:
         scene["beats"] = structured_scene_beats(scene)
     timeline["render_seed"] = int(hashlib.sha256((text + "|" + str(duration_mode)).encode("utf-8")).hexdigest()[:8], 16)
+    clay_status: Dict[str, Any] = {}
+    if bool((viral_context or {}).get("auto_generate_3d", False)):
+        try:
+            clay_status = ensure_topic_clay_sprite(
+                text,
+                domain=domain,
+                style_family=_detect_style_3d_family(notes, domain),
+                auto_generate=True,
+                sync_full_manifest=(sys.platform == "win32"),
+                upload_r2=True,
+            )
+        except Exception:
+            clay_status = {}
     selection = _inject_assets(scenes, text, domain, notes, tone=intent["tone"])
     timeline["assets"] = {
         "palette": selection["palette_entry"],
         "background": selection["background"],
         "font": selection["font"],
         "summary": asset_summary(selection),
+        "clay_3d_status": clay_status.get("status") or "existing",
     }
     # Pacing: give every scene a length derived from its own spoken line and
     # narrative beat, then lay the scenes out end-to-end so the blueprint

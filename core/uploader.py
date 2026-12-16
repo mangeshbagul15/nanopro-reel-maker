@@ -81,6 +81,8 @@ def list_r2_videos() -> List[Dict]:
         videos = []
         for item in contents:
             key = item["Key"]
+            if key.startswith("clay_3d/") or not key.lower().endswith(".mp4"):
+                continue
             size_mb = round(item["Size"] / (1024 * 1024), 2)
             url = f"{CF_R2_PUBLIC_URL.rstrip('/')}/{key}" if CF_R2_PUBLIC_URL else None
             videos.append({
