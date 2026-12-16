@@ -2025,6 +2025,318 @@ def _draw_page_scroll_focus_card(
     return img
 
 
+def _draw_before_after_slider_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Video-1 Before/After Slider card: animated vertical handle revealing modern fix over old pattern."""
+    x0, y0, x1, y1 = panel
+    img = _clay_card(img, panel, _blend(bg0, (10, 16, 28), 0.92), accents[0], _shade(accents[0], 0.45), radius=28, depth=12, shadow_blur=16)
+    pad = 18
+    lx0, ly0, lx1, ly1 = x0 + pad, y0 + pad, x1 - pad, y1 - pad
+    before_txt = node_labels[0] if node_labels else "Manual Full Table Scan"
+    after_txt = node_labels[1] if len(node_labels) > 1 else "Partition Pruning + Index"
+    mid_x = int(lx0 + (lx1 - lx0) * (0.28 + 0.44 * min(1.0, max(0.0, p))))
+
+    # Left Before Panel (Coral muted) & Right After Panel (Emerald glow)
+    img = _clay_card(img, (lx0, ly0, max(lx0 + 48, mid_x - 4), ly1), (36, 16, 24), (248, 113, 113), (88, 28, 38), radius=20, depth=6, shadow_blur=8)
+    img = _clay_card(img, (min(lx1 - 48, mid_x + 4), ly0, lx1, ly1), (14, 42, 36), (52, 211, 153), (18, 92, 72), radius=20, depth=8, shadow_blur=10)
+    d = ImageDraw.Draw(img)
+
+    bf_tag = font_fn(max(10, int(width * .011)), True)
+    d.rounded_rectangle((lx0 + 14, ly0 + 14, lx0 + 88, ly0 + 38), radius=12, fill=(120, 32, 42))
+    d.text((lx0 + 51, ly0 + 26), "BEFORE", anchor="mm", font=bf_tag, fill=(254, 202, 202))
+    d.rounded_rectangle((lx1 - 88, ly0 + 14, lx1 - 14, ly0 + 38), radius=12, fill=(16, 110, 80))
+    d.text((lx1 - 51, ly0 + 26), "AFTER", anchor="mm", font=bf_tag, fill=(209, 250, 229))
+
+    lw = max(44, (mid_x - lx0) - 24)
+    rw = max(44, (lx1 - mid_x) - 24)
+    if lw >= 64:
+        blines, bfn, blh, _ = _fit_text_block(d, font_fn, before_txt, max(14, int(width * .016)), lw, (ly1 - ly0) - 70, 3, 1.0)
+        by_s = (ly0 + ly1) // 2 - (len(blines) - 1) * blh / 2
+        for bi, bl in enumerate(blines):
+            d.text(((lx0 + mid_x) // 2, by_s + bi * blh), bl, anchor="mm", font=bfn, fill=(254, 226, 226))
+    if rw >= 64:
+        alines, afn, alh, _ = _fit_text_block(d, font_fn, after_txt, max(14, int(width * .016)), rw, (ly1 - ly0) - 70, 3, 1.0)
+        ay_s = (ly0 + ly1) // 2 - (len(alines) - 1) * alh / 2
+        for ai, al in enumerate(alines):
+            d.text(((mid_x + lx1) // 2, ay_s + ai * alh), al, anchor="mm", font=afn, fill=white)
+
+    # Vertical Slider Line & Drag Handle
+    d.line((mid_x, ly0 - 6, mid_x, ly1 + 6), fill=white, width=4)
+    hr = max(16, int(width * .026))
+    hcy = (ly0 + ly1) // 2
+    d.ellipse((mid_x - hr, hcy - hr, mid_x + hr, hcy + hr), fill=(12, 18, 32), outline=white, width=3)
+    d.text((mid_x, hcy), "<|>", anchor="mm", font=font_fn(max(10, int(width * .011)), True), fill=white)
+    return img
+
+
+def _draw_marker_draw_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Video-1 Marker Draw card: sweeping hand-drawn circle + curved pointer around key phrase."""
+    a1, a2 = accents[0], (251, 146, 60)
+    x0, y0, x1, y1 = panel
+    img = _clay_card(img, panel, _blend(bg0, (12, 18, 32), 0.92), a2, _shade(a2, 0.45), radius=28, depth=12, shadow_blur=16)
+    d = ImageDraw.Draw(img)
+    lead = (node_labels[0] if node_labels else "Golden Rule")[:28]
+    focus_word = (node_labels[1] if len(node_labels) > 1 else "Key Secret")[:22]
+    note = (node_labels[2] if len(node_labels) > 2 else "Zero wasted scans")[:36]
+    cx = (x0 + x1) // 2
+
+    lf = font_fn(max(18, int(width * .022)), False)
+    ff = font_fn(max(24, int(width * .029)), True)
+    d.text((cx, y0 + int((y1 - y0) * 0.28)), _fit_pixels(d, lead, lf, x1 - x0 - 64, 34), anchor="mm", font=lf, fill=_blend(white, muted, 0.30))
+    kw_y = y0 + int((y1 - y0) * 0.54)
+    kw_txt = _fit_pixels(d, focus_word, ff, x1 - x0 - 96, 26)
+    d.text((cx, kw_y), kw_txt, anchor="mm", font=ff, fill=white)
+
+    # Animated hand-drawn marker oval arc sweeping smoothly around keyword
+    rx = max(90, int(d.textlength(kw_txt, font=ff) // 2) + 34)
+    ry = max(36, int((y1 - y0) * 0.14))
+    sweep_end = -150 + int(355 * min(1.0, max(0.05, p * 1.45)))
+    d.arc((cx - rx, kw_y - ry, cx + rx, kw_y + ry), start=-150, end=sweep_end, fill=a2, width=max(4, int(width * .0055)))
+
+    # Curved pointing arrow from top-right to circled keyword
+    if p >= 0.30:
+        d.arc((cx + rx - 20, y0 + 26, x1 - 24, kw_y + 10), start=-60, end=75, fill=a1, width=3)
+        ax, ay = cx + rx + 8, kw_y - 12
+        d.polygon([(ax, ay), (ax + 12, ay - 8), (ax + 8, ay + 10)], fill=a1)
+
+    nf = font_fn(max(12, int(width * .013)), True)
+    d.text((cx, y1 - int((y1 - y0) * 0.15)), _fit_pixels(d, note, nf, x1 - x0 - 56, 40), anchor="mm", font=nf, fill=a1)
+    return img
+
+
+def _draw_bento_tile_grid_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Video-1 3x3 Bento Tile Grid with spotlight center tile & rotating module highlight."""
+    x0, y0, x1, y1 = panel
+    img = _clay_card(img, panel, _blend(bg0, (10, 16, 28), 0.90), accents[0], _shade(accents[0], 0.42), radius=28, depth=10, shadow_blur=14)
+    labels = list(node_labels[:4])
+    while len(labels) < 4:
+        labels.append(f"Module {len(labels)+1}")
+    grid_titles = [
+        labels[0], "Type", labels[1],
+        "Schema", labels[2], "Audit",
+        labels[3], "Sync", "SLA OK",
+    ]
+    gap = 10
+    pad = 16
+    tw = (x1 - x0 - 2 * pad - 2 * gap) // 3
+    th = (y1 - y0 - 2 * pad - 2 * gap) // 3
+    rot_idx = int((p * 4) + active_step) % 9
+    for idx in range(9):
+        r, c = divmod(idx, 3)
+        tx0 = x0 + pad + c * (tw + gap)
+        ty0 = y0 + pad + r * (th + gap)
+        is_center = idx == 4
+        is_pulse = idx == rot_idx and not is_center
+        col = accents[idx % len(accents)] if (is_center or is_pulse) else _blend(bg0, muted, 0.24)
+        img = _clay_card(
+            img,
+            (tx0 - (4 if is_center else 0), ty0 - (4 if is_center else 0), tx0 + tw + (4 if is_center else 0), ty0 + th + (4 if is_center else 0)),
+            _blend(bg0, col, 0.48 if is_center else (0.30 if is_pulse else 0.14)),
+            white if is_center else (col if is_pulse else _blend(bg0, muted, 0.35)),
+            _shade(col, 0.60 if is_center else 0.25),
+            radius=18, depth=10 if is_center else (6 if is_pulse else 3), shadow_blur=10 if is_center else 5,
+        )
+        d = ImageDraw.Draw(img)
+        tf = font_fn(max(13, int(width * .0145)) if is_center else max(11, int(width * .0115)), is_center or is_pulse)
+        lines, fn_u, lh, _ = _fit_text_block(d, font_fn, grid_titles[idx], max(13, int(width * .014)) if is_center else max(11, int(width * .0115)), tw - 12, th - 12, 2, 1.0)
+        ly = ty0 + th // 2 - (len(lines) - 1) * lh / 2
+        for li, ln in enumerate(lines):
+            d.text((tx0 + tw // 2, ly + li * lh), ln, anchor="mm", font=fn_u, fill=white if (is_center or is_pulse) else _blend(white, muted, 0.35))
+    return img
+
+
+def _draw_tunnel_helix_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Video-1 Helix + Tunnel Grid card: depth wireframe + dual-strand streaming pulse."""
+    a1, a2, a3 = accents[0], accents[1 % len(accents)], (251, 146, 60)
+    x0, y0, x1, y1 = panel
+    img = _clay_card(img, panel, (6, 9, 18), a1, _shade(a1, 0.45), radius=28, depth=12, shadow_blur=16)
+    d = ImageDraw.Draw(img)
+    cx, cy = (x0 + x1) // 2, (y0 + y1) // 2 - int((y1 - y0) * 0.08)
+
+    # Perspective Zoom Tunnel Squares driven continuously by p
+    base_span = min(x1 - x0, y1 - y0) * 0.38
+    for k in range(5):
+        depth_t = ((k / 5.0) + p * 0.65) % 1.0
+        scale = 0.22 + 0.78 * (depth_t ** 1.2)
+        hw, hh = int(base_span * scale), int(base_span * 0.72 * scale)
+        col = _blend(bg0, a1 if k % 2 == 0 else a3, 0.25 + 0.65 * depth_t)
+        d.rounded_rectangle((cx - hw, cy - hh, cx + hw, cy + hh), radius=max(6, int(18 * scale)), outline=col, width=2)
+
+    # Dual-strand pulsing Helix Nodes across width
+    n_pts = 11
+    hx0, hx1 = x0 + 34, x1 - 34
+    for i in range(n_pts):
+        t = i / max(1, n_pts - 1)
+        px = int(hx0 + (hx1 - hx0) * t)
+        ang = t * math.pi * 2.4 + p * math.pi * 2.0
+        py1 = int(cy + math.sin(ang) * (y1 - y0) * 0.14)
+        py2 = int(cy - math.sin(ang) * (y1 - y0) * 0.14)
+        d.line((px, py1, px, py2), fill=_blend(bg0, muted, 0.40), width=2)
+        r = 7 if i % 2 == 0 else 5
+        d.ellipse((px - r, py1 - r, px + r, py1 + r), fill=a3 if i % 3 == 0 else white)
+        d.ellipse((px - r, py2 - r, px + r, py2 + r), fill=a1)
+
+    chips = [lbl for lbl in node_labels if lbl][:3] or ["Throughput", "Concurrency", "Scale"]
+    cw = (x1 - x0 - 48 - 16) // len(chips)
+    cy_chip = y1 - int((y1 - y0) * 0.16)
+    for ci, cl in enumerate(chips):
+        bx = x0 + 24 + ci * (cw + 8)
+        foc = ci == (active_step % len(chips))
+        img = _clay_card(img, (bx, cy_chip - 22, bx + cw, cy_chip + 22), _blend(bg0, a1, 0.36 if foc else 0.14), a1 if foc else muted, _shade(a1, 0.45), radius=14, depth=6 if foc else 3, shadow_blur=6)
+        d = ImageDraw.Draw(img)
+        cf = font_fn(max(11, int(width * .012)), foc)
+        d.text((bx + cw // 2, cy_chip), _fit_pixels(d, cl, cf, cw - 12, 18), anchor="mm", font=cf, fill=white if foc else muted)
+    return img
+
+
+def _draw_browser_highlighter_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Video-2 Browser Highlighter + Star Pill card: zoomed web UI + sweeping yellow highlighter."""
+    a1, gold = accents[0], (250, 204, 21)
+    x0, y0, x1, y1 = panel
+    img = _clay_card(img, panel, (12, 18, 30), a1, _shade(a1, 0.45), radius=26, depth=12, shadow_blur=16)
+    d = ImageDraw.Draw(img)
+
+    # Light-mode inner README / Repo viewport like Video 2 for crisp highlighter contrast
+    in_pad = 16
+    ix0, iy0, ix1, iy1 = x0 + in_pad, y0 + 52, x1 - in_pad, y1 - 54
+    d.rounded_rectangle((x0, y0, x1, y0 + 44), radius=24, fill=(24, 34, 54))
+    for i, dc in enumerate(((248, 113, 113), (250, 204, 21), (52, 211, 153))):
+        d.ellipse((x0 + 20 + i * 18, y0 + 17, x0 + 30 + i * 18, y0 + 27), fill=dc)
+    d.text((x0 + 86, y0 + 22), "github.com / cloud-docs", anchor="lm", font=font_fn(max(10, int(width * .011)), False), fill=a1)
+
+    d.rounded_rectangle((ix0, iy0, ix1, iy1), radius=16, fill=(242, 245, 250))
+    main_line = (node_labels[0] if node_labels else "Zero-Copy Parquet Sync")[:34]
+    sub_line = (node_labels[1] if len(node_labels) > 1 else "Deterministic Schema Guard")[:36]
+    # Sweeping yellow marker highlighter bar inside page
+    sweep_w = int((ix1 - ix0 - 32) * min(1.0, max(0.20, p * 1.35)))
+    hy = iy0 + int((iy1 - iy0) * 0.42)
+    d.rounded_rectangle((ix0 + 16, hy - 18, ix0 + 16 + sweep_w, hy + 18), radius=8, fill=(253, 224, 71))
+    tf = font_fn(max(15, int(width * .017)), True)
+    sf = font_fn(max(12, int(width * .013)), False)
+    d.text((ix0 + 22, hy), _fit_pixels(d, main_line, tf, ix1 - ix0 - 44, 38), anchor="lm", font=tf, fill=(15, 23, 42))
+    d.text((ix0 + 22, hy + 38), _fit_pixels(d, sub_line, sf, ix1 - ix0 - 44, 42), anchor="lm", font=sf, fill=(51, 65, 85))
+
+    # Top-left floating Gold badge ("23k stars" style) with crisp vector star
+    img = _clay_card(img, (x0 + 10, y0 + 30, x0 + 138, y0 + 62), (250, 204, 21), (254, 240, 138), (180, 130, 8), radius=16, depth=6, shadow_blur=8)
+    d = ImageDraw.Draw(img)
+    st_cx, st_cy = x0 + 28, y0 + 46
+    st_pts = [
+        (st_cx + int((7 if k % 2 == 0 else 3) * math.cos(math.radians(-90 + k * 36))),
+         st_cy + int((7 if k % 2 == 0 else 3) * math.sin(math.radians(-90 + k * 36))))
+        for k in range(10)
+    ]
+    d.polygon(st_pts, fill=(15, 23, 42))
+    d.text((st_cx + 12, st_cy), "VERIFIED", anchor="lm", font=font_fn(max(10, int(width * .0105)), True), fill=(15, 23, 42))
+
+    pill_txt = (node_labels[2] if len(node_labels) > 2 else "LIVE REPO WALKTHROUGH")[:28]
+    img = _clay_card(img, (x0 + 28, y1 - 44, x1 - 28, y1 - 10), (37, 99, 235), (147, 197, 253), (29, 78, 216), radius=17, depth=5, shadow_blur=6)
+    d = ImageDraw.Draw(img)
+    d.text(((x0 + x1) // 2, y1 - 27), _fit_pixels(d, pill_txt, font_fn(max(11, int(width * .0115)), True), x1 - x0 - 80, 30), anchor="mm", font=font_fn(max(11, int(width * .0115)), True), fill=white)
+    return img
+
+
+def _draw_extrude_stat_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Video-1 Extrude Type card: bold 3D stacked impact stat/number + snappy takeaway."""
+    a1, a3 = accents[0], (239, 68, 68)
+    x0, y0, x1, y1 = panel
+    img = _clay_card(img, panel, _blend(bg0, a3, 0.24), a3, _shade(a3, 0.55), radius=30, depth=14, shadow_blur=18)
+    d = ImageDraw.Draw(img)
+    cx, cy = (x0 + x1) // 2, y0 + int((y1 - y0) * 0.44)
+    # Find crisp number/stat token from title/labels/metrics, fallback to 10x
+    probe = " ".join(node_labels + [str(vd.get("title") or "")])
+    m = re.search(r"(\d+(?:\.\d+)?\s*(?:x|%|ms|k|s|\+))", probe, re.IGNORECASE)
+    hero_stat = (m.group(1).replace(" ", "") if m else "10x").upper()[:7]
+    big_f = font_fn(max(58, int(width * .095)), True)
+    # Stacked 3D extrusion layers
+    ext_steps = int(4 + 5 * min(1.0, p * 1.4))
+    for k in range(ext_steps, 0, -1):
+        d.text((cx + k * 2, cy + k * 2), hero_stat, anchor="mm", font=big_f, fill=(10, 14, 24))
+    d.text((cx, cy), hero_stat, anchor="mm", font=big_f, fill=white)
+    sub_txt = (node_labels[0] if node_labels else "FASTER EXECUTION")[:30]
+    sf = font_fn(max(15, int(width * .0175)), True)
+    d.text((cx, y1 - int((y1 - y0) * 0.18)), _fit_pixels(d, sub_txt, sf, x1 - x0 - 48, 32), anchor="mm", font=sf, fill=(254, 226, 226))
+    return img
+
+
 def _extract_scene_metrics(
     vd: Dict[str, Any],
     node_labels: List[str],
@@ -2370,8 +2682,14 @@ def _render_topic_stage(
     is_file_transfer = visual_mode == "file_transfer"
     is_laptop_demo = visual_mode == "laptop_demo"
     is_page_scroll = visual_mode == "page_scroll"
+    is_before_after_slider = visual_mode == "before_after_slider"
+    is_marker_draw = visual_mode == "marker_draw"
+    is_bento_grid = visual_mode == "bento_grid"
+    is_tunnel_helix = visual_mode == "tunnel_helix"
+    is_browser_highlight = visual_mode == "browser_highlight"
+    is_extrude_stat = visual_mode == "extrude_stat"
     is_funnel = visual_mode in {"funnel", "gauge"} or (
-        visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll
+        visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not is_before_after_slider and not is_marker_draw and not is_bento_grid and not is_tunnel_helix and not is_browser_highlight and not is_extrude_stat
         and bool(metrics)
         and (
             any(any(k in str(m.get("label") or "").lower() for k in ("raw", "clean", "valid", "gold", "stage", "funnel", "sla")) for m in metrics)
@@ -2407,7 +2725,7 @@ def _render_topic_stage(
             and not has_flow_nodes
             and layout_mode not in {"hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare", "timeline", "pipeline"}
         )
-    ) and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not has_explicit_metrics and not is_sql_table and not is_venn and not is_funnel and not is_mistake_diff and not is_tree
+    ) and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not is_before_after_slider and not is_marker_draw and not is_bento_grid and not is_tunnel_helix and not is_browser_highlight and not is_extrude_stat and not has_explicit_metrics and not is_sql_table and not is_venn and not is_funnel and not is_mistake_diff and not is_tree
     card_panel = (bx0 + int(width * .022), by0 + int(height * .012), bx1 - int(width * .022), by1 - int(height * .015))
     bob_y = int(height * .0055 * math.sin(2 * math.pi * (p + scene_idx * 0.19)))
 
@@ -2428,6 +2746,24 @@ def _render_topic_stage(
         d = ImageDraw.Draw(img)
     elif is_page_scroll:
         img = _draw_page_scroll_focus_card(img, card_panel, node_labels, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_before_after_slider:
+        img = _draw_before_after_slider_card(img, card_panel, node_labels, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_marker_draw:
+        img = _draw_marker_draw_card(img, card_panel, node_labels, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_bento_grid:
+        img = _draw_bento_tile_grid_card(img, card_panel, node_labels, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_tunnel_helix:
+        img = _draw_tunnel_helix_card(img, card_panel, node_labels, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_browser_highlight:
+        img = _draw_browser_highlighter_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_extrude_stat:
+        img = _draw_extrude_stat_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
         d = ImageDraw.Draw(img)
     elif is_sql_table:
         img = _draw_sql_table_card(img, card_panel, vd, node_labels, active_step, bg0, accents, white, muted, font, width, height)
@@ -2902,6 +3238,7 @@ def _render_topic_stage(
     stage_scene = scene
     if (
         is_star_hub or is_normalized_chain or is_side_by_side or is_file_transfer or is_laptop_demo or is_page_scroll
+        or is_before_after_slider or is_marker_draw or is_bento_grid or is_tunnel_helix or is_browser_highlight or is_extrude_stat
         or is_code_scene or is_sql_table or is_venn or is_tree or is_funnel or is_mistake_diff or metrics
         or archetype in {"hero_alert_card", "split_vs_hook", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare"}
     ):

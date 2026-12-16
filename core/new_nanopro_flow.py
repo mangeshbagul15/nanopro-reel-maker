@@ -1350,6 +1350,21 @@ def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
             and not is_norm_structure
             and not is_set_join
         )
+        is_before_after = (
+            bool(re.search(r"\b(before|after|slider|legacy vs|upgrade|refactor|instead of)\b", probe))
+            and not is_star_structure
+            and not is_norm_structure
+            and not is_set_join
+        )
+        is_browser_hl = (
+            bool(re.search(r"\b(github|repo|readme|docs|stars|webpage|promo)\b", probe))
+            and not is_star_structure
+            and not is_set_join
+        )
+        is_marker = bool(re.search(r"\b(secret|golden rule|obvious|remember|myth|truth)\b", probe))
+        is_bento = bool(re.search(r"\b(bento|modules|toolkit|features|components|tile grid)\b", probe)) and not is_star_structure
+        is_tunnel = bool(re.search(r"\b(throughput|concurrency|distributed layers|scale|helix|parallel stream)\b", probe)) and not is_star_structure
+        is_extrude = bool(re.search(r"\b(\d+(?:x|ms|k|\+)|speedup|faster)\b", probe)) and not is_star_structure and not is_perf_compare
 
         # Validate explicit LLM visual_mode choices against spoken words so AI Director
         # never forces unrelated sql_table / tree / mistake_diff / venn onto concepts.
@@ -1383,10 +1398,22 @@ def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
                 inferred = "normalized_chain"
             elif is_set_join:
                 inferred = "venn"
+            elif is_before_after and prev_vm != "before_after_slider":
+                inferred = "before_after_slider"
+            elif is_browser_hl and prev_vm != "browser_highlight":
+                inferred = "browser_highlight"
             elif is_laptop_demo and prev_vm != "laptop_demo":
                 inferred = "laptop_demo"
             elif is_page_scroll and prev_vm != "page_scroll":
                 inferred = "page_scroll"
+            elif is_marker and prev_vm != "marker_draw":
+                inferred = "marker_draw"
+            elif is_bento and prev_vm != "bento_grid":
+                inferred = "bento_grid"
+            elif is_tunnel and prev_vm != "tunnel_helix":
+                inferred = "tunnel_helix"
+            elif is_extrude and prev_vm != "extrude_stat":
+                inferred = "extrude_stat"
             elif is_file_transfer and prev_vm != "file_transfer":
                 inferred = "file_transfer"
             elif is_perf_compare and prev_vm != "metric_bars":

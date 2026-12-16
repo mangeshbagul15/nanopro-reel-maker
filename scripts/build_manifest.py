@@ -81,6 +81,8 @@ RUNTIME_SELECTOR_CAPS: dict[str, int] = {
     "emoji_reaction_stickers": 128,
     "laptop_web_demos": 128, "viewport_scroll_frames": 128,
     "callout_annotations": 128, "interactive_cursor_buttons": 128,
+    "before_after_slider_cards": 128, "marker_callout_draws": 128, "bento_tile_grids": 128,
+    "kinetic_helix_tunnels": 128, "browser_highlighter_demos": 128, "extrude_typography_stats": 128,
 }
 
 # The extended library (transitions, overlays, charts, mockups, quiz, cloud /

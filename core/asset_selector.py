@@ -193,6 +193,8 @@ _STRICT_TOPIC_CATEGORIES = frozenset(
         "bi_drilldown_cards", "interactive_alert_popups", "etl_pipeline_stages",
         "emoji_reaction_stickers", "laptop_web_demos", "viewport_scroll_frames",
         "callout_annotations", "interactive_cursor_buttons",
+        "before_after_slider_cards", "marker_callout_draws", "bento_tile_grids",
+        "kinetic_helix_tunnels", "browser_highlighter_demos", "extrude_typography_stats",
     }
     | _SCENE_VISUAL_CATEGORIES
 )
@@ -1054,6 +1056,18 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
             ecat = "python_execution_traces"
         elif any(k in sql for k in ("sql", "where", "having", "select", "group by")):
             ecat = "sql_execution_plans"
+        elif any(k in sql for k in ("before", "after", "slider", "swipe", "legacy")):
+            ecat = "before_after_slider_cards"
+        elif any(k in sql for k in ("marker", "obvious", "circle", "secret", "rule", "truth")):
+            ecat = "marker_callout_draws"
+        elif any(k in sql for k in ("bento", "tile", "toolkit", "modules", "features")):
+            ecat = "bento_tile_grids"
+        elif any(k in sql for k in ("helix", "tunnel", "scale", "concurrency", "throughput")):
+            ecat = "kinetic_helix_tunnels"
+        elif any(k in sql for k in ("github", "repo", "stars", "promo", "docs", "readme")):
+            ecat = "browser_highlighter_demos"
+        elif any(k in sql for k in ("10x", "50+", "99%", "extrude", "speedup", "fast")):
+            ecat = "extrude_typography_stats"
         elif any(k in sql for k in ("laptop", "website", "browser", "demo", "web app", "run pipeline", "click", "button", "ui")):
             ecat = "laptop_web_demos"
         elif any(k in sql for k in ("scroll", "viewport", "document", "walkthrough", "section", "page")):

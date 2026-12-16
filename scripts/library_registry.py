@@ -352,6 +352,12 @@ GROUPS: list[tuple[str, list[tuple[str, str, list[str]]]]] = [
         ("viewport_scroll_frames", "layout", ["scroll", "viewport", "focus", "page", "document", "section", "walkthrough"]),
         ("callout_annotations", "overlay", ["callout", "badge", "arrow", "pointer", "pii", "active", "info", "connector"]),
         ("interactive_cursor_buttons", "overlay", ["cursor", "click", "ripple", "button", "hover", "tooltip", "interaction"]),
+        ("before_after_slider_cards", "diagram", ["before", "after", "slider", "swipe", "compare", "diff", "reveal"]),
+        ("marker_callout_draws", "textart", ["marker", "circle", "arrow", "handdrawn", "draw", "emphasis", "sketch"]),
+        ("bento_tile_grids", "grid", ["bento", "tile", "grid", "modules", "features", "showcase", "spotlight"]),
+        ("kinetic_helix_tunnels", "overlay", ["helix", "tunnel", "3d", "depth", "orbit", "stream", "wireframe"]),
+        ("browser_highlighter_demos", "frame", ["browser", "github", "repo", "highlighter", "yellow", "stars", "promo", "demo"]),
+        ("extrude_typography_stats", "textart", ["extrude", "3d", "typography", "stat", "counter", "number", "bold"]),
     ]),
     ("Community, Career & Creator Growth", [
         ("resume_sections", "card", ["resume", "cv", "career", "section"]),

@@ -2348,12 +2348,66 @@ def _lib_cursor_button(c: str, dark: bool) -> str:
     return _libsvg(1080, 1920, body)
 
 
+def _lib_before_after_slider(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "ba") + _clay_shell(110, 610, 860, 620, c, 34, "ba")
+    body += _clay_shell(150, 660, 380, 500, "#F87171", 24, "ba")
+    body += _clay_shell(530, 660, 400, 500, "#34D399", 24, "ba")
+    body += f'<line x1="530" y1="620" x2="530" y2="1220" stroke="#FFFFFF" stroke-width="5"/>'
+    body += f'<circle cx="530" cy="910" r="28" fill="#0B1324" stroke="#FFFFFF" stroke-width="4"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_marker_draw(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "mk") + _clay_shell(110, 620, 860, 600, c, 34, "mk")
+    body += f'<rect x="210" y="750" width="440" height="44" rx="18" fill="#EAF2FF" opacity="0.88"/>'
+    body += f'<ellipse cx="520" cy="920" rx="260" ry="96" fill="none" stroke="{c}" stroke-width="7"/>'
+    body += f'<path d="M840 700 Q 900 840 740 880" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_bento_grid(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "bg2") + _clay_shell(100, 560, 880, 740, c, 34, "bg2")
+    for r in range(3):
+        for col in range(3):
+            x, y = 148 + col * 268, 608 + r * 224
+            focus = (r == 1 and col == 1)
+            body += _clay_shell(x, y, 240, 196, c if focus else "#64748B", 26, "bg2")
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_helix_tunnel(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "ht") + _clay_shell(110, 580, 860, 700, c, 34, "ht")
+    for k in range(5):
+        s = 120 + k * 56
+        body += f'<rect x="{540-s}" y="{930-int(s*0.6)}" width="{2*s}" height="{int(s*1.2)}" rx="18" fill="none" stroke="{c}" stroke-width="3" opacity="{0.9 - k*0.14:.2f}"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_browser_highlighter(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "bh") + _clay_shell(100, 560, 880, 720, c, 34, "bh")
+    body += _clay_shell(140, 620, 260, 68, "#FACC15", 34, "bh")
+    body += f'<rect x="170" y="750" width="740" height="58" rx="14" fill="#FACC15" fill-opacity="0.34" stroke="#FACC15" stroke-width="2"/>'
+    body += f'<rect x="170" y="845" width="600" height="36" rx="12" fill="#EAF2FF" opacity="0.68"/>'
+    body += f'<rect x="170" y="920" width="680" height="36" rx="12" fill="#EAF2FF" opacity="0.52"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_extrude_stat(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "ex") + _clay_shell(120, 620, 840, 620, c, 36, "ex")
+    for d in (24, 16, 8):
+        body += f'<rect x="{340+d}" y="{780+d}" width="380" height="220" rx="34" fill="#0B1324" stroke="{c}" stroke-width="3" opacity="0.65"/>'
+    body += _clay_shell(340, 780, 380, 220, c, 34, "ex")
+    return _libsvg(1080, 1920, body)
+
+
 _COMPACT_LIB_SLUGS = {
     "file_transfer_streams", "warehouse_star_schemas", "sql_execution_plans",
     "python_execution_traces", "audit_compliance_seals", "zero_trust_gates",
     "bi_drilldown_cards", "interactive_alert_popups", "etl_pipeline_stages",
     "emoji_reaction_stickers", "laptop_web_demos", "viewport_scroll_frames",
     "callout_annotations", "interactive_cursor_buttons",
+    "before_after_slider_cards", "marker_callout_draws", "bento_tile_grids",
+    "kinetic_helix_tunnels", "browser_highlighter_demos", "extrude_typography_stats",
 }
 
 
@@ -2378,6 +2432,18 @@ def _pick_category_renderer(slug: str, kind: str):
         return _lib_callout_shapes
     if slug == "interactive_cursor_buttons":
         return _lib_cursor_button
+    if slug == "before_after_slider_cards":
+        return _lib_before_after_slider
+    if slug == "marker_callout_draws":
+        return _lib_marker_draw
+    if slug == "bento_tile_grids":
+        return _lib_bento_grid
+    if slug == "kinetic_helix_tunnels":
+        return _lib_helix_tunnel
+    if slug == "browser_highlighter_demos":
+        return _lib_browser_highlighter
+    if slug == "extrude_typography_stats":
+        return _lib_extrude_stat
     if slug in {"logos_brands", "cloud_providers"}:
         return _lib_brand_crest
     if slug in _SPLIT_VS_SLUGS:

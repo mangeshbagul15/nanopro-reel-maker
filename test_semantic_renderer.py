@@ -377,6 +377,41 @@ def test_laptop_demo_page_scroll_cursor_ripple_and_no_top_progress_bar():
         assert changed >= 400, f"{vm} changed too few pixels ({changed})"
 
 
+def test_six_reference_video_cards_animate_cleanly():
+    base_pal = ["#060912", "#0f172a", "#38bdf8", "#a855f7", "#34d399"]
+    modes = (
+        ("before_after_slider", ["Full Scan", "Partition Index", "Zero Lag"]),
+        ("marker_draw", ["Golden Rule", "Partition Key", "Cut I/O by 90%"]),
+        ("bento_grid", ["Airflow", "Snowflake", "50x Speed", "dbt Core"]),
+        ("tunnel_helix", ["Kafka", "Spark", "Delta"]),
+        ("browser_highlight", ["Zero-Copy Parquet", "Deterministic Guard", "LIVE REPO"]),
+        ("extrude_stat", ["10x Faster Query", "Columnar Scan"]),
+    )
+    for vm, labels in modes:
+        sc = {
+            "title": vm,
+            "duration": 3.5,
+            "_voice_beat_index": 1,
+            "visual_data": {
+                "topic": f"Demo {vm}",
+                "domain": "data_engineering",
+                "visual_mode": vm,
+                "archetype": "pipeline",
+                "palette": base_pal,
+                "blocks": [{"label": lb} for lb in labels],
+            },
+            "beats": [{"focus_id": "A"}, {"focus_id": "B"}],
+        }
+        im1 = _topic_canvas(sc, 0.14, 1, 4, 360, 640)
+        im2 = _topic_canvas(sc, 0.78, 1, 4, 360, 640)
+        assert im1.mode == "RGB"
+        diff = ImageChops.difference(im1, im2)
+        assert diff.getbbox() is not None, f"{vm} did not animate across progress"
+        changed = sum(1 for px in diff.getdata() if px[0] + px[1] + px[2] > 35)
+        assert changed >= 180, f"{vm} changed too few pixels ({changed})"
+
+
+
 
 
 
