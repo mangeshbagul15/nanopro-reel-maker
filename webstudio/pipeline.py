@@ -351,6 +351,9 @@ def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
                 ],
                 "icons": [str(p) for p in (vd.get("icons") or []) if p][:4],
                 "motion": str(vd.get("motion") or ""),
+                "repository_source": str(vd.get("public_hero_source") or vd.get("repository_source") or ""),
+                "repository_asset_path": str(vd.get("public_hero_asset_path") or ""),
+                "repository_asset_query": str(vd.get("repository_asset_query") or ""),
                 "caption_ui": str(vd.get("caption_ui") or ""),
                 "background": str(vd.get("background") or ""),
                 "font": str(vd.get("font") or ""),
@@ -479,7 +482,7 @@ def render_reel(
             if pick.get("asset"):
                 vd["public_hero_asset"] = str(pick["asset"].get("local_path") or "")
                 vd["public_hero_asset_path"] = str(pick["asset"].get("path") or "")
-                vd["public_hero_source"] = repository_source
+                vd["public_hero_source"] = str(pick["asset"].get("repository_url") or repository_source)
             else:
                 vd.pop("public_hero_asset", None)
                 vd["repository_asset_error"] = str(pick.get("error") or "No repository image asset found")

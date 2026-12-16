@@ -816,6 +816,9 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
         end = r.get("end_time") or (float(r.get("start_time", 0)) + float(r.get("duration", 0)))
         role = r.get("role", "content")
         ico = icons.get(role, "◆")
+        repo_label = str(r.get("repository_source") or "").strip()
+        repo_asset = str(r.get("repository_asset_path") or "").strip()
+        repo_line = f'<div class="np-scene-repo">🌐 Repository: <b>{esc(repo_label)}</b>' + (f' · Asset: <code>{esc(repo_asset)}</code>' if repo_asset else "") + "</div>" if repo_label else ""
         if "test" in (r.get("title", "") + r.get("visual_type", "")).lower():
             ico = "🧪"
         out.append(
@@ -826,6 +829,7 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
       <span class="np-role np-role-{esc(role)}">{esc(role)}</span></div>
     <div class="np-scene-line"><span class="np-k">⏱ {fmt(r.get("start_time"))}-{fmt(end)}s</span>
       <span class="np-k">🎙 Voiceover:</span> <span>{esc(trunc(r.get("narration"), 110))}</span></div>
+    {repo_line}
     <div class="np-scene-meta"><span class="np-k">⚙ {esc(r.get("engine"))}</span>
       <span class="np-k">▦ {esc(r.get("visual_type"))}</span>
       <span class="np-k">♪ {esc(r.get("sfx_cue"))}</span>

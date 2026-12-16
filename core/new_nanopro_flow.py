@@ -2162,7 +2162,7 @@ def generate_new_timeline(
                 if repo_pick.get("asset"):
                     hero_data["public_hero_asset"] = str(repo_pick["asset"].get("local_path") or "")
                     hero_data["public_hero_asset_path"] = str(repo_pick["asset"].get("path") or "")
-                    hero_data["public_hero_source"] = repository_source
+                    hero_data["public_hero_source"] = str(repo_pick["asset"].get("repository_url") or repository_source)
                 else:
                     hero_data["repository_asset_error"] = str(repo_pick.get("error") or "No repository image asset found")
     for scene in scenes:
