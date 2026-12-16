@@ -877,7 +877,7 @@ def _llm_plan_scenes(
         + (pacing + "\n" if pacing else "")
         + intent_lines
         + "Return STRICT JSON only, no markdown:\n"
-        '{"scenes":[{"title":"..","subtitle":"..","visual_mode":"auto|sql_table|venn|tree|funnel|mistake_diff","code_line":"optional <=110 chars","blocks":["..","..",".."],'
+        '{"scenes":[{"title":"..","subtitle":"..","visual_mode":"auto|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
         '"metrics":[{"label":"Full Scan","value":420,"unit":"ms","tone":"warn"}],'
         '"table_rows":[{"cols":["T-801","104","12900","MATCH"],"match":true}],'
         '"narration":"..","narration_hinglish":"..",'
@@ -889,7 +889,7 @@ def _llm_plan_scenes(
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
         "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
         "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
-        "- visual_mode: OPTIONAL — vary visual_mode across scenes (NEVER repeat the same visual_mode on consecutive scenes!). Pick 'sql_table' for SQL row filter/join tables, 'venn' ONLY for JOIN/set overlap/comparison topics, 'tree' for hierarchies/branches, 'funnel' for stage drop-off/SLA %, 'mistake_diff' ONLY when blocks[0]=bad pattern, blocks[1]=exact fix, blocks[2]=why it works; else omit.\n"
+        "- visual_mode: Choose the card that LITERALLY draws what the voiceover explains (never reuse the same visual_mode consecutively unless needed). Use 'star_hub' for Star Schema / central hub + direct spokes, 'normalized_chain' for Snowflake Schema / normalized multi-hop hierarchy / lineage depth, 'side_by_side_vs' for A vs B choice or tradeoff comparison, 'metric_bars' for speed/latency/join/storage performance impact (include 'metrics'), 'sql_table' for SQL row filtering/scans, 'venn' ONLY for SQL JOIN set overlap (INNER/LEFT/RIGHT/FULL JOIN), 'tree' for B-Tree/JSON trees, 'funnel' for stage drop-off or % SLA, 'mistake_diff' ONLY when blocks[0]=bad pattern and blocks[1]=exact fix."
         + length_rule + narration_rule + "\n"
         "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
         "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
@@ -1203,8 +1203,8 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
             vm = str(entry["visual_mode"]).strip().lower()[:20]
             if vm == "venn":
                 probe = f"{title} {subtitle} {' '.join(str(b) for b in (entry.get('blocks') or []))}".lower()
-                if not any(k in probe for k in ("join", "overlap", "venn", "intersect", "common", "shared", "both", "vs")):
-                    vm = ""
+                if not any(k in probe for k in ("inner join", "left join", "right join", "full join", "cross join", "venn", "intersect", "set overlap")):
+                    vm = "side_by_side_vs" if any(k in probe for k in (" vs ", "versus", "compare", "tradeoff", "reporting", "storage")) else ""
             # Prevent back-to-back repetitive special modes (e.g. 4x mistake_diff)
             if vm and vm != prev_vmode:
                 data["visual_mode"] = vm
@@ -1235,6 +1235,90 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
         # Re-measure the estimate from the resolved narration so scenes get varied timing.
         words = len([w for w in str(scene.get("narration") or "").split() if any(ch.isalnum() for ch in w)])
         scene["duration"] = round(max(2.0, words / 2.4), 2)
+
+
+def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
+    """Align each scene's rendered visual_mode and layout with what the voice actually says."""
+    used_layouts = {str((sc.get("visual_data") or {}).get("layout") or "") for sc in scenes}
+    total = len(scenes)
+    prev_vm = ""
+    for idx, sc in enumerate(scenes):
+        vd = sc.setdefault("visual_data", {})
+        role = str(sc.get("role") or "content").lower()
+        title = str(vd.get("title") or "")
+        sub = str(vd.get("subtitle") or "")
+        narr = str(sc.get("narration") or "") + " " + str(sc.get("narration_hinglish") or "")
+        blocks = [str((b.get("label") if isinstance(b, Mapping) else b) or "") for b in (vd.get("blocks") or [])]
+        probe = f"{title} {sub} {narr} {' '.join(blocks)}".lower()
+        cur_vm = str(vd.get("visual_mode") or "").strip().lower()
+        cur_layout = str(vd.get("layout") or "").strip().lower()
+
+        # Never force a bash terminal log view onto non-log conceptual scenes.
+        has_log_intent = any(k in probe for k in ("log", "trace", "error", "debug", "bash", "cli", "terminal", "crash", "oom", "alert", "monitor"))
+        if cur_layout == "terminal_log_view" and not has_log_intent:
+            replacement = next((cand for cand in ("compare", "step_timeline_card", "layers", "pipeline") if cand not in used_layouts), "compare")
+            used_layouts.discard(cur_layout)
+            used_layouts.add(replacement)
+            vd["layout"] = replacement
+            vd["archetype"] = replacement
+
+        # Drop generic placeholder SQL when the sentence isn't teaching code syntax.
+        code_line = str(vd.get("code_line") or "").strip()
+        if code_line.lower().startswith("select key, count(*)") and not any(k in probe for k in ("syntax", "count(*)", "group by", "where ", "select ")):
+            vd.pop("code_line", None)
+
+        if role == "hook" or idx == 0 or idx == total - 1 or role in {"summary", "cta"}:
+            prev_vm = cur_vm
+            continue
+
+        # Keep valid explicit semantic modes from LLM, otherwise infer from the sentence.
+        has_explicit_metrics = isinstance(vd.get("metrics"), list) and len(vd.get("metrics") or []) >= 2
+        if has_explicit_metrics:
+            if not cur_vm or cur_vm == "auto":
+                vd["visual_mode"] = "metric_bars"
+            prev_vm = str(vd.get("visual_mode") or "")
+            continue
+
+        inferred = cur_vm if cur_vm not in {"", "auto"} else ""
+        is_set_join = any(k in probe for k in ("inner join", "left join", "right join", "full join", "cross join", "venn", "intersect", "set overlap"))
+        is_star_structure = (
+            ("star" in probe and any(k in probe for k in ("central", "fact", "dimension", "direct", "spoke", "hub", "connect", "judte")))
+            or ("central" in probe and "fact" in probe)
+        )
+        is_norm_structure = (
+            ("snowflake" in probe and any(k in probe for k in ("normaliz", "sub", "depth", "hierarchy", "hierarch", "multi", "chain", "level")))
+            or any(k in probe for k in ("normalized schema", "sub-dimension", "multi-hop", "lineage chain"))
+        )
+        is_perf_compare = any(k in probe for k in ("fast", "slow", "performance", "latency", "speed", "joins badh", "joins grow", "overhead", "hit", "storage cost"))
+        is_tradeoff_vs = (
+            ("vs" in probe or "versus" in probe or ("star" in probe and "snowflake" in probe) or ("reporting" in probe and "storage" in probe))
+            and not is_set_join
+            and not any(k in probe for k in ("avoid", "mistake", "wrong pattern"))
+        )
+
+        if inferred == "venn" and not is_set_join:
+            inferred = ""
+        if not inferred:
+            if is_star_structure and not is_perf_compare:
+                inferred = "star_hub"
+            elif is_norm_structure and not is_perf_compare:
+                inferred = "normalized_chain"
+            elif is_set_join:
+                inferred = "venn"
+            elif is_perf_compare and prev_vm != "metric_bars":
+                inferred = "metric_bars"
+                lbl_a = (blocks[0] if blocks else "Star Schema")[:18]
+                lbl_b = (blocks[1] if len(blocks) > 1 else "Normalized")[:18]
+                vd["metrics"] = [
+                    {"label": lbl_a, "value": 88 if "fast" in probe or "star" in probe else 42, "unit": "pts", "tone": "good" if "fast" in probe or "star" in probe else "warn"},
+                    {"label": lbl_b, "value": 36 if "slow" in probe or "hit" in probe or "joins" in probe else 82, "unit": "pts", "tone": "warn" if "slow" in probe or "hit" in probe or "joins" in probe else "good"},
+                ]
+            elif is_tradeoff_vs and prev_vm != "side_by_side_vs":
+                inferred = "side_by_side_vs"
+
+        if inferred:
+            vd["visual_mode"] = inferred
+        prev_vm = inferred
 
 
 # --- Topic domain planner ----------------------------------------------------
@@ -1578,6 +1662,7 @@ def generate_new_timeline(
             scenes, text, domain_label, voice, notes, structure=intent_structure,
             lang_override=str((intent.get("tone") or {}).get("language_override") or ""),
         )
+    _resolve_meaning_visuals(scenes)
     for scene in scenes:
         scene["beats"] = structured_scene_beats(scene)
     timeline["render_seed"] = int(hashlib.sha256((text + "|" + str(duration_mode)).encode("utf-8")).hexdigest()[:8], 16)

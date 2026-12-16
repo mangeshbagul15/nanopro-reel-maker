@@ -300,6 +300,26 @@ def test_progressive_beat_pop_in_changes_every_card_across_beats():
         assert changed >= 180, f"{name} progressive pop-in changed too few pixels ({changed})"
 
 
+def test_star_hub_normalized_chain_and_vs_split_render_and_pop():
+    base_pal = ["#060912", "#0f172a", "#38bdf8", "#a855f7", "#34d399"]
+    new_cards = [
+        ("star_hub", {"topic": "Star Schema", "visual_mode": "star_hub", "archetype": "step_timeline_card", "blocks": [{"label": "Fact Table"}, {"label": "Dim Date"}, {"label": "Dim Product"}, {"label": "Dim Customer"}]}),
+        ("normalized_chain", {"topic": "Snowflake", "visual_mode": "normalized_chain", "archetype": "layers", "blocks": [{"label": "Fact Sales"}, {"label": "Dim Product"}, {"label": "Sub-Dim Category"}]}),
+        ("side_by_side_vs", {"topic": "Star vs Snowflake", "visual_mode": "side_by_side_vs", "archetype": "compare", "blocks": [{"label": "Star: Fast BI Joins"}, {"label": "Snowflake: Normalized Low Storage"}, {"label": "Pick by BI SLA vs Storage"}]}),
+    ]
+    for name, extra_vd in new_cards:
+        vd = dict(extra_vd, palette=base_pal)
+        sc0 = {"title": name, "duration": 3.4, "_voice_beat_index": 0, "visual_data": vd, "beats": [{"focus_id": "A", "camera": {"zoom": 1.0}}, {"focus_id": "B", "camera": {"zoom": 1.0}}, {"focus_id": "C", "camera": {"zoom": 1.0}}]}
+        sc2 = dict(sc0, _voice_beat_index=2)
+        im0 = _topic_canvas(sc0, 0.15, 0, 4, 360, 640)
+        im2 = _topic_canvas(sc2, 0.78, 0, 4, 360, 640)
+        diff = ImageChops.difference(im0, im2)
+        assert diff.getbbox() is not None, f"{name} failed progressive pop-in"
+        changed = sum(1 for px in diff.getdata() if px[0] + px[1] + px[2] > 45)
+        assert changed >= 180, f"{name} changed only {changed} px"
+
+
+
 
 
 

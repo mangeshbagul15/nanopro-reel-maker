@@ -275,3 +275,24 @@ def test_smooth_clamps_overlong_llm_scene_plan_to_12(monkeypatch):
     assert all(len(sc["beats"]) >= 3 for sc in tl["scenes"])
 
 
+def test_meaning_matched_visuals_star_snowflake_never_use_terminal_or_fake_venn():
+    import core.new_nanopro_flow as flow
+
+    scenes = [
+        {"scene_id": 1, "role": "hook", "narration": "Data warehouse design karte samay confusion hota hai.", "visual_data": {"layout": "hero_alert_card", "archetype": "hero_alert_card", "title": "Schema Choice", "blocks": [{"label": "DW"}, {"label": "Query"}, {"label": "Design"}]}},
+        {"scene_id": 2, "role": "content", "narration": "Star schema mein ek central fact table aur direct dimensions hote hain.", "visual_data": {"layout": "step_timeline_card", "archetype": "step_timeline_card", "title": "Star Schema Structure", "blocks": [{"label": "Fact Table"}, {"label": "Dim Date"}, {"label": "Dim Product"}]}},
+        {"scene_id": 3, "role": "content", "narration": "Snowflake schema mein dimensions ko sub-dimensions mein normalize karte hain.", "visual_data": {"layout": "layers", "archetype": "layers", "title": "Snowflake Structure", "blocks": [{"label": "Fact"}, {"label": "Dim"}, {"label": "Sub-Dim"}]}},
+        {"scene_id": 4, "role": "content", "narration": "Snowflake mein joins badhte hain toh query performance slow hota hai.", "visual_data": {"layout": "compare", "archetype": "compare", "visual_mode": "venn", "title": "Joins Performance", "blocks": [{"label": "Star Fast"}, {"label": "Snowflake Joins"}]}},
+        {"scene_id": 5, "role": "content", "narration": "Reporting vs storage balance ke liye Snowflake ya Star chuno.", "visual_data": {"layout": "terminal_log_view", "archetype": "terminal_log_view", "title": "Reporting vs Storage", "blocks": [{"label": "Star Reporting"}, {"label": "Snowflake Storage"}, {"label": "Use Case"}]}},
+        {"scene_id": 6, "role": "summary", "narration": "Apne use case par focus karo.", "visual_data": {"layout": "cta_summary_card", "archetype": "cta_summary_card", "title": "Summary", "blocks": [{"label": "Star BI"}, {"label": "Snowflake Storage"}]}},
+    ]
+    flow._resolve_meaning_visuals(scenes)
+    assert scenes[1]["visual_data"].get("visual_mode") == "star_hub"
+    assert scenes[2]["visual_data"].get("visual_mode") == "normalized_chain"
+    assert scenes[3]["visual_data"].get("visual_mode") in {"metric_bars", "side_by_side_vs"}
+    assert scenes[3]["visual_data"].get("visual_mode") != "venn"
+    assert scenes[4]["visual_data"]["layout"] != "terminal_log_view"
+    assert scenes[4]["visual_data"].get("visual_mode") == "side_by_side_vs"
+
+
+

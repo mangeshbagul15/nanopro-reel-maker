@@ -845,7 +845,7 @@ def asset_grid_html(assets: List[Dict[str, Any]], limit: int = 48) -> str:
         if path.endswith(".svg"):
             try:
                 svg = (BASE_DIR / "assets" / path).read_text(encoding="utf-8")
-                if len(svg) < 12000:
+                if len(svg) < 24000:
                     thumb = svg
             except Exception:
                 pass
@@ -1683,20 +1683,47 @@ with center:
         st.code(json.dumps(payload, indent=2, ensure_ascii=False), language="json")
 
     with tab_assets:
+        cat_meta = manifest.get("categories") if isinstance(manifest.get("categories"), dict) else {}
+        a1, a2, a3, a4 = st.columns(4)
+        a1.metric("Total Assets", f'{int(manifest.get("total_indexed", len(manifest.get("assets", [])))):,}')
+        a2.metric("Categories", len(cat_meta) or len({asset_kind(a) for a in manifest.get("assets", [])}))
+        a3.metric("Loaded Previews", f'{len(manifest.get("assets", [])):,}')
+        a4.metric("Visual Style", "3D Obsidian & Clay")
+
         c1, c2 = st.columns([2, 1])
         with c1:
-            q = st.text_input("Search assets by tag", placeholder="git, kafka, whoosh…", key="np_asset_q")
+            q = st.text_input("Search assets by tag or category", placeholder="schema_tables, venn, comparison, kafka…", key="np_asset_q")
         with c2:
-            kinds = ["all"] + sorted({asset_kind(a) for a in manifest.get("assets", [])})
-            kind = st.selectbox("Kind", kinds, key="np_asset_kind")
+            all_cats = sorted(set(cat_meta.keys()) | {asset_kind(a) for a in manifest.get("assets", []) if asset_kind(a)})
+            kinds = ["all"] + all_cats
+            kind = st.selectbox(
+                "Category (All 241)",
+                kinds,
+                format_func=lambda k: "All Categories" if k == "all" else f"{k} ({int((cat_meta.get(k) or {}).get('count_expected') or 0):,})",
+                key="np_asset_kind",
+            )
         ql = (q or "").lower().strip()
         filtered = [
             a for a in manifest.get("assets", [])
             if (kind == "all" or asset_kind(a) == kind)
-            and (not ql or ql in (str(asset_name(a)) + " " + " ".join(asset_tags(a)) + " " + str(a.get("path", ""))).lower())
+            and (not ql or ql in (str(asset_kind(a)) + " " + str(asset_name(a)) + " " + " ".join(asset_tags(a)) + " " + str(a.get("path", ""))).lower())
         ]
-        st.caption(f"{len(filtered)} assets · showing first 48")
+        st.caption(f"{len(filtered):,} matching preview samples · showing first 48 (out of {int(manifest.get('total_indexed', 254896)):,} indexed)")
         st.markdown(asset_grid_html(filtered), unsafe_allow_html=True)
+
+        with st.expander(f"📋 Full Category Directory ({len(all_cats)} Categories · {int(manifest.get('total_indexed', 254896)):,} Assets)", expanded=False):
+            dir_rows = [
+                {
+                    "Category": cname,
+                    "Total Assets": int((cat_meta.get(cname) or {}).get("count_expected") or 0),
+                    "Role": str((cat_meta.get(cname) or {}).get("default_role") or "ui_overlay"),
+                    "Style": str((cat_meta.get(cname) or {}).get("visual_style") or "3d_obsidian_clay"),
+                    "Loaded Previews": sum(1 for a in manifest.get("assets", []) if asset_kind(a) == cname),
+                }
+                for cname in all_cats
+                if not ql or ql in cname.lower()
+            ]
+            st.dataframe(dir_rows, use_container_width=True, hide_index=True)
 
     with tab_queue:
         res = st.session_state.get("result")

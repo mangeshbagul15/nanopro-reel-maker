@@ -177,12 +177,17 @@ _GENERIC_UI_TAGS = frozenset({
     "screen", "recordings", "takeaway", "summaries", "mindmap", "mindmaps",
     "heatmap", "heatmaps", "roadmap", "roadmaps",
     "snippet", "codeblock", "transition", "transitions",
+    "beams", "binaryrain", "stream", "particles", "chevrons", "orbit", "mesh",
+    "scanline", "equalizer", "waves", "isogrid", "hexgrid", "bokeh", "starlines",
+    "gradwave", "confetti", "radial", "glow", "dot", "matrix", "blueprint",
+    "circuit", "hex", "topo", "bars", "rings", "triangle", "isometric", "noise",
+    "gradient", "wash", "band", "linear", "stripes", "motion", "backdrop", "overlay",
 })
 _STRICT_TOPIC_CATEGORIES = frozenset(
     {"captions_ui", "backgrounds", "3d_motion", "code_snippets", "charts_graphs", "transitions"}
     | _SCENE_VISUAL_CATEGORIES
 )
-_TOPIC_BLEED_PENALTY = 18.0
+_TOPIC_BLEED_PENALTY = 48.0
 # End/CTA caption + icon tags. These belong on the closing scene, never on the
 # opening hook, so the hook filter below drops any candidate carrying them.
 _CTA_TAGS = ("cta", "follow", "subscribe")
@@ -228,11 +233,15 @@ def _load_manifest_for(signature: tuple) -> Dict[str, Any]:
     try:
         data = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
         if isinstance(data, dict) and isinstance(data.get("assets"), list):
-            selected: Dict[str, List[Dict[str, Any]]] = {cat: [] for cat in _RUNTIME_CATEGORIES}
+            selected: Dict[str, List[Dict[str, Any]]] = {}
             for asset in data["assets"]:
                 category = str(asset.get("category") or "")
-                if category in selected and len(selected[category]) < _RUNTIME_CATEGORY_CAP:
-                    selected[category].append(asset)
+                if not category:
+                    continue
+                cap = _RUNTIME_CATEGORY_CAP if category in _RUNTIME_CATEGORIES else 24
+                bucket = selected.setdefault(category, [])
+                if len(bucket) < cap:
+                    bucket.append(asset)
             data["assets"] = [asset for cat in sorted(selected) for asset in selected[cat]]
             return data
     except (OSError, ValueError):
@@ -362,7 +371,11 @@ def _topic_bleed_penalty(asset: Dict[str, Any], query: str, tokens: Sequence[str
     if not specific:
         return 0.0
     query_terms = _topic_tokens_for_query(query, tokens)
-    return 0.0 if specific & query_terms else _TOPIC_BLEED_PENALTY
+    overlap = len(specific & query_terms)
+    if overlap > 0:
+        return 0.0
+    # Penalize stronger when asset carries multiple off-topic product tags (e.g. rag/linux).
+    return _TOPIC_BLEED_PENALTY + min(12.0, float(len(specific)))
 
 
 def _remove_topic_bleed(candidates: List[Dict[str, Any]], query: str, tokens: Sequence[str], category: str = "") -> List[Dict[str, Any]]:
@@ -370,7 +383,14 @@ def _remove_topic_bleed(candidates: List[Dict[str, Any]], query: str, tokens: Se
     if category not in _STRICT_TOPIC_CATEGORIES:
         return candidates
     clean = [a for a in candidates if _topic_bleed_penalty(a, query, tokens, category) == 0.0]
-    return clean or [a for a in candidates if not _topic_specific_terms(a)] or candidates
+    if clean:
+        return clean
+    generic = [a for a in candidates if not _topic_specific_terms(a)]
+    if generic:
+        return generic
+    # Last resort: prefer assets with the fewest unrelated topic tags (never rag/linux if closer exists).
+    ranked_fallback = sorted(candidates, key=lambda a: _topic_bleed_penalty(a, query, tokens, category))
+    return ranked_fallback[: max(4, len(ranked_fallback) // 3)] if ranked_fallback else candidates
 
 
 def _is_cta(asset: Dict[str, Any]) -> bool:
@@ -759,15 +779,22 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
 
     def _caption_for(index: int, role: str) -> Optional[Dict[str, Any]]:
         key = "trap" if role == "trap" else ("hook" if role == "hook" else ("summary" if role == "summary" else "content"))
-        pool = _filter("captions_ui", colors=colors, family=_ROLE_CAPTION[key]) \
-            or _filter("captions_ui", colors=colors)
-        if key == "hook":
-            # The opening hook must never carry an end/CTA caption.
-            pool = [a for a in pool if not _is_cta(a)] or pool
         scene_query = _scene_query(index)
+        q_toks = topic_tokens(scene_query)
+        fam_pool = _filter("captions_ui", colors=colors, family=_ROLE_CAPTION[key])
+        if key == "hook":
+            fam_pool = [a for a in fam_pool if not _is_cta(a)] or fam_pool
+        has_clean = any(_topic_bleed_penalty(a, scene_query, q_toks, "captions_ui") == 0.0 for a in fam_pool)
+        if has_clean:
+            pool = fam_pool
+        else:
+            wide_pool = _filter("captions_ui", colors=colors) or _filter("captions_ui")
+            if key == "hook":
+                wide_pool = [a for a in wide_pool if not _is_cta(a)] or wide_pool
+            pool = [a for a in wide_pool if _topic_bleed_penalty(a, scene_query, q_toks, "captions_ui") == 0.0] or fam_pool or wide_pool
         return _pick(
             pool,
-            topic_tokens(scene_query),
+            q_toks,
             rng,
             used,
             scene_query,
@@ -790,6 +817,16 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         avoid = set(used_motion)
         motion_query = _scene_query(i)
         candidates = _filter("3d_motion", colors=colors, family=fam)
+        # Filter topic bleed BEFORE accepting a narrow family slice so off-topic
+        # effects (e.g. rag_retrieval in a warehouse reel) never leak through.
+        clean_cand = _remove_topic_bleed(candidates, motion_query, topic_tokens(motion_query), "3d_motion")
+        has_clean = any(_topic_bleed_penalty(a, motion_query, topic_tokens(motion_query), "3d_motion") == 0.0 for a in clean_cand)
+        if not has_clean:
+            wide = _filter("3d_motion", colors=colors) or _filter("3d_motion")
+            wide_clean = [a for a in wide if _topic_bleed_penalty(a, motion_query, topic_tokens(motion_query), "3d_motion") == 0.0]
+            candidates = wide_clean or clean_cand or wide
+        else:
+            candidates = clean_cand
         entry = _pick(candidates, topic_tokens(motion_query), rng, used_motion_ids, motion_query, negative, avoid, category="3d_motion", strict_topic=True)
         if entry is None:
             entry = _pick(_filter("3d_motion", colors=colors), topic_tokens(motion_query), rng, used_motion_ids, motion_query, negative, avoid, category="3d_motion", strict_topic=True)

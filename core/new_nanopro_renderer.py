@@ -1317,6 +1317,234 @@ def _draw_funnel_gauge_card(
     return img
 
 
+def _draw_star_hub_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Render a true 1-hop Central Hub -> Satellite Dimension Star topology card."""
+    a1, a2, a3 = accents[0], accents[1 % len(accents)], accents[2 % len(accents)]
+    img = _clay_card(img, panel, _blend(bg0, (10, 16, 28), 0.92), a1, _shade(_blend(bg0, a1, 0.24), 0.65), radius=28, depth=12)
+    x0, y0, x1, y1 = panel
+    cx, cy = (x0 + x1) // 2, y0 + int((y1 - y0) * 0.49)
+
+    items = [lbl for lbl in node_labels if lbl]
+    # Place Fact / Hub term at the center if present, otherwise node_labels[0]
+    center_idx = next((i for i, l in enumerate(items) if any(k in l.lower() for k in ("fact", "hub", "core", "central", "broker", "gateway"))), 0)
+    center_lbl = items[center_idx] if items else "Central Fact"
+    sat_raw = [items[i] for i in range(len(items)) if i != center_idx][:4]
+    while len(sat_raw) < 3:
+        sat_raw.append(f"Dim {len(sat_raw) + 1}")
+
+    d = ImageDraw.Draw(img, "RGBA")
+    hdr_font = font_fn(max(11, int(width * .0115)), True)
+    d.text((x0 + 24, y0 + 22), _fit_pixels(d, "1-HOP STAR TOPOLOGY · DIRECT JOINS", hdr_font, x1 - x0 - 48, 36), anchor="lm", font=hdr_font, fill=a3)
+
+    # Radial satellite coordinates cleanly inside the card bounds
+    dx = int((x1 - x0) * 0.30)
+    dy = int((y1 - y0) * 0.25)
+    coords = [(cx - dx, cy - dy), (cx + dx, cy - dy), (cx + dx, cy + dy)] if len(sat_raw) == 3 else [
+        (cx - dx, cy - dy), (cx + dx, cy - dy), (cx - dx, cy + dy), (cx + dx, cy + dy)
+    ]
+
+    step = min(active_step, len(sat_raw))
+    hub_focus = step == 0
+    for si, (sx, sy) in enumerate(coords[: len(sat_raw)]):
+        sat_focus = step == si + 1
+        sat_past = step > si + 1
+        col = accents[(si + 1) % len(accents)]
+        line_col = col if sat_focus else (_shade(col, 0.65) if sat_past else _blend(bg0, muted, 0.35))
+        d.line((cx, cy, sx, sy), fill=line_col, width=5 if sat_focus else 3)
+        # Moving glowing packet on the active spoke
+        if sat_focus or hub_focus:
+            t_pkt = (p * 1.8 + si * 0.25) % 1.0
+            px = int(cx + (sx - cx) * t_pkt)
+            py = int(cy + (sy - cy) * t_pkt)
+            d.ellipse((px - 5, py - 5, px + 5, py + 5), fill=white)
+
+    # Draw satellites
+    sw, sh = int((x1 - x0) * 0.34), max(46, int(height * .058))
+    nf = font_fn(max(12, int(width * .013)), True)
+    for si, (sx, sy) in enumerate(coords[: len(sat_raw)]):
+        sat_focus = step == si + 1
+        sat_fut = step < si + 1 and not hub_focus
+        col = accents[(si + 1) % len(accents)]
+        pop = 5 if sat_focus else 0
+        img = _clay_card(
+            img,
+            (sx - sw // 2 - pop, sy - sh // 2 - pop // 2, sx + sw // 2 + pop, sy + sh // 2 + pop // 2),
+            _blend(bg0, col, 0.38 if sat_focus else (0.18 if not sat_fut else 0.08)),
+            white if sat_focus else (col if not sat_fut else _blend(bg0, muted, 0.35)),
+            _shade(col, 0.58 if sat_focus else 0.24),
+            radius=16, depth=9 if sat_focus else 4, shadow_blur=8,
+        )
+        d = ImageDraw.Draw(img)
+        txt_c = white if sat_focus else (_blend(white, muted, 0.35) if not sat_fut else _blend(muted, bg0, 0.25))
+        d.text((sx, sy), _fit_pixels(d, sat_raw[si], nf, sw - 16, 22), anchor="mm", font=nf, fill=txt_c)
+
+    # Draw central Fact Hub cylinder/badge on top of spoke center
+    cw, ch = int((x1 - x0) * 0.38), int(height * .088)
+    img = _draw_3d_cylinder(
+        img, cx, cy, cw + (8 if hub_focus else 0), ch + (4 if hub_focus else 0),
+        a1 if hub_focus else _blend(a1, bg0, 0.20), _shade(a1, 0.52 if hub_focus else 0.32),
+        center_lbl, "CENTRAL HUB", font_fn=font_fn, width=width,
+    )
+    return img
+
+
+def _draw_normalized_chain_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Render a multi-hop normalized schema / lineage hierarchy chain (Tier 1 -> 2 -> 3)."""
+    a1, a2, a3 = accents[0], accents[1 % len(accents)], accents[2 % len(accents)]
+    img = _clay_card(img, panel, _blend(bg0, (10, 16, 28), 0.92), a2, _shade(_blend(bg0, a2, 0.22), 0.64), radius=28, depth=12)
+    x0, y0, x1, y1 = panel
+    cx = (x0 + x1) // 2
+    items = (node_labels[:4] if len(node_labels) >= 3 else ["Fact Table", "Dim Category", "Sub-Dim Brand"])[:4]
+
+    d = ImageDraw.Draw(img, "RGBA")
+    hdr_font = font_fn(max(11, int(width * .0115)), True)
+    d.text((x0 + 24, y0 + 22), _fit_pixels(d, "MULTI-HOP NORMALIZED CHAIN", hdr_font, x1 - x0 - 48, 34), anchor="lm", font=hdr_font, fill=a2)
+
+    n = len(items)
+    act = min(active_step, n - 1)
+    top_y = y0 + int(height * .068)
+    bot_y = y1 - int(height * .058)
+    row_step = (bot_y - top_y) // max(1, n)
+    tier_h = min(int(height * .064), max(42, row_step - 18))
+    base_w = int((x1 - x0) * 0.72)
+    hop_font = font_fn(max(10, int(width * .0105)), True)
+    lbl_font = font_fn(max(13, int(width * .014)), True)
+
+    prev_cx = cx
+    prev_y = top_y
+    for i, lbl in enumerate(items):
+        # Step right across hops so viewer sees normalized branching depth
+        shift_x = int((i - (n - 1) / 2) * (x1 - x0) * 0.095)
+        tx = cx + shift_x
+        ty = top_y + i * row_step
+        tw = max(int(base_w * 0.62), base_w - i * int(base_w * 0.08))
+        focused = i == act
+        future = i > act
+        col = accents[i % len(accents)]
+        if i > 0:
+            edge_col = col if not future else _blend(bg0, muted, 0.35)
+            d.line((prev_cx, prev_y + tier_h, prev_cx, ty + tier_h // 2), fill=edge_col, width=4 if focused else 3)
+            d.line((prev_cx, ty + tier_h // 2, tx - tw // 2, ty + tier_h // 2), fill=edge_col, width=4 if focused else 3)
+            hop_txt = f"{i}-HOP"
+            d.text((prev_cx + 12, (prev_y + tier_h + ty + tier_h // 2) // 2), hop_txt, anchor="lm", font=hop_font, fill=col if not future else muted)
+
+        pop = 5 if focused else 0
+        img = _clay_card(
+            img,
+            (tx - tw // 2 - pop, ty - pop // 2, tx + tw // 2 + pop, ty + tier_h + pop // 2),
+            _blend(bg0, col, 0.38 if focused else (0.18 if not future else 0.07)),
+            white if focused else (col if not future else _blend(bg0, muted, 0.36)),
+            _shade(col, 0.58 if focused else 0.22),
+            radius=16, depth=9 if focused else 4, shadow_blur=8,
+        )
+        d = ImageDraw.Draw(img)
+        txt_col = white if focused else (_blend(white, muted, 0.38) if not future else _blend(muted, bg0, 0.28))
+        d.text((tx, ty + tier_h // 2), _fit_pixels(d, f"L{i + 1}: {lbl}", lbl_font, tw - 22, 28), anchor="mm", font=lbl_font, fill=txt_col)
+        prev_cx, prev_y = tx, ty
+    return img
+
+
+def _draw_side_by_side_vs_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    active_step: int,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Render true dual-column A vs B tradeoff comparison cards with glowing VS badge."""
+    a1, a2, a3 = accents[0], accents[1 % len(accents)], accents[2 % len(accents)]
+    img = _clay_card(img, panel, _blend(bg0, (10, 16, 28), 0.92), a1, _shade(_blend(bg0, a1, 0.20), 0.64), radius=28, depth=12)
+    x0, y0, x1, y1 = panel
+    cx = (x0 + x1) // 2
+    col_gap = max(14, int(width * .022))
+    col_w = max(80, (x1 - x0 - 44 - col_gap) // 2)
+    left_x0, right_x0 = x0 + 22, x0 + 22 + col_w + col_gap
+    has_rule = len(node_labels) >= 3
+    rule_h = max(46, int(height * .058)) if has_rule else 0
+    top_y = y0 + int(height * .026)
+    col_y1 = y1 - int(height * .024) - (rule_h + 14 if has_rule else 0)
+
+    step = min(2, active_step)
+    left_focus, right_focus, rule_focus = step == 0, step == 1, step >= 2
+    left_txt = node_labels[0] if node_labels else "Option A"
+    right_txt = node_labels[1] if len(node_labels) > 1 else "Option B"
+
+    for col_x, txt, accent_c, focused, tag_label in (
+        (left_x0, left_txt, a1, left_focus, "OPTION A"),
+        (right_x0, right_txt, a2, right_focus, "OPTION B"),
+    ):
+        pop = 4 if focused else 0
+        img = _clay_card(
+            img,
+            (col_x - pop, top_y - pop, col_x + col_w + pop, col_y1 + pop),
+            _blend(bg0, accent_c, 0.30 if focused else 0.14),
+            white if focused else accent_c,
+            _shade(accent_c, 0.56 if focused else 0.25),
+            radius=22, depth=9 if focused else 5, shadow_blur=9,
+        )
+        d = ImageDraw.Draw(img)
+        tf = font_fn(max(11, int(width * .0115)), True)
+        d.text((col_x + col_w // 2, top_y + 24), tag_label, anchor="mm", font=tf, fill=accent_c)
+        d.line((col_x + 20, top_y + 44, col_x + col_w - 20, top_y + 44), fill=(*accent_c, 160), width=2)
+        bf_lines, b_font, b_lh, _ = _fit_text_block(d, font_fn, txt, max(17, int(width * .0185)), col_w - 28, col_y1 - top_y - 76, 4, 1.0)
+        by_mid = (top_y + 48 + col_y1) // 2 - (len(bf_lines) - 1) * b_lh / 2
+        for bi, bl in enumerate(bf_lines):
+            d.text((col_x + col_w // 2, by_mid + bi * b_lh), bl, anchor="mm", font=b_font, fill=white if focused else _blend(white, muted, 0.28))
+
+    # Center glowing VS badge
+    vs_y = (top_y + col_y1) // 2
+    vs_r = max(22, int(width * .030))
+    img = _clay_card(img, (cx - vs_r, vs_y - vs_r, cx + vs_r, vs_y + vs_r), _blend(bg0, a3, 0.42), white, _shade(a3, 0.55), radius=vs_r, depth=8, shadow_blur=10)
+    d = ImageDraw.Draw(img)
+    d.text((cx, vs_y), "VS", anchor="mm", font=font_fn(max(13, int(width * .014)), True), fill=white)
+
+    if has_rule:
+        rule_txt = " · ".join(node_labels[2:4])
+        ry0 = col_y1 + 14
+        img = _clay_card(
+            img, (x0 + 22, ry0, x1 - 22, ry0 + rule_h),
+            _blend(bg0, a3, 0.34 if rule_focus else 0.14),
+            white if rule_focus else a3, _shade(a3, 0.52 if rule_focus else 0.24),
+            radius=16, depth=8 if rule_focus else 4, shadow_blur=7,
+        )
+        d = ImageDraw.Draw(img)
+        rf = font_fn(max(12, int(width * .013)), True)
+        d.text((cx, ry0 + rule_h // 2), _fit_pixels(d, rule_txt, rf, x1 - x0 - 72, 42), anchor="mm", font=rf, fill=white if rule_focus else _blend(white, muted, 0.35))
+    return img
+
+
 def _draw_mistake_diff_card(
     img: Image.Image,
     panel: tuple[int, int, int, int],
@@ -1713,21 +1941,17 @@ def _render_topic_stage(
     topic_probe = " ".join((str(vd.get("topic") or ""), str(title), str(subtitle), str(vd.get("code_line") or ""))).lower()
     scene_probe = " ".join((str(title), str(subtitle), str(vd.get("code_line") or ""))).lower()
     has_flow_nodes = bool(isinstance(vd.get("data_flow"), dict) and vd["data_flow"].get("nodes"))
-    is_database = (
-        layout_mode not in {"hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare", "timeline"}
-        and not has_flow_nodes
-        and (
-            str(vd.get("domain") or "") == "databases"
-            or any(term in topic_probe for term in ("sql", "query", "database", "index", "partition", "postgres", "snowflake"))
-        )
-    )
     code_snip = str(vd.get("code_line") or "").strip()
     visual_mode = str(vd.get("visual_mode") or "").strip().lower()
     has_explicit_metrics = isinstance(vd.get("metrics"), list) and len(vd.get("metrics") or []) >= 2
     has_table_rows = isinstance(vd.get("table_rows"), list) and len(vd.get("table_rows") or []) >= 2
     metrics = _extract_scene_metrics(vd, node_labels, layout_mode, archetype)
+    is_star_hub = visual_mode == "star_hub"
+    is_normalized_chain = visual_mode in {"normalized_chain", "chain"}
+    is_side_by_side = visual_mode == "side_by_side_vs"
     is_funnel = visual_mode in {"funnel", "gauge"} or (
-        bool(metrics)
+        visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side
+        and bool(metrics)
         and (
             any(any(k in str(m.get("label") or "").lower() for k in ("raw", "clean", "valid", "gold", "stage", "funnel", "sla")) for m in metrics)
             or any("%" in str(m.get("unit") or "") for m in metrics)
@@ -1735,11 +1959,14 @@ def _render_topic_stage(
     )
     is_venn = visual_mode == "venn" or (
         layout_mode == "compare"
+        and not is_side_by_side
         and not metrics
-        and any(k in topic_probe for k in ("join", "overlap", "venn", "intersect"))
+        and any(k in scene_probe for k in ("inner join", "left join", "right join", "full join", "cross join", "venn", "intersect", "set overlap"))
     )
     is_mistake_diff = visual_mode == "mistake_diff" or (
         layout_mode == "compare"
+        and archetype != "checklist_takeaway"
+        and not is_side_by_side
         and not metrics
         and not is_venn
         and any(k in scene_probe for k in ("mistake", "avoid", "wrong", "myth", "before", "diff", "pro fix", "select *"))
@@ -1747,19 +1974,32 @@ def _render_topic_stage(
     is_sql_table = visual_mode == "sql_table" or has_table_rows
     is_tree = visual_mode == "tree" or (
         archetype in {"hub", "layers"}
+        and not is_star_hub
+        and not is_normalized_chain
         and not _has_real_code(code_snip)
-        and not is_database
-        and any(k in topic_probe for k in ("b-tree", "btree", "index tree", "json", "branch", "hierarchy"))
+        and any(k in scene_probe for k in ("b-tree", "btree", "index tree", "binary tree", "json tree"))
     )
-    is_code_scene = (is_database or (
-        _has_real_code(code_snip)
-        and not has_flow_nodes
-        and layout_mode not in {"hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare", "timeline", "pipeline"}
-    )) and not has_explicit_metrics and not is_sql_table and not is_venn and not is_funnel and not is_mistake_diff and not is_tree
+    is_code_scene = (
+        visual_mode == "code_snippet"
+        or (
+            _has_real_code(code_snip)
+            and not has_flow_nodes
+            and layout_mode not in {"hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare", "timeline", "pipeline"}
+        )
+    ) and not is_star_hub and not is_normalized_chain and not is_side_by_side and not has_explicit_metrics and not is_sql_table and not is_venn and not is_funnel and not is_mistake_diff and not is_tree
     card_panel = (bx0 + int(width * .022), by0 + int(height * .012), bx1 - int(width * .022), by1 - int(height * .015))
     bob_y = int(height * .0055 * math.sin(2 * math.pi * (p + scene_idx * 0.19)))
 
-    if is_sql_table:
+    if is_star_hub:
+        img = _draw_star_hub_card(img, card_panel, node_labels, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_normalized_chain:
+        img = _draw_normalized_chain_card(img, card_panel, node_labels, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_side_by_side:
+        img = _draw_side_by_side_vs_card(img, card_panel, node_labels, active_step, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_sql_table:
         img = _draw_sql_table_card(img, card_panel, vd, node_labels, active_step, bg0, accents, white, muted, font, width, height)
         d = ImageDraw.Draw(img)
     elif is_venn:
@@ -1775,7 +2015,7 @@ def _render_topic_stage(
         vd_step = dict(vd, _active_step=active_step)
         img = _draw_mistake_diff_card(img, card_panel, node_labels, vd_step, bg0, white, font, width, height)
         d = ImageDraw.Draw(img)
-    elif metrics and (has_explicit_metrics or not is_code_scene):
+    elif metrics and (has_explicit_metrics or visual_mode == "metric_bars" or not is_code_scene):
         img = _draw_metric_bars_card(
             img, card_panel, metrics, active_step, p, bg0, bg1, accents, white, muted, font, width, height, chart_asset=chart_asset
         )
@@ -2214,7 +2454,8 @@ def _render_topic_stage(
     # Keep centered card archetypes stable on X while still allowing smooth depth motion
     stage_scene = scene
     if (
-        is_code_scene or is_sql_table or is_venn or is_tree or is_funnel or is_mistake_diff or metrics
+        is_star_hub or is_normalized_chain or is_side_by_side
+        or is_code_scene or is_sql_table or is_venn or is_tree or is_funnel or is_mistake_diff or metrics
         or archetype in {"hero_alert_card", "split_vs_hook", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare"}
     ):
         stage_scene = dict(scene)

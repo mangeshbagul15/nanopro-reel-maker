@@ -211,7 +211,14 @@ def _select_runtime_slice(assets_list: list[dict]) -> list[dict]:
     for asset in assets_list:
         assets_by_category.setdefault(str(asset.get("category") or ""), []).append(asset)
     selector_assets: list[dict] = []
-    for category, limit in RUNTIME_SELECTOR_CAPS.items():
+    # Keep core + primary layout categories at their tuned caps, AND include balanced
+    # samples across ALL remaining categories (all 241 total) so Asset Mapper &
+    # extended visual matching can preview and use the entire catalog.
+    all_caps: dict[str, int] = dict(RUNTIME_SELECTOR_CAPS)
+    for cat in assets_by_category:
+        if cat not in all_caps:
+            all_caps[cat] = 16
+    for category, limit in all_caps.items():
         candidates = assets_by_category.get(category, [])
         if category == "backgrounds":
             selected = _sample_dark_backgrounds(candidates, limit)
@@ -270,6 +277,10 @@ def build_manifests() -> dict:
             assets_list.append(entry)
             compact_list.append({"id": asset_id, "cat": cat, "role": cfg["role"], "intent": intent, "tags": tags})
 
+    counts: dict[str, int] = {}
+    for a in assets_list:
+        counts[a["category"]] = counts.get(a["category"], 0) + 1
+
     full_manifest = {
         "manifest_version": "3.0",
         "project": "NanoPro Reel Maker",
@@ -296,9 +307,10 @@ def build_manifests() -> dict:
         },
         "categories": {
             cat: {
-                "count_expected": CORE_EXPECTED.get(cat, 300),
+                "count_expected": counts.get(cat, CORE_EXPECTED.get(cat, 300)),
                 "default_role": cfg["role"],
                 "default_layers": cfg["layers"],
+                "visual_style": "3d_obsidian_clay",
             }
             for cat, cfg in CATEGORIES.items()
         },
@@ -315,15 +327,13 @@ def build_manifests() -> dict:
     selector_manifest = {
         "manifest_version": full_manifest["manifest_version"],
         "total_indexed": full_manifest["total_indexed"],
-        "categories": {cat: full_manifest["categories"][cat] for cat in RUNTIME_SELECTOR_CAPS if cat in full_manifest["categories"]},
+        "categories": dict(full_manifest["categories"]),
         "assets": selector_assets,
     }
-    (ASSETS_DIR / "manifest_selector.json").write_text(
-        json.dumps(selector_manifest, separators=(",", ":"), ensure_ascii=False) + "\n", encoding="utf-8")
+    selector_json = json.dumps(selector_manifest, separators=(",", ":"), ensure_ascii=False) + "\n"
+    (ASSETS_DIR / "manifest_selector.json").write_text(selector_json, encoding="utf-8")
+    (ASSETS_DIR / "manifest_runtime.json").write_text(selector_json, encoding="utf-8")
 
-    counts: dict[str, int] = {}
-    for a in assets_list:
-        counts[a["category"]] = counts.get(a["category"], 0) + 1
     print(f"[manifest] indexed {len(assets_list)} assets across {len(counts)} categories")
     for cat in CATEGORIES:
         want = CORE_EXPECTED.get(cat, 1)

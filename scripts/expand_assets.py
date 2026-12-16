@@ -1933,186 +1933,292 @@ def _libsvg(w: int, h: int, body: str) -> str:
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{body}</svg>'
 
 
+def _obsidian_card_defs(c: str, tag: str = "oc") -> str:
+    return (
+        f'<defs>'
+        f'<radialGradient id="{tag}g" cx="30%" cy="22%" r="75%">'
+        f'<stop offset="0%" stop-color="{c}" stop-opacity="0.28"/>'
+        f'<stop offset="55%" stop-color="#0C1426" stop-opacity="0.96"/>'
+        f'<stop offset="100%" stop-color="#060A14" stop-opacity="1"/>'
+        f'</radialGradient>'
+        f'<linearGradient id="{tag}b" x1="0" y1="0" x2="1" y2="1">'
+        f'<stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>'
+        f'<stop offset="45%" stop-color="{c}" stop-opacity="0.55"/>'
+        f'<stop offset="100%" stop-color="{c}" stop-opacity="0.16"/>'
+        f'</linearGradient>'
+        f'<linearGradient id="{tag}p" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0%" stop-color="{c}" stop-opacity="0.44"/>'
+        f'<stop offset="100%" stop-color="#0B1324" stop-opacity="0.92"/>'
+        f'</linearGradient>'
+        f'</defs>'
+    )
+
+
+def _clay_shell(x: int, y: int, w: int, h: int, c: str, rx: int = 28, tag: str = "oc") -> str:
+    return (
+        f'<rect x="{x}" y="{y+12}" width="{w}" height="{h}" rx="{rx}" fill="#02040A" opacity="0.72"/>'
+        f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="url(#{tag}g)" stroke="url(#{tag}b)" stroke-width="3"/>'
+        f'<line x1="{x+rx}" y1="{y+2}" x2="{x+w-rx}" y2="{y+2}" stroke="#FFFFFF" stroke-width="2" stroke-opacity="0.22"/>'
+    )
+
+
 def _lib_overlay(c: str, dark: bool) -> str:
-    out = f'<g opacity="0.9">'
-    for i in range(5):
-        x = 120 + i * 210
-        out += f'<rect x="{x}" y="-200" width="10" height="2400" fill="{c}" opacity="0.12" transform="rotate(16 {x} 960)"/>'
-    out += "</g>"
-    out += f'<circle cx="540" cy="820" r="420" fill="{c}" opacity="0.14"/>'
-    out += f'<circle cx="760" cy="1360" r="300" fill="{c}" opacity="0.10"/>'
-    return _libsvg(1080, 1920, out)
+    return _libsvg(
+        1080, 1920,
+        _obsidian_card_defs(c, "ov")
+        + f'<circle cx="280" cy="640" r="380" fill="{c}" opacity="0.10"/>'
+        + f'<circle cx="800" cy="1280" r="320" fill="{c}" opacity="0.08"/>'
+        + f'<path d="M120 420 Q 540 280 960 460" fill="none" stroke="{c}" stroke-width="3" opacity="0.32"/>'
+        + f'<path d="M120 1480 Q 540 1620 960 1440" fill="none" stroke="{c}" stroke-width="3" opacity="0.24"/>',
+    )
 
 
 def _lib_wallpaper(c: str, dark: bool) -> str:
-    base = "#0B1220" if dark else "#F8FAFC"
     dots = "".join(
-        f'<circle cx="{x}" cy="{y}" r="2.6" fill="{c}" opacity="0.26"/>'
-        for y in range(64, 1920, 96) for x in range(64, 1080, 96)
+        f'<circle cx="{x}" cy="{y}" r="2.2" fill="{c}" opacity="0.22"/>'
+        for y in range(96, 1860, 128) for x in range(96, 1020, 128)
     )
-    return _libsvg(1080, 1920, f'<rect width="1080" height="1920" fill="{base}"/>{dots}')
+    return _libsvg(
+        1080, 1920,
+        _obsidian_card_defs(c, "wp")
+        + f'<rect width="1080" height="1920" fill="#060A14"/>'
+        + f'<circle cx="540" cy="520" r="640" fill="{c}" opacity="0.10"/>{dots}',
+    )
 
 
 def _lib_card(c: str, dark: bool) -> str:
-    panel = "#0b1220" if dark else "#ffffff"
-    lines = "".join(
-        f'<rect x="172" y="{820 + i * 70}" width="{640 - i * 46}" height="18" rx="9" fill="{c}" opacity="0.38"/>'
-        for i in range(4)
-    )
-    return _libsvg(1080, 1920,
-                   f'<rect x="120" y="700" width="840" height="520" rx="28" fill="{panel}" stroke="{c}" stroke-width="3"/>'
-                   f'<rect x="120" y="700" width="840" height="14" rx="7" fill="{c}"/>{lines}')
+    body = _obsidian_card_defs(c, "cd") + _clay_shell(110, 620, 860, 620, c, 32, "cd")
+    body += f'<rect x="154" y="666" width="240" height="44" rx="22" fill="{c}" opacity="0.24" stroke="{c}" stroke-width="2"/>'
+    body += f'<rect x="182" y="681" width="160" height="14" rx="7" fill="#EAF2FF" opacity="0.85"/>'
+    for i in range(3):
+        yy = 768 + i * 136
+        op = "0.34" if i == 0 else "0.14"
+        body += f'<rect x="154" y="{yy}" width="772" height="104" rx="22" fill="{c}" fill-opacity="{op}" stroke="{c}" stroke-opacity="{"0.85" if i == 0 else "0.30"}" stroke-width="2.5"/>'
+        body += f'<circle cx="204" cy="{yy+52}" r="16" fill="{c}" opacity="0.9"/>'
+        body += f'<rect x="242" y="{yy+41}" width="{440 - i*70}" height="20" rx="10" fill="#EAF2FF" opacity="{"0.92" if i == 0 else "0.52"}"/>'
+    return _libsvg(1080, 1920, body)
 
 
 def _lib_badge(c: str, dark: bool) -> str:
-    return _libsvg(1080, 1920,
-                   f'<rect x="320" y="880" width="440" height="124" rx="62" fill="{c}" opacity="0.92"/>'
-                   f'<rect x="356" y="924" width="368" height="34" rx="17" fill="#0b1220" opacity="0.45"/>')
+    return _libsvg(
+        1080, 1920,
+        _obsidian_card_defs(c, "bg")
+        + _clay_shell(230, 840, 620, 210, c, 54, "bg")
+        + f'<circle cx="322" cy="945" r="46" fill="url(#bgp)" stroke="{c}" stroke-width="3"/>'
+        + f'<rect x="398" y="914" width="360" height="24" rx="12" fill="#EAF2FF" opacity="0.9"/>'
+        + f'<rect x="398" y="954" width="230" height="16" rx="8" fill="{c}" opacity="0.72"/>',
+    )
 
 
 def _lib_diagram(c: str, dark: bool) -> str:
-    pts = [(280, 700), (800, 760), (360, 1180), (820, 1240), (540, 940)]
-    edges = [(0, 4), (1, 4), (2, 4), (3, 4), (0, 2), (1, 3)]
-    out = "".join(
-        f'<line x1="{pts[a][0]}" y1="{pts[a][1]}" x2="{pts[b][0]}" y2="{pts[b][1]}" stroke="{c}" stroke-width="3" opacity="0.5"/>'
-        for a, b in edges
-    )
-    out += "".join(
-        f'<circle cx="{x}" cy="{y}" r="46" fill="#0b1220" stroke="{c}" stroke-width="4"/>'
-        f'<circle cx="{x}" cy="{y}" r="10" fill="{c}"/>'
-        for x, y in pts
-    )
-    return _libsvg(1080, 1920, out)
+    body = _obsidian_card_defs(c, "dg") + _clay_shell(100, 560, 880, 740, c, 34, "dg")
+    satellites = [(270, 720), (810, 720), (250, 1140), (830, 1140)]
+    for sx, sy in satellites:
+        body += f'<line x1="540" y1="930" x2="{sx}" y2="{sy}" stroke="{c}" stroke-width="4" stroke-opacity="0.65"/>'
+        body += _clay_shell(sx - 115, sy - 54, 230, 108, c, 24, "dg")
+        body += f'<rect x="{sx-70}" y="{sy-10}" width="140" height="20" rx="10" fill="#EAF2FF" opacity="0.82"/>'
+    body += f'<circle cx="540" cy="944" r="98" fill="#02040A" opacity="0.75"/>'
+    body += f'<circle cx="540" cy="930" r="94" fill="url(#dgp)" stroke="#FFFFFF" stroke-opacity="0.45" stroke-width="3"/>'
+    body += f'<rect x="476" y="918" width="128" height="24" rx="12" fill="#FFFFFF" opacity="0.92"/>'
+    return _libsvg(1080, 1920, body)
 
 
 def _lib_grid(c: str, dark: bool) -> str:
-    cells = ""
-    for r in range(7):
-        for k in range(6):
-            op = 0.14 + ((r * 6 + k) % 5) * 0.11
-            cells += f'<rect x="{200 + k * 120}" y="{660 + r * 90}" width="104" height="72" rx="10" fill="{c}" opacity="{op:.2f}"/>'
-    return _libsvg(1080, 1920, cells)
+    body = _obsidian_card_defs(c, "tb") + _clay_shell(100, 580, 880, 700, c, 32, "tb")
+    body += f'<rect x="132" y="616" width="816" height="76" rx="20" fill="url(#tbp)" stroke="{c}" stroke-width="2"/>'
+    for cx, w in ((170, 150), (390, 200), (650, 170)):
+        body += f'<rect x="{cx}" y="644" width="{w}" height="20" rx="10" fill="#FFFFFF" opacity="0.9"/>'
+    for r in range(4):
+        yy = 724 + r * 126
+        focus = r == 1
+        body += f'<rect x="132" y="{yy}" width="816" height="98" rx="20" fill="{c}" fill-opacity="{"0.28" if focus else "0.09"}" stroke="{c}" stroke-opacity="{"0.95" if focus else "0.28"}" stroke-width="2.5"/>'
+        body += f'<rect x="168" y="{yy+36}" width="120" height="24" rx="12" fill="{c}" opacity="{"0.9" if focus else "0.45"}"/>'
+        body += f'<rect x="330" y="{yy+36}" width="340" height="24" rx="12" fill="#EAF2FF" opacity="{"0.95" if focus else "0.52"}"/>'
+        body += f'<rect x="740" y="{yy+30}" width="160" height="38" rx="19" fill="{"#34D399" if focus else c}" fill-opacity="{"0.35" if focus else "0.18"}"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_split_vs(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "sv") + _clay_shell(92, 600, 896, 680, c, 34, "sv")
+    body += _clay_shell(128, 650, 384, 520, "#F87171", 26, "sv")
+    body += _clay_shell(568, 650, 384, 520, "#34D399", 26, "sv")
+    body += f'<rect x="160" y="690" width="220" height="36" rx="18" fill="#F87171" fill-opacity="0.30"/>'
+    body += f'<rect x="600" y="690" width="220" height="36" rx="18" fill="#34D399" fill-opacity="0.30"/>'
+    for i in range(3):
+        yy = 780 + i * 106
+        body += f'<rect x="160" y="{yy}" width="{280 - i*40}" height="24" rx="12" fill="#FCA5A5" opacity="0.75"/>'
+        body += f'<rect x="600" y="{yy}" width="{280 - i*30}" height="24" rx="12" fill="#86EFAC" opacity="0.90"/>'
+    body += f'<circle cx="540" cy="910" r="44" fill="url(#svp)" stroke="#FFFFFF" stroke-width="3"/>'
+    body += f'<rect x="518" y="900" width="44" height="20" rx="10" fill="#FFFFFF"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_venn(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "vn") + _clay_shell(100, 580, 880, 680, c, 34, "vn")
+    body += f'<circle cx="400" cy="900" r="210" fill="{c}" fill-opacity="0.26" stroke="{c}" stroke-width="5"/>'
+    body += f'<circle cx="680" cy="900" r="210" fill="#A855F7" fill-opacity="0.26" stroke="#A855F7" stroke-width="5"/>'
+    body += _clay_shell(442, 825, 196, 150, "#34D399", 28, "vn")
+    body += f'<rect x="476" y="888" width="128" height="24" rx="12" fill="#FFFFFF" opacity="0.92"/>'
+    body += f'<rect x="220" y="1160" width="640" height="58" rx="22" fill="{c}" fill-opacity="0.22" stroke="{c}" stroke-width="2"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_funnel(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "fn") + _clay_shell(100, 560, 880, 740, c, 34, "fn")
+    widths = [740, 580, 420]
+    for i, w in enumerate(widths):
+        x = 540 - w // 2
+        y = 630 + i * 136
+        body += _clay_shell(x, y, w, 96, c, 28, "fn")
+        body += f'<rect x="{540 - w//4}" y="{y+36}" width="{w//2}" height="24" rx="12" fill="#EAF2FF" opacity="{0.92 - i*0.12:.2f}"/>'
+    body += f'<path d="M360 1210 A 180 180 0 0 1 720 1210" fill="none" stroke="#1E293B" stroke-width="28" stroke-linecap="round"/>'
+    body += f'<path d="M360 1210 A 180 180 0 0 1 680 1090" fill="none" stroke="#34D399" stroke-width="28" stroke-linecap="round"/>'
+    return _libsvg(1080, 1920, body)
 
 
 def _lib_tree(c: str, dark: bool) -> str:
-    out = f'<line x1="540" y1="640" x2="540" y2="820" stroke="{c}" stroke-width="4" opacity="0.6"/>'
-    for x in (260, 540, 820):
-        out += f'<line x1="540" y1="820" x2="{x}" y2="1000" stroke="{c}" stroke-width="4" opacity="0.5"/>'
-        out += f'<rect x="{x - 44}" y="1000" width="88" height="64" rx="14" fill="#0b1220" stroke="{c}" stroke-width="3"/>'
-    out += f'<circle cx="540" cy="620" r="54" fill="#0b1220" stroke="{c}" stroke-width="4"/>'
-    out += f'<circle cx="540" cy="620" r="16" fill="{c}"/>'
-    return _libsvg(1080, 1920, out)
+    body = _obsidian_card_defs(c, "tr") + _clay_shell(100, 560, 880, 740, c, 34, "tr")
+    body += f'<line x1="540" y1="730" x2="310" y2="880" stroke="{c}" stroke-width="4" stroke-opacity="0.45"/>'
+    body += f'<line x1="540" y1="730" x2="770" y2="880" stroke="{c}" stroke-width="6" stroke-opacity="0.92"/>'
+    body += f'<line x1="770" y1="990" x2="770" y2="1100" stroke="#34D399" stroke-width="6" stroke-opacity="0.95"/>'
+    body += _clay_shell(370, 620, 340, 110, c, 26, "tr")
+    body += _clay_shell(165, 880, 290, 110, c, 24, "tr")
+    body += _clay_shell(625, 880, 290, 110, "#34D399", 24, "tr")
+    body += _clay_shell(615, 1100, 310, 126, "#34D399", 30, "tr")
+    body += f'<ellipse cx="770" cy="1116" rx="145" ry="26" fill="#34D399" fill-opacity="0.35"/>'
+    return _libsvg(1080, 1920, body)
 
 
 def _lib_flow(c: str, dark: bool) -> str:
-    out = ""
-    for i in range(4):
-        y = 620 + i * 180
-        x = 250 + i * 20
-        w = 580 - i * 60
-        out += (f'<rect x="{x}" y="{y}" width="{w}" height="110" rx="18" fill="none" stroke="{c}" stroke-width="4" opacity="0.7"/>'
-                f'<rect x="{x + 60}" y="{y + 44}" width="16" height="16" rx="5" fill="{c}"/>')
-        if i < 3:
-            out += f'<path d="M540 {y + 110} l0 44 m-22 -22 l22 22 l22 -22" fill="none" stroke="{c}" stroke-width="4" opacity="0.6"/>'
-    return _libsvg(1080, 1920, out)
+    body = _obsidian_card_defs(c, "fl") + _clay_shell(92, 580, 896, 680, c, 34, "fl")
+    xs = [146, 434, 722]
+    for i, x in enumerate(xs):
+        y = 780 if i % 2 == 0 else 860
+        body += _clay_shell(x, y, 224, 150, c, 26, "fl")
+        body += f'<rect x="{x+40}" y="{y+60}" width="144" height="22" rx="11" fill="#EAF2FF" opacity="0.88"/>'
+        if i < 2:
+            nx = xs[i + 1]
+            ny = 780 if (i + 1) % 2 == 0 else 860
+            body += f'<path d="M{x+224} {y+75} C {x+260} {y+75}, {nx-36} {ny+75}, {nx} {ny+75}" fill="none" stroke="{c}" stroke-width="5"/>'
+            body += f'<circle cx="{(x+224+nx)//2}" cy="{(y+ny)//2+75}" r="11" fill="#FFFFFF"/>'
+    return _libsvg(1080, 1920, body)
 
 
 def _lib_chart(c: str, dark: bool) -> str:
-    out = f'<line x1="220" y1="1260" x2="880" y2="1260" stroke="{c}" stroke-width="3" opacity="0.5"/>'
-    for i, h in enumerate((220, 360, 300, 480, 420, 560, 500)):
-        out += f'<rect x="{240 + i * 95}" y="{1260 - h}" width="60" height="{h}" rx="8" fill="{c}" opacity="{0.45 + i * 0.07:.2f}"/>'
-    return _libsvg(1080, 1920, out)
+    body = _obsidian_card_defs(c, "ch") + _clay_shell(100, 560, 880, 740, c, 34, "ch")
+    body += f'<line x1="170" y1="1200" x2="910" y2="1200" stroke="{c}" stroke-width="4" opacity="0.4"/>'
+    heights = [200, 320, 440, 260, 500]
+    for i, h in enumerate(heights):
+        x = 190 + i * 145
+        y = 1200 - h
+        col = "#34D399" if i == 4 else ("#F87171" if i == 2 else c)
+        body += f'<rect x="{x}" y="{y}" width="88" height="{h}" rx="20" fill="{col}" fill-opacity="0.72" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="2"/>'
+    return _libsvg(1080, 1920, body)
 
 
 def _lib_gauge(c: str, dark: bool) -> str:
-    return _libsvg(1080, 1920,
-                   f'<path d="M240 1120 A 300 300 0 1 1 840 1120" fill="none" stroke="{c}" stroke-width="26" opacity="0.2" stroke-linecap="round"/>'
-                   f'<path d="M240 1120 A 300 300 0 0 1 700 700" fill="none" stroke="{c}" stroke-width="26" stroke-linecap="round"/>'
-                   f'<circle cx="540" cy="1000" r="24" fill="{c}"/>')
+    return _libsvg(
+        1080, 1920,
+        _obsidian_card_defs(c, "gg")
+        + _clay_shell(120, 620, 840, 620, c, 34, "gg")
+        + f'<path d="M240 1070 A 300 300 0 1 1 840 1070" fill="none" stroke="#1E293B" stroke-width="34" stroke-linecap="round"/>'
+        + f'<path d="M240 1070 A 300 300 0 0 1 730 760" fill="none" stroke="{c}" stroke-width="34" stroke-linecap="round"/>'
+        + f'<circle cx="540" cy="960" r="38" fill="url(#ggp)" stroke="#FFFFFF" stroke-width="3"/>',
+    )
 
 
 def _lib_progress(c: str, dark: bool) -> str:
-    return _libsvg(1080, 1920,
-                   f'<rect x="140" y="930" width="800" height="40" rx="20" fill="{c}" opacity="0.18"/>'
-                   f'<rect x="140" y="930" width="500" height="40" rx="20" fill="{c}"/>'
-                   f'<circle cx="640" cy="950" r="42" fill="{c}"/>')
+    return _libsvg(
+        1080, 1920,
+        _obsidian_card_defs(c, "pr")
+        + _clay_shell(120, 760, 840, 340, c, 32, "pr")
+        + f'<rect x="180" y="906" width="720" height="44" rx="22" fill="#0B1324" stroke="{c}" stroke-opacity="0.35" stroke-width="2"/>'
+        + f'<rect x="180" y="906" width="490" height="44" rx="22" fill="{c}" opacity="0.88"/>'
+        + f'<circle cx="670" cy="928" r="30" fill="#FFFFFF" opacity="0.94"/>',
+    )
 
 
 def _lib_layout(c: str, dark: bool) -> str:
-    blocks = [(120, 320, 840, 180), (120, 560, 500, 680), (660, 560, 300, 320),
-              (660, 920, 300, 320), (120, 1300, 840, 340)]
-    out = "".join(f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="none" stroke="{c}" stroke-width="3" opacity="0.55"/>'
-                  for x, y, w, h in blocks)
-    return _libsvg(1080, 1920, out)
+    body = _obsidian_card_defs(c, "ly") + _clay_shell(100, 560, 880, 740, c, 34, "ly")
+    blocks = [(140, 610, 800, 120), (140, 760, 480, 480), (650, 760, 290, 224), (650, 1016, 290, 224)]
+    for x, y, w, h in blocks:
+        body += _clay_shell(x, y, w, h, c, 24, "ly")
+    return _libsvg(1080, 1920, body)
 
 
 def _lib_textart(c: str, dark: bool) -> str:
-    out = (f'<rect x="200" y="720" width="420" height="76" rx="16" fill="{c}" opacity="0.95"/>'
-           f'<rect x="200" y="752" width="330" height="16" rx="8" fill="#0b1220" opacity="0.5"/>')
-    for i, w in enumerate((560, 360, 500, 300)):
-        out += f'<rect x="200" y="{880 + i * 140}" width="{w}" height="26" rx="13" fill="{c}" opacity="{0.5 - i * 0.07:.2f}"/>'
-    return _libsvg(1080, 1920, out)
+    body = _obsidian_card_defs(c, "tx") + _clay_shell(110, 620, 860, 620, c, 32, "tx")
+    body += f'<rect x="180" y="690" width="380" height="62" rx="20" fill="{c}" opacity="0.88"/>'
+    for i, w in enumerate((620, 480, 540)):
+        body += _clay_shell(180, 800 + i * 124, w, 82, c, 20, "tx")
+    return _libsvg(1080, 1920, body)
 
 
 def _lib_audio(c: str, dark: bool) -> str:
-    out = ""
-    for i in range(48):
-        h = int(abs(math.sin(i * 0.6)) * 300 + 40)
-        out += f'<rect x="{40 + i * 21}" y="{960 - h // 2}" width="12" height="{h}" rx="6" fill="{c}" opacity="0.8"/>'
-    return _libsvg(1080, 1920, out)
+    body = _obsidian_card_defs(c, "au") + _clay_shell(100, 720, 880, 460, c, 34, "au")
+    for i in range(28):
+        h = int(abs(math.sin(i * 0.55)) * 220 + 44)
+        body += f'<rect x="{150 + i * 28}" y="{950 - h // 2}" width="16" height="{h}" rx="8" fill="{c}" opacity="0.86"/>'
+    return _libsvg(1080, 1920, body)
 
 
 def _lib_code(c: str, dark: bool) -> str:
-    panel = "#0b1220" if dark else "#0f172a"
-    out = (f'<rect x="90" y="560" width="900" height="820" rx="22" fill="{panel}" stroke="{c}" stroke-width="2" opacity="0.97"/>'
-           f'<rect x="90" y="560" width="900" height="56" rx="22" fill="{c}" opacity="0.18"/>')
-    for k in range(3):
-        out += f'<circle cx="{130 + k * 36}" cy="588" r="10" fill="{c}" opacity="0.7"/>'
-    for i, w in enumerate((520, 660, 420, 700, 300, 560, 480, 620)):
-        out += f'<rect x="140" y="{660 + i * 70}" width="{w}" height="16" rx="8" fill="{c}" opacity="0.4"/>'
-    return _libsvg(1080, 1920, out)
+    body = _obsidian_card_defs(c, "co") + _clay_shell(90, 560, 900, 760, c, 32, "co")
+    body += f'<rect x="90" y="560" width="900" height="72" rx="32" fill="{c}" fill-opacity="0.22"/>'
+    for k, dc in enumerate(("#F87171", "#FACC15", "#34D399")):
+        body += f'<circle cx="{150 + k * 40}" cy="596" r="11" fill="{dc}"/>'
+    for i, w in enumerate((480, 640, 390, 680, 420)):
+        yy = 696 + i * 100
+        if i == 1:
+            body += f'<rect x="128" y="{yy-14}" width="824" height="58" rx="14" fill="{c}" fill-opacity="0.22" stroke="{c}" stroke-width="2"/>'
+        body += f'<rect x="164" y="{yy}" width="{w}" height="24" rx="12" fill="{"#FFFFFF" if i == 1 else c}" opacity="{"0.92" if i == 1 else "0.48"}"/>'
+    return _libsvg(1080, 1920, body)
 
 
 def _lib_frame(c: str, dark: bool) -> str:
-    out = (f'<rect x="150" y="520" width="780" height="920" rx="34" fill="#0b1220" stroke="{c}" stroke-width="5"/>'
-           f'<rect x="150" y="520" width="780" height="60" rx="30" fill="{c}" opacity="0.2"/>'
-           f'<rect x="230" y="720" width="620" height="620" rx="14" fill="none" stroke="{c}" stroke-width="2" opacity="0.5"/>')
-    for k in range(3):
-        out += f'<circle cx="{200 + k * 40}" cy="550" r="11" fill="{c}" opacity="0.75"/>'
-    return _libsvg(1080, 1920, out)
+    body = _obsidian_card_defs(c, "fr") + _clay_shell(120, 560, 840, 760, c, 34, "fr")
+    body += f'<rect x="120" y="560" width="840" height="74" rx="34" fill="{c}" fill-opacity="0.20"/>'
+    body += _clay_shell(176, 680, 728, 580, c, 24, "fr")
+    return _libsvg(1080, 1920, body)
 
 
 def _lib_node(c: str, dark: bool) -> str:
-    pts = " ".join(f"{540 + 220 * math.cos(math.radians(a)):.0f},{900 + 220 * math.sin(math.radians(a)):.0f}"
-                   for a in range(0, 360, 60))
-    return _libsvg(1080, 1920,
-                   f'<polygon points="{pts}" fill="#0b1220" stroke="{c}" stroke-width="6"/>'
-                   f'<circle cx="540" cy="900" r="60" fill="{c}" opacity="0.85"/>')
+    pts = " ".join(f"{540 + 210 * math.cos(math.radians(a)):.0f},{940 + 210 * math.sin(math.radians(a)):.0f}" for a in range(0, 360, 60))
+    return _libsvg(
+        1080, 1920,
+        _obsidian_card_defs(c, "nd")
+        + _clay_shell(140, 600, 800, 680, c, 34, "nd")
+        + f'<polygon points="{pts}" fill="url(#ndp)" stroke="{c}" stroke-width="5"/>'
+        + f'<circle cx="540" cy="940" r="68" fill="#0B1324" stroke="#FFFFFF" stroke-opacity="0.65" stroke-width="4"/>',
+    )
 
 
 def _lib_avatar(c: str, dark: bool) -> str:
-    return _libsvg(1080, 1920,
-                   f'<circle cx="540" cy="820" r="190" fill="none" stroke="{c}" stroke-width="8"/>'
-                   f'<path d="M250 1420 q290 -260 580 0" fill="none" stroke="{c}" stroke-width="8"/>'
-                   f'<circle cx="540" cy="820" r="70" fill="{c}" opacity="0.25"/>')
+    return _libsvg(
+        1080, 1920,
+        _obsidian_card_defs(c, "av")
+        + _clay_shell(160, 580, 760, 720, c, 38, "av")
+        + f'<circle cx="540" cy="830" r="140" fill="url(#avp)" stroke="{c}" stroke-width="5"/>'
+        + f'<path d="M320 1200 Q 540 990 760 1200" fill="{c}" fill-opacity="0.26" stroke="{c}" stroke-width="5"/>',
+    )
 
 
 def _lib_map(c: str, dark: bool) -> str:
-    base = "#0B1220" if dark else "#F8FAFC"
-    out = f'<rect width="1080" height="1920" fill="{base}"/>'
-    out += f'<path d="M180 700 q220 -90 380 40 t 340 -20" fill="none" stroke="{c}" stroke-width="4" opacity="0.4"/>'
-    for x, y in ((360, 820), (700, 980), (520, 1180), (820, 760), (300, 1080)):
-        out += (f'<circle cx="{x}" cy="{y}" r="16" fill="{c}"/>'
-                f'<circle cx="{x}" cy="{y}" r="34" fill="none" stroke="{c}" stroke-width="3" opacity="0.5"/>')
-    return _libsvg(1080, 1920, out)
+    body = _obsidian_card_defs(c, "mp") + _clay_shell(100, 560, 880, 740, c, 34, "mp")
+    body += f'<path d="M190 760 Q 540 620 890 820 T 830 1120" fill="none" stroke="{c}" stroke-width="4" opacity="0.5"/>'
+    for x, y in ((340, 820), (700, 940), (520, 1120)):
+        body += f'<circle cx="{x}" cy="{y}" r="36" fill="url(#mpp)" stroke="{c}" stroke-width="3"/><circle cx="{x}" cy="{y}" r="12" fill="#FFFFFF"/>'
+    return _libsvg(1080, 1920, body)
 
 
 def _lib_sticker(c: str, dark: bool) -> str:
-    return _libsvg(1080, 1920,
-                   f'<path d="M540 640 q260 0 300 260 q40 260 -300 320 q-340 -60 -300 -320 q40 -260 300 -260 Z" '
-                   f'fill="{c}" opacity="0.18" stroke="{c}" stroke-width="6"/>'
-                   f'<circle cx="440" cy="840" r="16" fill="{c}"/><circle cx="640" cy="840" r="16" fill="{c}"/>'
-                   f'<path d="M440 960 q100 80 200 0" fill="none" stroke="{c}" stroke-width="8"/>')
+    return _libsvg(
+        1080, 1920,
+        _obsidian_card_defs(c, "st")
+        + _clay_shell(220, 660, 640, 560, c, 96, "st")
+        + f'<circle cx="430" cy="880" r="24" fill="#EAF2FF"/><circle cx="650" cy="880" r="24" fill="#EAF2FF"/>'
+        + f'<path d="M430 1000 Q 540 1090 650 1000" fill="none" stroke="{c}" stroke-width="10" stroke-linecap="round"/>',
+    )
 
 
 LIB_RENDERERS = {
@@ -2123,13 +2229,36 @@ LIB_RENDERERS = {
     "node": _lib_node, "avatar": _lib_avatar, "map": _lib_map, "sticker": _lib_sticker,
 }
 
+_SPLIT_VS_SLUGS = {"comparison_matrices", "before_after_splits", "ab_test_variants", "model_comparisons", "diff_highlights"}
+_VENN_SLUGS = {"venn_diagrams", "confusion_matrices"}
+_FUNNEL_SLUGS = {"funnels", "revenue_funnels"}
+_TREE_SLUGS = {"decision_trees", "index_trees", "tree_traversals", "branch_merge_trees", "root_cause_trees", "git_commit_graphs", "json_xml_trees"}
+_FLOW_SLUGS = {"lineage_graphs", "lakehouse_layers", "feature_pipelines", "rag_pipelines", "cicd_pipelines", "cdc_streams", "deployment_strategies", "flow_nodes_edges"}
+_HUB_SLUGS = {"diagrams", "mindmaps", "network_topologies", "cluster_topologies", "tool_calling_nodes"}
+
+
+def _pick_category_renderer(slug: str, kind: str):
+    if slug in _SPLIT_VS_SLUGS:
+        return _lib_split_vs
+    if slug in _VENN_SLUGS:
+        return _lib_venn
+    if slug in _FUNNEL_SLUGS:
+        return _lib_funnel
+    if slug in _TREE_SLUGS:
+        return _lib_tree
+    if slug in _FLOW_SLUGS:
+        return _lib_flow
+    if slug in _HUB_SLUGS:
+        return _lib_diagram
+    return LIB_RENDERERS.get(kind)
+
 
 def build_library() -> list[dict]:
     from library_registry import iter_categories
 
     entries: list[dict] = []
     for slug, kind, cat_tags in iter_categories():
-        render = LIB_RENDERERS.get(kind)
+        render = _pick_category_renderer(slug, kind)
         if render is None:
             print(f"[library] WARNING: no renderer for kind '{kind}' ({slug})")
             continue
@@ -2142,7 +2271,7 @@ def build_library() -> list[dict]:
             for vi in range(LIB_VARIANTS):
                 cslug, chex, cmood, ctags = SCENE_COLORS[(ti + vi + len(slug)) % len(SCENE_COLORS)]
                 stem = "_".join([slug, sc_slug, cslug, f"v{vi + 1:02d}"] + ([supp] if supp else []))
-                dark = (ti + vi) % 5 != 0
+                dark = True
                 (folder / f"{stem}.svg").write_text(render(chex, dark), encoding="utf-8")
                 entries.append({
                     "id": f"lib.{stem}", "kind": kind, "name": f"{pretty(slug)} {pretty(sc_slug)} {cslug.title()}",

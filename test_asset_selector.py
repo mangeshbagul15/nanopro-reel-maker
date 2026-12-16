@@ -126,3 +126,23 @@ def test_dark_backgrounds_cover_diverse_families_and_avoid_light_grid():
     assert len(picked) == 8 and len(set(picked)) == 8
     assert not any("light_grid" in p.lower() for p in picked)
 
+
+def test_star_snowflake_warehouse_blocks_unrelated_rag_or_linux_bleed():
+    sel = select_reel_assets(
+        "Data Warehousing & Dimensional Modeling: Schema Design (Star Schema vs Snowflake Schema)",
+        "databases",
+        10,
+        roles=["hook"] + ["content"] * 8 + ["summary"],
+        archetypes=["hero_alert_card", "step_timeline_card", "layers", "compare", "pipeline", "hub", "radar", "split_vs_hook", "checklist_takeaway", "cta_summary_card"],
+        scene_contexts=[
+            {"title": "Star Schema Structure", "narration": "Central fact table direct dimensions se judti hai"},
+            {"title": "Snowflake Schema Performance", "narration": "Snowflake mein joins badhte hain toh performance hit hota hai"},
+            {"title": "Snowflake Best Use", "narration": "Storage aur integrity ke liye Snowflake chuno"},
+        ] * 4,
+    )
+    bad = ("rag", "embedding", "chunking", "linux", "bash", "cron")
+    for key in ("3d_motion", "captions_ui", "backgrounds"):
+        paths = [str((a or {}).get("path", "")).lower() for a in sel.get(key, []) if a]
+        assert not any(any(b in p for b in bad) for p in paths), f"{key} leaked off-topic assets: {paths}"
+
+
