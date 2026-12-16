@@ -19,6 +19,7 @@ except Exception:
 
 from core.config import FORMAT_SPECS, OUTPUT_DIR
 from core.asset_selector import MOTION_PRIMITIVES
+from core.public_hero_cards import choose_public_hero
 
 try:
     import resvg_py
@@ -3390,10 +3391,11 @@ def _render_topic_stage(
     is_roadmap_tl = visual_mode == "roadmap_timeline"
     is_flashcard = visual_mode == "flashcard_flip"
     is_scoreboard = visual_mode == "scoreboard_leaderboard"
+    is_public_hero = visual_mode.startswith("public_hero_")
     _any_new_modern_card = any((
         is_mobile_mockup, is_chat_thread, is_pr_diff, is_mcq_quiz, is_prompt_agent,
         is_kpi_glass, is_notif_stack, is_iam_matrix, is_api_req, is_roadmap_tl,
-        is_flashcard, is_scoreboard,
+        is_flashcard, is_scoreboard, is_public_hero,
     ))
     is_funnel = visual_mode in {"funnel", "gauge"} or (
         visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not is_before_after_slider and not is_marker_draw and not is_bento_grid and not is_tunnel_helix and not is_browser_highlight and not is_extrude_stat and not _any_new_modern_card
@@ -3436,7 +3438,37 @@ def _render_topic_stage(
     card_panel = (bx0 + int(width * .022), by0 + int(height * .012), bx1 - int(width * .022), by1 - int(height * .015))
     bob_y = int(height * .0055 * math.sin(2 * math.pi * (p + scene_idx * 0.19)))
 
-    if is_star_hub:
+    if is_public_hero:
+        # Public assets are deliberately confined to this branch. All existing
+        # visual modes continue through their original renderer paths unchanged.
+        public_item = choose_public_hero(str(vd.get("topic") or title), scene_idx - 1)
+        public_path = str(vd.get("public_hero_asset") or public_item["path"])
+        img = _clay_card(img, card_panel, _blend(bg0, a2, 0.18), a1, _shade(a1, 0.56), radius=30, depth=12, shadow_blur=12)
+        d = ImageDraw.Draw(img)
+        badge_font = font(max(14, int(width * .014)), True)
+        d.text((card_panel[0] + 34, card_panel[1] + 38), "PUBLIC HERO CARD", fill=a3, font=badge_font)
+        headline = str(vd.get("subtitle") or title or vd.get("topic") or "Topic")
+        lines, hfont, lh, _ = _fit_text_block(d, font, headline, max(22, int(width * .027)), int((card_panel[2] - card_panel[0]) * .52), int(height * .14), 3, font_scale)
+        for hi, line in enumerate(lines):
+            d.text((card_panel[0] + 34, card_panel[1] + int(height * .105) + hi * lh), line, anchor="lm", font=hfont, fill=white)
+        art = _raster_svg(public_path, int(width * .36), int(height * .24), strip_text=False)
+        if art is not None:
+            img.alpha_composite(art, (card_panel[2] - art.width - 34, card_panel[1] + 28 + bob_y))
+            d = ImageDraw.Draw(img)
+        chips = [str(x) for x in node_labels[:3] if str(x).strip()]
+        chip_y = card_panel[1] + int(height * .245)
+        gap = int(width * .018)
+        n_chips = max(1, len(chips))
+        chip_w = (card_panel[2] - card_panel[0] - 68 - gap * (n_chips - 1)) // n_chips
+        for ci, label in enumerate(chips):
+            x0 = card_panel[0] + 34 + ci * (chip_w + gap)
+            active = ci == min(active_step, n_chips - 1) and p >= 0.16
+            col = accents[ci % len(accents)]
+            img = _clay_card(img, (x0, chip_y, x0 + chip_w, chip_y + int(height * .075)), _blend(bg0, col, .30 if active else .10), col if active else muted, _shade(col, .42), radius=16, depth=7 if active else 3, shadow_blur=7)
+            d = ImageDraw.Draw(img)
+            chip_font = font(max(13, int(width * .014)), True)
+            d.text((x0 + chip_w // 2, chip_y + int(height * .037)), _fit_pixels(d, label, chip_font, chip_w - 20, 100), anchor="mm", font=chip_font, fill=white)
+    elif is_star_hub:
         img = _draw_star_hub_card(img, card_panel, node_labels, active_step, p, bg0, accents, white, muted, font, width, height)
         d = ImageDraw.Draw(img)
     elif is_normalized_chain:

@@ -126,6 +126,13 @@ TIMELINE_VISUAL_MODELS: List[str] = [
     "venn",
     "funnel",
     "mistake_diff",
+    "public_hero_flowbite",
+    "public_hero_authentication",
+    "public_hero_analytics",
+    "public_hero_server",
+    "public_hero_metrics",
+    "public_hero_security",
+    "public_hero_mobile",
 ]
 
 TIMELINE_SFX_CUES: List[str] = [
@@ -1713,6 +1720,14 @@ with st.sidebar:
         help="Automatically selects fresh card models, layouts, backgrounds, and color palettes each time you generate or re-render the same topic.",
         key="np_auto_vary_cards",
     )
+    public_hero_cards = st.toggle(
+        "🌐 Public GitHub Hero Cards (Flowbite MIT)",
+        value=False,
+        help="Opt-in only: changes the opening Hero Card illustration using a vendored MIT-licensed public GitHub asset. All other scenes, layers, audio, captions and the canonical manifest remain unchanged.",
+        key="np_public_hero_cards",
+    )
+    if public_hero_cards:
+        st.caption("✓ Only Layer 2A / opening Hero Card changes · Flowbite Illustrations · MIT")
 
     generate_clicked = st.button("Generate AI Video Blueprint (JSON)", type="primary", use_container_width=True)
 
@@ -1848,6 +1863,7 @@ if generate_clicked or _need_auto_refresh or reroll_requested:
                     "comment": viral_comment,
                     "auto_generate_3d": bool(auto_gen_clay),
                     "visual_emphasis": visual_emphasis,
+                    "public_hero_cards": bool(public_hero_cards),
                 },
                 variation_run=None if (auto_vary_cards or reroll_requested) else 0,
             )
@@ -2291,6 +2307,7 @@ with right:
                             "comment": viral_comment,
                             "auto_generate_3d": bool(auto_gen_clay),
                             "visual_emphasis": visual_emphasis,
+                            "public_hero_cards": bool(public_hero_cards),
                         },
                         variation_run=None if auto_vary_cards else 0,
                     )

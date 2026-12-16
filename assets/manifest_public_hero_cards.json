@@ -1,0 +1,16 @@
+{
+  "manifest_version": "public-hero-1.0",
+  "project": "NanoPro Reel Maker",
+  "source_repository": "https://github.com/themesberg/flowbite-illustrations",
+  "license": "MIT",
+  "scope": "Layer 2A opening Hero Card only",
+  "total_indexed": 6,
+  "assets": [
+    {"asset_id":"public_authentication","category":"public_hero_cards","path":"public_hero_cards/flowbite/authentication-form-fields-dark.svg","label":"Authentication"},
+    {"asset_id":"public_analytics","category":"public_hero_cards","path":"public_hero_cards/flowbite/employees-working-charts-dark.svg","label":"Analytics"},
+    {"asset_id":"public_server","category":"public_hero_cards","path":"public_hero_cards/flowbite/laptop-server-error-dark.svg","label":"Server Reliability"},
+    {"asset_id":"public_metrics","category":"public_hero_cards","path":"public_hero_cards/flowbite/man-clock-shopping-charts-dark.svg","label":"Metrics"},
+    {"asset_id":"public_security","category":"public_hero_cards","path":"public_hero_cards/flowbite/password-lock-key-dark.svg","label":"Security"},
+    {"asset_id":"public_mobile","category":"public_hero_cards","path":"public_hero_cards/flowbite/smartphone-charts-dark.svg","label":"Mobile Product"}
+  ]
+}
