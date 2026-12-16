@@ -1435,7 +1435,49 @@ export_mode = f"{'Local GPU' if export_spec.get('is_local') else 'Cloud'} · {st
 # ---------------------------------------------------------------------------
 # ACTIONS
 # ---------------------------------------------------------------------------
-if generate_clicked:
+def _timeline_dur_mode(tl: Optional[Dict[str, Any]]) -> str:
+    if not isinstance(tl, dict):
+        return ""
+    meta = tl.get("meta_director") if isinstance(tl.get("meta_director"), dict) else {}
+    return str(tl.get("duration_mode") or meta.get("duration_mode") or "").strip().lower()
+
+
+def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_val: str, notes_val: str) -> str:
+    if not isinstance(tl, dict) or not (tl.get("scenes") or []):
+        return "missing"
+    tl_topic = str(tl.get("topic") or "").strip()
+    if tl_topic and topic_val.strip() and tl_topic != topic_val.strip():
+        return "topic_changed"
+    tl_dur = _timeline_dur_mode(tl)
+    if tl_dur and tl_dur != str(dur_val or "auto").strip().lower():
+        return "duration_changed"
+    tl_notes = str(tl.get("director_notes") or "").strip()
+    if tl_notes != notes_val.strip():
+        return "notes_changed"
+    scenes_list = tl.get("scenes") or []
+    multi_block = [sc for sc in scenes_list if len(((sc.get("visual_data") or {}).get("blocks") or [])) >= 3]
+    if multi_block and all(len(sc.get("beats") or []) < 3 for sc in multi_block):
+        return "stale_beats"
+    return ""
+
+
+if "_prev_dur_key" not in st.session_state:
+    _init_tl = st.session_state.get("timeline")
+    st.session_state["_prev_dur_key"] = _timeline_dur_mode(_init_tl) or str(dur_key)
+
+_dur_dropdown_changed = str(dur_key) != str(st.session_state.get("_prev_dur_key") or dur_key)
+if _dur_dropdown_changed:
+    st.session_state["_prev_dur_key"] = str(dur_key)
+    st.session_state.result = None
+
+_need_auto_refresh = bool(
+    not generate_clicked
+    and topic.strip()
+    and _dur_dropdown_changed
+    and st.session_state.get("timeline")
+)
+
+if generate_clicked or _need_auto_refresh:
     if not topic.strip():
         st.warning("Please enter a topic first.")
     else:
@@ -1683,9 +1725,17 @@ with right:
     if flash_msg:
         rstatus.success(flash_msg)
 
+    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, director_notes.strip())
+    if _active_stale and timeline and timeline.get("scenes"):
+        _tl_d = _timeline_dur_mode(timeline) or "unknown"
+        st.warning(
+            f"Sidebar settings changed (`{_active_stale}` · loaded `{_tl_d}`, {len(timeline.get('scenes') or [])} scenes). "
+            f"Click **Render** to auto-rebuild with `{dur_key}` or click **Generate AI Video Blueprint**."
+        )
+
     if render_clicked:
-        if not timeline or not timeline.get("scenes"):
-            st.error("Generate a blueprint first.")
+        if not topic.strip():
+            st.error("Enter a topic or scenario first.")
         else:
             pbar = prog.progress(0)
             st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] render: starting pipeline")
@@ -1698,6 +1748,28 @@ with right:
                     st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] {stage}: {message}")
 
             try:
+                _render_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, director_notes.strip())
+                if _render_stale:
+                    remit(stage="blueprint", progress=4, message=f"Refreshing blueprint ({_render_stale}) for {dur_key}...")
+                    _sync_r2_clay_once()
+                    timeline = build_blueprint(
+                        remit,
+                        topic=topic.strip(),
+                        duration_mode=dur_key,
+                        voice=chosen_voice,
+                        format_ratio=chosen_format,
+                        notes=director_notes,
+                        viral_context={
+                            "mode": viral_mode,
+                            "platform": viral_platform,
+                            "comment": viral_comment,
+                            "auto_generate_3d": bool(auto_gen_clay),
+                        },
+                    )
+                    st.session_state.timeline = timeline
+                    st.session_state["_prev_dur_key"] = str(dur_key)
+                    rows = rows_from_timeline(timeline)
+
                 out = render_reel(
                     remit,
                     timeline,

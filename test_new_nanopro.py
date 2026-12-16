@@ -247,3 +247,31 @@ def test_smooth_preset_updated_duration_bounds_and_multi_field_beats():
     beats_4 = flow.structured_scene_beats(scene_4)
     assert len(beats_4) >= 4
 
+
+def test_smooth_clamps_overlong_llm_scene_plan_to_12(monkeypatch):
+    import core.new_nanopro_flow as flow
+
+    fake_18 = {
+        "scenes": [
+            {
+                "title": f"Step {i+1}",
+                "subtitle": f"Concept {i+1}",
+                "blocks": [f"A{i}", f"B{i}", f"C{i}"],
+                "narration": f"Yeh step {i+1} pipeline ko fast banata hai.",
+                "narration_hinglish": f"Yeh step {i+1} pipeline ko fast banata hai.",
+            }
+            for i in range(18)
+        ]
+    }
+    monkeypatch.setattr(flow, "_llm_plan_scenes", lambda *_a, **_kw: fake_18["scenes"])
+    tl = flow.generate_new_timeline(
+        "Distributed Lakehouse architecture with CDC ingestion",
+        duration_mode="smooth",
+        voice="hi-IN-MadhurNeural",
+        format_ratio="9:16",
+    )
+    assert 8 <= len(tl["scenes"]) <= 12
+    assert 25.0 <= tl["total_duration_sec"] <= 44.5
+    assert all(len(sc["beats"]) >= 3 for sc in tl["scenes"])
+
+

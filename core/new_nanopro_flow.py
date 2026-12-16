@@ -1473,12 +1473,22 @@ def generate_new_timeline(
     domain_stages = list(domain_profile.get("stages") or _DOMAIN_PROFILES["general"]["stages"])
     # Scene count scales with topic depth + director-notes detail and is bounded
     # by the pacing mode, so the reel stays inside 9:16 short-form limits.
+    mode_lo, mode_hi = _SCENE_BOUNDS.get(str(duration_mode or "auto").lower(), _SCENE_BOUNDS["auto"])
     stage_count = _plan_scene_count(text, notes, duration_mode, terms)
-    # Ask the AI Director for the real content first; when it answers, the number
-    # of scenes it returns becomes authoritative so the depth follows the topic.
+    # Ask the AI Director for the real content first; when it answers, honour its
+    # pacing structure while strictly respecting the chosen duration mode bounds.
     plan = _llm_plan_scenes(text, stage_count, duration_mode, voice, notes, intent, viral_context=viral_context)
     if plan:
-        stage_count = max(6, min(18, len(plan)))
+        if len(plan) > mode_hi:
+            mid_need = max(0, mode_hi - 2)
+            mid_pool = plan[1:-1]
+            if mid_need > 0 and len(mid_pool) > mid_need:
+                step = (len(mid_pool) - 1) / max(1, mid_need - 1) if mid_need > 1 else 0.0
+                sampled = [mid_pool[int(round(i * step))] for i in range(mid_need)]
+            else:
+                sampled = mid_pool[:mid_need]
+            plan = [plan[0]] + sampled + ([plan[-1]] if mode_hi >= 2 else [])
+        stage_count = max(min(6, mode_lo), min(mode_hi, len(plan)))
     risk = _topic_risk(text, terms)
     # Per-scene narrative role depends only on position/count. Narration is written
     # afterwards by the beat-aware generator (or the AI Director's own script).
