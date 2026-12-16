@@ -1817,6 +1817,18 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
     tl_repo = str((tl.get("meta_director") or {}).get("repository_source") or "").strip()
     if tl_repo != str(repository_val or "").strip():
         return "repository_source_changed"
+    # A blueprint from the first repository implementation contains the URL
+    # but only applies the repository asset to scene 1. Force one rebuild so
+    # the new repository-only contract reaches every scene before rendering.
+    if str(repository_val or "").strip():
+        scenes = tl.get("scenes") or []
+        strict_count = sum(
+            1 for sc in scenes
+            if str((sc.get("visual_data") or {}).get("visual_mode") or "") == "public_hero_all"
+            and str((sc.get("visual_data") or {}).get("repository_source") or "").strip() == str(repository_val).strip()
+        )
+        if strict_count != len(scenes):
+            return "repository_cards_not_strict"
     scenes_list = tl.get("scenes") or []
     multi_block = [sc for sc in scenes_list if len(((sc.get("visual_data") or {}).get("blocks") or [])) >= 3]
     if multi_block and all(len(sc.get("beats") or []) < 3 for sc in multi_block):
