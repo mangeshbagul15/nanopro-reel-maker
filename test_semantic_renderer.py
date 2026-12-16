@@ -110,3 +110,41 @@ def test_code_snippet_metric_bars_and_beat_transition_render_deterministically()
     im_late = _topic_canvas(tr_late, 0.5, 2, 6, 540, 960)
     assert ImageChops.difference(im_early, im_late).getbbox() is not None
 
+
+def test_five_claymorphism_visual_modes_render_with_clay_sprites():
+    pal = ["#07111f", "#12233b", "#38bdf8", "#a855f7", "#22d3ee"]
+    specs = [
+        {
+            "visual_mode": "sql_table",
+            "clay_3d": "clay_3d/clay_sql_database_index_amber.png",
+            "table_rows": [{"cols": ["T-801", "102", "SKIP"], "match": False}, {"cols": ["T-802", "104", "MATCH"], "match": True}],
+        },
+        {
+            "visual_mode": "venn",
+            "clay_3d": "clay_3d/clay_sql_database_index_amber.png",
+            "blocks": [{"label": "Orders"}, {"label": "Users"}, {"label": "Common keys"}],
+        },
+        {
+            "visual_mode": "tree",
+            "clay_3d": "clay_3d/clay_cloud_glass_warehouse_indigo.png",
+            "blocks": [{"label": "Root"}, {"label": "Skip"}, {"label": "Follow"}, {"label": "Leaf #04"}],
+        },
+        {
+            "visual_mode": "funnel",
+            "clay_3d": "clay_3d/clay_etl_pipeline_shield_emerald.png",
+            "metrics": [{"label": "Raw", "value": 1000, "unit": "k"}, {"label": "Gold", "value": 99.4, "unit": "%"}],
+        },
+        {
+            "visual_mode": "mistake_diff",
+            "clay_3d": "clay_3d/clay_warning_bug_error_crimson.png",
+            "blocks": [{"label": "SELECT * FROM txns"}, {"label": "SELECT id, amt FROM txns"}],
+        },
+    ]
+    for idx, extra in enumerate(specs, 1):
+        sc = {"title": f"Mode {idx}", "duration": 2.4, "visual_data": {"topic": "SQL Indexing", "palette": pal, **extra}}
+        first = _topic_canvas(sc, 0.4, idx, 6, 540, 960)
+        second = _topic_canvas(sc, 0.4, idx, 6, 540, 960)
+        assert first.size == (540, 960)
+        assert ImageChops.difference(first, second).getbbox() is None
+
+

@@ -425,7 +425,7 @@ _EMBED_CATEGORIES = frozenset({
     "theme_palettes", "backgrounds", "icons", "captions_ui", "3d_motion",
     "flow_nodes_edges", "timelines", "comparison_matrices", "screen_recordings",
     "takeaway_summaries", "mindmaps", "heatmaps", "roadmaps", "infographics",
-    "code_snippets", "charts_graphs", "transitions",
+    "code_snippets", "charts_graphs", "transitions", "clay_3d",
 })
 _EMBED_CATEGORY_CAP = 768
 _RUNTIME_CATEGORIES = frozenset(_EMBED_CATEGORIES | {"fonts"})
@@ -798,6 +798,30 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     code_snippets_list = _pick_series("code_snippets")
     charts_graphs_list = _pick_series("charts_graphs")
 
+    clay_pool = _indexed().get("clay_3d", [])
+    if negative:
+        clay_pool = [a for a in clay_pool if not _is_negative(a, negative)] or clay_pool
+    clay_list: List[Optional[Dict[str, Any]]] = []
+    used_clay: set = set()
+    for i in range(n):
+        scene_query = _scene_query(i)
+        role_hint = str(scene_roles[i] or "")
+        if role_hint == "trap":
+            scene_query = f"{scene_query} warning bug error"
+        elif role_hint == "summary":
+            scene_query = f"{scene_query} deploy rocket success"
+        entry = _pick(
+            clay_pool,
+            topic_tokens(scene_query),
+            rng,
+            used_clay,
+            scene_query,
+            negative,
+            category="clay_3d",
+            strict_topic=False,
+        ) or (clay_pool[i % len(clay_pool)] if clay_pool else None)
+        clay_list.append(entry)
+
     sfx: List[str] = []
 
     def _sfx_for(role: str) -> str:
@@ -834,6 +858,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         "transitions": [_brief(a) for a in transitions_list],
         "code_snippets": [_brief(a) for a in code_snippets_list],
         "charts_graphs": [_brief(a) for a in charts_graphs_list],
+        "clay_3d": [_brief(a) for a in clay_list],
         "sfx": sfx,
     }
 

@@ -304,6 +304,7 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
     transitions = selection.get("transitions") or []
     code_snippets = selection.get("code_snippets") or []
     charts_graphs = selection.get("charts_graphs") or []
+    clay_sprites = selection.get("clay_3d") or []
     style_offset = _style_rotation(notes, variety)
     used_primitives: set = set()
     for idx, scene in enumerate(scenes):
@@ -326,6 +327,8 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
         data["code_snippet"] = (code_snippet or {}).get("path")
         chart_graph = charts_graphs[idx] if idx < len(charts_graphs) else None
         data["chart_graph"] = (chart_graph or {}).get("path")
+        clay_sprite = clay_sprites[idx] if idx < len(clay_sprites) else None
+        data["clay_3d"] = (clay_sprite or {}).get("path")
         data["font"] = selection["font"]["path"]
         data["font_bold"] = selection["font"]["bold_path"]
         scene_icons = (selection.get("icons_by_scene") or [])[idx] if idx < len(selection.get("icons_by_scene") or []) else []
@@ -847,8 +850,9 @@ def _llm_plan_scenes(
         + (pacing + "\n" if pacing else "")
         + intent_lines
         + "Return STRICT JSON only, no markdown:\n"
-        '{"scenes":[{"title":"..","subtitle":"..","code_line":"optional <=110 chars","blocks":["..","..",".."],'
+        '{"scenes":[{"title":"..","subtitle":"..","visual_mode":"auto|sql_table|venn|tree|funnel|mistake_diff","code_line":"optional <=110 chars","blocks":["..","..",".."],'
         '"metrics":[{"label":"Full Scan","value":420,"unit":"ms","tone":"warn"}],'
+        '"table_rows":[{"cols":["T-801","104","12900","MATCH"],"match":true}],'
         '"narration":"..","narration_hinglish":"..",'
         '"beats":[{"focus_id":"..","callout_text":"..","trigger_text":"exact phrase","action":"highlight|reveal|verify|compare|warn"}],'
         '"data_flow":{"nodes":[{"id":"n1","label":"Source","role":"source","state":"active","column":0,"lane":0}],"edges":[{"from":"n1","to":"n2","kind":"data"}]}}]}\n'
@@ -857,6 +861,7 @@ def _llm_plan_scenes(
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
         "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
+        "- visual_mode: OPTIONAL — pick 'sql_table' for SQL row filter/join tables, 'venn' for JOIN/set overlaps, 'tree' for B-Tree/JSON hierarchies, 'funnel' for stage drop-off/SLA %, 'mistake_diff' for Avoid vs Fix/Git diffs, else omit.\n"
         + length_rule + narration_rule + "\n"
         "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
         "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
@@ -952,13 +957,26 @@ def _llm_plan_scenes(
                         "unit": str(metric.get("unit") or "").strip()[:10],
                         "tone": str(metric.get("tone") or "").strip().lower()[:12],
                     })
+        raw_rows = item.get("table_rows")
+        table_rows = []
+        if isinstance(raw_rows, list):
+            for row in raw_rows[:4]:
+                if isinstance(row, Mapping) and isinstance(row.get("cols"), list):
+                    cols = [str(c).strip()[:16] for c in row["cols"][:4] if str(c).strip()]
+                    if cols:
+                        table_rows.append({"cols": cols, "match": bool(row.get("match"))})
+        v_mode = str(item.get("visual_mode") or "").strip().lower()[:20]
+        if v_mode not in {"sql_table", "venn", "tree", "funnel", "gauge", "mistake_diff"}:
+            v_mode = ""
         planned.append(
             {
                 "title": str(item.get("title") or "").strip(),
                 "subtitle": str(item.get("subtitle") or "").strip(),
+                "visual_mode": v_mode,
                 "code_line": str(item.get("code_line") or "").strip()[:120],
                 "blocks": blocks,
                 "metrics": metrics,
+                "table_rows": table_rows,
                 "narration": str(item.get("narration") or "").strip(),
                 "narration_hinglish": str(item.get("narration_hinglish") or "").strip(),
                 "beats": beats,
@@ -1139,6 +1157,10 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
             data["code_line"] = code_line[:120]
         if isinstance(entry.get("metrics"), list) and entry["metrics"]:
             data["metrics"] = [dict(m) for m in entry["metrics"] if isinstance(m, Mapping)][:4]
+        if entry.get("visual_mode"):
+            data["visual_mode"] = str(entry["visual_mode"])[:20]
+        if isinstance(entry.get("table_rows"), list) and entry["table_rows"]:
+            data["table_rows"] = [dict(r) for r in entry["table_rows"] if isinstance(r, Mapping)][:4]
         blocks = [str(b).strip()[:40] for b in (entry.get("blocks") or []) if str(b).strip()][:4]
         if blocks:
             data["blocks"] = [{"label": b, "text": b} for b in blocks]

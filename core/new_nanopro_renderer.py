@@ -680,6 +680,90 @@ def _format_code_lines(raw_code: str, domain: str = "") -> tuple[str, List[str]]
     return filename, (wrapped_parts[:6] or [text])
 
 
+def _clay_card(
+    img: Image.Image,
+    box: tuple[int, int, int, int],
+    fill_rgb: tuple[int, int, int],
+    rim_rgb: tuple[int, int, int],
+    depth_rgb: tuple[int, int, int],
+    radius: int = 24,
+    depth: int = 10,
+    shadow_blur: int = 14,
+) -> Image.Image:
+    """Draw a puffy 3D Claymorphism panel with soft drop shadow, extruded lip, and matte inner glow."""
+    x0, y0, x1, y1 = box
+    if x1 <= x0 + 4 or y1 <= y0 + 4:
+        return img
+    sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle(
+        (x0 + 3, y0 + depth + 6, x1 + 3, y1 + depth + 12), radius=radius, fill=(0, 0, 0, 140)
+    )
+    sh = sh.filter(ImageFilter.GaussianBlur(max(2, shadow_blur)))
+    img = Image.alpha_composite(img.convert("RGBA"), sh)
+
+    d = ImageDraw.Draw(img, "RGBA")
+    d.rounded_rectangle((x0, y0 + depth, x1, y1 + depth), radius=radius, fill=(*depth_rgb, 255))
+    d.rounded_rectangle((x0, y0, x1, y1), radius=radius, fill=(*fill_rgb, 252), outline=(*rim_rgb, 145), width=2)
+    hl = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(hl).rounded_rectangle(
+        (x0 + 6, y0 + 4, x1 - 6, min(y1 - 4, y0 + 22)), radius=max(6, radius - 6), fill=(255, 255, 255, 20)
+    )
+    hl = hl.filter(ImageFilter.GaussianBlur(3))
+    return Image.alpha_composite(img, hl)
+
+
+def _draw_3d_cylinder(
+    img: Image.Image,
+    cx: int,
+    cy: int,
+    w: int,
+    h: int,
+    top_col: tuple[int, int, int],
+    body_col: tuple[int, int, int],
+    label: str = "",
+    sub: str = "",
+    font_fn: Any = None,
+    width: int = 1080,
+) -> Image.Image:
+    """Draw a shaded 3D database cylinder with drop shadow and glossy top rim."""
+    sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).ellipse((cx - w // 2, cy + h // 2 - 8, cx + w // 2, cy + h // 2 + 20), fill=(0, 0, 0, 135))
+    sh = sh.filter(ImageFilter.GaussianBlur(10))
+    img = Image.alpha_composite(img.convert("RGBA"), sh)
+    d = ImageDraw.Draw(img, "RGBA")
+
+    cap_h = max(16, int(w * 0.24))
+    x0, x1 = cx - w // 2, cx + w // 2
+    y0, y1 = cy - h // 2, cy + h // 2
+    d.ellipse((x0, y1 - cap_h, x1, y1), fill=(*body_col, 255), outline=(*top_col, 185), width=2)
+    d.rectangle((x0, y0 + cap_h // 2, x1, y1 - cap_h // 2), fill=(*body_col, 255))
+    d.line((x0, y0 + cap_h // 2, x0, y1 - cap_h // 2), fill=(*top_col, 185), width=2)
+    d.line((x1, y0 + cap_h // 2, x1, y1 - cap_h // 2), fill=(*top_col, 185), width=2)
+    d.ellipse((x0, y0, x1, y0 + cap_h), fill=(*top_col, 235), outline=(255, 255, 255, 130), width=2)
+    fn = font_fn or _font
+    if label:
+        f_lbl = fn(max(12, int(width * .014)), True)
+        d.text((cx, cy + 2), _fit_pixels(d, label, f_lbl, max(24, w - 16), 18), anchor="mm", font=f_lbl, fill=(255, 255, 255, 255))
+    if sub:
+        f_sub = fn(max(10, int(width * .011)), False)
+        d.text((cx, cy + max(16, int(h * .22))), _fit_pixels(d, sub, f_sub, max(24, w - 16), 18), anchor="mm", font=f_sub, fill=(220, 230, 245, 230))
+    return img
+
+
+@lru_cache(maxsize=48)
+def _cached_clay_sprite(rel_path: str, max_dim: int) -> Optional[Image.Image]:
+    path = _ASSETS_DIR / str(rel_path or "")
+    if not rel_path or not path.exists():
+        return None
+    try:
+        im = Image.open(path).convert("RGBA")
+        side = max(24, int(max_dim))
+        im.thumbnail((side, side), Image.Resampling.LANCZOS)
+        return im
+    except Exception:
+        return None
+
+
 def _draw_code_snippet_card(
     img: Image.Image,
     panel: tuple[int, int, int, int],
@@ -697,11 +781,20 @@ def _draw_code_snippet_card(
     domain: str = "",
     code_snippet_asset: Optional[str] = None,
 ) -> Image.Image:
-    """Render a crisp VS Code-style syntax-highlighted card with active-line focus."""
+    """Render a crisp VS Code-style syntax-highlighted Claymorphism card."""
     a1, a2, a3 = accents[0], accents[1 % len(accents)], accents[2 % len(accents)]
+    img = _clay_card(
+        img,
+        panel,
+        _blend(bg0, (10, 16, 28), 0.90),
+        a1,
+        _shade(_blend(bg0, a1, 0.22), 0.65),
+        radius=26,
+        depth=12,
+        shadow_blur=16,
+    )
     d = ImageDraw.Draw(img)
     x0, y0, x1, y1 = panel
-    d.rounded_rectangle(panel, radius=22, fill=(*_blend(bg0, (8, 13, 24), 0.90), 248), outline=(*a1, 150), width=2)
 
     hdr_h = max(36, int(height * .042))
     d.rounded_rectangle((x0, y0, x1, y0 + hdr_h), radius=20, fill=_blend(bg0, a1, 0.16))
@@ -776,13 +869,17 @@ def _draw_code_snippet_card(
             cx0 = x0 + 18 + ci * (cw + gap)
             focused = ci == (active_step % len(chips))
             ccol = accents[ci % len(accents)]
-            d.rounded_rectangle(
+            img = _clay_card(
+                img,
                 (cx0, chip_y0, cx0 + cw, chip_y1),
-                radius=11,
-                fill=_blend(bg0, ccol, 0.28 if focused else 0.12),
-                outline=ccol if focused else None,
-                width=2 if focused else 0,
+                _blend(bg0, ccol, 0.28 if focused else 0.14),
+                ccol if focused else muted,
+                _shade(ccol, 0.48 if focused else 0.25),
+                radius=16,
+                depth=7 if focused else 4,
+                shadow_blur=8,
             )
+            d = ImageDraw.Draw(img)
             cfont = font_fn(max(11, int(width * .0125)), focused)
             d.text(
                 (cx0 + cw // 2, (chip_y0 + chip_y1) // 2),
@@ -791,6 +888,307 @@ def _draw_code_snippet_card(
                 font=cfont,
                 fill=white if focused else muted,
             )
+    return img
+
+
+def _draw_sql_table_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    vd: Dict[str, Any],
+    node_labels: List[str],
+    active_step: int,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Render a 3D Claymorphism SQL data table where matched rows pop forward."""
+    a1, a2, a3 = accents[0], accents[1 % len(accents)], accents[2 % len(accents)]
+    img = _clay_card(
+        img, panel, _blend(bg0, (11, 17, 32), 0.90), a1, _shade(_blend(bg0, a1, 0.22), 0.62), radius=26, depth=12
+    )
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = panel
+    hdr_font = font_fn(max(11, int(width * .012)), True)
+    left_hdr = "TABLE SCAN"
+    d.text((x0 + 22, y0 + 26), left_hdr, anchor="lm", font=hdr_font, fill=a3)
+    code_snip = str(vd.get("code_line") or "").strip()
+    if code_snip:
+        right_max = max(60, (x1 - x0) - int(d.textlength(left_hdr, font=hdr_font)) - 58)
+        d.text((x1 - 22, y0 + 26), _fit_pixels(d, code_snip, hdr_font, right_max, 36), anchor="rm", font=hdr_font, fill=(250, 204, 21))
+
+    rows = vd.get("table_rows") if isinstance(vd.get("table_rows"), list) else []
+    parsed_rows: List[tuple[List[str], bool]] = []
+    for r in rows[:4]:
+        if isinstance(r, dict) and isinstance(r.get("cols"), list):
+            cols = [str(c) for c in r["cols"][:4] if str(c).strip()]
+            if cols:
+                parsed_rows.append((cols, bool(r.get("match"))))
+    if not parsed_rows:
+        for i, lbl in enumerate(node_labels[:4]):
+            hit = i == (active_step % max(1, min(4, len(node_labels))))
+            parsed_rows.append(([f"R-{i + 1:02d}", lbl, "MATCH" if hit else "SKIP"], hit))
+
+    ry = y0 + int(height * .068)
+    row_gap = max(10, int(height * .016))
+    row_h = max(38, min(int(height * .078), (y1 - ry - 20 - row_gap * max(0, len(parsed_rows) - 1)) // max(1, len(parsed_rows))))
+    row_font = font_fn(max(13, int(width * .0135)), True)
+    badge_font = font_fn(max(11, int(width * .0115)), True)
+
+    for idx, (cols, hit) in enumerate(parsed_rows):
+        rx0, rx1 = x0 + 20, x1 - 20
+        if hit:
+            img = _clay_card(
+                img,
+                (rx0 - 4, ry, rx1 + 4, ry + row_h),
+                _blend(bg0, a1, 0.28),
+                a3,
+                _shade(a1, 0.55),
+                radius=16,
+                depth=7,
+                shadow_blur=10,
+            )
+            d = ImageDraw.Draw(img)
+        else:
+            d.rounded_rectangle((rx0, ry + 2, rx1, ry + row_h - 2), radius=14, fill=_blend(bg0, (22, 32, 52), 0.72))
+        n_cols = max(1, len(cols))
+        inner_w = rx1 - rx0 - 36
+        if n_cols == 4:
+            col_widths = [int(inner_w * 0.21), int(inner_w * 0.16), int(inner_w * 0.39), inner_w - int(inner_w * 0.76)]
+        elif n_cols == 3:
+            col_widths = [int(inner_w * 0.24), int(inner_w * 0.48), inner_w - int(inner_w * 0.72)]
+        else:
+            col_widths = [inner_w // n_cols] * n_cols
+        cx = rx0 + 18
+        for ci, cval in enumerate(cols):
+            cw_i = col_widths[ci]
+            is_last = ci == n_cols - 1
+            f_use = badge_font if is_last else row_font
+            col = (a3 if hit else muted) if is_last else (white if hit else muted)
+            if is_last:
+                d.text((rx1 - 18, ry + row_h // 2), _fit_pixels(d, cval, f_use, max(24, cw_i - 6), 20), anchor="rm", font=f_use, fill=col)
+            else:
+                d.text((cx, ry + row_h // 2), _fit_pixels(d, cval, f_use, max(24, cw_i - 8), 20), anchor="lm", font=f_use, fill=col)
+            cx += cw_i
+        ry += row_h + row_gap
+    return img
+
+
+def _draw_venn_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    active_step: int,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Render 3D shaded Venn circles with a puffy popped MATCH intersection badge."""
+    a1, a2, a3 = accents[0], accents[1 % len(accents)], accents[2 % len(accents)]
+    img = _clay_card(img, panel, _blend(bg0, (11, 16, 30), 0.90), a2, _shade(_blend(bg0, a2, 0.22), 0.62), radius=26, depth=12)
+    x0, y0, x1, y1 = panel
+    cx, cy = (x0 + x1) // 2, y0 + int((y1 - y0) * 0.44)
+    rad = min(int((x1 - x0) * 0.27), int((y1 - y0) * 0.31))
+    shift = int(rad * 0.62)
+
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    ld = ImageDraw.Draw(layer, "RGBA")
+    ld.ellipse((cx - shift - rad, cy - rad + 8, cx - shift + rad, cy + rad + 8), fill=(0, 0, 0, 90))
+    ld.ellipse((cx + shift - rad, cy - rad + 8, cx + shift + rad, cy + rad + 8), fill=(0, 0, 0, 90))
+    layer = layer.filter(ImageFilter.GaussianBlur(10))
+    img = Image.alpha_composite(img, layer)
+    d = ImageDraw.Draw(img, "RGBA")
+
+    d.ellipse((cx - shift - rad, cy - rad, cx - shift + rad, cy + rad), fill=(*a1, 120), outline=(*a1, 225), width=3)
+    d.ellipse((cx + shift - rad, cy - rad, cx + shift + rad, cy + rad), fill=(*a2, 120), outline=(*a2, 225), width=3)
+
+    left_lbl = node_labels[0] if node_labels else "Table A"
+    right_lbl = node_labels[1] if len(node_labels) > 1 else "Table B"
+    lbl_font = font_fn(max(13, int(width * .014)), True)
+    d.text((cx - shift - rad // 3, cy), _fit_pixels(d, left_lbl, lbl_font, int(rad * 1.1), 18), anchor="mm", font=lbl_font, fill=white)
+    d.text((cx + shift + rad // 3, cy), _fit_pixels(d, right_lbl, lbl_font, int(rad * 1.1), 18), anchor="mm", font=lbl_font, fill=white)
+
+    bw, bh = max(72, int(rad * 0.95)), max(56, int(rad * 0.72))
+    img = _clay_card(
+        img,
+        (cx - bw // 2, cy - bh // 2, cx + bw // 2, cy + bh // 2),
+        _blend(bg0, a3, 0.34),
+        a3,
+        _shade(a3, 0.55),
+        radius=18,
+        depth=8,
+        shadow_blur=10,
+    )
+    d = ImageDraw.Draw(img)
+    d.text((cx, cy - bh // 6), "MATCH", anchor="mm", font=font_fn(max(11, int(width * .012)), True), fill=a3)
+    d.text((cx, cy + bh // 6), "A ∩ B", anchor="mm", font=font_fn(max(14, int(width * .015)), True), fill=white)
+
+    rule = node_labels[2] if len(node_labels) > 2 else "Common matching records only"
+    f_box = (x0 + 28, y1 - int(height * .076), x1 - 28, y1 - int(height * .018))
+    img = _clay_card(img, f_box, _blend(bg0, (18, 28, 48), 0.88), a3, _shade(a1, 0.45), radius=14, depth=6, shadow_blur=8)
+    d = ImageDraw.Draw(img)
+    rf = font_fn(max(12, int(width * .013)), True)
+    d.text((cx, (f_box[1] + f_box[3]) // 2), _fit_pixels(d, rule, rf, f_box[2] - f_box[0] - 28, 32), anchor="mm", font=rf, fill=white)
+    return img
+
+
+def _draw_tree_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    active_step: int,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Render 3D Claymorphism Root -> Branch nodes terminating in a 3D database cylinder."""
+    a1, a2, a3 = accents[0], accents[1 % len(accents)], accents[2 % len(accents)]
+    img = _clay_card(img, panel, _blend(bg0, (11, 17, 30), 0.90), a3, _shade(_blend(bg0, a3, 0.22), 0.62), radius=26, depth=12)
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = panel
+    cx = (x0 + x1) // 2
+    root_lbl = node_labels[0] if node_labels else "Root Node"
+    left_lbl = node_labels[1] if len(node_labels) > 1 else "Left Branch"
+    right_lbl = node_labels[2] if len(node_labels) > 2 else "Active Path"
+    leaf_lbl = node_labels[3] if len(node_labels) > 3 else "Leaf Page"
+
+    ry0 = y0 + int(height * .026)
+    rw, rh = int((x1 - x0) * 0.48), int(height * .072)
+    by_mid = ry0 + rh + int(height * .068)
+    bw, bh = int((x1 - x0) * 0.39), int(height * .068)
+    lx, rx = x0 + 26 + bw // 2, x1 - 26 - bw // 2
+    cy_cyl = y1 - int(height * .078)
+
+    d.line((cx, ry0 + rh, lx, by_mid), fill=(*muted, 180), width=4)
+    d.line((cx, ry0 + rh, rx, by_mid), fill=(*a3, 235), width=5)
+    d.line((rx, by_mid + bh, rx, cy_cyl - int(height * .045)), fill=(*a3, 235), width=5)
+
+    img = _clay_card(img, (cx - rw // 2, ry0, cx + rw // 2, ry0 + rh), _blend(bg0, a1, 0.28), a1, _shade(a1, 0.55), radius=16, depth=7)
+    img = _clay_card(img, (lx - bw // 2, by_mid, lx + bw // 2, by_mid + bh), _blend(bg0, (24, 34, 54), 0.85), muted, _shade(muted, 0.35), radius=14, depth=5)
+    img = _clay_card(img, (rx - bw // 2, by_mid, rx + bw // 2, by_mid + bh), _blend(bg0, a3, 0.32), a3, _shade(a3, 0.55), radius=14, depth=7)
+
+    d = ImageDraw.Draw(img)
+    nf = font_fn(max(12, int(width * .013)), True)
+    d.text((cx, ry0 + rh // 2), _fit_pixels(d, root_lbl, nf, rw - 20, 22), anchor="mm", font=nf, fill=white)
+    d.text((lx, by_mid + bh // 2), _fit_pixels(d, left_lbl, nf, bw - 18, 22), anchor="mm", font=nf, fill=muted)
+    d.text((rx, by_mid + bh // 2), _fit_pixels(d, right_lbl, nf, bw - 18, 22), anchor="mm", font=nf, fill=white)
+
+    cyl_w = min(int((x1 - x0) * 0.36), int(width * .28))
+    cyl_h = int(height * .092)
+    img = _draw_3d_cylinder(img, rx, cy_cyl, cyl_w, cyl_h, a3, _shade(a3, 0.42), leaf_lbl, "DIRECT HIT", font_fn=font_fn, width=width)
+    d = ImageDraw.Draw(img)
+    d.text((lx, cy_cyl), "O(log N)\nLookup", anchor="mm", font=font_fn(max(13, int(width * .014)), True), fill=(250, 204, 21))
+    return img
+
+
+def _draw_funnel_gauge_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    metrics: List[Dict[str, Any]],
+    active_step: int,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Render tapered 3D Clay funnel slabs plus a clean SLA/KPI percentage arc gauge."""
+    a1, a2, a3 = accents[0], accents[1 % len(accents)], accents[2 % len(accents)]
+    img = _clay_card(img, panel, _blend(bg0, (11, 17, 30), 0.90), a1, _shade(_blend(bg0, a1, 0.22), 0.62), radius=26, depth=12)
+    x0, y0, x1, y1 = panel
+    cx = (x0 + x1) // 2
+    items = [f"{m['label']}: {int(m['value']) if abs(float(m['value']) - round(float(m['value']))) < 0.01 else m['value']} {m.get('unit','')}".strip() for m in metrics[:3]] if metrics else node_labels[:3]
+    if not items:
+        items = ["Raw Stage", "Validated", "Gold Mart"]
+
+    fy = y0 + int(height * .026)
+    max_w = int((x1 - x0) * 0.86)
+    slab_h = int(height * .054)
+    gap = int(height * .018)
+    for i, txt in enumerate(items):
+        sw = max(int(max_w * 0.56), int(max_w * (1.0 - i * 0.16)))
+        col = accents[i % len(accents)]
+        focused = i == (active_step % len(items))
+        img = _clay_card(
+            img,
+            (cx - sw // 2, fy, cx + sw // 2, fy + slab_h),
+            _blend(bg0, col, 0.34 if focused else 0.22),
+            col,
+            _shade(col, 0.50),
+            radius=18,
+            depth=7,
+            shadow_blur=8,
+        )
+        d = ImageDraw.Draw(img)
+        sf = font_fn(max(12, int(width * .013)), True)
+        d.text((cx, fy + slab_h // 2), _fit_pixels(d, txt, sf, sw - 24, 24), anchor="mm", font=sf, fill=white)
+        fy += slab_h + gap
+
+    # Clean SLA / KPI arc gauge in lower card half
+    gx, gy = cx, y1 - int(height * .042)
+    r = max(44, int(min((x1 - x0) * 0.185, (y1 - fy - 12) * 0.68)))
+    pct = 99.4
+    for m in metrics:
+        if "%" in str(m.get("unit") or ""):
+            pct = max(5.0, min(100.0, float(m["value"])))
+            break
+    d = ImageDraw.Draw(img, "RGBA")
+    arc_w = max(11, int(r * 0.22))
+    d.arc((gx - r, gy - r, gx + r, gy + r), 180, 360, fill=(30, 41, 59, 255), width=arc_w)
+    end_deg = int(180 + 1.8 * pct)
+    d.arc((gx - r, gy - r, gx + r, gy + r), 180, end_deg, fill=(52, 211, 153, 255), width=arc_w)
+    val_str = f"{pct:.1f}%" if abs(pct - round(pct)) >= 0.05 else f"{int(round(pct))}%"
+    d.text((gx, gy - int(r * 0.36)), val_str, anchor="mm", font=font_fn(max(16, int(width * .018)), True), fill=white)
+    d.text((gx, gy + int(r * 0.06)), "SLA HEALTH", anchor="mm", font=font_fn(max(10, int(width * .0105)), True), fill=(52, 211, 153, 255))
+    return img
+
+
+def _draw_mistake_diff_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    bg0: tuple[int, int, int],
+    white: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Render stacked Coral-Red Mistake vs Emerald-Green Pro-Fix 3D Clay cards."""
+    x0, y0, x1, y1 = panel
+    gap = int(height * .024)
+    half_h = max(80, (y1 - y0 - gap) // 2)
+    bad_lbl = node_labels[0] if node_labels else "Avoid Unbounded Scan"
+    good_lbl = node_labels[1] if len(node_labels) > 1 else (str(vd.get("code_line") or "") or "Use Indexed Columns")
+    sub_note = node_labels[2] if len(node_labels) > 2 else "Cuts I/O & prevents slowdowns"
+
+    # Top Coral-Red Mistake 3D Card
+    img = _clay_card(img, (x0, y0, x1, y0 + half_h), (48, 18, 26), (248, 113, 113), (128, 30, 44), radius=24, depth=10)
+    d = ImageDraw.Draw(img)
+    hf = font_fn(max(12, int(width * .013)), True)
+    bf = font_fn(max(16, int(width * .018)), True)
+    d.text((x0 + 24, y0 + int(half_h * 0.24)), "AVOID  (- OLD PATTERN)", anchor="lm", font=hf, fill=(252, 165, 165))
+    d.text((x0 + 24, y0 + int(half_h * 0.62)), _fit_pixels(d, f"- {bad_lbl}", bf, x1 - x0 - 48, 36), anchor="lm", font=bf, fill=(254, 226, 226))
+
+    # Bottom Emerald Pro-Fix 3D Card
+    y2 = y0 + half_h + gap
+    img = _clay_card(img, (x0, y2, x1, y2 + half_h), (14, 46, 38), (52, 211, 153), (16, 112, 82), radius=24, depth=10)
+    d = ImageDraw.Draw(img)
+    d.text((x0 + 24, y2 + int(half_h * 0.22)), "PRO FIX  (+ RECOMMENDED)", anchor="lm", font=hf, fill=(110, 231, 183))
+    d.text((x0 + 24, y2 + int(half_h * 0.56)), _fit_pixels(d, f"+ {good_lbl}", bf, x1 - x0 - 48, 36), anchor="lm", font=bf, fill=white)
+    d.text((x0 + 24, y2 + int(half_h * 0.82)), _fit_pixels(d, sub_note, font_fn(max(11, int(width * .012))), x1 - x0 - 48, 34), anchor="lm", font=font_fn(max(11, int(width * .012))), fill=(167, 243, 208))
     return img
 
 
@@ -855,9 +1253,11 @@ def _draw_metric_bars_card(
     chart_asset: Optional[str] = None,
 ) -> Image.Image:
     """Render crisp dynamic metric comparison bars paired with charts_graphs SVG motif."""
+    img = _clay_card(
+        img, panel, _blend(bg0, (10, 16, 28), 0.90), accents[0], _shade(_blend(bg0, accents[0], 0.22), 0.65), radius=26, depth=12
+    )
     d = ImageDraw.Draw(img)
     x0, y0, x1, y1 = panel
-    d.rounded_rectangle(panel, radius=22, fill=(*_blend(bg0, (9, 14, 26), 0.90), 248), outline=(*accents[0], 150), width=2)
 
     hdr_m_font = font_fn(max(11, int(width * .0115)), True)
     d.text(
@@ -894,13 +1294,17 @@ def _draw_metric_bars_card(
         else:
             col = accents[idx % len(accents)]
         focused = idx == (active_step % count)
-        d.rounded_rectangle(
+        img = _clay_card(
+            img,
             (bx0, base_y - bar_h, bx1, base_y),
-            radius=12,
-            fill=(*col, 235 if focused else 185),
-            outline=white if focused else None,
-            width=2 if focused else 0,
+            col,
+            white if focused else col,
+            _shade(col, 0.56),
+            radius=16,
+            depth=7,
+            shadow_blur=8,
         )
+        d = ImageDraw.Draw(img)
         v_raw = float(item["value"])
         v_str = f"{int(v_raw)}" if abs(v_raw - round(v_raw)) < 0.01 else f"{v_raw:.1f}"
         unit = str(item.get("unit") or "")
@@ -975,6 +1379,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     transition_asset = str(vd.get("transition") or "") or None
     code_snippet_asset = str(vd.get("code_snippet") or "") or None
     chart_asset = str(vd.get("chart_graph") or "") or None
+    clay_asset = str(vd.get("clay_3d") or "") or None
 
     # The original design sizes are width-relative; compensate on wide formats
     # so a 16:9 frame does not inherit portrait-sized headers.
@@ -1021,12 +1426,14 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             d.text((cx, y0 + i * lh), line, anchor="mm", font=fnt, fill=fill)
 
     def node_box(x: int, y: int, w: int, h: int, color: tuple[int, int, int], label: str, focused: bool = False) -> None:
+        nonlocal img, d
         box = (x - w // 2, y - h // 2, x + w // 2, y + h // 2)
-        fill = _shade(color, 0.36) if focused else _blend(bg0, bg1, 0.72)
-        radius = {"brackets": 4, "underline": 10, "panel": 22}.get(style_variant, 16)
-        d.rounded_rectangle(box, radius=radius, fill=fill, outline=color if focused else None, width=2 if focused else 0)
+        fill = _shade(color, 0.38) if focused else _blend(bg0, bg1, 0.78)
+        radius = {"brackets": 8, "underline": 14, "panel": 22}.get(style_variant, 18)
+        img = _clay_card(img, box, fill, color if focused else muted, _shade(color, 0.52 if focused else 0.28), radius=radius, depth=6 if focused else 4, shadow_blur=7)
+        d = ImageDraw.Draw(img)
         if style_variant == "underline" or focused:
-            d.line((box[0] + int(w * .10), box[3] - 4, box[2] - int(w * .10), box[3] - 4), fill=color, width=3)
+            d.line((box[0] + int(w * .12), box[3] - 4, box[2] - int(w * .12), box[3] - 4), fill=color, width=3)
         block_text(x, y, w, h, label, max(15, int(width * .015)))
 
     def travel(x1: int, y1: int, x2: int, y2: int, color: tuple[int, int, int], offset: float = 0.0) -> None:
@@ -1059,24 +1466,67 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         )
     )
     code_snip = str(vd.get("code_line") or "").strip()
+    visual_mode = str(vd.get("visual_mode") or "").strip().lower()
     has_explicit_metrics = isinstance(vd.get("metrics"), list) and len(vd.get("metrics") or []) >= 2
+    has_table_rows = isinstance(vd.get("table_rows"), list) and len(vd.get("table_rows") or []) >= 2
     metrics = _extract_scene_metrics(vd, node_labels, layout_mode, archetype)
+    is_funnel = visual_mode in {"funnel", "gauge"} or (
+        bool(metrics)
+        and (
+            any(any(k in str(m.get("label") or "").lower() for k in ("raw", "clean", "valid", "gold", "stage", "funnel", "sla")) for m in metrics)
+            or any("%" in str(m.get("unit") or "") for m in metrics)
+        )
+    )
+    is_venn = visual_mode == "venn" or (
+        layout_mode == "compare"
+        and not metrics
+        and any(k in topic_probe for k in ("join", "overlap", "venn", "intersect"))
+    )
+    is_mistake_diff = visual_mode == "mistake_diff" or (
+        layout_mode == "compare"
+        and not metrics
+        and not is_venn
+        and any(k in topic_probe for k in ("mistake", "avoid", "wrong", "myth", "before", "diff", "pro fix", "select *"))
+    )
+    is_sql_table = visual_mode == "sql_table" or has_table_rows
+    is_tree = visual_mode == "tree" or (
+        archetype in {"hub", "layers"}
+        and not _has_real_code(code_snip)
+        and not is_database
+        and any(k in topic_probe for k in ("b-tree", "btree", "index tree", "json", "branch", "hierarchy"))
+    )
     is_code_scene = (is_database or (
         _has_real_code(code_snip)
         and not has_flow_nodes
         and layout_mode not in {"hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare", "timeline", "pipeline"}
-    )) and not has_explicit_metrics
-    if metrics and (has_explicit_metrics or not is_code_scene):
-        panel = (bx0 + int(width * .025), by0 + int(height * .015), bx1 - int(width * .025), by1 - int(height * .015))
+    )) and not has_explicit_metrics and not is_sql_table and not is_venn and not is_funnel and not is_mistake_diff and not is_tree
+    card_panel = (bx0 + int(width * .022), by0 + int(height * .012), bx1 - int(width * .022), by1 - int(height * .015))
+    bob_y = int(height * .0055 * math.sin(2 * math.pi * (p + scene_idx * 0.19)))
+
+    if is_sql_table:
+        img = _draw_sql_table_card(img, card_panel, vd, node_labels, active_step, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_venn:
+        img = _draw_venn_card(img, card_panel, node_labels, active_step, bg0, accents, white, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_tree:
+        img = _draw_tree_card(img, card_panel, node_labels, active_step, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_funnel:
+        img = _draw_funnel_gauge_card(img, card_panel, node_labels, metrics, active_step, bg0, accents, white, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_mistake_diff:
+        img = _draw_mistake_diff_card(img, card_panel, node_labels, vd, bg0, white, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif metrics and (has_explicit_metrics or not is_code_scene):
         img = _draw_metric_bars_card(
-            img, panel, metrics, active_step, p, bg0, bg1, accents, white, muted, font, width, height, chart_asset=chart_asset
+            img, card_panel, metrics, active_step, p, bg0, bg1, accents, white, muted, font, width, height, chart_asset=chart_asset
         )
         d = ImageDraw.Draw(img)
     elif is_code_scene:
-        panel = (bx0 + int(width * .025), by0 + int(height * .01), bx1 - int(width * .025), by1 - int(height * .015))
         img = _draw_code_snippet_card(
             img,
-            panel,
+            card_panel,
             code_snip,
             node_labels,
             active_step,
@@ -1095,15 +1545,28 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     elif archetype == "hero_alert_card":
         card_x0, card_x1 = bx0 + int(width * .02), bx1 - int(width * .02)
         card_y0, card_y1 = by0 + int(height * .015), by1 - int(height * .015)
-        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=28, fill=_blend(bg0, a2, 0.14), outline=None)
+        img = _clay_card(img, (card_x0, card_y0, card_x1, card_y1), _blend(bg0, a2, 0.16), a1, _shade(_blend(bg0, a2, 0.25), 0.58), radius=28, depth=12)
+        d = ImageDraw.Draw(img)
+        hero_spr = _cached_clay_sprite(clay_asset, int(width * .21)) if clay_asset else None
         badge_x1 = card_x0 + int(width * .28)
-        d.rounded_rectangle((card_x0 + 24, card_y0 + 24, badge_x1, card_y0 + int(height * .062)), radius=14, fill=_blend(bg0, a3, 0.28), outline=None)
+        img = _clay_card(img, (card_x0 + 24, card_y0 + 22, badge_x1, card_y0 + int(height * .058)), _blend(bg0, a3, 0.26), a3, _shade(a3, 0.50), radius=14, depth=5, shadow_blur=6)
+        d = ImageDraw.Draw(img)
         badge_font = font(max(12, int(width * .013)), True)
         badge_text = _fit_pixels(d, (domain_label or "KEY CONCEPT").upper(), badge_font, badge_x1 - card_x0 - 54, 32)
-        d.text(((card_x0 + 24 + badge_x1) // 2, card_y0 + 24 + int(height * .062 - 24) // 2), badge_text, anchor="mm", font=badge_font, fill=white)
+        d.text(((card_x0 + 24 + badge_x1) // 2, card_y0 + 22 + int(height * .058 - 22) // 2), badge_text, anchor="mm", font=badge_font, fill=white)
         card_headline = subtitle if (subtitle and subtitle.lower() != title.lower()) else str(vd.get("topic") or title)
-        block_text((card_x0 + card_x1) // 2, card_y0 + int(height * .140), int((card_x1 - card_x0) * .88), int(height * .115), card_headline, max(25, int(width * .029)), icon_reserve=0)
-        chip_y = card_y0 + int(height * .240)
+        spr_w = (hero_spr.width + 14) if hero_spr is not None else 0
+        head_area_w = max(120, int((card_x1 - card_x0) - 54 - spr_w))
+        hl_lines, hl_font, hl_lh, _ = _fit_text_block(d, font, card_headline, max(21, int(width * .023)), head_area_w, int(height * .135), 3, font_scale)
+        hl_y0 = card_y0 + int(height * .142) - (len(hl_lines) - 1) * hl_lh / 2
+        for hi, hline in enumerate(hl_lines):
+            d.text((card_x0 + 24 + head_area_w // 2, hl_y0 + hi * hl_lh), hline, anchor="mm", font=hl_font, fill=white)
+        if hero_spr is not None:
+            sx = card_x1 - hero_spr.width - 22
+            sy = card_y0 + 22 + bob_y
+            img.alpha_composite(hero_spr, (sx, sy))
+            d = ImageDraw.Draw(img)
+        chip_y = card_y0 + int(height * .246)
         n_chips = max(1, min(3, len(node_labels)))
         cgap = int(width * .02)
         cw = (card_x1 - card_x0 - 48 - cgap * (n_chips - 1)) // n_chips
@@ -1111,18 +1574,30 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             cx0 = card_x0 + 24 + ci * (cw + cgap)
             focused_chip = ci == (active_step % n_chips)
             c_col = accents[ci % 4]
-            d.rounded_rectangle((cx0, chip_y, cx0 + cw, chip_y + int(height * .078)), radius=14, fill=_blend(bg0, c_col, 0.28 if focused_chip else 0.13), outline=c_col if focused_chip else None, width=2 if focused_chip else 0)
-            block_text(cx0 + cw // 2, chip_y + int(height * .039), cw - 12, int(height * .062), clab, max(16, int(width * .0175)), fill=white)
+            img = _clay_card(
+                img,
+                (cx0, chip_y, cx0 + cw, chip_y + int(height * .078)),
+                _blend(bg0, c_col, 0.30 if focused_chip else 0.14),
+                c_col if focused_chip else muted,
+                _shade(c_col, 0.50 if focused_chip else 0.25),
+                radius=18,
+                depth=8 if focused_chip else 5,
+                shadow_blur=8,
+            )
+            d = ImageDraw.Draw(img)
+            block_text(cx0 + cw // 2, chip_y + int(height * .039), cw - 12, int(height * .062), clab, max(15, int(width * .0165)), fill=white)
         if code_snip:
             cy_code = card_y1 - int(height * .065)
-            d.rounded_rectangle((card_x0 + 24, cy_code - 24, card_x1 - 24, cy_code + 24), radius=12, fill=(10, 18, 32), outline=None)
+            img = _clay_card(img, (card_x0 + 24, cy_code - 24, card_x1 - 24, cy_code + 24), (12, 20, 36), a3, _shade(a1, 0.45), radius=14, depth=5, shadow_blur=6)
+            d = ImageDraw.Draw(img)
             code_font = font(max(14, int(width * .0145)), True)
             code_text = _fit_pixels(d, code_snip, code_font, card_x1 - card_x0 - 76, 88)
             d.text(((card_x0 + card_x1) // 2, cy_code), code_text, anchor="mm", font=code_font, fill=a3)
     elif archetype == "terminal_log_view":
         tx0, tx1 = bx0 + int(width * .02), bx1 - int(width * .02)
         ty0, ty1 = by0 + int(height * .01), by1 - int(height * .01)
-        d.rounded_rectangle((tx0, ty0, tx1, ty1), radius=20, fill=(7, 13, 24, 248), outline=None)
+        img = _clay_card(img, (tx0, ty0, tx1, ty1), (9, 15, 28), a1, _shade(a1, 0.48), radius=24, depth=12)
+        d = ImageDraw.Draw(img)
         hdr_h = int(height * .056)
         d.rounded_rectangle((tx0, ty0, tx1, ty0 + hdr_h), radius=18, fill=_blend((7, 13, 24), a1, 0.18))
         for i, col in enumerate((a3, a2, a1)):
@@ -1155,7 +1630,8 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     elif archetype == "checklist_takeaway":
         card_x0, card_x1 = bx0 + int(width * .025), bx1 - int(width * .025)
         card_y0, card_y1 = by0 + int(height * .015), by1 - int(height * .015)
-        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=26, fill=_blend(bg0, a1, 0.14), outline=None)
+        img = _clay_card(img, (card_x0, card_y0, card_x1, card_y1), _blend(bg0, a1, 0.16), a1, _shade(a1, 0.45), radius=28, depth=12)
+        d = ImageDraw.Draw(img)
         checklist_title_font = font(max(19, int(width * .020)), True)
         checklist_title = _fit_pixels(d, title, checklist_title_font, card_x1 - card_x0 - 56, 42)
         d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .050)), checklist_title, anchor="mm", font=checklist_title_font, fill=white)
@@ -1172,13 +1648,15 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     elif archetype == "cta_summary_card":
         card_x0, card_x1 = bx0 + int(width * .03), bx1 - int(width * .03)
         card_y0, card_y1 = by0 + int(height * .02), by1 - int(height * .02)
-        d.rounded_rectangle((card_x0, card_y0, card_x1, card_y1), radius=30, fill=_blend(bg0, a2, 0.18), outline=None)
+        img = _clay_card(img, (card_x0, card_y0, card_x1, card_y1), _blend(bg0, a2, 0.18), a3, _shade(a2, 0.48), radius=30, depth=12)
+        d = ImageDraw.Draw(img)
         d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .055)), "KEY TAKEAWAYS", anchor="mm", font=font(max(18, int(width * .020)), True), fill=a3)
         block_text((card_x0 + card_x1) // 2, card_y0 + int(height * .14), int((card_x1 - card_x0) * .86), int(height * .10), title, max(23, int(width * .026)))
         items = node_labels[:3]
         for ci, clab in enumerate(items):
             yy = card_y0 + int(height * .235) + ci * int(height * .055)
-            d.rounded_rectangle((card_x0 + 28, yy - 20, card_x1 - 28, yy + 20), radius=12, fill=_blend(bg0, accents[ci % 4], 0.20), outline=None)
+            img = _clay_card(img, (card_x0 + 28, yy - 20, card_x1 - 28, yy + 20), _blend(bg0, accents[ci % 4], 0.22), accents[ci % 4], _shade(accents[ci % 4], 0.45), radius=14, depth=5, shadow_blur=6)
+            d = ImageDraw.Draw(img)
             takeaway_font = font(max(15, int(width * .016)), True)
             takeaway_text = _fit_pixels(d, clab, takeaway_font, card_x1 - card_x0 - 84, 40)
             d.text(((card_x0 + card_x1) // 2, yy), takeaway_text, anchor="mm", font=takeaway_font, fill=white)
@@ -1251,7 +1729,17 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             y = y0 + i * (lh + gap)
             focused = i == active_step
             color = accents[i % 4]
-            d.rounded_rectangle((cx - lw // 2, y - lh // 2, cx + lw // 2, y + lh // 2), radius=14, fill=_shade(color, .34) if focused else _blend(bg0, bg1, .72), outline=color if focused else None, width=2 if focused else 0)
+            img = _clay_card(
+                img,
+                (cx - lw // 2, y - lh // 2, cx + lw // 2, y + lh // 2),
+                _shade(color, .36) if focused else _blend(bg0, bg1, .78),
+                color if focused else muted,
+                _shade(color, .52 if focused else .28),
+                radius=18,
+                depth=7 if focused else 4,
+                shadow_blur=8,
+            )
+            d = ImageDraw.Draw(img)
             layer_font = font(max(15, int(width * .015)), True)
             layer_text = _fit_pixels(d, node_labels[i], layer_font, lw - 40, 32)
             d.text((cx, y), layer_text, anchor="mm", font=layer_font, fill=white)
@@ -1267,10 +1755,18 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             x0 = bx0 + i * (col_w + pad_x)
             col = accents[i % 4]
             focused = i == active_step % cols
-            d.rounded_rectangle((x0, top, x0 + col_w, bot), radius=18,
-                                fill=_shade(col, .30) if focused else _blend(bg0, bg1, .75),
-                                outline=col if focused else None, width=2 if focused else 0)
-            d.rounded_rectangle((x0, top, x0 + col_w, top + int(height * .045)), radius=14, fill=_shade(col, .5))
+            img = _clay_card(
+                img,
+                (x0, top, x0 + col_w, bot),
+                _shade(col, .32) if focused else _blend(bg0, bg1, .78),
+                col if focused else muted,
+                _shade(col, .48 if focused else .26),
+                radius=22,
+                depth=9 if focused else 5,
+                shadow_blur=10,
+            )
+            d = ImageDraw.Draw(img)
+            d.rounded_rectangle((x0 + 8, top + 8, x0 + col_w - 8, top + int(height * .045)), radius=14, fill=_shade(col, .55))
             block_text(x0 + col_w // 2, (top + bot) // 2 + int(height * .01), col_w, bot - top - int(height * .06), labels_c[i], max(14, int(width * .015)))
             if cols == 2 and i == 0:
                 d.text((x0 + col_w + pad_x // 2, (top + bot) // 2), "VS", anchor="mm", font=font(max(16, int(width * .017)), True), fill=a3)
@@ -1408,7 +1904,10 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     camera_target = resolved or (beat.get("camera_target") if isinstance(beat.get("camera_target"), dict) else scene.get("focus_coordinates") or {"x": .5, "y": .48})
     # Keep centered card archetypes stable on X while still allowing smooth depth motion
     stage_scene = scene
-    if is_code_scene or metrics or archetype in {"hero_alert_card", "split_vs_hook", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare"}:
+    if (
+        is_code_scene or is_sql_table or is_venn or is_tree or is_funnel or is_mistake_diff or metrics
+        or archetype in {"hero_alert_card", "split_vs_hook", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare"}
+    ):
         stage_scene = dict(scene)
         stage_scene["zoom_start"] = 1.0
         stage_scene["zoom_end"] = 1.03
@@ -1471,11 +1970,29 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     wm_font = font(max(16, int(width * .018)), True)
     d.text((inner, int(height * .050)), "@MangeshDataAI", font=wm_font, fill=(226, 236, 248))
 
-    title_font = font(max(30, int(width * .033)), True)
-    d.text((inner, int(height * .092)), _fit_pixels(d, title, title_font, width - 2 * inner, 42), font=title_font, fill=white)
+    spr_reserve = 0
+    if clay_asset and archetype != "hero_alert_card":
+        hdr_spr = _cached_clay_sprite(clay_asset, int(width * .15))
+        if hdr_spr is not None:
+            sx = width - inner - hdr_spr.width
+            sy = int(height * .038) + bob_y
+            img_rgba = img.convert("RGBA")
+            img_rgba.alpha_composite(hdr_spr, (sx, sy))
+            img = img_rgba.convert("RGB")
+            d = ImageDraw.Draw(img)
+            spr_reserve = hdr_spr.width + 16
+
+    title_avail = max(120, width - 2 * inner - spr_reserve)
+    title_font = font(max(24, int(width * .025)), True)
+    for cand_sz in (max(24, int(width * .025)), max(20, int(width * .021)), max(17, int(width * .018))):
+        tf = font(cand_sz, True)
+        title_font = tf
+        if d.textlength(title, font=tf) <= title_avail:
+            break
+    d.text((inner, int(height * .092)), _fit_pixels(d, title, title_font, title_avail, 48), font=title_font, fill=white)
     if subtitle:
-        subtitle_font = font(max(16, int(width * .0175)))
-        d.text((inner, int(height * .146)), _fit_pixels(d, subtitle, subtitle_font, width - 2 * inner, 48), font=subtitle_font, fill=muted)
+        subtitle_font = font(max(15, int(width * .0165)))
+        d.text((inner, int(height * .146)), _fit_pixels(d, subtitle, subtitle_font, title_avail, 52), font=subtitle_font, fill=muted)
     return img
 
 

@@ -52,6 +52,7 @@ CATEGORIES: dict[str, dict] = {
     "theme_palettes": {"role": "palette", "layers": [1, 2, 3, 4, 5], "exts": {".json"}, "dirs": ["theme_palettes"]},
     "captions_ui": {"role": "ui_overlay", "layers": [4, 5], "exts": {".svg", ".png", ".webp"}, "dirs": ["captions_ui"]},
     "backgrounds": {"role": "bg_ambient", "layers": [1], "exts": {".svg", ".png", ".jpg", ".jpeg", ".webp", ".mp4"}, "dirs": ["backgrounds"]},
+    "clay_3d": {"role": "node", "layers": [4], "exts": {".png"}, "dirs": ["clay_3d"]},
 }
 
 # Min assets we expect per core category (fonts stay at 500). Used for the
@@ -71,7 +72,7 @@ RUNTIME_SELECTOR_CAPS: dict[str, int] = {
     "flow_nodes_edges": 256, "timelines": 256, "comparison_matrices": 256,
     "screen_recordings": 256, "takeaway_summaries": 256, "mindmaps": 256,
     "heatmaps": 256, "roadmaps": 256, "infographics": 256,
-    "code_snippets": 256, "charts_graphs": 256, "transitions": 256,
+    "code_snippets": 256, "charts_graphs": 256, "transitions": 256, "clay_3d": 64,
 }
 
 # The extended library (transitions, overlays, charts, mockups, quiz, cloud /
