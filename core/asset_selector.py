@@ -23,7 +23,7 @@ import random
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional, Sequence
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from core import asset_embed
 
@@ -188,6 +188,10 @@ _STRICT_TOPIC_CATEGORIES = frozenset(
         "captions_ui", "backgrounds", "3d_motion", "code_snippets", "charts_graphs", "transitions",
         "interactive_process_motion", "data_storytelling_motion", "micro_interactions_motion",
         "logos_brands", "cloud_providers",
+        "file_transfer_streams", "warehouse_star_schemas", "sql_execution_plans",
+        "python_execution_traces", "audit_compliance_seals", "zero_trust_gates",
+        "bi_drilldown_cards", "interactive_alert_popups", "etl_pipeline_stages",
+        "emoji_reaction_stickers",
     }
     | _SCENE_VISUAL_CATEGORIES
 )
@@ -672,6 +676,77 @@ def _font_entry(fonts: List[Dict[str, Any]], rng: random.Random) -> Dict[str, st
     return {"path": str(reg_path), "bold_path": str(bold_path), "name": stem}
 
 
+# Multi-word / brand display mapping from Iconify SVGs in assets/icons_cache/
+_BRAND_SPEC_ORDER: Tuple[Tuple[Tuple[str, ...], str, str], ...] = (
+    (("snowflake",), "SNOWFLAKE", "snowflake"),
+    (("airflow", "dag", "orchestr"), "AIRFLOW", "airflow"),
+    (("kafka", "stream", "topic", "broker"), "KAFKA", "kafka"),
+    (("spark", "pyspark", "executor"), "APACHE SPARK", "spark"),
+    (("dbt",), "DBT CORE", "dbt"),
+    (("python", "dataframe", "pandas"), "PYTHON", "python"),
+    (("postgres", "postgresql"), "POSTGRESQL", "postgresql"),
+    (("mysql",), "MYSQL", "mysql"),
+    (("sql", "query", "where", "having", "join", "warehouse", "schema", "star", "scd", "table"), "SQL ENGINE", "sql"),
+    (("s3", "bucket"), "AWS S3", "s3"),
+    (("aws", "redshift", "lambda", "glue", "iam"), "AWS CLOUD", "aws"),
+    (("bigquery", "gcp", "google cloud"), "BIGQUERY", "google-cloud"),
+    (("azure",), "AZURE", "azure"),
+    (("power bi", "powerbi", "bi", "analyst", "dashboard"), "POWER BI", "power-bi"),
+    (("tableau",), "TABLEAU", "tableau"),
+    (("looker",), "LOOKER", "looker"),
+    (("docker", "container"), "DOCKER", "docker"),
+    (("kubernetes", "k8s", "pod"), "KUBERNETES", "kubernetes"),
+    (("terraform",), "TERRAFORM", "terraform"),
+    (("git", "ci/cd", "cicd", "github", "deploy"), "GITHUB ACTIONS", "github-actions"),
+    (("redis", "cache"), "REDIS", "redis"),
+    (("mongo", "mongodb", "nosql"), "MONGODB", "mongodb"),
+    (("fastapi", "rest", "api"), "FASTAPI", "fastapi"),
+    (("grafana", "monitor", "observab"), "GRAFANA", "grafana"),
+    (("prometheus",), "PROMETHEUS", "prometheus"),
+    (("pytorch", "llm", "rag", "agent", "neural"), "AI / PYTORCH", "pytorch"),
+    (("linux", "bash", "shell"), "LINUX", "linux-tux"),
+    (("security", "aes", "pii", "encrypt", "audit", "compliance", "zero trust"), "AWS IAM", "iam"),
+)
+
+
+@lru_cache(maxsize=1)
+def _disk_brand_svgs() -> Tuple[Tuple[str, str], ...]:
+    cache = ASSETS_DIR / "icons_cache"
+    if not cache.exists():
+        return ()
+    out: List[Tuple[str, str]] = []
+    for p in sorted(cache.glob("*.svg")):
+        low = p.name.lower()
+        if any(k in low for k in ("logos_", "devicon", "simple-icons")):
+            out.append((low, f"icons_cache/{p.name}"))
+    return tuple(out)
+
+
+def _match_real_brand_badge(query_text: str, topic_text: str, used_paths: set) -> Optional[Dict[str, str]]:
+    """Find a genuine recognizable brand logo SVG from icons_cache matching query or topic."""
+    q_low = f" {query_text.lower()} "
+    t_low = f" {topic_text.lower()} "
+    disk = _disk_brand_svgs()
+    if not disk:
+        return None
+    for probe in (q_low, t_low):
+        for keywords, display_label, file_token in _BRAND_SPEC_ORDER:
+            if not any(kw in probe for kw in keywords):
+                continue
+            exact = [
+                rel for fname, rel in disk
+                if file_token in fname and ("logos_" in fname or "devicon" in fname or "simple-icons" in fname)
+            ]
+            logos_first = [rel for rel in exact if "logos_" in rel.lower()]
+            pool = logos_first or exact
+            if not pool:
+                continue
+            fresh = [rel for rel in pool if rel not in used_paths]
+            chosen = fresh[0] if fresh else pool[0]
+            return {"path": chosen, "label": display_label}
+    return None
+
+
 def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequence[str] = (), notes: str = "", archetypes: Sequence[str] = (), variety: bool = False, scene_contexts: Sequence[Mapping[str, Any]] = ()) -> Dict[str, Any]:
     """Choose the palette/background/icons/motion/captions/font/SFX for a topic.
 
@@ -923,29 +998,36 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         m_entry = _pick(m_pool, topic_tokens(sq), rng, used_im, sq, negative, category=m_cat, strict_topic=True)
         interactive_motions.append(m_entry)
 
-    # Select matching Brand Crests from logos_brands / cloud_providers (or brand SVGs)
+    # Select matching Brand Crests + real Iconify brand SVGs per scene
     brand_logos: List[Optional[Dict[str, Any]]] = []
+    brand_badges: List[Optional[Dict[str, str]]] = []
     used_brands: set = set()
+    used_brand_paths: set = set()
     brand_candidates = (_filter("logos_brands", colors=colors) or _filter("logos_brands")) + (
         _filter("cloud_providers", colors=colors) or _filter("cloud_providers")
     )
     for i in range(n):
         sq = _scene_query(i)
+        real_badge = _match_real_brand_badge(sq, query, used_brand_paths)
+        if real_badge:
+            used_brand_paths.add(real_badge["path"])
+        brand_badges.append(real_badge)
         b_pick = _pick(brand_candidates, topic_tokens(sq), rng, used_brands, sq, negative, category="logos_brands", strict_topic=True)
         brand_logos.append(b_pick)
 
-    # Select topic-matched extended visuals from ALL 244 categories (schema_tables,
-    # venn_diagrams, funnels, glassmorphism_cards, lakehouse_layers, api_schemas, etc.)
+    # Select topic-matched extended visuals from ALL categories (schema_tables,
+    # venn_diagrams, funnels, glassmorphism_cards, file_transfer_streams,
+    # sql_execution_plans, python_execution_traces, audit_compliance_seals, etc.)
     _EXT_DOMAIN_MAP: Dict[str, Tuple[str, ...]] = {
-        "databases": ("schema_tables", "sql_tables", "query_plans", "index_trees", "comparison_matrices"),
-        "data_engineering": ("lakehouse_layers", "lineage_graphs", "cdc_streams", "schema_tables", "funnels"),
+        "databases": ("warehouse_star_schemas", "sql_execution_plans", "schema_tables", "sql_tables", "query_plans", "comparison_matrices"),
+        "data_engineering": ("file_transfer_streams", "etl_pipeline_stages", "lakehouse_layers", "lineage_graphs", "interactive_alert_popups"),
         "ai_ml": ("agent_loops", "rag_pipelines", "prompt_cards", "embedding_vectors", "model_comparisons"),
-        "security": ("encryption_locks", "security_shields", "pii_masking_overlays", "iam_access_cards", "audit_logs"),
-        "cloud_devops": ("cicd_pipelines", "deployment_strategies", "containers_pods", "cloud_providers", "cluster_topologies"),
-        "streaming": ("cdc_streams", "webhooks_events", "token_streams", "log_streams", "before_after_splits"),
-        "web_api": ("api_schemas", "rest_endpoints", "request_response_pairs", "json_xml_trees", "kpi_cards"),
-        "python": ("glassmorphism_cards", "decision_trees", "tree_traversals", "before_after_splits", "kpi_cards"),
-        "general": ("glassmorphism_cards", "kpi_cards", "before_after_splits", "diagrams", "badges"),
+        "security": ("zero_trust_gates", "audit_compliance_seals", "encryption_locks", "security_shields", "pii_masking_overlays"),
+        "cloud_devops": ("cicd_pipelines", "file_transfer_streams", "deployment_strategies", "containers_pods", "cluster_topologies"),
+        "streaming": ("file_transfer_streams", "cdc_streams", "webhooks_events", "etl_pipeline_stages", "interactive_alert_popups"),
+        "web_api": ("api_schemas", "rest_endpoints", "request_response_pairs", "json_xml_trees", "bi_drilldown_cards"),
+        "python": ("python_execution_traces", "glassmorphism_cards", "decision_trees", "before_after_splits", "emoji_reaction_stickers"),
+        "general": ("bi_drilldown_cards", "glassmorphism_cards", "kpi_cards", "before_after_splits", "emoji_reaction_stickers"),
     }
     ext_pool_cats = _EXT_DOMAIN_MAP.get(domain, _EXT_DOMAIN_MAP["general"])
     extended_visuals: List[Optional[Dict[str, Any]]] = []
@@ -953,20 +1035,34 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     for i in range(n):
         sq = _scene_query(i)
         sql = sq.lower()
-        if any(k in sql for k in ("star", "hub", "central", "fact")):
-            ecat = "diagrams"
+        if any(k in sql for k in ("transfer", "file", "ingest", "parquet", "sync", "copy", "s3", "bucket", "cdc")):
+            ecat = "file_transfer_streams"
+        elif any(k in sql for k in ("star", "hub", "central", "fact")):
+            ecat = "warehouse_star_schemas"
         elif any(k in sql for k in ("snowflake", "normaliz", "lineage", "hierarchy", "chain")):
             ecat = "lineage_graphs"
         elif any(k in sql for k in ("inner join", "left join", "venn", "intersect", "overlap")):
             ecat = "venn_diagrams"
+        elif any(k in sql for k in ("alert", "oom", "drift", "error", "warning", "fail", "crash")):
+            ecat = "interactive_alert_popups"
+        elif any(k in sql for k in ("audit", "rbi", "gdpr", "compliance", "soc2")):
+            ecat = "audit_compliance_seals"
+        elif any(k in sql for k in ("pii", "encrypt", "aes", "zero trust", "security", "auth")):
+            ecat = "zero_trust_gates"
+        elif any(k in sql for k in ("python", "pandas", "dataframe", "script", "def ")):
+            ecat = "python_execution_traces"
+        elif any(k in sql for k in ("sql", "where", "having", "select", "group by")):
+            ecat = "sql_execution_plans"
+        elif any(k in sql for k in ("bi", "powerbi", "power bi", "analyst", "dashboard", "kpi")):
+            ecat = "bi_drilldown_cards"
+        elif any(k in sql for k in ("etl", "airflow", "bronze", "silver", "gold", "pipeline")):
+            ecat = "etl_pipeline_stages"
         elif any(k in sql for k in ("funnel", "sla", "%", "drop")):
             ecat = "funnels"
         elif any(k in sql for k in ("vs", "versus", "compare", "tradeoff")):
             ecat = "comparison_matrices"
         elif any(k in sql for k in ("b-tree", "btree", "index")):
             ecat = "index_trees"
-        elif any(k in sql for k in ("sql", "table", "schema", "query")):
-            ecat = "schema_tables"
         else:
             ecat = ext_pool_cats[i % len(ext_pool_cats)]
         epool = _filter(ecat, colors=colors) or _filter(ecat) or _filter("glassmorphism_cards")
@@ -1047,6 +1143,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         "charts_graphs": [_brief(a) for a in charts_graphs_list],
         "interactive_motions": [_brief(a) for a in interactive_motions],
         "brand_logos": [_brief(a) for a in brand_logos],
+        "brand_badges": brand_badges,
         "extended_visuals": [_brief(a) for a in extended_visuals],
         "clay_3d": [_brief(a) for a in clay_list],
         "style_3d_family": style_3d_family,

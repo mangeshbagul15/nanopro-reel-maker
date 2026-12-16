@@ -336,6 +336,18 @@ GROUPS: list[tuple[str, list[tuple[str, str, list[str]]]]] = [
         ("sla_timers", "gauge", ["sla", "timer", "governance", "deadline"]),
         ("audit_logs", "code", ["audit", "log", "governance", "compliance"]),
         ("encryption_locks", "badge", ["encryption", "lock", "security", "governance"]),
+        ("audit_compliance_seals", "badge", ["audit", "compliance", "rbi", "gdpr", "soc2", "governance", "verified"]),
+        ("zero_trust_gates", "overlay", ["security", "zerotrust", "auth", "aes", "encryption", "pii", "firewall"]),
+    ]),
+    ("Data Pipelines, SQL & Python Execution", [
+        ("file_transfer_streams", "flow", ["file", "transfer", "stream", "ingestion", "sync", "etl", "parquet", "copy"]),
+        ("warehouse_star_schemas", "diagram", ["warehouse", "star", "schema", "fact", "dimension", "modeling", "snowflake"]),
+        ("sql_execution_plans", "code", ["sql", "query", "execution", "plan", "where", "join", "groupby", "select"]),
+        ("python_execution_traces", "code", ["python", "code", "trace", "debug", "function", "runtime", "dataframe"]),
+        ("etl_pipeline_stages", "flow", ["etl", "pipeline", "bronze", "silver", "gold", "airflow", "kafka", "ingestion"]),
+        ("bi_drilldown_cards", "chart", ["bi", "analytics", "analyst", "powerbi", "kpi", "drilldown", "dashboard"]),
+        ("interactive_alert_popups", "card", ["alert", "popup", "toast", "warning", "oom", "drift", "error", "spike"]),
+        ("emoji_reaction_stickers", "sticker", ["emoji", "reaction", "interactive", "engagement", "fun", "spark"]),
     ]),
     ("Community, Career & Creator Growth", [
         ("resume_sections", "card", ["resume", "cv", "career", "section"]),

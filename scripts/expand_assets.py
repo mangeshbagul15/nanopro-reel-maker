@@ -2269,12 +2269,49 @@ def _lib_brand_crest(c: str, dark: bool) -> str:
     )
 
 
+def _lib_file_transfer(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "ft") + _clay_shell(90, 620, 900, 600, c, 34, "ft")
+    body += f'<line x1="250" y1="900" x2="830" y2="900" stroke="{c}" stroke-width="6" stroke-dasharray="16 10" opacity="0.72"/>'
+    body += _clay_shell(130, 810, 210, 180, c, 28, "ft")
+    body += _clay_shell(740, 810, 210, 180, "#34D399", 28, "ft")
+    body += _clay_shell(430, 825, 220, 150, "#38BDF8", 24, "ft")
+    body += f'<rect x="464" y="862" width="152" height="22" rx="11" fill="#FFFFFF" opacity="0.92"/>'
+    body += f'<rect x="464" y="902" width="110" height="16" rx="8" fill="#38BDF8" opacity="0.85"/>'
+    body += f'<circle cx="716" cy="900" r="14" fill="#34D399" opacity="0.95"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_alert_popup(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "ap") + _clay_shell(130, 680, 820, 500, "#F87171", 34, "ap")
+    body += f'<polygon points="235,770 295,880 175,880" fill="#F87171" fill-opacity="0.32" stroke="#F87171" stroke-width="4"/>'
+    body += f'<rect x="340" y="790" width="460" height="28" rx="14" fill="#FFFFFF" opacity="0.92"/>'
+    body += f'<rect x="340" y="840" width="340" height="20" rx="10" fill="#FCA5A5" opacity="0.78"/>'
+    body += _clay_shell(180, 940, 720, 160, c, 24, "ap")
+    body += f'<rect x="220" y="998" width="480" height="22" rx="11" fill="#34D399" opacity="0.86"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_security_gate(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "zg") + _clay_shell(150, 610, 780, 640, c, 38, "zg")
+    body += f'<circle cx="540" cy="920" r="200" fill="none" stroke="{c}" stroke-width="4" opacity="0.36"/>'
+    body += f'<circle cx="540" cy="920" r="140" fill="none" stroke="#34D399" stroke-width="5" stroke-dasharray="18 10" opacity="0.68"/>'
+    body += f'<path d="M475 895 V850 C475 805 605 805 605 850 V895" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round"/>'
+    body += _clay_shell(445, 895, 190, 150, "#34D399", 26, "zg")
+    return _libsvg(1080, 1920, body)
+
+
 _SPLIT_VS_SLUGS = {"comparison_matrices", "before_after_splits", "ab_test_variants", "model_comparisons", "diff_highlights"}
 _VENN_SLUGS = {"venn_diagrams", "confusion_matrices"}
 _FUNNEL_SLUGS = {"funnels", "revenue_funnels"}
 _TREE_SLUGS = {"decision_trees", "index_trees", "tree_traversals", "branch_merge_trees", "root_cause_trees", "git_commit_graphs", "json_xml_trees"}
-_FLOW_SLUGS = {"lineage_graphs", "lakehouse_layers", "feature_pipelines", "rag_pipelines", "cicd_pipelines", "cdc_streams", "deployment_strategies", "flow_nodes_edges"}
-_HUB_SLUGS = {"diagrams", "mindmaps", "network_topologies", "cluster_topologies", "tool_calling_nodes"}
+_FLOW_SLUGS = {"lineage_graphs", "lakehouse_layers", "feature_pipelines", "rag_pipelines", "cicd_pipelines", "cdc_streams", "deployment_strategies", "flow_nodes_edges", "etl_pipeline_stages"}
+_HUB_SLUGS = {"diagrams", "mindmaps", "network_topologies", "cluster_topologies", "tool_calling_nodes", "warehouse_star_schemas"}
+_COMPACT_LIB_SLUGS = {
+    "file_transfer_streams", "warehouse_star_schemas", "sql_execution_plans",
+    "python_execution_traces", "audit_compliance_seals", "zero_trust_gates",
+    "bi_drilldown_cards", "interactive_alert_popups", "etl_pipeline_stages",
+    "emoji_reaction_stickers",
+}
 
 
 def _pick_category_renderer(slug: str, kind: str):
@@ -2284,6 +2321,12 @@ def _pick_category_renderer(slug: str, kind: str):
         return _lib_story_motion
     if slug == "micro_interactions_motion":
         return _lib_micro_motion
+    if slug == "file_transfer_streams":
+        return _lib_file_transfer
+    if slug == "interactive_alert_popups":
+        return _lib_alert_popup
+    if slug == "zero_trust_gates":
+        return _lib_security_gate
     if slug in {"logos_brands", "cloud_providers"}:
         return _lib_brand_crest
     if slug in _SPLIT_VS_SLUGS:
@@ -2316,9 +2359,10 @@ def build_library(only_slugs: set[str] | None = None) -> list[dict]:
         folder.mkdir(parents=True, exist_ok=True)
         for p in folder.glob("*.svg"):  # wipe so the count stays exact on re-runs
             p.unlink()
+        variants = 6 if slug in _COMPACT_LIB_SLUGS else LIB_VARIANTS
         for ti, (sc_slug, sc_tags) in enumerate(TOPICS):
             supp = "_".join(_supp_tokens(sc_tags))
-            for vi in range(LIB_VARIANTS):
+            for vi in range(variants):
                 cslug, chex, cmood, ctags = SCENE_COLORS[(ti + vi + len(slug)) % len(SCENE_COLORS)]
                 stem = "_".join([slug, sc_slug, cslug, f"v{vi + 1:02d}"] + ([supp] if supp else []))
                 dark = True

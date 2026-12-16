@@ -319,6 +319,38 @@ def test_star_hub_normalized_chain_and_vs_split_render_and_pop():
         assert changed >= 180, f"{name} changed only {changed} px"
 
 
+def test_file_transfer_animation_alert_toast_and_brand_badge_render():
+    import core.asset_selector as selector
+
+    base_pal = ["#060912", "#0f172a", "#38bdf8", "#a855f7", "#34d399"]
+    badge = selector._match_real_brand_badge("Snowflake S3 Parquet ingestion", "Snowflake", set())
+    vd = {
+        "topic": "S3 to Snowflake Parquet Transfer",
+        "domain": "data_engineering",
+        "visual_mode": "file_transfer",
+        "archetype": "pipeline",
+        "palette": base_pal,
+        "brand_icon": (badge or {}).get("path"),
+        "brand_label": (badge or {}).get("label", "SNOWFLAKE"),
+        "alert_popup": {"title": "SCHEMA DRIFT ALERT", "detail": "Auto-check before write", "level": "warn"},
+        "blocks": [{"label": "S3 Raw Bucket"}, {"label": "PII + Schema Gate"}, {"label": "Snowflake DW"}],
+    }
+    sc = {
+        "title": "Live File Transfer",
+        "duration": 3.5,
+        "_voice_beat_index": 1,
+        "visual_data": vd,
+        "beats": [{"focus_id": "A", "camera": {"zoom": 1.0}}, {"focus_id": "B", "camera": {"zoom": 1.0}}, {"focus_id": "C", "camera": {"zoom": 1.0}}],
+    }
+    im_early = _topic_canvas(sc, 0.14, 0, 4, 360, 640)
+    im_mid = _topic_canvas(sc, 0.62, 0, 4, 360, 640)
+    diff = ImageChops.difference(im_early, im_mid)
+    assert diff.getbbox() is not None
+    changed = sum(1 for px in diff.getdata() if px[0] + px[1] + px[2] > 45)
+    assert changed >= 350, f"file_transfer packet motion changed too few pixels ({changed})"
+
+
+
 
 
 

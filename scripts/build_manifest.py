@@ -68,13 +68,17 @@ CORE_EXPECTED: dict[str, int] = {
 # 88 MB catalog on every app start.
 RUNTIME_SELECTOR_CAPS: dict[str, int] = {
     "3d_motion": 768, "backgrounds": 768, "captions_ui": 768,
-    "fonts": 500, "icons": 768, "theme_palettes": 768,
+    "fonts": 500, "icons": 1024, "theme_palettes": 768,
     "flow_nodes_edges": 256, "timelines": 256, "comparison_matrices": 256,
     "screen_recordings": 256, "takeaway_summaries": 256, "mindmaps": 256,
     "heatmaps": 256, "roadmaps": 256, "infographics": 256,
     "code_snippets": 256, "charts_graphs": 256, "transitions": 256, "clay_3d": 64,
     "interactive_process_motion": 128, "data_storytelling_motion": 128, "micro_interactions_motion": 128,
     "logos_brands": 128, "cloud_providers": 128,
+    "file_transfer_streams": 128, "warehouse_star_schemas": 128, "sql_execution_plans": 128,
+    "python_execution_traces": 128, "audit_compliance_seals": 128, "zero_trust_gates": 128,
+    "bi_drilldown_cards": 128, "interactive_alert_popups": 128, "etl_pipeline_stages": 128,
+    "emoji_reaction_stickers": 128,
 }
 
 # The extended library (transitions, overlays, charts, mockups, quiz, cloud /
@@ -224,7 +228,22 @@ def _select_runtime_slice(assets_list: list[dict]) -> list[dict]:
         candidates = assets_by_category.get(category, [])
         if category == "backgrounds":
             selected = _sample_dark_backgrounds(candidates, limit)
-        elif category in {"3d_motion", "captions_ui", "fonts", "icons", "theme_palettes"}:
+        elif category == "icons":
+            # Always keep recognizable brand SVGs (Iconify logos/simple-icons/devicon)
+            # inside the selector slice alongside general process/UI icons.
+            brands = [
+                a for a in candidates
+                if any(tok in str(a.get("path") or "").lower() for tok in ("logos_", "simple-icons", "devicon"))
+            ]
+            other = [a for a in candidates if a not in brands]
+            take_b = brands[: min(len(brands), max(limit // 2, 420))]
+            rem = max(0, limit - len(take_b))
+            if len(other) > rem > 1:
+                take_o = [other[round(i * (len(other) - 1) / (rem - 1))] for i in range(rem)]
+            else:
+                take_o = other[:rem]
+            selected = take_b + take_o
+        elif category in {"3d_motion", "captions_ui", "fonts", "theme_palettes"}:
             selected = candidates[:limit]
         elif len(candidates) > limit > 1:
             selected = [candidates[round(i * (len(candidates) - 1) / (limit - 1))] for i in range(limit)]

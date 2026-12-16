@@ -315,6 +315,7 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
     charts_graphs = selection.get("charts_graphs") or []
     interactive_motions = selection.get("interactive_motions") or []
     brand_logos = selection.get("brand_logos") or []
+    brand_badges = selection.get("brand_badges") or []
     extended_visuals = selection.get("extended_visuals") or []
     clay_sprites = selection.get("clay_3d") or []
     style_offset = _style_rotation(notes, variety)
@@ -343,7 +344,10 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
         data["interactive_motion"] = (im or {}).get("path")
         data["interactive_motion_category"] = (im or {}).get("category")
         bl = brand_logos[idx] if idx < len(brand_logos) else None
-        data["brand_icon"] = (bl or {}).get("path")
+        bb = brand_badges[idx] if idx < len(brand_badges) else None
+        data["brand_icon"] = (bb or {}).get("path") or (bl or {}).get("path")
+        if (bb or {}).get("label"):
+            data["brand_label"] = str(bb["label"])
         ev = extended_visuals[idx] if idx < len(extended_visuals) else None
         data["extended_visual"] = (ev or {}).get("path")
         data["extended_visual_category"] = (ev or {}).get("category")
@@ -1267,11 +1271,15 @@ def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
         # Never force a bash terminal log view onto non-log conceptual scenes.
         has_log_intent = any(k in probe for k in ("log", "trace", "error", "debug", "bash", "cli", "terminal", "crash", "oom", "alert", "monitor"))
         if cur_layout == "terminal_log_view" and not has_log_intent:
-            replacement = next((cand for cand in ("compare", "step_timeline_card", "layers", "pipeline") if cand not in used_layouts), "compare")
-            used_layouts.discard(cur_layout)
-            used_layouts.add(replacement)
-            vd["layout"] = replacement
-            vd["archetype"] = replacement
+            replacement = next(
+                (cand for cand in ("compare", "step_timeline_card", "layers", "pipeline", "timeline", "dag_flow_pipeline", "hub", "split_vs_hook") if cand not in used_layouts),
+                cur_layout,
+            )
+            if replacement != cur_layout:
+                used_layouts.discard(cur_layout)
+                used_layouts.add(replacement)
+                vd["layout"] = replacement
+                vd["archetype"] = replacement
 
         # Drop generic placeholder SQL when the sentence isn't teaching code syntax.
         code_line = str(vd.get("code_line") or "").strip()
@@ -1281,6 +1289,17 @@ def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
         if role == "hook" or idx == 0 or idx == total - 1 or role in {"summary", "cta"}:
             prev_vm = cur_vm
             continue
+
+        # Attach purposeful animated popup badge ONLY when the scene discusses a real risk, drift, security lock, or audit check.
+        if not vd.get("alert_popup"):
+            if any(k in probe for k in ("schema drift", "drift", "mismatch")):
+                vd["alert_popup"] = {"title": "SCHEMA DRIFT ALERT", "detail": "Auto-check before write", "level": "warn"}
+            elif any(k in probe for k in ("oom", "out of memory", "spill", "crash", "bottleneck", "memory spike")):
+                vd["alert_popup"] = {"title": "MEMORY SPILL WARNING", "detail": "Partition guard active", "level": "crit"}
+            elif any(k in probe for k in ("pii", "masking", "aes-256", "encrypt", "unmasked", "leak", "breach")):
+                vd["alert_popup"] = {"title": "PII SHIELD ENFORCED", "detail": "AES-256 masking active", "level": "sec"}
+            elif any(k in probe for k in ("audit", "compliance", "rbi", "gdpr", "verified", "checksum", "recon")):
+                vd["alert_popup"] = {"title": "AUDIT TRAIL LOCKED", "detail": "100% lineage verified", "level": "ok"}
 
         # Keep valid explicit semantic modes from LLM, otherwise infer from the sentence.
         has_explicit_metrics = isinstance(vd.get("metrics"), list) and len(vd.get("metrics") or []) >= 2
@@ -1306,9 +1325,45 @@ def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
             and not is_set_join
             and not any(k in probe for k in ("avoid", "mistake", "wrong pattern"))
         )
+        is_sql_filter_scene = (
+            any(k in probe for k in ("where ", "having ", "table scan", "full scan", "index scan", "rows", "row ", "filter", "select ", "column", "record"))
+            and "star schema" not in probe
+            and "snowflake schema" not in probe
+        )
+        is_tree_scene = any(k in probe for k in ("b-tree", "btree", "binary tree", "root node", "leaf node", "json tree", "decision tree", "xml tree"))
+        is_mistake_scene = any(k in probe for k in ("avoid", "mistake", "wrong", "myth", "trap", "don't", "never", "anti-pattern", "bad practice", "slowdown", "bug", "error", "oom"))
+        is_file_transfer = (
+            bool(re.search(r"\b(transfer|file transfer|ingest|ingestion|etl|copy|sync|upload|parquet|cdc|replication|extract|load|s3|bucket|stream)\b", probe))
+            and not is_star_structure
+            and not is_norm_structure
+            and not is_set_join
+        )
 
+        # Validate explicit LLM visual_mode choices against spoken words so AI Director
+        # never forces unrelated sql_table / tree / mistake_diff / venn onto concepts.
         if inferred == "venn" and not is_set_join:
             inferred = ""
+        if inferred == "sql_table" and not is_sql_filter_scene and not (isinstance(vd.get("table_rows"), list) and len(vd.get("table_rows") or []) >= 2):
+            inferred = ""
+        if inferred == "tree":
+            if is_norm_structure:
+                inferred = "normalized_chain"
+            elif not is_tree_scene:
+                inferred = ""
+        if inferred == "mistake_diff" and not is_mistake_scene:
+            inferred = "side_by_side_vs" if is_tradeoff_vs else ""
+
+        if cur_layout == "radar" and not any(k in probe for k in ("radar", "heatmap", "distribution", "matrix axis", "multi-axis")):
+            replacement = next(
+                (cand for cand in ("compare", "step_timeline_card", "layers", "pipeline", "timeline", "dag_flow_pipeline", "hub") if cand not in used_layouts),
+                cur_layout,
+            )
+            if replacement != cur_layout:
+                used_layouts.discard(cur_layout)
+                used_layouts.add(replacement)
+                vd["layout"] = replacement
+                vd["archetype"] = replacement
+
         if not inferred:
             if is_star_structure and not is_perf_compare:
                 inferred = "star_hub"
@@ -1316,6 +1371,8 @@ def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
                 inferred = "normalized_chain"
             elif is_set_join:
                 inferred = "venn"
+            elif is_file_transfer and prev_vm != "file_transfer":
+                inferred = "file_transfer"
             elif is_perf_compare and prev_vm != "metric_bars":
                 inferred = "metric_bars"
                 lbl_a = (blocks[0] if blocks else "Star Schema")[:18]

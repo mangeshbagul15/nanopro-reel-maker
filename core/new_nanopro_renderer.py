@@ -7,7 +7,7 @@ import re
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
@@ -114,6 +114,11 @@ def _raster_svg(path: str, width: int, height: int, tint: Optional[str] = None, 
         return None
     if tint and "currentColor" in text:
         text = text.replace("currentColor", tint)
+    elif tint is None and "simple-icons" in Path(path).name.lower():
+        # Monochrome simple-icons often ship with dark #000 / currentColor fills.
+        text = text.replace("currentColor", "#F1F5F9")
+        if "fill=" not in text.lower():
+            text = text.replace("<path ", '<path fill="#F1F5F9" ')
     if strip_text:
         text = re.sub(r"<g\b[^>]*>(?:(?!</g>).)*?<text\b[^>]*>.*?</text>\s*</g>", "", text, flags=re.DOTALL)
         text = re.sub(r"<text\b[^>]*>.*?</text>", "", text, flags=re.DOTALL)
@@ -868,9 +873,10 @@ def _draw_code_snippet_card(
     filename, code_lines = _format_code_lines(raw_code, domain)
     hdr_font = font_fn(max(13, int(width * .0135)), True)
     d.text((x0 + 98, y0 + hdr_h // 2), filename, anchor="lm", font=hdr_font, fill=white)
-    d.text((x1 - 22, y0 + hdr_h // 2), "SYNTAX", anchor="rm", font=font_fn(max(10, int(width * .0105)), True), fill=a3)
+    is_sql_flow = filename.lower().endswith(".sql") or any(k in raw_code.upper() for k in ("SELECT ", "WHERE ", "GROUP BY", "HAVING ", "JOIN "))
+    d.text((x1 - 22, y0 + hdr_h // 2), "SQL FLOW" if is_sql_flow else "LIVE TRACE", anchor="rm", font=font_fn(max(10, int(width * .0105)), True), fill=a3)
 
-    chips_h = max(54, int(height * .082))
+    chips_h = max(62, int(height * .088))
     code_top = y0 + hdr_h + int(height * .016)
     code_bot = y1 - chips_h - int(height * .018)
     n_lines = max(1, len(code_lines))
@@ -892,14 +898,16 @@ def _draw_code_snippet_card(
         if is_active_line:
             hl = Image.new("RGBA", img.size, (0, 0, 0, 0))
             ImageDraw.Draw(hl).rounded_rectangle(
-                (x0 + 14, ly + 2, x1 - 14, ly + line_step - 4), radius=8, fill=(*a1, 48), outline=(*a1, 140), width=1
+                (x0 + 14, ly + 2, x1 - 14, ly + line_step - 4), radius=8, fill=(*a1, 52), outline=(*a1, 155), width=1
             )
             img = Image.alpha_composite(img, hl)
             d = ImageDraw.Draw(img)
-        num_x = x0 + int(width * .042)
+            # Live execution pointer marker on left margin
+            d.polygon([(x0 + 21, mid_y - 5), (x0 + 29, mid_y), (x0 + 21, mid_y + 5)], fill=a3)
+        num_x = x0 + int(width * .046)
         d.text((num_x, mid_y), f"{li + 1}", anchor="lm", font=num_font, fill=a3 if is_active_line else _blend(muted, bg0, 0.25 if is_future_line else 0.0))
-        cx = x0 + max(48, int(width * .092))
-        max_x = x1 - 24
+        cx = x0 + max(48, int(width * .096))
+        max_x = x1 - 26
         for token in _SYNTAX_TOKEN_RE.findall(raw_line):
             if cx >= max_x:
                 break
@@ -924,14 +932,19 @@ def _draw_code_snippet_card(
             d.text((cx, mid_y), token, anchor="lm", font=f_use, fill=tcol)
             cx += tw
 
-    chips = [lbl for lbl in node_labels if lbl][:3]
-    if chips:
+    # SQL Execution Order / Python Step pills at bottom of code card
+    flow_chips = (
+        ["1. FROM", "2. JOIN", "3. WHERE", "4. SELECT"]
+        if is_sql_flow
+        else ([f"STEP {i+1}: {lbl}" if i == min(active_step, 2) else lbl for i, lbl in enumerate(node_labels[:3])] or ["1. INPUT", "2. PROCESS", "3. OUTPUT"])
+    )
+    if flow_chips:
         chip_y0 = y1 - chips_h
         chip_y1 = y1 - int(height * .014)
-        gap = max(8, int(width * .016))
-        cw = max(48, (x1 - x0 - 36 - gap * (len(chips) - 1)) // len(chips))
-        act_chip = min(active_step, len(chips) - 1)
-        for ci, clab in enumerate(chips):
+        gap = max(8, int(width * .014))
+        cw = max(44, (x1 - x0 - 36 - gap * (len(flow_chips) - 1)) // len(flow_chips))
+        act_chip = min(active_step, len(flow_chips) - 1)
+        for ci, clab in enumerate(flow_chips):
             cx0 = x0 + 18 + ci * (cw + gap)
             focused = ci == act_chip
             future = ci > act_chip
@@ -943,12 +956,12 @@ def _draw_code_snippet_card(
                 _blend(bg0, ccol, 0.36 if focused else (0.15 if not future else 0.06)),
                 ccol if focused else (muted if not future else _blend(bg0, muted, 0.35)),
                 _shade(ccol, 0.56 if focused else 0.20),
-                radius=16,
+                radius=14,
                 depth=9 if focused else 4,
                 shadow_blur=8,
             )
             d = ImageDraw.Draw(img)
-            c_lines, cfont, c_lh, _ = _fit_text_block(d, font_fn, clab, max(13, int(width * .014)) if focused else max(12, int(width * .013)), cw - 14, (chip_y1 - chip_y0) - 8, 2, 1.0)
+            c_lines, cfont, c_lh, _ = _fit_text_block(d, font_fn, clab, max(12, int(width * .013)) if focused else max(11, int(width * .012)), cw - 10, (chip_y1 - chip_y0) - 8, 2, 1.0)
             cy_mid = (chip_y0 + chip_y1 - pop) // 2 - (len(c_lines) - 1) * c_lh / 2
             c_txt = white if focused else (_blend(white, muted, 0.42) if not future else _blend(muted, bg0, 0.30))
             for cli, cline in enumerate(c_lines):
@@ -1607,6 +1620,180 @@ def _draw_mistake_diff_card(
     return img
 
 
+def _draw_file_transfer_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Render Source -> Animated Moving File/Packet -> Target Warehouse Transfer."""
+    a1, a2, a3 = accents[0], accents[1 % len(accents)], (52, 211, 153)
+    img = _clay_card(
+        img, panel, _blend(bg0, (10, 18, 34), 0.90), a1, _shade(a1, 0.48), radius=28, depth=12, shadow_blur=16
+    )
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = panel
+    src_label = (node_labels[0] if node_labels else "SOURCE S3")[:18]
+    gate_label = (node_labels[1] if len(node_labels) > 2 else "INGEST + VALIDATE")[:18]
+    dst_label = (node_labels[-1] if len(node_labels) > 1 else "TARGET DW")[:18]
+
+    hdr_y = y0 + int((y1 - y0) * 0.12)
+    d.text((x0 + 24, hdr_y), "LIVE TRANSFER", anchor="lm", font=font_fn(max(12, int(width * .013)), True), fill=a1)
+    pkt_phase = (p * 1.35) % 1.0
+    pct_val = int(12 + 88 * pkt_phase)
+    d.text((x1 - 24, hdr_y), f"{pct_val}% SYNCED", anchor="rm", font=font_fn(max(12, int(width * .013)), True), fill=a3 if pct_val >= 85 else a2)
+
+    mid_y = y0 + int((y1 - y0) * 0.47)
+    box_w = max(84, int((x1 - x0) * 0.27))
+    box_h = max(68, int((y1 - y0) * 0.30))
+    src_cx = x0 + 28 + box_w // 2
+    dst_cx = x1 - 28 - box_w // 2
+
+    # Track beams between Source and Destination
+    track_y0, track_y1 = mid_y - 18, mid_y + 18
+    d.line((src_cx + box_w // 2, mid_y, dst_cx - box_w // 2, mid_y), fill=_blend(bg0, a1, 0.35), width=max(8, int(width * .010)))
+    fill_x = int((src_cx + box_w // 2) + ((dst_cx - box_w // 2) - (src_cx + box_w // 2)) * pkt_phase)
+    d.line((src_cx + box_w // 2, mid_y, fill_x, mid_y), fill=a1, width=max(4, int(width * .005)))
+
+    # Source card (Left) & Target 3D Cylinder card (Right)
+    src_focus = pkt_phase < 0.25
+    dst_focus = pkt_phase > 0.78
+    img = _clay_card(
+        img,
+        (src_cx - box_w // 2, mid_y - box_h // 2, src_cx + box_w // 2, mid_y + box_h // 2),
+        _blend(bg0, a1, 0.30 if src_focus else 0.16), a1, _shade(a1, 0.45), radius=20, depth=8, shadow_blur=9,
+    )
+    img = _clay_card(
+        img,
+        (dst_cx - box_w // 2, mid_y - box_h // 2, dst_cx + box_w // 2, mid_y + box_h // 2),
+        _blend(bg0, a3, 0.36 if dst_focus else 0.18), a3 if dst_focus else a2, _shade(a3, 0.55 if dst_focus else 0.26), radius=20, depth=10 if dst_focus else 6, shadow_blur=10,
+    )
+    d = ImageDraw.Draw(img)
+    if dst_focus:
+        rr = box_w // 2 + int(16 * ((pkt_phase - 0.78) / 0.22))
+        d.ellipse((dst_cx - rr, mid_y - rr, dst_cx + rr, mid_y + rr), outline=(*a3, 185), width=3)
+
+    lbl_f = font_fn(max(13, int(width * .0145)), True)
+    src_lines, sf, slh, _ = _fit_text_block(d, font_fn, src_label, max(14, int(width * .015)), box_w - 16, box_h - 18, 2, 1.0)
+    sy0 = mid_y - (len(src_lines) - 1) * slh / 2
+    for si, sl in enumerate(src_lines):
+        d.text((src_cx, sy0 + si * slh), sl, anchor="mm", font=sf, fill=white)
+
+    dst_lines, df, dlh, _ = _fit_text_block(d, font_fn, dst_label, max(14, int(width * .015)), box_w - 16, box_h - 18, 2, 1.0)
+    dy0 = mid_y - (len(dst_lines) - 1) * dlh / 2
+    for di, dl in enumerate(dst_lines):
+        d.text((dst_cx, dy0 + di * dlh), dl, anchor="mm", font=df, fill=white)
+
+    # Gate pill above pipe center
+    gate_cx = (src_cx + dst_cx) // 2
+    gate_w = max(80, int((dst_cx - src_cx - box_w) * 0.76))
+    gate_y = mid_y - int(box_h * 0.62)
+    img = _clay_card(img, (gate_cx - gate_w // 2, gate_y - 18, gate_cx + gate_w // 2, gate_y + 18), _blend(bg0, a2, 0.28), a2, _shade(a2, 0.45), radius=14, depth=5, shadow_blur=6)
+    d = ImageDraw.Draw(img)
+    gf = font_fn(max(11, int(width * .0115)), True)
+    d.text((gate_cx, gate_y), _fit_pixels(d, gate_label, gf, gate_w - 14, 24), anchor="mm", font=gf, fill=white)
+
+    # Animated sliding File Envelope(s) physically moving Source -> Target
+    pipe_x0 = src_cx + box_w // 2 + 12
+    pipe_x1 = dst_cx - box_w // 2 - 12
+    for fi, offset, fname in ((0, 0.0, "DATA.parquet"), (1, 0.48, "DELTA.json")):
+        fp = (p * 1.35 + offset) % 1.0
+        px = int(pipe_x0 + (pipe_x1 - pipe_x0) * fp)
+        py = mid_y + (-8 if fi == 0 else 8)
+        fw, fh = max(62, int(width * .115)), max(30, int(height * .032))
+        pcol = a2 if fi == 0 else a1
+        img = _clay_card(img, (px - fw // 2, py - fh // 2, px + fw // 2, py + fh // 2), _blend(bg0, pcol, 0.48), white, _shade(pcol, 0.60), radius=10, depth=6, shadow_blur=6)
+        d = ImageDraw.Draw(img)
+        # File corner notch & label
+        d.rectangle((px - fw // 2 + 8, py - fh // 2 + 6, px - fw // 2 + 16, py + fh // 2 - 6), fill=a3 if fp > 0.7 else white)
+        pf = font_fn(max(9, int(width * .0095)), True)
+        d.text((px + 7, py), _fit_pixels(d, fname, pf, fw - 22, 18), anchor="mm", font=pf, fill=white)
+
+    # Bottom progress meter track
+    bar_x0, bar_x1 = x0 + 28, x1 - 28
+    bar_y = y1 - int((y1 - y0) * 0.14)
+    d.rounded_rectangle((bar_x0, bar_y - 8, bar_x1, bar_y + 8), radius=8, fill=_blend(bg0, muted, 0.25))
+    prog_w = max(24, int((bar_x1 - bar_x0) * (0.14 + 0.86 * pkt_phase)))
+    d.rounded_rectangle((bar_x0, bar_y - 8, bar_x0 + prog_w, bar_y + 8), radius=8, fill=a3 if pkt_phase > 0.78 else a1)
+    st_txt = "ARRIVED & VERIFIED" if dst_focus else ("STREAMING PACKETS →" if pkt_phase > 0.25 else "READING SOURCE...")
+    d.text((bar_x0, bar_y - 22), st_txt, anchor="lm", font=font_fn(max(11, int(width * .011)), True), fill=a3 if dst_focus else white)
+    return img
+
+
+def _draw_alert_popup_toast(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    popup: Mapping[str, Any],
+    p: float,
+    bg0: tuple[int, int, int],
+    white: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Draw a compact spring pop-in Alert / Security / Audit toast over the active stage corner."""
+    if not isinstance(popup, Mapping) or p < 0.08:
+        return img
+    level = str(popup.get("level") or "warn").lower()
+    col_map = {
+        "crit": (248, 113, 113),
+        "warn": (251, 191, 36),
+        "sec": (56, 189, 248),
+        "ok": (52, 211, 153),
+    }
+    sym_map = {"crit": "!", "warn": "▲", "sec": "◆", "ok": "✓"}
+    rim = col_map.get(level, (251, 191, 36))
+    sym = sym_map.get(level, "▲")
+    title = str(popup.get("title") or "PIPELINE ALERT")[:26]
+    detail = str(popup.get("detail") or "")[:36]
+    x0, y0, x1, y1 = panel
+    tw = min(int((x1 - x0) * 0.62), max(180, int(width * .46)))
+    th = max(46, int(height * .054))
+    tx1 = x1 - 10
+    tx0 = tx1 - tw
+    # Subtle spring entrance on Y
+    enter = min(1.0, max(0.0, (p - 0.08) / 0.16))
+    slide_y = int((1.0 - enter) * 18)
+    ty0 = max(y0 - th // 2, int(height * .195)) + slide_y
+    ty1 = ty0 + th
+    img = _clay_card(
+        img, (tx0, ty0, tx1, ty1), _blend(bg0, rim, 0.28), rim, _shade(rim, 0.56), radius=16, depth=8, shadow_blur=10
+    )
+    d = ImageDraw.Draw(img)
+    ic_r = max(12, th // 3)
+    ic_cx, ic_cy = tx0 + 18 + ic_r // 2, (ty0 + ty1) // 2
+    d.ellipse((ic_cx - ic_r, ic_cy - ic_r, ic_cx + ic_r, ic_cy + ic_r), fill=rim)
+    dark_ic = (10, 14, 24)
+    if level == "ok":
+        s = max(4, ic_r // 2)
+        d.line([(ic_cx - s, ic_cy), (ic_cx - 1, ic_cy + s - 1), (ic_cx + s + 1, ic_cy - s + 1)], fill=dark_ic, width=max(2, s // 2))
+    elif level == "sec":
+        s = max(5, ic_r // 2 + 1)
+        d.polygon([(ic_cx, ic_cy - s), (ic_cx + s, ic_cy), (ic_cx, ic_cy + s), (ic_cx - s, ic_cy)], fill=dark_ic)
+    elif level == "warn":
+        s = max(5, ic_r // 2 + 1)
+        d.polygon([(ic_cx, ic_cy - s), (ic_cx + s, ic_cy + s - 1), (ic_cx - s, ic_cy + s - 1)], fill=dark_ic)
+    else:
+        d.text((ic_cx, ic_cy), "!", anchor="mm", font=font_fn(max(11, int(width * .012)), True), fill=dark_ic)
+    tf = font_fn(max(10, int(width * .0108)), True)
+    df = font_fn(max(9, int(width * .0095)), False)
+    text_x = ic_cx + ic_r + 10
+    avail = max(40, tx1 - text_x - 10)
+    d.text((text_x, ty0 + th * 0.34), _fit_pixels(d, title, tf, avail, 32), anchor="lm", font=tf, fill=white)
+    if detail:
+        d.text((text_x, ty0 + th * 0.70), _fit_pixels(d, detail, df, avail, 40), anchor="lm", font=df, fill=_blend(white, rim, 0.40))
+    return img
+
+
 def _extract_scene_metrics(
     vd: Dict[str, Any],
     node_labels: List[str],
@@ -1949,8 +2136,9 @@ def _render_topic_stage(
     is_star_hub = visual_mode == "star_hub"
     is_normalized_chain = visual_mode in {"normalized_chain", "chain"}
     is_side_by_side = visual_mode == "side_by_side_vs"
+    is_file_transfer = visual_mode == "file_transfer"
     is_funnel = visual_mode in {"funnel", "gauge"} or (
-        visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side
+        visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer
         and bool(metrics)
         and (
             any(any(k in str(m.get("label") or "").lower() for k in ("raw", "clean", "valid", "gold", "stage", "funnel", "sla")) for m in metrics)
@@ -1986,7 +2174,7 @@ def _render_topic_stage(
             and not has_flow_nodes
             and layout_mode not in {"hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare", "timeline", "pipeline"}
         )
-    ) and not is_star_hub and not is_normalized_chain and not is_side_by_side and not has_explicit_metrics and not is_sql_table and not is_venn and not is_funnel and not is_mistake_diff and not is_tree
+    ) and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not has_explicit_metrics and not is_sql_table and not is_venn and not is_funnel and not is_mistake_diff and not is_tree
     card_panel = (bx0 + int(width * .022), by0 + int(height * .012), bx1 - int(width * .022), by1 - int(height * .015))
     bob_y = int(height * .0055 * math.sin(2 * math.pi * (p + scene_idx * 0.19)))
 
@@ -1998,6 +2186,9 @@ def _render_topic_stage(
         d = ImageDraw.Draw(img)
     elif is_side_by_side:
         img = _draw_side_by_side_vs_card(img, card_panel, node_labels, active_step, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_file_transfer:
+        img = _draw_file_transfer_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
         d = ImageDraw.Draw(img)
     elif is_sql_table:
         img = _draw_sql_table_card(img, card_panel, vd, node_labels, active_step, bg0, accents, white, muted, font, width, height)
@@ -2454,7 +2645,7 @@ def _render_topic_stage(
     # Keep centered card archetypes stable on X while still allowing smooth depth motion
     stage_scene = scene
     if (
-        is_star_hub or is_normalized_chain or is_side_by_side
+        is_star_hub or is_normalized_chain or is_side_by_side or is_file_transfer
         or is_code_scene or is_sql_table or is_venn or is_tree or is_funnel or is_mistake_diff or metrics
         or archetype in {"hero_alert_card", "split_vs_hook", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare"}
     ):
@@ -2479,6 +2670,8 @@ def _render_topic_stage(
     bg_rgba = bg_layer.convert("RGBA")
     bg_rgba.alpha_composite(img)
     img = bg_rgba.convert("RGB")
+    if isinstance(vd.get("alert_popup"), Mapping) and archetype != "hero_alert_card":
+        img = _draw_alert_popup_toast(img, card_panel, vd["alert_popup"], p, bg0, white, font, width, height).convert("RGB")
     elapsed_sec = _safe_float(scene.get("_elapsed_sec"), p * max(.05, _safe_float(scene.get("duration"), 1.0)))
     img = _apply_beat_transition(img, transition_asset, elapsed_sec, scene_idx, accents, width, height)
     d = ImageDraw.Draw(img)
@@ -2502,13 +2695,14 @@ def _render_topic_stage(
             pad_r = max(10, icon_size // 2 + (8 if icon_focused else 6))
             icon_cx = x0 + pad_r + 2
             icon_cy = rail_y + rail_h // 2
+            is_brand_svg = any(tok in str(icon_path).lower() for tok in ("logos_", "devicon", "simple-icons"))
             d.ellipse(
                 (icon_cx - pad_r, icon_cy - pad_r, icon_cx + pad_r, icon_cy + pad_r),
-                fill=_blend(bg0, color, .42 if icon_focused else (.24 if not icon_future else .12)),
+                fill=(26, 36, 56) if is_brand_svg else _blend(bg0, color, .42 if icon_focused else (.24 if not icon_future else .12)),
                 outline=color if icon_focused else None,
                 width=2 if icon_focused else 0,
             )
-            art = _raster_svg(icon_path, icon_size, icon_size, "#%02X%02X%02X" % color)
+            art = _raster_svg(icon_path, icon_size, icon_size, None if is_brand_svg else ("#%02X%02X%02X" % color))
             if art is not None:
                 img = _paste_scaled(img, art, icon_cx, icon_cy, target_w=icon_size, alpha=255 if not icon_future else 160)
                 d = ImageDraw.Draw(img)
@@ -2578,15 +2772,24 @@ def _render_topic_stage(
         d.rounded_rectangle((sx0, seg_y, sx0 + seg_w, seg_y + (5 if is_b_act else 3)), radius=3, fill=seg_c)
 
     if vd.get("brand_icon") and archetype != "hero_alert_card":
-        brand_size = max(24, int(width * .042))
-        brand_art = _raster_svg(str(vd["brand_icon"]), brand_size, brand_size)
+        brand_size = max(18, int(width * .028))
+        brand_art = _raster_svg(str(vd["brand_icon"]), brand_size, brand_size, tint=None)
         if brand_art is not None:
-            bx_em = width - inner - spr_reserve - brand_size - 8
-            by_em = int(height * .046)
-            img = _paste_scaled(img, brand_art, bx_em + brand_size // 2, by_em + brand_size // 2, target_w=brand_size, alpha=215)
+            blab = str(vd.get("brand_label") or "").strip()[:14]
+            bf = font(max(10, int(width * .0105)), True)
+            lbl_w = (int(d.textlength(blab, font=bf)) + 10) if blab else 0
+            pill_w = brand_size + 16 + lbl_w
+            pill_h = brand_size + 10
+            bx1 = width - inner
+            bx0 = bx1 - pill_w
+            by0_em = int(height * .176)
+            img = _clay_card(img, (bx0, by0_em, bx1, by0_em + pill_h), (20, 30, 50), a1, _shade(a1, 0.48), radius=pill_h // 2, depth=4, shadow_blur=5)
+            img = _paste_scaled(img, brand_art, bx0 + 8 + brand_size // 2, by0_em + pill_h // 2, target_w=brand_size, alpha=245)
             d = ImageDraw.Draw(img)
+            if blab:
+                d.text((bx0 + 12 + brand_size, by0_em + pill_h // 2), blab, anchor="lm", font=bf, fill=white)
 
-    return img
+    return img.convert("RGB")
 
 
 def _safe_save_frame(img: Image.Image, target: Path, ext: str) -> bool:

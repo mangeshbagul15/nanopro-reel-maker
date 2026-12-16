@@ -176,4 +176,47 @@ def test_brand_icons_and_new_motion_categories_selected_without_bleed():
     assert any("airflow" in p or "snowflake" in p or "logos_" in p or "devicon" in p or "simple-icons" in p for p in all_scene_icons)
 
 
+def test_extended_10_categories_and_real_brand_badges_indexed():
+    import json
+    from pathlib import Path
+    import core.asset_selector as selector
+
+    rt = json.loads((Path(__file__).resolve().parent / "assets" / "manifest_selector.json").read_text(encoding="utf-8"))
+    assert int(rt.get("total_indexed", 0)) >= 262000
+    assert len(rt.get("categories", {})) >= 254
+
+    indexed = selector._indexed()
+    for cat in (
+        "file_transfer_streams", "warehouse_star_schemas", "sql_execution_plans",
+        "python_execution_traces", "audit_compliance_seals", "zero_trust_gates",
+        "bi_drilldown_cards", "interactive_alert_popups", "etl_pipeline_stages",
+        "emoji_reaction_stickers",
+    ):
+        assert len(indexed.get(cat, [])) >= 16, f"Missing new category {cat} in selector manifest"
+
+    sel = selector.select_reel_assets(
+        "Snowflake Python Airflow S3 Parquet Data Transfer",
+        "data_engineering",
+        6,
+        scene_contexts=[
+            {"title": "S3 File Transfer", "narration": "Copy Parquet files from AWS S3 to Snowflake"},
+            {"title": "Python Validation", "narration": "Python checks schema drift alerts"},
+            {"title": "Airflow Orchestration", "narration": "Apache Airflow triggers downstream SQL execution"},
+            {"title": "Audit Compliance", "narration": "RBI compliance and PII encryption active"},
+            {"title": "Power BI KPIs", "narration": "BI analytics dashboard updates live"},
+            {"title": "Summary", "narration": "End-to-end automated pipeline"},
+        ],
+    )
+    badges = [b for b in (sel.get("brand_badges") or []) if b]
+    assert badges, "Expected real brand_badges from icons_cache"
+    assert any("SNOWFLAKE" in b["label"] or "PYTHON" in b["label"] or "AIRFLOW" in b["label"] for b in badges)
+    ext_cats = {str((e or {}).get("category", "")) for e in (sel.get("extended_visuals") or []) if e}
+    assert ext_cats & {
+        "file_transfer_streams", "warehouse_star_schemas", "sql_execution_plans",
+        "python_execution_traces", "audit_compliance_seals", "zero_trust_gates",
+        "bi_drilldown_cards", "interactive_alert_popups", "etl_pipeline_stages",
+    }
+
+
+
 

@@ -295,4 +295,28 @@ def test_meaning_matched_visuals_star_snowflake_never_use_terminal_or_fake_venn(
     assert scenes[4]["visual_data"].get("visual_mode") == "side_by_side_vs"
 
 
+def test_resolve_meaning_visuals_blocks_stray_llm_picks_and_infers_transfer_and_alerts():
+    import core.new_nanopro_flow as flow
+
+    scenes = [
+        {"scene_id": 1, "role": "hook", "narration": "Hook line", "visual_data": {"layout": "hero_alert_card", "archetype": "hero_alert_card", "title": "Intro"}},
+        # Bogus sql_table on performance scene with zero SQL row-scan cues
+        {"scene_id": 2, "role": "content", "narration": "Star schema query speed aur performance fast hoti hai", "visual_data": {"layout": "layers", "archetype": "layers", "visual_mode": "sql_table", "title": "Star Speed"}},
+        # Bogus tree on Snowflake normalization scene
+        {"scene_id": 3, "role": "content", "narration": "Snowflake schema mein sub-dimensions normalize hote hain", "visual_data": {"layout": "hub", "archetype": "hub", "visual_mode": "tree", "title": "Snowflake Layers"}},
+        # Bogus mistake_diff on neutral comparison strategy
+        {"scene_id": 4, "role": "content", "narration": "Star vs Snowflake reporting aur storage balance compare karo", "visual_data": {"layout": "compare", "archetype": "compare", "visual_mode": "mistake_diff", "title": "Schema Tradeoff"}},
+        # File transfer + schema drift alert scene
+        {"scene_id": 5, "role": "content", "narration": "S3 bucket se Parquet file Snowflake warehouse mein transfer aur sync hoti hai while schema drift check chalta hai", "visual_data": {"layout": "pipeline", "archetype": "pipeline", "title": "File Ingestion & Drift Guard", "blocks": [{"label": "S3 Bucket"}, {"label": "Drift Check"}, {"label": "Snowflake"}]}},
+        {"scene_id": 6, "role": "summary", "narration": "Summary takeaway", "visual_data": {"layout": "cta_summary_card", "archetype": "cta_summary_card", "title": "Done"}},
+    ]
+    flow._resolve_meaning_visuals(scenes)
+    assert scenes[1]["visual_data"].get("visual_mode") == "metric_bars"
+    assert scenes[2]["visual_data"].get("visual_mode") == "normalized_chain"
+    assert scenes[3]["visual_data"].get("visual_mode") == "side_by_side_vs"
+    assert scenes[4]["visual_data"].get("visual_mode") == "file_transfer"
+    assert isinstance(scenes[4]["visual_data"].get("alert_popup"), dict)
+    assert scenes[4]["visual_data"]["alert_popup"]["level"] == "warn"
+
+
 
