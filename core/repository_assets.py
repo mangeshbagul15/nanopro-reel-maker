@@ -105,14 +105,58 @@ def _download_asset(item: Dict[str, str], repo_url: str) -> str:
     return str(target)
 
 
+_TOPIC_ALIASES = {
+    "kafka": {"kafka", "stream", "streaming", "event", "events", "message", "queue", "broker", "pipeline", "data", "server", "cluster"},
+    "rabbitmq": {"rabbitmq", "rabbit", "queue", "message", "broker", "event", "stream"},
+    "data engineering": {"data", "etl", "pipeline", "warehouse", "database", "stream", "event", "table", "server"},
+    "sql": {"sql", "database", "query", "table", "schema", "server", "data"},
+    "api": {"api", "server", "request", "response", "code", "cloud", "integration"},
+    "cloud": {"cloud", "server", "database", "network", "cluster", "storage"},
+}
+_UNRELATED_GROUPS = {
+    "account": {"account", "profile", "user", "login", "customer", "crm"},
+    "commerce": {"commerce", "ecommerce", "shopping", "shop", "cart", "payment", "marketing", "sale"},
+}
+
+
+def _topic_tokens(topic: str) -> set[str]:
+    raw = str(topic or "").lower()
+    tokens = set(re.findall(r"[a-z0-9]+", raw))
+    for key, aliases in _TOPIC_ALIASES.items():
+        if key in raw or any(token in raw for token in aliases):
+            tokens.update(aliases)
+    return tokens
+
+
+def _asset_relevance(path: str, topic: str) -> tuple[int, int]:
+    """Return (positive topic score, unrelated penalty) from asset path only."""
+    words = set(re.findall(r"[a-z0-9]+", str(path or "").lower()))
+    tokens = _topic_tokens(topic)
+    positive = sum(1 for word in words if word in tokens)
+    penalty = sum(1 for group in _UNRELATED_GROUPS.values() if words & group)
+    return positive, penalty
+
+
 def choose_repository_asset(repo_url: str, topic: str, scene_index: int = 0, hero_only: bool = True) -> Dict[str, Any]:
     """Choose and cache a stable repository asset based on repo + topic + scene."""
     discovered = discover_repository_assets(repo_url)
     candidates = [x for x in discovered.get("assets", []) if not hero_only or x.get("kind") == "hero"]
     if not candidates:
         return {"repo_url": discovered.get("repo_url", normalize_github_repo(repo_url)), "error": discovered.get("error") or "No supported visual assets found.", "asset": None, "assets_found": len(discovered.get("assets", []))}
+    scored = [(item, *_asset_relevance(str(item.get("path") or ""), topic)) for item in candidates]
+    best_positive = max(score for _, score, _ in scored)
+    if best_positive > 0:
+        # When the repository contains topic-named files, never select an
+        # unrelated family merely because a hash landed on it.
+        ranked = [row for row in scored if row[1] == best_positive]
+    else:
+        # Generic illustration repositories often have no Kafka/API filename.
+        # Prefer neutral illustrations over obvious account/e-commerce artwork.
+        lowest_penalty = min(penalty for _, _, penalty in scored)
+        ranked = [row for row in scored if row[2] == lowest_penalty]
+    ranked.sort(key=lambda row: str(row[0].get("path") or "").lower())
     digest = hashlib.sha256(f"{normalize_github_repo(repo_url)}|{str(topic).strip().lower()}|{int(scene_index)}".encode()).hexdigest()
-    item = candidates[int(digest[:8], 16) % len(candidates)]
+    item = ranked[int(digest[:8], 16) % len(ranked)][0]
     try:
         local_path = _download_asset(item, repo_url)
     except Exception as exc:
