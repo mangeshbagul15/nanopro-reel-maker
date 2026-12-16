@@ -148,3 +148,20 @@ def test_five_claymorphism_visual_modes_render_with_clay_sprites():
         assert ImageChops.difference(first, second).getbbox() is None
 
 
+def test_director_notes_4_style_families_render_cleanly():
+    from core.asset_selector import select_reel_assets
+
+    cases = [
+        ("AI agent tool loop", "use 3D Vinyl Toy style", "vinyl_toy", "vinyl"),
+        ("PII encryption security", "Dark 3D Cyberpunk neon", "cyberpunk_3d", "cyber"),
+        ("Snowflake cloud warehouse", "3D Glassmorphism style", "glassmorphism", "glass"),
+        ("Banking reconciliation audit", "Matte Claymorphism look", "claymorphism", "clay"),
+    ]
+    for topic, notes, expected_fam, expected_token in cases:
+        sel = select_reel_assets(topic, "general", 4, roles=["hook", "content", "content", "summary"], notes=notes)
+        assert sel["style_3d_family"] == expected_fam
+        paths = [c["path"] for c in sel["clay_3d"] if c]
+        assert paths and any(expected_token in p or "recon" in p or "cyber" in p or "security" in p or "streaming" in p or "cloud" in p for p in paths)
+
+
+

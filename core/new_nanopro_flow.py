@@ -329,6 +329,7 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
         data["chart_graph"] = (chart_graph or {}).get("path")
         clay_sprite = clay_sprites[idx] if idx < len(clay_sprites) else None
         data["clay_3d"] = (clay_sprite or {}).get("path")
+        data["style_3d_family"] = str(selection.get("style_3d_family") or "claymorphism")
         data["font"] = selection["font"]["path"]
         data["font_bold"] = selection["font"]["bold_path"]
         scene_icons = (selection.get("icons_by_scene") or [])[idx] if idx < len(selection.get("icons_by_scene") or []) else []

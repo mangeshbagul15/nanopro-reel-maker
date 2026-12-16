@@ -302,6 +302,39 @@ def _is_negative(asset: Dict[str, Any], negative: set) -> bool:
     return any(term in blob for term in negative)
 
 
+def _detect_style_3d_family(notes: str, domain: str) -> str:
+    """Resolve user-requested 3D visual family from Director Notes or domain."""
+    text = f" {str(notes or '').lower()} "
+    if any(k in text for k in ("vinyl", "toy", "glossy robot")):
+        return "vinyl_toy"
+    if any(k in text for k in ("cyberpunk", "neon 3d", "dark 3d", "isometric", "voxel", "modular")):
+        return "cyberpunk_3d"
+    if any(k in text for k in ("glassmorphism", "glass", "frosted")):
+        return "glassmorphism"
+    if any(k in text for k in ("claymorphism", "clay", "matte")):
+        return "claymorphism"
+    if domain == "security":
+        return "cyberpunk_3d"
+    if domain == "cloud_devops":
+        return "glassmorphism"
+    return "claymorphism"
+
+
+def _pick_series_clay_candidates(clay_pool: List[Dict[str, Any]], style_family: str) -> List[Dict[str, Any]]:
+    """Prefer sprites matching the requested 3D family when available."""
+    tag_map = {
+        "vinyl_toy": {"vinyl", "toy", "robot"},
+        "cyberpunk_3d": {"cyberpunk", "neon", "isometric"},
+        "glassmorphism": {"glassmorphism", "glass", "frosted"},
+        "claymorphism": {"claymorphism", "clay"},
+    }
+    wanted = tag_map.get(style_family, set())
+    if not wanted or not clay_pool:
+        return clay_pool
+    matched = [a for a in clay_pool if wanted & {str(t).lower() for t in (a.get("semantic_tags") or [])}]
+    return matched or clay_pool
+
+
 def _topic_specific_terms(asset: Dict[str, Any]) -> set:
     """Return subject-matter tags while excluding UI and palette vocabulary."""
     tags = {str(t).lower() for t in (asset.get("semantic_tags") or [])}
@@ -798,20 +831,32 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     code_snippets_list = _pick_series("code_snippets")
     charts_graphs_list = _pick_series("charts_graphs")
 
+    style_3d_family = _detect_style_3d_family(notes, domain)
+    style_hint_words = {
+        "vinyl_toy": "vinyl toy robot",
+        "cyberpunk_3d": "cyberpunk neon isometric dark",
+        "glassmorphism": "glassmorphism glass frosted",
+        "claymorphism": "claymorphism clay",
+    }.get(style_3d_family, "claymorphism")
     clay_pool = _indexed().get("clay_3d", [])
     if negative:
         clay_pool = [a for a in clay_pool if not _is_negative(a, negative)] or clay_pool
+    explicit_style_note = any(
+        k in f" {str(notes or '').lower()} "
+        for k in ("vinyl", "toy", "cyberpunk", "neon 3d", "isometric", "glassmorphism", "glass", "frosted", "claymorphism", "clay")
+    )
+    active_clay_pool = _pick_series_clay_candidates(clay_pool, style_3d_family) if explicit_style_note else clay_pool
     clay_list: List[Optional[Dict[str, Any]]] = []
     used_clay: set = set()
     for i in range(n):
-        scene_query = _scene_query(i)
+        scene_query = f"{_scene_query(i)} {style_hint_words}"
         role_hint = str(scene_roles[i] or "")
         if role_hint == "trap":
             scene_query = f"{scene_query} warning bug error"
         elif role_hint == "summary":
             scene_query = f"{scene_query} deploy rocket success"
         entry = _pick(
-            clay_pool,
+            active_clay_pool,
             topic_tokens(scene_query),
             rng,
             used_clay,
@@ -819,7 +864,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
             negative,
             category="clay_3d",
             strict_topic=False,
-        ) or (clay_pool[i % len(clay_pool)] if clay_pool else None)
+        ) or (active_clay_pool[i % len(active_clay_pool)] if active_clay_pool else None)
         clay_list.append(entry)
 
     sfx: List[str] = []
@@ -859,6 +904,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         "code_snippets": [_brief(a) for a in code_snippets_list],
         "charts_graphs": [_brief(a) for a in charts_graphs_list],
         "clay_3d": [_brief(a) for a in clay_list],
+        "style_3d_family": style_3d_family,
         "sfx": sfx,
     }
 

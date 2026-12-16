@@ -4,6 +4,7 @@ from __future__ import annotations
 import io
 import math
 import re
+from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -680,6 +681,9 @@ def _format_code_lines(raw_code: str, domain: str = "") -> tuple[str, List[str]]
     return filename, (wrapped_parts[:6] or [text])
 
 
+_STYLE_3D_CTX: ContextVar[str] = ContextVar("_STYLE_3D_CTX", default="claymorphism")
+
+
 def _clay_card(
     img: Image.Image,
     box: tuple[int, int, int, int],
@@ -690,10 +694,22 @@ def _clay_card(
     depth: int = 10,
     shadow_blur: int = 14,
 ) -> Image.Image:
-    """Draw a puffy 3D Claymorphism panel with soft drop shadow, extruded lip, and matte inner glow."""
+    """Draw a 3D panel adapted to claymorphism, vinyl_toy, cyberpunk_3d, or glassmorphism."""
     x0, y0, x1, y1 = box
     if x1 <= x0 + 4 or y1 <= y0 + 4:
         return img
+    fam = _STYLE_3D_CTX.get()
+    if fam == "cyberpunk_3d":
+        radius = min(14, radius)
+        fill_alpha, rim_alpha, glare_alpha, edge_w = 246, 215, 28, 2
+    elif fam == "glassmorphism":
+        fill_alpha, rim_alpha, glare_alpha, edge_w = 188, 178, 36, 2
+        rim_rgb = _blend(rim_rgb, (240, 248, 255), 0.45)
+    elif fam == "vinyl_toy":
+        fill_alpha, rim_alpha, glare_alpha, edge_w = 252, 195, 52, 2
+    else:
+        fill_alpha, rim_alpha, glare_alpha, edge_w = 252, 145, 20, 2
+
     sh = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ImageDraw.Draw(sh).rounded_rectangle(
         (x0 + 3, y0 + depth + 6, x1 + 3, y1 + depth + 12), radius=radius, fill=(0, 0, 0, 140)
@@ -702,11 +718,12 @@ def _clay_card(
     img = Image.alpha_composite(img.convert("RGBA"), sh)
 
     d = ImageDraw.Draw(img, "RGBA")
-    d.rounded_rectangle((x0, y0 + depth, x1, y1 + depth), radius=radius, fill=(*depth_rgb, 255))
-    d.rounded_rectangle((x0, y0, x1, y1), radius=radius, fill=(*fill_rgb, 252), outline=(*rim_rgb, 145), width=2)
+    if fam != "glassmorphism":
+        d.rounded_rectangle((x0, y0 + depth, x1, y1 + depth), radius=radius, fill=(*depth_rgb, 245))
+    d.rounded_rectangle((x0, y0, x1, y1), radius=radius, fill=(*fill_rgb, fill_alpha), outline=(*rim_rgb, rim_alpha), width=edge_w)
     hl = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ImageDraw.Draw(hl).rounded_rectangle(
-        (x0 + 6, y0 + 4, x1 - 6, min(y1 - 4, y0 + 22)), radius=max(6, radius - 6), fill=(255, 255, 255, 20)
+        (x0 + 6, y0 + 4, x1 - 6, min(y1 - 4, y0 + 24)), radius=max(6, radius - 6), fill=(255, 255, 255, glare_alpha)
     )
     hl = hl.filter(ImageFilter.GaussianBlur(3))
     return Image.alpha_composite(img, hl)
@@ -1400,6 +1417,55 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     node_labels = [x for x in node_labels if x][:4] or ["Input", "Process", "Verify", "Output"]
     p = float(progress)
     phase = (p + scene_idx * 0.11) % 1.0
+    style_tok = _STYLE_3D_CTX.set(str(vd.get("style_3d_family") or "claymorphism"))
+    try:
+        return _render_topic_stage(
+            scene, vd, bg0, bg1, a1, a2, a3, accents, white, muted,
+            font, font_scale, icons, bg_asset, motion_asset, scene_visual_asset,
+            caption_asset, transition_asset, code_snippet_asset, chart_asset, clay_asset,
+            kicker, domain_label, title, subtitle, archetype, style_variant,
+            node_labels, p, phase, scene_idx, total_scenes, width, height,
+        )
+    finally:
+        _STYLE_3D_CTX.reset(style_tok)
+
+
+def _render_topic_stage(
+    scene: Dict[str, Any],
+    vd: Dict[str, Any],
+    bg0: tuple[int, int, int],
+    bg1: tuple[int, int, int],
+    a1: tuple[int, int, int],
+    a2: tuple[int, int, int],
+    a3: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font: Any,
+    font_scale: float,
+    icons: List[str],
+    bg_asset: Optional[str],
+    motion_asset: Optional[str],
+    scene_visual_asset: Optional[str],
+    caption_asset: Optional[str],
+    transition_asset: Optional[str],
+    code_snippet_asset: Optional[str],
+    chart_asset: Optional[str],
+    clay_asset: Optional[str],
+    kicker: str,
+    domain_label: str,
+    title: str,
+    subtitle: str,
+    archetype: str,
+    style_variant: str,
+    node_labels: List[str],
+    p: float,
+    phase: float,
+    scene_idx: int,
+    total_scenes: int,
+    width: int,
+    height: int,
+) -> Image.Image:
 
     bg_img = _static_scene_bg(width, height, bg0, bg1, a1, a2, bg_asset, motion_asset, scene_visual_asset)
 
