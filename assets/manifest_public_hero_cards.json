@@ -4,7 +4,7 @@
   "source_repository": "https://github.com/themesberg/flowbite-illustrations",
   "license": "MIT",
   "scope": "Layer 2A opening Hero Card only",
-  "total_indexed": 15,
+  "total_indexed": 46,
   "assets": [
     {
       "asset_id": "public_authentication",
@@ -70,6 +70,48 @@
         "relation-dagre-flow",
         "chart-pie"
       ]
+    },
+    {
+      "name": "Heroicons",
+      "source": "https://github.com/tailwindlabs/heroicons",
+      "license": "MIT",
+      "role": "Card icons",
+      "asset_count": 5
+    },
+    {
+      "name": "Phosphor Icons",
+      "source": "https://github.com/phosphor-icons/core",
+      "license": "MIT",
+      "role": "Card icons",
+      "asset_count": 5
+    },
+    {
+      "name": "Lucide",
+      "source": "https://github.com/lucide-icons/lucide",
+      "license": "ISC",
+      "role": "Card icons",
+      "asset_count": 5
+    },
+    {
+      "name": "Remix Icon",
+      "source": "https://github.com/Remix-Design/RemixIcon",
+      "license": "Remix Icon License v1.0",
+      "role": "Card icons",
+      "asset_count": 5
+    },
+    {
+      "name": "Material Design Icons",
+      "source": "https://github.com/Templarian/MaterialDesign",
+      "license": "See vendored LICENSE",
+      "role": "Card icons",
+      "asset_count": 5
+    },
+    {
+      "name": "Simple Icons",
+      "source": "https://github.com/simple-icons/simple-icons",
+      "license": "See vendored LICENSE",
+      "role": "Brand/technology icons",
+      "asset_count": 6
     }
   ]
 }

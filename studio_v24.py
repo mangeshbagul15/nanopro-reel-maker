@@ -1724,7 +1724,7 @@ with st.sidebar:
         key="np_auto_vary_cards",
     )
     public_hero_cards = st.toggle(
-        "🌐 Public GitHub Hero Cards (Flowbite MIT)",
+        "🌐 Public GitHub Card Sources (Flowbite · AntV · Tabler · More)",
         value=False,
         help="Opt-in only: changes the opening Hero Card illustration using a vendored MIT-licensed public GitHub asset. All other scenes, layers, audio, captions and the canonical manifest remain unchanged.",
         key="np_public_hero_cards",
