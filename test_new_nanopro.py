@@ -319,4 +319,19 @@ def test_resolve_meaning_visuals_blocks_stray_llm_picks_and_infers_transfer_and_
     assert scenes[4]["visual_data"]["alert_popup"]["level"] == "warn"
 
 
+def test_resolve_meaning_visuals_infers_laptop_demo_and_page_scroll():
+    import core.new_nanopro_flow as flow
+
+    scenes = [
+        {"scene_id": 1, "role": "hook", "narration": "Hook", "visual_data": {"layout": "hero_alert_card", "archetype": "hero_alert_card", "title": "Intro"}},
+        {"scene_id": 2, "role": "content", "narration": "Live browser dashboard demo par RUN PIPELINE click karo", "visual_data": {"layout": "pipeline", "archetype": "pipeline", "title": "Live Demo"}},
+        {"scene_id": 3, "role": "content", "narration": "Ab config section ko scroll viewport mein inspect karo", "visual_data": {"layout": "layers", "archetype": "layers", "title": "Config Walkthrough"}},
+        {"scene_id": 4, "role": "summary", "narration": "Done", "visual_data": {"layout": "cta_summary_card", "archetype": "cta_summary_card", "title": "Done"}},
+    ]
+    flow._resolve_meaning_visuals(scenes)
+    assert scenes[1]["visual_data"].get("visual_mode") == "laptop_demo"
+    assert scenes[2]["visual_data"].get("visual_mode") == "page_scroll"
+
+
+
 

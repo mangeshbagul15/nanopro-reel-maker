@@ -191,7 +191,8 @@ _STRICT_TOPIC_CATEGORIES = frozenset(
         "file_transfer_streams", "warehouse_star_schemas", "sql_execution_plans",
         "python_execution_traces", "audit_compliance_seals", "zero_trust_gates",
         "bi_drilldown_cards", "interactive_alert_popups", "etl_pipeline_stages",
-        "emoji_reaction_stickers",
+        "emoji_reaction_stickers", "laptop_web_demos", "viewport_scroll_frames",
+        "callout_annotations", "interactive_cursor_buttons",
     }
     | _SCENE_VISUAL_CATEGORIES
 )
@@ -1053,6 +1054,14 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
             ecat = "python_execution_traces"
         elif any(k in sql for k in ("sql", "where", "having", "select", "group by")):
             ecat = "sql_execution_plans"
+        elif any(k in sql for k in ("laptop", "website", "browser", "demo", "web app", "run pipeline", "click", "button", "ui")):
+            ecat = "laptop_web_demos"
+        elif any(k in sql for k in ("scroll", "viewport", "document", "walkthrough", "section", "page")):
+            ecat = "viewport_scroll_frames"
+        elif any(k in sql for k in ("cursor", "ripple", "hover", "tooltip")):
+            ecat = "interactive_cursor_buttons"
+        elif any(k in sql for k in ("callout", "badge", "pointer", "pii safe", "connector")):
+            ecat = "callout_annotations"
         elif any(k in sql for k in ("bi", "powerbi", "power bi", "analyst", "dashboard", "kpi")):
             ecat = "bi_drilldown_cards"
         elif any(k in sql for k in ("etl", "airflow", "bronze", "silver", "gold", "pipeline")):

@@ -902,8 +902,13 @@ def _draw_code_snippet_card(
             )
             img = Image.alpha_composite(img, hl)
             d = ImageDraw.Draw(img)
-            # Live execution pointer marker on left margin
+            # Live execution pointer marker on left margin + animated underline highlight sweep
             d.polygon([(x0 + 21, mid_y - 5), (x0 + 29, mid_y), (x0 + 21, mid_y + 5)], fill=a3)
+            sw_p = (active_step * 0.27 + 0.65) % 1.0
+            sw_x0 = x0 + max(48, int(width * .096))
+            sw_x1 = sw_x0 + int((x1 - 36 - sw_x0) * (0.45 + 0.50 * sw_p))
+            d.line((sw_x0, ly + line_step - 5, sw_x1, ly + line_step - 5), fill=(52, 211, 153), width=3)
+            d.line((sw_x1 + 2, ly + 8, sw_x1 + 2, ly + line_step - 8), fill=(248, 250, 252), width=2)
         num_x = x0 + int(width * .046)
         d.text((num_x, mid_y), f"{li + 1}", anchor="lm", font=num_font, fill=a3 if is_active_line else _blend(muted, bg0, 0.25 if is_future_line else 0.0))
         cx = x0 + max(48, int(width * .096))
@@ -1794,6 +1799,232 @@ def _draw_alert_popup_toast(
     return img
 
 
+def _draw_vector_cursor_and_ripple(
+    img: Image.Image,
+    target_xy: tuple[int, int],
+    start_xy: tuple[int, int],
+    p: float,
+    accent: tuple[int, int, int],
+    white: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    tooltip: str = "",
+) -> Image.Image:
+    """Draw a smooth gliding cursor arrow, click ripples on settle, and an optional tooltip."""
+    move_t = min(1.0, max(0.0, p / 0.48))
+    ease = 1.0 - (1.0 - move_t) ** 3
+    cx = int(start_xy[0] + (target_xy[0] - start_xy[0]) * ease)
+    cy = int(start_xy[1] + (target_xy[1] - start_xy[1]) * ease)
+
+    base = img.convert("RGBA")
+    ov = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    od = ImageDraw.Draw(ov)
+
+    # Expanding click ripples once cursor arrives on target
+    if p >= 0.42:
+        rip_t = ((p - 0.42) / 0.58) % 1.0
+        for r_off in (0.0, 0.34):
+            rt = (rip_t + r_off) % 1.0
+            rr = int(width * (.018 + .065 * rt))
+            ra = max(0, int(210 * (1.0 - rt)))
+            od.ellipse((cx - rr, cy - rr, cx + rr, cy + rr), outline=(*accent, ra), width=max(2, int(width * .003)))
+
+    # Crisp dark-outlined vector pointer
+    sc = max(1.0, width / 540.0)
+    pts = [
+        (cx, cy),
+        (cx + int(18 * sc), cy + int(16 * sc)),
+        (cx + int(9 * sc), cy + int(17 * sc)),
+        (cx + int(14 * sc), cy + int(27 * sc)),
+        (cx + int(8 * sc), cy + int(29 * sc)),
+        (cx + int(3 * sc), cy + int(19 * sc)),
+        (cx - int(3 * sc), cy + int(23 * sc)),
+    ]
+    od.polygon(pts, fill=(248, 250, 252, 255), outline=(10, 14, 24, 255), width=max(2, int(2 * sc)))
+
+    if tooltip and p >= 0.38:
+        tf = font_fn(max(10, int(width * .011)), True)
+        tw = int(od.textlength(tooltip, font=tf)) + 20
+        th = max(24, int(width * .034))
+        tx0 = max(12, min(base.width - tw - 12, cx - tw // 2))
+        ty0 = max(12, cy - th - int(12 * sc))
+        od.rounded_rectangle((tx0, ty0, tx0 + tw, ty0 + th), radius=th // 2, fill=(14, 22, 38, 235), outline=(*accent, 210), width=2)
+        od.text((tx0 + tw // 2, ty0 + th // 2), tooltip, anchor="mm", font=tf, fill=white)
+
+    out = Image.alpha_composite(base, ov)
+    return out if img.mode == "RGBA" else out.convert("RGB")
+
+
+def _draw_laptop_demo_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    vd: Dict[str, Any],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Render an interactive Live Website / Laptop UI Demo with cursor hover, click ripple & state toggle."""
+    a1, a2, a3 = accents[0], accents[1 % len(accents)], (52, 211, 153)
+    x0, y0, x1, y1 = panel
+    img = _clay_card(img, panel, _blend(bg0, (9, 15, 28), 0.92), a1, _shade(a1, 0.50), radius=28, depth=12, shadow_blur=16)
+    d = ImageDraw.Draw(img)
+
+    # Top Browser Chrome Bar
+    bar_h = max(36, int((y1 - y0) * 0.13))
+    d.rounded_rectangle((x0, y0, x1, y0 + bar_h), radius=24, fill=_blend(bg0, a1, 0.18))
+    d.rectangle((x0, y0 + bar_h // 2, x1, y0 + bar_h), fill=_blend(bg0, a1, 0.18))
+    for i, dc in enumerate(((248, 113, 113), (250, 204, 21), (52, 211, 153))):
+        d.ellipse((x0 + 20 + i * 20, y0 + bar_h // 2 - 5, x0 + 30 + i * 20, y0 + bar_h // 2 + 5), fill=dc)
+
+    domain_slug = str(vd.get("domain") or "studio").replace("_", "-")
+    url_txt = f"https://app.{domain_slug}.io/live"
+    ux0, ux1 = x0 + 96, x1 - 18
+    d.rounded_rectangle((ux0, y0 + 8, ux1, y0 + bar_h - 8), radius=12, fill=(10, 16, 30))
+    uf = font_fn(max(10, int(width * .011)), False)
+    d.text((ux0 + 12, y0 + bar_h // 2), _fit_pixels(d, url_txt, uf, ux1 - ux0 - 20, 36), anchor="lm", font=uf, fill=a1)
+
+    # Split Left Mini Sidebar + Main Workspace Panel
+    body_y0 = y0 + bar_h + 14
+    body_y1 = y1 - 16
+    side_w = max(56, int((x1 - x0) * 0.24))
+    img = _clay_card(img, (x0 + 14, body_y0, x0 + 14 + side_w, body_y1), _blend(bg0, a1, 0.08), _blend(bg0, muted, 0.35), _shade(bg0, 0.7), radius=16, depth=4, shadow_blur=5)
+    main_x0 = x0 + 26 + side_w
+    main_x1 = x1 - 14
+
+    nav_items = [lbl for lbl in node_labels if lbl][:3] or ["Overview", "Pipeline", "Audit"]
+    d = ImageDraw.Draw(img)
+    for ni, nlab in enumerate(nav_items):
+        ny = body_y0 + 18 + ni * max(36, int((body_y1 - body_y0) * 0.24))
+        is_sel = ni == (active_step % len(nav_items))
+        col = a1 if is_sel else _blend(bg0, muted, 0.22)
+        d.rounded_rectangle((x0 + 22, ny, x0 + 6 + side_w, ny + 30), radius=10, fill=_blend(bg0, col, 0.35 if is_sel else 0.14), outline=col if is_sel else None, width=1)
+        nf = font_fn(max(10, int(width * .0105)), is_sel)
+        d.text((x0 + 14 + side_w // 2, ny + 15), _fit_pixels(d, nlab, nf, side_w - 22, 16), anchor="mm", font=nf, fill=white if is_sel else muted)
+
+    # Top Interactive KPI / Chart Area inside Browser
+    chart_y1 = body_y0 + int((body_y1 - body_y0) * 0.56)
+    img = _clay_card(img, (main_x0, body_y0, main_x1, chart_y1), _blend(bg0, a2, 0.12), a2, _shade(a2, 0.42), radius=18, depth=6, shadow_blur=8)
+    d = ImageDraw.Draw(img)
+    cf = font_fn(max(11, int(width * .012)), True)
+    clicked = p >= 0.48
+    st_lbl = "ACTIVE" if clicked else "READY"
+    st_col = a3 if clicked else a2
+    d.text((main_x0 + 14, body_y0 + 18), "LIVE WORKSPACE UI", anchor="lm", font=cf, fill=white)
+    # Status Pill inside dashboard
+    d.rounded_rectangle((main_x1 - 76, body_y0 + 8, main_x1 - 12, body_y0 + 28), radius=10, fill=_blend(bg0, st_col, 0.35), outline=st_col, width=1)
+    d.text((main_x1 - 44, body_y0 + 18), st_lbl, anchor="mm", font=font_fn(max(9, int(width * .0095)), True), fill=st_col)
+
+    # Live Animated Mini Bars reacting to button click
+    n_bars = 5
+    bw = max(12, int((main_x1 - main_x0 - 44) / (n_bars * 1.6)))
+    bgap = max(6, int((main_x1 - main_x0 - 40 - n_bars * bw) / max(1, n_bars - 1)))
+    base_h = chart_y1 - 14
+    max_bh = max(24, chart_y1 - body_y0 - 48)
+    for bi in range(n_bars):
+        bx = main_x0 + 20 + bi * (bw + bgap)
+        frac = 0.35 + 0.55 * abs(math.sin((bi + 1) * 0.8 + (p * 3.14 if clicked else 0.2)))
+        bh = int(max_bh * frac)
+        bcol = a3 if (clicked and bi >= 2) else accents[bi % len(accents)]
+        d.rounded_rectangle((bx, base_h - bh, bx + bw, base_h), radius=6, fill=bcol)
+
+    # Interactive [RUN PIPELINE] CTA Button at bottom right of browser
+    btn_y0 = chart_y1 + 16
+    btn_y1 = body_y1 - 8
+    btn_cx = (main_x0 + main_x1) // 2
+    btn_col = a3 if clicked else a1
+    img = _clay_card(img, (main_x0 + 12, btn_y0, main_x1 - 12, btn_y1), _blend(bg0, btn_col, 0.38 if clicked else 0.24), white if clicked else btn_col, _shade(btn_col, 0.55), radius=18, depth=8, shadow_blur=10)
+    d = ImageDraw.Draw(img)
+    btn_txt = "FLOW ACTIVE" if clicked else "RUN PIPELINE"
+    d.text((btn_cx, (btn_y0 + btn_y1) // 2), btn_txt, anchor="mm", font=font_fn(max(13, int(width * .0145)), True), fill=white)
+
+    # Glide cursor cleanly onto button and trigger click ripple + tooltip
+    img = _draw_vector_cursor_and_ripple(
+        img,
+        target_xy=(btn_cx + 18, (btn_y0 + btn_y1) // 2 + 4),
+        start_xy=(main_x0 + 24, body_y0 + 36),
+        p=p,
+        accent=a3 if clicked else a1,
+        white=white,
+        font_fn=font_fn,
+        width=width,
+        tooltip="Triggering Live Flow" if clicked else "",
+    )
+    return img
+
+
+def _draw_page_scroll_focus_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    node_labels: List[str],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Render vertical page scrolling with a bright center Focus Viewport spotlight."""
+    a1, a2, a3 = accents[0], accents[1 % len(accents)], (56, 189, 248)
+    x0, y0, x1, y1 = panel
+    img = _clay_card(img, panel, _blend(bg0, (8, 14, 26), 0.92), _blend(bg0, muted, 0.45), _shade(bg0, 0.65), radius=28, depth=10, shadow_blur=14)
+
+    items = list(node_labels[:4])
+    while len(items) < 4:
+        items.append(f"Section {len(items) + 1}")
+
+    doc_x0 = x0 + 22
+    doc_x1 = x1 - 44
+    vp_cy = (y0 + y1) // 2
+    row_h = max(62, int((y1 - y0) * 0.25))
+    row_gap = 14
+    step_span = row_h + row_gap
+    # Continuous smooth scroll offset driven directly by p
+    scroll_idx = p * (len(items) - 1)
+    for idx, label in enumerate(items):
+        ry_mid = int(vp_cy + (idx - scroll_idx) * step_span)
+        ry0, ry1 = ry_mid - row_h // 2, ry_mid + row_h // 2
+        if ry1 < y0 + 28 or ry0 > y1 - 24:
+            continue
+        in_focus = abs(ry_mid - vp_cy) <= step_span * 0.45
+        rc = a3 if in_focus else _blend(bg0, muted, 0.22)
+        img = _clay_card(
+            img,
+            (doc_x0 + (0 if in_focus else 10), ry0, doc_x1 - (0 if in_focus else 10), ry1),
+            _blend(bg0, rc, 0.34 if in_focus else 0.12),
+            rc if in_focus else _blend(bg0, muted, 0.30),
+            _shade(rc, 0.50 if in_focus else 0.20),
+            radius=18, depth=8 if in_focus else 3, shadow_blur=8 if in_focus else 3,
+        )
+        d = ImageDraw.Draw(img)
+        rf = font_fn(max(14, int(width * .016)) if in_focus else max(12, int(width * .013)), in_focus)
+        d.text(((doc_x0 + doc_x1) // 2, ry_mid), _fit_pixels(d, f"0{idx + 1}. {label}", rf, doc_x1 - doc_x0 - 28, 34), anchor="mm", font=rf, fill=white if in_focus else _blend(muted, bg0, 0.28))
+
+    # Bright Focus Viewport Window around center + Moving Vertical Scrollbar Track
+    d = ImageDraw.Draw(img)
+    vp_y0, vp_y1 = vp_cy - row_h // 2 - 8, vp_cy + row_h // 2 + 8
+    d.rounded_rectangle((doc_x0 - 6, vp_y0, doc_x1 + 6, vp_y1), radius=22, outline=a3, width=3)
+    d.rounded_rectangle((doc_x0 - 2, vp_y0 - 14, doc_x0 + 132, vp_y0 + 8), radius=10, fill=a3)
+    d.text((doc_x0 + 65, vp_y0 - 3), "FOCUS VIEWPORT", anchor="mm", font=font_fn(max(9, int(width * .0095)), True), fill=(8, 12, 22))
+
+    sb_x = x1 - 24
+    sb_y0, sb_y1 = y0 + 26, y1 - 26
+    d.rounded_rectangle((sb_x - 5, sb_y0, sb_x + 5, sb_y1), radius=5, fill=_blend(bg0, muted, 0.28))
+    thumb_h = max(36, int((sb_y1 - sb_y0) * 0.28))
+    thumb_y = int(sb_y0 + ((sb_y1 - sb_y0) - thumb_h) * min(1.0, max(0.0, p)))
+    d.rounded_rectangle((sb_x - 5, thumb_y, sb_x + 5, thumb_y + thumb_h), radius=5, fill=a3)
+    return img
+
+
 def _extract_scene_metrics(
     vd: Dict[str, Any],
     node_labels: List[str],
@@ -2137,8 +2368,10 @@ def _render_topic_stage(
     is_normalized_chain = visual_mode in {"normalized_chain", "chain"}
     is_side_by_side = visual_mode == "side_by_side_vs"
     is_file_transfer = visual_mode == "file_transfer"
+    is_laptop_demo = visual_mode == "laptop_demo"
+    is_page_scroll = visual_mode == "page_scroll"
     is_funnel = visual_mode in {"funnel", "gauge"} or (
-        visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer
+        visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll
         and bool(metrics)
         and (
             any(any(k in str(m.get("label") or "").lower() for k in ("raw", "clean", "valid", "gold", "stage", "funnel", "sla")) for m in metrics)
@@ -2174,7 +2407,7 @@ def _render_topic_stage(
             and not has_flow_nodes
             and layout_mode not in {"hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare", "timeline", "pipeline"}
         )
-    ) and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not has_explicit_metrics and not is_sql_table and not is_venn and not is_funnel and not is_mistake_diff and not is_tree
+    ) and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not has_explicit_metrics and not is_sql_table and not is_venn and not is_funnel and not is_mistake_diff and not is_tree
     card_panel = (bx0 + int(width * .022), by0 + int(height * .012), bx1 - int(width * .022), by1 - int(height * .015))
     bob_y = int(height * .0055 * math.sin(2 * math.pi * (p + scene_idx * 0.19)))
 
@@ -2189,6 +2422,12 @@ def _render_topic_stage(
         d = ImageDraw.Draw(img)
     elif is_file_transfer:
         img = _draw_file_transfer_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_laptop_demo:
+        img = _draw_laptop_demo_card(img, card_panel, node_labels, vd, active_step, p, bg0, accents, white, muted, font, width, height)
+        d = ImageDraw.Draw(img)
+    elif is_page_scroll:
+        img = _draw_page_scroll_focus_card(img, card_panel, node_labels, active_step, p, bg0, accents, white, muted, font, width, height)
         d = ImageDraw.Draw(img)
     elif is_sql_table:
         img = _draw_sql_table_card(img, card_panel, vd, node_labels, active_step, bg0, accents, white, muted, font, width, height)
@@ -2633,6 +2872,23 @@ def _render_topic_stage(
                 if warning_text and lower_gap >= used_lower + warning_height + 16:
                     d.text((x, y + box_h // 2 + used_lower + 10), warning_text, anchor="mt", font=warning_font, fill=color)
 
+    if (is_star_hub or is_normalized_chain or is_file_transfer) and archetype != "hero_alert_card":
+        # Floating Shapes & Callouts (Panel 2): subtle semantic pill tags + dashed connectors
+        d = ImageDraw.Draw(img)
+        cx0, cy0, cx1, cy1 = card_panel
+        c_tag = "PII SAFE" if str(vd.get("domain") or "") == "security" else ("LIVE SYNC" if is_file_transfer else "INFO")
+        c_col = (52, 211, 153) if is_file_transfer or str(vd.get("domain") or "") == "security" else a1
+        pf = font(max(9, int(width * .0095)), True)
+        pw_c = max(62, int(d.textlength(c_tag, font=pf)) + 20)
+        ph_c = max(22, int(height * .022))
+        px_c0, py_c0 = cx0 + 18, cy1 - ph_c - 12
+        if is_file_transfer:
+            py_c0 = cy0 + 14 + int((cy1 - cy0) * 0.16)
+        img = _clay_card(img, (px_c0, py_c0, px_c0 + pw_c, py_c0 + ph_c), _blend(bg0, c_col, 0.30), c_col, _shade(c_col, 0.45), radius=ph_c // 2, depth=4, shadow_blur=5)
+        d = ImageDraw.Draw(img)
+        d.text((px_c0 + pw_c // 2, py_c0 + ph_c // 2), c_tag, anchor="mm", font=pf, fill=white)
+        d.line((px_c0 + pw_c + 4, py_c0 + ph_c // 2, px_c0 + pw_c + 24, py_c0 + ph_c // 2), fill=c_col, width=2)
+
     beats = scene.get("beats") if isinstance(scene.get("beats"), list) and scene.get("beats") else []
     if not beats:
         beats = [{"focus_id": label, "callout_text": label, "camera_target": {"x": .28 + .44 * i / max(1, min(4, len(node_labels)) - 1), "y": .48}} for i, label in enumerate(node_labels[:4])]
@@ -2645,7 +2901,7 @@ def _render_topic_stage(
     # Keep centered card archetypes stable on X while still allowing smooth depth motion
     stage_scene = scene
     if (
-        is_star_hub or is_normalized_chain or is_side_by_side or is_file_transfer
+        is_star_hub or is_normalized_chain or is_side_by_side or is_file_transfer or is_laptop_demo or is_page_scroll
         or is_code_scene or is_sql_table or is_venn or is_tree or is_funnel or is_mistake_diff or metrics
         or archetype in {"hero_alert_card", "split_vs_hook", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare"}
     ):
@@ -2758,18 +3014,6 @@ def _render_topic_stage(
         subtitle_font = font(max(15, int(width * .0165)))
         sub_col = _blend(muted, white, 0.72)
         d.text((inner, int(height * .146)), _fit_pixels(d, subtitle, subtitle_font, title_avail, 52), font=subtitle_font, fill=sub_col)
-
-    # Top micro-interaction progress indicator (shows active beat 1..N cleanly)
-    beat_total = max(2, min(4, len(beats) or count))
-    seg_gap = max(6, int(width * .012))
-    seg_w = max(18, int((width * .28 - seg_gap * (beat_total - 1)) / beat_total))
-    seg_y = int(height * .194)
-    for bi in range(beat_total):
-        sx0 = inner + bi * (seg_w + seg_gap)
-        is_b_act = bi == min(active_step, beat_total - 1)
-        is_b_done = bi < min(active_step, beat_total - 1)
-        seg_c = a3 if is_b_act else (a1 if is_b_done else _blend(bg0, muted, 0.45))
-        d.rounded_rectangle((sx0, seg_y, sx0 + seg_w, seg_y + (5 if is_b_act else 3)), radius=3, fill=seg_c)
 
     if vd.get("brand_icon") and archetype != "hero_alert_card":
         brand_size = max(18, int(width * .028))

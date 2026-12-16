@@ -348,6 +348,10 @@ GROUPS: list[tuple[str, list[tuple[str, str, list[str]]]]] = [
         ("bi_drilldown_cards", "chart", ["bi", "analytics", "analyst", "powerbi", "kpi", "drilldown", "dashboard"]),
         ("interactive_alert_popups", "card", ["alert", "popup", "toast", "warning", "oom", "drift", "error", "spike"]),
         ("emoji_reaction_stickers", "sticker", ["emoji", "reaction", "interactive", "engagement", "fun", "spark"]),
+        ("laptop_web_demos", "frame", ["laptop", "website", "demo", "browser", "live", "app", "dashboard", "interactive"]),
+        ("viewport_scroll_frames", "layout", ["scroll", "viewport", "focus", "page", "document", "section", "walkthrough"]),
+        ("callout_annotations", "overlay", ["callout", "badge", "arrow", "pointer", "pii", "active", "info", "connector"]),
+        ("interactive_cursor_buttons", "overlay", ["cursor", "click", "ripple", "button", "hover", "tooltip", "interaction"]),
     ]),
     ("Community, Career & Creator Growth", [
         ("resume_sections", "card", ["resume", "cv", "career", "section"]),

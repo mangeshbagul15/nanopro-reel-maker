@@ -79,6 +79,8 @@ RUNTIME_SELECTOR_CAPS: dict[str, int] = {
     "python_execution_traces": 128, "audit_compliance_seals": 128, "zero_trust_gates": 128,
     "bi_drilldown_cards": 128, "interactive_alert_popups": 128, "etl_pipeline_stages": 128,
     "emoji_reaction_stickers": 128,
+    "laptop_web_demos": 128, "viewport_scroll_frames": 128,
+    "callout_annotations": 128, "interactive_cursor_buttons": 128,
 }
 
 # The extended library (transitions, overlays, charts, mockups, quiz, cloud /

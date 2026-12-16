@@ -1338,6 +1338,18 @@ def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
             and not is_norm_structure
             and not is_set_join
         )
+        is_laptop_demo = (
+            bool(re.search(r"\b(dashboard|website|browser|laptop|demo|web app|bi report|run pipeline|click|console|workspace|interactive ui)\b", probe))
+            and not is_star_structure
+            and not is_norm_structure
+            and not is_set_join
+        )
+        is_page_scroll = (
+            bool(re.search(r"\b(scroll|viewport|document|section|walkthrough|config|spec|checklist|audit log|scan through)\b", probe))
+            and not is_star_structure
+            and not is_norm_structure
+            and not is_set_join
+        )
 
         # Validate explicit LLM visual_mode choices against spoken words so AI Director
         # never forces unrelated sql_table / tree / mistake_diff / venn onto concepts.
@@ -1371,6 +1383,10 @@ def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
                 inferred = "normalized_chain"
             elif is_set_join:
                 inferred = "venn"
+            elif is_laptop_demo and prev_vm != "laptop_demo":
+                inferred = "laptop_demo"
+            elif is_page_scroll and prev_vm != "page_scroll":
+                inferred = "page_scroll"
             elif is_file_transfer and prev_vm != "file_transfer":
                 inferred = "file_transfer"
             elif is_perf_compare and prev_vm != "metric_bars":

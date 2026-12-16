@@ -2306,11 +2306,54 @@ _FUNNEL_SLUGS = {"funnels", "revenue_funnels"}
 _TREE_SLUGS = {"decision_trees", "index_trees", "tree_traversals", "branch_merge_trees", "root_cause_trees", "git_commit_graphs", "json_xml_trees"}
 _FLOW_SLUGS = {"lineage_graphs", "lakehouse_layers", "feature_pipelines", "rag_pipelines", "cicd_pipelines", "cdc_streams", "deployment_strategies", "flow_nodes_edges", "etl_pipeline_stages"}
 _HUB_SLUGS = {"diagrams", "mindmaps", "network_topologies", "cluster_topologies", "tool_calling_nodes", "warehouse_star_schemas"}
+def _lib_laptop_demo(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "ld") + _clay_shell(90, 580, 900, 620, c, 34, "ld")
+    body += f'<rect x="90" y="580" width="900" height="62" rx="34" fill="{c}" fill-opacity="0.22"/>'
+    for i, dc in enumerate(("#F87171", "#FACC15", "#34D399")):
+        body += f'<circle cx="{150 + i * 38}" cy="611" r="10" fill="{dc}"/>'
+    body += _clay_shell(130, 670, 220, 480, c, 20, "ld")
+    body += _clay_shell(380, 670, 560, 260, "#38BDF8", 22, "ld")
+    body += _clay_shell(380, 960, 560, 190, "#34D399", 22, "ld")
+    body += f'<circle cx="780" cy="1055" r="56" fill="none" stroke="{c}" stroke-width="4" opacity="0.55"/>'
+    body += f'<polygon points="780,1045 812,1078 792,1084 800,1112 786,1116 778,1088 764,1096" fill="#FFFFFF"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_viewport_scroll(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "vs") + _clay_shell(120, 540, 800, 840, c, 32, "vs")
+    body += _clay_shell(165, 585, 710, 170, c, 20, "vs")
+    body += _clay_shell(145, 795, 750, 250, "#38BDF8", 24, "vs")
+    body += f'<rect x="145" y="795" width="750" height="250" rx="24" fill="none" stroke="#38BDF8" stroke-width="5"/>'
+    body += _clay_shell(165, 1085, 710, 190, c, 20, "vs")
+    body += f'<rect x="944" y="610" width="14" height="680" rx="7" fill="#1E293B"/><rect x="944" y="810" width="14" height="210" rx="7" fill="#38BDF8"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_callout_shapes(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "ca") + _clay_shell(120, 620, 840, 620, c, 32, "ca")
+    body += _clay_shell(180, 690, 210, 84, "#38BDF8", 42, "ca")
+    body += _clay_shell(390, 880, 300, 96, c, 48, "ca")
+    body += _clay_shell(680, 1080, 230, 84, "#34D399", 42, "ca")
+    body += f'<path d="M290 774 Q 420 810 470 880" fill="none" stroke="#38BDF8" stroke-width="5" stroke-dasharray="12 8"/>'
+    body += f'<path d="M620 976 Q 740 1000 790 1080" fill="none" stroke="#34D399" stroke-width="5" stroke-dasharray="12 8"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_cursor_button(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "cb") + _clay_shell(140, 680, 800, 500, c, 34, "cb")
+    body += f'<circle cx="540" cy="930" r="170" fill="none" stroke="{c}" stroke-width="4" opacity="0.35"/>'
+    body += f'<circle cx="540" cy="930" r="115" fill="none" stroke="{c}" stroke-width="5" opacity="0.65"/>'
+    body += _clay_shell(320, 880, 440, 104, "#38BDF8", 26, "cb")
+    body += f'<polygon points="620,930 660,972 636,980 646,1012 630,1016 620,984 602,994" fill="#FFFFFF" stroke="#0B1220" stroke-width="3"/>'
+    return _libsvg(1080, 1920, body)
+
+
 _COMPACT_LIB_SLUGS = {
     "file_transfer_streams", "warehouse_star_schemas", "sql_execution_plans",
     "python_execution_traces", "audit_compliance_seals", "zero_trust_gates",
     "bi_drilldown_cards", "interactive_alert_popups", "etl_pipeline_stages",
-    "emoji_reaction_stickers",
+    "emoji_reaction_stickers", "laptop_web_demos", "viewport_scroll_frames",
+    "callout_annotations", "interactive_cursor_buttons",
 }
 
 
@@ -2327,6 +2370,14 @@ def _pick_category_renderer(slug: str, kind: str):
         return _lib_alert_popup
     if slug == "zero_trust_gates":
         return _lib_security_gate
+    if slug == "laptop_web_demos":
+        return _lib_laptop_demo
+    if slug == "viewport_scroll_frames":
+        return _lib_viewport_scroll
+    if slug == "callout_annotations":
+        return _lib_callout_shapes
+    if slug == "interactive_cursor_buttons":
+        return _lib_cursor_button
     if slug in {"logos_brands", "cloud_providers"}:
         return _lib_brand_crest
     if slug in _SPLIT_VS_SLUGS:

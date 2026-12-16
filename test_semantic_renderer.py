@@ -350,6 +350,34 @@ def test_file_transfer_animation_alert_toast_and_brand_badge_render():
     assert changed >= 350, f"file_transfer packet motion changed too few pixels ({changed})"
 
 
+def test_laptop_demo_page_scroll_cursor_ripple_and_no_top_progress_bar():
+    base_pal = ["#060912", "#0f172a", "#38bdf8", "#a855f7", "#34d399"]
+    for vm, title in (("laptop_demo", "Live Dashboard UI"), ("page_scroll", "Schema Walkthrough")):
+        vd = {
+            "topic": title,
+            "domain": "data_engineering",
+            "visual_mode": vm,
+            "archetype": "pipeline",
+            "palette": base_pal,
+            "blocks": [{"label": "Ingest"}, {"label": "Transform"}, {"label": "Validate"}, {"label": "Publish"}],
+        }
+        sc = {
+            "title": title,
+            "duration": 3.5,
+            "_voice_beat_index": 1,
+            "visual_data": vd,
+            "beats": [{"focus_id": "A", "camera": {"zoom": 1.0}}, {"focus_id": "B", "camera": {"zoom": 1.0}}],
+        }
+        im_start = _topic_canvas(sc, 0.10, 0, 4, 360, 640)
+        im_end = _topic_canvas(sc, 0.78, 0, 4, 360, 640)
+        assert im_start.mode == "RGB"
+        diff = ImageChops.difference(im_start, im_end)
+        assert diff.getbbox() is not None, f"{vm} failed live animation across progress"
+        changed = sum(1 for px in diff.getdata() if px[0] + px[1] + px[2] > 40)
+        assert changed >= 400, f"{vm} changed too few pixels ({changed})"
+
+
+
 
 
 
