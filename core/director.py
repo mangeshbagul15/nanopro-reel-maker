@@ -1,7 +1,15 @@
 import json
 import re
 from typing import Dict, Any, Optional, List, Tuple
-from core.config import GEMINI_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, MISTRAL_API_KEY, OUTPUT_DIR
+from core.config import (
+    CLAUDE_API_KEY,
+    CLAUDE_API_KEY_1,
+    GEMINI_API_KEY,
+    GROQ_API_KEY,
+    OPENROUTER_API_KEY,
+    MISTRAL_API_KEY,
+    OUTPUT_DIR,
+)
 from core.tone_engine import (
     DEFAULT_CONCRETE_TONE,
     DEFAULT_TONE_KEY,
@@ -932,6 +940,59 @@ def generate_timeline(
                     continue
         except Exception as e:
             last_errors.append(f"Groq client error: {e}")
+
+    # 2b. Resilient Claude Fallback (primary & backup Anthropic keys)
+    _claude_pool = [k for k in dict.fromkeys([CLAUDE_API_KEY, CLAUDE_API_KEY_1]) if str(k or "").strip()]
+    if _claude_pool:
+        try:
+            import requests
+            for k_idx, ckey in enumerate(_claude_pool, 1):
+                for c_model in ("claude-3-5-haiku-latest", "claude-3-7-sonnet-latest", "claude-sonnet-4-20250514"):
+                    try:
+                        cr = requests.post(
+                            "https://api.anthropic.com/v1/messages",
+                            headers={
+                                "x-api-key": str(ckey).strip(),
+                                "anthropic-version": "2023-06-01",
+                                "content-type": "application/json",
+                            },
+                            json={
+                                "model": c_model,
+                                "max_tokens": 8192,
+                                "temperature": 0.6,
+                                "system": SYSTEM_PROMPT,
+                                "messages": [{"role": "user", "content": f"{user_prompt}\nReturn ONLY valid JSON."}],
+                            },
+                            timeout=30,
+                        )
+                        if cr.status_code == 200:
+                            c_blocks = cr.json().get("content") or []
+                            raw_text = "".join(str(b.get("text") or "") for b in c_blocks if isinstance(b, dict)).strip()
+                            clean_json = _extract_json(raw_text)
+                            if clean_json and "scenes" in clean_json and len(clean_json["scenes"]) > 0:
+                                clean_json = _enforce_engine_style(clean_json, engine_style, topic, tone=tone, format_ratio=format_ratio, visual_history=hist, run_num=run_num, cta_style=cta_style, cta_keyword=cta_keyword, voice=voice)
+                                _save_visual_history(hist, clean_json, session_history=visual_history)
+                                _apply_mood_arc(clean_json, mood_arc, allow_secret_whisper)
+                                clean_json["meta_director"] = {
+                                    "model_used": f"claude/{c_model}#{k_idx}",
+                                    "engine_style": engine_style,
+                                    "custom_style_prompt": custom_style_prompt,
+                                    "duration_mode": duration_mode,
+                                    "topic": topic,
+                                    "voice": voice,
+                                    "format_ratio": format_ratio,
+                                    "variation_run": run_num,
+                                }
+                                return clean_json
+                            last_errors.append(f"claude/{c_model}#{k_idx}: invalid JSON ({len(raw_text)} chars)")
+                        else:
+                            last_errors.append(f"claude/{c_model}#{k_idx}: HTTP {cr.status_code}")
+                            if cr.status_code in (400, 401, 403):
+                                break
+                    except Exception as ce:
+                        last_errors.append(f"claude/{c_model}#{k_idx}: {str(ce)[:120]}")
+        except Exception as e:
+            last_errors.append(f"Claude client error: {e}")
 
     # 3. Third-Tier Fail-Safe: OpenRouter Free Tier Models (0 credits required)
     if OPENROUTER_API_KEY:

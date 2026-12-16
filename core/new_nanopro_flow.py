@@ -727,28 +727,41 @@ def _valid_scene_plan_response(text: str, expected_count: int | None = None) -> 
 
 
 def _llm_complete(prompt: str) -> str:
-    """Return a validated scene-plan JSON response, trying every provider/model."""
+    """Return a validated scene-plan JSON response, trying Gemini -> Groq -> Claude -> OpenRouter -> Mistral."""
     _set_ai_director_status("starting")
     try:
-        from core.config import GEMINI_API_KEY, GROQ_API_KEY
+        import core.config as _cfg
     except Exception:
         _set_ai_director_status("provider_config_unavailable")
         return ""
 
+    gemini_key = str(getattr(_cfg, "GEMINI_API_KEY", "") or "").strip()
+    groq_key = str(getattr(_cfg, "GROQ_API_KEY", "") or "").strip()
+    claude_keys = [
+        k for k in dict.fromkeys([
+            str(getattr(_cfg, "CLAUDE_API_KEY", "") or "").strip(),
+            str(getattr(_cfg, "CLAUDE_API_KEY_1", "") or "").strip(),
+        ]) if k
+    ]
+    openrouter_key = str(getattr(_cfg, "OPENROUTER_API_KEY", "") or "").strip()
+    mistral_key = str(getattr(_cfg, "MISTRAL_API_KEY", "") or "").strip()
+
     match = re.search(r"Write EXACTLY\s+(\d+)\s+scenes", str(prompt), flags=re.IGNORECASE)
     expected_count = int(match.group(1)) if match else None
     last_err = ""
-    if GEMINI_API_KEY:
+    if gemini_key:
         try:
             from google import genai
 
             try:
-                client = genai.Client(api_key=GEMINI_API_KEY, http_options={"api_version": "v1beta", "timeout": 30000})
+                client = genai.Client(api_key=gemini_key, http_options={"api_version": "v1beta", "timeout": 30000})
             except Exception:
-                client = genai.Client(api_key=GEMINI_API_KEY)
+                client = genai.Client(api_key=gemini_key)
             for model in (
                 "gemini-3.5-flash-lite",
                 "gemini-3.1-flash-lite",
+                "gemini-flash-lite-latest",
+                "gemini-3-flash-preview",
             ):
                 try:
                     res = client.models.generate_content(
@@ -768,11 +781,11 @@ def _llm_complete(prompt: str) -> str:
         except Exception as exc:
             last_err = f"gemini_client_failed:{str(exc)[:160]}"
             _set_ai_director_status(last_err)
-    if GROQ_API_KEY:
+    if groq_key:
         try:
             from groq import Groq
 
-            client = Groq(api_key=GROQ_API_KEY)
+            client = Groq(api_key=groq_key)
             for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
                 try:
                     req_kw: Dict[str, Any] = {
@@ -796,9 +809,116 @@ def _llm_complete(prompt: str) -> str:
         except Exception as exc:
             last_err = f"groq_client_failed:{str(exc)[:160]}"
             _set_ai_director_status(last_err)
-    if not (GEMINI_API_KEY or GROQ_API_KEY):
+    if claude_keys:
+        try:
+            import requests
+
+            for k_idx, ckey in enumerate(claude_keys, 1):
+                for cmodel in ("claude-3-5-haiku-latest", "claude-3-7-sonnet-latest", "claude-sonnet-4-20250514"):
+                    try:
+                        resp = requests.post(
+                            "https://api.anthropic.com/v1/messages",
+                            headers={
+                                "x-api-key": ckey,
+                                "anthropic-version": "2023-06-01",
+                                "content-type": "application/json",
+                            },
+                            json={
+                                "model": cmodel,
+                                "max_tokens": 8192,
+                                "temperature": 0.2,
+                                "messages": [{"role": "user", "content": prompt + "\n\nReturn ONLY raw JSON."}],
+                            },
+                            timeout=30,
+                        )
+                        if resp.status_code == 200:
+                            blocks = resp.json().get("content") or []
+                            text = "".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict)).strip()
+                            if text and _valid_scene_plan_response(text, expected_count):
+                                _set_ai_director_status(f"claude:{cmodel}#{k_idx}")
+                                return text
+                            last_err = f"claude_invalid_json_or_scene_count:{cmodel}"
+                        else:
+                            last_err = f"claude_http_{resp.status_code}:{cmodel}#{k_idx}"
+                            _set_ai_director_status(last_err)
+                            if resp.status_code in (400, 401, 403):
+                                break  # try next key rather than burning models on unauthenticated/unfunded key
+                    except Exception as exc:
+                        last_err = f"claude_failed:{cmodel}:{str(exc)[:120]}"
+                        _set_ai_director_status(last_err)
+        except Exception as exc:
+            last_err = f"claude_client_failed:{str(exc)[:160]}"
+            _set_ai_director_status(last_err)
+    if openrouter_key:
+        try:
+            import requests
+
+            for om in ("google/gemma-4-31b-it:free", "meta-llama/llama-3.3-70b-instruct:free", "mistralai/mistral-small-3.1-24b-instruct:free"):
+                try:
+                    resp = requests.post(
+                        "https://openrouter.ai/api/v1/chat/completions",
+                        headers={"Authorization": f"Bearer {openrouter_key}", "Content-Type": "application/json"},
+                        json={
+                            "model": om,
+                            "messages": [{"role": "user", "content": prompt}],
+                            "temperature": 0.2,
+                            "max_tokens": 8192,
+                        },
+                        timeout=30,
+                    )
+                    if resp.status_code == 200:
+                        msg = (resp.json().get("choices") or [{}])[0].get("message") or {}
+                        text = str(msg.get("content") or msg.get("reasoning") or "").strip()
+                        if text and _valid_scene_plan_response(text, expected_count):
+                            _set_ai_director_status(f"openrouter:{om}")
+                            return text
+                        last_err = f"openrouter_invalid_json:{om}"
+                    else:
+                        last_err = f"openrouter_http_{resp.status_code}:{om}"
+                        _set_ai_director_status(last_err)
+                except Exception as exc:
+                    last_err = f"openrouter_failed:{om}:{str(exc)[:120]}"
+                    _set_ai_director_status(last_err)
+        except Exception as exc:
+            last_err = f"openrouter_client_failed:{str(exc)[:160]}"
+            _set_ai_director_status(last_err)
+    if mistral_key:
+        try:
+            import requests
+
+            for mm in ("mistral-small-latest", "open-mistral-nemo"):
+                try:
+                    resp = requests.post(
+                        "https://api.mistral.ai/v1/chat/completions",
+                        headers={"Authorization": f"Bearer {mistral_key}", "Content-Type": "application/json"},
+                        json={
+                            "model": mm,
+                            "messages": [{"role": "user", "content": prompt}],
+                            "temperature": 0.2,
+                            "max_tokens": 8192,
+                            "response_format": {"type": "json_object"},
+                        },
+                        timeout=30,
+                    )
+                    if resp.status_code == 200:
+                        msg = (resp.json().get("choices") or [{}])[0].get("message") or {}
+                        text = str(msg.get("content") or "").strip()
+                        if text and _valid_scene_plan_response(text, expected_count):
+                            _set_ai_director_status(f"mistral:{mm}")
+                            return text
+                        last_err = f"mistral_invalid_json:{mm}"
+                    else:
+                        last_err = f"mistral_http_{resp.status_code}:{mm}"
+                        _set_ai_director_status(last_err)
+                except Exception as exc:
+                    last_err = f"mistral_failed:{mm}:{str(exc)[:120]}"
+                    _set_ai_director_status(last_err)
+        except Exception as exc:
+            last_err = f"mistral_client_failed:{str(exc)[:160]}"
+            _set_ai_director_status(last_err)
+    if not (gemini_key or groq_key or claude_keys or openrouter_key or mistral_key):
         _set_ai_director_status("no_api_key")
-    elif not get_ai_director_status().startswith(("gemini:", "groq:")):
+    elif not get_ai_director_status().startswith(("gemini:", "groq:", "claude:", "openrouter:", "mistral:")):
         _set_ai_director_status(last_err or "all_providers_failed")
     return ""
 
@@ -916,7 +1036,7 @@ def _llm_plan_scenes(
 
     obj = _parse_json_object(_llm_complete(prompt))
     if not obj:
-        if get_ai_director_status().startswith(("gemini:", "groq:")):
+        if get_ai_director_status().startswith(("gemini:", "groq:", "claude:", "openrouter:", "mistral:")):
             _set_ai_director_status("provider_returned_invalid_json")
         return None
     raw = obj.get("scenes")

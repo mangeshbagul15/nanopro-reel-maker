@@ -462,6 +462,49 @@ def test_scene_storyboard_and_9_layer_timeline_editor_helpers():
     assert rebal["scenes"][1]["end_time"] == 5.0
 
 
+def test_llm_complete_falls_back_to_claude_and_preserves_runtime_keys(monkeypatch):
+    from types import ModuleType, SimpleNamespace
+    import core.config as cfg
+    import core.new_nanopro_flow as flow
+
+    monkeypatch.setattr(cfg, "GEMINI_API_KEY", "")
+    monkeypatch.setattr(cfg, "GROQ_API_KEY", "")
+    monkeypatch.setattr(cfg, "CLAUDE_API_KEY", "sk-ant-primary")
+    monkeypatch.setattr(cfg, "CLAUDE_API_KEY_1", "sk-ant-backup")
+    monkeypatch.setattr(cfg, "OPENROUTER_API_KEY", "")
+    monkeypatch.setattr(cfg, "MISTRAL_API_KEY", "")
+
+    valid_json = json.dumps({"scenes": [
+        {"title": "Hook", "narration": "Claude generated hook line."},
+        {"title": "Fix", "narration": "Claude generated solution line."},
+    ]})
+    seen_keys = []
+
+    def fake_post(url, headers=None, **_kw):
+        seen_keys.append((url, (headers or {}).get("x-api-key")))
+        if (headers or {}).get("x-api-key") == "sk-ant-primary":
+            return SimpleNamespace(status_code=400, json=lambda: {})
+        return SimpleNamespace(status_code=200, json=lambda: {"content": [{"type": "text", "text": f"```json\n{valid_json}\n```"}]})
+
+    fake_requests = ModuleType("requests")
+    fake_requests.post = fake_post
+    monkeypatch.setitem(sys.modules, "requests", fake_requests)
+
+    out = flow._llm_complete("Write EXACTLY 2 scenes.")
+    assert flow._valid_scene_plan_response(out, 2)
+    assert flow.get_ai_director_status().startswith("claude:")
+    assert any(k == "sk-ant-backup" for _, k in seen_keys)
+
+    cfg.set_runtime_keys("g1", "q1", claude="c1", claude_1="c2", openrouter="o1", mistral="m1")
+    assert cfg.GEMINI_API_KEY == "g1"
+    assert cfg.GROQ_API_KEY == "q1"
+    assert cfg.CLAUDE_API_KEY == "c1"
+    assert cfg.CLAUDE_API_KEY_1 == "c2"
+    assert cfg.OPENROUTER_API_KEY == "o1"
+    assert cfg.MISTRAL_API_KEY == "m1"
+
+
+
 
 
 

@@ -41,22 +41,40 @@ OPENROUTER_API_KEY = _get_env_or_secret("OPENROUTER_API_KEY")
 MISTRAL_API_KEY = _get_env_or_secret("MISTRAL_API_KEY")
 EDEN_AI_KEY = _get_env_or_secret("EDEN_AI_KEY")
 ELEVENLABS_API_KEY = _get_env_or_secret("ELEVENLABS_API_KEY")
+CLAUDE_API_KEY = _get_env_or_secret("CLAUDE_API_KEY") or _get_env_or_secret("ANTHROPIC_API_KEY")
+CLAUDE_API_KEY_1 = _get_env_or_secret("CLAUDE_API_KEY_1")
 
 
-def set_runtime_keys(gemini: str = "", groq: str = "") -> None:
+def set_runtime_keys(
+    gemini: str = "",
+    groq: str = "",
+    *,
+    claude: Optional[str] = None,
+    claude_1: Optional[str] = None,
+    openrouter: Optional[str] = None,
+    mistral: Optional[str] = None,
+    eden_ai: Optional[str] = None,
+) -> None:
     """Override the AI Director keys at runtime (e.g. from an in-app input field).
 
-    The engines re-read ``GEMINI_API_KEY`` / ``GROQ_API_KEY`` on every call
-    (``from core.config import ...`` happens inside the function), so updating
-    the module globals here switches the AI Director on for the current session
-    without a redeploy or a ``secrets.toml``.
+    The engines re-read keys from ``core.config`` on every call, so updating the
+    module globals here switches the AI Director on for the current session
+    without a redeploy or editing ``secrets.toml``.
     """
-    global GEMINI_API_KEY, GROQ_API_KEY
-    # Always assign both values. Streamlit reruns the script after widget
-    # interactions; retaining an old non-empty module value could make a
-    # cleared or replaced UI key survive in the current session.
+    global GEMINI_API_KEY, GROQ_API_KEY, CLAUDE_API_KEY, CLAUDE_API_KEY_1, OPENROUTER_API_KEY, MISTRAL_API_KEY, EDEN_AI_KEY
+    # Always assign Gemini & Groq to avoid retaining cleared UI keys across reruns.
     GEMINI_API_KEY = str(gemini or "").strip()
     GROQ_API_KEY = str(groq or "").strip()
+    if claude is not None:
+        CLAUDE_API_KEY = str(claude or "").strip()
+    if claude_1 is not None:
+        CLAUDE_API_KEY_1 = str(claude_1 or "").strip()
+    if openrouter is not None:
+        OPENROUTER_API_KEY = str(openrouter or "").strip()
+    if mistral is not None:
+        MISTRAL_API_KEY = str(mistral or "").strip()
+    if eden_ai is not None:
+        EDEN_AI_KEY = str(eden_ai or "").strip()
 
 
 # Cloudflare R2

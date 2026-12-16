@@ -36,12 +36,20 @@ from webstudio.net import enable_egress_proxy  # noqa: E402
 enable_egress_proxy()
 
 from core.config import (  # noqa: E402
+    CF_ACCOUNT_ID,
+    CF_R2_ACCESS_KEY,
+    CLAUDE_API_KEY,
+    CLAUDE_API_KEY_1,
+    EDEN_AI_KEY,
+    ELEVENLABS_API_KEY,
     EXPORT_QUALITY_OPTIONS,
     EXPORT_QUALITY_PROFILES,
     FORMAT_SPECS,
     FFMPEG_EXE,
     GEMINI_API_KEY,
     GROQ_API_KEY,
+    MISTRAL_API_KEY,
+    OPENROUTER_API_KEY,
     OUTPUT_DIR,
     VIDEO_FPS,
     resolve_export_quality,
@@ -1375,30 +1383,68 @@ with st.sidebar:
                 f'<div style="font-size:13px;font-weight:700;color:#cdd9ee;margin-bottom:8px">Reel Maker · v{APP_VERSION} {APP_EDITION}</div>',
                 unsafe_allow_html=True)
 
-    with st.expander("🔑 AI Director API Keys", expanded=not (GEMINI_API_KEY or GROQ_API_KEY)):
+    _any_secret_key = bool(
+        GEMINI_API_KEY or GROQ_API_KEY or CLAUDE_API_KEY or CLAUDE_API_KEY_1 or OPENROUTER_API_KEY or MISTRAL_API_KEY
+    )
+    with st.expander("🔑 AI Director API Keys", expanded=not _any_secret_key):
         st.caption(
-            "Gemini kivha Groq API key ithe paste kara — AI Director laun lagech ON hoil "
-            "(redeploy / secrets.toml nahi lagat). Blank thevlyaas environment/secrets madhil key vaparli jate."
+            "Fallback chain: **Gemini -> Groq -> Claude (#1/#2) -> OpenRouter -> Mistral**. "
+            "Streamlit Secrets / local `.streamlit/secrets.toml` automatic load hotat; override karayche aslyas ithe paste kara."
         )
-        in_gemini = st.text_input("Gemini API Key", value="", type="password", key="np_gemini_key", placeholder="AQ.Ab8… / AIza…")
-        in_groq = st.text_input("Groq API Key", value="", type="password", key="np_groq_key", placeholder="gsk_…")
+        in_gemini = st.text_input("Gemini API Key", value="", type="password", key="np_gemini_key", placeholder="Loaded from Secrets ✓" if GEMINI_API_KEY else "AQ.Ab8… / AIza…")
+        in_groq = st.text_input("Groq API Key", value="", type="password", key="np_groq_key", placeholder="Loaded from Secrets ✓" if GROQ_API_KEY else "gsk_…")
+        in_claude = st.text_input("Claude API Key (Primary)", value="", type="password", key="np_claude_key", placeholder="Loaded from Secrets ✓" if CLAUDE_API_KEY else "sk-ant-…")
+        in_claude_1 = st.text_input("Claude API Key (Backup)", value="", type="password", key="np_claude_key_1", placeholder="Loaded from Secrets ✓" if CLAUDE_API_KEY_1 else "sk-ant-…")
+        in_openrouter = st.text_input("OpenRouter API Key", value="", type="password", key="np_openrouter_key", placeholder="Loaded from Secrets ✓" if OPENROUTER_API_KEY else "sk-or-v1-…")
+        in_mistral = st.text_input("Mistral API Key", value="", type="password", key="np_mistral_key", placeholder="Loaded from Secrets ✓" if MISTRAL_API_KEY else "mstrl_…")
 
-    # Runtime keys win over the environment/secrets values, so the AI Director
-    # can be switched on from the UI without a redeploy or a secrets file.
+    # Runtime keys win over environment/secrets values so the AI Director
+    # can be switched or updated live from the UI without a redeploy.
     runtime_gemini = in_gemini.strip() or GEMINI_API_KEY
     runtime_groq = in_groq.strip() or GROQ_API_KEY
-    set_runtime_keys(runtime_gemini, runtime_groq)
-    ai_director_on = bool(runtime_gemini or runtime_groq)
-    ai_director_src = "Gemini" if runtime_gemini else "Groq"
+    runtime_claude = in_claude.strip() or CLAUDE_API_KEY
+    runtime_claude_1 = in_claude_1.strip() or CLAUDE_API_KEY_1
+    runtime_openrouter = in_openrouter.strip() or OPENROUTER_API_KEY
+    runtime_mistral = in_mistral.strip() or MISTRAL_API_KEY
+    set_runtime_keys(
+        runtime_gemini,
+        runtime_groq,
+        claude=runtime_claude,
+        claude_1=runtime_claude_1,
+        openrouter=runtime_openrouter,
+        mistral=runtime_mistral,
+    )
+    _active_llms: List[str] = []
+    if runtime_gemini:
+        _active_llms.append("Gemini")
+    if runtime_groq:
+        _active_llms.append("Groq")
+    if runtime_claude or runtime_claude_1:
+        _active_llms.append("Claude")
+    if runtime_openrouter:
+        _active_llms.append("OpenRouter")
+    if runtime_mistral:
+        _active_llms.append("Mistral")
+    ai_director_on = bool(_active_llms)
+    ai_director_src = " · ".join(_active_llms)
+    _infra_tags: List[str] = []
+    if CF_ACCOUNT_ID and CF_R2_ACCESS_KEY:
+        _infra_tags.append("R2✓")
+    if ELEVENLABS_API_KEY:
+        _infra_tags.append("11Labs✓")
+    if EDEN_AI_KEY:
+        _infra_tags.append("EdenAI✓")
     st.markdown(
         '<div style="display:inline-block;font-size:11.5px;font-weight:700;padding:3px 10px;'
-        'border-radius:20px;margin-bottom:10px;'
+        'border-radius:20px;margin-bottom:4px;'
         f'background:{"#0e3b2e" if ai_director_on else "#3a1518"};'
         f'color:{"#34D399" if ai_director_on else "#F87171"};'
         f'border:1px solid {"#1f6b52" if ai_director_on else "#7a2b2f"}">'
         f'🤖 AI Director: {"ON · " + ai_director_src if ai_director_on else "OFF · template script"}</div>',
         unsafe_allow_html=True,
     )
+    if _infra_tags:
+        st.caption("Secrets Active: " + " · ".join(_infra_tags))
 
     def _apply_hook_preset() -> None:
         sel = str(st.session_state.get("np_hook_preset") or "")
@@ -1640,7 +1686,9 @@ with st.sidebar:
     export_key = st.selectbox("🎞️ Export Quality", [k for k, _ in quality_opts],
                               format_func=lambda k: q_map.get(k, str(k)), key="np_export")
 
-    has_ai_keys = bool(runtime_gemini or runtime_groq)
+    has_ai_keys = bool(
+        runtime_gemini or runtime_groq or runtime_claude or runtime_claude_1 or runtime_openrouter or runtime_mistral
+    )
     auto_gen_clay = st.toggle(
         "✨ Auto-Generate Missing 3D Sprite (Gemini)",
         value=has_ai_keys,
@@ -2054,7 +2102,7 @@ with center:
         payload = {"production_contract": production_contract, "config": live_config, "timeline": timeline or {}}
         st.caption("Advanced Production Contract v4.0 + live runtime config + current blueprint")
         ai_status = str((timeline or {}).get("meta_director", {}).get("ai_content_status") or "not_run")
-        if ai_status.startswith(("gemini:", "groq:")):
+        if ai_status.startswith(("gemini:", "groq:", "claude:", "openrouter:", "mistral:")):
             st.success(f"AI Director content source: `{ai_status}`")
         else:
             st.warning(f"AI Director fallback/status: `{ai_status}`. The blueprint remains renderable, but its copy came from the deterministic planner.")
