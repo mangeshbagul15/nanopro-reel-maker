@@ -1038,7 +1038,7 @@ def _llm_plan_scenes(
         + (pacing + "\n" if pacing else "")
         + intent_lines
         + "Return STRICT JSON only, no markdown:\n"
-        '{"scenes":[{"title":"..","subtitle":"..","visual_mode":"auto|mobile_app_mockup|chat_thread|pr_diff_card|mcq_quiz_card|prompt_agent_card|kpi_glass_card|notification_stack|iam_security_matrix|api_request_card|roadmap_timeline|flashcard_flip|scoreboard_leaderboard|file_transfer|bento_grid|laptop_demo|before_after_slider|marker_draw|tunnel_helix|browser_highlight|extrude_stat|page_scroll|code_snippet|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
+        '{"scenes":[{"title":"..","subtitle":"..","semantic_visual_brief":"Explain the exact concept, entities, action and relationship this scene should visually show; do not mention art style.","visual_mode":"auto|mobile_app_mockup|chat_thread|pr_diff_card|mcq_quiz_card|prompt_agent_card|kpi_glass_card|notification_stack|iam_security_matrix|api_request_card|roadmap_timeline|flashcard_flip|scoreboard_leaderboard|file_transfer|bento_grid|laptop_demo|before_after_slider|marker_draw|tunnel_helix|browser_highlight|extrude_stat|page_scroll|code_snippet|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
         '"metrics":[{"label":"Full Scan","value":420,"unit":"ms","tone":"warn"}],'
         '"table_rows":[{"cols":["T-801","104","12900","MATCH"],"match":true}],'
         '"narration":"..","narration_hinglish":"..",'
@@ -1047,6 +1047,7 @@ def _llm_plan_scenes(
         "Rules:\n"
         "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
+        "- semantic_visual_brief: 1 concise sentence that semantically identifies the entities, process, relationship and action to visualize for this exact narration beat (for example: Kafka producer sends events into topic partitions, consumers read offsets, and a lag monitor updates). Do not choose a generic business illustration.\n"
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
         "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
         "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
@@ -1163,6 +1164,7 @@ def _llm_plan_scenes(
             {
                 "title": str(item.get("title") or "").strip(),
                 "subtitle": str(item.get("subtitle") or "").strip(),
+                "semantic_visual_brief": str(item.get("semantic_visual_brief") or "").strip()[:220],
                 "visual_mode": v_mode,
                 "code_line": str(item.get("code_line") or "").strip()[:120],
                 "blocks": blocks,
@@ -2142,7 +2144,15 @@ def generate_new_timeline(
             hero_data["public_hero_label"] = "REPOSITORY HERO CARD"
             hero_data["public_hero_source"] = "https://github.com/themesberg/flowbite-illustrations | https://github.com/antvis/Infographic | https://github.com/tabler/tabler-icons"
             if repository_source:
-                repo_pick = choose_repository_asset(repository_source, text, scene_index=scene_index, hero_only=True)
+                semantic_query = " ".join(
+                    str(value or "") for value in (
+                        scene.get("title"), scene.get("subtitle"),
+                        scene.get("semantic_visual_brief"), scene.get("narration"),
+                        " ".join(str(b.get("trigger_text") or b.get("callout_text") or "") for b in (scene.get("beats") or []) if isinstance(b, dict)),
+                    )
+                ).strip() or text
+                hero_data["repository_asset_query"] = semantic_query[:700]
+                repo_pick = choose_repository_asset(repository_source, semantic_query, scene_index=scene_index, hero_only=True)
                 hero_data["repository_source"] = repository_source
                 hero_data["repository_assets_found"] = int(repo_pick.get("assets_found") or 0)
                 hero_data["repository_3d_assets_available"] = bool(choose_repository_asset(repository_source, text, scene_index=scene_index, hero_only=False).get("assets_found"))

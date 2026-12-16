@@ -453,15 +453,24 @@ def render_reel(
     if repository_source:
         for scene_index, scene in enumerate(scenes):
             vd = dict(scene.get("visual_data") or {})
+            semantic_query = str(vd.get("repository_asset_query") or "").strip()
+            if not semantic_query:
+                semantic_query = " ".join(
+                    str(value or "") for value in (
+                        vd.get("title"), vd.get("subtitle"), scene.get("narration"),
+                        " ".join(str(b.get("trigger_text") or b.get("callout_text") or "") for b in (scene.get("beats") or []) if isinstance(b, dict)),
+                    )
+                ).strip() or str(timeline.get("topic") or "")
             pick = choose_repository_asset(
                 repository_source,
-                str(timeline.get("topic") or ""),
+                semantic_query,
                 scene_index=scene_index,
                 hero_only=True,
             )
             vd["visual_mode"] = "public_hero_all"
             vd["repository_only_cards"] = True
             vd["repository_source"] = repository_source
+            vd["repository_asset_query"] = semantic_query[:700]
             vd["public_hero_label"] = "REPOSITORY HERO CARD"
             vd["repository_assets_found"] = int(pick.get("assets_found") or 0)
             if pick.get("asset"):
