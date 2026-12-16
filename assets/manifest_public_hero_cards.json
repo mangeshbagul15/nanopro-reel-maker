@@ -193,6 +193,58 @@
       "source": "https://github.com/motiondivision/motion",
       "license": "MIT",
       "role": "Optional animation adapter"
+    },
+    {
+      "name": "Google Noto Emoji",
+      "source": "https://github.com/googlefonts/noto-emoji",
+      "license": "Apache-2.0 / vendored terms",
+      "role": "Emoji cards",
+      "asset_count": 6
+    },
+    {
+      "name": "Twemoji",
+      "source": "https://github.com/jdecked/twemoji",
+      "license": "CC-BY 4.0 graphics",
+      "role": "Emoji cards",
+      "asset_count": 6
     }
-  ]
+  ],
+  "categories": {
+    "illustrations": [
+      "Flowbite Illustrations"
+    ],
+    "emoji": [
+      "OpenMoji",
+      "Microsoft Fluent Emoji",
+      "Google Noto Emoji",
+      "Twemoji"
+    ],
+    "icons": [
+      "Tabler Icons",
+      "Heroicons",
+      "Phosphor Icons",
+      "Lucide",
+      "Remix Icon",
+      "Material Design Icons"
+    ],
+    "brand_logos": [
+      "Simple Icons"
+    ],
+    "infographics": [
+      "AntV Infographic"
+    ],
+    "diagrams": [
+      "Mermaid",
+      "D2"
+    ],
+    "charts": [
+      "Apache ECharts",
+      "Vega-Lite"
+    ],
+    "animation_adapters": [
+      "Lottie Web",
+      "Rive",
+      "Motion"
+    ]
+  }
 }

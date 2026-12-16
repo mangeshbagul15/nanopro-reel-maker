@@ -34,3 +34,8 @@ NanoPro uses these illustrations only inside the opt-in Public Hero Cards layer.
 - Microsoft Fluent Emoji: https://github.com/microsoft/fluentui-emoji — MIT — `assets/public_hero_cards/fluent_emoji/`
 - Diagram/chart engine references: Mermaid (MIT), Apache ECharts (Apache-2.0), D2 (MPL-2.0), Vega-Lite (BSD-3-Clause). These are cataloged as renderer templates; existing Python video rendering remains unchanged.
 - Animation engine references: Lottie Web (MIT), Rive (MIT), Motion (MIT). These are not loaded into the current Python renderer; they remain optional future animation adapters.
+
+## Additional emoji sources
+
+- Google Noto Emoji: https://github.com/googlefonts/noto-emoji — Apache-2.0 / font asset terms in vendored `LICENSE` — `assets/public_hero_cards/noto_emoji/`
+- Twemoji: https://github.com/jdecked/twemoji — MIT code / CC-BY 4.0 graphics — see vendored licenses — `assets/public_hero_cards/twemoji/`

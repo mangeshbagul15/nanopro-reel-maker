@@ -51,15 +51,32 @@ PUBLIC_DIAGRAM_TEMPLATES = (
 
 PUBLIC_ILLUSTRATIONS = [
     {"source": "Flowbite Illustrations", "license": "MIT", "dir": FLOWBITE_DIR, "files": [x["file"] for x in PUBLIC_HERO_CARDS]},
+]
+
+PUBLIC_EMOJI_SOURCES = [
     {"source": "OpenMoji", "license": "CC BY-SA 4.0", "dir": PUBLIC_DIR / "openmoji", "files": ["1F4A1.svg", "1F4CA.svg", "1F512.svg", "1F525.svg", "1F680.svg", "1F916.svg"]},
     {"source": "Microsoft Fluent Emoji", "license": "MIT", "dir": PUBLIC_DIR / "fluent_emoji", "files": ["chart_increasing.svg", "fire.svg", "light_bulb.svg", "locked.svg", "robot.svg", "rocket.svg"]},
+    {"source": "Google Noto Emoji", "license": "Apache-2.0 / vendored terms", "dir": PUBLIC_DIR / "noto_emoji", "files": ["1f4a1.svg", "1f4ca.svg", "1f512.svg", "1f525.svg", "1f680.svg", "1f916.svg"]},
+    {"source": "Twemoji", "license": "CC-BY 4.0 graphics", "dir": PUBLIC_DIR / "twemoji", "files": ["1f4a1.svg", "1f4ca.svg", "1f512.svg", "1f525.svg", "1f680.svg", "1f916.svg"]},
 ]
+
+PUBLIC_CARD_REGISTRY = {
+    "illustrations": PUBLIC_ILLUSTRATIONS,
+    "emoji": PUBLIC_EMOJI_SOURCES,
+    "icons": PUBLIC_ICON_SOURCES,
+    "brand_logos": [{"source": "Simple Icons", "dir": PUBLIC_DIR / "simple_icons"}],
+    "infographics": [{"source": "AntV Infographic", "templates": ANTV_TEMPLATES}],
+    "diagrams": [{"source": "Mermaid", "templates": ["flowchart", "sequence", "timeline", "state"]}, {"source": "D2", "templates": ["cloud-architecture", "deployment"]}],
+    "charts": [{"source": "Apache ECharts", "templates": ["bar", "line", "pie", "radar", "funnel", "gauge"]}, {"source": "Vega-Lite", "templates": ["bar", "line", "scatter", "area"]}],
+    "animation_adapters": [{"source": "Lottie Web"}, {"source": "Rive"}, {"source": "Motion"}],
+}
 
 
 def choose_public_hero(topic: str, scene_index: int = 0) -> Dict[str, str]:
     key = f"{str(topic or '').strip().lower()}|{int(scene_index)}|illustration".encode("utf-8")
     digest = hashlib.sha256(key).hexdigest()
-    source = PUBLIC_ILLUSTRATIONS[int(digest[:8], 16) % len(PUBLIC_ILLUSTRATIONS)]
+    illustration_sources = PUBLIC_ILLUSTRATIONS + PUBLIC_EMOJI_SOURCES
+    source = illustration_sources[int(digest[:8], 16) % len(illustration_sources)]
     file_name = source["files"][int(digest[8:16], 16) % len(source["files"])]
     return {"id": Path(file_name).stem, "label": Path(file_name).stem, "file": file_name, "path": str(Path(source["dir"]) / file_name), "source": str(source["source"]), "license": str(source["license"])}
 
