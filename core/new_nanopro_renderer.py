@@ -308,11 +308,11 @@ def _static_scene_bg(
     # These manifest assets were previously selected and stored on each scene
     # but never composed into the actual video frame.
     if bg_asset:
-        img = _composite(img, _raster_svg(bg_asset, width, height, strip_text=True), alpha=38)
+        img = _composite(img, _raster_svg(bg_asset, width, height, strip_text=True), alpha=18)
     if motion_asset:
-        img = _composite(img, _raster_svg(motion_asset, width, height, strip_text=True), alpha=24)
+        img = _composite(img, _raster_svg(motion_asset, width, height, strip_text=True), alpha=10)
     if scene_visual_asset:
-        img = _composite(img, _raster_svg(scene_visual_asset, width, height, strip_text=True), alpha=14)
+        img = _composite(img, _raster_svg(scene_visual_asset, width, height, strip_text=True), alpha=8)
     return img
 
 
@@ -370,11 +370,7 @@ def _apply_scene_motion(
         cd.rectangle((ql - qb, 0, ql + qb, qh), fill=(*a1, 52))
         curtain = curtain.filter(ImageFilter.GaussianBlur(max(2, qb // 2)))
         layer.alpha_composite(curtain.resize((width, height), Image.Resampling.BILINEAR))
-        draw.line((lead, int(height * .20), lead, int(height * .76)), fill=(*a3, 130), width=max(2, int(width * .0035)))
-        for k in range(5):
-            ty = int(height * (0.24 + 0.125 * k))
-            tr = max(3, int(width * .0045))
-            draw.ellipse((lead - tr, ty - tr, lead + tr, ty + tr), fill=(*a3, 140))
+        draw.line((lead, int(height * .20), lead, int(height * .76)), fill=(*a3, 42), width=max(2, int(width * .0025)))
     elif primitive == "orbit":
         cx, cy = width // 2, int(height * 0.42)
         for i in range(4):
@@ -705,17 +701,7 @@ def _draw_code_snippet_card(
     a1, a2, a3 = accents[0], accents[1 % len(accents)], accents[2 % len(accents)]
     d = ImageDraw.Draw(img)
     x0, y0, x1, y1 = panel
-    d.rounded_rectangle(panel, radius=22, fill=_blend(bg0, (9, 15, 28), 0.85), outline=(*a1, 140), width=2)
-    if code_snippet_asset:
-        backdrop = _raster_svg(code_snippet_asset, max(64, x1 - x0), max(64, y1 - y0), strip_text=True)
-        if backdrop is not None:
-            layer_bg = Image.new("RGBA", img.size, (0, 0, 0, 0))
-            b_rgba = backdrop.convert("RGBA")
-            r_c, g_c, b_c, a_c = b_rgba.split()
-            a_c = a_c.point(lambda px: min(18, px))
-            layer_bg.paste(Image.merge("RGBA", (r_c, g_c, b_c, a_c)), (x0, y0))
-            img = Image.alpha_composite(img, layer_bg)
-            d = ImageDraw.Draw(img)
+    d.rounded_rectangle(panel, radius=22, fill=(*_blend(bg0, (8, 13, 24), 0.90), 248), outline=(*a1, 150), width=2)
 
     hdr_h = max(36, int(height * .042))
     d.rounded_rectangle((x0, y0, x1, y0 + hdr_h), radius=20, fill=_blend(bg0, a1, 0.16))
@@ -871,17 +857,7 @@ def _draw_metric_bars_card(
     """Render crisp dynamic metric comparison bars paired with charts_graphs SVG motif."""
     d = ImageDraw.Draw(img)
     x0, y0, x1, y1 = panel
-    d.rounded_rectangle(panel, radius=22, fill=_blend(bg0, (10, 18, 32), 0.84), outline=(*accents[0], 140), width=2)
-    if chart_asset:
-        chart_svg = _raster_svg(chart_asset, max(64, x1 - x0), max(64, y1 - y0), strip_text=True)
-        if chart_svg is not None:
-            layer_bg = Image.new("RGBA", img.size, (0, 0, 0, 0))
-            c_rgba = chart_svg.convert("RGBA")
-            rc, gc, bc, ac = c_rgba.split()
-            ac = ac.point(lambda px: min(16, px))
-            layer_bg.paste(Image.merge("RGBA", (rc, gc, bc, ac)), (x0, y0))
-            img = Image.alpha_composite(img, layer_bg)
-            d = ImageDraw.Draw(img)
+    d.rounded_rectangle(panel, radius=22, fill=(*_blend(bg0, (9, 14, 26), 0.90), 248), outline=(*accents[0], 150), width=2)
 
     hdr_m_font = font_fn(max(11, int(width * .0115)), True)
     d.text(
@@ -949,23 +925,15 @@ def _apply_beat_transition(
     width: int,
     height: int,
 ) -> Image.Image:
-    """Apply a subtle 0.22s manifest transition beam cut on scenes after the hook."""
-    if scene_idx <= 1 or not transition_asset or elapsed < 0.0 or elapsed >= 0.24:
+    """Apply a clean 0.18s soft fade-in cut without crossing lines or circles."""
+    if scene_idx <= 1 or not transition_asset or elapsed < 0.0 or elapsed >= 0.18:
         return img
-    tr_t = max(0.0, min(1.0, elapsed / 0.24))
-    fade = (1.0 - tr_t) ** 1.4
-    layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    svg_art = _cached_transition_svg(transition_asset, width, height)
-    if svg_art is not None:
-        r_c, g_c, b_c, a_c = svg_art.split()
-        alpha_cap = int(95 * fade)
-        a_c = a_c.point(lambda px: min(alpha_cap, int(px * fade)))
-        layer.alpha_composite(Image.merge("RGBA", (r_c, g_c, b_c, a_c)))
-    sweep = _ease_camera(tr_t, "ease_out")
-    bx = int(width * (0.14 + 0.84 * sweep))
-    beam_col = accents[2 % len(accents)]
-    d = ImageDraw.Draw(layer)
-    d.line((bx + int(width * .05), int(height * .10), bx - int(width * .06), int(height * .82)), fill=(*beam_col, int(135 * fade)), width=max(3, int(width * .004)))
+    tr_t = max(0.0, min(1.0, elapsed / 0.18))
+    fade = (1.0 - tr_t) ** 1.5
+    veil_alpha = max(0, min(145, int(135 * fade)))
+    if veil_alpha <= 2:
+        return img
+    layer = Image.new("RGBA", (width, height), (5, 9, 18, veil_alpha))
     out = Image.alpha_composite(img.convert("RGBA"), layer)
     return out if img.mode == "RGBA" else out.convert("RGB")
 
@@ -1154,7 +1122,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     elif archetype == "terminal_log_view":
         tx0, tx1 = bx0 + int(width * .02), bx1 - int(width * .02)
         ty0, ty1 = by0 + int(height * .01), by1 - int(height * .01)
-        d.rounded_rectangle((tx0, ty0, tx1, ty1), radius=20, fill=(7, 13, 24), outline=None)
+        d.rounded_rectangle((tx0, ty0, tx1, ty1), radius=20, fill=(7, 13, 24, 248), outline=None)
         hdr_h = int(height * .056)
         d.rounded_rectangle((tx0, ty0, tx1, ty0 + hdr_h), radius=18, fill=_blend((7, 13, 24), a1, 0.18))
         for i, col in enumerate((a3, a2, a1)):
@@ -1446,12 +1414,13 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         stage_scene["zoom_end"] = 1.03
         stage_scene["_resolved_focus"] = {"x": 0.5, "y": 0.48}
     img = _camera_focus_crop(img, stage_scene, p)
-    bg_rgba = bg_img.convert("RGBA")
+    motion_profile = str(vd.get("motion_profile") or "")
+    bg_layer = bg_img
+    if motion_profile in MOTION_PRIMITIVES:
+        bg_layer = _apply_scene_motion(bg_layer, motion_profile, accents, p, scene_idx, width, height)
+    bg_rgba = bg_layer.convert("RGBA")
     bg_rgba.alpha_composite(img)
     img = bg_rgba.convert("RGB")
-    motion_profile = str(vd.get("motion_profile") or "")
-    if motion_profile in MOTION_PRIMITIVES:
-        img = _apply_scene_motion(img, motion_profile, accents, p, scene_idx, width, height)
     elapsed_sec = _safe_float(scene.get("_elapsed_sec"), p * max(.05, _safe_float(scene.get("duration"), 1.0)))
     img = _apply_beat_transition(img, transition_asset, elapsed_sec, scene_idx, accents, width, height)
     d = ImageDraw.Draw(img)
