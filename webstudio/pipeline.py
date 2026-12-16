@@ -452,6 +452,8 @@ def render_reel(
         allow_elevenlabs=str(voice).startswith("elevenlabs:"),
         mood_arc="",
         allow_secret_whisper=False,
+        continuous_flow=True,
+        conversational_rate="+12%",
     )
     audio_duration = float(get_audio_duration(audio_path) or 0.0)
     mean_db = _audio_mean_db(audio_path)

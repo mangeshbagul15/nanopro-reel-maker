@@ -377,32 +377,32 @@ _EN_BEATS: Dict[str, str] = {
     "summary": "For {anchor}, the key is keeping {lead} and {secondary} in sync.",
 }
 _HI_BEATS: Dict[str, str] = {
-    "hook": "{anchor} में एक बात समझिए: शुरुआत {lead} से होती है।",
-    "question": "ज़रा सोचिए—यहाँ {lead} असल में करता क्या है?",
-    "answer": "सीधी बात: {secondary}, {lead} को सही नतीजे तक पहुँचाता है।",
-    "mechanism": "{lead} इनपुट लेता है; फिर {secondary} उसे आगे भेजता है।",
-    "component": "यहाँ {lead}, {secondary} को अगले कदम से जोड़ता है।",
-    "execution": "{lead} चलते ही {secondary} हर कदम का स्टेट अपडेट करता है।",
-    "reliability": "लोड बढ़े, तब भी {lead} और {secondary} का मेल बना रहना चाहिए।",
-    "failure": "अगर {lead} अटका, तो {secondary} भी आगे नहीं बढ़ेगा।",
-    "tradeoff": "{lead} को तेज़ करें, तो {secondary} पर असर पड़ सकता है।",
-    "optimization": "पहले {lead} सुधारें; फिर देखें, {secondary} बेहतर हुआ या नहीं।",
-    "application": "पहले छोटे केस में {lead} आज़माएँ; फिर {secondary} जोड़ें।",
-    "summary": "{anchor} के लिए बस इतना—{lead} और {secondary} साथ चलें।",
+    "hook": "{anchor} में असली खेल तो {lead} से शुरू होता है।",
+    "question": "सोचो, असल में यहाँ {lead} क्या काम करता है?",
+    "answer": "सिंपल भाषा में, {secondary} ही {lead} को सही output तक ले जाता है।",
+    "mechanism": "पहले {lead} input लेता है, फिर {secondary} उसे आगे बढ़ाता है।",
+    "component": "यहाँ {lead} सीधे {secondary} को अगले step से जोड़ता है।",
+    "execution": "जैसे ही {lead} चलता है, {secondary} तुरंत state update करता है।",
+    "reliability": "लोड बढ़ने पर भी {lead} और {secondary} का तालमेल रहना चाहिए।",
+    "failure": "वरना अगर {lead} अटका, तो {secondary} भी वहीं रुक जाएगा।",
+    "tradeoff": "अक्सर {lead} तेज़ करने पर {secondary} पर थोड़ा असर पड़ता है।",
+    "optimization": "तो पहले {lead} को tune करो, फिर देखो {secondary} कितना सुधारता है।",
+    "application": "पहले छोटे case पर {lead} test करो, तब {secondary} लगाओ।",
+    "summary": "बस यही फंडा है, {anchor} के लिए {lead} और {secondary} साथ रखो।",
 }
 _MR_BEATS: Dict[str, str] = {
-    "hook": "{anchor} मध्ये आधी {lead} समजून घ्या—पुढची गोष्ट त्यावर ठरते.",
-    "question": "एक छोटा प्रश्न—इथे {lead} नेमकं काय करतं?",
-    "answer": "थोडक्यात, {secondary} मुळे {lead} नीट काम करतं.",
-    "mechanism": "{lead} इनपुट घेतं; मग {secondary} पुढे नेतं.",
-    "component": "इथे {lead}, {secondary} ला पुढच्या टप्प्याशी जोडतं.",
-    "execution": "{lead} सुरू झालं की {secondary} प्रत्येक टप्प्याचा स्टेट अपडेट करतं.",
-    "reliability": "लोड वाढला तरी {lead} आणि {secondary} यांचा मेळ टिकायला हवा.",
-    "failure": "{lead} अडलं की {secondary} पुढे जाऊ शकत नाही—हीच अडचण.",
-    "tradeoff": "{lead} जलद केलं, तर {secondary} वर तडजोड होऊ शकते.",
-    "optimization": "आधी {lead} सुधारा; मग {secondary} मध्ये फरक पडला का बघा.",
-    "application": "आधी छोट्या केसवर {lead} वापरून पाहा, मग {secondary} जोडा.",
-    "summary": "{anchor} साठी एवढंच—{lead} आणि {secondary} जुळून काम करायला हवेत.",
+    "hook": "{anchor} मध्ये खरी सुरुवात {lead} पासून होते.",
+    "question": "एक मिनिट विचार करा, इथे {lead} नेमकं काय करतं?",
+    "answer": "सोप्या भाषेत, {secondary} मुळे {lead} अचूक result देतं.",
+    "mechanism": "आधी {lead} input घेतं, आणि मग {secondary} ते पुढे नेतं.",
+    "component": "इथे {lead} थेट {secondary} ला पुढच्या step शी जोडतं.",
+    "execution": "{lead} सुरू झालं की {secondary} लगेच state update करतं.",
+    "reliability": "लोड वाढला तरी {lead} आणि {secondary} चं sync टिकायला हवं.",
+    "failure": "नाहीतर {lead} अडलं की {secondary} सुद्धा पुढे सरकत नाही.",
+    "tradeoff": "कधी {lead} fast केलं तर {secondary} वर थोडा load येतो.",
+    "optimization": "म्हणून आधी {lead} नीट tune करा, मग {secondary} तपासा.",
+    "application": "आधी छोट्या case वर {lead} वापरा, नंतरच {secondary} जोडा.",
+    "summary": "{anchor} साठी एकच नियम, {lead} आणि {secondary} नेहमी sync मध्ये ठेवा.",
 }
 _BEATS_BY_LANG: Dict[str, Dict[str, str]] = {"en": _EN_BEATS, "hi": _HI_BEATS, "mr": _MR_BEATS}
 
@@ -764,15 +764,17 @@ def _llm_plan_scenes(
     lang = _content_language(voice)
     if lang == "hi":
         narration_rule = (
-            "Write `narration` in natural conversational Hindi using Devanagari for the Hindi "
-            "grammar words mixed seamlessly with crisp English technical terms. Also set "
+            "Write `narration` in natural, everyday spoken Hinglish (daily Hindi grammar words in Devanagari "
+            "mixed seamlessly with crisp English tech/everyday words like `sensitive fields`, `static`, `dynamic`, "
+            "`source`, `alert`, `real-time`, `audit`, `summary` — NEVER translate tech words into textbook/Doordarshan Hindi "
+            "such as `संवेदनशील`, `स्थायी`, `स्रोत`, `चेतावनी`, `सारांश`, `नतीजे`, `कदम`). Also set "
             "`narration_hinglish` to the exact Roman (Latin) version of the same narration for captions."
         )
     elif lang == "mr":
         narration_rule = (
-            "Write `narration` in natural conversational Marathi using Devanagari for the Marathi "
-            "grammar words mixed with crisp English technical terms. Also set `narration_hinglish` "
-            "to the exact Roman (Latin) version of the same narration for captions."
+            "Write `narration` in natural, everyday spoken Marathi-English mix (Marathi grammar words in Devanagari "
+            "mixed cleanly with English tech terms like `sensitive`, `source`, `alert`, `real-time` — avoid stiff textbook words). "
+            "Also set `narration_hinglish` to the exact Roman (Latin) version of the same narration for captions."
         )
     else:
         narration_rule = (
@@ -828,7 +830,7 @@ def _llm_plan_scenes(
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
         + length_rule + narration_rule + "\n"
-        "- Speak like a person explaining one useful idea to a friend, not a presenter reading a teleprompter. Use natural native-language word order, short breath-friendly phrases, and varied openings; avoid textbook transitions, list-reading, and literal translation.\n"
+        "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
         "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
         "- beats: 2 to 4 substeps; each trigger_text must quote a short phrase that occurs in the spoken narration.\n"
         "- data_flow: OPTIONAL — include ONLY on pipeline/flow scenes, omit on hook, compare, log, or summary scenes.\n"

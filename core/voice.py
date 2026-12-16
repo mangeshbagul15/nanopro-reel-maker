@@ -419,8 +419,11 @@ def _normalize_text_for_english_tts(text: str) -> str:
         flags=re.IGNORECASE,
     )
 
-    # Expand K8s and common shorthand
+    # Expand K8s, encryption standards (AES-256 / SHA-256) and common shorthand cleanly
     s = re.sub(r"\bK8s\b", "Kubernetes", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b(AES|SHA)[-\s]?256\b", r"\1 two fifty six", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b(AES|SHA)[-\s]?128\b", r"\1 one twenty eight", s, flags=re.IGNORECASE)
+    s = re.sub(r"\b(AES|SHA)[-\s]?512\b", r"\1 five twelve", s, flags=re.IGNORECASE)
 
     # ISO dates YYYY-MM-DD -> spoken English date
     def _iso_date_repl(m: re.Match) -> str:
@@ -526,9 +529,9 @@ def _normalize_text_for_english_tts(text: str) -> str:
         s,
     )
 
-    # Standalone numbers (excluding hex like 0x00A1 or word-attached IDs like S3, EC2, IPv4, SHA256)
+    # Standalone numbers (excluding hex like 0x00A1 or attached IDs like S3, EC2, AES-256, SHA256)
     s = re.sub(
-        r"(?<![A-Za-z0-9_x.])(\d+(?:,\d{3})*(?:\.\d+)?)(?![A-Za-z0-9_])",
+        r"(?<![A-Za-z0-9_x.\-])(\d+(?:,\d{3})*(?:\.\d+)?)(?![A-Za-z0-9_])",
         lambda m: _num_str_to_english(m.group(1)),
         s,
     )
@@ -536,10 +539,43 @@ def _normalize_text_for_english_tts(text: str) -> str:
 
 
 _HINGLISH_TO_DEVANAGARI_TECH: List[Tuple[str, str]] = [
-    # Brand & acronym phonetics first so TTS speaks `Mangesh Data AI` crisply instead of `mangeshdadai` / `data hai aai`
+    # Brand & acronym phonetics first so TTS speaks `Mangesh Data AI`, `AES-256`, `SIEM`, `Lineage` crisply
     (r"\bMangesh\s+Data\s+AI\b", "मंगेश डेटा, ए. आई."),
     (r"\bMangesh\b", "मंगेश"),
     (r"\bAI\b", "ए. आई."),
+    (r"\bAES[-\s]?(?:two\s+fifty\s+six|256)\b", "ए ई एस टू फ़िफ़्टी सिक्स"),
+    (r"\bAES[-\s]?(?:one\s+twenty\s+eight|128)\b", "ए ई एस वन ट्वेंटी एट"),
+    (r"\bSHA[-\s]?(?:two\s+fifty\s+six|256)\b", "शा टू फ़िफ़्टी सिक्स"),
+    (r"\bAES\b", "ए ई एस"),
+    (r"\bTLS\b", "टी एल एस"),
+    (r"\bAML\b", "ए एम एल"),
+    (r"\bHSM\b", "एच एस एम"),
+    (r"\bRBI\b", "आर बी आई"),
+    (r"\bPII\b", "पी आई आई"),
+    (r"\bSIEM\b", "एस आई ई एम"),
+    (r"\bBFSI\b", "बी एफ़ एस आई"),
+    (r"\bVPC\b", "वी पी सी"),
+    (r"\bIAM\b", "आई ए एम"),
+    (r"\bCDC\b", "सी डी सी"),
+    (r"\bRAG\b", "रैग"),
+    (r"\bLLM\b", "एल एल एम"),
+    (r"\blineage\b", "लिनिएज"),
+    (r"\blocali[sz]ation\b", "लोकलाइज़ेशन"),
+    (r"\bencryption\b", "एनक्रिप्शन"),
+    (r"\bencrypted\b", "एनक्रिप्टेड"),
+    (r"\bencrypt\b", "एनक्रिप्ट"),
+    (r"\bmasking\b", "मास्किंग"),
+    (r"\bsensitive\b", "सेंसिटिव"),
+    (r"\bcompliance\b", "कम्प्लायंस"),
+    (r"\baudit\b", "ऑडिट"),
+    (r"\banomalies\b", "एनॉमलीज़"),
+    (r"\banomaly\b", "एनॉमली"),
+    # Soften stiff Doordarshan/textbook Hindi nouns if an LLM ever emits them in Hinglish mode
+    (r"संवेदनशील", "सेंसिटिव"),
+    (r"स्थायी", "फ़िक्स्ड"),
+    (r"स्रोत", "सोर्स"),
+    (r"चेतावनी", "अलर्ट"),
+    (r"सारांश", "सीधी बात"),
     # Context-sensitive `is` and `main` and `me` MUST run FIRST before tech nouns become Devanagari
     (r"\bis\s+(?=(?:tarah|wajah|case|query|table|column|baat|step|waqt|baar|problem|scenario|reason|example|question|interview|code|python|sql|liye)\b)", "इस "),
     (r"\bisliye\b", "इसलिए"),
@@ -1573,6 +1609,169 @@ def _ensure_valid_audio(path: Path) -> bool:
     subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     return False
 
+def _align_scenes_to_continuous_words(
+    scenes: List[Dict[str, Any]],
+    scene_texts: List[str],
+    word_timestamps: List[Dict[str, Any]],
+    total_audio_duration: float,
+) -> List[Dict[str, Any]]:
+    """Map continuous voiceover word timestamps back to each visual scene cut cleanly."""
+    n = len(scenes)
+    total_dur = max(0.25 * max(1, n), float(total_audio_duration or 0.0))
+    word_counts = [
+        max(1, len([w for w in str(txt or "").split() if any(ch.isalnum() or "\u0900" <= ch <= "\u097f" for ch in w)]))
+        for txt in scene_texts
+    ]
+    total_words = max(1, sum(word_counts))
+
+    boundaries = [0.0]
+    if word_timestamps and len(word_timestamps) >= n + 1:
+        cum = 0
+        prev_idx = -1
+        total_wt = len(word_timestamps)
+        for i in range(n - 1):
+            cum += word_counts[i]
+            est_idx = int(round((cum / total_words) * total_wt)) - 1
+            min_idx = prev_idx + 1
+            max_idx = total_wt - (n - i)
+            cut_idx = max(min_idx, min(max_idx, est_idx))
+            prev_idx = cut_idx
+            w_end = float(word_timestamps[cut_idx].get("end", 0.0) or 0.0)
+            nxt_start = float(word_timestamps[cut_idx + 1].get("start", w_end) or w_end)
+            t_cut = (w_end + nxt_start) / 2.0 if nxt_start >= w_end else w_end
+            min_t = boundaries[-1] + 0.75
+            max_t = total_dur - 0.75 * (n - 1 - i)
+            if min_t > max_t:
+                t_cut = (boundaries[-1] + total_dur) / 2.0
+            else:
+                t_cut = max(min_t, min(max_t, t_cut))
+            boundaries.append(round(t_cut, 3))
+    else:
+        acc = 0.0
+        for i in range(n - 1):
+            acc += total_dur * (word_counts[i] / total_words)
+            boundaries.append(round(acc, 3))
+    boundaries.append(round(total_dur, 3))
+
+    aligned: List[Dict[str, Any]] = []
+    for i, sc in enumerate(scenes):
+        s_copy = dict(sc)
+        st_t = boundaries[i]
+        en_t = max(st_t + 0.25, boundaries[i + 1])
+        s_copy["start_time"] = round(st_t, 3)
+        s_copy["end_time"] = round(en_t, 3)
+        s_copy["duration"] = round(en_t - st_t, 3)
+        aligned.append(s_copy)
+    return aligned
+
+
+def _synthesize_continuous_voiceover(
+    scenes: List[Dict[str, Any]],
+    scene_texts: List[str],
+    voice: str,
+    final_audio_path: Path,
+    rate: str = "+12%",
+    pitch: str = "+2Hz",
+    run_tag: str = "",
+) -> Optional[Tuple[Path, List[Dict[str, Any]], List[Dict[str, Any]]]]:
+    """Synthesize scenes as 1-2 flowing conversational passages and align scenes on spoken word boundaries."""
+    clean_voice = str(voice or DEFAULT_VOICE).replace("edge:", "").split("|", 1)[0].strip() or DEFAULT_VOICE
+    n = len(scenes)
+    # Prepare natural continuous clauses (preserve ?, !, or convert dangling hard stops to soft breath space)
+    clauses: List[str] = []
+    for idx, txt in enumerate(scene_texts):
+        part = re.sub(r"\s+", " ", re.sub(r"\[pause\]", ", ", str(txt or ""), flags=re.IGNORECASE)).strip()
+        if idx < n - 1 and part.endswith((".", "।")):
+            part = part[:-1] + ","
+        clauses.append(part)
+
+    # Group into 1 continuous paragraph (<= 110 words) or 2 balanced halves for natural breath flow
+    total_w = sum(len(c.split()) for c in clauses)
+    groups: List[str]
+    if total_w <= 110 or n <= 6:
+        groups = [" ".join(c for c in clauses if c)]
+    else:
+        mid = n // 2
+        groups = [
+            " ".join(c for c in clauses[:mid] if c),
+            " ".join(c for c in clauses[mid:] if c),
+        ]
+
+    chunk_paths: List[Path] = []
+    ok_all = True
+    try:
+        for gi, g_text in enumerate(groups):
+            if not g_text.strip():
+                continue
+            cp = OUTPUT_DIR / f"voice_flow_{run_tag}_{gi}.mp3"
+            cleaned_g = _clean_tts_text(g_text, preserve_pauses=False, voice=clean_voice)
+            if not cleaned_g:
+                ok_all = False
+                break
+            synth_ok = False
+            try:
+                synth_ok = bool(asyncio.run(_edge_tts_save_with_retry(
+                    cleaned_g, clean_voice, cp, rate=rate, pitch=pitch, min_bytes=1200,
+                )))
+            except Exception:
+                synth_ok = False
+            if not synth_ok:
+                synth_ok = bool(_google_tts_fallback(g_text, cp, "hi" if "hi-in-" in clean_voice.lower() else ("mr" if "mr-in-" in clean_voice.lower() else "en")))
+            if not synth_ok or not cp.exists() or cp.stat().st_size < 1000:
+                ok_all = False
+                break
+            _trim_tts_edge_silence(cp, keep_start_sec=0.04, keep_tail_sec=0.14)
+            chunk_paths.append(cp)
+
+        if not ok_all or not chunk_paths:
+            return None
+
+        concat_cmd = [str(FFMPEG_EXE), "-y"]
+        norm_parts, seq_labels = [], []
+        for idx, cp in enumerate(chunk_paths):
+            concat_cmd.extend(["-i", str(cp.resolve())])
+            norm_parts.append(f"[{idx}:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[s{idx}]")
+            seq_labels.append(f"[s{idx}]")
+        filter_expr = (
+            ";".join(norm_parts) + ";" + "".join(seq_labels)
+            + f"concat=n={len(chunk_paths)}:v=0:a=1[raw];[raw]highpass=f=70,alimiter=limit=0.92[a]"
+        )
+        concat_cmd.extend(["-filter_complex", filter_expr, "-map", "[a]", "-c:a", "libmp3lame", "-b:a", "192k", str(final_audio_path.resolve())])
+        res = subprocess.run(concat_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if res.returncode != 0 or not final_audio_path.exists() or final_audio_path.stat().st_size < 1000:
+            return None
+
+        total_audio_duration = get_audio_duration(final_audio_path)
+        if total_audio_duration <= 0.2:
+            return None
+
+        hint_texts = [(sc.get("narration_hinglish") or sc.get("narration") or "").strip() for sc in scenes]
+        combined_prompt = re.sub(r"\[pause\]", " ", " ".join(hint_texts), flags=re.IGNORECASE)[:750]
+        try:
+            word_timestamps = _extract_word_timestamps(final_audio_path, prompt_hint=combined_prompt)
+        except Exception as e:
+            print(f"[Voice] Continuous Whisper notice ({e}), using proportional timestamps...")
+            word_timestamps = []
+
+        scenes_with_timestamps = _align_scenes_to_continuous_words(
+            scenes, scene_texts, word_timestamps, total_audio_duration,
+        )
+        expected_cnt = sum(len(re.sub(r"\[pause\]", " ", (sc.get("narration_hinglish") or sc.get("narration") or ""), flags=re.IGNORECASE).split()) for sc in scenes_with_timestamps)
+        if len(word_timestamps) < max(3, int(expected_cnt * 0.55)):
+            word_timestamps = _generate_fallback_word_timestamps(scenes_with_timestamps)
+
+        from core.subtitles import normalize_hinglish_subtitle_words
+        word_timestamps = normalize_hinglish_subtitle_words(word_timestamps, aligned_scenes=scenes_with_timestamps)
+        return final_audio_path, word_timestamps, scenes_with_timestamps
+    finally:
+        for cp in chunk_paths:
+            try:
+                if cp.exists():
+                    cp.unlink()
+            except Exception:
+                pass
+
+
 def generate_voiceover(
     scenes: List[Dict[str, Any]],
     voice: str = DEFAULT_VOICE,
@@ -1581,6 +1780,8 @@ def generate_voiceover(
     allow_elevenlabs: bool = True,
     mood_arc: str = "",
     allow_secret_whisper: bool = True,
+    continuous_flow: bool = False,
+    conversational_rate: str = "",
 ) -> Tuple[Path, List[Dict[str, Any]], List[Dict[str, Any]]]:
     """
     Synthesizes each scene's voiceover individually to guarantee 100% exact timing
@@ -1618,6 +1819,19 @@ def generate_voiceover(
         and not str(voice).startswith("dual:")
         and not is_dual_tone(tone)
     )
+    if continuous_flow and _is_plain_edge and len(scenes) >= 2:
+        flow_audio = OUTPUT_DIR / f"reel_voiceover_{run_tag}.mp3"
+        flow_res = _synthesize_continuous_voiceover(
+            scenes,
+            scene_texts,
+            voice=voice,
+            final_audio_path=flow_audio,
+            rate=str(conversational_rate or "+12%"),
+            pitch="+2Hz",
+            run_tag=run_tag,
+        )
+        if flow_res is not None:
+            return flow_res
 
     def _synth_one(idx_item):
         i, sc, text, p = idx_item
