@@ -19,7 +19,7 @@ except Exception:
 
 from core.config import FORMAT_SPECS, OUTPUT_DIR
 from core.asset_selector import MOTION_PRIMITIVES
-from core.public_hero_cards import choose_public_hero
+from core.public_hero_cards import choose_antv_template, choose_public_hero, choose_public_icon
 
 try:
     import resvg_py
@@ -3451,9 +3451,26 @@ def _render_topic_stage(
         lines, hfont, lh, _ = _fit_text_block(d, font, headline, max(22, int(width * .027)), int((card_panel[2] - card_panel[0]) * .52), int(height * .14), 3, font_scale)
         for hi, line in enumerate(lines):
             d.text((card_panel[0] + 34, card_panel[1] + int(height * .105) + hi * lh), line, anchor="lm", font=hfont, fill=white)
-        art = _raster_svg(public_path, int(width * .36), int(height * .24), strip_text=False)
+        # Flowbite illustration (public MIT source).
+        art = _raster_svg(public_path, int(width * .31), int(height * .20), strip_text=False)
         if art is not None:
-            img.alpha_composite(art, (card_panel[2] - art.width - 34, card_panel[1] + 28 + bob_y))
+            img.alpha_composite(art, (card_panel[2] - art.width - 34, card_panel[1] + 24 + bob_y))
+            d = ImageDraw.Draw(img)
+        # AntV Infographic template identity rendered through NanoPro's stable
+        # PIL canvas, keeping the existing video pipeline and animation intact.
+        antv_template = choose_antv_template(str(vd.get("topic") or title), scene_idx - 1)
+        d.text((card_panel[0] + 34, card_panel[1] + int(height * .205)), f"ANTV · {antv_template.upper()}", fill=a2, font=font(max(12, int(width * .011)), True))
+        bar_y = card_panel[1] + int(height * .235)
+        bar_w = int((card_panel[2] - card_panel[0]) * .52)
+        vals = [max(0.25, min(1.0, (i + 2) / 5.0)) for i in range(3)]
+        for bi, value in enumerate(vals):
+            yy = bar_y + bi * int(height * .026)
+            d.rounded_rectangle((card_panel[0] + 34, yy, card_panel[0] + 34 + int(bar_w * value), yy + int(height * .012)), radius=5, fill=accents[bi % len(accents)])
+        # Tabler icon (public MIT source) anchors the card's semantic domain.
+        icon_item = choose_public_icon(str(vd.get("topic") or title), scene_idx - 1)
+        icon = _raster_svg(icon_item["path"], int(width * .075), int(width * .075), tint="#F1F5F9")
+        if icon is not None:
+            img.alpha_composite(icon, (card_panel[2] - int(width * .075) - 42, card_panel[1] + int(height * .245)))
             d = ImageDraw.Draw(img)
         chips = [str(x) for x in node_labels[:3] if str(x).strip()]
         chip_y = card_panel[1] + int(height * .245)
