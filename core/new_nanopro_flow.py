@@ -583,7 +583,7 @@ def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, 
 
 
 def _apply_dynamic_narration(
-    scenes: List[Dict[str, Any]], topic: str, domain_label: str, voice: str, notes: str = "", overwrite_english: bool = True, structure: Sequence[str] | None = None
+    scenes: List[Dict[str, Any]], topic: str, domain_label: str, voice: str, notes: str = "", overwrite_english: bool = True, structure: Sequence[str] | None = None, lang_override: str = ""
 ) -> List[Dict[str, Any]]:
     """Write role/beat-aware narration in the selected language for every scene.
 
@@ -593,7 +593,7 @@ def _apply_dynamic_narration(
     reshapes the beat order. English voices keep any curated narration unless
     ``overwrite_english`` is set (used by the default dynamic flow).
     """
-    lang = _content_language(voice)
+    lang = lang_override or _content_language(voice)
     text = " ".join(str(topic or "").split())
     anchor = " ".join(_topic_terms(text)[:3]) or text[:42] or "this topic"
     term_pool = _topic_terms(text) + (_topic_terms(notes) if str(notes or "").strip() else [])
@@ -749,7 +749,13 @@ def _llm_complete(prompt: str) -> str:
 
 
 def _llm_plan_scenes(
-    topic: str, scene_count: int, duration_mode: str, voice: str, notes: str = "", intent: Mapping[str, Any] | None = None
+    topic: str,
+    scene_count: int,
+    duration_mode: str,
+    voice: str,
+    notes: str = "",
+    intent: Mapping[str, Any] | None = None,
+    viral_context: Mapping[str, Any] | None = None,
 ) -> Optional[List[Dict[str, Any]]]:
     """Ask the AI Director to author the real content for ``scene_count`` scenes.
 
@@ -761,7 +767,8 @@ def _llm_plan_scenes(
     """
     if scene_count <= 0:
         return None
-    lang = _content_language(voice)
+    lang_override = str(((intent or {}).get("tone") or {}).get("language_override") or "").strip()
+    lang = lang_override or _content_language(voice)
     if lang == "hi":
         narration_rule = (
             "Write `narration` in natural, everyday spoken Hinglish (daily Hindi grammar words in Devanagari "
@@ -806,6 +813,16 @@ def _llm_plan_scenes(
             intent_lines += f"STRUCTURE INTENT: {lead}\n"
         if cues:
             intent_lines += f"VISUAL TONE: {cues} — reflect this in the wording and imagery.\n"
+    if viral_context:
+        v_mode = str(viral_context.get("mode") or "").strip()
+        v_plat = str(viral_context.get("platform") or "").strip()
+        v_cmt = str(viral_context.get("comment") or "").strip()
+        if v_mode:
+            intent_lines += f"HOOK FORMAT: Open Scene 1 using the '{v_mode}' storytelling angle.\n"
+        if v_cmt:
+            intent_lines += f"VIEWER COMMENT REPLY: Directly address and answer this viewer question right in Scene 1: '{v_cmt[:160]}'.\n"
+        if v_plat:
+            intent_lines += f"TARGET PLATFORM: Optimize pacing and closing takeaway for {v_plat}.\n"
 
     prompt = (
         "You are NanoPro, a script writer for 9:16 vertical tech reels (Reels / Shorts).\n"
@@ -1276,7 +1293,15 @@ def _style_rotation(notes: str, variety: bool) -> int:
     return int(hashlib.sha256(f"style|{notes}".encode("utf-8")).hexdigest()[:6], 16)
 
 
-def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = "hi-IN-MadhurNeural", format_ratio: str = "9:16", reference_paths: Sequence[str] | None = None, notes: str = "") -> Dict[str, Any]:
+def generate_new_timeline(
+    topic: str,
+    duration_mode: str = "auto",
+    voice: str = "hi-IN-MadhurNeural",
+    format_ratio: str = "9:16",
+    reference_paths: Sequence[str] | None = None,
+    notes: str = "",
+    viral_context: Mapping[str, Any] | None = None,
+) -> Dict[str, Any]:
     """Create a New-only, topic-derived blueprint with no legacy router fallback.
 
     The number of stages is derived from topic complexity. Every scene uses the
@@ -1341,7 +1366,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     stage_count = _plan_scene_count(text, notes, duration_mode, terms)
     # Ask the AI Director for the real content first; when it answers, the number
     # of scenes it returns becomes authoritative so the depth follows the topic.
-    plan = _llm_plan_scenes(text, stage_count, duration_mode, voice, notes, intent)
+    plan = _llm_plan_scenes(text, stage_count, duration_mode, voice, notes, intent, viral_context=viral_context)
     if plan:
         stage_count = max(6, min(18, len(plan)))
     risk = _topic_risk(text, terms)
@@ -1429,7 +1454,10 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     if plan:
         _apply_plan_to_scenes(scenes, plan)
     else:
-        _apply_dynamic_narration(scenes, text, domain_label, voice, notes, structure=intent_structure)
+        _apply_dynamic_narration(
+            scenes, text, domain_label, voice, notes, structure=intent_structure,
+            lang_override=str((intent.get("tone") or {}).get("language_override") or ""),
+        )
     for scene in scenes:
         scene["beats"] = structured_scene_beats(scene)
     timeline["render_seed"] = int(hashlib.sha256((text + "|" + str(duration_mode)).encode("utf-8")).hexdigest()[:8], 16)

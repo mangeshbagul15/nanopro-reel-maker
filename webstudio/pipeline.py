@@ -364,6 +364,7 @@ def build_blueprint(
     format_ratio: str = "9:16",
     model: str = "auto_topic_matched",
     notes: str = "",
+    viral_context: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     topic = " ".join(str(topic or "").split())
     if not topic:
@@ -378,6 +379,7 @@ def build_blueprint(
         voice=voice,
         format_ratio=format_ratio,
         notes=notes,
+        viral_context=viral_context,
     )
     ai_status = get_ai_director_status()
     if ai_status.startswith(("gemini:", "groq:")):

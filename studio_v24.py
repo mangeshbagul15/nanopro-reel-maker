@@ -47,6 +47,7 @@ from core.config import (  # noqa: E402
     resolve_export_quality,
     set_runtime_keys,
 )
+from core.intent_parser import parse_intent  # noqa: E402
 from core.new_nanopro_flow import (  # noqa: E402
     new_export_quality_options,
     preview_plan,
@@ -1269,6 +1270,14 @@ with st.sidebar:
             "keywords (colour/animation/effect) theme + assets nivedivar pan parinam kartil."
         ),
     )
+    if str(director_notes or "").strip():
+        _note_intent = parse_intent(topic, director_notes)
+        _cues: List[str] = []
+        if _note_intent.get("primary_label"):
+            _cues.append(str(_note_intent["primary_label"]))
+        _cues.extend(list((_note_intent.get("tone") or {}).get("labels") or []))
+        if _cues:
+            st.caption("🎛️ Notes detected: " + " · ".join(dict.fromkeys(_cues)))
 
     chosen_format = st.selectbox(
         "Format",
@@ -1428,6 +1437,11 @@ if generate_clicked:
                 voice=chosen_voice,
                 format_ratio=chosen_format,
                 notes=director_notes,
+                viral_context={
+                    "mode": viral_mode,
+                    "platform": viral_platform,
+                    "comment": viral_comment,
+                },
             )
             st.session_state.timeline = tl
             st.session_state.result = None
@@ -1476,6 +1490,7 @@ viral_pack = build_viral_pack(
     comment=viral_comment,
     series_name=viral_series_name,
     episodes=viral_episodes,
+    timeline=timeline,
 )
 
 if st.session_state.get("result"):

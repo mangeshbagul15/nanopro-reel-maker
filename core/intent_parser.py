@@ -32,11 +32,11 @@ INTENT_PATTERNS: Tuple[Tuple[str, Dict[str, Any]], ...] = (
             "label": "Comparison",
             "phrases": (
                 "vs", "versus", "compare", "compares", "compared", "comparing", "comparison",
-                "differences between", "difference between", "pros and cons", "pros cons",
+                "difference", "differences", "differences between", "difference between", "pros and cons", "pros cons",
                 "advantages and disadvantages", "better than", "which is better", "trade off",
-                "trade-off", "tradeoff", "head to head", "side by side",
+                "trade-off", "tradeoff", "tradeoffs", "head to head", "side by side",
                 # romanized Hindi/Marathi instruction synonyms
-                "tulna", "farak", "fark",
+                "tulna", "farak", "fark", "farq",
             ),
             "structure": ("hook", "component", "tradeoff", "component", "tradeoff", "summary"),
             "bias": ("compare", "layers"),
@@ -49,11 +49,11 @@ INTENT_PATTERNS: Tuple[Tuple[str, Dict[str, Any]], ...] = (
         {
             "label": "Step-by-step",
             "phrases": (
-                "step by step", "step-by-step", "step 1", "walkthrough", "how to", "how do i",
-                "tutorial", "guide", "process", "procedure", "setup", "set up", "configure",
-                "install", "hands on", "hands-on", "do it yourself", "diy",
+                "step by step", "step-by-step", "stepwise", "step-wise", "steps", "step 1", "walkthrough",
+                "how to", "how do i", "tutorial", "guide", "process", "procedure", "workflow",
+                "setup", "set up", "configure", "install", "hands on", "hands-on", "do it yourself", "diy",
                 # romanized synonyms
-                "kram", "prakriya", "tarika",
+                "kram", "prakriya", "tarika", "kaise kare", "kas karaych", "padhat",
             ),
             "structure": ("hook", "mechanism", "execution", "execution", "execution", "optimization", "summary"),
             "bias": ("timeline", "pipeline"),
@@ -66,11 +66,11 @@ INTENT_PATTERNS: Tuple[Tuple[str, Dict[str, Any]], ...] = (
         {
             "label": "Quiz / MCQ",
             "phrases": (
-                "mcq", "quiz", "multiple choice", "question and answer", "q and a", "q&a",
-                "interview question", "interview questions", "test yourself", "trivia",
+                "mcq", "mcqs", "quiz", "multiple choice", "question and answer", "q and a", "q&a",
+                "interview", "interview question", "interview questions", "test yourself", "trivia",
                 "true or false", "guess the", "answer is", "pop quiz",
                 # romanized synonyms
-                "prashn", "uttar",
+                "prashn", "prashna", "uttar", "sawal",
             ),
             "structure": ("hook", "question", "component", "failure", "answer", "summary"),
             "bias": ("hub", "compare"),
@@ -86,9 +86,11 @@ INTENT_PATTERNS: Tuple[Tuple[str, Dict[str, Any]], ...] = (
                 "pitfall", "pitfalls", "mistake", "mistakes", "common error", "common errors",
                 "gotcha", "gotchas", "debug", "debugging", "troubleshoot", "troubleshooting",
                 "bug", "bugs", "error", "errors", "avoid", "anti-pattern", "anti pattern",
-                "fail", "failure", "broken", "doesn't work", "does not work", "root cause",
+                "fail", "fails", "failure", "failures", "crash", "crashes", "bottleneck", "bottlenecks",
+                "issue", "issues", "risk", "risks", "edge case", "edge cases",
+                "broken", "doesn't work", "does not work", "root cause",
                 # romanized synonyms
-                "chook", "galti",
+                "chook", "chuka", "galti", "galtiyan", "samasya",
             ),
             "structure": ("hook", "mechanism", "failure", "failure", "tradeoff", "optimization", "summary"),
             "bias": ("radar", "compare"),
@@ -105,12 +107,21 @@ _DARK_CUES = (
     "dark", "night", "midnight", "black", "deep", "moody", "cyberpunk", "neon",
     "glow", "glowing", "hologram", "holographic", "retro-future",
 )
-_LIGHT_CUES = (
-    "light", "bright", "clean", "minimal", "minimalist", "white", "soft", "pastel",
-    "airy", "flat", "simple",
+# Keep explicit background light cues separate from "minimal"/"clean" so writing
+# "green minimal" keeps dark OLED surfaces instead of flipping to white paper.
+_LIGHT_CUES = ("light", "bright", "white", "pastel", "daylight", "cream background", "light mode")
+_MINIMAL_CUES = ("clean", "minimal", "minimalist", "airy", "flat", "simple")
+_CALM_CUES = ("calm", "smooth", "slow", "gentle", "relaxed", "subtle", "aaramse")
+_HIGH_CUES = ("energetic", "punchy", "fast", "fast cuts", "bold", "dynamic", "vibrant", "snappy", "high energy", "lavkar", "jaldi")
+_LANGUAGE_OVERRIDE_CUES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+    ("mr", ("marathi madhe", "in marathi", "marathi mein", "मराठीत", "मराठी मध्ये")),
+    ("hi", ("hindi mein", "hindi madhe", "hinglish", "in hindi", "हिंदी में")),
+    ("en", ("in english", "english only", "english madhe", "pure english")),
 )
-_CALM_CUES = ("calm", "smooth", "slow", "gentle", "relaxed", "subtle")
-_HIGH_CUES = ("energetic", "punchy", "fast", "bold", "dynamic", "vibrant", "snappy", "high energy")
+_FOCUS_HINT_CUES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+    ("Include a crisp practical code example or SQL snippet.", ("code", "query", "sql example", "script", "syntax", "dikhao")),
+    ("Explain in simple beginner-friendly words with a real-life example.", ("beginner", "sope", "easy", "simple", "real life", "real-life", "udaharana", "example")),
+)
 # Style-variety cues ("use a different style", "change the look", "vegla style")
 # ask for a *visually varied* reel. They are generic instruction vocabulary (no
 # topic name) and only flag the flow to reshuffle its per-scene layout rotation
@@ -154,14 +165,16 @@ def _phrase_hits(lowered: str, phrases: Sequence[str]) -> List[str]:
     return hits
 
 
-def _parse_tone(text: str) -> Dict[str, Any]:
-    """Extract brightness, accent colour and energy cues from free text."""
+def _parse_tone(text: str, notes_only: str = "") -> Dict[str, Any]:
+    """Extract brightness, accent colour, energy, minimal, and language cues from free text."""
     lowered = text.lower()
+    notes_low = (notes_only or lowered).lower()
     brightness: Optional[str] = None
     if _phrase_hits(lowered, _DARK_CUES):
         brightness = "dark"
-    if _phrase_hits(lowered, _LIGHT_CUES):
-        brightness = "light"  # an explicit light cue wins over dark when both appear
+    if _phrase_hits(lowered, _LIGHT_CUES) and not _phrase_hits(notes_low, _DARK_CUES):
+        brightness = "light"
+    minimal = bool(_phrase_hits(lowered, _MINIMAL_CUES))
     energy: Optional[str] = None
     if _phrase_hits(lowered, _CALM_CUES):
         energy = "calm"
@@ -170,10 +183,19 @@ def _parse_tone(text: str) -> Dict[str, Any]:
     accent = next((hexv for word, hexv in _COLOR_WORDS.items()
                    if _phrase_hits(lowered, (word,))), None)
     variety = bool(_phrase_hits(lowered, _VARIETY_CUES))
-    labels = [lbl for lbl, present in (("dark", brightness == "dark"), ("light", brightness == "light"),
-                                       ("calm", energy == "calm"), ("energetic", energy == "high"),
-                                       ("accent", bool(accent)), ("varied", variety)) if present]
-    return {"brightness": brightness, "accent": accent, "energy": energy, "variety": variety, "labels": labels}
+    lang_override = next((code for code, phrases in _LANGUAGE_OVERRIDE_CUES if _phrase_hits(notes_low, phrases)), "")
+    directives = [msg for msg, phrases in _FOCUS_HINT_CUES if _phrase_hits(notes_low, phrases)]
+    labels = [lbl for lbl, present in (
+        ("dark", brightness == "dark"), ("light", brightness == "light"),
+        ("minimal", minimal), ("calm", energy == "calm"),
+        ("fast/energetic", energy == "high"), ("accent", bool(accent)),
+        ("varied", variety), (f"lang:{lang_override}", bool(lang_override)),
+    ) if present]
+    return {
+        "brightness": brightness, "accent": accent, "energy": energy,
+        "minimal": minimal, "variety": variety, "language_override": lang_override,
+        "directives": directives, "labels": labels,
+    }
 
 
 def parse_intent(topic: str, notes: str = "") -> Dict[str, Any]:
@@ -212,6 +234,8 @@ def parse_intent(topic: str, notes: str = "") -> Dict[str, Any]:
         intents[0] if intents else None,
     )
     spec = spec_by_key.get(primary or "", {})
+    tone = _parse_tone(combined, notes_only=note_text)
+    lead_parts = [str(spec.get("lead") or "").strip(), *list(tone.get("directives") or [])]
     return {
         "intents": intents,
         "primary": primary,
@@ -220,8 +244,8 @@ def parse_intent(topic: str, notes: str = "") -> Dict[str, Any]:
         "structure": list(spec.get("structure") or []),
         "archetype_bias": list(spec.get("bias") or []),
         "focus": spec.get("focus"),
-        "lead": str(spec.get("lead") or ""),
-        "tone": _parse_tone(combined),
+        "lead": " ".join(p for p in lead_parts if p),
+        "tone": tone,
         "has_notes": bool(note_text),
     }
 
