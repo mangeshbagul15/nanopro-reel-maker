@@ -870,8 +870,9 @@ def _llm_plan_scenes(
         "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
+        "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
         "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
-        "- visual_mode: OPTIONAL — pick 'sql_table' for SQL row filter/join tables, 'venn' for JOIN/set overlaps, 'tree' for B-Tree/JSON hierarchies, 'funnel' for stage drop-off/SLA %, 'mistake_diff' for Avoid vs Fix/Git diffs, else omit.\n"
+        "- visual_mode: OPTIONAL — vary visual_mode across scenes (NEVER repeat the same visual_mode on consecutive scenes!). Pick 'sql_table' for SQL row filter/join tables, 'venn' ONLY for JOIN/set overlap/comparison topics, 'tree' for hierarchies/branches, 'funnel' for stage drop-off/SLA %, 'mistake_diff' ONLY when blocks[0]=bad pattern, blocks[1]=exact fix, blocks[2]=why it works; else omit.\n"
         + length_rule + narration_rule + "\n"
         "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
         "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
@@ -996,11 +997,13 @@ def _llm_plan_scenes(
     planned = [p for p in planned if p["title"] or p["narration"]]
     mode_low = str(duration_mode).lower()
     word_cap = 16 if (mode_low == "short" or _content_language(voice) == "en") else 22
-    if mode_low in {"short", "auto"} and any(
-        len(str(item.get("narration") or "").split()) > word_cap for item in planned
-    ):
-        _set_ai_director_status("scene_plan_rejected_verbose_narration")
-        return None
+    if mode_low in {"short", "auto"} and planned:
+        counts = [len(str(item.get("narration") or "").split()) for item in planned]
+        avg_w = sum(counts) / max(1, len(counts))
+        too_verbose = (len(planned) == 1 and counts[0] > word_cap) or (max(counts) > word_cap + 6) or (avg_w > word_cap + 1)
+        if too_verbose:
+            _set_ai_director_status("scene_plan_rejected_verbose_narration")
+            return None
     return planned or None
 
 
@@ -1151,8 +1154,15 @@ def align_scene_beats(scene: Mapping[str, Any], word_timestamps: Sequence[Mappin
     return beats
 
 
+_STYLE_LEAK_RE = re.compile(
+    r"\b(?:3d\s+vinyl\s+toy(?:\s+robot)?|3d\s+toy\s+robot|claymorphism|glassmorphism|cyberpunk\s+3d)\b",
+    re.IGNORECASE,
+)
+
+
 def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[str, Any]]) -> None:
     """Overwrite each scene's on-screen text, narration and duration from the AI plan."""
+    prev_vmode = ""
     for idx, scene in enumerate(scenes):
         entry = plan[idx % len(plan)]
         data = scene.setdefault("visual_data", {})
@@ -1168,10 +1178,27 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
         if isinstance(entry.get("metrics"), list) and entry["metrics"]:
             data["metrics"] = [dict(m) for m in entry["metrics"] if isinstance(m, Mapping)][:4]
         if entry.get("visual_mode"):
-            data["visual_mode"] = str(entry["visual_mode"])[:20]
+            vm = str(entry["visual_mode"]).strip().lower()[:20]
+            if vm == "venn":
+                probe = f"{title} {subtitle} {' '.join(str(b) for b in (entry.get('blocks') or []))}".lower()
+                if not any(k in probe for k in ("join", "overlap", "venn", "intersect", "common", "shared", "both", "vs")):
+                    vm = ""
+            # Prevent back-to-back repetitive special modes (e.g. 4x mistake_diff)
+            if vm and vm != prev_vmode:
+                data["visual_mode"] = vm
+                prev_vmode = vm
+            else:
+                data.pop("visual_mode", None)
+                prev_vmode = ""
+        else:
+            prev_vmode = ""
         if isinstance(entry.get("table_rows"), list) and entry["table_rows"]:
             data["table_rows"] = [dict(r) for r in entry["table_rows"] if isinstance(r, Mapping)][:4]
-        blocks = [str(b).strip()[:40] for b in (entry.get("blocks") or []) if str(b).strip()][:4]
+        blocks = [
+            _STYLE_LEAK_RE.sub("", str(b)).strip(" -:|")[:40]
+            for b in (entry.get("blocks") or [])
+            if _STYLE_LEAK_RE.sub("", str(b)).strip(" -:|")
+        ][:4]
         if blocks:
             data["blocks"] = [{"label": b, "text": b} for b in blocks]
             data["nodes"] = [{"label": b} for b in blocks]

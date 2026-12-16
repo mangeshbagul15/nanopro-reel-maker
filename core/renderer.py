@@ -173,6 +173,17 @@ def render_final_reel(
     has_bgm = (bgm_path is not None) and bgm_path.exists() and bgm_eff_vol >= 0.005
     has_subs = subtitles_path is not None and subtitles_path.exists()
     safe_subs_path = str(subtitles_path.resolve()).replace("\\", "/").replace(":", "\\:") if has_subs else ""
+    fonts_dir = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+    safe_fonts_dir = str(fonts_dir.resolve()).replace("\\", "/").replace(":", "\\:") if fonts_dir.exists() else ""
+    sub_filter_arg = (
+        f"subtitles='{safe_subs_path}':fontsdir='{safe_fonts_dir}'"
+        if (has_subs and safe_fonts_dir)
+        else (f"subtitles='{safe_subs_path}'" if has_subs else "")
+    )
+    font_ttf = fonts_dir / "DejaVuSans-Bold.ttf"
+    if not font_ttf.exists():
+        font_ttf = fonts_dir / "DejaVuSans.ttf"
+    safe_font_ttf = str(font_ttf.resolve()).replace("\\", "/").replace(":", "\\:") if font_ttf.exists() else ""
 
     # Only restrict FFmpeg decoder/filter threads on 4K inputs (>= 1800px) where
     # multi-threaded PNG buffering can trigger ENOMEM; 1080p uses fast multi-core.
@@ -229,9 +240,10 @@ def render_final_reel(
     if brand:
         wm_text = (brand.replace("\\", "\\\\").replace(":", "\\:")
                    .replace("'", "\\'").replace("%", "\\%"))
+        font_opt = f"fontfile='{safe_font_ttf}'" if safe_font_ttf else "font='DejaVu Sans'"
         filter_parts.append(
             "[0:v]drawtext="
-            f"font='DejaVu Sans':text='{wm_text}':fontcolor=white@0.78:"
+            f"{font_opt}:text='{wm_text}':fontcolor=white@0.78:"
             "fontsize=26:x=38:y=232:box=1:boxcolor=black@0.34:boxborderw=8"
             "[v_brand]"
         )
@@ -239,7 +251,7 @@ def render_final_reel(
     else:
         branded_video = "[0:v]"
     if has_subs:
-        filter_parts.append(f"{branded_video}subtitles='{safe_subs_path}'[v_out]")
+        filter_parts.append(f"{branded_video}{sub_filter_arg}[v_out]")
         video_map = "[v_out]"
     else:
         video_map = branded_video
@@ -334,12 +346,14 @@ def render_final_reel(
             except Exception:
                 fb_audio = audio_path
         # Keep true 4K resolution with minimal lookahead & stillimage crispness
+        fb_vf_args = ["-vf", sub_filter_arg] if has_subs else []
         fallback_cmd = [
             str(FFMPEG_EXE), "-y",
             "-threads", "1", "-filter_threads", "1",
             "-f", "concat", "-safe", "0",
             "-i", str(concat_list_file.resolve()),
             "-i", str(fb_audio.resolve()),
+            *fb_vf_args,
             "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", "12", "-g", "60", "-threads", "1",
             "-x264-params", "ref=1:bframes=0:rc-lookahead=2:sync-lookahead=0:aq-mode=1",
             "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p",
@@ -353,13 +367,14 @@ def render_final_reel(
             _run_ffmpeg(fallback_cmd)
         except Exception as e2:
             print(f"[Renderer] Low-RAM 4K encode failed ({e2}), rescuing via crisp 1080p Lanczos encode...")
+            rescue_vf = f"scale=1080:-2:flags=lanczos,{sub_filter_arg}" if has_subs else "scale=1080:-2:flags=lanczos"
             rescue_cmd = [
                 str(FFMPEG_EXE), "-y",
                 "-threads", "1", "-filter_threads", "1",
                 "-f", "concat", "-safe", "0",
                 "-i", str(concat_list_file.resolve()),
                 "-i", str(fb_audio.resolve()),
-                "-vf", "scale=1080:-2:flags=lanczos",
+                "-vf", rescue_vf,
                 "-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-crf", "14", "-g", "60", "-threads", "1",
                 "-deblock", "0:0", "-x264-params", "ref=1:bframes=1:rc-lookahead=4:sync-lookahead=0:aq-mode=2:psy-rd=0.4,0.0",
                 "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p",

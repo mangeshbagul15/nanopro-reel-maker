@@ -419,7 +419,8 @@ def _normalize_text_for_english_tts(text: str) -> str:
         flags=re.IGNORECASE,
     )
 
-    # Expand K8s, encryption/hash standards, HTTP versions, and common shorthand cleanly
+    # Brand handle & Kubernetes / encryption / protocols
+    s = re.sub(r"@?Mangesh\s*Data\s*AI\b", "Mangesh Data A I", s, flags=re.IGNORECASE)
     s = re.sub(r"\bK8s\b", "Kubernetes", s, flags=re.IGNORECASE)
     s = re.sub(r"\bCI\s*/\s*CD\b", "C I C D", s, flags=re.IGNORECASE)
     s = re.sub(r"\bHTTP\s*/\s*(\d+(?:\.\d+)?)\b", r"HTTP \1", s, flags=re.IGNORECASE)
@@ -547,9 +548,13 @@ def _normalize_text_for_english_tts(text: str) -> str:
 
 _HINGLISH_TO_DEVANAGARI_TECH: List[Tuple[str, str]] = [
     # Brand & comprehensive tech phonetics across Cloud, SQL, Python, Kafka, K8s, Security, AI/RAG
-    (r"\bMangesh\s+Data\s+AI\b", "मंगेश डेटा, ए. आई."),
+    (r"@?Mangesh\s*Data\s*AI\b", "मंगेश डेटा, ए. आई."),
     (r"\bMangesh\b", "मंगेश"),
     (r"\bAI\b", "ए. आई."),
+    (r"\bOOMKilled\b", "ओ ओ एम किल्ड"),
+    (r"\bOOM\b", "ओ ओ एम"),
+    (r"\bSIGKILL\b", "सिग किल"),
+    (r"\bSIGTERM\b", "सिग टर्म"),
     # Encryption, Hash, Web Protocols & Auth
     (r"\bAES[-\s]?(?:two\s+fifty\s+six|256)\b", "ए ई एस टू फ़िफ़्टी सिक्स"),
     (r"\bAES[-\s]?(?:one\s+twenty\s+eight|128)\b", "ए ई एस वन ट्वेंटी एट"),
