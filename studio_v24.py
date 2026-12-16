@@ -53,7 +53,7 @@ from core.new_nanopro_flow import (  # noqa: E402
     preview_status,
 )
 from core.voice import ELEVENLABS_MODELS, VOICE_CATALOG, get_elevenlabs_usage  # noqa: E402
-from webstudio.pipeline import build_blueprint, render_reel, scene_storyboard  # noqa: E402
+from webstudio.pipeline import active_encoder_label, build_blueprint, render_reel, scene_storyboard  # noqa: E402
 from core.viral_features import HOOK_STYLES, build_viral_pack  # noqa: E402
 
 IS_LOCAL = sys.platform == "win32"
@@ -848,15 +848,31 @@ def asset_grid_html(assets: List[Dict[str, Any]], limit: int = 48) -> str:
     return "".join(out)
 
 
-def engine_status_html(export_fps: int, out_w: int, out_h: int, scenes: int, mode: str = "") -> str:
-    fps_value = f"{export_fps} | Target: {out_w}x{out_h}" + (f" · {mode}" if mode else "")
+def engine_status_html(
+    export_fps: int,
+    out_w: int,
+    out_h: int,
+    scenes: int,
+    mode: str = "",
+    encoder_label: str = "",
+    pacing_label: str = "",
+    voice_text: str = "",
+    planned_sec: float = 0.0,
+) -> str:
+    fps_value = f"{out_w}x{out_h} @ {export_fps} FPS" + (f" · {mode}" if mode else "")
+    scene_text = (
+        f"{scenes} dynamic scenes ({planned_sec:.1f}s)"
+        if scenes and planned_sec > 0
+        else (f"{scenes} dynamic scenes" if scenes else "Waiting for blueprint")
+    )
     rows = [
-        ("✓ Canvas Engine", "Active (Pillow / WebGL)"),
-        ("◐ Motion Engine", "Easing & Interpolation Active"),
-        ("⚡ Hardware Acceleration", "FFmpeg · h264 (NVENC when available)"),
-        ("◉ FPS", fps_value),
-        ("▦ Scenes", f"{scenes} continuous blocks"),
+        ("🎞 Output Target", fps_value),
+        ("⚡ Encoder", encoder_label or "FFmpeg H.264"),
+        ("⏱ Pacing", pacing_label or "Dynamic Auto"),
+        ("▦ Scenes", scene_text),
     ]
+    if voice_text:
+        rows.append(("🎙 Voice", voice_text))
     return '<div class="np-status">' + "".join(
         f'<div class="np-status-row"><span class="np-s-key">{esc(k)}</span><span class="np-s-val">{esc(v)}</span></div>'
         for k, v in rows
@@ -1262,13 +1278,30 @@ with st.sidebar:
         help="NanoPro renders vertical 9:16 reels (Instagram Reels / Shorts / TikTok).",
     )
 
-    duration_opts = [
-        ("auto", "⚡ Dynamic / Auto (8–18 Fast Cuts • 22–44s)"),
-        ("short", "⏱️ Viral Shorts / Fast Cuts (~20–32 sec)"),
-        ("standard", "🎬 Standard Explainer (~35–70 sec)"),
-        ("deep_dive", "🧠 Deep-Dive Architecture (~55–160 sec)"),
-    ]
-    dur_pick = st.selectbox("Duration", duration_opts, format_func=lambda x: x[1], key="np_duration")
+    _dur_labels = {
+        "auto": "⚡ Dynamic Auto (8–18 Cuts · 22–44s)",
+        "short": "⏱️ Viral Shorts (8–14 Cuts · 18–32s)",
+        "standard": "🎬 Standard (10–16 Cuts · 35–70s)",
+        "deep_dive": "🧠 Deep-Dive (12–18 Cuts · 55–160s)",
+    }
+    _dur_hints = {
+        "auto": "Auto pacing: 8–12 cuts (~22–30s) for simple topics, 13–18 cuts (~32–44s) for deep topics (1.6–2.8s/cut).",
+        "short": "Viral Shorts: 8–14 rapid micro-cuts in ~18–32s.",
+        "standard": "Standard explainer: 10–16 balanced cuts in ~35–70s.",
+        "deep_dive": "Deep-dive architecture: 12–18 thorough cuts in ~55–160s.",
+    }
+    if isinstance(st.session_state.get("np_duration"), tuple):
+        st.session_state["np_duration"] = st.session_state["np_duration"][0]
+    if st.session_state.get("np_duration") not in _dur_labels:
+        st.session_state["np_duration"] = "auto"
+    dur_key = st.selectbox(
+        "Duration",
+        list(_dur_labels.keys()),
+        format_func=lambda k: _dur_labels.get(k, str(k)),
+        key="np_duration",
+        help=_dur_hints.get(str(st.session_state.get("np_duration") or "auto"), ""),
+    )
+    st.caption(_dur_hints.get(dur_key, ""))
 
     language = st.selectbox("Language", ["🇮🇳 Hindi", "All", "🇺🇸 English", "🇮🇳 Marathi"], key="np_language")
 
@@ -1391,7 +1424,7 @@ if generate_clicked:
             tl = build_blueprint(
                 emit,
                 topic=topic.strip(),
-                duration_mode=dur_pick[0],
+                duration_mode=dur_key,
                 voice=chosen_voice,
                 format_ratio=chosen_format,
                 notes=director_notes,
@@ -1421,7 +1454,7 @@ live_config = runtime_config(
         "width": out_w,
         "height": out_h,
         "fps": export_fps,
-        "duration_mode": dur_pick[0],
+        "duration_mode": dur_key,
         "voice_engine": "elevenlabs" if voice_engine == "ElevenLabs AI" else "edge-tts",
         "voice": chosen_voice,
         "language": language,
@@ -1601,38 +1634,23 @@ with center:
         st.code("\n".join(logs[-80:]), language="log")
 
 with right:
-    st.markdown('<div class="np-card"><div class="np-head"><span>9:16 Real-time Video Preview</span>'
-                '<span class="head-icons" style="color:#8da0bd">⎙ ⛶</span></div>',
-                unsafe_allow_html=True)
-    result = st.session_state.get("result")
-    rendered_count = int(result.get("scenes", 0) or 0) if isinstance(result, dict) else 0
-    gallery_rows = rows or []
-    gallery_scene_count = max(rendered_count, len(gallery_rows))
-    result_video = Path(str(result.get("video_path"))) if isinstance(result, dict) and result.get("video_path") else None
-    st.markdown(scene_gallery_html(gallery_rows, gallery_scene_count, result_video), unsafe_allow_html=True)
-    st.markdown('<div style="text-align:center;font-size:11px;color:#8da0bd;margin-top:8px">'
-                f'Preview: {gallery_scene_count} scene{"s" if gallery_scene_count != 1 else ""} · swipe horizontally to browse all frames</div></div>',
-                unsafe_allow_html=True)
-
-    st.markdown(
-        '<div class="np-card"><div class="np-head"><span>⚙ Render Engine Status</span></div>'
-        + engine_status_html(export_fps, out_w, out_h, len(rows), export_mode) + "</div>",
-        unsafe_allow_html=True,
-    )
-
     render_clicked = st.button("RENDER FINAL 9:16 REEL (.MP4)", type="primary", use_container_width=True)
+    prog = st.empty()
+    rstatus = st.empty()
+    flash_msg = st.session_state.pop("last_render_flash", None)
+    if flash_msg:
+        rstatus.success(flash_msg)
 
     if render_clicked:
         if not timeline or not timeline.get("scenes"):
             st.error("Generate a blueprint first.")
         else:
-            prog = st.progress(0)
-            rstatus = st.empty()
+            pbar = prog.progress(0)
             st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] render: starting pipeline")
 
             def remit(stage: str = "", progress: Optional[int] = None, message: str = "", **_kw: Any) -> None:
                 if progress is not None:
-                    prog.progress(min(100, max(0, int(progress))))
+                    pbar.progress(min(100, max(0, int(progress))))
                 if message:
                     rstatus.markdown(f":violet[**{stage or 'render'}**] · {message}")
                     st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] {stage}: {message}")
@@ -1655,41 +1673,81 @@ with right:
                 st.session_state.result = out
                 if out.get("timeline"):
                     st.session_state.timeline = out["timeline"]
+                st.session_state["last_render_flash"] = f"Reel ready in {out.get('elapsed_sec')}s 🎉"
                 save_studio_checkpoint(topic.strip(), st.session_state.timeline, out, st.session_state.logs)
-                prog.progress(100)
-                rstatus.success(f"Reel ready in {out.get('elapsed_sec')}s 🎉")
+                pbar.progress(100)
                 st.toast("Reel rendered", icon="🎉")
+                st.rerun()
             except Exception as exc:  # noqa: BLE001
                 rstatus.error(f"Render failed: {exc}")
 
-# ---------------------------------------------------------------------------
-# FINAL RESULT — rendered reel.
-# Kept as the very last element on the page: clicking "Render Final 9:16 Reel"
-# makes Streamlit auto-scroll to the bottom of the app, so putting the player
-# last means the user lands right on the finished video (no manual scrolling).
-# ---------------------------------------------------------------------------
-result = st.session_state.get("result")
-if result:
+    # Output video & download button directly below "Reel ready in ..."
+    result = st.session_state.get("result")
+    if isinstance(result, dict) and result.get("video_path") and Path(str(result["video_path"])).exists():
+        if not flash_msg:
+            rstatus.success(f"Reel ready in {result.get('elapsed_sec')}s 🎉")
+        st.markdown(
+            f'<div class="np-card" style="border-color:rgba(52,211,153,.3)">'
+            f'<div class="np-head"><span>⬇ {esc(result.get("video_filename"))}</span>'
+            f'<span class="np-role np-role-summary">done</span></div>',
+            unsafe_allow_html=True,
+        )
+        st.video(result["video_path"])
+        with open(result["video_path"], "rb") as vf:
+            st.download_button(
+                "⬇ Download MP4",
+                data=vf.read(),
+                file_name=Path(result["video_path"]).name,
+                mime="video/mp4",
+                type="primary",
+                use_container_width=True,
+            )
+        if result.get("audio_path") and Path(str(result["audio_path"])).exists():
+            st.audio(result["audio_path"])
+        st.caption(
+            f'{result.get("resolution")} @ {result.get("fps")} FPS · {result.get("duration_sec")}s · '
+            f'{result.get("scenes")} scenes · {result.get("words")} words · '
+            f'audio: {result.get("audio_status", "ready")} · encoded in {result.get("elapsed_sec")}s'
+        )
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    rendered_count = int(result.get("scenes", 0) or 0) if isinstance(result, dict) else 0
+    gallery_rows = rows or []
+    result_video = Path(str(result.get("video_path"))) if isinstance(result, dict) and result.get("video_path") and Path(str(result.get("video_path"))).exists() else None
+    has_rendered_frames = bool(result_video) or any(first_frame(i) is not None for i in range(1, len(gallery_rows) + 1))
+
+    st.markdown('<div class="np-card"><div class="np-head"><span>9:16 Scene Preview Gallery</span>'
+                '<span class="head-icons" style="color:#8da0bd">🎞</span></div>',
+                unsafe_allow_html=True)
+    if has_rendered_frames and gallery_rows:
+        gallery_scene_count = max(rendered_count, len(gallery_rows))
+        st.markdown(scene_gallery_html(gallery_rows, gallery_scene_count, result_video), unsafe_allow_html=True)
+        st.markdown(
+            '<div style="text-align:center;font-size:11px;color:#8da0bd;margin-top:8px">'
+            f'{gallery_scene_count} rendered scene{"s" if gallery_scene_count != 1 else ""} · swipe horizontally</div></div>',
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            '<div class="np-preview-empty">Generate a blueprint and click <b>Render Final 9:16 Reel</b> above to browse rendered scenes.</div></div>',
+            unsafe_allow_html=True,
+        )
+
+    live_encoder = str((result or {}).get("encoder") or active_encoder_label(export_spec))
+    voice_status = f"{voice_label}" + (f" · {result.get('audio_status')}" if isinstance(result, dict) and result.get("audio_status") else "")
     st.markdown(
-        f'<div class="np-card" style="border-color:rgba(52,211,153,.3)">'
-        f'<div class="np-head"><span>⬇ {esc(result.get("video_filename"))}</span>'
-        f'<span class="np-role np-role-summary">done</span></div>',
+        '<div class="np-card"><div class="np-head"><span>⚙ Render Engine Status</span></div>'
+        + engine_status_html(
+            export_fps,
+            out_w,
+            out_h,
+            len(rows),
+            export_mode,
+            encoder_label=live_encoder,
+            pacing_label=_dur_labels.get(dur_key, dur_key),
+            voice_text=voice_status,
+            planned_sec=total_duration,
+        )
+        + "</div>",
         unsafe_allow_html=True,
     )
-    st.video(result["video_path"])
-    if result.get("audio_path") and Path(str(result["audio_path"])).exists():
-        st.audio(result["audio_path"])
-    st.caption(
-        f'{result.get("resolution")} @ {result.get("fps")} FPS · {result.get("duration_sec")}s · '
-        f'{result.get("scenes")} scenes · {result.get("words")} words · audio: {result.get("audio_status", "ready")} · encoded in {result.get("elapsed_sec")}s'
-    )
-    with open(result["video_path"], "rb") as vf:
-        st.download_button(
-            "⬇ Download MP4",
-            data=vf.read(),
-            file_name=Path(result["video_path"]).name,
-            mime="video/mp4",
-            type="primary",
-            use_container_width=True,
-        )
-    st.markdown("</div>", unsafe_allow_html=True)
