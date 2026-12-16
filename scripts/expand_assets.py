@@ -2400,6 +2400,43 @@ def _lib_extrude_stat(c: str, dark: bool) -> str:
     return _libsvg(1080, 1920, body)
 
 
+def _lib_db_cylinder(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "db3") + _clay_shell(180, 620, 720, 640, c, 38, "db3")
+    for yy in (1040, 910, 780):
+        body += f'<ellipse cx="540" cy="{yy+44}" rx="200" ry="44" fill="#0B1324" stroke="{c}" stroke-width="4"/>'
+        body += f'<rect x="340" y="{yy-42}" width="400" height="86" fill="#111C33"/>'
+        body += f'<line x1="340" y1="{yy-42}" x2="340" y2="{yy+44}" stroke="{c}" stroke-width="4"/>'
+        body += f'<line x1="740" y1="{yy-42}" x2="740" y2="{yy+44}" stroke="{c}" stroke-width="4"/>'
+        body += f'<ellipse cx="540" cy="{yy-42}" rx="200" ry="44" fill="url(#db3p)" stroke="{c}" stroke-width="4"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_server_rack(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "sr") + _clay_shell(180, 600, 720, 680, c, 36, "sr")
+    for i in range(3):
+        yy = 670 + i * 184
+        body += _clay_shell(240, yy, 600, 144, c, 24, "sr")
+        body += f'<circle cx="300" cy="{yy+72}" r="14" fill="#34D399"/><circle cx="348" cy="{yy+72}" r="14" fill="{c}"/>'
+        body += f'<rect x="410" y="{yy+58}" width="340" height="28" rx="14" fill="#EAF2FF" opacity="0.45"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_mobile_device(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "mb") + _clay_shell(290, 520, 500, 860, c, 54, "mb")
+    body += _clay_shell(326, 610, 428, 680, "#38BDF8", 28, "mb")
+    body += f'<rect x="470" y="556" width="140" height="18" rx="9" fill="#0B1324" stroke="{c}" stroke-width="2"/>'
+    body += f'<circle cx="540" cy="1334" r="18" fill="#FFFFFF" opacity="0.65"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_network_globe(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "nw") + _clay_shell(140, 600, 800, 680, c, 36, "nw")
+    body += f'<circle cx="540" cy="940" r="210" fill="url(#nwp)" stroke="{c}" stroke-width="5"/>'
+    body += f'<ellipse cx="540" cy="940" rx="100" ry="210" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="3"/>'
+    body += f'<ellipse cx="540" cy="940" rx="210" ry="74" fill="none" stroke="#FFFFFF" stroke-opacity="0.55" stroke-width="3"/>'
+    return _libsvg(1080, 1920, body)
+
+
 _COMPACT_LIB_SLUGS = {
     "file_transfer_streams", "warehouse_star_schemas", "sql_execution_plans",
     "python_execution_traces", "audit_compliance_seals", "zero_trust_gates",
@@ -2408,6 +2445,8 @@ _COMPACT_LIB_SLUGS = {
     "callout_annotations", "interactive_cursor_buttons",
     "before_after_slider_cards", "marker_callout_draws", "bento_tile_grids",
     "kinetic_helix_tunnels", "browser_highlighter_demos", "extrude_typography_stats",
+    "claude_ai_agents", "database_cylinders_3d", "server_rack_clusters",
+    "network_vpc_tunnels", "mobile_app_devices", "git_branch_workflows",
 }
 
 
@@ -2444,6 +2483,18 @@ def _pick_category_renderer(slug: str, kind: str):
         return _lib_browser_highlighter
     if slug == "extrude_typography_stats":
         return _lib_extrude_stat
+    if slug == "claude_ai_agents":
+        return _lib_code
+    if slug == "database_cylinders_3d":
+        return _lib_db_cylinder
+    if slug == "server_rack_clusters":
+        return _lib_server_rack
+    if slug == "network_vpc_tunnels":
+        return _lib_network_globe
+    if slug == "mobile_app_devices":
+        return _lib_mobile_device
+    if slug == "git_branch_workflows":
+        return _lib_tree
     if slug in {"logos_brands", "cloud_providers"}:
         return _lib_brand_crest
     if slug in _SPLIT_VS_SLUGS:

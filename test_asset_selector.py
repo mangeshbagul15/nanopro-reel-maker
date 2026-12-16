@@ -182,8 +182,8 @@ def test_extended_10_categories_and_real_brand_badges_indexed():
     import core.asset_selector as selector
 
     rt = json.loads((Path(__file__).resolve().parent / "assets" / "manifest_selector.json").read_text(encoding="utf-8"))
-    assert int(rt.get("total_indexed", 0)) >= 266900
-    assert len(rt.get("categories", {})) >= 264
+    assert int(rt.get("total_indexed", 0)) >= 269600
+    assert len(rt.get("categories", {})) >= 270
 
     indexed = selector._indexed()
     for cat in (
@@ -194,6 +194,8 @@ def test_extended_10_categories_and_real_brand_badges_indexed():
         "callout_annotations", "interactive_cursor_buttons",
         "before_after_slider_cards", "marker_callout_draws", "bento_tile_grids",
         "kinetic_helix_tunnels", "browser_highlighter_demos", "extrude_typography_stats",
+        "claude_ai_agents", "database_cylinders_3d", "server_rack_clusters",
+        "network_vpc_tunnels", "mobile_app_devices", "git_branch_workflows",
     ):
         assert len(indexed.get(cat, [])) >= 16, f"Missing new category {cat} in selector manifest"
 

@@ -1719,6 +1719,8 @@ with center:
             "callout_annotations", "interactive_cursor_buttons",
             "before_after_slider_cards", "marker_callout_draws", "bento_tile_grids",
             "kinetic_helix_tunnels", "browser_highlighter_demos", "extrude_typography_stats",
+            "claude_ai_agents", "database_cylinders_3d", "server_rack_clusters",
+            "network_vpc_tunnels", "mobile_app_devices", "git_branch_workflows",
         }
         a1, a2, a3, a4 = st.columns(4)
         a1.metric("Total Assets (GitHub)", f"{total_idx:,}")

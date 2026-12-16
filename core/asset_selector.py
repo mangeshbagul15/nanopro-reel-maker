@@ -195,6 +195,8 @@ _STRICT_TOPIC_CATEGORIES = frozenset(
         "callout_annotations", "interactive_cursor_buttons",
         "before_after_slider_cards", "marker_callout_draws", "bento_tile_grids",
         "kinetic_helix_tunnels", "browser_highlighter_demos", "extrude_typography_stats",
+        "claude_ai_agents", "database_cylinders_3d", "server_rack_clusters",
+        "network_vpc_tunnels", "mobile_app_devices", "git_branch_workflows",
     }
     | _SCENE_VISUAL_CATEGORIES
 )
@@ -679,36 +681,47 @@ def _font_entry(fonts: List[Dict[str, Any]], rng: random.Random) -> Dict[str, st
     return {"path": str(reg_path), "bold_path": str(bold_path), "name": stem}
 
 
-# Multi-word / brand display mapping from Iconify SVGs in assets/icons_cache/
+# Multi-word / brand & hardware object display mapping from Iconify SVGs in assets/icons_cache/
 _BRAND_SPEC_ORDER: Tuple[Tuple[Tuple[str, ...], str, str], ...] = (
+    (("claude", "anthropic", "coding agent"), "CLAUDE CODE", "anthropic"),
+    (("airflow", "dag", "orchestr", "sod", "eod", "bod"), "AIRFLOW", "airflow"),
     (("snowflake",), "SNOWFLAKE", "snowflake"),
-    (("airflow", "dag", "orchestr"), "AIRFLOW", "airflow"),
+    (("duckdb",), "DUCKDB", "duckdb"),
+    (("bigquery", "bq"), "BIGQUERY", "googlebigquery"),
+    (("databricks", "delta lake"), "DATABRICKS", "databricks"),
+    (("redshift",), "REDSHIFT", "aws-redshift"),
     (("kafka", "stream", "topic", "broker"), "KAFKA", "kafka"),
-    (("spark", "pyspark", "executor"), "APACHE SPARK", "spark"),
+    (("spark", "pyspark", "executor"), "APACHE SPARK", "apache-spark"),
     (("dbt",), "DBT CORE", "dbt"),
     (("python", "dataframe", "pandas"), "PYTHON", "python"),
     (("postgres", "postgresql"), "POSTGRESQL", "postgresql"),
     (("mysql",), "MYSQL", "mysql"),
-    (("sql", "query", "where", "having", "join", "warehouse", "schema", "star", "scd", "table"), "SQL ENGINE", "sql"),
-    (("s3", "bucket"), "AWS S3", "s3"),
-    (("aws", "redshift", "lambda", "glue", "iam"), "AWS CLOUD", "aws"),
-    (("bigquery", "gcp", "google cloud"), "BIGQUERY", "google-cloud"),
+    (("s3", "bucket", "raw", "dms", "glue"), "AWS S3", "aws-s3"),
+    (("aws", "cloud", "lambda", "ec2"), "AWS CLOUD", "aws"),
+    (("gcp", "google cloud"), "BIGQUERY", "google-cloud"),
     (("azure",), "AZURE", "azure"),
     (("power bi", "powerbi", "bi", "analyst", "dashboard"), "POWER BI", "power-bi"),
     (("tableau",), "TABLEAU", "tableau"),
     (("looker",), "LOOKER", "looker"),
-    (("docker", "container"), "DOCKER", "docker"),
+    (("docker", "container"), "DOCKER", "docker-icon"),
     (("kubernetes", "k8s", "pod"), "KUBERNETES", "kubernetes"),
     (("terraform",), "TERRAFORM", "terraform"),
-    (("git", "ci/cd", "cicd", "github", "deploy"), "GITHUB ACTIONS", "github-actions"),
+    (("github", "pull request", "actions", "ci/cd", "cicd"), "GITHUB", "github-actions"),
+    (("git", "branch", "commit", "merge", "repo"), "GIT", "git-icon"),
+    (("api", "rest", "webhook", "endpoint", "graphql"), "REST API", "api-1"),
+    (("mobile", "phone", "ios", "android", "smartphone", "app"), "MOBILE APP", "tablet-smartphone"),
+    (("laptop", "ide", "vs code", "workspace", "browser"), "LAPTOP DEV", "laptop-minimal"),
+    (("server", "rack", "compute", "worker", "host", "node"), "SERVER RACK", "mdi_server"),
+    (("network", "vpn", "sftp", "vpc", "tunnel", "dns", "connect"), "NETWORK", "mdi_network"),
     (("redis", "cache"), "REDIS", "redis"),
     (("mongo", "mongodb", "nosql"), "MONGODB", "mongodb"),
-    (("fastapi", "rest", "api"), "FASTAPI", "fastapi"),
+    (("fastapi",), "FASTAPI", "fastapi"),
     (("grafana", "monitor", "observab"), "GRAFANA", "grafana"),
     (("prometheus",), "PROMETHEUS", "prometheus"),
-    (("pytorch", "llm", "rag", "agent", "neural"), "AI / PYTORCH", "pytorch"),
+    (("pytorch", "llm", "rag", "agent", "neural", "ai"), "AI AGENT", "pytorch"),
     (("linux", "bash", "shell"), "LINUX", "linux-tux"),
-    (("security", "aes", "pii", "encrypt", "audit", "compliance", "zero trust"), "AWS IAM", "iam"),
+    (("security", "aes", "pii", "encrypt", "audit", "compliance", "zero trust", "vault", "shield", "iam", "mask"), "SECURITY", "compliance-shield"),
+    (("database", "db", "oracle", "sql", "warehouse", "schema", "fact", "dim", "table", "dw", "storage"), "DATABASE", "database-check"),
 )
 
 
@@ -720,13 +733,22 @@ def _disk_brand_svgs() -> Tuple[Tuple[str, str], ...]:
     out: List[Tuple[str, str]] = []
     for p in sorted(cache.glob("*.svg")):
         low = p.name.lower()
-        if any(k in low for k in ("logos_", "devicon", "simple-icons")):
+        if "thesvg" in low:
+            continue
+        if any(
+            k in low
+            for k in (
+                "logos_", "devicon", "simple-icons", "warehouse_",
+                "api_", "architecture_", "governance_", "coding_", "lucide_",
+                "fluent-emoji-flat_locked", "cdc_uix",
+            )
+        ):
             out.append((low, f"icons_cache/{p.name}"))
     return tuple(out)
 
 
 def _match_real_brand_badge(query_text: str, topic_text: str, used_paths: set) -> Optional[Dict[str, str]]:
-    """Find a genuine recognizable brand logo SVG from icons_cache matching query or topic."""
+    """Find a genuine recognizable brand/object logo SVG from icons_cache matching query or topic."""
     q_low = f" {query_text.lower()} "
     t_low = f" {topic_text.lower()} "
     disk = _disk_brand_svgs()
@@ -736,18 +758,38 @@ def _match_real_brand_badge(query_text: str, topic_text: str, used_paths: set) -
         for keywords, display_label, file_token in _BRAND_SPEC_ORDER:
             if not any(kw in probe for kw in keywords):
                 continue
-            exact = [
-                rel for fname, rel in disk
-                if file_token in fname and ("logos_" in fname or "devicon" in fname or "simple-icons" in fname)
-            ]
-            logos_first = [rel for rel in exact if "logos_" in rel.lower()]
-            pool = logos_first or exact
+            exact = [rel for fname, rel in disk if file_token in fname]
+            logos_first = [rel for rel in exact if any(k in rel.lower() for k in ("logos_", "fluent-emoji-flat"))]
+            dev_next = [rel for rel in exact if any(k in rel.lower() for k in ("devicon", "simple-icons"))]
+            pool = logos_first or dev_next or exact
             if not pool:
                 continue
             fresh = [rel for rel in pool if rel not in used_paths]
             chosen = fresh[0] if fresh else pool[0]
             return {"path": chosen, "label": display_label}
     return None
+
+
+@lru_cache(maxsize=256)
+def match_node_icon_for_label(label: str, domain: str = "") -> Optional[Dict[str, str]]:
+    """Resolve one crisp Brand/Object SVG + kind hint (`brand`/`db`/`server`/`laptop`/`mobile`/`security`/`git`/`api`/`network`) for a node."""
+    low = f" {str(label or '').lower()} {str(domain or '').lower()} "
+    res = _match_real_brand_badge(low, low, set())
+    if res:
+        return res
+    # Hardware/category default by domain
+    dom_fallbacks = {
+        "databases": "SQL",
+        "data_engineering": "Server Rack",
+        "cloud_devops": "AWS",
+        "security": "Security Shield",
+        "ai_ml": "Claude Code",
+        "python": "Python",
+        "streaming": "Kafka",
+        "web_api": "REST API",
+    }
+    fb = dom_fallbacks.get(domain, "")
+    return _match_real_brand_badge(fb, fb, set()) if fb else None
 
 
 def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequence[str] = (), notes: str = "", archetypes: Sequence[str] = (), variety: bool = False, scene_contexts: Sequence[Mapping[str, Any]] = ()) -> Dict[str, Any]:
@@ -1056,6 +1098,18 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
             ecat = "python_execution_traces"
         elif any(k in sql for k in ("sql", "where", "having", "select", "group by")):
             ecat = "sql_execution_plans"
+        elif any(k in sql for k in ("claude", "anthropic", "ai agent", "coding agent")):
+            ecat = "claude_ai_agents"
+        elif any(k in sql for k in ("postgres", "duckdb", "database", "db", "oracle", "mysql", "cylinder")):
+            ecat = "database_cylinders_3d"
+        elif any(k in sql for k in ("server", "rack", "linux", "worker", "compute", "docker", "kubernetes")):
+            ecat = "server_rack_clusters"
+        elif any(k in sql for k in ("network", "vpc", "vpn", "sftp", "tunnel", "api", "webhook")):
+            ecat = "network_vpc_tunnels"
+        elif any(k in sql for k in ("mobile", "phone", "ios", "android", "smartphone")):
+            ecat = "mobile_app_devices"
+        elif any(k in sql for k in ("git", "branch", "commit", "pull request", "pr")):
+            ecat = "git_branch_workflows"
         elif any(k in sql for k in ("before", "after", "slider", "swipe", "legacy")):
             ecat = "before_after_slider_cards"
         elif any(k in sql for k in ("marker", "obvious", "circle", "secret", "rule", "truth")):

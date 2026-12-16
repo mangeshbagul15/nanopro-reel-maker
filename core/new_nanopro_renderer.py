@@ -114,11 +114,14 @@ def _raster_svg(path: str, width: int, height: int, tint: Optional[str] = None, 
         return None
     if tint and "currentColor" in text:
         text = text.replace("currentColor", tint)
-    elif tint is None and "simple-icons" in Path(path).name.lower():
-        # Monochrome simple-icons often ship with dark #000 / currentColor fills.
-        text = text.replace("currentColor", "#F1F5F9")
-        if "fill=" not in text.lower():
-            text = text.replace("<path ", '<path fill="#F1F5F9" ')
+    elif tint is None:
+        fn_low = Path(path).name.lower()
+        is_multi = any(k in fn_low for k in ("logos_", "thesvg-color", "fluent-emoji-flat", "devicon"))
+        is_mono = any(k in fn_low for k in ("simple-icons", "lucide_", "architecture_", "governance_", "api_", "coding_", "cdc_"))
+        if is_mono and not is_multi:
+            text = text.replace("currentColor", "#F1F5F9")
+            if "fill=" not in text.lower():
+                text = text.replace("<path ", '<path fill="#F1F5F9" ')
     if strip_text:
         text = re.sub(r"<g\b[^>]*>(?:(?!</g>).)*?<text\b[^>]*>.*?</text>\s*</g>", "", text, flags=re.DOTALL)
         text = re.sub(r"<text\b[^>]*>.*?</text>", "", text, flags=re.DOTALL)
@@ -162,6 +165,42 @@ def _paste_scaled(img: Image.Image, art: Optional[Image.Image], cx: int, cy: int
     base = img.convert("RGBA")
     base.alpha_composite(art, (int(cx - art.width / 2), int(cy - art.height / 2)))
     return base if img.mode == "RGBA" else base.convert("RGB")
+
+
+def _draw_card_node_badge(
+    img: Image.Image,
+    label: str,
+    cx: int,
+    cy: int,
+    size: int,
+    ring_color: tuple[int, int, int],
+    domain: str = "",
+    allow_domain_fallback: bool = True,
+) -> tuple[Image.Image, bool]:
+    """Render one crisp Brand/Infrastructure SVG inside a frosted badge at (cx, cy)."""
+    try:
+        from core.asset_selector import match_node_icon_for_label
+
+        hit = match_node_icon_for_label(label, domain if allow_domain_fallback else "")
+    except Exception:
+        hit = None
+    if not hit or not hit.get("path"):
+        return img, False
+    art = _raster_svg(hit["path"], size, size, tint=None)
+    if art is None:
+        return img, False
+    # Check if opaque icon pixels are dark-ink (e.g. Kafka, GitHub Octocat) so the circular pill uses bright silver-white backing
+    opaque = [px[:3] for px in art.getdata() if px[3] > 64]
+    if not opaque:
+        return img, False
+    avg_lum = sum((r + g + b) / 3.0 for r, g, b in opaque) / len(opaque)
+    pill_fill = (232, 240, 250, 245) if avg_lum < 95 else (18, 28, 48, 235)
+    r = size // 2 + 5
+    base = img.convert("RGBA")
+    d = ImageDraw.Draw(base, "RGBA")
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=pill_fill, outline=(*ring_color, 220), width=2)
+    out = _paste_scaled(base, art, cx, cy, target_w=size, alpha=250)
+    return (out if img.mode == "RGBA" else out.convert("RGB")), True
 
 
 def _fit(text: str, limit: int = 24) -> str:
@@ -1409,13 +1448,15 @@ def _draw_star_hub_card(
         txt_c = white if sat_focus else (_blend(white, muted, 0.35) if not sat_fut else _blend(muted, bg0, 0.25))
         d.text((sx, sy), _fit_pixels(d, sat_raw[si], nf, sw - 16, 22), anchor="mm", font=nf, fill=txt_c)
 
-    # Draw central Fact Hub cylinder/badge on top of spoke center
+    # Draw central Fact Hub cylinder/badge on top of spoke center + optional DB/Warehouse icon
     cw, ch = int((x1 - x0) * 0.38), int(height * .088)
     img = _draw_3d_cylinder(
         img, cx, cy, cw + (8 if hub_focus else 0), ch + (4 if hub_focus else 0),
         a1 if hub_focus else _blend(a1, bg0, 0.20), _shade(a1, 0.52 if hub_focus else 0.32),
         center_lbl, "CENTRAL HUB", font_fn=font_fn, width=width,
     )
+    icon_sz = max(20, int(width * .032))
+    img, _ = _draw_card_node_badge(img, center_lbl, cx, cy - ch // 2 - icon_sz // 2 - 2, icon_sz, a1, domain="databases", allow_domain_fallback=True)
     return img
 
 
@@ -1469,6 +1510,14 @@ def _draw_normalized_chain_card(
             edge_col = col if not future else _blend(bg0, muted, 0.35)
             d.line((prev_cx, prev_y + tier_h, prev_cx, ty + tier_h // 2), fill=edge_col, width=4 if focused else 3)
             d.line((prev_cx, ty + tier_h // 2, tx - tw // 2, ty + tier_h // 2), fill=edge_col, width=4 if focused else 3)
+            # Animated flow packet dot along hop connector
+            pkt_t = (p * 1.6 + i * 0.28) % 1.0
+            if pkt_t < 0.6:
+                ky = int(prev_y + tier_h + (ty + tier_h // 2 - (prev_y + tier_h)) * (pkt_t / 0.6))
+                d.ellipse((prev_cx - 4, ky - 4, prev_cx + 4, ky + 4), fill=white)
+            else:
+                kx = int(prev_cx + (tx - tw // 2 - prev_cx) * ((pkt_t - 0.6) / 0.4))
+                d.ellipse((kx - 4, ty + tier_h // 2 - 4, kx + 4, ty + tier_h // 2 + 4), fill=white)
             hop_txt = f"{i}-HOP"
             d.text((prev_cx + 12, (prev_y + tier_h + ty + tier_h // 2) // 2), hop_txt, anchor="lm", font=hop_font, fill=col if not future else muted)
 
@@ -1481,9 +1530,12 @@ def _draw_normalized_chain_card(
             _shade(col, 0.58 if focused else 0.22),
             radius=16, depth=9 if focused else 4, shadow_blur=8,
         )
+        icon_sz = max(16, min(26, int(tier_h * 0.52)))
+        img, drew_ic = _draw_card_node_badge(img, lbl, tx - tw // 2 + icon_sz // 2 + 12, ty + tier_h // 2, icon_sz, col, allow_domain_fallback=False)
         d = ImageDraw.Draw(img)
         txt_col = white if focused else (_blend(white, muted, 0.38) if not future else _blend(muted, bg0, 0.28))
-        d.text((tx, ty + tier_h // 2), _fit_pixels(d, f"L{i + 1}: {lbl}", lbl_font, tw - 22, 28), anchor="mm", font=lbl_font, fill=txt_col)
+        pad_l = (icon_sz + 14) if drew_ic else 0
+        d.text((tx + pad_l // 2, ty + tier_h // 2), _fit_pixels(d, f"L{i + 1}: {lbl}", lbl_font, tw - 22 - pad_l, 28), anchor="mm", font=lbl_font, fill=txt_col)
         prev_cx, prev_y = tx, ty
     return img
 
@@ -1536,8 +1588,12 @@ def _draw_side_by_side_vs_card(
         tf = font_fn(max(11, int(width * .0115)), True)
         d.text((col_x + col_w // 2, top_y + 24), tag_label, anchor="mm", font=tf, fill=accent_c)
         d.line((col_x + 20, top_y + 44, col_x + col_w - 20, top_y + 44), fill=(*accent_c, 160), width=2)
-        bf_lines, b_font, b_lh, _ = _fit_text_block(d, font_fn, txt, max(17, int(width * .0185)), col_w - 28, col_y1 - top_y - 76, 4, 1.0)
-        by_mid = (top_y + 48 + col_y1) // 2 - (len(bf_lines) - 1) * b_lh / 2
+        col_ic_sz = max(22, int(width * .034))
+        img, has_col_ic = _draw_card_node_badge(img, txt, col_x + col_w // 2, top_y + 72, col_ic_sz, accent_c, allow_domain_fallback=False)
+        d = ImageDraw.Draw(img)
+        txt_top = top_y + (98 if has_col_ic else 48)
+        bf_lines, b_font, b_lh, _ = _fit_text_block(d, font_fn, txt, max(17, int(width * .0185)), col_w - 28, col_y1 - txt_top - 18, 4, 1.0)
+        by_mid = (txt_top + col_y1) // 2 - (len(bf_lines) - 1) * b_lh / 2
         for bi, bl in enumerate(bf_lines):
             d.text((col_x + col_w // 2, by_mid + bi * b_lh), bl, anchor="mm", font=b_font, fill=white if focused else _blend(white, muted, 0.28))
 
@@ -1687,14 +1743,22 @@ def _draw_file_transfer_card(
         rr = box_w // 2 + int(16 * ((pkt_phase - 0.78) / 0.22))
         d.ellipse((dst_cx - rr, mid_y - rr, dst_cx + rr, mid_y + rr), outline=(*a3, 185), width=3)
 
-    lbl_f = font_fn(max(13, int(width * .0145)), True)
-    src_lines, sf, slh, _ = _fit_text_block(d, font_fn, src_label, max(14, int(width * .015)), box_w - 16, box_h - 18, 2, 1.0)
-    sy0 = mid_y - (len(src_lines) - 1) * slh / 2
+    # Embed crisp Source & Target Brand/Object badges right inside both boxes (1-2 clear icons + animated packet flow)
+    ic_sz = max(22, int(width * .038))
+    dom = str(vd.get("domain") or "")
+    img, src_has_ic = _draw_card_node_badge(img, src_label, src_cx, mid_y - box_h // 2 + ic_sz // 2 + 12, ic_sz, a1, domain=dom, allow_domain_fallback=True)
+    img, dst_has_ic = _draw_card_node_badge(img, dst_label, dst_cx, mid_y - box_h // 2 + ic_sz // 2 + 12, ic_sz, a3 if dst_focus else a2, domain="databases", allow_domain_fallback=True)
+    d = ImageDraw.Draw(img)
+
+    src_ty = mid_y + (ic_sz // 3 if src_has_ic else 0)
+    src_lines, sf, slh, _ = _fit_text_block(d, font_fn, src_label, max(13, int(width * .014)), box_w - 16, box_h - (ic_sz + 18 if src_has_ic else 18), 2, 1.0)
+    sy0 = src_ty - (len(src_lines) - 1) * slh / 2
     for si, sl in enumerate(src_lines):
         d.text((src_cx, sy0 + si * slh), sl, anchor="mm", font=sf, fill=white)
 
-    dst_lines, df, dlh, _ = _fit_text_block(d, font_fn, dst_label, max(14, int(width * .015)), box_w - 16, box_h - 18, 2, 1.0)
-    dy0 = mid_y - (len(dst_lines) - 1) * dlh / 2
+    dst_ty = mid_y + (ic_sz // 3 if dst_has_ic else 0)
+    dst_lines, df, dlh, _ = _fit_text_block(d, font_fn, dst_label, max(13, int(width * .014)), box_w - 16, box_h - (ic_sz + 18 if dst_has_ic else 18), 2, 1.0)
+    dy0 = dst_ty - (len(dst_lines) - 1) * dlh / 2
     for di, dl in enumerate(dst_lines):
         d.text((dst_cx, dy0 + di * dlh), dl, anchor="mm", font=df, fill=white)
 
@@ -3182,10 +3246,18 @@ def _render_topic_stage(
                 sync_font = font(max(9, int(width*.009)), True)
                 sync_text = _fit_pixels(d, str(word_sync.get("term")), sync_font, int(width * .14), 28)
                 d.text((x-box_w//2+int(width*.08), y-box_h//2-int(height*.020)), sync_text, anchor="mm", font=sync_font, fill=white)
-            d.ellipse((x-box_w//2+9,y-6,x-box_w//2+21,y+6),fill=color)
-            node_font=font(max(12,int(width*.012)),focused)
-            node_label=_fit_pixels(d,str(node.get("label") or "Stage"),node_font,box_w-24,20)
-            d.text((x+5,y),node_label,anchor="mm",font=node_font,fill=white)
+            stage_lbl = str(node.get("label") or "Stage")
+            n_ic_sz = max(14, min(18, int(box_h * 0.44)))
+            ic_cx = x - box_w // 2 + n_ic_sz // 2 + 8
+            img, drew_n_ic = _draw_card_node_badge(img, stage_lbl, ic_cx, y, n_ic_sz, color, allow_domain_fallback=False)
+            d = ImageDraw.Draw(img)
+            if not drew_n_ic:
+                d.ellipse((x - box_w // 2 + 9, y - 6, x - box_w // 2 + 21, y + 6), fill=color)
+            node_font = font(max(11, int(width * .0115)), focused)
+            text_left = (ic_cx + n_ic_sz // 2 + 8) if drew_n_ic else (x - box_w // 2 + 26)
+            avail_w = max(24, (x + box_w // 2 - 6) - text_left)
+            node_label = _fit_pixels(d, stage_lbl, node_font, avail_w, 20)
+            d.text((text_left, y), node_label, anchor="lm", font=node_font, fill=white)
             payload=str(node.get("payload") or node.get("detail") or "")
             lower_gap = min((other_y - y - box_h for _, other_y in positions.values() if other_y > y), default=height)
             used_lower = 0

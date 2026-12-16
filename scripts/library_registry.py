@@ -358,6 +358,12 @@ GROUPS: list[tuple[str, list[tuple[str, str, list[str]]]]] = [
         ("kinetic_helix_tunnels", "overlay", ["helix", "tunnel", "3d", "depth", "orbit", "stream", "wireframe"]),
         ("browser_highlighter_demos", "frame", ["browser", "github", "repo", "highlighter", "yellow", "stars", "promo", "demo"]),
         ("extrude_typography_stats", "textart", ["extrude", "3d", "typography", "stat", "counter", "number", "bold"]),
+        ("claude_ai_agents", "node", ["claude", "anthropic", "ai", "agent", "coding", "sql", "python", "copilot"]),
+        ("database_cylinders_3d", "node", ["database", "db", "cylinder", "postgres", "oracle", "duckdb", "mysql", "warehouse"]),
+        ("server_rack_clusters", "node", ["server", "rack", "linux", "compute", "worker", "docker", "kubernetes", "cluster"]),
+        ("network_vpc_tunnels", "diagram", ["network", "vpc", "vpn", "sftp", "tunnel", "api", "gateway", "connectivity"]),
+        ("mobile_app_devices", "frame", ["mobile", "phone", "ios", "android", "device", "client", "app", "responsive"]),
+        ("git_branch_workflows", "flow", ["git", "github", "branch", "pr", "merge", "cicd", "commit", "version"]),
     ]),
     ("Community, Career & Creator Growth", [
         ("resume_sections", "card", ["resume", "cv", "career", "section"]),

@@ -411,6 +411,37 @@ def test_six_reference_video_cards_animate_cleanly():
         assert changed >= 180, f"{vm} changed too few pixels ({changed})"
 
 
+def test_brand_and_hardware_object_badges_resolve_and_render_inside_cards():
+    import core.asset_selector as selector
+
+    for probe in (
+        "Claude Code", "Apache Airflow", "AWS S3", "Snowflake", "Database",
+        "REST API", "Git Branch", "Server Rack", "Network VPN",
+        "DuckDB", "BigQuery", "Kafka", "Docker", "Kubernetes", "Python", "Mobile App", "Laptop", "Security",
+    ):
+        hit = selector.match_node_icon_for_label(probe)
+        assert hit and hit.get("path"), f"Missing brand/object SVG icon for {probe}"
+
+    base_pal = ["#060912", "#0f172a", "#38bdf8", "#a855f7", "#34d399"]
+    sc = {
+        "title": "AWS S3 to Snowflake",
+        "duration": 3.5,
+        "_voice_beat_index": 1,
+        "visual_data": {
+            "topic": "AWS S3 -> Snowflake Pipeline",
+            "domain": "data_engineering",
+            "visual_mode": "file_transfer",
+            "archetype": "pipeline",
+            "palette": base_pal,
+            "blocks": [{"label": "AWS S3 Bucket"}, {"label": "Airflow DAG"}, {"label": "Snowflake DW"}],
+        },
+        "beats": [{"focus_id": "A"}, {"focus_id": "B"}, {"focus_id": "C"}],
+    }
+    im = _topic_canvas(sc, 0.54, 1, 4, 540, 960)
+    assert im.mode == "RGB" and im.getbbox() is not None
+
+
+
 
 
 
