@@ -504,6 +504,43 @@ def test_llm_complete_falls_back_to_claude_and_preserves_runtime_keys(monkeypatc
     assert cfg.MISTRAL_API_KEY == "m1"
 
 
+def test_same_topic_three_runs_generate_distinct_cards_and_assets(monkeypatch):
+    import tempfile
+    import core.new_nanopro_flow as flow
+
+    tmp_hist = Path(tempfile.mkdtemp(prefix="np_var_")) / "topic_variation_history.json"
+    monkeypatch.setattr(flow, "_variation_history_path", lambda: tmp_hist)
+    monkeypatch.setattr(flow, "_MEMORY_VARIATION_HISTORY", {})
+    # Mock LLM offline cleanly to ensure even fallback planner varies every run
+    monkeypatch.setattr(flow, "_llm_plan_scenes", lambda *_a, **_kw: None)
+
+    topic = "Apache Kafka Real-Time Streaming Pipeline for E-commerce Orders"
+    runs = [
+        flow.generate_new_timeline(topic, duration_mode="smooth", variation_run=None)
+        for _ in range(3)
+    ]
+    assert [r["meta_director"]["variation_run"] for r in runs] == [1, 2, 3]
+    assert len({r["render_seed"] for r in runs}) == 3
+
+    mode_seqs = [
+        tuple((sc.get("visual_data") or {}).get("visual_mode") or (sc.get("visual_data") or {}).get("layout") for sc in r["scenes"])
+        for r in runs
+    ]
+    assert len(set(mode_seqs)) == 3, f"Expected 3 distinct card sequences, got: {mode_seqs}"
+
+    bg_seqs = [
+        tuple((sc.get("visual_data") or {}).get("background") for sc in r["scenes"])
+        for r in runs
+    ]
+    assert len(set(bg_seqs)) == 3, "Background assets should vary across repeated runs on same topic"
+
+    # Zero consecutive identical content visual_mode inside the same reel
+    for seq in mode_seqs:
+        mid = [m for m in seq[1:-1] if m]
+        assert all(a != b for a, b in zip(mid, mid[1:])), f"Consecutive duplicate card inside reel: {mid}"
+
+
+
 
 
 

@@ -369,6 +369,7 @@ def build_blueprint(
     model: str = "auto_topic_matched",
     notes: str = "",
     viral_context: Optional[Dict[str, Any]] = None,
+    variation_run: Optional[int] = None,
 ) -> Dict[str, Any]:
     topic = " ".join(str(topic or "").split())
     if not topic:
@@ -384,9 +385,10 @@ def build_blueprint(
         format_ratio=format_ratio,
         notes=notes,
         viral_context=viral_context,
+        variation_run=variation_run,
     )
     ai_status = get_ai_director_status()
-    if ai_status.startswith(("gemini:", "groq:")):
+    if ai_status.startswith(("gemini:", "groq:", "claude:", "openrouter:", "mistral:")):
         emit(stage="blueprint", progress=12, message=f"AI Director content generated via {ai_status}")
     else:
         emit(stage="blueprint", progress=12, message=f"AI Director fallback active: {ai_status}")
@@ -398,6 +400,7 @@ def build_blueprint(
     validate_new_timeline(timeline)
 
     total = sum(float(sc.get("duration", 0.0)) for sc in timeline.get("scenes", []))
+    v_run = int((timeline.get("meta_director") or {}).get("variation_run") or 0)
     timeline["total_duration_sec"] = round(total, 2)
     timeline["duration_mode"] = str(duration_mode or "auto")
     timeline["topic"] = topic
@@ -408,7 +411,7 @@ def build_blueprint(
     emit(
         stage="blueprint",
         progress=15,
-        message=f"Blueprint ready · {len(timeline['scenes'])} scenes · {total:.1f}s · {time.perf_counter() - t0:.2f}s",
+        message=f"Blueprint ready (Variation #{v_run}) · {len(timeline['scenes'])} scenes · {total:.1f}s · {time.perf_counter() - t0:.2f}s",
     )
     return timeline
 

@@ -5,10 +5,12 @@ These helpers deliberately avoid API calls and shared Classic Studio behavior.
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import re
 import sys
-from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from core.asset_selector import (
     MOTION_PRIMITIVES,
@@ -273,18 +275,23 @@ def _topic_risk(topic: str, terms: Sequence[str]) -> str:
     return f"Check {found} before production rollout" if found else ""
 
 
-def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes: str = "", tone: Mapping[str, Any] | None = None) -> Dict[str, Any]:
+def _inject_assets(
+    scenes: List[Dict[str, Any]],
+    topic: str,
+    domain: str,
+    notes: str = "",
+    tone: Mapping[str, Any] | None = None,
+    variation_run: int = 0,
+) -> Dict[str, Any]:
     """Attach manifest-selected assets to every scene.
 
-    Deterministic per topic, so the same topic always renders the same reel while
-    a different topic renders a different one. Assets come from
-    ``core.asset_selector`` (read from ``assets/manifest.json``). When ``tone`` is
-    supplied its brightness/accent cues override the selected palette's
-    background, surface and accent stops (the domain primary/secondary stay).
+    When ``variation_run`` > 0, each generation of the same topic rotates
+    through distinct dark backgrounds, color palettes, 3D motions, icons, and
+    presentation frame treatments so repeated runs produce genuinely fresh visuals.
     """
     roles = ["trap" if scene.get("risk_alerts") else str(scene.get("role") or "content") for scene in scenes]
     archetypes = [str((scene.get("visual_data") or {}).get("archetype") or "") for scene in scenes]
-    variety = bool((tone or {}).get("variety"))
+    variety = bool((tone or {}).get("variety")) or int(variation_run or 0) > 0
     scene_contexts = [
         {
             "title": str((scene.get("visual_data") or {}).get("title") or scene.get("title") or ""),
@@ -303,6 +310,7 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
         archetypes=archetypes,
         variety=variety,
         scene_contexts=scene_contexts,
+        variation_seed=int(variation_run or 0),
     )
     palette = selection["palette"]
     palette_list = [palette[k] for k in ("base", "surface", "primary", "secondary", "accent")]
@@ -318,7 +326,7 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
     brand_badges = selection.get("brand_badges") or []
     extended_visuals = selection.get("extended_visuals") or []
     clay_sprites = selection.get("clay_3d") or []
-    style_offset = _style_rotation(notes, variety)
+    style_offset = _style_rotation(notes, variety) + int(variation_run or 0)
     used_primitives: set = set()
     for idx, scene in enumerate(scenes):
         data = scene.setdefault("visual_data", {})
@@ -726,7 +734,7 @@ def _valid_scene_plan_response(text: str, expected_count: int | None = None) -> 
     )
 
 
-def _llm_complete(prompt: str) -> str:
+def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
     """Return a validated scene-plan JSON response, trying Gemini -> Groq -> Claude -> OpenRouter -> Mistral."""
     _set_ai_director_status("starting")
     try:
@@ -791,7 +799,7 @@ def _llm_complete(prompt: str) -> str:
                     req_kw: Dict[str, Any] = {
                         "model": model,
                         "messages": [{"role": "user", "content": prompt}],
-                        "temperature": 0.2,
+                        "temperature": float(temperature),
                         "max_completion_tokens": 8192,
                         "timeout": 30,
                         "response_format": {"type": "json_object"},
@@ -826,7 +834,7 @@ def _llm_complete(prompt: str) -> str:
                             json={
                                 "model": cmodel,
                                 "max_tokens": 8192,
-                                "temperature": 0.2,
+                                "temperature": float(temperature),
                                 "messages": [{"role": "user", "content": prompt + "\n\nReturn ONLY raw JSON."}],
                             },
                             timeout=30,
@@ -861,7 +869,7 @@ def _llm_complete(prompt: str) -> str:
                         json={
                             "model": om,
                             "messages": [{"role": "user", "content": prompt}],
-                            "temperature": 0.2,
+                            "temperature": float(temperature),
                             "max_tokens": 8192,
                         },
                         timeout=30,
@@ -894,7 +902,7 @@ def _llm_complete(prompt: str) -> str:
                         json={
                             "model": mm,
                             "messages": [{"role": "user", "content": prompt}],
-                            "temperature": 0.2,
+                            "temperature": float(temperature),
                             "max_tokens": 8192,
                             "response_format": {"type": "json_object"},
                         },
@@ -923,6 +931,14 @@ def _llm_complete(prompt: str) -> str:
     return ""
 
 
+_CREATIVE_VARIATION_ANGLES: Tuple[str, ...] = (
+    "Lead with real-world failure/cost shock, then interactive data/file flow, laptop demo & bento summary.",
+    "Lead with before-vs-after transformation, spotlight highlighter rules, 3D stat extrusion & architecture layers.",
+    "Lead with architectural comparison & trade-offs, live page-scroll walkthrough, parallel tunnel & side-by-side cards.",
+    "Lead with production incident / edge-case trap, interactive metric benchmarks, GitHub/browser highlight & code check.",
+)
+
+
 def _llm_plan_scenes(
     topic: str,
     scene_count: int,
@@ -931,6 +947,8 @@ def _llm_plan_scenes(
     notes: str = "",
     intent: Mapping[str, Any] | None = None,
     viral_context: Mapping[str, Any] | None = None,
+    variation_run: int = 0,
+    avoid_modes: Sequence[str] = (),
 ) -> Optional[List[Dict[str, Any]]]:
     """Ask the AI Director to author the real content for ``scene_count`` scenes.
 
@@ -997,6 +1015,13 @@ def _llm_plan_scenes(
             intent_lines += f"VIEWER COMMENT REPLY: Directly address and answer this viewer question right in Scene 1: '{v_cmt[:160]}'.\n"
         if v_plat:
             intent_lines += f"TARGET PLATFORM: Optimize pacing and closing takeaway for {v_plat}.\n"
+    if int(variation_run or 0) >= 1:
+        v_idx = int(variation_run) - 1
+        angle_hint = _CREATIVE_VARIATION_ANGLES[v_idx % len(_CREATIVE_VARIATION_ANGLES)]
+        intent_lines += f"CREATIVE VARIATION #{variation_run}: Use a FRESH narrative framing, examples, and visual card variety! {angle_hint}\n"
+        if avoid_modes:
+            prev_seq = ", ".join(str(m or "auto") for m in list(avoid_modes)[:8])
+            intent_lines += f"AVOID REPEATING PREVIOUS RUN SEQUENCE ({prev_seq}) — assign diverse visual_mode cards across scenes.\n"
 
     prompt = (
         "You are NanoPro, a script writer for 9:16 vertical tech reels (Reels / Shorts).\n"
@@ -1012,7 +1037,7 @@ def _llm_plan_scenes(
         + (pacing + "\n" if pacing else "")
         + intent_lines
         + "Return STRICT JSON only, no markdown:\n"
-        '{"scenes":[{"title":"..","subtitle":"..","visual_mode":"auto|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
+        '{"scenes":[{"title":"..","subtitle":"..","visual_mode":"auto|file_transfer|bento_grid|laptop_demo|before_after_slider|marker_draw|tunnel_helix|browser_highlight|extrude_stat|page_scroll|code_snippet|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
         '"metrics":[{"label":"Full Scan","value":420,"unit":"ms","tone":"warn"}],'
         '"table_rows":[{"cols":["T-801","104","12900","MATCH"],"match":true}],'
         '"narration":"..","narration_hinglish":"..",'
@@ -1024,7 +1049,7 @@ def _llm_plan_scenes(
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
         "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
         "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
-        "- visual_mode: Choose the card that LITERALLY draws what the voiceover explains (never reuse the same visual_mode consecutively unless needed). Use 'star_hub' for Star Schema / central hub + direct spokes, 'normalized_chain' for Snowflake Schema / normalized multi-hop hierarchy / lineage depth, 'side_by_side_vs' for A vs B choice or tradeoff comparison, 'metric_bars' for speed/latency/join/storage performance impact (include 'metrics'), 'sql_table' for SQL row filtering/scans, 'venn' ONLY for SQL JOIN set overlap (INNER/LEFT/RIGHT/FULL JOIN), 'tree' for B-Tree/JSON trees, 'funnel' for stage drop-off or % SLA, 'mistake_diff' ONLY when blocks[0]=bad pattern and blocks[1]=exact fix."
+        "- visual_mode: Vary visual cards across scenes (NEVER use the same visual_mode twice in adjacent scenes). Use modern interactive cards freely: 'file_transfer' (data/packet sync), 'laptop_demo' (live UI/tool demo), 'before_after_slider' (before vs after fix), 'bento_grid' (3-4 core pillars/toolkit), 'marker_draw' (key insight/secret), 'tunnel_helix' (scale/parallel processing), 'extrude_stat' (3D big number/metric highlight), 'page_scroll' (config/spec walkthrough), 'browser_highlight' (docs/repo/query plan spotlight), 'code_snippet' (real SQL/Python lines), 'star_hub' (hub/star schema), 'normalized_chain' (multi-hop pipeline/lineage), 'side_by_side_vs' (A vs B comparison), 'metric_bars' (benchmark bars), 'sql_table' (SQL row scan), 'venn' (ONLY SQL JOIN set overlap), 'tree' (B-Tree/JSON tree), 'funnel' (pipeline funnel/SLA), 'mistake_diff' (bad pattern vs exact fix)."
         + length_rule + narration_rule + "\n"
         "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
         "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
@@ -1034,7 +1059,9 @@ def _llm_plan_scenes(
         "JSON only."
     )
 
-    obj = _parse_json_object(_llm_complete(prompt))
+    llm_temp = 0.2 if int(variation_run or 0) <= 0 else min(0.75, 0.45 + 0.08 * ((int(variation_run) - 1) % 4))
+    raw_llm = _llm_complete(prompt, temperature=llm_temp) if len(inspect.signature(_llm_complete).parameters) >= 2 else _llm_complete(prompt)
+    obj = _parse_json_object(raw_llm)
     if not obj:
         if get_ai_director_status().startswith(("gemini:", "groq:", "claude:", "openrouter:", "mistral:")):
             _set_ai_director_status("provider_returned_invalid_json")
@@ -1372,11 +1399,40 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
         scene["duration"] = round(max(2.0, words / 2.4), 2)
 
 
-def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
-    """Align each scene's rendered visual_mode and layout with what the voice actually says."""
+_CREATIVE_CARD_POOL: Tuple[str, ...] = (
+    "file_transfer",
+    "bento_grid",
+    "laptop_demo",
+    "before_after_slider",
+    "marker_draw",
+    "tunnel_helix",
+    "extrude_stat",
+    "page_scroll",
+    "browser_highlight",
+    "normalized_chain",
+    "side_by_side_vs",
+)
+
+_LOCKED_SEMANTIC_MODES = {"star_hub", "normalized_chain", "venn", "sql_table", "tree", "metric_bars"}
+
+
+def _resolve_meaning_visuals(
+    scenes: List[Dict[str, Any]],
+    variation_run: int = 0,
+    avoid_modes: Sequence[str] = (),
+) -> None:
+    """Align each scene's rendered visual_mode and layout with what the voice actually says.
+
+    When ``variation_run`` > 0, flexible scenes rotate across our 11+ animated
+    modern cards (skipping adjacent repeats and previous-run slots in ``avoid_modes``)
+    while preserving strict semantic locks (star_hub, venn, sql_table, tree, metric_bars).
+    """
     used_layouts = {str((sc.get("visual_data") or {}).get("layout") or "") for sc in scenes}
     total = len(scenes)
     prev_vm = ""
+    used_vms: set[str] = set()
+    var_run = max(0, int(variation_run or 0))
+    avoid_list = [str(x or "").strip().lower() for x in (avoid_modes or ())]
     for idx, sc in enumerate(scenes):
         vd = sc.setdefault("visual_data", {})
         role = str(sc.get("role") or "content").lower()
@@ -1387,6 +1443,7 @@ def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
         probe = f"{title} {sub} {narr} {' '.join(blocks)}".lower()
         cur_vm = str(vd.get("visual_mode") or "").strip().lower()
         cur_layout = str(vd.get("layout") or "").strip().lower()
+        prev_slot_vm = avoid_list[idx] if idx < len(avoid_list) else ""
 
         # Never force a bash terminal log view onto non-log conceptual scenes.
         has_log_intent = any(k in probe for k in ("log", "trace", "error", "debug", "bash", "cli", "terminal", "crash", "oom", "alert", "monitor"))
@@ -1511,13 +1568,17 @@ def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
                 vd["layout"] = replacement
                 vd["archetype"] = replacement
 
+        is_strict_lock = False
         if not inferred:
             if is_star_structure and not is_perf_compare:
                 inferred = "star_hub"
+                is_strict_lock = True
             elif is_norm_structure and not is_perf_compare:
                 inferred = "normalized_chain"
+                is_strict_lock = True
             elif is_set_join:
                 inferred = "venn"
+                is_strict_lock = True
             elif is_before_after and prev_vm != "before_after_slider":
                 inferred = "before_after_slider"
             elif is_browser_hl and prev_vm != "browser_highlight":
@@ -1538,6 +1599,7 @@ def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
                 inferred = "file_transfer"
             elif is_perf_compare and prev_vm != "metric_bars":
                 inferred = "metric_bars"
+                is_strict_lock = True
                 lbl_a = (blocks[0] if blocks else "Star Schema")[:18]
                 lbl_b = (blocks[1] if len(blocks) > 1 else "Normalized")[:18]
                 vd["metrics"] = [
@@ -1547,8 +1609,47 @@ def _resolve_meaning_visuals(scenes: List[Dict[str, Any]]) -> None:
             elif is_tradeoff_vs and prev_vm != "side_by_side_vs":
                 inferred = "side_by_side_vs"
 
+        if var_run >= 1 and not is_strict_lock and inferred not in _LOCKED_SEMANTIC_MODES:
+            # Build ordered candidate pool tailored by topic signals + rotated by variation_run
+            matched_cands: List[str] = []
+            for flag, mode_name in (
+                (is_before_after, "before_after_slider"),
+                (is_browser_hl, "browser_highlight"),
+                (is_laptop_demo, "laptop_demo"),
+                (is_page_scroll, "page_scroll"),
+                (is_marker, "marker_draw"),
+                (is_bento, "bento_grid"),
+                (is_tunnel, "tunnel_helix"),
+                (is_extrude, "extrude_stat"),
+                (is_file_transfer, "file_transfer"),
+                (is_tradeoff_vs, "side_by_side_vs"),
+                (bool(code_line), "code_snippet"),
+            ):
+                if flag and mode_name not in matched_cands:
+                    matched_cands.append(mode_name)
+            if inferred and inferred not in matched_cands:
+                matched_cands.insert(0, inferred)
+
+            rot = (var_run * 3 + idx * 2) % len(_CREATIVE_CARD_POOL)
+            rotated_creative = list(_CREATIVE_CARD_POOL[rot:] + _CREATIVE_CARD_POOL[:rot])
+            if bool(code_line) and "code_snippet" not in rotated_creative:
+                rotated_creative.insert(1, "code_snippet")
+            combined_pool = matched_cands + [m for m in rotated_creative if m not in matched_cands]
+
+            # On Run 1, prefer first semantic match if valid & unused; on Run 2+, rotate away from previous run's slot!
+            should_rotate_away = (not inferred) or (prev_slot_vm and inferred == prev_slot_vm) or (inferred == prev_vm) or (var_run >= 2 and len(matched_cands) > 1)
+            if should_rotate_away:
+                picked = (
+                    next((m for m in combined_pool if m != prev_vm and m != prev_slot_vm and m not in used_vms), None)
+                    or next((m for m in combined_pool if m != prev_vm and m != prev_slot_vm), None)
+                    or next((m for m in combined_pool if m != prev_vm), None)
+                    or combined_pool[0]
+                )
+                inferred = picked
+
         if inferred:
             vd["visual_mode"] = inferred
+            used_vms.add(inferred)
         prev_vm = inferred
 
 
@@ -1677,11 +1778,14 @@ def route_scene_layout(
     prefer_compare: bool = False,
     used_layouts: set[str] | None = None,
     prev_layout: str = "",
+    variation_offset: int = 0,
 ) -> str:
     """Choose a visual layout from the scene's narrative job, not its topic.
 
-    Keeps layouts strictly unique across the first 13 scenes and avoids adjacent
-    repeats when dynamic deep topics expand to 14–18 micro-scenes.
+    Keeps layouts strictly unique across the first 13 scenes, avoids adjacent
+    repeats when dynamic deep topics expand to 14–18 micro-scenes, and rotates
+    preferred order when ``variation_offset`` > 0 so repeated runs on the same
+    topic explore fresh compositions.
     """
     text = f"{stage} {narration}".lower()
     used = used_layouts if used_layouts is not None else set()
@@ -1695,6 +1799,11 @@ def route_scene_layout(
         preferred = ("dag_flow_pipeline", "pipeline", "hub", "layers")
     else:
         preferred = ("step_timeline_card", "timeline", "layers", "radar", "hub", "compare")
+
+    v_off = abs(int(variation_offset or 0))
+    if v_off and len(preferred) > 1:
+        rot = v_off % len(preferred)
+        preferred = preferred[rot:] + preferred[:rot]
 
     ordered = tuple(preferred) + tuple(layout for layout in SCENE_LAYOUT_ARCHETYPES if layout not in preferred)
     available = [layout for layout in ordered if layout not in used]
@@ -1718,6 +1827,49 @@ def _style_rotation(notes: str, variety: bool) -> int:
     return int(hashlib.sha256(f"style|{notes}".encode("utf-8")).hexdigest()[:6], 16)
 
 
+_MEMORY_VARIATION_HISTORY: Dict[str, Dict[str, Any]] = {}
+
+
+def _variation_history_path() -> Path:
+    try:
+        from core.config import OUTPUT_DIR
+        return Path(OUTPUT_DIR) / "topic_variation_history.json"
+    except Exception:
+        return Path("output") / "topic_variation_history.json"
+
+
+def _load_variation_state(topic_key: str) -> Dict[str, Any]:
+    path = _variation_history_path()
+    try:
+        if path.exists():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(data, dict) and isinstance(data.get(topic_key), dict):
+                return dict(data[topic_key])
+    except Exception:
+        pass
+    return dict(_MEMORY_VARIATION_HISTORY.get(topic_key) or {})
+
+
+def _save_variation_state(topic_key: str, run_num: int, modes: Sequence[str]) -> None:
+    entry = {"run": int(run_num), "last_modes": [str(m or "") for m in modes]}
+    _MEMORY_VARIATION_HISTORY[topic_key] = entry
+    path = _variation_history_path()
+    try:
+        data: Dict[str, Any] = {}
+        if path.exists():
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                data = loaded
+        data[topic_key] = entry
+        if len(data) > 200:
+            for old_k in list(data.keys())[:-200]:
+                data.pop(old_k, None)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+
 def generate_new_timeline(
     topic: str,
     duration_mode: str = "auto",
@@ -1726,6 +1878,7 @@ def generate_new_timeline(
     reference_paths: Sequence[str] | None = None,
     notes: str = "",
     viral_context: Mapping[str, Any] | None = None,
+    variation_run: Optional[int] = 0,
 ) -> Dict[str, Any]:
     """Create a New-only, topic-derived blueprint with no legacy router fallback.
 
@@ -1790,9 +1943,24 @@ def generate_new_timeline(
     # by the pacing mode, so the reel stays inside 9:16 short-form limits.
     mode_lo, mode_hi = _SCENE_BOUNDS.get(str(duration_mode or "auto").lower(), _SCENE_BOUNDS["auto"])
     stage_count = _plan_scene_count(text, notes, duration_mode, terms)
+    topic_key = hashlib.sha1(f"{text.lower()}|{str(duration_mode or 'auto').lower()}".encode("utf-8")).hexdigest()[:16]
+    prev_state = _load_variation_state(topic_key)
+    prev_modes: List[str] = list(prev_state.get("last_modes") or [])
+    if variation_run is None and isinstance(viral_context, Mapping) and viral_context.get("variation_run") is not None:
+        variation_run = int(viral_context["variation_run"])
+    if variation_run is None:
+        eff_variation_run = int(prev_state.get("run") or 0) + 1
+    else:
+        eff_variation_run = max(0, int(variation_run))
+
     # Ask the AI Director for the real content first; when it answers, honour its
     # pacing structure while strictly respecting the chosen duration mode bounds.
-    plan = _llm_plan_scenes(text, stage_count, duration_mode, voice, notes, intent, viral_context=viral_context)
+    plan = _llm_plan_scenes(
+        text, stage_count, duration_mode, voice, notes, intent,
+        viral_context=viral_context,
+        variation_run=eff_variation_run,
+        avoid_modes=prev_modes,
+    )
     if plan:
         if len(plan) > mode_hi:
             mid_need = max(0, mode_hi - 2)
@@ -1810,8 +1978,9 @@ def generate_new_timeline(
     roles = ["hook" if idx == 0 else ("summary" if idx == stage_count - 1 else "content") for idx in range(stage_count)]
     scenes: List[Dict[str, Any]] = []
     used_layouts: set[str] = set()
+    stage_offset = eff_variation_run % max(1, len(domain_stages)) if eff_variation_run > 0 else 0
     for idx in range(stage_count):
-        stage = domain_stages[idx % len(domain_stages)]
+        stage = domain_stages[(idx + stage_offset) % len(domain_stages)]
         lead = terms[idx % len(terms)]
         secondary = terms[(idx + 1) % len(terms)] if len(terms) > 1 else stage
         labels = list(dict.fromkeys(str(value).strip() for value in (stage, lead, secondary) if str(value).strip()))[:4] or [stage]
@@ -1820,7 +1989,7 @@ def generate_new_timeline(
         # The intent's camera-focus pattern (split view for comparisons, a
         # top-to-bottom descent for steps, centre for quiz/pitfall) drives the
         # pan when present; otherwise fall back to a neutral rotation.
-        focus = intent_focus(intent["focus"], idx, stage_count) or {"x": round(0.30 + (idx % 3) * 0.20, 3), "y": round(0.22 + (idx % 4) * 0.18, 3)}
+        focus = intent_focus(intent["focus"], idx, stage_count) or {"x": round(0.30 + ((idx + eff_variation_run) % 3) * 0.20, 3), "y": round(0.22 + (idx % 4) * 0.18, 3)}
         # Select the next supported layout that has not appeared earlier in this
         # reel; each scene JSON keeps its own composition identifier.
         archetype = route_scene_layout(
@@ -1832,6 +2001,7 @@ def generate_new_timeline(
             prefer_compare=any("compar" in str(value).lower() for value in (intent_structure or [])),
             used_layouts=used_layouts,
             prev_layout=str((scenes[-1].get("visual_data") or {}).get("archetype") or "") if scenes else "",
+            variation_offset=eff_variation_run,
         )
         used_layouts.add(archetype)
         scenes.append({
@@ -1878,6 +2048,7 @@ def generate_new_timeline(
             "duration_mode": duration_mode,
             "intent": intent["primary"],
             "intent_tone": list(intent["tone"]["labels"]),
+            "variation_run": eff_variation_run,
         },
         "topic": text,
         "domain": domain,
@@ -1893,10 +2064,11 @@ def generate_new_timeline(
             scenes, text, domain_label, voice, notes, structure=intent_structure,
             lang_override=str((intent.get("tone") or {}).get("language_override") or ""),
         )
-    _resolve_meaning_visuals(scenes)
+    _resolve_meaning_visuals(scenes, variation_run=eff_variation_run, avoid_modes=prev_modes)
     for scene in scenes:
         scene["beats"] = structured_scene_beats(scene)
-    timeline["render_seed"] = int(hashlib.sha256((text + "|" + str(duration_mode)).encode("utf-8")).hexdigest()[:8], 16)
+    seed_tag = f"{text}|{duration_mode}|v{eff_variation_run}" if eff_variation_run > 0 else f"{text}|{duration_mode}"
+    timeline["render_seed"] = int(hashlib.sha256(seed_tag.encode("utf-8")).hexdigest()[:8], 16)
     clay_status: Dict[str, Any] = {}
     if bool((viral_context or {}).get("auto_generate_3d", False)):
         try:
@@ -1910,7 +2082,10 @@ def generate_new_timeline(
             )
         except Exception:
             clay_status = {}
-    selection = _inject_assets(scenes, text, domain, notes, tone=intent["tone"])
+    selection = _inject_assets(scenes, text, domain, notes, tone=intent["tone"], variation_run=eff_variation_run)
+    if eff_variation_run > 0:
+        _chosen_modes = [str((sc.get("visual_data") or {}).get("visual_mode") or (sc.get("visual_data") or {}).get("layout") or "") for sc in scenes]
+        _save_variation_state(topic_key, eff_variation_run, _chosen_modes)
     timeline["assets"] = {
         "palette": selection["palette_entry"],
         "background": selection["background"],

@@ -1695,6 +1695,12 @@ with st.sidebar:
         help="Reuses matching sprites from assets/clay_3d first; generates & saves max 1 missing 3D sprite per reel to manifests + Cloudflare R2.",
         key="np_auto_gen_clay",
     )
+    auto_vary_cards = st.toggle(
+        "🎲 Auto-Rotate Cards & Style Every Run",
+        value=True,
+        help="Automatically selects fresh card models, layouts, backgrounds, and color palettes each time you generate or re-render the same topic.",
+        key="np_auto_vary_cards",
+    )
 
     generate_clicked = st.button("Generate AI Video Blueprint (JSON)", type="primary", use_container_width=True)
 
@@ -1799,7 +1805,9 @@ effective_notes = (
     else str(director_notes or "").strip()
 )
 
-if generate_clicked or _need_auto_refresh:
+reroll_requested = bool(st.session_state.pop("np_reroll_requested", False))
+
+if generate_clicked or _need_auto_refresh or reroll_requested:
     if not topic.strip():
         st.warning("Please enter a topic first.")
     else:
@@ -1829,6 +1837,7 @@ if generate_clicked or _need_auto_refresh:
                     "auto_generate_3d": bool(auto_gen_clay),
                     "visual_emphasis": visual_emphasis,
                 },
+                variation_run=None if (auto_vary_cards or reroll_requested) else 0,
             )
             clay_st = str((tl.get("assets") or {}).get("clay_3d_status") or "")
             if clay_st == "generated":
@@ -1836,6 +1845,7 @@ if generate_clicked or _need_auto_refresh:
             elif clay_st:
                 st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] clay_3d: status={clay_st}")
             st.session_state.timeline = tl
+            st.session_state["_user_edited_timeline"] = False
             st.session_state.result = None
             save_studio_checkpoint(topic.strip(), tl, None, st.session_state.logs)
             try:
@@ -1843,8 +1853,9 @@ if generate_clicked or _need_auto_refresh:
             except Exception:  # pragma: no cover - compatibility with older Streamlit
                 pass
             bar.progress(100)
-            status.success(f"Blueprint ready · {len(tl.get('scenes', []))} scenes · {tl.get('total_duration_sec')}s")
-            st.toast("Blueprint ready", icon="✅")
+            _v_no = int((tl.get("meta_director") or {}).get("variation_run") or 1)
+            status.success(f"Blueprint ready (Variation #{_v_no}) · {len(tl.get('scenes', []))} scenes · {tl.get('total_duration_sec')}s")
+            st.toast(f"Blueprint ready · Variation #{_v_no}", icon="✅")
         except Exception as exc:  # noqa: BLE001
             status.error(f"Blueprint failed: {exc}")
 
@@ -1906,6 +1917,8 @@ monitor, monitor_rows = monitor_snapshot(timeline, st.session_state.get("result"
 center, right = st.columns([2.25, 1.35], gap="medium")
 
 with center:
+    _cur_var_run = int(((timeline or {}).get("meta_director") or {}).get("variation_run") or 0)
+    _var_chip = f'<span class="np-chip">Variation #{_cur_var_run}</span>' if _cur_var_run > 0 else ""
     st.markdown(
         f'''<div class="np-topbar">
   <div class="np-crumbs"><span class="np-crumb-muted">Projects</span><span class="np-sep">/</span>
@@ -1915,6 +1928,7 @@ with center:
   <div class="np-chips">
     <span class="np-chip">{len(rows)} Scenes</span>
     <span class="np-chip">{total_duration:.1f}s</span>
+    {_var_chip}
     <span class="np-chip">{res_label}</span>
     <span class="np-chip ok"><i></i>FFmpeg Render Ready</span>
     <span class="np-chip">Manifest: {manifest.get("total_indexed", len(manifest.get("assets", [])))} Assets</span>
@@ -1928,6 +1942,9 @@ with center:
     )
 
     with tab_story:
+        if rows and st.button("🎲 Re-Roll Different Cards & Visual Mix (Same Topic)", key="np_reroll_cards_btn"):
+            st.session_state["np_reroll_requested"] = True
+            st.rerun()
         st.markdown(selected_assets_html(timeline), unsafe_allow_html=True)
         st.markdown(storyboard_html(rows), unsafe_allow_html=True)
         st.markdown(timeline_html(rows), unsafe_allow_html=True)
@@ -2027,6 +2044,7 @@ with center:
                     _tl_scenes[_sel_idx] = _sc
                     timeline["scenes"] = _tl_scenes
                     st.session_state.timeline = _rebalance_timeline_rows(timeline)
+                    st.session_state["_user_edited_timeline"] = True
                     save_studio_checkpoint(topic.strip(), st.session_state.timeline, st.session_state.get("result"), st.session_state.logs)
                     st.toast(f"Scene {_sel_idx + 1} updated on timeline!", icon="💾")
                     st.rerun()
@@ -2237,8 +2255,16 @@ with right:
 
             try:
                 _render_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes)
-                if _render_stale:
-                    remit(stage="blueprint", progress=4, message=f"Refreshing blueprint ({_render_stale}) for {dur_key}...")
+                _repeat_rerender = bool(
+                    auto_vary_cards
+                    and isinstance(st.session_state.get("result"), dict)
+                    and not st.session_state.get("_user_edited_timeline")
+                    and timeline
+                    and str(st.session_state.get("_last_rendered_seed") or "") == str(timeline.get("render_seed") or "")
+                )
+                if _render_stale or _repeat_rerender:
+                    _why = _render_stale or "auto-rotating cards for repeat render"
+                    remit(stage="blueprint", progress=4, message=f"Refreshing blueprint ({_why}) for {dur_key}...")
                     _sync_r2_clay_once()
                     timeline = build_blueprint(
                         remit,
@@ -2254,6 +2280,7 @@ with right:
                             "auto_generate_3d": bool(auto_gen_clay),
                             "visual_emphasis": visual_emphasis,
                         },
+                        variation_run=None if auto_vary_cards else 0,
                     )
                     st.session_state.timeline = timeline
                     st.session_state["_prev_dur_key"] = str(dur_key)
@@ -2278,8 +2305,10 @@ with right:
                     vocal_eq=vocal_eq,
                 )
                 st.session_state.result = out
+                st.session_state["_user_edited_timeline"] = False
                 if out.get("timeline"):
                     st.session_state.timeline = out["timeline"]
+                st.session_state["_last_rendered_seed"] = str((st.session_state.timeline or {}).get("render_seed") or "")
                 st.session_state["last_render_flash"] = f"Reel ready in {out.get('elapsed_sec')}s 🎉"
                 save_studio_checkpoint(topic.strip(), st.session_state.timeline, out, st.session_state.logs)
                 pbar.progress(100)

@@ -525,7 +525,7 @@ def _embedder() -> asset_embed.AssetEmbedder:
     return _EMBEDDER
 
 
-def _pick(candidates: List[Dict[str, Any]], tokens: Sequence[str], rng: random.Random, used: set, query: str = "", negative: set = frozenset(), avoid_tags: set = frozenset(), category: str = "", strict_topic: bool = False) -> Optional[Dict[str, Any]]:
+def _pick(candidates: List[Dict[str, Any]], tokens: Sequence[str], rng: random.Random, used: set, query: str = "", negative: set = frozenset(), avoid_tags: set = frozenset(), category: str = "", strict_topic: bool = False, shortlist_cap: int = 6) -> Optional[Dict[str, Any]]:
     """Pick a candidate by meaning, then deterministically break near-ties.
 
     When ``query`` is given the candidates are ranked by embedding cosine
@@ -561,7 +561,7 @@ def _pick(candidates: List[Dict[str, Any]], tokens: Sequence[str], rng: random.R
             scored.append((score, a))
         top_score = max((s for s, _ in scored), default=0)
         ranked = [a for s, a in scored if s == top_score] + [a for s, a in scored if s != top_score]
-    pool = ranked[: min(len(ranked), 6)] if str(query).strip() else ranked
+    pool = ranked[: min(len(ranked), max(6, int(shortlist_cap)))] if str(query).strip() else ranked
     # A bounded semantic index can make several scene queries share the same
     # top-six candidates. Expand only when that shortlist is exhausted so the
     # anti-repetition ladder still has unused choices across a reel.
@@ -792,7 +792,7 @@ def match_node_icon_for_label(label: str, domain: str = "") -> Optional[Dict[str
     return _match_real_brand_badge(fb, fb, set()) if fb else None
 
 
-def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequence[str] = (), notes: str = "", archetypes: Sequence[str] = (), variety: bool = False, scene_contexts: Sequence[Mapping[str, Any]] = ()) -> Dict[str, Any]:
+def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequence[str] = (), notes: str = "", archetypes: Sequence[str] = (), variety: bool = False, scene_contexts: Sequence[Mapping[str, Any]] = (), variation_seed: int = 0) -> Dict[str, Any]:
     """Choose the palette/background/icons/motion/captions/font/SFX for a topic.
 
     ``roles`` are the per-scene narrative roles (hook/content/summary/trap) and
@@ -822,7 +822,9 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     # ``variety`` (a "use a different style" note) re-keys the deterministic RNG
     # so the SAME topic selects a visibly different palette/background/motion
     # slice — a genuine style change rather than only a re-rank.
-    rng = random.Random(_seed(topic, domain) ^ (0x51ED270B if variety else 0))
+    var_int = abs(int(variation_seed or 0))
+    eff_seed = _seed(topic, domain) ^ (0x51ED270B if variety else 0) ^ (var_int * 0x9E3779B1 if var_int else 0)
+    rng = random.Random(eff_seed)
     used: set = set()
     colors = _DOMAIN_COLORS[domain]
     n = max(1, int(scene_count))
@@ -843,7 +845,11 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     # palettes within the domain colour family before widening to any palette.
     palette_candidates = _filter("theme_palettes", colors=colors) or _filter("theme_palettes")
     dark_palettes = [a for a in palette_candidates if _palette_is_dark(a)]
-    palette_entry = _pick(dark_palettes or palette_candidates, tokens, rng, used, query, negative)
+    pal_pool = dark_palettes or palette_candidates
+    if var_int and len(pal_pool) > 6:
+        palette_entry = pal_pool[(rng.randrange(len(pal_pool)))]
+    else:
+        palette_entry = _pick(pal_pool, tokens, rng, used, query, negative, shortlist_cap=12 if var_int else 6)
     palette = _palette_colors(palette_entry)
 
     # Backgrounds: one dark backdrop per scene, rotating BOTH pattern family and
@@ -865,13 +871,13 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     for i in range(n):
         beat = beats[i]
         scene_query = _scene_query(i)
-        scene_colors = colors if (i == 0 or has_explicit_color) else _bg_color_cycle[i % len(_bg_color_cycle)]
+        scene_colors = colors if (has_explicit_color or (i == 0 and not var_int)) else _bg_color_cycle[(i + var_int) % len(_bg_color_cycle)]
         pool = _filter("backgrounds", colors=scene_colors, family=_BEAT_BG_SHAPES.get(beat, ())) \
             or _filter("backgrounds", colors=scene_colors, family=_DOMAIN_BG_SHAPES[domain]) \
             or _filter("backgrounds", colors=scene_colors) \
             or _filter("backgrounds", colors=colors) \
             or _filter("backgrounds")
-        entry = _pick(pool, topic_tokens(scene_query), rng, used, scene_query, negative, set(used_bg_shapes), category="backgrounds", strict_topic=True)
+        entry = _pick(pool, topic_tokens(scene_query), rng, used, scene_query, negative, set(used_bg_shapes), category="backgrounds", strict_topic=True, shortlist_cap=14 if var_int else 6)
         backgrounds.append(entry)
         shape = _shape_tag(entry, _BG_SHAPE_TAGS)
         if shape:
@@ -1204,7 +1210,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
 
     return {
         "domain": domain,
-        "seed": _seed(topic, domain),
+        "seed": eff_seed,
         "palette_entry": _brief(palette_entry),
         "palette": palette,
         "background": _brief(background_entry),
