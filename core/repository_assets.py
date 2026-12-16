@@ -42,6 +42,20 @@ def normalize_github_repo(value: str) -> str:
     return f"https://github.com/{owner}/{repo}"
 
 
+def normalize_github_repos(value: Any) -> List[str]:
+    """Normalize newline/comma/pipe separated public repository URLs."""
+    if isinstance(value, (list, tuple, set)):
+        raw_values = [str(item or "") for item in value]
+    else:
+        raw_values = re.split(r"[\n,|]+", str(value or ""))
+    result: List[str] = []
+    for raw in raw_values:
+        canonical = normalize_github_repo(raw)
+        if canonical and canonical not in result:
+            result.append(canonical)
+    return result
+
+
 def _repo_parts(repo_url: str) -> Optional[tuple[str, str]]:
     canonical = normalize_github_repo(repo_url)
     if not canonical:
@@ -139,10 +153,17 @@ def _asset_relevance(path: str, topic: str) -> tuple[int, int]:
 
 def choose_repository_asset(repo_url: str, topic: str, scene_index: int = 0, hero_only: bool = True) -> Dict[str, Any]:
     """Choose and cache a stable repository asset based on repo + topic + scene."""
-    discovered = discover_repository_assets(repo_url)
-    candidates = [x for x in discovered.get("assets", []) if not hero_only or x.get("kind") == "hero"]
+    repositories = normalize_github_repos(repo_url)
+    if not repositories:
+        return {"repo_url": "", "error": "Enter at least one valid public GitHub repository URL.", "asset": None, "assets_found": 0}
+    discovered_all = [discover_repository_assets(repo) for repo in repositories]
+    candidates = []
+    for discovered in discovered_all:
+        for asset in discovered.get("assets", []):
+            if not hero_only or asset.get("kind") == "hero":
+                candidates.append({**asset, "repository_url": discovered.get("repo_url") or ""})
     if not candidates:
-        return {"repo_url": discovered.get("repo_url", normalize_github_repo(repo_url)), "error": discovered.get("error") or "No supported visual assets found.", "asset": None, "assets_found": len(discovered.get("assets", []))}
+        return {"repo_url": "|".join(repositories), "error": next((d.get("error") for d in discovered_all if d.get("error")), "No supported visual assets found."), "asset": None, "assets_found": 0}
     scored = [(item, *_asset_relevance(str(item.get("path") or ""), topic)) for item in candidates]
     best_positive = max(score for _, score, _ in scored)
     if best_positive > 0:
@@ -155,10 +176,10 @@ def choose_repository_asset(repo_url: str, topic: str, scene_index: int = 0, her
         lowest_penalty = min(penalty for _, _, penalty in scored)
         ranked = [row for row in scored if row[2] == lowest_penalty]
     ranked.sort(key=lambda row: str(row[0].get("path") or "").lower())
-    digest = hashlib.sha256(f"{normalize_github_repo(repo_url)}|{str(topic).strip().lower()}|{int(scene_index)}".encode()).hexdigest()
+    digest = hashlib.sha256(f"{'|'.join(repositories)}|{str(topic).strip().lower()}|{int(scene_index)}".encode()).hexdigest()
     item = ranked[int(digest[:8], 16) % len(ranked)][0]
     try:
-        local_path = _download_asset(item, repo_url)
+        local_path = _download_asset(item, str(item.get("repository_url") or repositories[0]))
     except Exception as exc:
-        return {"repo_url": discovered.get("repo_url", normalize_github_repo(repo_url)), "error": str(exc)[:240], "asset": None, "assets_found": len(candidates)}
-    return {"repo_url": discovered.get("repo_url", normalize_github_repo(repo_url)), "error": "", "asset": {**item, "local_path": local_path}, "assets_found": len(candidates)}
+        return {"repo_url": "|".join(repositories), "error": str(exc)[:240], "asset": None, "assets_found": len(candidates)}
+    return {"repo_url": "|".join(repositories), "error": "", "asset": {**item, "local_path": local_path}, "assets_found": len(candidates)}

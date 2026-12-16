@@ -41,7 +41,7 @@ from core.new_nanopro_flow import (  # noqa: E402
 )
 from core.new_nanopro_renderer import render_fallback_scene_frames, render_new_scene_frames  # noqa: E402
 from core import new_nanopro_renderer as _scene_renderer  # noqa: E402
-from core.repository_assets import choose_repository_asset, normalize_github_repo  # noqa: E402
+from core.repository_assets import choose_repository_asset, normalize_github_repo, normalize_github_repos  # noqa: E402
 from core.renderer import active_encoder_label, last_encoder_label, render_final_reel  # noqa: E402
 from core.subtitles import generate_ass_subtitles  # noqa: E402
 from core.tone_engine import DEFAULT_TONE_KEY, collect_sfx_timeline  # noqa: E402
@@ -447,10 +447,12 @@ def render_reel(
     # Hard render-time guard: an old Streamlit session may retain a blueprint
     # created before repository-only routing. Never let stale scene data reach
     # the video renderer when a repository is selected.
-    repository_source = normalize_github_repo(
-        str((timeline.get("meta_director") or {}).get("repository_source") or "")
+    repository_sources = normalize_github_repos(
+        (timeline.get("meta_director") or {}).get("repository_sources")
+        or (timeline.get("meta_director") or {}).get("repository_source")
     )
-    if repository_source:
+    repository_source = repository_sources[0] if repository_sources else ""
+    if repository_sources:
         for scene_index, scene in enumerate(scenes):
             vd = dict(scene.get("visual_data") or {})
             semantic_query = str(vd.get("repository_asset_query") or "").strip()
@@ -462,7 +464,7 @@ def render_reel(
                     )
                 ).strip() or str(timeline.get("topic") or "")
             pick = choose_repository_asset(
-                repository_source,
+                repository_sources,
                 semantic_query,
                 scene_index=scene_index,
                 hero_only=True,
@@ -470,6 +472,7 @@ def render_reel(
             vd["visual_mode"] = "public_hero_all"
             vd["repository_only_cards"] = True
             vd["repository_source"] = repository_source
+            vd["repository_sources"] = repository_sources
             vd["repository_asset_query"] = semantic_query[:700]
             vd["public_hero_label"] = "REPOSITORY HERO CARD"
             vd["repository_assets_found"] = int(pick.get("assets_found") or 0)

@@ -70,7 +70,7 @@ from core.voice import (  # noqa: E402
     preview_edge_voice_sample,
 )
 from core.clay_sprite_gen import sync_clay_from_r2  # noqa: E402
-from core.repository_assets import normalize_github_repo  # noqa: E402
+from core.repository_assets import normalize_github_repo, normalize_github_repos  # noqa: E402
 from webstudio.pipeline import active_encoder_label, build_blueprint, render_reel, scene_storyboard  # noqa: E402
 from core.viral_features import HOOK_STYLES, build_viral_pack  # noqa: E402
 
@@ -1731,17 +1731,19 @@ with st.sidebar:
         key="np_public_hero_cards",
     )
     st.markdown("**Repository Visual Source**")
-    repository_source = st.text_input(
-        "Selected public GitHub repository",
+    repository_input = st.text_area(
+        "Selected public GitHub repositories (one URL per line)",
         value=st.session_state.get("np_repository_source", ""),
         key="np_repository_source",
-        placeholder="https://github.com/owner/repository",
-        help="The selected public repository is used for the opening Hero Card. Add one repository URL at a time; changing it rebuilds the blueprint and changes the selected asset.",
+        placeholder="https://github.com/owner/repository-one\nhttps://github.com/owner/repository-two",
+        height=86,
+        help="Add multiple public GitHub repository URLs, one per line. For every scene, AI Director selects the most semantically suitable asset across all selected repositories.",
     )
-    repository_source = normalize_github_repo(repository_source)
-    if repository_source:
+    repository_sources = normalize_github_repos(repository_input)
+    repository_source = "|".join(repository_sources)
+    if repository_sources:
         public_hero_cards = True
-        st.caption(f"✓ Active repository source: `{repository_source}` · Repository-only cards for every scene")
+        st.caption(f"✓ Active repository sources: {len(repository_sources)} · AI-selected per-scene repository cards")
     elif public_hero_cards:
         st.caption("✓ Bundled public sources active · add a repository URL to use repository-specific assets")
     if public_hero_cards:
@@ -1814,8 +1816,12 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
     tl_notes = str(tl.get("director_notes") or "").strip()
     if tl_notes != notes_val.strip():
         return "notes_changed"
-    tl_repo = str((tl.get("meta_director") or {}).get("repository_source") or "").strip()
-    if tl_repo != str(repository_val or "").strip():
+    wanted_repos = normalize_github_repos(repository_val)
+    actual_repos = normalize_github_repos(
+        (tl.get("meta_director") or {}).get("repository_sources")
+        or (tl.get("meta_director") or {}).get("repository_source")
+    )
+    if actual_repos != wanted_repos:
         return "repository_source_changed"
     # A blueprint from the first repository implementation contains the URL
     # but only applies the repository asset to scene 1. Force one rebuild so
@@ -1825,7 +1831,7 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
         strict_count = sum(
             1 for sc in scenes
             if str((sc.get("visual_data") or {}).get("visual_mode") or "") == "public_hero_all"
-            and str((sc.get("visual_data") or {}).get("repository_source") or "").strip() == str(repository_val).strip()
+            and set(normalize_github_repos((sc.get("visual_data") or {}).get("repository_sources") or (sc.get("visual_data") or {}).get("repository_source"))) == set(wanted_repos)
         )
         if strict_count != len(scenes):
             return "repository_cards_not_strict"
@@ -1898,6 +1904,7 @@ if generate_clicked or _need_auto_refresh or reroll_requested:
                     "visual_emphasis": visual_emphasis,
                     "public_hero_cards": bool(public_hero_cards),
                     "repository_source": repository_source,
+                    "repository_sources": repository_sources,
                 },
                 variation_run=None if (auto_vary_cards or reroll_requested) else 0,
             )
