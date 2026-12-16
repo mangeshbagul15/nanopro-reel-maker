@@ -818,7 +818,15 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
         ico = icons.get(role, "◆")
         repo_label = str(r.get("repository_source") or "").strip()
         repo_asset = str(r.get("repository_asset_path") or "").strip()
-        repo_line = f'<div class="np-scene-repo">🌐 Repository: <b>{esc(repo_label)}</b>' + (f' · Asset: <code>{esc(repo_asset)}</code>' if repo_asset else "") + "</div>" if repo_label else ""
+        repo_kind = "3D" if str(r.get("repository_asset_kind") or "").lower() == "3d" else "2D"
+        repo_line = (
+            f'<div class="np-scene-repo">'
+            f'<span class="np-repo-badge">SOURCE REPO</span> '
+            f'<b>{esc(repo_label or "Repository asset not selected")}</b>'
+            f' <span class="np-repo-kind np-repo-kind-{repo_kind.lower()}">{repo_kind}</span>'
+            + (f' <span class="np-repo-asset">ASSET <code>{esc(repo_asset)}</code></span>' if repo_asset else "")
+            + "</div>"
+        ) if (repo_label or repo_asset) else ""
         if "test" in (r.get("title", "") + r.get("visual_type", "")).lower():
             ico = "🧪"
         out.append(
@@ -1203,6 +1211,13 @@ div[data-testid="stSidebar"] .block-container{ padding-top:1rem; }
 .np-scene-line{ font-size:11.5px; color:var(--muted); display:flex; gap:8px; flex-wrap:wrap; }
 .np-scene-meta{ font-size:11px; color:#7f93b3; display:flex; gap:12px; flex-wrap:wrap; margin-top:3px; }
 .np-k{ color:#b9c8e0; }
+.np-scene-repo{ margin-top:6px; font-size:11px; color:#d8e8ff; display:flex; align-items:center; gap:6px; flex-wrap:wrap; overflow-wrap:anywhere; }
+.np-repo-badge{ color:#67e8f9; background:rgba(34,211,238,.12); border:1px solid rgba(34,211,238,.28); border-radius:5px; padding:2px 6px; font-size:9px; font-weight:800; letter-spacing:.45px; }
+.np-repo-kind{ border-radius:5px; padding:2px 6px; font-size:9px; font-weight:800; letter-spacing:.4px; }
+.np-repo-kind-2d{ color:#93c5fd; background:rgba(59,130,246,.14); border:1px solid rgba(96,165,250,.28); }
+.np-repo-kind-3d{ color:#c4b5fd; background:rgba(139,92,246,.16); border:1px solid rgba(167,139,250,.35); }
+.np-repo-asset{ color:#8fa7c9; }
+.np-repo-asset code{ color:#dbeafe; font-size:10px; }
 
 /* phone */
 .np-phone{ width:236px; margin:0 auto; border-radius:30px; padding:10px; position:relative;
