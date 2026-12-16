@@ -19,7 +19,7 @@ except Exception:
 
 from core.config import FORMAT_SPECS, OUTPUT_DIR
 from core.asset_selector import MOTION_PRIMITIVES
-from core.public_hero_cards import choose_antv_template, choose_public_hero, choose_public_icon
+from core.public_hero_cards import choose_antv_template, choose_public_diagram, choose_public_hero, choose_public_icon
 
 try:
     import resvg_py
@@ -3460,6 +3460,8 @@ def _render_topic_stage(
         # PIL canvas, keeping the existing video pipeline and animation intact.
         antv_template = choose_antv_template(str(vd.get("topic") or title), scene_idx - 1)
         d.text((card_panel[0] + 34, card_panel[1] + int(height * .205)), f"ANTV · {antv_template.upper()}", fill=a2, font=font(max(12, int(width * .011)), True))
+        diagram = choose_public_diagram(str(vd.get("topic") or title), scene_idx - 1)
+        d.text((card_panel[0] + 34, card_panel[1] + int(height * .222)), f"{diagram['source'].upper()} · {diagram['template'].upper()}", fill=muted, font=font(max(10, int(width * .009)), False))
         bar_y = card_panel[1] + int(height * .235)
         bar_w = int((card_panel[2] - card_panel[0]) * .52)
         vals = [max(0.25, min(1.0, (i + 2) / 5.0)) for i in range(3)]

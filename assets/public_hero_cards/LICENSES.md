@@ -27,3 +27,10 @@ NanoPro uses these illustrations only inside the opt-in Public Hero Cards layer.
 - Remix Icon: https://github.com/Remix-Design/RemixIcon — Remix Icon License v1.0 — `assets/public_hero_cards/remix/`
 - Material Design Icons: https://github.com/Templarian/MaterialDesign — see vendored `LICENSE` — `assets/public_hero_cards/material_design/`
 - Simple Icons: https://github.com/simple-icons/simple-icons — see vendored `LICENSE` — `assets/public_hero_cards/simple_icons/`
+
+## Emoji and illustration card sources
+
+- OpenMoji: https://github.com/hfg-gmuend/openmoji — CC BY-SA 4.0 — `assets/public_hero_cards/openmoji/`
+- Microsoft Fluent Emoji: https://github.com/microsoft/fluentui-emoji — MIT — `assets/public_hero_cards/fluent_emoji/`
+- Diagram/chart engine references: Mermaid (MIT), Apache ECharts (Apache-2.0), D2 (MPL-2.0), Vega-Lite (BSD-3-Clause). These are cataloged as renderer templates; existing Python video rendering remains unchanged.
+- Animation engine references: Lottie Web (MIT), Rive (MIT), Motion (MIT). These are not loaded into the current Python renderer; they remain optional future animation adapters.

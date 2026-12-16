@@ -42,14 +42,26 @@ PUBLIC_ICON_SOURCES: Dict[str, Dict[str, object]] = {
 # AntV Infographic built-in templates represented in the Python renderer while
 # preserving their public template identity and data-driven semantics.
 ANTV_TEMPLATES = ("list-zigzag", "sequence-stairs", "compare-quadrant", "relation-dagre-flow", "chart-pie")
+PUBLIC_DIAGRAM_TEMPLATES = (
+    ("Mermaid", "flowchart"), ("Mermaid", "timeline"),
+    ("Apache ECharts", "bar"), ("Apache ECharts", "radar"),
+    ("D2", "cloud-architecture"), ("D2", "deployment"),
+    ("Vega-Lite", "data-story"),
+)
+
+PUBLIC_ILLUSTRATIONS = [
+    {"source": "Flowbite Illustrations", "license": "MIT", "dir": FLOWBITE_DIR, "files": [x["file"] for x in PUBLIC_HERO_CARDS]},
+    {"source": "OpenMoji", "license": "CC BY-SA 4.0", "dir": PUBLIC_DIR / "openmoji", "files": ["1F4A1.svg", "1F4CA.svg", "1F512.svg", "1F525.svg", "1F680.svg", "1F916.svg"]},
+    {"source": "Microsoft Fluent Emoji", "license": "MIT", "dir": PUBLIC_DIR / "fluent_emoji", "files": ["chart_increasing.svg", "fire.svg", "light_bulb.svg", "locked.svg", "robot.svg", "rocket.svg"]},
+]
 
 
 def choose_public_hero(topic: str, scene_index: int = 0) -> Dict[str, str]:
-    key = f"{str(topic or '').strip().lower()}|{int(scene_index)}".encode("utf-8")
-    idx = int(hashlib.sha256(key).hexdigest()[:8], 16) % len(PUBLIC_HERO_CARDS)
-    item = dict(PUBLIC_HERO_CARDS[idx])
-    item.update({"path": str(FLOWBITE_DIR / item["file"]), "source": "Flowbite Illustrations", "license": "MIT"})
-    return item
+    key = f"{str(topic or '').strip().lower()}|{int(scene_index)}|illustration".encode("utf-8")
+    digest = hashlib.sha256(key).hexdigest()
+    source = PUBLIC_ILLUSTRATIONS[int(digest[:8], 16) % len(PUBLIC_ILLUSTRATIONS)]
+    file_name = source["files"][int(digest[8:16], 16) % len(source["files"])]
+    return {"id": Path(file_name).stem, "label": Path(file_name).stem, "file": file_name, "path": str(Path(source["dir"]) / file_name), "source": str(source["source"]), "license": str(source["license"])}
 
 
 def choose_public_icon(topic: str, scene_index: int = 0) -> Dict[str, str]:
@@ -68,10 +80,16 @@ def choose_antv_template(topic: str, scene_index: int = 0) -> str:
     return ANTV_TEMPLATES[int(hashlib.sha256(key).hexdigest()[:8], 16) % len(ANTV_TEMPLATES)]
 
 
+def choose_public_diagram(topic: str, scene_index: int = 0) -> Dict[str, str]:
+    key = f"{str(topic or '').strip().lower()}|{int(scene_index)}|diagram".encode("utf-8")
+    source, template = PUBLIC_DIAGRAM_TEMPLATES[int(hashlib.sha256(key).hexdigest()[:8], 16) % len(PUBLIC_DIAGRAM_TEMPLATES)]
+    return {"source": source, "template": template}
+
+
 def public_hero_manifest() -> Dict[str, object]:
     return {
         "sources": [
-            {"name": "Flowbite Illustrations", "source": "https://github.com/themesberg/flowbite-illustrations", "license": "MIT", "role": "Hero illustrations", "assets": [dict(x, path=str(FLOWBITE_DIR / x["file"])) for x in PUBLIC_HERO_CARDS]},
+            *[{"name": str(source["source"]), "source": str(source["source"]), "license": str(source["license"]), "role": "Hero illustrations", "assets": [{"file": f, "path": str(Path(source["dir"]) / f)} for f in source["files"]]} for source in PUBLIC_ILLUSTRATIONS],
             *[{"name": name, "source": str(info["source"]), "license": str(info["license"]), "role": "Card icons", "assets": [{"id": k, "path": str(Path(info["dir"]) / str(v))} for k, v in dict(info["files"]).items()]} for name, info in PUBLIC_ICON_SOURCES.items()],
             {"name": "AntV Infographic", "source": "https://github.com/antvis/Infographic", "license": "MIT", "role": "Infographic templates", "templates": list(ANTV_TEMPLATES)},
         ],

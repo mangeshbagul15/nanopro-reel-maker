@@ -4,7 +4,7 @@
   "source_repository": "https://github.com/themesberg/flowbite-illustrations",
   "license": "MIT",
   "scope": "Layer 2A opening Hero Card only",
-  "total_indexed": 46,
+  "total_indexed": 58,
   "assets": [
     {
       "asset_id": "public_authentication",
@@ -112,6 +112,87 @@
       "license": "See vendored LICENSE",
       "role": "Brand/technology icons",
       "asset_count": 6
+    },
+    {
+      "name": "OpenMoji",
+      "source": "https://github.com/hfg-gmuend/openmoji",
+      "license": "CC BY-SA 4.0",
+      "role": "Emoji cards",
+      "asset_count": 6
+    },
+    {
+      "name": "Microsoft Fluent Emoji",
+      "source": "https://github.com/microsoft/fluentui-emoji",
+      "license": "MIT",
+      "role": "Emoji cards",
+      "asset_count": 6
+    },
+    {
+      "name": "Mermaid",
+      "source": "https://github.com/mermaid-js/mermaid",
+      "license": "MIT",
+      "role": "Diagram templates",
+      "templates": [
+        "flowchart",
+        "sequence",
+        "timeline",
+        "state"
+      ]
+    },
+    {
+      "name": "Apache ECharts",
+      "source": "https://github.com/apache/echarts",
+      "license": "Apache-2.0",
+      "role": "Chart templates",
+      "templates": [
+        "bar",
+        "line",
+        "pie",
+        "radar",
+        "funnel",
+        "gauge"
+      ]
+    },
+    {
+      "name": "D2",
+      "source": "https://github.com/terrastruct/d2",
+      "license": "MPL-2.0",
+      "role": "Architecture diagrams",
+      "templates": [
+        "cloud",
+        "network",
+        "deployment"
+      ]
+    },
+    {
+      "name": "Vega-Lite",
+      "source": "https://github.com/vega/vega-lite",
+      "license": "BSD-3-Clause",
+      "role": "Data story charts",
+      "templates": [
+        "bar",
+        "line",
+        "scatter",
+        "area"
+      ]
+    },
+    {
+      "name": "Lottie Web",
+      "source": "https://github.com/airbnb/lottie-web",
+      "license": "MIT",
+      "role": "Optional animation adapter"
+    },
+    {
+      "name": "Rive",
+      "source": "https://github.com/rive-app/rive",
+      "license": "MIT",
+      "role": "Optional animation adapter"
+    },
+    {
+      "name": "Motion",
+      "source": "https://github.com/motiondivision/motion",
+      "license": "MIT",
+      "role": "Optional animation adapter"
     }
   ]
 }
