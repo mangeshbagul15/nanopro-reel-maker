@@ -309,15 +309,13 @@ def _static_scene_bg(
     glow_w, glow_h = max(64, width // 4), max(64, height // 4)
     glow = Image.new("RGBA", (glow_w, glow_h), (0, 0, 0, 0))
     gd = ImageDraw.Draw(glow)
-    gd.ellipse((-int(glow_w * .28), -int(glow_h * .08), int(glow_w * .82), int(glow_h * .44)), fill=(*a1, 56))
-    gd.ellipse((int(glow_w * .34), int(glow_h * .52), int(glow_w * 1.32), int(glow_h * 1.06)), fill=(*a2, 48))
+    gd.ellipse((-int(glow_w * .28), -int(glow_h * .08), int(glow_w * .82), int(glow_h * .44)), fill=(*a1, 30))
+    gd.ellipse((int(glow_w * .34), int(glow_h * .52), int(glow_w * 1.32), int(glow_h * 1.06)), fill=(*a2, 24))
     glow = glow.filter(ImageFilter.GaussianBlur(max(6, int(glow_w * .11))))
     glow_full = glow.resize((width, height), Image.Resampling.BILINEAR)
     img = Image.alpha_composite(img.convert("RGBA"), glow_full).convert("RGB")
-    # These manifest assets were previously selected and stored on each scene
-    # but never composed into the actual video frame.
     if bg_asset:
-        img = _composite(img, _raster_svg(bg_asset, width, height, strip_text=True), alpha=135)
+        img = _composite(img, _raster_svg(bg_asset, width, height, strip_text=True), alpha=155)
     if motion_asset:
         img = _composite(img, _raster_svg(motion_asset, width, height, strip_text=True), alpha=14)
     if scene_visual_asset:
@@ -370,16 +368,14 @@ def _apply_scene_motion(
     elif primitive == "sweep":
         t = phase if scene_idx % 2 == 0 else 1.0 - phase
         lead = int(width * (0.14 + 0.72 * t))
-        band = max(10, int(width * .05))
+        band = max(12, int(width * .06))
         qw, qh = max(32, width // 4), max(32, height // 4)
         ql, qb = max(2, lead // 4), max(2, band // 4)
         curtain = Image.new("RGBA", (qw, qh), (0, 0, 0, 0))
         cd = ImageDraw.Draw(curtain)
-        cd.rectangle((ql - qb * 2, 0, ql - qb, qh), fill=(*a2, 28))
-        cd.rectangle((ql - qb, 0, ql + qb, qh), fill=(*a1, 52))
-        curtain = curtain.filter(ImageFilter.GaussianBlur(max(2, qb // 2)))
+        cd.ellipse((ql - qb * 2, int(qh * 0.12), ql + qb * 2, int(qh * 0.88)), fill=(*a1, 18))
+        curtain = curtain.filter(ImageFilter.GaussianBlur(max(4, qb)))
         layer.alpha_composite(curtain.resize((width, height), Image.Resampling.BILINEAR))
-        draw.line((lead, int(height * .20), lead, int(height * .76)), fill=(*a3, 42), width=max(2, int(width * .0025)))
     elif primitive == "orbit":
         cx, cy = width // 2, int(height * 0.42)
         for i in range(4):
@@ -1450,17 +1446,27 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     meta = vd.get("palette_meta") if isinstance(vd.get("palette_meta"), dict) else {}
     raw_palette = vd.get("palette") if isinstance(vd.get("palette"), list) else []
     palette = list(raw_palette) + ["#070A12", "#111827", "#38BDF8", "#A855F7", "#22D3EE"]
-    bg0 = _hex_rgb(meta.get("base") or palette[0], (7, 10, 18))
-    bg1 = _hex_rgb(meta.get("surface") or palette[1], (17, 24, 39))
+    raw_bg0 = _hex_rgb(meta.get("base") or palette[0], (7, 10, 18))
+    raw_bg1 = _hex_rgb(meta.get("surface") or palette[1], (17, 24, 39))
+    # Anchor the base stage to rich obsidian dark (#060913 -> #0B111E) so domain
+    # greens/browns never wash the entire reel monochrome, letting each scene's
+    # dark SVG background & accents carry distinct color contrast.
+    bg0 = _blend((6, 9, 18), raw_bg0, 0.22)
+    bg1 = _blend((11, 17, 30), raw_bg1, 0.22)
     a1 = _hex_rgb(meta.get("primary") or palette[2], (56, 189, 248))
     a2 = _hex_rgb(meta.get("secondary") or palette[3], (168, 85, 247))
     a3 = _hex_rgb(meta.get("accent") or palette[4], (34, 211, 238))
-    # Keep the reel's brand palette, but rotate its foreground accents by scene
-    # so adjacent scenes do not share the same colored node/icon treatment.
-    base_accents = (a1, a2, a3)
-    accent_shift = max(0, int(scene_idx) - 1) % len(base_accents)
-    rotated_accents = base_accents[accent_shift:] + base_accents[:accent_shift]
-    accents = (*rotated_accents, rotated_accents[0])
+    # Rotate complementary studio accents across scenes so adjacent scenes stay vibrant
+    _studio_accents = (
+        (a1, a2, a3),
+        ((56, 189, 248), (129, 140, 248), (34, 211, 238)),   # Azure / Indigo / Cyan
+        ((245, 158, 11), (56, 189, 248), (52, 211, 153)),    # Amber / Sky / Emerald
+        ((168, 85, 247), (34, 211, 238), (244, 114, 182)),   # Violet / Cyan / Pink
+        ((52, 211, 153), (56, 189, 248), (250, 204, 21)),    # Emerald / Sky / Gold
+        ((248, 113, 113), (251, 191, 36), (56, 189, 248)),   # Crimson / Amber / Sky
+    )
+    a1, a2, a3 = _studio_accents[max(0, int(scene_idx) - 1) % len(_studio_accents)]
+    accents = (a1, a2, a3, a1)
     grid_c = _hex_rgb(meta.get("grid"), _shade(a1, 0.14))
     white = _hex_rgb(meta.get("text"), (240, 247, 255))
     muted = _hex_rgb(meta.get("text_muted"), (150, 172, 200))

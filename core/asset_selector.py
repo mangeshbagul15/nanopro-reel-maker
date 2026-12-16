@@ -700,17 +700,29 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     palette_entry = _pick(dark_palettes or palette_candidates, tokens, rng, used, query, negative)
     palette = _palette_colors(palette_entry)
 
-    # Backgrounds: one backdrop per scene, chosen from the beat's preferred shape
-    # family. Shapes already used in the reel are avoided (a cumulative
-    # ``avoid_tags`` set), so consecutive frames never share a pattern and the
-    # opening hook can never mirror the closing summary.
+    # Backgrounds: one dark backdrop per scene, rotating BOTH pattern family and
+    # dark accent colour across scenes so the whole reel is never monochrome.
     backgrounds: List[Optional[Dict[str, Any]]] = []
     used_bg_shapes: set = set()
+    _bg_color_cycle = (
+        list(colors) if colors else ["cyan"],
+        ["azure", "indigo"],
+        ["amber", "gold"],
+        ["violet", "purple"],
+        ["emerald", "teal"],
+        ["crimson", "rose"],
+    )
+    has_explicit_color = bool(re.search(
+        r"\b(green|blue|red|gold|amber|purple|violet|cyan|pink|orange|emerald|crimson|azure|indigo|lime)\b",
+        str(notes or "").lower(),
+    ))
     for i in range(n):
         beat = beats[i]
         scene_query = _scene_query(i)
-        pool = _filter("backgrounds", colors=colors, family=_BEAT_BG_SHAPES.get(beat, ())) \
-            or _filter("backgrounds", colors=colors, family=_DOMAIN_BG_SHAPES[domain]) \
+        scene_colors = colors if (i == 0 or has_explicit_color) else _bg_color_cycle[i % len(_bg_color_cycle)]
+        pool = _filter("backgrounds", colors=scene_colors, family=_BEAT_BG_SHAPES.get(beat, ())) \
+            or _filter("backgrounds", colors=scene_colors, family=_DOMAIN_BG_SHAPES[domain]) \
+            or _filter("backgrounds", colors=scene_colors) \
             or _filter("backgrounds", colors=colors) \
             or _filter("backgrounds")
         entry = _pick(pool, topic_tokens(scene_query), rng, used, scene_query, negative, set(used_bg_shapes), category="backgrounds", strict_topic=True)
