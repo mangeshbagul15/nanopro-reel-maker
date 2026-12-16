@@ -522,12 +522,15 @@ def render_reel(
     scene_fallbacks: List[int] = []
     emit(stage="frames", progress=43, message=f"Rendering {total_scenes} scenes @ {fps} FPS...")
 
+    ass_active = str(caption_style or "karaoke_pop").strip().lower() != "off"
     scene_inputs = []
     for i, sc in enumerate(aligned_scenes):
         sc_start = _safe_float(sc.get("start_time"), 0.0)
         sc_end = _safe_float(sc.get("end_time"), sc_start + _scene_duration(sc))
         sc_words = [w for w in word_timestamps if sc_start - 0.1 <= _safe_float(w.get("start"), 0.0) <= sc_end + 0.1]
-        scene_inputs.append((i, sc, sc_words))
+        sc_render = dict(sc)
+        sc_render["_ass_karaoke_active"] = ass_active
+        scene_inputs.append((i, sc_render, sc_words))
 
     def _render_one(item):
         idx, sc_item, sc_words = item
@@ -602,6 +605,7 @@ def render_reel(
         art_style=str(timeline.get("art_style") or ""),
         caption_style=caption_style,
         platform_safe_zone=platform_safe_zone,
+        margin_v_override=224 if format_ratio == "9:16" else None,
     )
     raw_sfx = collect_sfx_timeline(aligned_scenes, word_timestamps=word_timestamps, tone=DEFAULT_TONE_KEY)
     sfx_events = [

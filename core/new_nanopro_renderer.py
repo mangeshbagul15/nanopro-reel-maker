@@ -1177,10 +1177,11 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             outline=a1,
             width=max(1, int(width * .002)),
         )
-    caption_text = str(beat.get("trigger_text") or beat.get("callout_text") or scene.get("narration") or subtitle).strip()
-    caption_font = font(max(11, int(width * .016)), True)
-    caption_text = _fit_pixels(d, caption_text, caption_font, int(panel_w * .84), 72)
-    d.text((width // 2, panel_y + panel_h // 2), caption_text, anchor="mm", font=caption_font, fill=white)
+    if not scene.get("_ass_karaoke_active"):
+        caption_text = str(beat.get("trigger_text") or beat.get("callout_text") or scene.get("narration") or subtitle).strip()
+        caption_font = font(max(11, int(width * .016)), True)
+        caption_text = _fit_pixels(d, caption_text, caption_font, int(panel_w * .84), 72)
+        d.text((width // 2, panel_y + panel_h // 2), caption_text, anchor="mm", font=caption_font, fill=white)
 
     # Left-side hardcoded @MangeshDataAI watermark ONLY (all extra header/footer/rail/grid overlays removed)
     wm_font = font(max(16, int(width * .018)), True)

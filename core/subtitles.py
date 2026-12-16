@@ -398,6 +398,7 @@ def generate_ass_subtitles(
     art_style: str = "editorial_dark",
     caption_style: str = DEFAULT_CAPTION_STYLE,
     platform_safe_zone: str = "instagram_reels",
+    margin_v_override: Optional[int] = None,
 ) -> Optional[Path]:
     """
     Generates an Advanced SubStation Alpha (.ass) subtitle file synchronized to
@@ -420,6 +421,7 @@ def generate_ass_subtitles(
     word_timestamps = normalize_hinglish_subtitle_words(word_timestamps, aligned_scenes=aligned_scenes)
 
     p_zone = str(platform_safe_zone or "instagram_reels").lower().strip()
+    margin_l = 80
     margin_r = 80
     if format_ratio == "16:9":
         res_x, res_y = 1920, 1080
@@ -439,6 +441,12 @@ def generate_ass_subtitles(
         else:  # instagram_reels
             margin_v, margin_r = 445, 125
 
+    if margin_v_override is not None:
+        margin_v = max(20, int(margin_v_override))
+        if format_ratio not in ("16:9", "1:1"):
+            margin_l = 90
+            margin_r = 90
+
     # Light/White/Light-Grey canvas needs solid dark pill / heavier outline so white+yellow karaoke text pops cleanly
     from core.palette_engine import is_light_studio_world
     is_light_canvas = is_light_studio_world(art_style)
@@ -456,7 +464,7 @@ def generate_ass_subtitles(
         "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-        f"Style: ReelHighlight,Nirmala UI,{font_size},&H00FFFFFF,&H0000FFFF,&H000F172A,{back_col},-1,0,0,0,100,100,1,0,{border_style},{outline_px},2,2,80,{margin_r},{margin_v},1",
+        f"Style: ReelHighlight,Nirmala UI,{font_size},&H00FFFFFF,&H0000FFFF,&H000F172A,{back_col},-1,0,0,0,100,100,1,0,{border_style},{outline_px},2,2,{margin_l},{margin_r},{margin_v},1",
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
