@@ -939,11 +939,11 @@ def _llm_plan_scenes(
             }
         )
     planned = [p for p in planned if p["title"] or p["narration"]]
-    if str(duration_mode).lower() in {"short", "auto"} and any(
-        len(str(item.get("narration") or "").split()) > 16 for item in planned
+    mode_low = str(duration_mode).lower()
+    word_cap = 16 if (mode_low == "short" or _content_language(voice) == "en") else 22
+    if mode_low in {"short", "auto"} and any(
+        len(str(item.get("narration") or "").split()) > word_cap for item in planned
     ):
-        # Prefer the short deterministic spoken line over forcing a long script
-        # into a 45–55 second reel and making the voice sound rushed.
         _set_ai_director_status("scene_plan_rejected_verbose_narration")
         return None
     return planned or None

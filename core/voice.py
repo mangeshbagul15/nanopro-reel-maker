@@ -419,11 +419,18 @@ def _normalize_text_for_english_tts(text: str) -> str:
         flags=re.IGNORECASE,
     )
 
-    # Expand K8s, encryption standards (AES-256 / SHA-256) and common shorthand cleanly
+    # Expand K8s, encryption/hash standards, HTTP versions, and common shorthand cleanly
     s = re.sub(r"\bK8s\b", "Kubernetes", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bCI\s*/\s*CD\b", "C I C D", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bHTTP\s*/\s*(\d+(?:\.\d+)?)\b", r"HTTP \1", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bTLS\s+(\d+\.\d+)\b", lambda m: "TLS " + " point ".join(_int_to_english(int(p)) for p in m.group(1).split(".")), s, flags=re.IGNORECASE)
+    s = re.sub(r"\bOAuth\s+(\d+\.\d+)\b", lambda m: "OAuth " + " point ".join(_int_to_english(int(p)) for p in m.group(1).split(".")), s, flags=re.IGNORECASE)
+    s = re.sub(r"\bIPv([46])\b", r"I P V \1", s, flags=re.IGNORECASE)
     s = re.sub(r"\b(AES|SHA)[-\s]?256\b", r"\1 two fifty six", s, flags=re.IGNORECASE)
     s = re.sub(r"\b(AES|SHA)[-\s]?128\b", r"\1 one twenty eight", s, flags=re.IGNORECASE)
     s = re.sub(r"\b(AES|SHA)[-\s]?512\b", r"\1 five twelve", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bUTF[-\s]?8\b", "U T F eight", s, flags=re.IGNORECASE)
+    s = re.sub(r"\bSELECT\s+\*", "SELECT star", s, flags=re.IGNORECASE)
 
     # ISO dates YYYY-MM-DD -> spoken English date
     def _iso_date_repl(m: re.Match) -> str:
@@ -539,28 +546,91 @@ def _normalize_text_for_english_tts(text: str) -> str:
 
 
 _HINGLISH_TO_DEVANAGARI_TECH: List[Tuple[str, str]] = [
-    # Brand & acronym phonetics first so TTS speaks `Mangesh Data AI`, `AES-256`, `SIEM`, `Lineage` crisply
+    # Brand & comprehensive tech phonetics across Cloud, SQL, Python, Kafka, K8s, Security, AI/RAG
     (r"\bMangesh\s+Data\s+AI\b", "मंगेश डेटा, ए. आई."),
     (r"\bMangesh\b", "मंगेश"),
     (r"\bAI\b", "ए. आई."),
+    # Encryption, Hash, Web Protocols & Auth
     (r"\bAES[-\s]?(?:two\s+fifty\s+six|256)\b", "ए ई एस टू फ़िफ़्टी सिक्स"),
     (r"\bAES[-\s]?(?:one\s+twenty\s+eight|128)\b", "ए ई एस वन ट्वेंटी एट"),
     (r"\bSHA[-\s]?(?:two\s+fifty\s+six|256)\b", "शा टू फ़िफ़्टी सिक्स"),
+    (r"\bSHA[-\s]?(?:five\s+twelve|512)\b", "शा फ़ाइव ट्वेल्व"),
+    (r"\bU\s*T\s*F\s*eight\b|\bUTF[-\s]?8\b", "यू टी एफ़ एट"),
     (r"\bAES\b", "ए ई एस"),
     (r"\bTLS\b", "टी एल एस"),
+    (r"\bSSL\b", "एस एस एल"),
+    (r"\bC\s*I\s*C\s*D\b|\bCI\s*/\s*CD\b", "सी आई सी डी"),
+    (r"\bHTTP\b", "एच टी टी पी"),
+    (r"\bHTTPS\b", "एच टी टी पी एस"),
+    (r"\bgRPC\b", "जी आर पी सी"),
+    (r"\bOAuth\b", "ओ ऑथ"),
+    (r"\bJWT\b", "जे डब्ल्यू टी"),
+    (r"\bSSO\b", "एस एस ओ"),
+    (r"\bCORS\b", "कॉर्स"),
+    (r"\bCSRF\b", "सी एस आर एफ़"),
+    (r"\bXSS\b", "एक्स एस एस"),
+    (r"\bUUID\b", "यू यू आई डी"),
     (r"\bAML\b", "ए एम एल"),
     (r"\bHSM\b", "एच एस एम"),
     (r"\bRBI\b", "आर बी आई"),
     (r"\bPII\b", "पी आई आई"),
     (r"\bSIEM\b", "एस आई ई एम"),
     (r"\bBFSI\b", "बी एफ़ एस आई"),
-    (r"\bVPC\b", "वी पी सी"),
+    # Cloud, DevOps & Containers
+    (r"\bEC2\b", "ई सी टू"),
+    (r"\bEKS\b", "ई के एस"),
+    (r"\bECS\b", "ई सी एस"),
+    (r"\bAKS\b", "ए के एस"),
+    (r"\bGKE\b", "जी के ई"),
+    (r"\bEMR\b", "ई एम आर"),
+    (r"\bKMS\b", "के एम एस"),
     (r"\bIAM\b", "आई ए एम"),
+    (r"\bRBAC\b", "आर बैक"),
+    (r"\bVPC\b", "वी पी सी"),
+    (r"\bRDS\b", "आर डी एस"),
+    (r"\bRPO\b", "आर पी ओ"),
+    (r"\bRTO\b", "आर टी ओ"),
+    (r"\bCDN\b", "सी डी एन"),
+    (r"\bDNS\b", "डी एन एस"),
+    (r"\bI\s*P\s*V\s*4\b|\bIPv4\b", "आई पी वी फ़ोर"),
+    (r"\bI\s*P\s*V\s*6\b|\bIPv6\b", "आई पी वी सिक्स"),
+    (r"\bYAML\b", "यामल"),
+    (r"\bHelm\b", "हेल्म"),
+    # Data Engineering, SQL & Streaming
+    (r"\bOLTP\b", "ओ एल टी पी"),
+    (r"\bOLAP\b", "ओ एल ए पी"),
+    (r"\bACID\b", "ऐसिड"),
+    (r"\bMVCC\b", "एम वी सी सी"),
+    (r"\bWAL\b", "डब्ल्यू ए एल"),
+    (r"\bDLQ\b", "डी एल क्यू"),
     (r"\bCDC\b", "सी डी सी"),
-    (r"\bRAG\b", "रैग"),
-    (r"\bLLM\b", "एल एल एम"),
+    (r"\bSCD\b", "एस सी डी"),
+    (r"\bAQE\b", "ए क्यू ई"),
+    (r"\bUDF\b", "यू डी एफ़"),
+    (r"\bParquet\b", "पारके"),
     (r"\blineage\b", "लिनिएज"),
     (r"\blocali[sz]ation\b", "लोकलाइज़ेशन"),
+    # Python, AI / RAG & Cache
+    (r"\bGIL\b", "गिल"),
+    (r"\basyncio\b", "ए सिंक आई ओ"),
+    (r"\bASGI\b", "ए एस जी आई"),
+    (r"\bWSGI\b", "डब्ल्यू एस जी आई"),
+    (r"\bvenv\b", "वी ई एन वी"),
+    (r"\bpytest\b", "पाई टेस्ट"),
+    (r"\bMCP\b", "एम सी पी"),
+    (r"\bRAG\b", "रैग"),
+    (r"\bLLM\b", "एल एल एम"),
+    (r"\bLLMs\b", "एल एल एम्स"),
+    (r"\bGPT[-\s]?4\b", "जी पी टी फ़ोर"),
+    (r"\bFAISS\b", "फ़ाइस"),
+    (r"\bTTL\b", "टी टी एल"),
+    (r"\bLRU\b", "एल आर यू"),
+    (r"\bCRUD\b", "क्रड"),
+    (r"\bJSONB\b", "जेसन बी"),
+    (r"\bJSON\b", "जेसन"),
+    (r"\bREST\b", "रेस्ट"),
+    (r"\bFIFO\b", "फ़ीफ़ो"),
+    # Common Security/Tech English nouns spoken inside Hindi/Marathi Hinglish
     (r"\bencryption\b", "एनक्रिप्शन"),
     (r"\bencrypted\b", "एनक्रिप्टेड"),
     (r"\bencrypt\b", "एनक्रिप्ट"),
@@ -1048,6 +1118,32 @@ _HINGLISH_TO_DEVANAGARI_TECH: List[Tuple[str, str]] = [
     (r"\byaar\b", "यार"),
     (r"\bchhota\b", "छोटा"),
     (r"\bchhote\b", "छोटे"),
+    (r"\bab\b", "अब"),
+    (r"\baisa\b", "ऐसा"),
+    (r"\baise\b", "ऐसे"),
+    (r"\baisi\b", "ऐसी"),
+    (r"\bisko\b", "इसको"),
+    (r"\bwahi\b", "वही"),
+    (r"\bjayega\b", "जाएगा"),
+    (r"\bjayegi\b", "जाएगी"),
+    (r"\bjayenge\b", "जाएंगे"),
+    (r"\bdimag\b", "दिमाग़"),
+    (r"\bkharab\b", "ख़राब"),
+    (r"\bseedha\b", "सीधा"),
+    (r"\bfat\b", "फट"),
+    (r"\byaani\b", "यानी"),
+    (r"\bvarnah\b|\bwarna\b", "वरना"),
+    (r"\bbas\b", "बस"),
+    (r"\brakhna\b", "रखना"),
+    (r"\bchalta\b", "चलता"),
+    (r"\bsamjhe\b", "समझे"),
+    (r"\bpoint\b", "पॉइंट"),
+    (r"\bone\b", "वन"),
+    (r"\btwo\b", "टू"),
+    (r"\bthree\b", "थ्री"),
+    (r"\bzero\b", "ज़ीरो"),
+    (r"\bfive\b", "फ़ाइव"),
+    (r"\btwelve\b", "ट्वेल्व"),
 ]
 
 
@@ -1076,10 +1172,14 @@ def _clean_tts_text(text: str, preserve_pauses: bool = False, voice: str = "") -
     cleaned = re.sub(r'\s*[—–]+\s*', ', ', cleaned)
     cleaned = re.sub(r'\s+-\s+', ', ', cleaned)
     cleaned = re.sub(r'\s*[:;]\s+', ', ', cleaned)
-    # Clean code/SQL arrows & equals so Edge-TTS reads naturally without awkward pauses
+    # Clean code/SQL arrows, CLI flags, & equals so Edge-TTS reads naturally without awkward symbols
     cleaned = re.sub(r'\s*=>\s*', ', ', cleaned)
     cleaned = re.sub(r'\s*->\s*', ' to ', cleaned)
-    cleaned = re.sub(r'(?<=[A-Za-z0-9_])=(?=[A-Za-z0-9_\'"])', ' equals ', cleaned)
+    cleaned = re.sub(r'\s*!=\s*', ' not equals ', cleaned)
+    cleaned = re.sub(r'\s*=\s*', ' equals ', cleaned)
+    cleaned = re.sub(r'--([A-Za-z][A-Za-z0-9-]+)', lambda m: f"flag {m.group(1).replace('-', ' ')}", cleaned)
+    cleaned = re.sub(r'(?<=[A-Z0-9])/(?=[A-Z0-9])', ' ', cleaned)
+    cleaned = re.sub(r'\bSELECT\s+\*', 'SELECT star', cleaned, flags=re.IGNORECASE)
     cleaned = cleaned.replace("()", " ").replace("`", "").replace("*", "").replace("#", "")
     # Split @handles and brand CamelCase (`@MangeshDataAI` -> `Mangesh Data AI`) before TTS normalization
     def _expand_handle(m: re.Match) -> str:
