@@ -313,6 +313,8 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
     transitions = selection.get("transitions") or []
     code_snippets = selection.get("code_snippets") or []
     charts_graphs = selection.get("charts_graphs") or []
+    interactive_motions = selection.get("interactive_motions") or []
+    brand_logos = selection.get("brand_logos") or []
     clay_sprites = selection.get("clay_3d") or []
     style_offset = _style_rotation(notes, variety)
     used_primitives: set = set()
@@ -336,6 +338,11 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
         data["code_snippet"] = (code_snippet or {}).get("path")
         chart_graph = charts_graphs[idx] if idx < len(charts_graphs) else None
         data["chart_graph"] = (chart_graph or {}).get("path")
+        im = interactive_motions[idx] if idx < len(interactive_motions) else None
+        data["interactive_motion"] = (im or {}).get("path")
+        data["interactive_motion_category"] = (im or {}).get("category")
+        bl = brand_logos[idx] if idx < len(brand_logos) else None
+        data["brand_icon"] = (bl or {}).get("path")
         clay_sprite = clay_sprites[idx] if idx < len(clay_sprites) else None
         data["clay_3d"] = (clay_sprite or {}).get("path")
         data["style_3d_family"] = str(selection.get("style_3d_family") or "claymorphism")

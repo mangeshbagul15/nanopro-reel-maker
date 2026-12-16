@@ -184,7 +184,11 @@ _GENERIC_UI_TAGS = frozenset({
     "gradient", "wash", "band", "linear", "stripes", "motion", "backdrop", "overlay",
 })
 _STRICT_TOPIC_CATEGORIES = frozenset(
-    {"captions_ui", "backgrounds", "3d_motion", "code_snippets", "charts_graphs", "transitions"}
+    {
+        "captions_ui", "backgrounds", "3d_motion", "code_snippets", "charts_graphs", "transitions",
+        "interactive_process_motion", "data_storytelling_motion", "micro_interactions_motion",
+        "logos_brands", "cloud_providers",
+    }
     | _SCENE_VISUAL_CATEGORIES
 )
 _TOPIC_BLEED_PENALTY = 48.0
@@ -479,6 +483,8 @@ _EMBED_CATEGORIES = frozenset({
     "flow_nodes_edges", "timelines", "comparison_matrices", "screen_recordings",
     "takeaway_summaries", "mindmaps", "heatmaps", "roadmaps", "infographics",
     "code_snippets", "charts_graphs", "transitions", "clay_3d",
+    "interactive_process_motion", "data_storytelling_motion", "micro_interactions_motion",
+    "logos_brands", "cloud_providers",
 })
 _EMBED_CATEGORY_CAP = 768
 _RUNTIME_CATEGORIES = frozenset(_EMBED_CATEGORIES | {"fonts"})
@@ -757,19 +763,39 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     # Icons: rank separately for every scene using its title/narration/action
     # context. Keep the renderer's maximum of four icons in every composition,
     # while drawing each icon only once across the reel.
+    # Icons: rank separately for every scene using its title/narration/action
+    # context. Prefer topic-matching brand logos (Iconify logos/simple-icons/devicon)
+    # first so real tech brand icons appear cleanly alongside process icons.
     icon_pool = _indexed().get("icons", [])
     if negative:
         icon_pool = [a for a in icon_pool if not _is_negative(a, negative)]
+    brand_subpool = [
+        a for a in icon_pool
+        if any(m in str(a.get("path", "")).lower() for m in ("logos_", "simple-icons", "devicon"))
+    ]
     icons: List[Dict[str, Any]] = []
     icons_by_scene: List[List[Dict[str, Any]]] = []
     used_icons: set = set()
     for idx, role in enumerate(scene_roles):
         scene_query = _scene_query(idx)
         scene_tokens = topic_tokens(scene_query)
+        q_tok_set = _topic_tokens_for_query(scene_query, scene_tokens)
         pool = [a for a in icon_pool if not _is_cta(a)] if str(role) == "hook" else icon_pool
+        b_pool = [a for a in brand_subpool if not _is_cta(a)] if str(role) == "hook" else brand_subpool
+        # Only pick a brand icon when its brand/tech keyword explicitly matches this scene/topic.
+        b_match = [
+            a for a in b_pool
+            if a.get("asset_id") not in used_icons
+            and (_topic_specific_terms(a) & q_tok_set)
+        ]
         scene_icons: List[Dict[str, Any]] = []
+        if b_match:
+            brand_pick = _pick(b_match, scene_tokens, rng, used_icons, scene_query, negative)
+            if brand_pick:
+                scene_icons.append(brand_pick)
+                icons.append(brand_pick)
         icon_count = 4
-        for _ in range(icon_count):
+        while len(scene_icons) < icon_count:
             icon = _pick(pool, scene_tokens, rng, used_icons, scene_query, negative)
             if not icon:
                 break
@@ -882,6 +908,32 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
     code_snippets_list = _pick_series("code_snippets")
     charts_graphs_list = _pick_series("charts_graphs")
 
+    # Select Interactive Process Motion, Data Storytelling Motion & Micro-Interactions Motion
+    interactive_motions: List[Optional[Dict[str, Any]]] = []
+    used_im: set = set()
+    for i in range(n):
+        beat = beats[i]
+        m_cat = (
+            "micro_interactions_motion"
+            if beat in {"edge"} or str(scene_roles[i]) == "trap"
+            else ("data_storytelling_motion" if beat in {"hook", "comparison", "summary"} else "interactive_process_motion")
+        )
+        sq = _scene_query(i)
+        m_pool = _filter(m_cat, colors=colors) or _filter(m_cat)
+        m_entry = _pick(m_pool, topic_tokens(sq), rng, used_im, sq, negative, category=m_cat, strict_topic=True)
+        interactive_motions.append(m_entry)
+
+    # Select matching Brand Crests from logos_brands / cloud_providers (or brand SVGs)
+    brand_logos: List[Optional[Dict[str, Any]]] = []
+    used_brands: set = set()
+    brand_candidates = (_filter("logos_brands", colors=colors) or _filter("logos_brands")) + (
+        _filter("cloud_providers", colors=colors) or _filter("cloud_providers")
+    )
+    for i in range(n):
+        sq = _scene_query(i)
+        b_pick = _pick(brand_candidates, topic_tokens(sq), rng, used_brands, sq, negative, category="logos_brands", strict_topic=True)
+        brand_logos.append(b_pick)
+
     style_3d_family = _detect_style_3d_family(notes, domain)
     style_hint_words = {
         "vinyl_toy": "vinyl toy robot",
@@ -954,6 +1006,8 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         "transitions": [_brief(a) for a in transitions_list],
         "code_snippets": [_brief(a) for a in code_snippets_list],
         "charts_graphs": [_brief(a) for a in charts_graphs_list],
+        "interactive_motions": [_brief(a) for a in interactive_motions],
+        "brand_logos": [_brief(a) for a in brand_logos],
         "clay_3d": [_brief(a) for a in clay_list],
         "style_3d_family": style_3d_family,
         "sfx": sfx,

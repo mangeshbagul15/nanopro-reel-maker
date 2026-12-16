@@ -146,3 +146,34 @@ def test_star_snowflake_warehouse_blocks_unrelated_rag_or_linux_bleed():
         assert not any(any(b in p for b in bad) for p in paths), f"{key} leaked off-topic assets: {paths}"
 
 
+def test_brand_icons_and_new_motion_categories_selected_without_bleed():
+    import core.asset_selector as selector
+
+    indexed = selector._indexed()
+    for cat in ("interactive_process_motion", "data_storytelling_motion", "micro_interactions_motion", "logos_brands"):
+        assert len(indexed.get(cat, [])) >= 64, f"Missing {cat} in selector manifest"
+
+    sel = selector.select_reel_assets(
+        "Snowflake Lakehouse & Apache Airflow ETL Pipeline",
+        "data_engineering",
+        6,
+        roles=["hook", "content", "content", "trap", "content", "summary"],
+        scene_contexts=[
+            {"title": "Snowflake Schema", "narration": "Snowflake schema handles cloud warehouse queries"},
+            {"title": "Airflow DAG", "narration": "Apache Airflow orchestrates daily ETL pipelines"},
+            {"title": "Pipeline Flow", "narration": "Data flows continuously through interactive stages"},
+            {"title": "Alert Watch", "narration": "Catch schema drift alerts automatically"},
+            {"title": "Micro Steps", "narration": "Fast verification keeps SLA clean"},
+            {"title": "Summary", "narration": "Review metrics and optimize queries"},
+        ],
+    )
+    bad = ("rag", "embedding", "chunking", "linux", "bash", "cron")
+    im_cats = {str((m or {}).get("category", "")) for m in sel.get("interactive_motions", []) if m}
+    assert im_cats & {"interactive_process_motion", "data_storytelling_motion", "micro_interactions_motion"}
+    assert all(not any(b in str((m or {}).get("path", "")).lower() for b in bad) for m in sel.get("interactive_motions", []))
+    assert len(sel.get("brand_logos") or []) == 6 and all(sel["brand_logos"])
+    all_scene_icons = [str(i.get("path", "")).lower() for grp in sel["icons_by_scene"] for i in grp if i]
+    assert any("airflow" in p or "snowflake" in p or "logos_" in p or "devicon" in p or "simple-icons" in p for p in all_scene_icons)
+
+
+

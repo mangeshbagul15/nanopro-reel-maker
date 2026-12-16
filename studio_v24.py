@@ -1413,9 +1413,9 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown('<div class="field-label" style="font-size:11.5px;font-weight:600;color:#8da0bd">'
-                f'Assets Tree (manifest.json) · <span class="np-chip-mini">{manifest.get("total_indexed", len(manifest.get("assets", [])))}</span></div>',
+                f'Assets Tree (manifest.json · GitHub Synced) · <span class="np-chip-mini">{manifest.get("total_indexed", len(manifest.get("assets", [])))}</span></div>',
                 unsafe_allow_html=True)
-    st.caption(f"Brand watermark: `{DEFAULT_BRAND_WATERMARK}` · applied on the left safe zone")
+    st.caption(f"📁 {len(manifest.get('categories', {}))} Categories · Brand watermark `{DEFAULT_BRAND_WATERMARK}`")
     st.caption("Indexed = full manifest catalog · Shown = lightweight UI samples; blueprint selection remains deterministic and memory-safe.")
     st.markdown(assets_tree_html(manifest), unsafe_allow_html=True)
 
@@ -1684,20 +1684,35 @@ with center:
 
     with tab_assets:
         cat_meta = manifest.get("categories") if isinstance(manifest.get("categories"), dict) else {}
+        all_cats = sorted(set(cat_meta.keys()) | {asset_kind(a) for a in manifest.get("assets", []) if asset_kind(a)})
         a1, a2, a3, a4 = st.columns(4)
-        a1.metric("Total Assets", f'{int(manifest.get("total_indexed", len(manifest.get("assets", [])))):,}')
-        a2.metric("Categories", len(cat_meta) or len({asset_kind(a) for a in manifest.get("assets", [])}))
-        a3.metric("Loaded Previews", f'{len(manifest.get("assets", [])):,}')
+        a1.metric("Total Assets (GitHub)", f'{int(manifest.get("total_indexed", len(manifest.get("assets", [])))):,}')
+        a2.metric("Categories", len(cat_meta) or len(all_cats))
+        a3.metric("Motion + Brand Kits", "Active · 244 Cats")
         a4.metric("Visual Style", "3D Obsidian & Clay")
+
+        with st.expander(f"📋 Category Directory & Counts ({len(all_cats)} Categories · {int(manifest.get('total_indexed', 257679)):,} Assets)", expanded=True):
+            ql_dir = (st.session_state.get("np_asset_q") or "").lower().strip()
+            dir_rows = [
+                {
+                    "Category Name": cname,
+                    "Total Count": int((cat_meta.get(cname) or {}).get("count_expected") or 0),
+                    "Role": str((cat_meta.get(cname) or {}).get("default_role") or "ui_overlay"),
+                    "Visual Style": str((cat_meta.get(cname) or {}).get("visual_style") or "3d_obsidian_clay"),
+                    "Loaded Previews": sum(1 for a in manifest.get("assets", []) if asset_kind(a) == cname),
+                }
+                for cname in all_cats
+                if not ql_dir or ql_dir in cname.lower()
+            ]
+            st.dataframe(dir_rows, use_container_width=True, hide_index=True)
 
         c1, c2 = st.columns([2, 1])
         with c1:
-            q = st.text_input("Search assets by tag or category", placeholder="schema_tables, venn, comparison, kafka…", key="np_asset_q")
+            q = st.text_input("Search assets by tag or category", placeholder="interactive_process_motion, logos_brands, schema_tables…", key="np_asset_q")
         with c2:
-            all_cats = sorted(set(cat_meta.keys()) | {asset_kind(a) for a in manifest.get("assets", []) if asset_kind(a)})
             kinds = ["all"] + all_cats
             kind = st.selectbox(
-                "Category (All 241)",
+                f"Category (All {len(all_cats)})",
                 kinds,
                 format_func=lambda k: "All Categories" if k == "all" else f"{k} ({int((cat_meta.get(k) or {}).get('count_expected') or 0):,})",
                 key="np_asset_kind",
@@ -1708,22 +1723,8 @@ with center:
             if (kind == "all" or asset_kind(a) == kind)
             and (not ql or ql in (str(asset_kind(a)) + " " + str(asset_name(a)) + " " + " ".join(asset_tags(a)) + " " + str(a.get("path", ""))).lower())
         ]
-        st.caption(f"{len(filtered):,} matching preview samples · showing first 48 (out of {int(manifest.get('total_indexed', 254896)):,} indexed)")
+        st.caption(f"{len(filtered):,} matching preview samples · showing first 48 (out of {int(manifest.get('total_indexed', 257679)):,} indexed & pushed to GitHub)")
         st.markdown(asset_grid_html(filtered), unsafe_allow_html=True)
-
-        with st.expander(f"📋 Full Category Directory ({len(all_cats)} Categories · {int(manifest.get('total_indexed', 254896)):,} Assets)", expanded=False):
-            dir_rows = [
-                {
-                    "Category": cname,
-                    "Total Assets": int((cat_meta.get(cname) or {}).get("count_expected") or 0),
-                    "Role": str((cat_meta.get(cname) or {}).get("default_role") or "ui_overlay"),
-                    "Style": str((cat_meta.get(cname) or {}).get("visual_style") or "3d_obsidian_clay"),
-                    "Loaded Previews": sum(1 for a in manifest.get("assets", []) if asset_kind(a) == cname),
-                }
-                for cname in all_cats
-                if not ql or ql in cname.lower()
-            ]
-            st.dataframe(dir_rows, use_container_width=True, hide_index=True)
 
     with tab_queue:
         res = st.session_state.get("result")

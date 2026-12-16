@@ -2229,6 +2229,46 @@ LIB_RENDERERS = {
     "node": _lib_node, "avatar": _lib_avatar, "map": _lib_map, "sticker": _lib_sticker,
 }
 
+def _lib_process_motion(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "pm") + _clay_shell(100, 600, 880, 640, c, 34, "pm")
+    pts = [(220, 920), (540, 820), (860, 920)]
+    body += f'<path d="M220 920 Q 380 760 540 820 T 860 920" fill="none" stroke="{c}" stroke-width="6" stroke-dasharray="16 10" opacity="0.88"/>'
+    for i, (px, py) in enumerate(pts):
+        body += f'<circle cx="{px}" cy="{py}" r="{46 if i == 1 else 36}" fill="url(#pmp)" stroke="#FFFFFF" stroke-width="3"/>'
+        body += f'<circle cx="{px}" cy="{py}" r="14" fill="#FFFFFF" opacity="0.95"/>'
+    body += f'<circle cx="380" cy="835" r="11" fill="#34D399"/><circle cx="700" cy="835" r="11" fill="#38BDF8"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_story_motion(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "sm") + _clay_shell(100, 590, 880, 660, c, 34, "sm")
+    body += f'<path d="M180 1120 C 340 1080, 420 760, 560 800 S 760 980, 900 700" fill="none" stroke="{c}" stroke-width="7" opacity="0.92"/>'
+    for x, y, r in ((180, 1120, 20), (560, 800, 26), (900, 700, 32)):
+        body += f'<circle cx="{x}" cy="{y}" r="{r+16}" fill="{c}" fill-opacity="0.22"/><circle cx="{x}" cy="{y}" r="{r}" fill="url(#smp)" stroke="#FFFFFF" stroke-width="3"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_micro_motion(c: str, dark: bool) -> str:
+    body = _obsidian_card_defs(c, "mm") + _clay_shell(160, 640, 760, 560, c, 38, "mm")
+    body += f'<circle cx="540" cy="900" r="150" fill="none" stroke="{c}" stroke-width="4" opacity="0.35"/>'
+    body += f'<circle cx="540" cy="900" r="96" fill="none" stroke="{c}" stroke-width="5" opacity="0.65"/>'
+    body += _clay_shell(410, 850, 260, 100, c, 50, "mm")
+    body += f'<circle cx="606" cy="900" r="32" fill="#FFFFFF" opacity="0.94"/>'
+    return _libsvg(1080, 1920, body)
+
+
+def _lib_brand_crest(c: str, dark: bool) -> str:
+    pts = " ".join(f"{540 + 180 * math.cos(math.radians(a)):.0f},{920 + 180 * math.sin(math.radians(a)):.0f}" for a in range(30, 390, 60))
+    return _libsvg(
+        1080, 1920,
+        _obsidian_card_defs(c, "br")
+        + _clay_shell(210, 630, 660, 580, c, 44, "br")
+        + f'<polygon points="{pts}" fill="url(#brp)" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="4"/>'
+        + f'<circle cx="540" cy="920" r="64" fill="#0B1324" stroke="{c}" stroke-width="5"/>'
+        + f'<circle cx="540" cy="920" r="22" fill="#FFFFFF" opacity="0.95"/>',
+    )
+
+
 _SPLIT_VS_SLUGS = {"comparison_matrices", "before_after_splits", "ab_test_variants", "model_comparisons", "diff_highlights"}
 _VENN_SLUGS = {"venn_diagrams", "confusion_matrices"}
 _FUNNEL_SLUGS = {"funnels", "revenue_funnels"}
@@ -2238,6 +2278,14 @@ _HUB_SLUGS = {"diagrams", "mindmaps", "network_topologies", "cluster_topologies"
 
 
 def _pick_category_renderer(slug: str, kind: str):
+    if slug == "interactive_process_motion":
+        return _lib_process_motion
+    if slug == "data_storytelling_motion":
+        return _lib_story_motion
+    if slug == "micro_interactions_motion":
+        return _lib_micro_motion
+    if slug in {"logos_brands", "cloud_providers"}:
+        return _lib_brand_crest
     if slug in _SPLIT_VS_SLUGS:
         return _lib_split_vs
     if slug in _VENN_SLUGS:
@@ -2253,11 +2301,13 @@ def _pick_category_renderer(slug: str, kind: str):
     return LIB_RENDERERS.get(kind)
 
 
-def build_library() -> list[dict]:
+def build_library(only_slugs: set[str] | None = None) -> list[dict]:
     from library_registry import iter_categories
 
     entries: list[dict] = []
     for slug, kind, cat_tags in iter_categories():
+        if only_slugs and slug not in only_slugs:
+            continue
         render = _pick_category_renderer(slug, kind)
         if render is None:
             print(f"[library] WARNING: no renderer for kind '{kind}' ({slug})")
@@ -2299,9 +2349,18 @@ if __name__ == "__main__":
         ("library", build_library),
     ]
     wanted = {a for a in sys.argv[1:] if not a.startswith("-")}
+    only_slugs = set()
+    for arg in list(wanted):
+        if arg.startswith("slugs:"):
+            wanted.discard(arg)
+            wanted.add("library")
+            only_slugs.update(s.strip() for s in arg.split(":", 1)[1].split(",") if s.strip())
     for name, fn in BUILDERS:
         if not wanted or name in wanted:
-            fn()
+            if name == "library" and only_slugs:
+                build_library(only_slugs=only_slugs)
+            else:
+                fn()
     # 2) ... then scan assets/ and (re)write manifest.json v3.0 + manifest_compact.json
     from build_manifest import build_manifests  # sibling module in scripts/
     build_manifests()

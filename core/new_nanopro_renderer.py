@@ -2501,7 +2501,7 @@ def _render_topic_stage(
             )
             art = _raster_svg(icon_path, icon_size, icon_size, "#%02X%02X%02X" % color)
             if art is not None:
-                img = _paste_scaled(img, art, icon_cx, icon_cy, target_w=icon_size, alpha=255 if not icon_future else 150)
+                img = _paste_scaled(img, art, icon_cx, icon_cy, target_w=icon_size, alpha=255 if not icon_future else 160)
                 d = ImageDraw.Draw(img)
             raw_lbl = node_labels[icon_idx % len(node_labels)] if node_labels else f"ICON {icon_idx + 1}"
             label_x = icon_cx + pad_r + max(6, int(width * .009))
@@ -2513,11 +2513,11 @@ def _render_topic_stage(
                 d.text((label_x, ly0 + li * lbl_lh), ltext, anchor="lm", font=lbl_font, fill=ic_txt_col)
 
     # Bottom karaoke zone: keep completely borderless when ASS karaoke burns on top;
-    # only render standalone frame preview caption when _ass_karaoke_active is False.
+    # positioned right below the bottom icon strip (~0.805 * height).
     if not scene.get("_ass_karaoke_active"):
         panel_w = int(width * .90)
-        panel_h = max(36, int(height * .082))
-        panel_y = int(height * .825)
+        panel_h = max(36, int(height * .076))
+        panel_y = int(height * .810)
         caption_art = _raster_svg(caption_asset, panel_w, panel_h, strip_text=True) if caption_asset else None
         if caption_art is not None:
             img = _paste_scaled(img, caption_art, width // 2, panel_y + panel_h // 2, target_w=panel_w, alpha=200)
@@ -2555,6 +2555,28 @@ def _render_topic_stage(
         subtitle_font = font(max(15, int(width * .0165)))
         sub_col = _blend(muted, white, 0.72)
         d.text((inner, int(height * .146)), _fit_pixels(d, subtitle, subtitle_font, title_avail, 52), font=subtitle_font, fill=sub_col)
+
+    # Top micro-interaction progress indicator (shows active beat 1..N cleanly)
+    beat_total = max(2, min(4, len(beats) or count))
+    seg_gap = max(6, int(width * .012))
+    seg_w = max(18, int((width * .28 - seg_gap * (beat_total - 1)) / beat_total))
+    seg_y = int(height * .194)
+    for bi in range(beat_total):
+        sx0 = inner + bi * (seg_w + seg_gap)
+        is_b_act = bi == min(active_step, beat_total - 1)
+        is_b_done = bi < min(active_step, beat_total - 1)
+        seg_c = a3 if is_b_act else (a1 if is_b_done else _blend(bg0, muted, 0.45))
+        d.rounded_rectangle((sx0, seg_y, sx0 + seg_w, seg_y + (5 if is_b_act else 3)), radius=3, fill=seg_c)
+
+    if vd.get("brand_icon") and archetype != "hero_alert_card":
+        brand_size = max(24, int(width * .042))
+        brand_art = _raster_svg(str(vd["brand_icon"]), brand_size, brand_size)
+        if brand_art is not None:
+            bx_em = width - inner - spr_reserve - brand_size - 8
+            by_em = int(height * .046)
+            img = _paste_scaled(img, brand_art, bx_em + brand_size // 2, by_em + brand_size // 2, target_w=brand_size, alpha=215)
+            d = ImageDraw.Draw(img)
+
     return img
 
 

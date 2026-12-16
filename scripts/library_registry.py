@@ -61,6 +61,9 @@ GROUPS: list[tuple[str, list[tuple[str, str, list[str]]]]] = [
         ("motion_presets", "overlay", ["motion", "preset", "animation", "timing"]),
         ("camera_rigs", "overlay", ["camera", "rig", "pan", "zoom"]),
         ("easing_curves", "chart", ["easing", "curve", "motion", "timing"]),
+        ("interactive_process_motion", "overlay", ["interactive", "process", "motion", "packet", "pipeline", "flow"]),
+        ("data_storytelling_motion", "overlay", ["storytelling", "data", "motion", "timeline", "arc", "insight"]),
+        ("micro_interactions_motion", "overlay", ["micro", "interaction", "ui", "motion", "pulse", "click", "ripple"]),
     ]),
     ("Overlays, Lighting & Effects", [
         ("overlays", "overlay", ["overlay", "effect", "layer", "blend"]),

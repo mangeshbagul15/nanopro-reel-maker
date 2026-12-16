@@ -612,7 +612,7 @@ def render_reel(
         art_style=str(timeline.get("art_style") or ""),
         caption_style=caption_style,
         platform_safe_zone=platform_safe_zone,
-        margin_v_override=224 if format_ratio == "9:16" else None,
+        margin_v_override=305 if format_ratio == "9:16" else None,
     )
     raw_sfx = collect_sfx_timeline(aligned_scenes, word_timestamps=word_timestamps, tone=DEFAULT_TONE_KEY)
     sfx_events = [
