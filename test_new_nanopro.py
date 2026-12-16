@@ -12,10 +12,14 @@ from core.new_nanopro_flow import (
 
 
 def test_short_form_scene_count_uses_more_visual_beats():
-    assert _plan_scene_count("One simple topic", "", "auto") == 12
-    assert _plan_scene_count("One simple topic", "", "short") == 12
-    assert _plan_scene_count("One simple topic", "", "standard") == 12
-    assert _plan_scene_count("One simple topic", "", "deep_dive") == 12
+    simple = "One simple topic"
+    rich = "Distributed Lakehouse architecture, CDC ingestion, schema evolution, partitioning, latency optimization and compliance audit"
+    assert 8 <= _plan_scene_count(simple, "", "auto") <= 10
+    assert 13 <= _plan_scene_count(rich, "", "auto") <= 18
+    assert _plan_scene_count(simple, "", "auto") < _plan_scene_count(rich, "", "auto")
+    assert 8 <= _plan_scene_count(simple, "", "short") <= 14
+    assert 10 <= _plan_scene_count(simple, "", "standard") <= 16
+    assert 12 <= _plan_scene_count(simple, "", "deep_dive") <= 18
 
 
 def test_ai_scene_response_requires_valid_json_and_exact_scene_count():
@@ -145,7 +149,7 @@ def test_new_timeline_is_strictly_topic_matched_and_legacy_free():
     assert any("Data" in str(scene["visual_data"]) or "SQL" in str(scene["visual_data"]) for scene in timeline["scenes"])
     layouts = [scene["visual_data"]["layout"] for scene in timeline["scenes"]]
     assert len(layouts) == len(set(layouts))
-    assert len(timeline["scenes"]) == 12
+    assert 8 <= len(timeline["scenes"]) <= 18
     for key in ("background", "motion", "caption_ui", "scene_visual"):
         paths = [scene["visual_data"].get(key) for scene in timeline["scenes"]]
         assert None not in paths
@@ -185,7 +189,7 @@ def test_auto_narration_prompt_is_conversational_and_uses_short_spoken_lines(mon
 
     assert plan and prompts
     prompt = prompts[0].lower()
-    assert "8–12 words" in prompt
+    assert "5–9 words" in prompt
     assert "teleprompter" in prompt
     assert "do not read the title, blocks, or code aloud verbatim" in prompt
     assert "trigger_text must quote a short phrase" in prompt

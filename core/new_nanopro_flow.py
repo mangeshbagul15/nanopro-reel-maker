@@ -451,31 +451,27 @@ def _narrate_beat(beat: str, lang: str, anchor: str, domain_label: str, lead: st
 
 
 def _estimate_seconds(narration: str) -> float:
-    """Rough spoken-length estimate (~2.4 words/sec) so preview timing is realistic."""
+    """Rough spoken-length estimate (~2.6 words/sec) for fast 9:16 micro-beats."""
     words = len([w for w in str(narration or "").split() if any(ch.isalnum() for ch in w)])
-    return round(max(2.0, words / 2.4), 2)
+    return round(max(1.6, words / 2.6), 2)
 
 
 # --- Dynamic pacing ----------------------------------------------------------
-# Scene count and per-scene duration come only from the user's own inputs: how
-# deep the topic is, how much the director notes ask for, how long each scene's
-# spoken line actually is, and the chosen pacing mode. There is deliberately no
-# topic table and no per-topic branch — the same rules pace SQL, Python, AWS,
-# Kubernetes, RAG or anything typed next.
-_WORDS_PER_SEC = 2.4          # conservative conversational speaking rate
-_MIN_SCENE_SEC = 2.0          # never shorter than one clean caption beat
-_MAX_SCENE_SEC = 13.0         # allow short-form scenes to fit the 45–55s target window
+# Scene count and per-scene duration match short-form Reels/Shorts pacing:
+# dynamic visual cuts (1.6-2.8s average per cut) scaled by topic depth and
+# chosen mode rather than locking every video at 12 scenes / 45-55s.
+_WORDS_PER_SEC = 2.6          # crisp conversational Reels speaking rate
+_MIN_SCENE_SEC = 1.6          # fast micro-cut floor while keeping readable captions
+_MAX_SCENE_SEC = 10.0         # keep individual Reels scenes snappy
 _PACE_CEILING: Dict[str, float] = {
-    "short": 55.0, "standard": 90.0, "deep_dive": 210.0, "auto": 55.0,
+    "short": 32.0, "standard": 70.0, "deep_dive": 160.0, "auto": 44.0,
 }
 _SCENE_BOUNDS: Dict[str, Tuple[int, int]] = {
-    # Always plan the supported maximum; the chosen pacing mode controls voice
-    # density and duration, not whether visual beats are omitted.
-    "short": (12, 12), "standard": (12, 12), "deep_dive": (12, 12), "auto": (12, 12),
+    "short": (8, 14), "standard": (10, 16), "deep_dive": (12, 18), "auto": (8, 18),
 }
 _PACE_WINDOWS: Dict[str, Tuple[float, float, float]] = {
-    "short": (45.0, 55.0, 50.0),
-    "auto": (45.0, 55.0, 52.0),
+    "short": (18.0, 32.0, 26.0),
+    "auto": (22.0, 44.0, 30.0),
 }
 # Relative on-screen time per narrative beat: the opening hook and the closing
 # takeaway stay snappy while the mechanism/execution beats get room to breathe.
@@ -515,15 +511,16 @@ def _topic_depth(text: str, notes: str = "") -> int:
 
 
 def _plan_scene_count(text: str, notes: str, duration_mode: str, terms: Sequence[str] | None = None) -> int:
-    """Choose a scene count from topic depth, director notes and pacing mode.
+    """Choose a dynamic scene count from topic depth, director notes and pacing mode.
 
-    Deeper topics (more terms, more clauses, more complexity markers, richer
-    notes) earn more scenes; the pacing mode sets the floor/ceiling so the reel
-    stays inside 9:16 short-form bounds. No topic name is ever referenced.
+    Simple focused topics stay compact (8-12 rapid scenes), while multi-concept
+    architecture topics expand cleanly (13-18 rapid scenes).
     """
     lo, hi = _SCENE_BOUNDS.get(str(duration_mode or "auto").lower(), _SCENE_BOUNDS["auto"])
     depth = _topic_depth(text, notes)
-    return int(max(lo, min(hi, lo + max(0, depth - 8) // 3)))
+    span = max(1, hi - lo)
+    step = max(0, min(span, (depth - 3) * span // 11))
+    return int(lo + step)
 
 
 def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, structure: Sequence[str] | None = None) -> float:
@@ -549,16 +546,19 @@ def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, 
         durations.append(max(_MIN_SCENE_SEC, min(_MAX_SCENE_SEC, seconds)))
     mode = str(duration_mode or "auto").lower()
     ceiling = _PACE_CEILING.get(mode, _PACE_CEILING["auto"])
+    if mode == "auto":
+        # Keep simple 8-12 scene reels in 22-30s and rich 13-18 scene reels in 32-44s.
+        ceiling = min(44.0, max(24.0, round(len(scenes) * 2.55, 2)))
     total = sum(durations)
     if total > ceiling > 0:
         factor = ceiling / total
         durations = [max(_MIN_SCENE_SEC, min(_MAX_SCENE_SEC, value * factor)) for value in durations]
-    # Default/short reels are intentionally kept in the retention-friendly
-    # 45–55 second window. Scale short scripts up when there is headroom, then
-    # distribute any rounding/clamp remainder across scenes without exceeding
-    # the per-scene maximum.
     if mode in _PACE_WINDOWS:
         low, high, preferred = _PACE_WINDOWS[mode]
+        if mode == "auto":
+            high = ceiling
+            low = min(high, max(22.0, round(len(scenes) * 1.9, 2)))
+            preferred = min(high, max(low, round(len(scenes) * 2.25, 2)))
         total = sum(durations)
         target = min(high, max(low, preferred))
         if total < low:
@@ -780,17 +780,17 @@ def _llm_plan_scenes(
         )
 
     pacing = {
-        "short": "Keep every narration to ONE short sentence (about 8–12 words); prioritize fast visual cuts.",
-        "standard": "Keep every narration concise (2 to 3 sentences).",
-        "deep_dive": "Use richer, deeper explanations (3 to 4 sentences per scene).",
-        "auto": "Use ONE short, natural spoken sentence per scene (about 8–12 words); keep the reel moving.",
+        "short": "Keep every narration to ONE ultra-short punchy sentence (about 5–9 words) for rapid 1.6–2.4s visual cuts.",
+        "standard": "Keep every narration concise (1 to 2 short sentences).",
+        "deep_dive": "Use richer, clear explanations (2 to 3 sentences per scene).",
+        "auto": "Use ONE crisp, conversational micro-sentence per scene (about 5–9 words) so visuals switch every 1.6–2.8 seconds.",
     }.get(str(duration_mode), "")
     length_rule = (
-        "- narration: ONE short, conversational spoken sentence (about 8–12 words). "
+        "- narration: ONE crisp, conversational spoken micro-beat (about 5–9 words). "
         if str(duration_mode).lower() in {"short", "auto"}
         else "- narration: 2 short spoken sentences maximum. "
         if str(duration_mode).lower() == "standard"
-        else "- narration: 3 to 4 spoken sentences, still conversational and uncluttered. "
+        else "- narration: 2 to 3 spoken sentences, still conversational and uncluttered. "
     )
 
     # Fold the parsed structural intent + tone cues into the director briefing so
@@ -921,7 +921,7 @@ def _llm_plan_scenes(
         )
     planned = [p for p in planned if p["title"] or p["narration"]]
     if str(duration_mode).lower() in {"short", "auto"} and any(
-        len(str(item.get("narration") or "").split()) > 14 for item in planned
+        len(str(item.get("narration") or "").split()) > 16 for item in planned
     ):
         # Prefer the short deterministic spoken line over forcing a long script
         # into a 45–55 second reel and making the voice sound rushed.
@@ -1232,13 +1232,12 @@ def route_scene_layout(
     narration: str = "",
     prefer_compare: bool = False,
     used_layouts: set[str] | None = None,
+    prev_layout: str = "",
 ) -> str:
     """Choose a visual layout from the scene's narrative job, not its topic.
 
-    The router intentionally uses structural cues (position, role and action
-    words) so it works for any engineering topic. ``used_layouts`` makes the
-    main scene composition unique across a reel; the complete vocabulary has
-    more layouts than the maximum 12-scene plan.
+    Keeps layouts strictly unique across the first 13 scenes and avoids adjacent
+    repeats when dynamic deep topics expand to 14–18 micro-scenes.
     """
     text = f"{stage} {narration}".lower()
     used = used_layouts if used_layouts is not None else set()
@@ -1255,9 +1254,10 @@ def route_scene_layout(
 
     ordered = tuple(preferred) + tuple(layout for layout in SCENE_LAYOUT_ARCHETYPES if layout not in preferred)
     available = [layout for layout in ordered if layout not in used]
-    if not available:
-        raise ValueError("No unique scene layout remains for this reel")
-    return available[0]
+    if available:
+        return available[0]
+    non_adjacent = [layout for layout in ordered if layout != prev_layout]
+    return non_adjacent[index % len(non_adjacent)] if non_adjacent else ordered[0]
 
 
 # Generic presentation variants applied per scene. Each only changes the frame,
@@ -1341,7 +1341,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
     # of scenes it returns becomes authoritative so the depth follows the topic.
     plan = _llm_plan_scenes(text, stage_count, duration_mode, voice, notes, intent)
     if plan:
-        stage_count = max(3, min(12, len(plan)))
+        stage_count = max(6, min(18, len(plan)))
     risk = _topic_risk(text, terms)
     # Per-scene narrative role depends only on position/count. Narration is written
     # afterwards by the beat-aware generator (or the AI Director's own script).
@@ -1369,6 +1369,7 @@ def generate_new_timeline(topic: str, duration_mode: str = "auto", voice: str = 
             narration=(plan[idx].get("narration") if plan and idx < len(plan) and isinstance(plan[idx], Mapping) else ""),
             prefer_compare=any("compar" in str(value).lower() for value in (intent_structure or [])),
             used_layouts=used_layouts,
+            prev_layout=str((scenes[-1].get("visual_data") or {}).get("archetype") or "") if scenes else "",
         )
         used_layouts.add(archetype)
         scenes.append({

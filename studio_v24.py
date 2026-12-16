@@ -886,7 +886,7 @@ def monitor_snapshot(timeline: Optional[Dict[str, Any]], result: Optional[Dict[s
         beat_total += len(beats)
         sync_hit = bool(narration.strip()) and bool(scene.get("word_timestamps") or scene.get("words") or len(beats) >= 2)
         sync_terms += int(sync_hit)
-        scene_warning = duration < 2.0 or duration > 14.0 or not narration.strip() or len(beats) < 2
+        scene_warning = duration < 1.3 or duration > 14.0 or not narration.strip() or len(beats) < 2
         warnings += int(scene_warning)
         rows.append({
             "Scene": idx,
@@ -1263,10 +1263,10 @@ with st.sidebar:
     )
 
     duration_opts = [
-        ("auto", "⚡ Dynamic / Auto (Zero Scene Limit • AI Decides)"),
-        ("short", "⏱️ Quick Pacing (~30-45 sec)"),
-        ("standard", "🎬 Standard Pacing (~60-90 sec)"),
-        ("deep_dive", "🧠 Deep-Dive Architecture (~90-240+ sec)"),
+        ("auto", "⚡ Dynamic / Auto (8–18 Fast Cuts • 22–44s)"),
+        ("short", "⏱️ Viral Shorts / Fast Cuts (~20–32 sec)"),
+        ("standard", "🎬 Standard Explainer (~35–70 sec)"),
+        ("deep_dive", "🧠 Deep-Dive Architecture (~55–160 sec)"),
     ]
     dur_pick = st.selectbox("Duration", duration_opts, format_func=lambda x: x[1], key="np_duration")
 
