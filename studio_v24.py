@@ -47,13 +47,20 @@ from core.config import (  # noqa: E402
     resolve_export_quality,
     set_runtime_keys,
 )
+from core.caption_focus_engine import CAPTION_STYLE_OPTIONS, DEFAULT_CAPTION_STYLE  # noqa: E402
 from core.intent_parser import parse_intent  # noqa: E402
 from core.new_nanopro_flow import (  # noqa: E402
     new_export_quality_options,
     preview_plan,
     preview_status,
 )
-from core.voice import ELEVENLABS_MODELS, VOICE_CATALOG, get_elevenlabs_usage  # noqa: E402
+from core.voice import (  # noqa: E402
+    CREATOR_DELIVERY_PRESETS,
+    ELEVENLABS_MODELS,
+    VOICE_CATALOG,
+    get_elevenlabs_usage,
+    preview_edge_voice_sample,
+)
 from core.clay_sprite_gen import sync_clay_from_r2  # noqa: E402
 from webstudio.pipeline import active_encoder_label, build_blueprint, render_reel, scene_storyboard  # noqa: E402
 from core.viral_features import HOOK_STYLES, build_viral_pack  # noqa: E402
@@ -68,14 +75,76 @@ APP_VERSION = "2.5.0"
 APP_EDITION = "Enterprise"
 
 TIMELINE_LANES: List[Tuple[str, str]] = [
-    ("▤", "Layer 1: Ambient BG"),
-    ("▦", "Layer 2: 3D Data Assets"),
+    ("🎥", "Layer 0: Camera & Zoom"),
+    ("▤", "Layer 1: Ambient Dark BG"),
+    ("▦", "Layer 2A: Brand & Card Model"),
+    ("◈", "Layer 2B: Icons & 3D Props"),
     ("✧", "Layer 3: Motion & VFX"),
-    ("</>", "Layer 4: Code & Callouts"),
+    ("</>", "Layer 4: Code, Callout & Alert"),
     ("T", "Layer 5: Word-Sync Captions"),
-    ("♪", "Audio: TTS Voiceover"),
-    ("♫", "Audio: SFX & Ducking"),
+    ("♪", "Audio: Creator Voiceover"),
+    ("♫", "Audio: Micro-SFX & BGM"),
 ]
+
+TIMELINE_VISUAL_MODELS: List[str] = [
+    "auto",
+    "file_transfer",
+    "laptop_demo",
+    "before_after_slider",
+    "marker_draw",
+    "bento_grid",
+    "tunnel_helix",
+    "browser_highlight",
+    "extrude_stat",
+    "star_hub",
+    "normalized_chain",
+    "side_by_side_vs",
+    "metric_bars",
+    "code_snippet",
+    "page_scroll",
+    "sql_table",
+    "venn",
+    "funnel",
+    "mistake_diff",
+]
+
+TIMELINE_SFX_CUES: List[str] = [
+    "punch_impact",
+    "pop_snap",
+    "whoosh",
+    "whoosh_deep",
+    "alert_ping",
+    "switch_pop",
+    "click_snap",
+    "success_chime",
+    "error_buzz",
+    "sub_boom",
+    "notification",
+]
+
+CREATOR_HOOK_PRESETS: Dict[str, Tuple[str, str]] = {
+    "Custom Topic (Write Your Own)": ("", ""),
+    "🔥 5 Claude/AI Skills Editors Hide (Viral Secrets)": (
+        "5 Claude Code & AI Skills Every Data Engineer Should Use",
+        "Fast punchy creator hook; highlight laptop_demo, before_after_slider, bento_grid with Claude Code & Airflow icons",
+    ),
+    "⚡ Before vs After SQL Query Optimization": (
+        "Before vs After: Slow Subquery vs Fast Window Function in SQL",
+        "Use before_after_slider, sql_table, and metric_bars with Postgres & Snowflake icons",
+    ),
+    "🔄 AWS S3 to Snowflake Real-Time CDC Pipeline": (
+        "AWS S3 to Snowflake Real-Time Streaming CDC Architecture",
+        "Show file_transfer data packets, normalized_chain, alert_popup with AWS S3, Kafka, Snowflake, Airflow icons",
+    ),
+    "🛡️ Banking PII Masking & RBI Audit Compliance": (
+        "Data Governance & PII Masking Pipeline for Banking & RBI Compliance",
+        "Show alert_popup, side_by_side_vs, page_scroll with AES-256 encryption & security shield",
+    ),
+    "🚀 GitHub CI/CD + Docker Production Deploy": (
+        "Automated CI/CD Pipeline with GitHub Actions, Docker & Kubernetes",
+        "Show laptop_demo, file_transfer, extrude_stat with GitHub, Docker, Kubernetes brand icons",
+    ),
+}
 
 
 # ---------------------------------------------------------------------------
@@ -739,11 +808,54 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
     return "".join(out)
 
 
+def _rebalance_timeline_rows(tl: Dict[str, Any]) -> Dict[str, Any]:
+    """Recompute scene_id, start_time, end_time, total_duration_sec & storyboard after edits."""
+    if not isinstance(tl, dict):
+        return tl
+    scenes = [dict(sc) for sc in (tl.get("scenes") or []) if isinstance(sc, dict)]
+    cursor = 0.0
+    for idx, sc in enumerate(scenes, 1):
+        dur = max(1.0, float(sc.get("duration") or sc.get("audio_duration_sec") or 2.8))
+        sc["scene_id"] = idx
+        sc["start_time"] = round(cursor, 2)
+        sc["duration"] = round(dur, 2)
+        sc["audio_duration_sec"] = round(dur, 2)
+        sc["end_time"] = round(cursor + dur, 2)
+        cursor += dur
+    tl["scenes"] = scenes
+    tl["total_duration_sec"] = round(cursor, 2)
+    tl["storyboard"] = scene_storyboard(tl)
+    return tl
+
+
 def timeline_html(rows: List[Dict[str, Any]]) -> str:
-    """Render a scene-aware editorial timeline on one shared time scale."""
+    """Render a scrollable, aligned 9-layer creator timeline on one shared time scale."""
+    labels = "".join(
+        f'<div class="np-tl-label"><span class="np-lic">{ico}</span>{esc(name)}</div>' for ico, name in TIMELINE_LANES
+    )
+    if not rows:
+        empty_lanes = "".join(
+            '<div class="np-lane"><div class="np-block np-b-empty" style="left:0;width:100%">'
+            f'{esc(name)} · waiting for blueprint</div></div>'
+            for _, name in TIMELINE_LANES
+        )
+        return f'''<div class="np-timeline" role="region" aria-label="NanoPro editorial timeline">
+  <div class="np-timeline-top"><div><span class="np-tl-title">Timeline</span><span class="np-tl-subtitle">Blueprint Empty · 0 scenes · click Generate AI Video Blueprint</span></div>
+    <div class="np-tl-legend"><span class="np-lg"><i style="background:#fb7185"></i>Hook</span><span class="np-lg"><i style="background:#38bdf8"></i>Content</span><span class="np-lg"><i style="background:#34d399"></i>Summary</span><span class="np-lg"><i style="background:#a855f7"></i>Model</span><span class="np-lg"><i style="background:#f59e0b"></i>Code</span></div>
+  </div>
+  <div class="np-timeline-scroll"><div class="np-tl-grid">
+    <div class="np-tl-labels"><div class="np-tl-scene-label">SCENES</div>{labels}</div>
+    <div class="np-tl-trackwrap">
+      <div class="np-tl-ruler"><div class="np-tick" style="left:0%"></div><div class="np-tlabel" style="left:0%">0s</div><div class="np-tick" style="left:50%"></div><div class="np-tlabel" style="left:50%">15s</div><div class="np-tick" style="left:100%"></div><div class="np-tlabel" style="left:100%">30s</div></div>
+      <div class="np-tl-scenes"><div class="np-scene-segment" style="left:0%;width:100%;--scene-color:#38bdf8"><span>⏳ Generate AI Video Blueprint in the left sidebar to populate & edit scenes</span></div></div>
+      <div class="np-tl-tracks">{empty_lanes}</div>
+    </div>
+  </div></div>
+</div>'''
+
     def scene_times(row: Dict[str, Any]) -> Tuple[float, float, float]:
         start = max(0.0, float(row.get("start_time", 0) or 0))
-        duration = max(0.0, float(row.get("duration", 0) or 0))
+        duration = max(0.1, float(row.get("duration", 0) or 0))
         end = float(row.get("end_time", start + duration) or (start + duration))
         end = max(start, end)
         return start, end, max(duration, end - start)
@@ -755,23 +867,24 @@ def timeline_html(rows: List[Dict[str, Any]]) -> str:
     t = 0.0
     while t <= total + 0.001:
         left = (t / total) * 100
-        ruler += f'<div class="np-tick" style="left:{left}%"></div><div class="np-tlabel" style="left:{left}%">{int(t)}s</div>'
+        ruler += f'<div class="np-tick" style="left:{left:.2f}%"></div><div class="np-tlabel" style="left:{left:.2f}%">{int(t)}s</div>'
         t += step
 
     def blk(r: Dict[str, Any], cls: str, label: str, idx: int) -> str:
         start, _, duration = timing[idx]
         l = (start / total) * 100
-        w = max(1.4, (duration / total) * 100)
-        title = f"Scene {idx + 1}: {r.get('title', 'Untitled')} · {start:.2f}s–{start + duration:.2f}s"
-        return f'<div class="np-block {cls}" title="{esc(title)}" aria-label="{esc(title)}" style="left:{l:.2f}%;width:{w:.2f}%">{esc(label)}</div>'
+        w = max(2.2, (duration / total) * 100)
+        title = f"Scene {idx + 1}: {r.get('title', 'Untitled')} ({label}) · {start:.2f}s–{start + duration:.2f}s"
+        return f'<div class="np-block {cls}" title="{esc(title)}" aria-label="{esc(title)}" style="left:{l:.2f}%;width:{w:.2f}%">{esc(trunc(label, 22))}</div>'
 
     role_colors = {"hook": "#fb7185", "content": "#38bdf8", "summary": "#34d399", "cta": "#f59e0b"}
+
     def scene_label(r: Dict[str, Any], idx: int) -> str:
-        return f"S{idx + 1} · {trunc(r.get('title') or 'Untitled scene', 24)}"
+        return f"S{idx + 1} · {trunc(r.get('title') or 'Untitled', 20)}"
 
     scene_strip = "".join(
         f'<div class="np-scene-segment" title="{esc(scene_label(r, i))}" '
-        f'style="left:{(timing[i][0] / total) * 100:.2f}%;width:{max(1.4, (timing[i][2] / total) * 100):.2f}%;--scene-color:{role_colors.get(str(r.get("role", "content")).lower(), "#818cf8")}">'
+        f'style="left:{(timing[i][0] / total) * 100:.2f}%;width:{max(2.2, (timing[i][2] / total) * 100):.2f}%;--scene-color:{role_colors.get(str(r.get("role", "content")).lower(), "#818cf8")}">'
         f'<span>{esc(scene_label(r, i))}</span></div>'
         for i, r in enumerate(rows)
     )
@@ -780,36 +893,56 @@ def timeline_html(rows: List[Dict[str, Any]]) -> str:
         for i, (start, _, _) in enumerate(timing)
     )
 
+    def _zoom_lbl(r: Dict[str, Any], idx: int) -> str:
+        z = str(r.get("camera_zoom") or ("zoom_in" if idx % 2 == 0 else "zoom_out")).replace("_", " ").title()
+        return f"{'🔍' if 'In' in z else '🔎'} {z}"
+
+    def _model_lbl(r: Dict[str, Any]) -> str:
+        vm = str(r.get("visual_mode") or "").strip()
+        vt = str(r.get("visual_type") or "").strip()
+        return (vm if vm and vm != "auto" else vt) or ((r.get("blocks") or [r.get("title", "")])[0])
+
     lanes: List[str] = []
-    lanes.append('<div class="np-lane"><div class="np-block np-b-bg" style="left:0;width:100%">Continuous 9:16 Canvas</div></div>')
-    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-assets", (r.get("blocks") or [r.get("title", "")])[0], i) for i, r in enumerate(rows)) + "</div>")
-    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-motion", "✦", i) for i, r in enumerate(rows)) + "</div>")
-    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-code", r.get("code_line") or "</>", i) for i, r in enumerate(rows)) + "</div>")
+    # Layer 0: Camera & Zoom
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-cam", _zoom_lbl(r, i), i) for i, r in enumerate(rows)) + "</div>")
+    # Layer 1: Ambient Dark BG
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-bg", _stem(r.get("background")) or "Obsidian Dark", i) for i, r in enumerate(rows)) + "</div>")
+    # Layer 2A: Brand & Card Model
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-assets", _model_lbl(r), i) for i, r in enumerate(rows)) + "</div>")
+    # Layer 2B: Icons & 3D Props
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-props", (_stem(r.get("clay_sprite")) or f"{len(r.get('icons') or [])} icons"), i) for i, r in enumerate(rows)) + "</div>")
+    # Layer 3: Motion & VFX
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-motion", _stem(r.get("motion")) or "✦ VFX", i) for i, r in enumerate(rows)) + "</div>")
+    # Layer 4: Code, Callout & Alert
+    lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-code", r.get("alert_badge") or r.get("code_line") or "</>", i) for i, r in enumerate(rows)) + "</div>")
+    # Layer 5: Word-Sync Captions
     lanes.append('<div class="np-lane">' + "".join(blk(r, "np-b-caption", r.get("subtitle") or r.get("title", ""), i) for i, r in enumerate(rows)) + "</div>")
-    lanes.append('<div class="np-lane"><div class="np-wave np-wave-voice" style="left:0;width:100%"></div></div>')
+    # Audio: Creator Voiceover (per-scene word + duration blocks)
     lanes.append('<div class="np-lane">' + "".join(
-        f'<div class="np-wave np-wave-sfx" title="SFX: {esc(r.get("sfx_cue") or "cue")}" style="left:{(timing[i][0] / total) * 100:.2f}%;width:{max(1.4, (timing[i][2] / total) * 100):.2f}%"></div>'
+        blk(r, "np-wave-voice-blk", f"🎙 {len(str(r.get('narration') or '').split())}w · {timing[i][2]:.1f}s", i)
+        for i, r in enumerate(rows)
+    ) + "</div>")
+    # Audio: Micro-SFX & BGM
+    lanes.append('<div class="np-lane">' + "".join(
+        blk(r, "np-wave-sfx-blk", f"♪ {r.get('sfx_cue') or 'pop'}", i)
         for i, r in enumerate(rows)
     ) + "</div>")
 
-    labels = "".join(
-        f'<div class="np-tl-label"><span class="np-lic">{ico}</span>{esc(name)}</div>' for ico, name in TIMELINE_LANES
-    )
-    head = "".join(f'<div class="np-lane nh"></div>' for _ in TIMELINE_LANES)
     total_scenes = len(rows)
     avg_duration = (sum(duration for _, _, duration in timing) / total_scenes) if total_scenes else 0.0
+    total_words = sum(len(str(r.get("narration") or "").split()) for r in rows)
     return f'''<div class="np-timeline" role="region" aria-label="NanoPro editorial timeline">
-  <div class="np-timeline-top"><div><span class="np-tl-title">Timeline</span><span class="np-tl-subtitle">{total_scenes} scenes · {total:.1f}s · avg {avg_duration:.1f}s</span></div>
-    <div class="np-tl-legend"><span class="np-lg"><i style="background:#fb7185"></i>Hook</span><span class="np-lg"><i style="background:#38bdf8"></i>Content</span><span class="np-lg"><i style="background:#34d399"></i>Summary</span><span class="np-lg"><i style="background:#a855f7"></i>Assets</span><span class="np-lg"><i style="background:#f59e0b"></i>Code</span></div>
+  <div class="np-timeline-top"><div><span class="np-tl-title">Timeline</span><span class="np-tl-subtitle">{total_scenes} scenes · {total:.1f}s · avg {avg_duration:.1f}s · {total_words} words</span></div>
+    <div class="np-tl-legend"><span class="np-lg"><i style="background:#fb7185"></i>Hook</span><span class="np-lg"><i style="background:#38bdf8"></i>Content</span><span class="np-lg"><i style="background:#34d399"></i>Summary</span><span class="np-lg"><i style="background:#a855f7"></i>Model</span><span class="np-lg"><i style="background:#f59e0b"></i>Code/Alert</span></div>
   </div>
-  <div class="np-tl-grid">
+  <div class="np-timeline-scroll"><div class="np-tl-grid">
     <div class="np-tl-labels"><div class="np-tl-scene-label">SCENES</div>{labels}</div>
     <div class="np-tl-trackwrap">
       <div class="np-tl-ruler">{ruler}</div>
       <div class="np-tl-scenes">{scene_strip}</div>
-      <div class="np-tl-tracks">{scene_boundaries}{head}{''.join(lanes)}</div>
+      <div class="np-tl-tracks">{scene_boundaries}{''.join(lanes)}</div>
     </div>
-  </div>
+  </div></div>
 </div>'''
 
 
@@ -960,9 +1093,11 @@ def edge_voice_pool(lang_label: str, mode_label: str) -> List[Dict[str, Any]]:
         vid = str(v.get("id") or "")
         if vid == "hi-IN-MadhurNeural":
             return (0, vid)
-        if vid.startswith("en-IN-PrabhatNeural"):
+        if vid.startswith("en-US-AndrewMultilingualNeural"):
             return (1, vid)
-        return (2, vid)
+        if vid.startswith("en-IN-PrabhatNeural"):
+            return (2, vid)
+        return (3, vid)
 
     return sorted(filtered, key=prio)
 
@@ -1062,39 +1197,41 @@ div[data-testid="stSidebar"] .block-container{ padding-top:1rem; }
 .np-s-key{ color:#cfe0f7; font-weight:600; } .np-s-val{ color:var(--muted); text-align:right; }
 
 /* timeline */
-.np-timeline{ border:1px solid var(--border); border-radius:12px; background:#0a1120; padding:10px 12px 12px; margin-top:12px; overflow:hidden; }
-.np-timeline-top{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; }
-.np-tl-title{ font-size:11.5px; font-weight:700; color:#c4d2e6; letter-spacing:.3px; }
-.np-tl-subtitle{ margin-left:9px; font-size:10px; color:#7185a5; white-space:nowrap; }
-.np-tl-legend{ display:flex; gap:12px; font-size:10.5px; color:var(--muted); }
+.np-timeline{ border:1px solid var(--border); border-radius:12px; background:#0a1120; padding:12px 14px 14px; margin-top:12px; }
+.np-timeline-top{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; flex-wrap:wrap; }
+.np-tl-title{ font-size:12.5px; font-weight:700; color:#d8e6f8; letter-spacing:.3px; }
+.np-tl-subtitle{ margin-left:9px; font-size:11px; color:#8ba1c2; white-space:nowrap; }
+.np-tl-legend{ display:flex; gap:12px; font-size:10.5px; color:var(--muted); flex-wrap:wrap; }
 .np-lg{ display:inline-flex; align-items:center; gap:5px; } .np-lg i{ width:10px;height:10px;border-radius:3px;display:inline-block; }
-.np-tl-grid{ display:flex; gap:8px; }
-.np-tl-labels{ width:172px; flex:0 0 172px; display:flex; flex-direction:column; padding-top:48px; }
-.np-tl-scene-label{ height:26px; display:flex; align-items:center; font-size:9px; letter-spacing:.9px; color:#6f819f; font-weight:700; }
-.np-tl-label{ display:flex; align-items:center; gap:7px; height:24px; font-size:11px; color:#c4d2e6; }
-.np-lic{ font-size:11px; color:var(--muted); }
-.np-tl-trackwrap{ flex:1; min-width:0; position:relative; }
-.np-tl-ruler{ height:18px; position:relative; border-bottom:1px solid var(--border); }
-.np-tick{ position:absolute; top:0; bottom:0; border-left:1px solid rgba(255,255,255,.06); }
-.np-tlabel{ position:absolute; top:1px; font-size:9.5px; color:#6f819f; transform:translateX(3px); }
-.np-tl-scenes{ height:26px; position:relative; margin:3px 0 3px; border-radius:6px; background:rgba(255,255,255,.025); }
-.np-scene-segment{ position:absolute; top:0; height:26px; min-width:22px; padding:0 7px; display:flex; align-items:center; overflow:hidden; white-space:nowrap; border-left:1px solid rgba(4,10,24,.75); border-right:1px solid rgba(255,255,255,.08); background:linear-gradient(90deg, color-mix(in srgb, var(--scene-color) 70%, #101a30), color-mix(in srgb, var(--scene-color) 34%, #101a30)); color:#eef6ff; font-size:9px; font-weight:700; transition:filter .15s, transform .15s; }
+.np-timeline-scroll{ overflow-x:auto; padding-bottom:4px; }
+.np-tl-grid{ display:flex; gap:10px; min-width:740px; align-items:flex-start; }
+.np-tl-labels{ width:196px; flex:0 0 196px; display:flex; flex-direction:column; padding-top:20px; }
+.np-tl-scene-label{ height:32px; display:flex; align-items:center; font-size:9.5px; letter-spacing:.9px; color:#7c91b2; font-weight:700; }
+.np-tl-label{ display:flex; align-items:center; gap:7px; height:26px; font-size:11px; font-weight:500; color:#cfe0f7; white-space:nowrap; }
+.np-lic{ font-size:11.5px; color:var(--muted); width:16px; text-align:center; }
+.np-tl-trackwrap{ flex:1; min-width:520px; position:relative; }
+.np-tl-ruler{ height:18px; position:relative; border-bottom:1px solid var(--border); margin-bottom:2px; }
+.np-tick{ position:absolute; top:0; bottom:0; border-left:1px solid rgba(255,255,255,.08); }
+.np-tlabel{ position:absolute; top:1px; font-size:9.5px; color:#7c91b2; transform:translateX(3px); }
+.np-tl-scenes{ height:26px; position:relative; margin:3px 0 3px; border-radius:6px; background:rgba(255,255,255,.03); }
+.np-scene-segment{ position:absolute; top:0; height:26px; min-width:24px; padding:0 7px; display:flex; align-items:center; overflow:hidden; white-space:nowrap; border-left:1px solid rgba(4,10,24,.75); border-right:1px solid rgba(255,255,255,.10); background:linear-gradient(90deg, color-mix(in srgb, var(--scene-color) 72%, #101a30), color-mix(in srgb, var(--scene-color) 36%, #101a30)); color:#eef6ff; font-size:9.5px; font-weight:700; transition:filter .15s, transform .15s; }
 .np-scene-segment:hover{ filter:brightness(1.25); z-index:2; transform:translateY(-1px); }
-.np-scene-boundary{ position:absolute; top:0; bottom:0; border-left:1px dashed rgba(224,239,255,.20); pointer-events:none; z-index:3; }
+.np-scene-boundary{ position:absolute; top:0; bottom:0; border-left:1px dashed rgba(224,239,255,.18); pointer-events:none; z-index:3; }
 .np-tl-tracks{ position:relative; }
-.np-lane{ position:relative; height:16px; margin:4px 0; border-radius:5px; background:rgba(255,255,255,.025); }
-.np-lane.nh{ height:16px; }
-.np-block{ position:absolute; top:0; height:16px; border-radius:5px; font-size:9.5px; font-weight:700; padding:0 6px;
+.np-lane{ position:relative; height:22px; margin:4px 0; border-radius:6px; background:rgba(255,255,255,.028); }
+.np-block{ position:absolute; top:0; height:22px; border-radius:5px; font-size:10px; font-weight:700; padding:0 7px;
   display:flex; align-items:center; overflow:hidden; white-space:nowrap; color:#04121f; cursor:default; transition:filter .15s, box-shadow .15s; }
-.np-block:hover{ filter:brightness(1.18); box-shadow:0 0 0 1px rgba(255,255,255,.35), 0 3px 10px rgba(0,0,0,.25); z-index:4; }
+.np-block:hover{ filter:brightness(1.18); box-shadow:0 0 0 1px rgba(255,255,255,.4), 0 3px 10px rgba(0,0,0,.3); z-index:4; }
+.np-b-empty{ background:rgba(30,41,59,.55); border:1px dashed rgba(148,163,184,.25); color:#8da3c4; font-weight:500; }
+.np-b-cam{ background:linear-gradient(90deg,#0f766e,#14b8a6); color:#ecfeff; }
 .np-b-bg{ background:linear-gradient(90deg,#312e81,#4f46e5); color:#e0e7ff; }
 .np-b-assets{ background:linear-gradient(90deg,#7c3aed,#a855f7); color:#fff; }
-.np-b-motion{ background:linear-gradient(90deg,#0ea5e9,#38bdf8); }
-.np-b-code{ background:linear-gradient(90deg,#d97706,#f59e0b); }
-.np-b-caption{ background:linear-gradient(90deg,#10b981,#34d399); }
-.np-wave{ position:absolute; top:0; height:16px; border-radius:5px; opacity:.85; }
-.np-wave-voice{ background:repeating-linear-gradient(90deg,#38bdf8 0 2px,#0ea5e9 2px 4px); }
-.np-wave-sfx{ background:repeating-linear-gradient(90deg,#34d399 0 2px,#10b981 2px 4px); }
+.np-b-props{ background:linear-gradient(90deg,#be185d,#ec4899); color:#fff1f2; }
+.np-b-motion{ background:linear-gradient(90deg,#0284c7,#38bdf8); color:#041628; }
+.np-b-code{ background:linear-gradient(90deg,#d97706,#f59e0b); color:#1a0f00; }
+.np-b-caption{ background:linear-gradient(90deg,#059669,#34d399); color:#032016; }
+.np-wave-voice-blk{ background:repeating-linear-gradient(90deg,#38bdf8 0 3px,#0284c7 3px 6px); color:#ffffff; text-shadow:0 1px 2px rgba(0,0,0,.7); border:1px solid rgba(56,189,248,.4); }
+.np-wave-sfx-blk{ background:repeating-linear-gradient(90deg,#34d399 0 3px,#059669 3px 6px); color:#ffffff; text-shadow:0 1px 2px rgba(0,0,0,.7); border:1px solid rgba(52,211,153,.35); }
 
 /* assets */
 .np-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; }
@@ -1263,6 +1400,22 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
+    def _apply_hook_preset() -> None:
+        sel = str(st.session_state.get("np_hook_preset") or "")
+        preset_vals = CREATOR_HOOK_PRESETS.get(sel)
+        if preset_vals and preset_vals[0]:
+            st.session_state["np_topic"] = preset_vals[0]
+            st.session_state["np_notes"] = preset_vals[1]
+
+    st.selectbox(
+        "⚡ 1-Click Creator Hook Starter",
+        list(CREATOR_HOOK_PRESETS.keys()),
+        index=0,
+        key="np_hook_preset",
+        on_change=_apply_hook_preset,
+        help="Popular creator reel starters — pick one to auto-fill Topic + Visual Director Notes, or customize freely below.",
+    )
+
     topic = st.text_area(
         "Enter Topic / Scenario",
         value="Apache Kafka Real-Time Streaming Pipeline for E-commerce Orders",
@@ -1380,6 +1533,108 @@ with st.sidebar:
         pick = st.selectbox("Edge-TTS Voice", pool, format_func=lambda x: x[1], key="np_edge_voice")
         chosen_voice, voice_label = pick[0], pick[1]
 
+    _delivery_keys = list(CREATOR_DELIVERY_PRESETS.keys())
+
+    def _sync_voice_sliders() -> None:
+        dkey = str(st.session_state.get("np_voice_delivery") or "punchy_creator")
+        dprof = CREATOR_DELIVERY_PRESETS.get(dkey, CREATOR_DELIVERY_PRESETS["punchy_creator"])
+        st.session_state["np_voice_rate"] = int(dprof["rate_pct"])
+        st.session_state["np_voice_pitch"] = int(dprof["pitch_hz"])
+        st.session_state["np_vocal_eq"] = bool(dprof.get("vocal_eq", True))
+
+    if "np_voice_delivery" not in st.session_state or st.session_state["np_voice_delivery"] not in _delivery_keys:
+        st.session_state["np_voice_delivery"] = "punchy_creator"
+    voice_delivery = st.selectbox(
+        "🎙️ Voice Style & Energy (Creator Vibe)",
+        _delivery_keys,
+        format_func=lambda k: str(CREATOR_DELIVERY_PRESETS[k]["label"]),
+        key="np_voice_delivery",
+        on_change=_sync_voice_sliders,
+        help="Controls speaking energy, breath pause tightness, pitch crispness, and Studio Broadcast EQ.",
+    )
+    _dprof_cur = CREATOR_DELIVERY_PRESETS.get(voice_delivery, CREATOR_DELIVERY_PRESETS["punchy_creator"])
+    with st.expander("🎛️ Voice Speed, Pitch & Live 4s Preview", expanded=False):
+        if "np_voice_rate" not in st.session_state:
+            st.session_state["np_voice_rate"] = int(_dprof_cur["rate_pct"])
+        if "np_voice_pitch" not in st.session_state:
+            st.session_state["np_voice_pitch"] = int(_dprof_cur["pitch_hz"])
+        if "np_vocal_eq" not in st.session_state:
+            st.session_state["np_vocal_eq"] = bool(_dprof_cur.get("vocal_eq", True))
+        voice_rate_pct = st.slider("Speaking Speed (%)", 0, 28, key="np_voice_rate", format="+%d%%")
+        voice_pitch_hz = st.slider("Voice Pitch (Hz)", -4, 8, key="np_voice_pitch", format="%+d Hz")
+        vocal_eq = st.toggle(
+            "🎧 Studio Broadcast Mic EQ (Presence + Crispness)",
+            key="np_vocal_eq",
+            help="Applies clean highpass + 3.2kHz vocal presence boost + gentle compression like creator reels.",
+        )
+        if st.button("🔊 Play 4s Voice Test", use_container_width=True, key="np_voice_test_btn"):
+            if voice_engine == "Edge-TTS (Free)":
+                if "English" in language:
+                    _sample_txt = "Stop wasting hours on slow scripts — number one Claude Code trick will shock you!"
+                elif "Marathi" in language:
+                    _sample_txt = "Editors tumchya pasun he paach Claude Code tricks lapavtaat — number one baghun shock whaal!"
+                else:
+                    _sample_txt = "Editors ye 5 Claude Code tricks tumse chupa rahe hain — Number 1 dekh ke shock ho jaoge!"
+                with st.spinner("Synthesizing 4s Edge-TTS sample…"):
+                    _sp = preview_edge_voice_sample(
+                        _sample_txt,
+                        voice=chosen_voice,
+                        rate=f"{int(voice_rate_pct):+d}%",
+                        pitch=f"{int(voice_pitch_hz):+d}Hz",
+                        vocal_eq=bool(vocal_eq),
+                    )
+                if _sp and _sp.exists():
+                    st.session_state["np_voice_sample_path"] = str(_sp)
+                else:
+                    st.warning("Could not synthesize sample right now — check internet connection for Edge-TTS.")
+            else:
+                st.info("Voice test preview is instant & free for Edge-TTS voices.")
+        _cached_sample = st.session_state.get("np_voice_sample_path")
+        if _cached_sample and Path(str(_cached_sample)).exists():
+            st.audio(str(_cached_sample))
+
+    _cap_map = dict(CAPTION_STYLE_OPTIONS)
+    if "np_caption_style" not in st.session_state or st.session_state["np_caption_style"] not in _cap_map:
+        st.session_state["np_caption_style"] = DEFAULT_CAPTION_STYLE
+    _bgm_labels = {
+        "lofi_cyber": "🎵 Lo-Fi Cyber Pulse (Subtle Ducking)",
+        "dark_cyber_suspense": "🌘 Dark Cyber Suspense",
+        "upbeat_electro_pulse": "⚡ Upbeat Electro Tech",
+        "none": "🔇 Voice Only (No BGM)",
+    }
+    _emphasis_labels = {
+        "auto": "⚙ Auto (Balanced All Visuals)",
+        "interactive_ui": "💻 Interactive UI (Laptop, Slider, Browser)",
+        "architecture_brands": "🏗️ Cloud & Brand Nodes (AWS, Snowflake, Kafka)",
+        "code_benchmark": "🧑‍💻 SQL/Python Code & Live Metrics",
+    }
+    with st.expander("🎛️ Creator Studio Pro Controls", expanded=False):
+        caption_style = st.selectbox(
+            "Karaoke Caption Style",
+            [k for k, _ in CAPTION_STYLE_OPTIONS],
+            format_func=lambda k: _cap_map.get(k, str(k)),
+            key="np_caption_style",
+        )
+        bgm_style = st.selectbox(
+            "Background Audio Bed",
+            list(_bgm_labels.keys()),
+            format_func=lambda k: _bgm_labels.get(k, str(k)),
+            key="np_bgm_style",
+        )
+        bgm_volume_pct = st.slider(
+            "BGM Ducking Volume (%)",
+            0, 18, 6,
+            key="np_bgm_vol",
+            help="Kept subtle (~6%) so voiceover & SFX always punch through clearly.",
+        )
+        bgm_volume = 0.0 if bgm_style == "none" else round(float(bgm_volume_pct) / 100.0, 3)
+        visual_emphasis = st.selectbox(
+            "Visual Style Emphasis",
+            list(_emphasis_labels.keys()),
+            format_func=lambda k: _emphasis_labels.get(k, str(k)),
+            key="np_visual_emphasis",
+        )
+
     quality_opts = new_export_quality_options(EXPORT_QUALITY_OPTIONS, EXPORT_QUALITY_PROFILES)
     q_map = dict(quality_opts)
     export_key = st.selectbox("🎞️ Export Quality", [k for k, _ in quality_opts],
@@ -1483,6 +1738,19 @@ _need_auto_refresh = bool(
     and st.session_state.get("timeline")
 )
 
+_emphasis_note_map = {
+    "auto": "",
+    "interactive_ui": "Prefer laptop_demo, before_after_slider, browser_highlight, page_scroll interactive UI visuals.",
+    "architecture_brands": "Emphasize file_transfer, star_hub, normalized_chain with real cloud & tech brand logos.",
+    "code_benchmark": "Emphasize code_snippet, sql_table, metric_bars and extrude_stat benchmark visuals.",
+}
+_extra_emphasis = _emphasis_note_map.get(str(visual_emphasis or "auto"), "")
+effective_notes = (
+    f"{director_notes.strip()}\n{_extra_emphasis}".strip()
+    if _extra_emphasis and _extra_emphasis not in str(director_notes or "")
+    else str(director_notes or "").strip()
+)
+
 if generate_clicked or _need_auto_refresh:
     if not topic.strip():
         st.warning("Please enter a topic first.")
@@ -1505,12 +1773,13 @@ if generate_clicked or _need_auto_refresh:
                 duration_mode=dur_key,
                 voice=chosen_voice,
                 format_ratio=chosen_format,
-                notes=director_notes,
+                notes=effective_notes,
                 viral_context={
                     "mode": viral_mode,
                     "platform": viral_platform,
                     "comment": viral_comment,
                     "auto_generate_3d": bool(auto_gen_clay),
+                    "visual_emphasis": visual_emphasis,
                 },
             )
             clay_st = str((tl.get("assets") or {}).get("clay_3d_status") or "")
@@ -1546,11 +1815,15 @@ live_config = runtime_config(
         "duration_mode": dur_key,
         "voice_engine": "elevenlabs" if voice_engine == "ElevenLabs AI" else "edge-tts",
         "voice": chosen_voice,
+        "voice_delivery": voice_delivery,
+        "voice_rate_pct": voice_rate_pct,
+        "voice_pitch_hz": voice_pitch_hz,
+        "vocal_eq": vocal_eq,
         "language": language,
-        "caption_style": "clean_minimal",
+        "caption_style": caption_style,
         "platform_safe_zone": "instagram_reels",
-        "bgm_style": "none",
-        "bgm_volume": 0.0,
+        "bgm_style": bgm_style,
+        "bgm_volume": bgm_volume,
         "export_key": export_key,
         "export_mode": export_mode,
     },
@@ -1610,6 +1883,105 @@ with center:
         st.markdown(selected_assets_html(timeline), unsafe_allow_html=True)
         st.markdown(storyboard_html(rows), unsafe_allow_html=True)
         st.markdown(timeline_html(rows), unsafe_allow_html=True)
+        _tl_scenes = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
+        if isinstance(_tl_scenes, list) and _tl_scenes:
+            with st.expander("🎛️ Edit Scenes & Timeline Tracks (Narration, Card Model, Zoom, SFX, Reorder)", expanded=False):
+                _sc_opts = list(range(len(_tl_scenes)))
+                _sel_idx = st.selectbox(
+                    "Select Scene to Edit",
+                    _sc_opts,
+                    format_func=lambda idx: f"Scene {idx + 1}: {(_tl_scenes[idx].get('visual_data') or {}).get('title') or _tl_scenes[idx].get('title') or 'Untitled'} ({float(_tl_scenes[idx].get('duration', 2.5)):.1f}s)",
+                    key="np_tl_edit_idx",
+                )
+                _sc = dict(_tl_scenes[_sel_idx])
+                _vd = dict(_sc.get("visual_data") or {})
+                _cur_title = str(_vd.get("title") or _sc.get("title") or f"Scene {_sel_idx + 1}")
+                _cur_vm = str(_vd.get("visual_mode") or "auto")
+                if _cur_vm not in TIMELINE_VISUAL_MODELS:
+                    _cur_vm = "auto"
+                _cur_zoom = str(_sc.get("camera_zoom") or _vd.get("camera_zoom") or ("zoom_in" if _sel_idx % 2 == 0 else "zoom_out"))
+                if _cur_zoom not in ("zoom_in", "zoom_out", "pan_focus"):
+                    _cur_zoom = "zoom_in"
+                _cur_sfx = str(_sc.get("sfx_cue") or "pop_snap")
+                if _cur_sfx not in TIMELINE_SFX_CUES:
+                    _cur_sfx = "pop_snap"
+                _cur_dur = float(_sc.get("duration") or 2.8)
+                _cur_narr = str(_sc.get("narration") or "")
+
+                ec1, ec2, ec3 = st.columns([2.2, 1.3, 1.0])
+                with ec1:
+                    _new_title = st.text_input("Scene Title", value=_cur_title, key=f"np_ed_t_{_sel_idx}_{len(_tl_scenes)}")
+                with ec2:
+                    _new_vm = st.selectbox(
+                        "Card / Visual Model",
+                        TIMELINE_VISUAL_MODELS,
+                        index=TIMELINE_VISUAL_MODELS.index(_cur_vm),
+                        key=f"np_ed_vm_{_sel_idx}_{len(_tl_scenes)}",
+                    )
+                with ec3:
+                    _new_dur = st.number_input("Duration (s)", min_value=1.2, max_value=15.0, value=round(_cur_dur, 1), step=0.2, key=f"np_ed_dur_{_sel_idx}_{len(_tl_scenes)}")
+
+                ec4, ec5 = st.columns(2)
+                with ec4:
+                    _new_zoom = st.selectbox(
+                        "Camera Zoom / Focus",
+                        ["zoom_in", "zoom_out", "pan_focus"],
+                        index=["zoom_in", "zoom_out", "pan_focus"].index(_cur_zoom),
+                        key=f"np_ed_zm_{_sel_idx}_{len(_tl_scenes)}",
+                    )
+                with ec5:
+                    _new_sfx = st.selectbox(
+                        "SFX Cue",
+                        TIMELINE_SFX_CUES,
+                        index=TIMELINE_SFX_CUES.index(_cur_sfx),
+                        key=f"np_ed_sfx_{_sel_idx}_{len(_tl_scenes)}",
+                    )
+                _new_narr = st.text_area("Voiceover Narration (Spoken Script)", value=_cur_narr, height=76, key=f"np_ed_nar_{_sel_idx}_{len(_tl_scenes)}")
+
+                b1, b2, b3, b4, b5 = st.columns([1, 1, 1.1, 1.1, 1.4])
+                if b1.button("⬆️ Up", disabled=_sel_idx == 0, use_container_width=True, key="np_ed_up"):
+                    _tl_scenes[_sel_idx - 1], _tl_scenes[_sel_idx] = _tl_scenes[_sel_idx], _tl_scenes[_sel_idx - 1]
+                    timeline["scenes"] = _tl_scenes
+                    st.session_state.timeline = _rebalance_timeline_rows(timeline)
+                    st.session_state["np_tl_edit_idx"] = _sel_idx - 1
+                    st.rerun()
+                if b2.button("⬇️ Down", disabled=_sel_idx >= len(_tl_scenes) - 1, use_container_width=True, key="np_ed_dn"):
+                    _tl_scenes[_sel_idx + 1], _tl_scenes[_sel_idx] = _tl_scenes[_sel_idx], _tl_scenes[_sel_idx + 1]
+                    timeline["scenes"] = _tl_scenes
+                    st.session_state.timeline = _rebalance_timeline_rows(timeline)
+                    st.session_state["np_tl_edit_idx"] = _sel_idx + 1
+                    st.rerun()
+                if b3.button("➕ Insert Copy", use_container_width=True, key="np_ed_add"):
+                    _dup = json.loads(json.dumps(_tl_scenes[_sel_idx]))
+                    (_dup.setdefault("visual_data", {}))["title"] = f"{_cur_title} (Part 2)"
+                    _tl_scenes.insert(_sel_idx + 1, _dup)
+                    timeline["scenes"] = _tl_scenes
+                    st.session_state.timeline = _rebalance_timeline_rows(timeline)
+                    st.session_state["np_tl_edit_idx"] = _sel_idx + 1
+                    st.rerun()
+                if b4.button("🗑️ Delete", disabled=len(_tl_scenes) <= 2, use_container_width=True, key="np_ed_del"):
+                    _tl_scenes.pop(_sel_idx)
+                    timeline["scenes"] = _tl_scenes
+                    st.session_state.timeline = _rebalance_timeline_rows(timeline)
+                    st.session_state["np_tl_edit_idx"] = max(0, _sel_idx - 1)
+                    st.rerun()
+                if b5.button("💾 Apply Edits", type="primary", use_container_width=True, key="np_ed_save"):
+                    _vd["title"] = _new_title.strip() or _cur_title
+                    _vd["visual_mode"] = "" if _new_vm == "auto" else _new_vm
+                    _vd["camera_zoom"] = _new_zoom
+                    _sc["title"] = _vd["title"]
+                    _sc["camera_zoom"] = _new_zoom
+                    _sc["sfx_cue"] = _new_sfx
+                    _sc["duration"] = float(_new_dur)
+                    _sc["audio_duration_sec"] = float(_new_dur)
+                    _sc["narration"] = _new_narr.strip() or _cur_narr
+                    _sc["visual_data"] = _vd
+                    _tl_scenes[_sel_idx] = _sc
+                    timeline["scenes"] = _tl_scenes
+                    st.session_state.timeline = _rebalance_timeline_rows(timeline)
+                    save_studio_checkpoint(topic.strip(), st.session_state.timeline, st.session_state.get("result"), st.session_state.logs)
+                    st.toast(f"Scene {_sel_idx + 1} updated on timeline!", icon="💾")
+                    st.rerun()
 
     with tab_viral:
         st.markdown("### Viral Content Toolkit")
@@ -1793,7 +2165,7 @@ with right:
     if flash_msg:
         rstatus.success(flash_msg)
 
-    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, director_notes.strip())
+    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes)
     if _active_stale and timeline and timeline.get("scenes"):
         _tl_d = _timeline_dur_mode(timeline) or "unknown"
         st.warning(
@@ -1816,7 +2188,7 @@ with right:
                     st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] {stage}: {message}")
 
             try:
-                _render_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, director_notes.strip())
+                _render_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes)
                 if _render_stale:
                     remit(stage="blueprint", progress=4, message=f"Refreshing blueprint ({_render_stale}) for {dur_key}...")
                     _sync_r2_clay_once()
@@ -1826,12 +2198,13 @@ with right:
                         duration_mode=dur_key,
                         voice=chosen_voice,
                         format_ratio=chosen_format,
-                        notes=director_notes,
+                        notes=effective_notes,
                         viral_context={
                             "mode": viral_mode,
                             "platform": viral_platform,
                             "comment": viral_comment,
                             "auto_generate_3d": bool(auto_gen_clay),
+                            "visual_emphasis": visual_emphasis,
                         },
                     )
                     st.session_state.timeline = timeline
@@ -1846,11 +2219,15 @@ with right:
                     format_ratio=chosen_format,
                     export_key=export_key,
                     is_local=is_local_machine,
-                    caption_style="clean_minimal",
+                    caption_style=caption_style,
                     platform_safe_zone="instagram_reels",
-                    bgm_style="lofi_cyber",
-                    bgm_volume=0.06,
+                    bgm_style=bgm_style,
+                    bgm_volume=bgm_volume,
                     watermark="",
+                    voice_delivery=voice_delivery,
+                    voice_rate_pct=voice_rate_pct,
+                    voice_pitch_hz=voice_pitch_hz,
+                    vocal_eq=vocal_eq,
                 )
                 st.session_state.result = out
                 if out.get("timeline"):

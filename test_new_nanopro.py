@@ -333,5 +333,135 @@ def test_resolve_meaning_visuals_infers_laptop_demo_and_page_scroll():
     assert scenes[2]["visual_data"].get("visual_mode") == "page_scroll"
 
 
+def test_creator_delivery_presets_and_preview_voice_sample(monkeypatch, tmp_path=None):
+    from types import SimpleNamespace
+    import core.voice as cv
+    import tempfile
+
+    for k in ("punchy_creator", "casual_story", "rapid_hype", "calm_explainer"):
+        assert k in cv.CREATOR_DELIVERY_PRESETS
+        assert "rate_pct" in cv.CREATOR_DELIVERY_PRESETS[k]
+        assert "pitch_hz" in cv.CREATOR_DELIVERY_PRESETS[k]
+
+    captured = {}
+
+    async def fake_save(text, voice, out_path, rate="+0%", pitch="+0Hz", **_kw):
+        captured["voice"] = voice
+        captured["text"] = text
+        captured["rate"] = rate
+        captured["pitch"] = pitch
+        Path(out_path).write_bytes(b"ID3_FAKE_MP3" * 120)
+        return True
+
+    def fake_run(cmd, **_kw):
+        out_file = Path(cmd[-1])
+        captured["ffmpeg_cmd"] = cmd
+        out_file.write_bytes(b"ID3_EQ_MP3" * 120)
+        return SimpleNamespace(returncode=0)
+
+    monkeypatch.setattr(cv, "_edge_tts_save_with_retry", fake_save)
+    monkeypatch.setattr(cv, "_trim_tts_edge_silence", lambda *_a, **_kw: None)
+    monkeypatch.setattr(cv.subprocess, "run", fake_run)
+    tmp_dir = Path(tempfile.mkdtemp(prefix="np_vtest_"))
+    monkeypatch.setattr(cv, "VOICE_CACHE_DIR", tmp_dir)
+
+    res = cv.preview_edge_voice_sample(
+        "Editors ye 5 Claude tricks chupa rahe hain",
+        voice="hi-IN-MadhurNeural",
+        rate="+17%",
+        pitch="+3Hz",
+        vocal_eq=True,
+    )
+    assert res is not None and res.exists()
+    assert captured["voice"] == "hi-IN-MadhurNeural"
+    assert captured["rate"] == "+17%"
+    assert captured["pitch"] == "+3Hz"
+    assert any("equalizer=f=3200" in str(a) for a in captured.get("ffmpeg_cmd", []))
+
+
+def test_scene_storyboard_and_9_layer_timeline_editor_helpers():
+    import ast
+    from html import escape
+    from webstudio.pipeline import scene_storyboard
+
+    tl = {
+        "scenes": [
+            {
+                "scene_id": 1,
+                "role": "hook",
+                "start_time": 0.0,
+                "end_time": 2.4,
+                "duration": 2.4,
+                "narration": "Editors ye tricks chupa rahe hain",
+                "sfx_cue": "punch_impact",
+                "camera_zoom": "zoom_in",
+                "visual_data": {
+                    "title": "Secret Hook",
+                    "layout": "hero_alert_card",
+                    "visual_mode": "laptop_demo",
+                    "alert_badge": "VIRAL HOOK",
+                    "background": "assets/backgrounds/dark_grid.svg",
+                    "motion": "assets/3d_motion/pulse.svg",
+                    "icons": ["assets/icons/ai.svg"],
+                },
+            },
+            {
+                "scene_id": 2,
+                "role": "summary",
+                "start_time": 2.4,
+                "end_time": 5.0,
+                "duration": 2.6,
+                "narration": "Isse aapka workflow 3x fast hoga",
+                "sfx_cue": "success_chime",
+                "camera_zoom": "zoom_out",
+                "visual_data": {
+                    "title": "3x Speedup",
+                    "layout": "cta_summary_card",
+                    "visual_mode": "before_after_slider",
+                },
+            },
+        ]
+    }
+    rows = scene_storyboard(tl)
+    assert len(rows) == 2
+    assert rows[0]["visual_mode"] == "laptop_demo"
+    assert rows[0]["camera_zoom"] == "zoom_in"
+    assert rows[0]["alert_badge"] == "VIRAL HOOK"
+
+    src = (Path(__file__).resolve().parent / "studio_v24.py").read_text(encoding="utf-8")
+    tree = ast.parse(src)
+    ns = {
+        "Any": object, "Dict": dict, "List": list, "Optional": object, "Tuple": tuple,
+        "escape": escape, "scene_storyboard": scene_storyboard,
+    }
+    target_assigns = {"TIMELINE_LANES", "TIMELINE_VISUAL_MODELS", "TIMELINE_SFX_CUES", "CREATOR_HOOK_PRESETS"}
+    target_funcs = {"esc", "trunc", "_stem", "_rebalance_timeline_rows", "timeline_html"}
+    wanted_nodes = [
+        node for node in tree.body
+        if (isinstance(node, ast.FunctionDef) and node.name in target_funcs)
+        or (isinstance(node, ast.AnnAssign) and getattr(node.target, "id", None) in target_assigns)
+        or (isinstance(node, ast.Assign) and any(getattr(t, "id", None) in target_assigns for t in node.targets))
+    ]
+    mod = ast.Module(body=wanted_nodes, type_ignores=[])
+    exec(compile(mod, "studio_v24_helpers", "exec"), ns)
+
+    assert len(ns["TIMELINE_LANES"]) == 9
+    empty_html = ns["timeline_html"]([])
+    assert "Blueprint Empty" in empty_html
+    assert "np-timeline-scroll" in empty_html
+
+    pop_html = ns["timeline_html"](rows)
+    assert pop_html.count('<div class="np-lane">') == 9
+    assert "laptop_demo" in pop_html
+    assert "Zoom In" in pop_html
+    assert "6w" in pop_html
+
+    rebal = ns["_rebalance_timeline_rows"](tl)
+    assert rebal["total_duration_sec"] == 5.0
+    assert rebal["scenes"][1]["start_time"] == 2.4
+    assert rebal["scenes"][1]["end_time"] == 5.0
+
+
+
 
 

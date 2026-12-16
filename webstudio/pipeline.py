@@ -44,7 +44,7 @@ from core import new_nanopro_renderer as _scene_renderer  # noqa: E402
 from core.renderer import active_encoder_label, last_encoder_label, render_final_reel  # noqa: E402
 from core.subtitles import generate_ass_subtitles  # noqa: E402
 from core.tone_engine import DEFAULT_TONE_KEY, collect_sfx_timeline  # noqa: E402
-from core.voice import generate_voiceover, get_audio_duration  # noqa: E402
+from core.voice import CREATOR_DELIVERY_PRESETS, generate_voiceover, get_audio_duration  # noqa: E402
 
 Emit = Callable[..., None]
 
@@ -337,6 +337,10 @@ def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
                 # the user-facing storyboard should show the real per-scene
                 # layout selected by the dynamic router.
                 "visual_type": str(vd.get("layout") or sc.get("visual_type") or "topic_block"),
+                "visual_mode": str(vd.get("visual_mode") or vd.get("layout") or sc.get("visual_type") or "auto"),
+                "camera_zoom": str(sc.get("camera_zoom") or vd.get("camera_zoom") or ("zoom_in" if idx % 2 else "zoom_out")),
+                "alert_badge": str(vd.get("alert_badge") or vd.get("callout_badge") or ""),
+                "clay_sprite": str(vd.get("clay_sprite") or ""),
                 "sfx_cue": str(sc.get("sfx_cue") or "whoosh"),
                 "subtitle": str(vd.get("subtitle") or vd.get("layer_2_diagram") or ""),
                 "code_line": str(vd.get("code_line") or ""),
@@ -426,6 +430,10 @@ def render_reel(
     bgm_style: str = "none",
     bgm_volume: float = 0.0,
     watermark: str = DEFAULT_BRAND_WATERMARK,
+    voice_delivery: str = "punchy_creator",
+    voice_rate_pct: Optional[int] = None,
+    voice_pitch_hz: Optional[int] = None,
+    vocal_eq: Optional[bool] = None,
 ) -> Dict[str, Any]:
     t0 = time.perf_counter()
     scenes = [dict(sc) for sc in timeline.get("scenes", [])]
@@ -448,7 +456,17 @@ def render_reel(
     # --- 1. Voiceover + word alignment --------------------------------------
     emit(stage="voice", progress=20, message="Synthesizing voiceover & word-level timestamps...")
     _dur_mode = str(timeline.get("duration_mode") or (timeline.get("meta_director") or {}).get("duration_mode") or "auto").lower()
-    _conv_rate = "+6%" if _dur_mode == "smooth" else ("+11%" if _dur_mode == "short" else "+9%")
+    _preset = CREATOR_DELIVERY_PRESETS.get(str(voice_delivery or "punchy_creator"), CREATOR_DELIVERY_PRESETS["punchy_creator"])
+    _rp = int(_preset["rate_pct"]) if voice_rate_pct is None else int(voice_rate_pct)
+    if _dur_mode == "smooth" and voice_rate_pct is None:
+        _rp = max(6, _rp - 5)
+    elif _dur_mode == "short" and voice_rate_pct is None:
+        _rp = min(26, _rp + 3)
+    _ph = int(_preset["pitch_hz"]) if voice_pitch_hz is None else int(voice_pitch_hz)
+    _conv_rate = f"{_rp:+d}%"
+    _conv_pitch = f"{_ph:+d}Hz"
+    _breath_s = float(_preset.get("breath_sec", 0.05))
+    _use_eq = bool(_preset.get("vocal_eq", True)) if vocal_eq is None else bool(vocal_eq)
     audio_path, word_timestamps, aligned_scenes = generate_voiceover(
         scenes,
         voice=voice,
@@ -459,6 +477,9 @@ def render_reel(
         allow_secret_whisper=False,
         continuous_flow=True,
         conversational_rate=_conv_rate,
+        voice_pitch=_conv_pitch,
+        voice_breath_sec=_breath_s,
+        vocal_eq=_use_eq,
     )
     audio_duration = float(get_audio_duration(audio_path) or 0.0)
     mean_db = _audio_mean_db(audio_path)

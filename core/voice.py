@@ -212,6 +212,50 @@ EDGE_TTS_PROSODY: Dict[str, Dict[str, str]] = {
     k: dict(v["edge_base"]) for k, v in TONE_PROFILES.items()
 }
 
+# Free Edge-TTS Creator Delivery Presets (fast, punchy conversational cadence + Studio Mic EQ)
+CREATOR_DELIVERY_PRESETS: Dict[str, Dict[str, Any]] = {
+    "punchy_creator": {
+        "label": "🔥 Viral Reel / Punchy Creator [Recommended]",
+        "rate_pct": 17,
+        "pitch_hz": 3,
+        "breath_sec": 0.05,
+        "vocal_eq": True,
+        "desc": "Fast, punchy Hinglish creator cadence (50ms crisp pauses + studio vocal EQ).",
+    },
+    "casual_story": {
+        "label": "🗣️ Casual Hinglish Storytelling",
+        "rate_pct": 12,
+        "pitch_hz": 2,
+        "breath_sec": 0.08,
+        "vocal_eq": True,
+        "desc": "Friendly conversational flow for tutorials & architecture walkthroughs.",
+    },
+    "rapid_hype": {
+        "label": "⚡ Rapid Shorts Hype",
+        "rate_pct": 22,
+        "pitch_hz": 5,
+        "breath_sec": 0.04,
+        "vocal_eq": True,
+        "desc": "Ultra-fast creator hook energy (+22% pace, +5Hz uplift).",
+    },
+    "calm_explainer": {
+        "label": "🎯 Deep Technical Explainer",
+        "rate_pct": 6,
+        "pitch_hz": 0,
+        "breath_sec": 0.12,
+        "vocal_eq": True,
+        "desc": "Steady explanatory cadence with warm broadcast voice clarity.",
+    },
+}
+
+_STUDIO_VOCAL_EQ_CHAIN = (
+    "highpass=f=85,"
+    "equalizer=f=220:t=q:w=1.2:g=2.2,"
+    "equalizer=f=3200:t=q:w=1.5:g=3.2,"
+    "acompressor=threshold=-16dB:ratio=3.0:attack=10:release=80,"
+    "alimiter=limit=0.92"
+)
+
 def get_elevenlabs_usage() -> Dict[str, Any]:
     """Fetches real-time character credit consumption and limits from ElevenLabs."""
     if not ELEVENLABS_API_KEY:
@@ -1776,17 +1820,20 @@ def _synthesize_continuous_voiceover(
     scene_texts: List[str],
     voice: str,
     final_audio_path: Path,
-    rate: str = "+7%",
-    pitch: str = "+1Hz",
+    rate: str = "+17%",
+    pitch: str = "+3Hz",
     run_tag: str = "",
+    breath_sec: float = 0.05,
+    vocal_eq: bool = True,
 ) -> Optional[Tuple[Path, List[Dict[str, Any]], List[Dict[str, Any]]]]:
-    """Synthesize conversational per-scene Edge-TTS segments with tight breath trims so voice stays fluid AND cuts align 100% with every scene."""
+    """Synthesize conversational per-scene Edge-TTS segments with tight breath trims and studio vocal EQ so voice stays punchy AND aligned 100% with every scene."""
     from concurrent.futures import ThreadPoolExecutor
 
     clean_voice = str(voice or DEFAULT_VOICE).replace("edge:", "").split("|", 1)[0].strip() or DEFAULT_VOICE
     n = len(scenes)
     fallback_lang = "hi" if "hi-in-" in clean_voice.lower() else ("mr" if "mr-in-" in clean_voice.lower() else "en")
     chunk_paths: List[Path] = [OUTPUT_DIR / f"voice_flow_{run_tag}_{idx:02d}.mp3" for idx in range(n)]
+    tail_pause = max(0.03, min(0.18, float(breath_sec)))
 
     def _synth_scene_flow(idx: int) -> Tuple[int, bool]:
         txt = re.sub(r"\s+", " ", re.sub(r"\[pause\]", ", ", str(scene_texts[idx] or ""), flags=re.IGNORECASE)).strip()
@@ -1807,8 +1854,8 @@ def _synthesize_continuous_voiceover(
             ok = bool(_google_tts_fallback(txt, cp, fallback_lang))
         if not ok or not cp.exists() or cp.stat().st_size < 700:
             return idx, False
-        # Trim dead Edge-TTS silence while keeping natural 130ms breath pause between scenes
-        _trim_tts_edge_silence(cp, keep_start_sec=0.03, keep_tail_sec=0.13 if idx < n - 1 else 0.16)
+        # Trim dead Edge-TTS silence tightly while keeping natural creator breath pacing
+        _trim_tts_edge_silence(cp, keep_start_sec=0.02, keep_tail_sec=tail_pause if idx < n - 1 else max(0.10, tail_pause))
         return idx, True
 
     try:
@@ -1830,12 +1877,20 @@ def _synthesize_continuous_voiceover(
             concat_cmd.extend(["-i", str(cp.resolve())])
             norm_parts.append(f"[{idx}:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo[s{idx}]")
             seq_labels.append(f"[s{idx}]")
+        post_chain = _STUDIO_VOCAL_EQ_CHAIN if vocal_eq else "highpass=f=70,alimiter=limit=0.92"
         filter_expr = (
             ";".join(norm_parts) + ";" + "".join(seq_labels)
-            + f"concat=n={len(chunk_paths)}:v=0:a=1[raw];[raw]highpass=f=70,alimiter=limit=0.92[a]"
+            + f"concat=n={len(chunk_paths)}:v=0:a=1[raw];[raw]{post_chain}[a]"
         )
         concat_cmd.extend(["-filter_complex", filter_expr, "-map", "[a]", "-c:a", "libmp3lame", "-b:a", "192k", str(final_audio_path.resolve())])
         res = subprocess.run(concat_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if res.returncode != 0 and vocal_eq:
+            fallback_expr = (
+                ";".join(norm_parts) + ";" + "".join(seq_labels)
+                + f"concat=n={len(chunk_paths)}:v=0:a=1[raw];[raw]highpass=f=70,alimiter=limit=0.92[a]"
+            )
+            concat_cmd[-6] = fallback_expr
+            res = subprocess.run(concat_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if res.returncode != 0 or not final_audio_path.exists() or final_audio_path.stat().st_size < 1000:
             return None
 
@@ -1898,6 +1953,48 @@ def _synthesize_continuous_voiceover(
                 pass
 
 
+def preview_edge_voice_sample(
+    text: str,
+    voice: str,
+    rate: str = "+17%",
+    pitch: str = "+3Hz",
+    vocal_eq: bool = True,
+) -> Optional[Path]:
+    """Generate a quick cached 1-clip Edge-TTS sample so creators can audition voice delivery live."""
+    clean_voice = str(voice or DEFAULT_VOICE).replace("dual:", "").split("+", 1)[0].replace("edge:", "").split("|", 1)[0].strip() or DEFAULT_VOICE
+    sample_txt = _clean_tts_text(str(text or "").strip(), preserve_pauses=False, voice=clean_voice)
+    if not sample_txt:
+        return None
+    digest = hashlib.sha1(f"{clean_voice}|{rate}|{pitch}|{int(vocal_eq)}|{sample_txt}".encode("utf-8")).hexdigest()[:12]
+    out_mp3 = VOICE_CACHE_DIR / f"sample_{digest}.mp3"
+    if out_mp3.exists() and out_mp3.stat().st_size >= 900:
+        return out_mp3
+    raw_mp3 = VOICE_CACHE_DIR / f"raw_{digest}.mp3"
+    try:
+        ok = bool(asyncio.run(_edge_tts_save_with_retry(sample_txt, clean_voice, raw_mp3, rate=rate, pitch=pitch, min_bytes=700)))
+    except Exception:
+        ok = False
+    if not ok or not raw_mp3.exists():
+        return None
+    _trim_tts_edge_silence(raw_mp3, keep_start_sec=0.02, keep_tail_sec=0.08)
+    if vocal_eq:
+        res = subprocess.run(
+            [str(FFMPEG_EXE), "-y", "-i", str(raw_mp3.resolve()), "-af", _STUDIO_VOCAL_EQ_CHAIN, "-c:a", "libmp3lame", "-b:a", "192k", str(out_mp3.resolve())],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=15,
+        )
+        if res.returncode == 0 and out_mp3.exists() and out_mp3.stat().st_size >= 700:
+            try:
+                raw_mp3.unlink()
+            except Exception:
+                pass
+            return out_mp3
+    try:
+        shutil.move(str(raw_mp3), str(out_mp3))
+    except Exception:
+        return raw_mp3 if raw_mp3.exists() else None
+    return out_mp3 if out_mp3.exists() else None
+
+
 def generate_voiceover(
     scenes: List[Dict[str, Any]],
     voice: str = DEFAULT_VOICE,
@@ -1908,6 +2005,9 @@ def generate_voiceover(
     allow_secret_whisper: bool = True,
     continuous_flow: bool = False,
     conversational_rate: str = "",
+    voice_pitch: str = "",
+    voice_breath_sec: float = 0.05,
+    vocal_eq: bool = True,
 ) -> Tuple[Path, List[Dict[str, Any]], List[Dict[str, Any]]]:
     """
     Synthesizes each scene's voiceover individually to guarantee 100% exact timing
@@ -1952,9 +2052,11 @@ def generate_voiceover(
             scene_texts,
             voice=voice,
             final_audio_path=flow_audio,
-            rate=str(conversational_rate or "+7%"),
-            pitch="+1Hz",
+            rate=str(conversational_rate or "+17%"),
+            pitch=str(voice_pitch or "+3Hz"),
             run_tag=run_tag,
+            breath_sec=float(voice_breath_sec),
+            vocal_eq=bool(vocal_eq),
         )
         if flow_res is not None:
             return flow_res
