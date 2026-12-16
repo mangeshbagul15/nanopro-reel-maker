@@ -934,6 +934,45 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         b_pick = _pick(brand_candidates, topic_tokens(sq), rng, used_brands, sq, negative, category="logos_brands", strict_topic=True)
         brand_logos.append(b_pick)
 
+    # Select topic-matched extended visuals from ALL 244 categories (schema_tables,
+    # venn_diagrams, funnels, glassmorphism_cards, lakehouse_layers, api_schemas, etc.)
+    _EXT_DOMAIN_MAP: Dict[str, Tuple[str, ...]] = {
+        "databases": ("schema_tables", "sql_tables", "query_plans", "index_trees", "comparison_matrices"),
+        "data_engineering": ("lakehouse_layers", "lineage_graphs", "cdc_streams", "schema_tables", "funnels"),
+        "ai_ml": ("agent_loops", "rag_pipelines", "prompt_cards", "embedding_vectors", "model_comparisons"),
+        "security": ("encryption_locks", "security_shields", "pii_masking_overlays", "iam_access_cards", "audit_logs"),
+        "cloud_devops": ("cicd_pipelines", "deployment_strategies", "containers_pods", "cloud_providers", "cluster_topologies"),
+        "streaming": ("cdc_streams", "webhooks_events", "token_streams", "log_streams", "before_after_splits"),
+        "web_api": ("api_schemas", "rest_endpoints", "request_response_pairs", "json_xml_trees", "kpi_cards"),
+        "python": ("glassmorphism_cards", "decision_trees", "tree_traversals", "before_after_splits", "kpi_cards"),
+        "general": ("glassmorphism_cards", "kpi_cards", "before_after_splits", "diagrams", "badges"),
+    }
+    ext_pool_cats = _EXT_DOMAIN_MAP.get(domain, _EXT_DOMAIN_MAP["general"])
+    extended_visuals: List[Optional[Dict[str, Any]]] = []
+    used_ext: set = set()
+    for i in range(n):
+        sq = _scene_query(i)
+        sql = sq.lower()
+        if any(k in sql for k in ("star", "hub", "central", "fact")):
+            ecat = "diagrams"
+        elif any(k in sql for k in ("snowflake", "normaliz", "lineage", "hierarchy", "chain")):
+            ecat = "lineage_graphs"
+        elif any(k in sql for k in ("inner join", "left join", "venn", "intersect", "overlap")):
+            ecat = "venn_diagrams"
+        elif any(k in sql for k in ("funnel", "sla", "%", "drop")):
+            ecat = "funnels"
+        elif any(k in sql for k in ("vs", "versus", "compare", "tradeoff")):
+            ecat = "comparison_matrices"
+        elif any(k in sql for k in ("b-tree", "btree", "index")):
+            ecat = "index_trees"
+        elif any(k in sql for k in ("sql", "table", "schema", "query")):
+            ecat = "schema_tables"
+        else:
+            ecat = ext_pool_cats[i % len(ext_pool_cats)]
+        epool = _filter(ecat, colors=colors) or _filter(ecat) or _filter("glassmorphism_cards")
+        epick = _pick(epool, topic_tokens(sq), rng, used_ext, sq, negative, category=ecat, strict_topic=True)
+        extended_visuals.append(epick)
+
     style_3d_family = _detect_style_3d_family(notes, domain)
     style_hint_words = {
         "vinyl_toy": "vinyl toy robot",
@@ -1008,6 +1047,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         "charts_graphs": [_brief(a) for a in charts_graphs_list],
         "interactive_motions": [_brief(a) for a in interactive_motions],
         "brand_logos": [_brief(a) for a in brand_logos],
+        "extended_visuals": [_brief(a) for a in extended_visuals],
         "clay_3d": [_brief(a) for a in clay_list],
         "style_3d_family": style_3d_family,
         "sfx": sfx,

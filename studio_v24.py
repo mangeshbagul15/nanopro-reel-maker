@@ -667,6 +667,11 @@ def selected_assets_html(timeline: Optional[Dict[str, Any]]) -> str:
     font = assets.get("font") if isinstance(assets.get("font"), dict) else {}
     font_name = str(font.get("name") or _stem(font.get("path")) or "—")
     motion_name = _stem(vd0.get("motion")) or "—"
+    im_cat = str(vd0.get("interactive_motion_category") or "")
+    im_name = (_stem(vd0.get("interactive_motion")) + (f" ({im_cat})" if im_cat else "")) if vd0.get("interactive_motion") else "—"
+    brand_name = _stem(vd0.get("brand_icon")) or "—"
+    ext_cats = sorted({str((s.get("visual_data") or {}).get("extended_visual_category") or "") for s in scenes if (s.get("visual_data") or {}).get("extended_visual_category")})
+    sv_cats = sorted({str((s.get("visual_data") or {}).get("scene_visual_category") or "") for s in scenes if (s.get("visual_data") or {}).get("scene_visual_category")})
     caption_name = _stem(vd0.get("caption_ui")) or "—"
     icons = [str(p) for p in (vd0.get("icons") or []) if p]
     swatches = "".join(
@@ -680,7 +685,7 @@ def selected_assets_html(timeline: Optional[Dict[str, Any]]) -> str:
 
     def row(ico: str, label: str, value: str) -> str:
         return (f'<div style="{row_style}"><span style="{ico_k}">{ico} {esc(label)}</span>'
-                f'<span style="{val}">{esc(trunc(value, 52))}</span></div>')
+                f'<span style="{val}">{esc(trunc(value, 64))}</span></div>')
 
     box = ("background:rgba(10,20,36,0.62);border:1px solid rgba(120,160,220,0.22);"
            "border-radius:14px;padding:10px 12px;margin-bottom:10px")
@@ -692,7 +697,8 @@ def selected_assets_html(timeline: Optional[Dict[str, Any]]) -> str:
         + row("◐", "Theme palette", palette_name)
         + row("▦", "Background", bg_name)
         + row("T", "Font", font_name)
-        + row("✧", "3D motion", motion_name)
+        + row("✧", "3D / Process Motion", f"{motion_name} · {im_name}")
+        + row("🏷", "Brand & Visuals", f"{brand_name} · " + ", ".join((sv_cats + ext_cats)[:5]) if (sv_cats or ext_cats) else brand_name)
         + row("▭", "Caption UI", caption_name)
         + row("◈", "Node icons", f"{len(icons)} · " + ", ".join(_stem(p) for p in icons) if icons else "—")
         + "</div>"
@@ -1685,20 +1691,45 @@ with center:
     with tab_assets:
         cat_meta = manifest.get("categories") if isinstance(manifest.get("categories"), dict) else {}
         all_cats = sorted(set(cat_meta.keys()) | {asset_kind(a) for a in manifest.get("assets", []) if asset_kind(a)})
+        total_idx = int(manifest.get("total_indexed", len(manifest.get("assets", []))))
+        used_in_reel = set()
+        for _sc in ((timeline or {}).get("scenes") or []):
+            _vd = _sc.get("visual_data") or {}
+            for _ck in ("scene_visual_category", "interactive_motion_category", "extended_visual_category"):
+                if _vd.get(_ck):
+                    used_in_reel.add(str(_vd[_ck]))
+        if timeline:
+            used_in_reel.update({"backgrounds", "theme_palettes", "icons", "fonts", "sfx", "captions_ui", "3d_motion", "clay_3d", "transitions", "code_snippets", "charts_graphs", "logos_brands"})
+        _CORE_PIPE_CATS = {
+            "backgrounds", "theme_palettes", "icons", "fonts", "sfx", "captions_ui", "3d_motion",
+            "clay_3d", "transitions", "code_snippets", "charts_graphs", "interactive_process_motion",
+            "data_storytelling_motion", "micro_interactions_motion", "logos_brands", "cloud_providers",
+            "flow_nodes_edges", "timelines", "comparison_matrices", "screen_recordings",
+            "takeaway_summaries", "mindmaps", "heatmaps", "roadmaps", "infographics",
+            "schema_tables", "sql_tables", "query_plans", "index_trees", "venn_diagrams", "funnels",
+            "lineage_graphs", "lakehouse_layers", "decision_trees", "before_after_splits",
+            "glassmorphism_cards", "kpi_cards", "agent_loops", "rag_pipelines", "prompt_cards",
+            "cicd_pipelines", "deployment_strategies", "cdc_streams", "webhooks_events",
+            "api_schemas", "rest_endpoints", "encryption_locks", "security_shields",
+            "pii_masking_overlays", "diagrams", "badges", "callouts",
+        }
         a1, a2, a3, a4 = st.columns(4)
-        a1.metric("Total Assets (GitHub)", f'{int(manifest.get("total_indexed", len(manifest.get("assets", [])))):,}')
-        a2.metric("Categories", len(cat_meta) or len(all_cats))
-        a3.metric("Motion + Brand Kits", "Active · 244 Cats")
-        a4.metric("Visual Style", "3D Obsidian & Clay")
+        a1.metric("Total Assets (GitHub)", f"{total_idx:,}")
+        a2.metric("Categories", len(all_cats))
+        a3.metric("Loaded Previews", f'{len(manifest.get("assets", [])):,}')
+        a4.metric("Used in Current Video", f"{len(used_in_reel)} cats" if used_in_reel else f"{len(_CORE_PIPE_CATS)} pool")
 
-        with st.expander(f"📋 Category Directory & Counts ({len(all_cats)} Categories · {int(manifest.get('total_indexed', 257679)):,} Assets)", expanded=True):
+        with st.expander(f"📋 Category Directory & Counts ({len(all_cats)} Categories · {total_idx:,} Assets)", expanded=True):
             ql_dir = (st.session_state.get("np_asset_q") or "").lower().strip()
             dir_rows = [
                 {
                     "Category Name": cname,
                     "Total Count": int((cat_meta.get(cname) or {}).get("count_expected") or 0),
+                    "Video Engine Status": (
+                        "🟢 Used in Current Video" if cname in used_in_reel
+                        else ("⚡ Active Topic Pool" if cname in _CORE_PIPE_CATS else "📦 Extended Catalog (UI)")
+                    ),
                     "Role": str((cat_meta.get(cname) or {}).get("default_role") or "ui_overlay"),
-                    "Visual Style": str((cat_meta.get(cname) or {}).get("visual_style") or "3d_obsidian_clay"),
                     "Loaded Previews": sum(1 for a in manifest.get("assets", []) if asset_kind(a) == cname),
                 }
                 for cname in all_cats
@@ -1723,7 +1754,7 @@ with center:
             if (kind == "all" or asset_kind(a) == kind)
             and (not ql or ql in (str(asset_kind(a)) + " " + str(asset_name(a)) + " " + " ".join(asset_tags(a)) + " " + str(a.get("path", ""))).lower())
         ]
-        st.caption(f"{len(filtered):,} matching preview samples · showing first 48 (out of {int(manifest.get('total_indexed', 257679)):,} indexed & pushed to GitHub)")
+        st.caption(f"{len(filtered):,} matching preview samples · showing first 48 (out of {total_idx:,} indexed & pushed to GitHub)")
         st.markdown(asset_grid_html(filtered), unsafe_allow_html=True)
 
     with tab_queue:

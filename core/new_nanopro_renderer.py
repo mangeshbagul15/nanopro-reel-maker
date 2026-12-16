@@ -2465,6 +2465,15 @@ def _render_topic_stage(
     img = _camera_focus_crop(img, stage_scene, p)
     motion_profile = str(vd.get("motion_profile") or "")
     bg_layer = bg_img
+    if vd.get("interactive_motion"):
+        im_art = _raster_svg(str(vd["interactive_motion"]), int(width * .92), int(height * .52))
+        if im_art is not None:
+            im_alpha = int(42 + 24 * (0.5 + 0.5 * math.sin(2 * math.pi * phase)))
+            bg_layer = _paste_scaled(bg_layer, im_art, width // 2, int(height * .46), target_w=int(width * .92), alpha=im_alpha)
+    if vd.get("extended_visual") and vd.get("extended_visual") != scene_visual_asset:
+        ev_art = _raster_svg(str(vd["extended_visual"]), int(width * .86), int(height * .46))
+        if ev_art is not None:
+            bg_layer = _paste_scaled(bg_layer, ev_art, width // 2, int(height * .47), target_w=int(width * .86), alpha=26)
     if motion_profile in MOTION_PRIMITIVES:
         bg_layer = _apply_scene_motion(bg_layer, motion_profile, accents, p, scene_idx, width, height)
     bg_rgba = bg_layer.convert("RGBA")
