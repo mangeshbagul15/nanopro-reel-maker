@@ -455,7 +455,7 @@ def render_reel(
         mood_arc="",
         allow_secret_whisper=False,
         continuous_flow=True,
-        conversational_rate="+12%",
+        conversational_rate="+7%",
     )
     audio_duration = float(get_audio_duration(audio_path) or 0.0)
     mean_db = _audio_mean_db(audio_path)

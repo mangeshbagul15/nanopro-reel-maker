@@ -1776,8 +1776,8 @@ def _synthesize_continuous_voiceover(
     scene_texts: List[str],
     voice: str,
     final_audio_path: Path,
-    rate: str = "+12%",
-    pitch: str = "+2Hz",
+    rate: str = "+7%",
+    pitch: str = "+1Hz",
     run_tag: str = "",
 ) -> Optional[Tuple[Path, List[Dict[str, Any]], List[Dict[str, Any]]]]:
     """Synthesize conversational per-scene Edge-TTS segments with tight breath trims so voice stays fluid AND cuts align 100% with every scene."""
@@ -1807,8 +1807,8 @@ def _synthesize_continuous_voiceover(
             ok = bool(_google_tts_fallback(txt, cp, fallback_lang))
         if not ok or not cp.exists() or cp.stat().st_size < 700:
             return idx, False
-        # Trim dead leading/trailing Edge-TTS padding tightly so adjacent scenes flow naturally without long pauses
-        _trim_tts_edge_silence(cp, keep_start_sec=0.025, keep_tail_sec=0.075 if idx < n - 1 else 0.14)
+        # Trim dead Edge-TTS silence while keeping natural 130ms breath pause between scenes
+        _trim_tts_edge_silence(cp, keep_start_sec=0.03, keep_tail_sec=0.13 if idx < n - 1 else 0.16)
         return idx, True
 
     try:
@@ -1952,8 +1952,8 @@ def generate_voiceover(
             scene_texts,
             voice=voice,
             final_audio_path=flow_audio,
-            rate=str(conversational_rate or "+12%"),
-            pitch="+2Hz",
+            rate=str(conversational_rate or "+7%"),
+            pitch="+1Hz",
             run_tag=run_tag,
         )
         if flow_res is not None:

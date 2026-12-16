@@ -482,14 +482,14 @@ def _estimate_seconds(narration: str) -> float:
 # Scene count and per-scene duration match short-form Reels/Shorts pacing:
 # dynamic visual cuts (1.6-2.8s average per cut) scaled by topic depth and
 # chosen mode rather than locking every video at 12 scenes / 45-55s.
-_WORDS_PER_SEC = 2.6          # crisp conversational Reels speaking rate
-_MIN_SCENE_SEC = 1.6          # fast micro-cut floor while keeping readable captions
+_WORDS_PER_SEC = 2.25         # smooth, natural conversational Reels speaking rate
+_MIN_SCENE_SEC = 2.6          # smooth comprehension floor (~3.0-4.2s/scene target)
 _MAX_SCENE_SEC = 10.0         # keep individual Reels scenes snappy
 _PACE_CEILING: Dict[str, float] = {
-    "short": 32.0, "standard": 70.0, "deep_dive": 160.0, "auto": 44.0,
+    "short": 32.0, "standard": 70.0, "deep_dive": 160.0, "auto": 46.0,
 }
 _SCENE_BOUNDS: Dict[str, Tuple[int, int]] = {
-    "short": (8, 14), "standard": (10, 16), "deep_dive": (12, 18), "auto": (8, 18),
+    "short": (8, 14), "standard": (10, 16), "deep_dive": (12, 18), "auto": (8, 13),
 }
 _PACE_WINDOWS: Dict[str, Tuple[float, float, float]] = {
     "short": (18.0, 32.0, 26.0),
@@ -569,8 +569,8 @@ def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, 
     mode = str(duration_mode or "auto").lower()
     ceiling = _PACE_CEILING.get(mode, _PACE_CEILING["auto"])
     if mode == "auto":
-        # Keep simple 8-12 scene reels in 22-30s and rich 13-18 scene reels in 32-44s.
-        ceiling = min(44.0, max(24.0, round(len(scenes) * 2.55, 2)))
+        # Keep simple 8-10 scene reels ~26-34s and rich 11-13 scene reels ~36-46s (~3.0-4.2s/scene).
+        ceiling = min(46.0, max(26.0, round(len(scenes) * 3.55, 2)))
     total = sum(durations)
     if total > ceiling > 0:
         factor = ceiling / total
@@ -579,8 +579,8 @@ def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, 
         low, high, preferred = _PACE_WINDOWS[mode]
         if mode == "auto":
             high = ceiling
-            low = min(high, max(22.0, round(len(scenes) * 1.9, 2)))
-            preferred = min(high, max(low, round(len(scenes) * 2.25, 2)))
+            low = min(high, max(24.0, round(len(scenes) * 3.0, 2)))
+            preferred = min(high, max(low, round(len(scenes) * 3.5, 2)))
         total = sum(durations)
         target = min(high, max(low, preferred))
         if total < low:
@@ -814,7 +814,7 @@ def _llm_plan_scenes(
         "short": "Keep every narration to ONE ultra-short punchy sentence (about 5–9 words) for rapid 1.6–2.4s visual cuts.",
         "standard": "Keep every narration concise (1 to 2 short sentences).",
         "deep_dive": "Use richer, clear explanations (2 to 3 sentences per scene).",
-        "auto": "Use ONE crisp, conversational micro-sentence per scene (about 5–9 words) so visuals switch every 1.6–2.8 seconds.",
+        "auto": "Use ONE clear, conversational sentence per scene (about 5–9 words) calmly paced for ~3.0–4.2s visual clarity.",
     }.get(str(duration_mode), "")
     length_rule = (
         "- narration: ONE crisp, conversational spoken micro-beat (about 5–9 words). "

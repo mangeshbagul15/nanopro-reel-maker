@@ -1446,12 +1446,12 @@ def _apply_beat_transition(
     width: int,
     height: int,
 ) -> Image.Image:
-    """Apply a clean 0.18s soft fade-in cut without crossing lines or circles."""
-    if scene_idx <= 1 or not transition_asset or elapsed < 0.0 or elapsed >= 0.18:
+    """Apply a clean 0.22s soft fade-in cut without crossing lines or circles."""
+    if scene_idx <= 1 or not transition_asset or elapsed < 0.0 or elapsed >= 0.22:
         return img
-    tr_t = max(0.0, min(1.0, elapsed / 0.18))
-    fade = (1.0 - tr_t) ** 1.5
-    veil_alpha = max(0, min(145, int(135 * fade)))
+    tr_t = max(0.0, min(1.0, elapsed / 0.22))
+    fade = (1.0 - tr_t) ** 1.4
+    veil_alpha = max(0, min(145, int(140 * fade)))
     if veil_alpha <= 2:
         return img
     layer = Image.new("RGBA", (width, height), (5, 9, 18, veil_alpha))
@@ -2421,7 +2421,7 @@ def _render_topic_frames(
     frames: List[Path] = []
     prev_target: Optional[Path] = None
     prev_beat: int = -1
-    stride = 3 if (fps >= 48 and count > 36) else (2 if (fps >= 28 and count > 24) else 1)
+    stride = 2 if (fps >= 48 and count > 36) else 1
     for frame_no in range(count):
         target = out_dir / f"frame_{frame_no:05d}.{ext}"
         try:

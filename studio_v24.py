@@ -1298,13 +1298,13 @@ with st.sidebar:
     )
 
     _dur_labels = {
-        "auto": "⚡ Dynamic Auto (8–18 Cuts · 22–44s)",
+        "auto": "⚡ Dynamic Auto (8–13 Scenes · 26–46s)",
         "short": "⏱️ Viral Shorts (8–14 Cuts · 18–32s)",
         "standard": "🎬 Standard (10–16 Cuts · 35–70s)",
         "deep_dive": "🧠 Deep-Dive (12–18 Cuts · 55–160s)",
     }
     _dur_hints = {
-        "auto": "Auto pacing: 8–12 cuts (~22–30s) for simple topics, 13–18 cuts (~32–44s) for deep topics (1.6–2.8s/cut).",
+        "auto": "Smooth comprehension pacing: 8–10 scenes (~26–34s) for simple topics, 11–13 scenes (~36–46s) for deep topics (~3.0–4.2s/scene).",
         "short": "Viral Shorts: 8–14 rapid micro-cuts in ~18–32s.",
         "standard": "Standard explainer: 10–16 balanced cuts in ~35–70s.",
         "deep_dive": "Deep-dive architecture: 12–18 thorough cuts in ~55–160s.",
