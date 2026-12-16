@@ -624,6 +624,352 @@ def _draw_semantic_widgets(
     return out if img.mode == "RGBA" else out.convert("RGB")
 
 
+_CODE_KEYWORDS = frozenset({
+    "SELECT", "FROM", "WHERE", "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "ON",
+    "GROUP", "BY", "ORDER", "HAVING", "LIMIT", "CREATE", "INDEX", "TABLE", "VIEW",
+    "INSERT", "INTO", "VALUES", "UPDATE", "SET", "DELETE", "WITH", "AS", "AND",
+    "OR", "NOT", "IN", "IS", "NULL", "CASE", "WHEN", "THEN", "ELSE", "END",
+    "COUNT", "SUM", "AVG", "MIN", "MAX", "DISTINCT", "OVER", "PARTITION",
+    "DEF", "IMPORT", "RETURN", "FOR", "IF", "ELIF", "ASYNC", "AWAIT",
+    "TRY", "EXCEPT", "RAISE", "CLASS", "TRUE", "FALSE", "NONE", "LAMBDA",
+})
+_SYNTAX_TOKEN_RE = re.compile(r"('[^']*'|\"[^\"]*\"|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b|\s+|.)")
+_CODE_DETECT_RE = re.compile(
+    r"(?:\b(?:select|from|where|create|index|join|group\s+by|order\s+by|def|import|return|async|await)\b|[;{}()])",
+    re.IGNORECASE,
+)
+_METRIC_TOKEN_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|sec|s|x|%|gb|mb|kb|k|m|rows?)?\b", re.IGNORECASE)
+
+
+def _has_real_code(code_snip: str) -> bool:
+    text = str(code_snip or "").strip()
+    return bool(text and _CODE_DETECT_RE.search(text))
+
+
+def _format_code_lines(raw_code: str, domain: str = "") -> tuple[str, List[str]]:
+    """Split a concise SQL/Python/config snippet into readable numbered lines."""
+    text = str(raw_code or "").strip() or "SELECT key, COUNT(*) FROM events WHERE status='OK' GROUP BY key"
+    low = f" {text.lower()} "
+    if any(k in low for k in (" def ", " import ", " return ", " async ", " elif ", "lambda ")):
+        filename = "pipeline.py"
+    elif any(k in low for k in (" select ", " create ", " from ", " where ", " join ", " insert ", " with ")):
+        filename = "query.sql"
+    elif str(domain or "").lower() == "python":
+        filename = "pipeline.py"
+    elif str(domain or "").lower() == "databases":
+        filename = "query.sql"
+    else:
+        filename = "snippet.cfg"
+
+    raw_parts: List[str] = []
+    for chunk in text.replace("\\n", "\n").splitlines():
+        for stmt in chunk.split(";"):
+            cleaned = stmt.strip()
+            if cleaned:
+                raw_parts.append(cleaned + (";" if filename.endswith(".sql") and ";" in text else ""))
+    if len(raw_parts) == 1 and len(raw_parts[0]) > 34:
+        expanded = re.sub(
+            r"\s+\b(FROM|WHERE|GROUP BY|ORDER BY|HAVING|INNER JOIN|LEFT JOIN|JOIN|ON|LIMIT|SET|VALUES|AND|return)\b",
+            r"\n\1",
+            raw_parts[0],
+            flags=re.IGNORECASE,
+        )
+        raw_parts = [ln.strip() for ln in expanded.splitlines() if ln.strip()]
+    wrapped_parts: List[str] = []
+    for line in raw_parts:
+        if len(line) <= 34:
+            wrapped_parts.append(line)
+        else:
+            wrapped_parts.extend(_wrap(line, 34, 2))
+    return filename, (wrapped_parts[:6] or [text])
+
+
+def _draw_code_snippet_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    raw_code: str,
+    node_labels: List[str],
+    active_step: int,
+    bg0: tuple[int, int, int],
+    bg1: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+    domain: str = "",
+    code_snippet_asset: Optional[str] = None,
+) -> Image.Image:
+    """Render a crisp VS Code-style syntax-highlighted card with active-line focus."""
+    a1, a2, a3 = accents[0], accents[1 % len(accents)], accents[2 % len(accents)]
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = panel
+    d.rounded_rectangle(panel, radius=22, fill=_blend(bg0, (9, 15, 28), 0.85), outline=(*a1, 140), width=2)
+    if code_snippet_asset:
+        backdrop = _raster_svg(code_snippet_asset, max(64, x1 - x0), max(64, y1 - y0), strip_text=True)
+        if backdrop is not None:
+            layer_bg = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            b_rgba = backdrop.convert("RGBA")
+            r_c, g_c, b_c, a_c = b_rgba.split()
+            a_c = a_c.point(lambda px: min(18, px))
+            layer_bg.paste(Image.merge("RGBA", (r_c, g_c, b_c, a_c)), (x0, y0))
+            img = Image.alpha_composite(img, layer_bg)
+            d = ImageDraw.Draw(img)
+
+    hdr_h = max(36, int(height * .042))
+    d.rounded_rectangle((x0, y0, x1, y0 + hdr_h), radius=20, fill=_blend(bg0, a1, 0.16))
+    d.rectangle((x0, y0 + hdr_h // 2, x1, y0 + hdr_h), fill=_blend(bg0, a1, 0.16))
+    for i, dot_col in enumerate(((239, 68, 68), (250, 204, 21), (52, 211, 153))):
+        dot_x = x0 + 22 + i * 22
+        dot_y = y0 + hdr_h // 2
+        d.ellipse((dot_x - 6, dot_y - 6, dot_x + 6, dot_y + 6), fill=dot_col)
+
+    filename, code_lines = _format_code_lines(raw_code, domain)
+    hdr_font = font_fn(max(13, int(width * .0135)), True)
+    d.text((x0 + 98, y0 + hdr_h // 2), filename, anchor="lm", font=hdr_font, fill=white)
+    d.text((x1 - 22, y0 + hdr_h // 2), "SYNTAX", anchor="rm", font=font_fn(max(10, int(width * .0105)), True), fill=a3)
+
+    chips_h = max(44, int(height * .066))
+    code_top = y0 + hdr_h + int(height * .016)
+    code_bot = y1 - chips_h - int(height * .018)
+    n_lines = max(1, len(code_lines))
+    line_step = max(28, min(int(height * .048), (code_bot - code_top) // n_lines))
+    active_line = active_step % n_lines
+
+    num_font = font_fn(max(11, int(width * .012)), False)
+    code_font = font_fn(max(13, int(width * .014)), False)
+    code_font_bold = font_fn(max(13, int(width * .014)), True)
+    kw_color = a1 if sum(a1) > 220 else (125, 211, 252)
+    str_color = (134, 239, 172)
+    num_color = (251, 191, 36)
+
+    for li, raw_line in enumerate(code_lines):
+        ly = code_top + li * line_step
+        mid_y = ly + line_step // 2
+        if li == active_line:
+            hl = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            ImageDraw.Draw(hl).rounded_rectangle(
+                (x0 + 14, ly + 2, x1 - 14, ly + line_step - 4), radius=8, fill=(*a1, 42)
+            )
+            img = Image.alpha_composite(img, hl)
+            d = ImageDraw.Draw(img)
+        num_x = x0 + int(width * .042)
+        d.text((num_x, mid_y), f"{li + 1}", anchor="lm", font=num_font, fill=a3 if li == active_line else muted)
+        cx = x0 + max(48, int(width * .092))
+        max_x = x1 - 24
+        for token in _SYNTAX_TOKEN_RE.findall(raw_line):
+            if cx >= max_x:
+                break
+            upper = token.upper()
+            if token.startswith(("'", '"')):
+                tcol, f_use = str_color, code_font
+            elif upper in _CODE_KEYWORDS:
+                tcol, f_use = kw_color, code_font_bold
+            elif token.replace(".", "", 1).isdigit():
+                tcol, f_use = num_color, code_font_bold
+            elif token in ("(", ")", ",", ";", "=", ".", "*", "+", "-", "<", ">"):
+                tcol, f_use = a2, code_font_bold
+            else:
+                tcol, f_use = white, code_font
+            tw = d.textlength(token, font=f_use)
+            if cx + tw > max_x:
+                clipped = _fit_pixels(d, token, f_use, max(12, max_x - cx), 24)
+                d.text((cx, mid_y), clipped, anchor="lm", font=f_use, fill=tcol)
+                break
+            d.text((cx, mid_y), token, anchor="lm", font=f_use, fill=tcol)
+            cx += tw
+
+    chips = [lbl for lbl in node_labels if lbl][:3]
+    if chips:
+        chip_y0 = y1 - chips_h
+        chip_y1 = y1 - int(height * .014)
+        gap = max(8, int(width * .016))
+        cw = max(48, (x1 - x0 - 36 - gap * (len(chips) - 1)) // len(chips))
+        for ci, clab in enumerate(chips):
+            cx0 = x0 + 18 + ci * (cw + gap)
+            focused = ci == (active_step % len(chips))
+            ccol = accents[ci % len(accents)]
+            d.rounded_rectangle(
+                (cx0, chip_y0, cx0 + cw, chip_y1),
+                radius=11,
+                fill=_blend(bg0, ccol, 0.28 if focused else 0.12),
+                outline=ccol if focused else None,
+                width=2 if focused else 0,
+            )
+            cfont = font_fn(max(11, int(width * .0125)), focused)
+            d.text(
+                (cx0 + cw // 2, (chip_y0 + chip_y1) // 2),
+                _fit_pixels(d, clab, cfont, cw - 16, 26),
+                anchor="mm",
+                font=cfont,
+                fill=white if focused else muted,
+            )
+    return img
+
+
+def _extract_scene_metrics(
+    vd: Dict[str, Any],
+    node_labels: List[str],
+    layout_mode: str,
+    archetype: str,
+) -> List[Dict[str, Any]]:
+    """Return 2-4 numeric metric items when explicitly supplied or clearly compared."""
+    supplied = vd.get("metrics")
+    if isinstance(supplied, list):
+        clean: List[Dict[str, Any]] = []
+        for item in supplied[:4]:
+            if not isinstance(item, dict):
+                continue
+            val = _safe_float(item.get("value"), -1.0)
+            lbl = str(item.get("label") or "").strip()[:22]
+            if lbl and val > 0:
+                clean.append({
+                    "label": lbl,
+                    "value": val,
+                    "unit": str(item.get("unit") or "").strip()[:10],
+                    "tone": str(item.get("tone") or "").strip().lower(),
+                })
+        if len(clean) >= 2:
+            return clean
+    if layout_mode not in {"compare", "radar"} and archetype not in {"split_vs_hook"}:
+        return []
+    extracted: List[Dict[str, Any]] = []
+    for label in node_labels[:4]:
+        m = _METRIC_TOKEN_RE.search(label)
+        if not m:
+            continue
+        val = _safe_float(m.group(1), -1.0)
+        if val <= 0:
+            continue
+        unit = (m.group(2) or "").strip()
+        short_lbl = _METRIC_TOKEN_RE.sub("", label).strip(" :-|·") or label
+        low = label.lower()
+        tone = "warn" if any(k in low for k in ("full", "slow", "before", "without", "bad", "high")) else (
+            "good" if any(k in low for k in ("index", "fast", "after", "with", "btree", "cache", "opt")) else ""
+        )
+        extracted.append({"label": short_lbl[:20], "value": val, "unit": unit, "tone": tone})
+    return extracted if len(extracted) >= 2 else []
+
+
+def _draw_metric_bars_card(
+    img: Image.Image,
+    panel: tuple[int, int, int, int],
+    metrics: List[Dict[str, Any]],
+    active_step: int,
+    p: float,
+    bg0: tuple[int, int, int],
+    bg1: tuple[int, int, int],
+    accents: tuple[tuple[int, int, int], ...],
+    white: tuple[int, int, int],
+    muted: tuple[int, int, int],
+    font_fn: Any,
+    width: int,
+    height: int,
+    chart_asset: Optional[str] = None,
+) -> Image.Image:
+    """Render crisp dynamic metric comparison bars paired with charts_graphs SVG motif."""
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = panel
+    d.rounded_rectangle(panel, radius=22, fill=_blend(bg0, (10, 18, 32), 0.84), outline=(*accents[0], 140), width=2)
+    if chart_asset:
+        chart_svg = _raster_svg(chart_asset, max(64, x1 - x0), max(64, y1 - y0), strip_text=True)
+        if chart_svg is not None:
+            layer_bg = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            c_rgba = chart_svg.convert("RGBA")
+            rc, gc, bc, ac = c_rgba.split()
+            ac = ac.point(lambda px: min(16, px))
+            layer_bg.paste(Image.merge("RGBA", (rc, gc, bc, ac)), (x0, y0))
+            img = Image.alpha_composite(img, layer_bg)
+            d = ImageDraw.Draw(img)
+
+    hdr_m_font = font_fn(max(11, int(width * .0115)), True)
+    d.text(
+        (x0 + 24, y0 + 24),
+        _fit_pixels(d, "BENCHMARK METRICS · LIVE SCALE", hdr_m_font, x1 - x0 - 48, 36),
+        anchor="lm",
+        font=hdr_m_font,
+        fill=accents[2 % len(accents)],
+    )
+
+    count = min(4, len(metrics))
+    max_val = max(1e-6, max(float(m["value"]) for m in metrics[:count]))
+    grow = 0.55 + 0.45 * _ease_camera(min(1.0, p / 0.35), "ease_out")
+    base_y = y1 - int(height * .068)
+    top_limit = y0 + int(height * .085)
+    max_bar_h = max(48, base_y - top_limit)
+    span_x = x1 - x0 - 48
+    gap = max(14, int(span_x * .05))
+    bar_w = max(36, (span_x - gap * (count - 1)) // count)
+    val_font = font_fn(max(13, int(width * .014)), True)
+    lbl_font = font_fn(max(10, int(width * .0105)), True)
+
+    d.line((x0 + 22, base_y, x1 - 22, base_y), fill=(*muted, 160), width=2)
+    for idx, item in enumerate(metrics[:count]):
+        bx0 = x0 + 24 + idx * (bar_w + gap)
+        bx1 = bx0 + bar_w
+        ratio = max(0.08, min(1.0, float(item["value"]) / max_val)) * grow
+        bar_h = max(20, int(max_bar_h * ratio))
+        tone = str(item.get("tone") or "").lower()
+        if tone in {"warn", "slow", "bad", "high", "error"}:
+            col = (248, 113, 113)
+        elif tone in {"good", "fast", "win", "clean", "best"}:
+            col = (52, 211, 153)
+        else:
+            col = accents[idx % len(accents)]
+        focused = idx == (active_step % count)
+        d.rounded_rectangle(
+            (bx0, base_y - bar_h, bx1, base_y),
+            radius=12,
+            fill=(*col, 235 if focused else 185),
+            outline=white if focused else None,
+            width=2 if focused else 0,
+        )
+        v_raw = float(item["value"])
+        v_str = f"{int(v_raw)}" if abs(v_raw - round(v_raw)) < 0.01 else f"{v_raw:.1f}"
+        unit = str(item.get("unit") or "")
+        val_txt = f"{v_str} {unit}".strip()
+        d.text(((bx0 + bx1) // 2, base_y - bar_h - 14), _fit_pixels(d, val_txt, val_font, bar_w + gap - 4, 22), anchor="mb", font=val_font, fill=col)
+        d.text(((bx0 + bx1) // 2, base_y + 18), _fit_pixels(d, str(item["label"]), lbl_font, bar_w + gap - 4, 24), anchor="mt", font=lbl_font, fill=white if focused else muted)
+    return img
+
+
+@lru_cache(maxsize=24)
+def _cached_transition_svg(asset_path: str, width: int, height: int) -> Optional[Image.Image]:
+    art = _raster_svg(asset_path, width, height, strip_text=True)
+    return art.convert("RGBA") if art is not None else None
+
+
+def _apply_beat_transition(
+    img: Image.Image,
+    transition_asset: Optional[str],
+    elapsed: float,
+    scene_idx: int,
+    accents: tuple[tuple[int, int, int], ...],
+    width: int,
+    height: int,
+) -> Image.Image:
+    """Apply a subtle 0.22s manifest transition beam cut on scenes after the hook."""
+    if scene_idx <= 1 or not transition_asset or elapsed < 0.0 or elapsed >= 0.24:
+        return img
+    tr_t = max(0.0, min(1.0, elapsed / 0.24))
+    fade = (1.0 - tr_t) ** 1.4
+    layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    svg_art = _cached_transition_svg(transition_asset, width, height)
+    if svg_art is not None:
+        r_c, g_c, b_c, a_c = svg_art.split()
+        alpha_cap = int(95 * fade)
+        a_c = a_c.point(lambda px: min(alpha_cap, int(px * fade)))
+        layer.alpha_composite(Image.merge("RGBA", (r_c, g_c, b_c, a_c)))
+    sweep = _ease_camera(tr_t, "ease_out")
+    bx = int(width * (0.14 + 0.84 * sweep))
+    beam_col = accents[2 % len(accents)]
+    d = ImageDraw.Draw(layer)
+    d.line((bx + int(width * .05), int(height * .10), bx - int(width * .06), int(height * .82)), fill=(*beam_col, int(135 * fade)), width=max(3, int(width * .004)))
+    out = Image.alpha_composite(img.convert("RGBA"), layer)
+    return out if img.mode == "RGBA" else out.convert("RGB")
+
+
 def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_scenes: int, width: int, height: int) -> Image.Image:
     """Asset-driven 9:16 topic canvas.
 
@@ -658,6 +1004,9 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     motion_asset = str(vd.get("motion") or "") or None
     scene_visual_asset = str(vd.get("scene_visual") or "") or None
     caption_asset = str(vd.get("caption_ui") or "") or None
+    transition_asset = str(vd.get("transition") or "") or None
+    code_snippet_asset = str(vd.get("code_snippet") or "") or None
+    chart_asset = str(vd.get("chart_graph") or "") or None
 
     # The original design sizes are width-relative; compensate on wide formats
     # so a 16:9 frame does not inherit portrait-sized headers.
@@ -742,57 +1091,39 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         )
     )
     code_snip = str(vd.get("code_line") or "").strip()
-    if is_database:
-        panel = (bx0 + int(width * .025), by0 + int(height * .01), bx1 - int(width * .025), by1 - int(height * .015))
-        d.rounded_rectangle(panel, radius=22, fill=_blend(bg0, (12, 20, 36), 0.78), outline=None)
-        box_sql_top = panel[1] + 16
-        box_sql_bot = panel[1] + 16 + int(height * .062)
-        d.rounded_rectangle((panel[0] + 18, box_sql_top, panel[2] - 18, box_sql_bot), radius=12, fill=(14, 24, 40), outline=None)
-        qtext = code_snip or "SELECT key, COUNT(*) FROM events WHERE status='OK' GROUP BY key"
-        q_font = font(max(14, int(width * .0145)), True)
-        q_fit = _fit_pixels(d, qtext, q_font, panel[2] - panel[0] - 76, 64)
-        d.text((panel[0] + 34, (box_sql_top + box_sql_bot) // 2), q_fit, anchor="lm", font=q_font, fill=a3)
-        row_y0 = box_sql_bot + int(height * .026)
-        row_h = max(32, int((panel[3] - row_y0 - int(height * .055)) / max(1, len(node_labels) + 0.3)))
-        active = min(max(0, len(node_labels) - 1), max(0, int(scene.get("_voice_beat_index", 0))))
-        for row, lbl in enumerate(node_labels[:4]):
-            yy = row_y0 + row * row_h
-            selected = row == (active % max(1, len(node_labels[:4])))
-            r_box = (panel[0] + 22, yy, panel[2] - 22, yy + row_h - 10)
-            r_fill = _blend(bg0, a1, 0.24) if selected else _blend(bg0, bg1, 0.72)
-            d.rounded_rectangle(r_box, radius=12, fill=r_fill, outline=a1 if selected else None, width=2 if selected else 0)
-            badge_txt = "ACTIVE" if selected else "STAGE"
-            badge_font = font(max(11, int(width * .0115)), True)
-            badge_txt = _fit_pixels(d, badge_txt, badge_font, int(width * .13), 12)
-            d.text((r_box[2] - 18, (r_box[1] + r_box[3]) // 2), badge_txt, anchor="rm", font=badge_font, fill=a1 if selected else muted)
-            status_font = font(max(13, int(width * .014)), True)
-            status_text = f"{row + 1:02d}"
-            status_x = r_box[0] + 18
-            d.text((status_x, (r_box[1] + r_box[3]) // 2), status_text, anchor="lm", font=status_font, fill=a3 if selected else muted)
-            badge_left = r_box[2] - 18 - int(d.textlength(badge_txt, font=badge_font))
-            label_x = max(
-                r_box[0] + int(width * .085),
-                int(status_x + d.textlength(status_text, font=status_font) + width * .025),
-            )
-            label_width = max(24, badge_left - label_x - int(width * .025))
-            label_font = font(max(15, int(width * .017)), selected)
-            label_text = _fit_pixels(d, lbl, label_font, label_width, 40)
-            d.text((label_x, (r_box[1] + r_box[3]) // 2), label_text, anchor="lm", font=label_font, fill=white if selected else muted)
-        base_y = panel[3] - int(height * .026)
-        path_font = font(max(11, int(width * .012)), True)
-        path_text_x = panel[0] + 24
-        path_label_width = max(24, panel[2] - path_text_x - int(width * .13))
-        path_label = _fit_pixels(d, "EXECUTION PATH", path_font, path_label_width, 24)
-        d.text((path_text_x, base_y), path_label, anchor="lm", font=path_font, fill=a3)
-        path_x0 = max(
-            panel[0] + int(width * .34),
-            int(path_text_x + d.textlength(path_label, font=path_font) + width * .04),
+    has_explicit_metrics = isinstance(vd.get("metrics"), list) and len(vd.get("metrics") or []) >= 2
+    metrics = _extract_scene_metrics(vd, node_labels, layout_mode, archetype)
+    is_code_scene = (is_database or (
+        _has_real_code(code_snip)
+        and not has_flow_nodes
+        and layout_mode not in {"hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare", "timeline", "pipeline"}
+    )) and not has_explicit_metrics
+    if metrics and (has_explicit_metrics or not is_code_scene):
+        panel = (bx0 + int(width * .025), by0 + int(height * .015), bx1 - int(width * .025), by1 - int(height * .015))
+        img = _draw_metric_bars_card(
+            img, panel, metrics, active_step, p, bg0, bg1, accents, white, muted, font, width, height, chart_asset=chart_asset
         )
-        path_x1 = panel[2] - int(width * .06)
-        if path_x0 < path_x1:
-            d.line((path_x0, base_y, path_x1, base_y), fill=_shade(a1, .45), width=max(3, int(width * .004)))
-            dot_x = int(path_x0 + (path_x1 - path_x0) * (active / max(1, min(3, len(node_labels) - 1))))
-            d.ellipse((dot_x - 8, base_y - 8, dot_x + 8, base_y + 8), fill=a1)
+        d = ImageDraw.Draw(img)
+    elif is_code_scene:
+        panel = (bx0 + int(width * .025), by0 + int(height * .01), bx1 - int(width * .025), by1 - int(height * .015))
+        img = _draw_code_snippet_card(
+            img,
+            panel,
+            code_snip,
+            node_labels,
+            active_step,
+            bg0,
+            bg1,
+            accents,
+            white,
+            muted,
+            font,
+            width,
+            height,
+            domain=str(vd.get("domain") or ""),
+            code_snippet_asset=code_snippet_asset,
+        )
+        d = ImageDraw.Draw(img)
     elif archetype == "hero_alert_card":
         card_x0, card_x1 = bx0 + int(width * .02), bx1 - int(width * .02)
         card_y0, card_y1 = by0 + int(height * .015), by1 - int(height * .015)
@@ -1109,7 +1440,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     camera_target = resolved or (beat.get("camera_target") if isinstance(beat.get("camera_target"), dict) else scene.get("focus_coordinates") or {"x": .5, "y": .48})
     # Keep centered card archetypes stable on X while still allowing smooth depth motion
     stage_scene = scene
-    if is_database or archetype in {"hero_alert_card", "split_vs_hook", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare"}:
+    if is_code_scene or metrics or archetype in {"hero_alert_card", "split_vs_hook", "terminal_log_view", "checklist_takeaway", "cta_summary_card", "compare"}:
         stage_scene = dict(scene)
         stage_scene["zoom_start"] = 1.0
         stage_scene["zoom_end"] = 1.03
@@ -1121,6 +1452,8 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     motion_profile = str(vd.get("motion_profile") or "")
     if motion_profile in MOTION_PRIMITIVES:
         img = _apply_scene_motion(img, motion_profile, accents, p, scene_idx, width, height)
+    elapsed_sec = _safe_float(scene.get("_elapsed_sec"), p * max(.05, _safe_float(scene.get("duration"), 1.0)))
+    img = _apply_beat_transition(img, transition_asset, elapsed_sec, scene_idx, accents, width, height)
     d = ImageDraw.Draw(img)
 
     # Render the four topic icons cleanly without repetitive bordered card frames.
@@ -1400,7 +1733,8 @@ def _render_topic_frames(
         try:
             progress = frame_no / max(1, count - 1)
             beat_index = _voice_beat_index(scene, scene_words, progress * duration, duration)
-            if stride > 1 and (frame_no % stride) != 0 and frame_no < count - 1 and prev_target is not None and beat_index == prev_beat:
+            has_cut_fx = scene_idx > 1 and bool((scene.get("visual_data") or {}).get("transition")) and (progress * duration) <= 0.26
+            if stride > 1 and not has_cut_fx and (frame_no % stride) != 0 and frame_no < count - 1 and prev_target is not None and beat_index == prev_beat:
                 try:
                     import os
                     os.link(prev_target, target)

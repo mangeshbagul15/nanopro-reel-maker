@@ -176,8 +176,12 @@ _GENERIC_UI_TAGS = frozenset({
     "timelines", "flow", "nodes", "edges", "comparison", "matrices",
     "screen", "recordings", "takeaway", "summaries", "mindmap", "mindmaps",
     "heatmap", "heatmaps", "roadmap", "roadmaps",
+    "snippet", "codeblock", "transition", "transitions",
 })
-_STRICT_TOPIC_CATEGORIES = frozenset({"captions_ui", "backgrounds", "3d_motion"} | _SCENE_VISUAL_CATEGORIES)
+_STRICT_TOPIC_CATEGORIES = frozenset(
+    {"captions_ui", "backgrounds", "3d_motion", "code_snippets", "charts_graphs", "transitions"}
+    | _SCENE_VISUAL_CATEGORIES
+)
 _TOPIC_BLEED_PENALTY = 18.0
 # End/CTA caption + icon tags. These belong on the closing scene, never on the
 # opening hook, so the hook filter below drops any candidate carrying them.
@@ -421,6 +425,7 @@ _EMBED_CATEGORIES = frozenset({
     "theme_palettes", "backgrounds", "icons", "captions_ui", "3d_motion",
     "flow_nodes_edges", "timelines", "comparison_matrices", "screen_recordings",
     "takeaway_summaries", "mindmaps", "heatmaps", "roadmaps", "infographics",
+    "code_snippets", "charts_graphs", "transitions",
 })
 _EMBED_CATEGORY_CAP = 768
 _RUNTIME_CATEGORIES = frozenset(_EMBED_CATEGORIES | {"fonts"})
@@ -767,6 +772,32 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         )
         scene_visuals.append(entry)
 
+    def _pick_series(category_name: str, skip_first: bool = False) -> List[Optional[Dict[str, Any]]]:
+        items: List[Optional[Dict[str, Any]]] = []
+        used_series: set = set()
+        for i in range(n):
+            if skip_first and i == 0:
+                items.append(None)
+                continue
+            scene_query = _scene_query(i)
+            pool = _filter(category_name, colors=colors) or _filter(category_name)
+            entry = _pick(
+                pool,
+                topic_tokens(scene_query),
+                rng,
+                used_series,
+                scene_query,
+                negative,
+                category=category_name,
+                strict_topic=True,
+            )
+            items.append(entry)
+        return items
+
+    transitions_list = _pick_series("transitions", skip_first=True)
+    code_snippets_list = _pick_series("code_snippets")
+    charts_graphs_list = _pick_series("charts_graphs")
+
     sfx: List[str] = []
 
     def _sfx_for(role: str) -> str:
@@ -800,6 +831,9 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         "captions_ui": [_brief(a) for a in captions],
         "motion": [_brief(a) for a in motion_list],
         "scene_visuals": [_brief(a) for a in scene_visuals],
+        "transitions": [_brief(a) for a in transitions_list],
+        "code_snippets": [_brief(a) for a in code_snippets_list],
+        "charts_graphs": [_brief(a) for a in charts_graphs_list],
         "sfx": sfx,
     }
 

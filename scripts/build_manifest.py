@@ -71,6 +71,7 @@ RUNTIME_SELECTOR_CAPS: dict[str, int] = {
     "flow_nodes_edges": 256, "timelines": 256, "comparison_matrices": 256,
     "screen_recordings": 256, "takeaway_summaries": 256, "mindmaps": 256,
     "heatmaps": 256, "roadmaps": 256, "infographics": 256,
+    "code_snippets": 256, "charts_graphs": 256, "transitions": 256,
 }
 
 # The extended library (transitions, overlays, charts, mockups, quiz, cloud /

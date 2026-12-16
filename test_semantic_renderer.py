@@ -62,3 +62,51 @@ def test_word_to_node_sync_matches_key_terms_at_spoken_time():
     assert partition["term"] == "PARTITION"
     assert oom["term"] == "OOM"
     assert oom["target"] == "OOM Guard"
+
+
+def test_code_snippet_metric_bars_and_beat_transition_render_deterministically():
+    base_pal = ["#07111f", "#12233b", "#38bdf8", "#a855f7", "#22d3ee"]
+    sql_scene = {
+        "title": "Indexed Seek",
+        "duration": 2.4,
+        "visual_data": {
+            "topic": "SQL B-Tree Index",
+            "domain": "databases",
+            "archetype": "layers",
+            "code_line": "SELECT txn_id, amount FROM bank_txns WHERE cust_id = 10492",
+            "blocks": [{"label": "B-Tree Seek"}, {"label": "Filter Index"}, {"label": "Return Rows"}],
+            "palette": base_pal,
+            "code_snippet": "code_snippets/code_snippets_sql_amber_v02_query_joins_database.svg",
+        },
+        "beats": [{"focus_id": "B-Tree Seek", "camera": {"zoom": 1.0}, "camera_target": {"x": 0.5, "y": 0.5}}],
+    }
+    first_sql = _topic_canvas(sql_scene, 0.4, 2, 6, 540, 960)
+    second_sql = _topic_canvas(sql_scene, 0.4, 2, 6, 540, 960)
+    assert ImageChops.difference(first_sql, second_sql).getbbox() is None
+
+    metric_scene = {
+        "title": "Latency Gain",
+        "duration": 2.4,
+        "visual_data": {
+            "topic": "Query Latency Benchmark",
+            "archetype": "compare",
+            "metrics": [
+                {"label": "Full Scan", "value": 420, "unit": "ms", "tone": "warn"},
+                {"label": "B-Tree Seek", "value": 4, "unit": "ms", "tone": "good"},
+            ],
+            "palette": base_pal,
+            "chart_graph": "charts_graphs/charts_graphs_sql_amber_v02_query_joins_database.svg",
+        },
+        "beats": [{"focus_id": "Full Scan", "camera": {"zoom": 1.0}, "camera_target": {"x": 0.5, "y": 0.5}}],
+    }
+    first_m = _topic_canvas(metric_scene, 0.5, 3, 6, 540, 960)
+    assert first_m.size == (540, 960)
+
+    tr_early = dict(metric_scene)
+    tr_early["_elapsed_sec"] = 0.05
+    tr_early["visual_data"] = dict(metric_scene["visual_data"], transition="transitions/transitions_postgres_amber_v12_postgresql_rdbms_oltp_database.svg")
+    tr_late = dict(tr_early, _elapsed_sec=0.45)
+    im_early = _topic_canvas(tr_early, 0.5, 2, 6, 540, 960)
+    im_late = _topic_canvas(tr_late, 0.5, 2, 6, 540, 960)
+    assert ImageChops.difference(im_early, im_late).getbbox() is not None
+

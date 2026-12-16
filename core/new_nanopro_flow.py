@@ -301,6 +301,9 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
         palette_list = tone_palette(palette_list, dict(tone))
     backgrounds = selection.get("backgrounds") or []
     scene_visuals = selection.get("scene_visuals") or []
+    transitions = selection.get("transitions") or []
+    code_snippets = selection.get("code_snippets") or []
+    charts_graphs = selection.get("charts_graphs") or []
     style_offset = _style_rotation(notes, variety)
     used_primitives: set = set()
     for idx, scene in enumerate(scenes):
@@ -317,6 +320,12 @@ def _inject_assets(scenes: List[Dict[str, Any]], topic: str, domain: str, notes:
         scene_visual = scene_visuals[idx] if idx < len(scene_visuals) else None
         data["scene_visual"] = (scene_visual or {}).get("path")
         data["scene_visual_category"] = (scene_visual or {}).get("category")
+        transition = transitions[idx] if idx > 0 and idx < len(transitions) else None
+        data["transition"] = (transition or {}).get("path")
+        code_snippet = code_snippets[idx] if idx < len(code_snippets) else None
+        data["code_snippet"] = (code_snippet or {}).get("path")
+        chart_graph = charts_graphs[idx] if idx < len(charts_graphs) else None
+        data["chart_graph"] = (chart_graph or {}).get("path")
         data["font"] = selection["font"]["path"]
         data["font_bold"] = selection["font"]["bold_path"]
         scene_icons = (selection.get("icons_by_scene") or [])[idx] if idx < len(selection.get("icons_by_scene") or []) else []
@@ -838,7 +847,8 @@ def _llm_plan_scenes(
         + (pacing + "\n" if pacing else "")
         + intent_lines
         + "Return STRICT JSON only, no markdown:\n"
-        '{"scenes":[{"title":"..","subtitle":"..","code_line":"optional <=64 chars","blocks":["..","..",".."],'
+        '{"scenes":[{"title":"..","subtitle":"..","code_line":"optional <=110 chars","blocks":["..","..",".."],'
+        '"metrics":[{"label":"Full Scan","value":420,"unit":"ms","tone":"warn"}],'
         '"narration":"..","narration_hinglish":"..",'
         '"beats":[{"focus_id":"..","callout_text":"..","trigger_text":"exact phrase","action":"highlight|reveal|verify|compare|warn"}],'
         '"data_flow":{"nodes":[{"id":"n1","label":"Source","role":"source","state":"active","column":0,"lane":0}],"edges":[{"from":"n1","to":"n2","kind":"data"}]}}]}\n'
@@ -846,6 +856,7 @@ def _llm_plan_scenes(
         "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
+        "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
         + length_rule + narration_rule + "\n"
         "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
         "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
@@ -926,12 +937,28 @@ def _llm_plan_scenes(
                     if kind not in {"data", "retry", "fallback", "dead_letter", "fan_out", "fan_in", "layer"}:
                         kind = "data"
                     flow_edges.append({"from": source, "to": target, "kind": kind, "label": str(edge.get("label") or "")[:20]})
+        raw_metrics = item.get("metrics")
+        metrics = []
+        if isinstance(raw_metrics, list):
+            for metric in raw_metrics[:4]:
+                if not isinstance(metric, Mapping):
+                    continue
+                val = _num(metric.get("value"), -1.0)
+                m_label = str(metric.get("label") or "").strip()[:22]
+                if m_label and val > 0:
+                    metrics.append({
+                        "label": m_label,
+                        "value": val,
+                        "unit": str(metric.get("unit") or "").strip()[:10],
+                        "tone": str(metric.get("tone") or "").strip().lower()[:12],
+                    })
         planned.append(
             {
                 "title": str(item.get("title") or "").strip(),
                 "subtitle": str(item.get("subtitle") or "").strip(),
-                "code_line": str(item.get("code_line") or "").strip()[:88],
+                "code_line": str(item.get("code_line") or "").strip()[:120],
                 "blocks": blocks,
+                "metrics": metrics,
                 "narration": str(item.get("narration") or "").strip(),
                 "narration_hinglish": str(item.get("narration_hinglish") or "").strip(),
                 "beats": beats,
@@ -1109,7 +1136,9 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
             data["subtitle"] = subtitle[:48]
         code_line = str(entry.get("code_line") or "").strip()
         if code_line:
-            data["code_line"] = code_line[:88]
+            data["code_line"] = code_line[:120]
+        if isinstance(entry.get("metrics"), list) and entry["metrics"]:
+            data["metrics"] = [dict(m) for m in entry["metrics"] if isinstance(m, Mapping)][:4]
         blocks = [str(b).strip()[:40] for b in (entry.get("blocks") or []) if str(b).strip()][:4]
         if blocks:
             data["blocks"] = [{"label": b, "text": b} for b in blocks]
