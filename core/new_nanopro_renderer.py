@@ -887,15 +887,17 @@ def _draw_code_snippet_card(
     for li, raw_line in enumerate(code_lines):
         ly = code_top + li * line_step
         mid_y = ly + line_step // 2
-        if li == active_line:
+        is_active_line = li == active_line
+        is_future_line = li > active_line and n_lines > 1
+        if is_active_line:
             hl = Image.new("RGBA", img.size, (0, 0, 0, 0))
             ImageDraw.Draw(hl).rounded_rectangle(
-                (x0 + 14, ly + 2, x1 - 14, ly + line_step - 4), radius=8, fill=(*a1, 42)
+                (x0 + 14, ly + 2, x1 - 14, ly + line_step - 4), radius=8, fill=(*a1, 48), outline=(*a1, 140), width=1
             )
             img = Image.alpha_composite(img, hl)
             d = ImageDraw.Draw(img)
         num_x = x0 + int(width * .042)
-        d.text((num_x, mid_y), f"{li + 1}", anchor="lm", font=num_font, fill=a3 if li == active_line else muted)
+        d.text((num_x, mid_y), f"{li + 1}", anchor="lm", font=num_font, fill=a3 if is_active_line else _blend(muted, bg0, 0.25 if is_future_line else 0.0))
         cx = x0 + max(48, int(width * .092))
         max_x = x1 - 24
         for token in _SYNTAX_TOKEN_RE.findall(raw_line):
@@ -912,6 +914,8 @@ def _draw_code_snippet_card(
                 tcol, f_use = a2, code_font_bold
             else:
                 tcol, f_use = white, code_font
+            if not is_active_line:
+                tcol = _blend(tcol, bg0, 0.42 if is_future_line else 0.20)
             tw = d.textlength(token, font=f_use)
             if cx + tw > max_x:
                 clipped = _fit_pixels(d, token, f_use, max(12, max_x - cx), 24)
@@ -926,25 +930,29 @@ def _draw_code_snippet_card(
         chip_y1 = y1 - int(height * .014)
         gap = max(8, int(width * .016))
         cw = max(48, (x1 - x0 - 36 - gap * (len(chips) - 1)) // len(chips))
+        act_chip = min(active_step, len(chips) - 1)
         for ci, clab in enumerate(chips):
             cx0 = x0 + 18 + ci * (cw + gap)
-            focused = ci == (active_step % len(chips))
+            focused = ci == act_chip
+            future = ci > act_chip
+            pop = 4 if focused else 0
             ccol = accents[ci % len(accents)]
             img = _clay_card(
                 img,
-                (cx0, chip_y0, cx0 + cw, chip_y1),
-                _blend(bg0, ccol, 0.28 if focused else 0.14),
-                ccol if focused else muted,
-                _shade(ccol, 0.48 if focused else 0.25),
+                (cx0 - pop // 2, chip_y0 - pop, cx0 + cw + pop // 2, chip_y1),
+                _blend(bg0, ccol, 0.36 if focused else (0.15 if not future else 0.06)),
+                ccol if focused else (muted if not future else _blend(bg0, muted, 0.35)),
+                _shade(ccol, 0.56 if focused else 0.20),
                 radius=16,
-                depth=7 if focused else 4,
+                depth=9 if focused else 4,
                 shadow_blur=8,
             )
             d = ImageDraw.Draw(img)
-            c_lines, cfont, c_lh, _ = _fit_text_block(d, font_fn, clab, max(12, int(width * .013)), cw - 14, (chip_y1 - chip_y0) - 8, 2, 1.0)
-            cy_mid = (chip_y0 + chip_y1) // 2 - (len(c_lines) - 1) * c_lh / 2
+            c_lines, cfont, c_lh, _ = _fit_text_block(d, font_fn, clab, max(13, int(width * .014)) if focused else max(12, int(width * .013)), cw - 14, (chip_y1 - chip_y0) - 8, 2, 1.0)
+            cy_mid = (chip_y0 + chip_y1 - pop) // 2 - (len(c_lines) - 1) * c_lh / 2
+            c_txt = white if focused else (_blend(white, muted, 0.42) if not future else _blend(muted, bg0, 0.30))
             for cli, cline in enumerate(c_lines):
-                d.text((cx0 + cw // 2, cy_mid + cli * c_lh), cline, anchor="mm", font=cfont, fill=white if focused else _blend(muted, white, 0.45))
+                d.text((cx0 + cw // 2, cy_mid + cli * c_lh), cline, anchor="mm", font=cfont, fill=c_txt)
     return img
 
 
@@ -1063,44 +1071,68 @@ def _draw_venn_card(
     rad = min(int((x1 - x0) * 0.27), int((y1 - y0) * 0.31))
     shift = int(rad * 0.62)
 
+    step = min(2, active_step)
+    left_focus = step == 0
+    right_focus = step == 1
+    match_focus = step >= 2
+    rad_l = rad + (5 if left_focus else 0)
+    rad_r = rad + (5 if right_focus else 0)
+
     layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
     ld = ImageDraw.Draw(layer, "RGBA")
-    ld.ellipse((cx - shift - rad, cy - rad + 8, cx - shift + rad, cy + rad + 8), fill=(0, 0, 0, 90))
-    ld.ellipse((cx + shift - rad, cy - rad + 8, cx + shift + rad, cy + rad + 8), fill=(0, 0, 0, 90))
+    ld.ellipse((cx - shift - rad_l, cy - rad_l + 8, cx - shift + rad_l, cy + rad_l + 8), fill=(0, 0, 0, 90))
+    ld.ellipse((cx + shift - rad_r, cy - rad_r + 8, cx + shift + rad_r, cy + rad_r + 8), fill=(0, 0, 0, 90))
     layer = layer.filter(ImageFilter.GaussianBlur(10))
     img = Image.alpha_composite(img, layer)
     d = ImageDraw.Draw(img, "RGBA")
 
-    d.ellipse((cx - shift - rad, cy - rad, cx - shift + rad, cy + rad), fill=(*a1, 120), outline=(*a1, 225), width=3)
-    d.ellipse((cx + shift - rad, cy - rad, cx + shift + rad, cy + rad), fill=(*a2, 120), outline=(*a2, 225), width=3)
+    d.ellipse(
+        (cx - shift - rad_l, cy - rad_l, cx - shift + rad_l, cy + rad_l),
+        fill=(*a1, 165 if left_focus else 105),
+        outline=(*a1, 250 if left_focus else 185),
+        width=5 if left_focus else 3,
+    )
+    d.ellipse(
+        (cx + shift - rad_r, cy - rad_r, cx + shift + rad_r, cy + rad_r),
+        fill=(*a2, 165 if right_focus else (65 if step == 0 else 110)),
+        outline=(*a2, 250 if right_focus else (130 if step == 0 else 190)),
+        width=5 if right_focus else (2 if step == 0 else 3),
+    )
 
     left_lbl = node_labels[0] if node_labels else "Table A"
     right_lbl = node_labels[1] if len(node_labels) > 1 else "Table B"
     lbl_font = font_fn(max(13, int(width * .014)), True)
-    d.text((cx - shift - rad // 3, cy), _fit_pixels(d, left_lbl, lbl_font, int(rad * 1.1), 18), anchor="mm", font=lbl_font, fill=white)
-    d.text((cx + shift + rad // 3, cy), _fit_pixels(d, right_lbl, lbl_font, int(rad * 1.1), 18), anchor="mm", font=lbl_font, fill=white)
+    d.text((cx - shift - rad // 3, cy), _fit_pixels(d, left_lbl, lbl_font, int(rad * 1.1), 18), anchor="mm", font=lbl_font, fill=white if (left_focus or match_focus) else _blend(white, bg0, 0.25))
+    d.text((cx + shift + rad // 3, cy), _fit_pixels(d, right_lbl, lbl_font, int(rad * 1.1), 18), anchor="mm", font=lbl_font, fill=white if (right_focus or match_focus) else _blend(bg0, white, 0.45))
 
-    bw, bh = max(72, int(rad * 0.95)), max(56, int(rad * 0.72))
+    m_pop = 6 if match_focus else 0
+    bw, bh = max(72, int(rad * 0.95)) + m_pop, max(56, int(rad * 0.72)) + m_pop
     img = _clay_card(
         img,
         (cx - bw // 2, cy - bh // 2, cx + bw // 2, cy + bh // 2),
-        _blend(bg0, a3, 0.34),
-        a3,
-        _shade(a3, 0.55),
+        _blend(bg0, a3, 0.46 if match_focus else 0.16),
+        white if match_focus else _blend(bg0, a3, 0.55),
+        _shade(a3, 0.65 if match_focus else 0.26),
         radius=18,
-        depth=8,
+        depth=11 if match_focus else 4,
         shadow_blur=10,
     )
     d = ImageDraw.Draw(img)
-    d.text((cx, cy - bh // 6), "MATCH", anchor="mm", font=font_fn(max(11, int(width * .012)), True), fill=a3)
-    d.text((cx, cy + bh // 6), "A & B", anchor="mm", font=font_fn(max(14, int(width * .015)), True), fill=white)
+    d.text((cx, cy - bh // 6), "MATCH", anchor="mm", font=font_fn(max(11, int(width * .012)), True), fill=a3 if match_focus else _blend(bg0, a3, 0.55))
+    d.text((cx, cy + bh // 6), "A & B", anchor="mm", font=font_fn(max(14, int(width * .015)), True), fill=white if match_focus else _blend(bg0, white, 0.55))
 
     rule = node_labels[2] if len(node_labels) > 2 else "Common matching records only"
-    f_box = (x0 + 28, y1 - int(height * .076), x1 - 28, y1 - int(height * .018))
-    img = _clay_card(img, f_box, _blend(bg0, (18, 28, 48), 0.88), a3, _shade(a1, 0.45), radius=14, depth=6, shadow_blur=8)
+    f_box = (x0 + (22 if match_focus else 28), y1 - int(height * .076) - (3 if match_focus else 0), x1 - (22 if match_focus else 28), y1 - int(height * .018))
+    img = _clay_card(
+        img, f_box,
+        _blend(bg0, a3 if match_focus else (18, 28, 48), 0.34 if match_focus else 0.88),
+        a3 if match_focus else _blend(bg0, a3, 0.40),
+        _shade(a3 if match_focus else a1, 0.55 if match_focus else 0.25),
+        radius=14, depth=8 if match_focus else 4, shadow_blur=8,
+    )
     d = ImageDraw.Draw(img)
     rf = font_fn(max(12, int(width * .013)), True)
-    d.text((cx, (f_box[1] + f_box[3]) // 2), _fit_pixels(d, rule, rf, f_box[2] - f_box[0] - 28, 32), anchor="mm", font=rf, fill=white)
+    d.text((cx, (f_box[1] + f_box[3]) // 2), _fit_pixels(d, rule, rf, f_box[2] - f_box[0] - 28, 32), anchor="mm", font=rf, fill=white if match_focus else _blend(bg0, white, 0.50))
     return img
 
 
@@ -1135,28 +1167,59 @@ def _draw_tree_card(
     lx, rx = x0 + 26 + bw // 2, x1 - 26 - bw // 2
     cy_cyl = y1 - int(height * .078)
 
-    d.line((cx, ry0 + rh, lx, by_mid), fill=(*muted, 180), width=4)
-    d.line((cx, ry0 + rh, rx, by_mid), fill=(*a3, 235), width=5)
-    d.line((rx, by_mid + bh, rx, cy_cyl - int(height * .045)), fill=(*a3, 235), width=5)
+    t_step = min(3, active_step)
+    root_focus = t_step == 0
+    left_focus = t_step == 1
+    right_focus = t_step == 2
+    sink_focus = t_step >= 3
 
-    img = _clay_card(img, (cx - rw // 2, ry0, cx + rw // 2, ry0 + rh), _blend(bg0, a1, 0.28), a1, _shade(a1, 0.55), radius=16, depth=7)
-    img = _clay_card(img, (lx - bw // 2, by_mid, lx + bw // 2, by_mid + bh), _blend(bg0, (24, 34, 54), 0.85), muted, _shade(muted, 0.35), radius=14, depth=5)
-    img = _clay_card(img, (rx - bw // 2, by_mid, rx + bw // 2, by_mid + bh), _blend(bg0, a3, 0.32), a3, _shade(a3, 0.55), radius=14, depth=7)
+    d.line((cx, ry0 + rh, lx, by_mid), fill=(*(a2 if left_focus else muted), 235 if left_focus else (175 if t_step > 1 else 95)), width=5 if left_focus else 3)
+    d.line((cx, ry0 + rh, rx, by_mid), fill=(*a3, 245 if (right_focus or sink_focus) else 105), width=5 if (right_focus or sink_focus) else 3)
+    d.line((rx, by_mid + bh, rx, cy_cyl - int(height * .045)), fill=(*a3, 245 if sink_focus else (195 if right_focus else 90)), width=6 if sink_focus else 4)
+
+    r_pop = 5 if root_focus else 0
+    l_pop = 5 if left_focus else 0
+    rt_pop = 5 if right_focus else 0
+    img = _clay_card(
+        img,
+        (cx - rw // 2 - r_pop, ry0 - r_pop // 2, cx + rw // 2 + r_pop, ry0 + rh + r_pop // 2),
+        _blend(bg0, a1, 0.36 if root_focus else 0.18),
+        white if root_focus else a1,
+        _shade(a1, 0.62 if root_focus else 0.30),
+        radius=16, depth=9 if root_focus else 5,
+    )
+    img = _clay_card(
+        img,
+        (lx - bw // 2 - l_pop, by_mid - l_pop // 2, lx + bw // 2 + l_pop, by_mid + bh + l_pop // 2),
+        _blend(bg0, a2 if left_focus else (24, 34, 54), 0.36 if left_focus else (0.78 if t_step > 1 else 0.90)),
+        a2 if left_focus else (_blend(muted, white, 0.25) if t_step > 1 else _blend(bg0, muted, 0.35)),
+        _shade(a2 if left_focus else muted, 0.56 if left_focus else 0.22),
+        radius=14, depth=9 if left_focus else 4,
+    )
+    img = _clay_card(
+        img,
+        (rx - bw // 2 - rt_pop, by_mid - rt_pop // 2, rx + bw // 2 + rt_pop, by_mid + bh + rt_pop // 2),
+        _blend(bg0, a3, 0.38 if right_focus else (0.20 if sink_focus else 0.08)),
+        white if right_focus else (a3 if sink_focus else _blend(bg0, muted, 0.38)),
+        _shade(a3, 0.60 if right_focus else 0.25),
+        radius=14, depth=9 if right_focus else 4,
+    )
 
     d = ImageDraw.Draw(img)
     nf = font_fn(max(12, int(width * .013)), True)
-    d.text((cx, ry0 + rh // 2), _fit_pixels(d, root_lbl, nf, rw - 20, 26), anchor="mm", font=nf, fill=white)
-    d.text((lx, by_mid + bh // 2), _fit_pixels(d, left_lbl, nf, bw - 18, 24), anchor="mm", font=nf, fill=_blend(muted, white, 0.42))
-    d.text((rx, by_mid + bh // 2), _fit_pixels(d, right_lbl, nf, bw - 18, 24), anchor="mm", font=nf, fill=white)
+    d.text((cx, ry0 + rh // 2), _fit_pixels(d, root_lbl, nf, rw - 20, 26), anchor="mm", font=nf, fill=white if root_focus else _blend(white, muted, 0.35))
+    d.text((lx, by_mid + bh // 2), _fit_pixels(d, left_lbl, nf, bw - 18, 24), anchor="mm", font=nf, fill=white if left_focus else (_blend(white, muted, 0.42) if t_step > 1 else _blend(muted, bg0, 0.30)))
+    d.text((rx, by_mid + bh // 2), _fit_pixels(d, right_lbl, nf, bw - 18, 24), anchor="mm", font=nf, fill=white if (right_focus or sink_focus) else _blend(muted, bg0, 0.30))
 
-    cyl_w = min(int((x1 - x0) * 0.36), int(width * .28))
-    cyl_h = int(height * .092)
+    cyl_w = min(int((x1 - x0) * 0.36), int(width * .28)) + (8 if sink_focus else 0)
+    cyl_h = int(height * .092) + (4 if sink_focus else 0)
     is_lookup = any(k in f"{root_lbl} {left_lbl} {right_lbl} {leaf_lbl}".lower() for k in ("b-tree", "btree", "index", "binary", "lookup", "page"))
     cyl_sub = "DIRECT HIT" if is_lookup else "ACTIVE PATH"
     side_note = "O(log N)\nLookup" if is_lookup else "Step\nBranch"
-    img = _draw_3d_cylinder(img, rx, cy_cyl, cyl_w, cyl_h, a3, _shade(a3, 0.42), leaf_lbl, cyl_sub, font_fn=font_fn, width=width)
+    cyl_col = a3 if (right_focus or sink_focus) else _blend(bg0, a3, 0.45)
+    img = _draw_3d_cylinder(img, rx, cy_cyl, cyl_w, cyl_h, cyl_col, _shade(cyl_col, 0.48 if sink_focus else 0.25), leaf_lbl, cyl_sub, font_fn=font_fn, width=width)
     d = ImageDraw.Draw(img)
-    d.text((lx, cy_cyl), side_note, anchor="mm", font=font_fn(max(13, int(width * .014)), True), fill=(250, 204, 21))
+    d.text((lx, cy_cyl), side_note, anchor="mm", font=font_fn(max(13, int(width * .014)), True), fill=(250, 204, 21) if (right_focus or sink_focus) else _blend(muted, bg0, 0.25))
     return img
 
 
@@ -1186,23 +1249,27 @@ def _draw_funnel_gauge_card(
     max_w = int((x1 - x0) * 0.86)
     slab_h = int(height * .054)
     gap = int(height * .018)
+    act_slab = min(active_step, max(0, len(items) - 1))
     for i, txt in enumerate(items):
         sw = max(int(max_w * 0.56), int(max_w * (1.0 - i * 0.16)))
         col = accents[i % len(accents)]
-        focused = i == (active_step % len(items))
+        focused = i == act_slab
+        future = i > act_slab
+        pop = 5 if focused else 0
         img = _clay_card(
             img,
-            (cx - sw // 2, fy, cx + sw // 2, fy + slab_h),
-            _blend(bg0, col, 0.34 if focused else 0.22),
-            col,
-            _shade(col, 0.50),
+            (cx - sw // 2 - pop, fy - pop // 2, cx + sw // 2 + pop, fy + slab_h + pop // 2),
+            _blend(bg0, col, 0.40 if focused else (0.19 if not future else 0.08)),
+            white if focused else (col if not future else _blend(bg0, col, 0.38)),
+            _shade(col, 0.58 if focused else 0.22),
             radius=18,
-            depth=7,
+            depth=10 if focused else 4,
             shadow_blur=8,
         )
         d = ImageDraw.Draw(img)
-        sf = font_fn(max(12, int(width * .013)), True)
-        d.text((cx, fy + slab_h // 2), _fit_pixels(d, txt, sf, sw - 24, 24), anchor="mm", font=sf, fill=white)
+        sf = font_fn(max(13, int(width * .014)) if focused else max(12, int(width * .013)), True)
+        slab_col = white if focused else (_blend(white, col, 0.30) if not future else _blend(bg0, white, 0.42))
+        d.text((cx, fy + slab_h // 2), _fit_pixels(d, txt, sf, sw - 20, 24), anchor="mm", font=sf, fill=slab_col)
         fy += slab_h + gap
 
     # Clean SLA / KPI arc gauge ONLY when metrics carry % or SLA applies, else stage badge
@@ -1217,28 +1284,31 @@ def _draw_funnel_gauge_card(
     if pct is None and any(k in " ".join(items).lower() for k in ("sla", "uptime", "valid", "prun", "gold", "ratio")):
         pct = 99.4
     if pct is not None:
+        prog_ratio = min(1.0, (act_slab + 1) / max(1, len(items)))
+        draw_pct = max(8.0, pct * (0.45 + 0.55 * prog_ratio))
         gx, gy = cx, y1 - int(height * .042)
         r = max(44, int(min((x1 - x0) * 0.185, (y1 - fy - 12) * 0.68)))
         d = ImageDraw.Draw(img, "RGBA")
         arc_w = max(11, int(r * 0.22))
         d.arc((gx - r, gy - r, gx + r, gy + r), 180, 360, fill=(30, 41, 59, 255), width=arc_w)
-        end_deg = int(180 + 1.8 * pct)
+        end_deg = int(180 + 1.8 * draw_pct)
         d.arc((gx - r, gy - r, gx + r, gy + r), 180, end_deg, fill=(52, 211, 153, 255), width=arc_w)
-        val_str = f"{pct:.1f}%" if abs(pct - round(pct)) >= 0.05 else f"{int(round(pct))}%"
+        val_str = f"{draw_pct:.1f}%" if abs(draw_pct - round(draw_pct)) >= 0.05 else f"{int(round(draw_pct))}%"
         d.text((gx, gy - int(r * 0.36)), val_str, anchor="mm", font=font_fn(max(16, int(width * .018)), True), fill=white)
         d.text((gx, gy + int(r * 0.06)), gauge_title, anchor="mm", font=font_fn(max(10, int(width * .0105)), True), fill=(52, 211, 153, 255))
     else:
         badge_txt = (node_labels[3] if len(node_labels) > 3 else "CLEAN FLOW")
+        badge_focus = active_step >= max(1, len(items) - 1)
         by_b = y1 - int(height * .078)
-        bw_b = int(max_w * 0.62)
+        bw_b = int(max_w * 0.62) + (8 if badge_focus else 0)
         img = _clay_card(
             img,
             (cx - bw_b // 2, by_b, cx + bw_b // 2, by_b + int(height * .052)),
-            _blend(bg0, (52, 211, 153), 0.22),
-            (52, 211, 153),
+            _blend(bg0, (52, 211, 153), 0.34 if badge_focus else 0.12),
+            white if badge_focus else (52, 211, 153),
             (16, 112, 82),
             radius=18,
-            depth=6,
+            depth=9 if badge_focus else 4,
             shadow_blur=8,
         )
         d = ImageDraw.Draw(img)
@@ -1398,11 +1468,10 @@ def _draw_metric_bars_card(
     lbl_font = font_fn(max(10, int(width * .0105)), True)
 
     d.line((x0 + 22, base_y, x1 - 22, base_y), fill=(*muted, 160), width=2)
+    bar_step = min(active_step, max(0, count - 1))
     for idx, item in enumerate(metrics[:count]):
         bx0 = x0 + 24 + idx * (bar_w + gap)
         bx1 = bx0 + bar_w
-        ratio = max(0.08, min(1.0, float(item["value"]) / max_val)) * grow
-        bar_h = max(20, int(max_bar_h * ratio))
         tone = str(item.get("tone") or "").lower()
         if tone in {"warn", "slow", "bad", "high", "error"}:
             col = (248, 113, 113)
@@ -1410,15 +1479,22 @@ def _draw_metric_bars_card(
             col = (52, 211, 153)
         else:
             col = accents[idx % len(accents)]
-        focused = idx == (active_step % count)
+        focused = idx == bar_step
+        future = idx > bar_step
+        reveal_scale = 0.42 if future else grow
+        ratio = max(0.08, min(1.0, float(item["value"]) / max_val)) * reveal_scale
+        bar_h = max(20, int(max_bar_h * ratio))
+        pop_x = 3 if focused else 0
+        bar_fill = col if not future else _blend(bg0, col, 0.30)
+        bar_rim = white if focused else (col if not future else _blend(bg0, col, 0.45))
         img = _clay_card(
             img,
-            (bx0, base_y - bar_h, bx1, base_y),
-            col,
-            white if focused else col,
-            _shade(col, 0.56),
+            (bx0 - pop_x, base_y - bar_h, bx1 + pop_x, base_y),
+            bar_fill,
+            bar_rim,
+            _shade(col, 0.62 if focused else 0.28),
             radius=16,
-            depth=7,
+            depth=10 if focused else 4,
             shadow_blur=8,
         )
         d = ImageDraw.Draw(img)
@@ -1426,8 +1502,8 @@ def _draw_metric_bars_card(
         v_str = f"{int(v_raw)}" if abs(v_raw - round(v_raw)) < 0.01 else f"{v_raw:.1f}"
         unit = str(item.get("unit") or "")
         val_txt = f"{v_str} {unit}".strip()
-        d.text(((bx0 + bx1) // 2, base_y - bar_h - 14), _fit_pixels(d, val_txt, val_font, bar_w + gap - 4, 22), anchor="mb", font=val_font, fill=col)
-        d.text(((bx0 + bx1) // 2, base_y + 18), _fit_pixels(d, str(item["label"]), lbl_font, bar_w + gap - 4, 24), anchor="mt", font=lbl_font, fill=white if focused else muted)
+        d.text(((bx0 + bx1) // 2, base_y - bar_h - 14), _fit_pixels(d, val_txt, val_font, bar_w + gap - 4, 22), anchor="mb", font=val_font, fill=col if not future else _blend(bg0, col, 0.45))
+        d.text(((bx0 + bx1) // 2, base_y + 18), _fit_pixels(d, str(item["label"]), lbl_font, bar_w + gap - 4, 24), anchor="mt", font=lbl_font, fill=white if focused else (_blend(white, muted, 0.38) if not future else _blend(muted, bg0, 0.28)))
     return img
 
 
@@ -1756,8 +1832,8 @@ def _render_topic_stage(
         cw = (card_x1 - card_x0 - 48 - cgap * (n_chips - 1)) // n_chips
         for ci, clab in enumerate(node_labels[:n_chips]):
             cx0 = card_x0 + 24 + ci * (cw + cgap)
-            focused_chip = ci == (active_step % n_chips)
-            future_chip = ci > (active_step % n_chips)
+            focused_chip = ci == min(active_step, n_chips - 1)
+            future_chip = ci > min(active_step, n_chips - 1)
             pop = 4 if focused_chip else 0
             c_col = accents[ci % 4]
             img = _clay_card(
@@ -1793,15 +1869,17 @@ def _render_topic_stage(
         terminal_header = _fit_pixels(d, code_snip or "EXECUTION TRACE", terminal_font, tx1 - tx0 - 154, 72)
         d.text((tx0 + 122, ty0 + hdr_h // 2), terminal_header, anchor="lm", font=terminal_font, fill=white)
         items = node_labels[:4]
+        act_term = min(active_step, max(0, len(items) - 1))
         row_span = (ty1 - (ty0 + hdr_h + 24) - 18) // max(1, len(items))
         for i, label in enumerate(items):
             yy = ty0 + hdr_h + 28 + i * row_span
             row_mid = yy + max(16, (row_span - 24) // 2)
-            active_row = i == active_step
-            status = "ACTIVE" if active_row else ("DONE" if i < active_step else "NEXT")
-            color = a1 if active_row else (a3 if i < active_step else muted)
+            active_row = i == act_term
+            future_row = i > act_term
+            status = "ACTIVE" if active_row else ("DONE" if not future_row else "NEXT")
+            color = a1 if active_row else (a3 if not future_row else _blend(muted, bg0, 0.32))
             if active_row:
-                d.rounded_rectangle((tx0 + 18, yy, tx1 - 18, yy + row_span - 18), radius=12, fill=_blend((7, 13, 24), a1, 0.20), outline=None)
+                d.rounded_rectangle((tx0 + 18, yy, tx1 - 18, yy + row_span - 18), radius=12, fill=_blend((7, 13, 24), a1, 0.24), outline=a1, width=2)
             status_font = font(max(13, int(width * .014)), True)
             status_text = _fit_pixels(d, f"{i + 1:02d}  {status}", status_font, int(width * .16), 24)
             status_x = tx0 + 34
@@ -1811,9 +1889,10 @@ def _render_topic_stage(
                 int(status_x + d.textlength(status_text, font=status_font) + width * .035),
             )
             label_width = max(24, tx1 - 18 - label_x - int(width * .025))
-            txt_font = font(max(16, int(width * .0175)), active_row)
+            txt_font = font(max(17, int(width * .0185)) if active_row else max(15, int(width * .0165)), active_row)
             label_text = _fit_pixels(d, label, txt_font, label_width, 34)
-            d.text((label_x, row_mid), label_text, anchor="lm", font=txt_font, fill=white if active_row else muted)
+            row_txt_col = white if active_row else (_blend(white, muted, 0.42) if not future_row else _blend(muted, bg0, 0.32))
+            d.text((label_x, row_mid), label_text, anchor="lm", font=txt_font, fill=row_txt_col)
     elif archetype == "checklist_takeaway":
         card_x0, card_x1 = bx0 + int(width * .025), bx1 - int(width * .025)
         card_y0, card_y1 = by0 + int(height * .015), by1 - int(height * .015)
@@ -1824,7 +1903,7 @@ def _render_topic_stage(
         d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .050)), checklist_title, anchor="mm", font=checklist_title_font, fill=white)
         items = node_labels[:4]
         row_span = (card_y1 - card_y0 - int(height * .12)) // max(1, len(items))
-        act_chk = active_step % max(1, len(items))
+        act_chk = min(active_step, max(0, len(items) - 1))
         for i, label in enumerate(items):
             yy = card_y0 + int(height * .115) + i * row_span
             row_focused = i == act_chk
@@ -1845,16 +1924,34 @@ def _render_topic_stage(
         card_y0, card_y1 = by0 + int(height * .02), by1 - int(height * .02)
         img = _clay_card(img, (card_x0, card_y0, card_x1, card_y1), _blend(bg0, a2, 0.18), a3, _shade(a2, 0.48), radius=30, depth=12)
         d = ImageDraw.Draw(img)
-        d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .055)), "KEY TAKEAWAYS", anchor="mm", font=font(max(18, int(width * .020)), True), fill=a3)
+        kt_font = font(max(13, int(width * .020)), True)
+        d.text(((card_x0 + card_x1) // 2, card_y0 + int(height * .055)), _fit_pixels(d, "KEY TAKEAWAYS", kt_font, card_x1 - card_x0 - 40, 28), anchor="mm", font=kt_font, fill=a3)
         block_text((card_x0 + card_x1) // 2, card_y0 + int(height * .14), int((card_x1 - card_x0) * .86), int(height * .10), title, max(23, int(width * .026)))
         items = node_labels[:3]
+        act_cta = min(active_step, max(0, len(items) - 1))
+        cta_row_step = int(height * .068)
+        cta_pill_half = max(12, min(22, int(height * .025)))
         for ci, clab in enumerate(items):
-            yy = card_y0 + int(height * .235) + ci * int(height * .055)
-            img = _clay_card(img, (card_x0 + 28, yy - 20, card_x1 - 28, yy + 20), _blend(bg0, accents[ci % 4], 0.22), accents[ci % 4], _shade(accents[ci % 4], 0.45), radius=14, depth=5, shadow_blur=6)
+            yy = card_y0 + int(height * .230) + ci * cta_row_step
+            focused_c = ci == act_cta
+            future_c = ci > act_cta
+            pop = 5 if focused_c else 0
+            c_col = accents[ci % 4]
+            img = _clay_card(
+                img,
+                (card_x0 + 28 - pop, yy - cta_pill_half - (2 if focused_c else 0), card_x1 - 28 + pop, yy + cta_pill_half + (2 if focused_c else 0)),
+                _blend(bg0, c_col, 0.36 if focused_c else (0.18 if not future_c else 0.07)),
+                white if focused_c else (c_col if not future_c else _blend(bg0, c_col, 0.36)),
+                _shade(c_col, 0.58 if focused_c else 0.24),
+                radius=14,
+                depth=9 if focused_c else 4,
+                shadow_blur=6,
+            )
             d = ImageDraw.Draw(img)
-            takeaway_font = font(max(15, int(width * .016)), True)
+            takeaway_font = font(max(16, int(width * .017)) if focused_c else max(15, int(width * .0155)), True)
             takeaway_text = _fit_pixels(d, clab, takeaway_font, card_x1 - card_x0 - 84, 40)
-            d.text(((card_x0 + card_x1) // 2, yy), takeaway_text, anchor="mm", font=takeaway_font, fill=white)
+            t_col = white if focused_c else (_blend(white, muted, 0.38) if not future_c else _blend(muted, bg0, 0.28))
+            d.text(((card_x0 + card_x1) // 2, yy), takeaway_text, anchor="mm", font=takeaway_font, fill=t_col)
     elif layout_mode == "timeline":
         xs = [int(ix0 + (ix1 - ix0) * (i / max(1, count - 1))) for i in range(count)] if count > 1 else [cx]
         ay = (by0 + by1) // 2
@@ -1882,21 +1979,28 @@ def _render_topic_stage(
             rr = int(maxr * (0.62 + 0.20 * (0.5 + 0.5 * math.sin(2 * math.pi * (phase + i * 0.18)))))
             pts.append((rcx + int(rr * math.cos(ba)), rcy + int(rr * math.sin(ba)), ba))
         d.ellipse((rcx - 10, rcy - 10, rcx + 10, rcy + 10), fill=a3)
+        act_rad = min(active_step, max(0, count - 1))
         for i, (x, y, _) in enumerate(pts):
             nx, ny, _ = pts[(i + 1) % len(pts)]
             d.line((x, y, nx, ny), fill=_shade(a2, .5), width=max(2, int(width * .003)))
-            d.line((rcx, rcy, x, y), fill=_shade(a1, .45), width=max(2, int(width * .0035)))
+            is_act_r = i == act_rad
+            d.line((rcx, rcy, x, y), fill=accents[i % 4] if is_act_r else _shade(a1, .45), width=max(4, int(width * .005)) if is_act_r else max(2, int(width * .0035)))
         for i, (x, y, ba) in enumerate(pts):
-            pulse = max(7, int(width * .008 * (0.7 + 0.5 * (0.5 + 0.5 * math.sin(2 * math.pi * (phase + i * .2))))))
-            d.ellipse((x - pulse, y - pulse, x + pulse, y + pulse), fill=accents[i % 4])
+            is_act_r = i == act_rad
+            is_fut_r = i > act_rad
+            pulse = max(7, int(width * (.013 if is_act_r else .008) * (0.75 + 0.45 * (0.5 + 0.5 * math.sin(2 * math.pi * (phase + i * .2))))))
+            if is_act_r:
+                d.ellipse((x - pulse - 4, y - pulse - 4, x + pulse + 4, y + pulse + 4), outline=white, width=2)
+            d.ellipse((x - pulse, y - pulse, x + pulse, y + pulse), fill=accents[i % 4] if not is_fut_r else _blend(bg0, accents[i % 4], 0.45))
             lab_r = maxr * 1.16
             lx = rcx + int(lab_r * math.cos(ba))
             ly = rcy + int(lab_r * math.sin(ba))
             lx = max(bx0 + int(width * .06), min(bx1 - int(width * .06), lx))
             ly = max(by0 + int(height * .03), min(by1 - int(height * .03), ly))
-            radar_font = font(max(12, int(width * .0125)), True)
+            radar_font = font(max(13, int(width * .014)) if is_act_r else max(12, int(width * .0125)), True)
             radar_label = _fit_pixels(d, node_labels[i], radar_font, int(width * .20), 32)
-            d.text((lx, ly), radar_label, anchor="mm", font=radar_font, fill=white)
+            r_col = white if is_act_r else (_blend(white, muted, 0.40) if not is_fut_r else _blend(muted, bg0, 0.25))
+            d.text((lx, ly), radar_label, anchor="mm", font=radar_font, fill=r_col)
     elif layout_mode == "hub":
         hcx, hcy = cx, (by0 + by1) // 2
         rad = int(min(bx1 - bx0, by1 - by0) * 0.34)
@@ -2132,6 +2236,7 @@ def _render_topic_stage(
     # Render the topic icons cleanly without repeating icons/labels when fewer blocks exist.
     if icons:
         slot_count = max(1, min(4, len(icons), len(node_labels) if node_labels else len(icons)))
+        act_icon = min(active_step, max(0, slot_count - 1))
         rail_w = int(width * .90)
         gap = max(6, int(width * .014))
         slot_w = (rail_w - gap * max(0, slot_count - 1)) // slot_count
@@ -2141,22 +2246,30 @@ def _render_topic_stage(
         for icon_idx, icon_path in enumerate(icons[:slot_count]):
             x0 = rail_x + icon_idx * (slot_w + gap)
             color = accents[icon_idx % len(accents)]
+            icon_focused = icon_idx == act_icon
+            icon_future = icon_idx > act_icon
             icon_size = max(14, min(int(width * .036), int(slot_w * .24)))
-            pad_r = max(10, icon_size // 2 + 6)
+            pad_r = max(10, icon_size // 2 + (8 if icon_focused else 6))
             icon_cx = x0 + pad_r + 2
             icon_cy = rail_y + rail_h // 2
-            d.ellipse((icon_cx - pad_r, icon_cy - pad_r, icon_cx + pad_r, icon_cy + pad_r), fill=_blend(bg0, color, .26))
+            d.ellipse(
+                (icon_cx - pad_r, icon_cy - pad_r, icon_cx + pad_r, icon_cy + pad_r),
+                fill=_blend(bg0, color, .42 if icon_focused else (.24 if not icon_future else .12)),
+                outline=color if icon_focused else None,
+                width=2 if icon_focused else 0,
+            )
             art = _raster_svg(icon_path, icon_size, icon_size, "#%02X%02X%02X" % color)
             if art is not None:
-                img = _paste_scaled(img, art, icon_cx, icon_cy, target_w=icon_size)
+                img = _paste_scaled(img, art, icon_cx, icon_cy, target_w=icon_size, alpha=255 if not icon_future else 150)
                 d = ImageDraw.Draw(img)
             raw_lbl = node_labels[icon_idx % len(node_labels)] if node_labels else f"ICON {icon_idx + 1}"
             label_x = icon_cx + pad_r + max(6, int(width * .009))
             label_w = max(30, x0 + slot_w - label_x - 2)
             lbl_lines, lbl_font, lbl_lh, _ = _fit_text_block(d, font, raw_lbl, max(12, int(width * .013)), label_w, rail_h - 4, 2)
             ly0 = icon_cy - (len(lbl_lines) - 1) * lbl_lh / 2
+            ic_txt_col = white if icon_focused else (_blend(white, muted, 0.35) if not icon_future else _blend(muted, bg0, 0.25))
             for li, ltext in enumerate(lbl_lines):
-                d.text((label_x, ly0 + li * lbl_lh), ltext, anchor="lm", font=lbl_font, fill=white)
+                d.text((label_x, ly0 + li * lbl_lh), ltext, anchor="lm", font=lbl_font, fill=ic_txt_col)
 
     # Bottom karaoke zone: keep completely borderless when ASS karaoke burns on top;
     # only render standalone frame preview caption when _ass_karaoke_active is False.
@@ -2292,7 +2405,7 @@ def _voice_beat_index(scene: Dict[str, Any], scene_words: Optional[List[Dict[str
             word="".join(c for c in str(scene_words[i].get("word","")).lower() if c.isalnum() or "\u0900"<=c<="\u097f")
             if keyword in word or word in keyword:
                 matched.append(max(0.0,float(scene_words[i].get("start",start))-start)); cursor=i+1; break
-    if matched:
+    if len(matched) >= 2:
         return min(count-1,sum(t>=x for x in matched[1:]))
     spoken=sum(float(w.get("start",start))<=start+t for w in scene_words)
     return min(count-1,int((spoken/max(1,len(scene_words)))*count))

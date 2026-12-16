@@ -395,6 +395,7 @@ def build_blueprint(
 
     total = sum(float(sc.get("duration", 0.0)) for sc in timeline.get("scenes", []))
     timeline["total_duration_sec"] = round(total, 2)
+    timeline["duration_mode"] = str(duration_mode or "auto")
     timeline["topic"] = topic
     timeline["project_name"] = f"{_topic_slug(topic).replace('-', ' ').title()} Reel"
     timeline["topic_slug"] = _topic_slug(topic)
@@ -446,6 +447,8 @@ def render_reel(
 
     # --- 1. Voiceover + word alignment --------------------------------------
     emit(stage="voice", progress=20, message="Synthesizing voiceover & word-level timestamps...")
+    _dur_mode = str(timeline.get("duration_mode") or (timeline.get("meta_director") or {}).get("duration_mode") or "auto").lower()
+    _conv_rate = "+6%" if _dur_mode == "smooth" else ("+11%" if _dur_mode == "short" else "+9%")
     audio_path, word_timestamps, aligned_scenes = generate_voiceover(
         scenes,
         voice=voice,
@@ -455,7 +458,7 @@ def render_reel(
         mood_arc="",
         allow_secret_whisper=False,
         continuous_flow=True,
-        conversational_rate="+7%",
+        conversational_rate=_conv_rate,
     )
     audio_duration = float(get_audio_duration(audio_path) or 0.0)
     mean_db = _audio_mean_db(audio_path)

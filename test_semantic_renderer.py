@@ -269,6 +269,38 @@ def test_ensure_topic_clay_sprite_generates_registers_and_backs_up(monkeypatch):
         assert [v["name"] for v in vids] == ["nanopro_sql_9x16.mp4"]
 
 
+def test_progressive_beat_pop_in_changes_every_card_across_beats():
+    base_pal = ["#060912", "#0f172a", "#38bdf8", "#a855f7", "#34d399"]
+    test_cases = [
+        ("code_snippet", {"topic": "SQL Index", "domain": "databases", "archetype": "layers", "code_line": "SELECT id FROM txns WHERE status = 'OK'", "blocks": [{"label": "Seek"}, {"label": "Filter"}, {"label": "Output"}]}),
+        ("tree", {"topic": "B-Tree Lookup", "visual_mode": "tree", "archetype": "hub", "blocks": [{"label": "Root"}, {"label": "Left"}, {"label": "Right"}, {"label": "Page Hit"}]}),
+        ("funnel", {"topic": "Bronze Silver Gold", "visual_mode": "funnel", "archetype": "layers", "metrics": [{"label": "Raw", "value": 100, "unit": "%"}, {"label": "Clean", "value": 85, "unit": "%"}, {"label": "Gold", "value": 99, "unit": "%"}]}),
+        ("venn", {"topic": "INNER JOIN", "visual_mode": "venn", "archetype": "compare", "blocks": [{"label": "Orders"}, {"label": "Customers"}, {"label": "Only matching keys"}]}),
+        ("cta_summary", {"topic": "Key Takeaways", "archetype": "cta_summary_card", "blocks": [{"label": "Partition"}, {"label": "Mask PII"}, {"label": "Monitor SLA"}]}),
+        ("terminal_log", {"topic": "Runtime Trace", "archetype": "terminal_log_view", "code_line": "pipeline.run()", "blocks": [{"label": "Extract"}, {"label": "Validate"}, {"label": "Commit"}]}),
+        ("checklist", {"topic": "Audit Checks", "archetype": "checklist_takeaway", "blocks": [{"label": "Encrypt"}, {"label": "Audit"}, {"label": "Verify"}]}),
+        ("metric_bars", {"topic": "Latency Benchmark", "archetype": "compare", "metrics": [{"label": "Scan", "value": 400, "unit": "ms", "tone": "warn"}, {"label": "Seek", "value": 12, "unit": "ms", "tone": "good"}, {"label": "Cache", "value": 2, "unit": "ms", "tone": "good"}]}),
+    ]
+    for name, extra_vd in test_cases:
+        vd = dict(extra_vd, palette=base_pal)
+        sc0 = {
+            "title": name,
+            "duration": 3.2,
+            "_voice_beat_index": 0,
+            "visual_data": vd,
+            "beats": [{"focus_id": "A", "camera": {"zoom": 1.0}}, {"focus_id": "B", "camera": {"zoom": 1.0}}, {"focus_id": "C", "camera": {"zoom": 1.0}}],
+        }
+        sc2 = dict(sc0, _voice_beat_index=2 if name != "metric_bars" else 1)
+        im0 = _topic_canvas(sc0, 0.15, 0, 4, 360, 640)
+        im2 = _topic_canvas(sc2, 0.72, 0, 4, 360, 640)
+        diff = ImageChops.difference(im0, im2)
+        assert diff.getbbox() is not None, f"{name} did not visually change between beat 0 and later beat"
+        # Count clearly changed pixels so tiny clock noise cannot pass accidentally.
+        changed = sum(1 for px in diff.getdata() if px[0] + px[1] + px[2] > 45)
+        assert changed >= 180, f"{name} progressive pop-in changed too few pixels ({changed})"
+
+
+
 
 
 

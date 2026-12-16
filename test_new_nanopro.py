@@ -209,3 +209,41 @@ def test_short_form_rejects_overlong_ai_narration_and_fallback_templates_are_com
         line = flow._narrate_beat("mechanism", lang, "Kafka consumer flow", "Streaming", "consumer group", "partition offset")
         assert len(line.split()) <= 14
     assert "Under the hood" not in flow._narrate_beat("mechanism", "en", "topic", "domain", "input", "output")
+
+
+def test_smooth_preset_updated_duration_bounds_and_multi_field_beats():
+    import core.new_nanopro_flow as flow
+
+    rich = "Distributed Lakehouse architecture, CDC ingestion, schema evolution, partitioning, latency optimization and compliance audit"
+    assert 8 <= flow._plan_scene_count("SQL index lookup", "", "smooth") <= 12
+    assert 14 <= flow._plan_scene_count(rich, "", "standard") <= 20
+    assert 18 <= flow._plan_scene_count(rich, "", "deep_dive") <= 26
+
+    smooth_tl = flow.generate_new_timeline(
+        "SQL index lookup", duration_mode="smooth", voice="hi-IN-MadhurNeural", format_ratio="9:16"
+    )
+    assert 8 <= len(smooth_tl["scenes"]) <= 12
+    assert 25.0 <= smooth_tl["total_duration_sec"] <= 44.5
+    assert smooth_tl["meta_director"]["duration_mode"] == "smooth"
+
+    # A short 3.2s scene with 3 or 4 blocks must produce >= 3 progressive beats (not capped at 2).
+    scene_3 = {
+        "duration": 3.2,
+        "narration": "Pehle root node, phir left aur right leaf check hota hai.",
+        "visual_data": {
+            "title": "B-Tree Seek",
+            "blocks": [{"label": "Root"}, {"label": "Left"}, {"label": "Right"}],
+        },
+    }
+    beats_3 = flow.structured_scene_beats(scene_3)
+    assert len(beats_3) >= 3
+    scene_4 = {
+        "duration": 3.2,
+        "visual_data": {
+            "title": "4-Stage Pipeline",
+            "blocks": [{"label": "Ingest"}, {"label": "Mask"}, {"label": "Enrich"}, {"label": "Gold"}],
+        },
+    }
+    beats_4 = flow.structured_scene_beats(scene_4)
+    assert len(beats_4) >= 4
+

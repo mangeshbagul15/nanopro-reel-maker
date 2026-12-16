@@ -1298,16 +1298,18 @@ with st.sidebar:
     )
 
     _dur_labels = {
-        "auto": "⚡ Dynamic Auto (8–13 Scenes · 26–46s)",
-        "short": "⏱️ Viral Shorts (8–14 Cuts · 18–32s)",
-        "standard": "🎬 Standard (10–16 Cuts · 35–70s)",
-        "deep_dive": "🧠 Deep-Dive (12–18 Cuts · 55–160s)",
+        "auto": "⚡ Dynamic Auto (9–16 Scenes · 22–42s)",
+        "smooth": "🧈 Smooth Explainer (8–12 Scenes · 26–44s)",
+        "short": "⏱️ Viral Shorts (8–12 Scenes · 18–28s)",
+        "standard": "🎬 Standard (14–20 Scenes · 35–58s)",
+        "deep_dive": "🧠 Deep-Dive (18–26 Scenes · 60–105s)",
     }
     _dur_hints = {
-        "auto": "Smooth comprehension pacing: 8–10 scenes (~26–34s) for simple topics, 11–13 scenes (~36–46s) for deep topics (~3.0–4.2s/scene).",
-        "short": "Viral Shorts: 8–14 rapid micro-cuts in ~18–32s.",
-        "standard": "Standard explainer: 10–16 balanced cuts in ~35–70s.",
-        "deep_dive": "Deep-dive architecture: 12–18 thorough cuts in ~55–160s.",
+        "auto": "9–16 scenes · 22–42s (~1.8–2.7s/cut): 9–11 cuts for simple topics, 12–16 for deep topics.",
+        "smooth": "8–12 scenes · 26–44s (~3.0–4.2s/scene): calm comprehension pace with clean field pop-in.",
+        "short": "8–12 scenes · 18–28s (~1.5–2.3s/cut): super-crisp rapid format for 1 MCQ, hook, or SQL trick.",
+        "standard": "14–20 scenes · 35–58s (~2.2–3.0s/cut): continuous visual changes with zero slow spots.",
+        "deep_dive": "18–26 scenes · 60–105s (~2.8–3.8s/cut): full multi-step architecture split into brisk visual cuts.",
     }
     if isinstance(st.session_state.get("np_duration"), tuple):
         st.session_state["np_duration"] = st.session_state["np_duration"][0]
@@ -1318,9 +1320,9 @@ with st.sidebar:
         list(_dur_labels.keys()),
         format_func=lambda k: _dur_labels.get(k, str(k)),
         key="np_duration",
-        help=_dur_hints.get(str(st.session_state.get("np_duration") or "auto"), ""),
+        help="Choose pacing preset — controls total scenes, seconds per visual cut, and voice energy.",
     )
-    st.caption(_dur_hints.get(dur_key, ""))
+    st.caption(f"🎯 {_dur_hints.get(dur_key, '')}")
 
     language = st.selectbox("Language", ["🇮🇳 Hindi", "All", "🇺🇸 English", "🇮🇳 Marathi"], key="np_language")
 

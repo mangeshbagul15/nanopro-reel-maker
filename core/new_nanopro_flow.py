@@ -482,18 +482,28 @@ def _estimate_seconds(narration: str) -> float:
 # Scene count and per-scene duration match short-form Reels/Shorts pacing:
 # dynamic visual cuts (1.6-2.8s average per cut) scaled by topic depth and
 # chosen mode rather than locking every video at 12 scenes / 45-55s.
-_WORDS_PER_SEC = 2.25         # smooth, natural conversational Reels speaking rate
-_MIN_SCENE_SEC = 2.6          # smooth comprehension floor (~3.0-4.2s/scene target)
+_WORDS_PER_SEC = 2.45         # natural energetic conversational Reels speaking rate
+_MIN_SCENE_SEC = 1.6          # crisp short-form scene floor
 _MAX_SCENE_SEC = 10.0         # keep individual Reels scenes snappy
+_MODE_MIN_SCENE_SEC: Dict[str, float] = {
+    "short": 1.5,
+    "auto": 1.8,
+    "smooth": 2.6,
+    "standard": 2.1,
+    "deep_dive": 2.5,
+}
 _PACE_CEILING: Dict[str, float] = {
-    "short": 32.0, "standard": 70.0, "deep_dive": 160.0, "auto": 46.0,
+    "short": 28.0, "smooth": 44.0, "standard": 58.0, "deep_dive": 105.0, "auto": 42.0,
 }
 _SCENE_BOUNDS: Dict[str, Tuple[int, int]] = {
-    "short": (8, 14), "standard": (10, 16), "deep_dive": (12, 18), "auto": (8, 13),
+    "short": (8, 12), "smooth": (8, 12), "standard": (14, 20), "deep_dive": (18, 26), "auto": (9, 16),
 }
 _PACE_WINDOWS: Dict[str, Tuple[float, float, float]] = {
-    "short": (18.0, 32.0, 26.0),
-    "auto": (22.0, 44.0, 30.0),
+    "short": (18.0, 28.0, 23.0),
+    "smooth": (26.0, 44.0, 34.0),
+    "standard": (35.0, 58.0, 46.0),
+    "deep_dive": (60.0, 105.0, 80.0),
+    "auto": (22.0, 42.0, 30.0),
 }
 # Relative on-screen time per narrative beat: the opening hook and the closing
 # takeaway stay snappy while the mechanism/execution beats get room to breathe.
@@ -556,6 +566,9 @@ def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, 
     """
     if not scenes:
         return 0.0
+    mode = str(duration_mode or "auto").lower()
+    mode_min = _MODE_MIN_SCENE_SEC.get(mode, _MIN_SCENE_SEC)
+    wps = 2.22 if mode == "smooth" else (_WORDS_PER_SEC if mode != "short" else 2.65)
     beats = _scene_beats([str(scene.get("role") or "content") for scene in scenes], structure)
     durations: List[float] = []
     for idx, scene in enumerate(scenes):
@@ -564,28 +577,33 @@ def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, 
         if words <= 0:
             data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
             words = len(data.get("blocks") or []) or 3
-        seconds = max(_MIN_SCENE_SEC, words / _WORDS_PER_SEC) * _BEAT_PACE.get(beats[idx], 1.0)
-        durations.append(max(_MIN_SCENE_SEC, min(_MAX_SCENE_SEC, seconds)))
-    mode = str(duration_mode or "auto").lower()
+        seconds = max(mode_min, words / wps) * _BEAT_PACE.get(beats[idx], 1.0)
+        durations.append(max(mode_min, min(_MAX_SCENE_SEC, seconds)))
     ceiling = _PACE_CEILING.get(mode, _PACE_CEILING["auto"])
     if mode == "auto":
-        # Keep simple 8-10 scene reels ~26-34s and rich 11-13 scene reels ~36-46s (~3.0-4.2s/scene).
-        ceiling = min(46.0, max(26.0, round(len(scenes) * 3.55, 2)))
+        # Keep simple 9-11 scene reels ~22-30s and rich 12-16 scene reels ~32-42s (~1.8-2.7s/cut).
+        ceiling = min(42.0, max(22.0, round(len(scenes) * 2.65, 2)))
+    elif mode == "smooth":
+        ceiling = min(44.0, max(26.0, round(len(scenes) * 3.65, 2)))
     total = sum(durations)
     if total > ceiling > 0:
         factor = ceiling / total
-        durations = [max(_MIN_SCENE_SEC, min(_MAX_SCENE_SEC, value * factor)) for value in durations]
+        durations = [max(mode_min, min(_MAX_SCENE_SEC, value * factor)) for value in durations]
     if mode in _PACE_WINDOWS:
         low, high, preferred = _PACE_WINDOWS[mode]
         if mode == "auto":
             high = ceiling
-            low = min(high, max(24.0, round(len(scenes) * 3.0, 2)))
-            preferred = min(high, max(low, round(len(scenes) * 3.5, 2)))
+            low = min(high, max(22.0, round(len(scenes) * 2.1, 2)))
+            preferred = min(high, max(low, round(len(scenes) * 2.45, 2)))
+        elif mode == "smooth":
+            high = ceiling
+            low = min(high, max(26.0, round(len(scenes) * 3.0, 2)))
+            preferred = min(high, max(low, round(len(scenes) * 3.55, 2)))
         total = sum(durations)
         target = min(high, max(low, preferred))
         if total < low:
             factor = target / max(0.01, total)
-            durations = [min(_MAX_SCENE_SEC, max(_MIN_SCENE_SEC, value * factor)) for value in durations]
+            durations = [min(_MAX_SCENE_SEC, max(mode_min, value * factor)) for value in durations]
             remaining = target - sum(durations)
             for idx in range(len(durations)):
                 if remaining <= 0.01:
@@ -600,7 +618,7 @@ def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, 
         excess = round(sum(float(sc["duration"]) for sc in scenes) - ceiling, 3)
         if excess > 0:
             last_dur = float(scenes[-1]["duration"])
-            scenes[-1]["duration"] = round(max(_MIN_SCENE_SEC, last_dur - excess), 3)
+            scenes[-1]["duration"] = round(max(mode_min, last_dur - excess), 3)
     return round(sum(float(sc["duration"]) for sc in scenes), 3)
 
 
@@ -811,17 +829,16 @@ def _llm_plan_scenes(
         )
 
     pacing = {
-        "short": "Keep every narration to ONE ultra-short punchy sentence (about 5–9 words) for rapid 1.6–2.4s visual cuts.",
-        "standard": "Keep every narration concise (1 to 2 short sentences).",
-        "deep_dive": "Use richer, clear explanations (2 to 3 sentences per scene).",
-        "auto": "Use ONE clear, conversational sentence per scene (about 5–9 words) calmly paced for ~3.0–4.2s visual clarity.",
+        "short": "Keep every narration to ONE ultra-short punchy sentence (about 5–9 words) for rapid 1.5–2.3s visual cuts.",
+        "smooth": "Use ONE clear, conversational sentence per scene (about 6–10 words) calmly paced for ~3.0–4.2s comprehension.",
+        "standard": "Keep every narration crisp (1 short punchy sentence, about 6–10 words) so visuals cut briskly every 2.2–3.0s.",
+        "deep_dive": "Use clear, focused explanations (1 to 2 crisp sentences per scene) sized for ~2.8–3.8s visual transitions.",
+        "auto": "Use ONE crisp conversational line per scene (about 5–9 words) for dynamic 1.8–2.7s visual cuts.",
     }.get(str(duration_mode), "")
     length_rule = (
         "- narration: ONE crisp, conversational spoken micro-beat (about 5–9 words). "
-        if str(duration_mode).lower() in {"short", "auto"}
-        else "- narration: 2 short spoken sentences maximum. "
-        if str(duration_mode).lower() == "standard"
-        else "- narration: 2 to 3 spoken sentences, still conversational and uncluttered. "
+        if str(duration_mode).lower() in {"short", "auto", "smooth", "standard"}
+        else "- narration: 1 to 2 concise spoken sentences, still conversational and uncluttered. "
     )
 
     # Fold the parsed structural intent + tone cues into the director briefing so
@@ -997,7 +1014,7 @@ def _llm_plan_scenes(
     planned = [p for p in planned if p["title"] or p["narration"]]
     mode_low = str(duration_mode).lower()
     word_cap = 16 if (mode_low == "short" or _content_language(voice) == "en") else 22
-    if mode_low in {"short", "auto"} and planned:
+    if mode_low in {"short", "auto", "smooth"} and planned:
         counts = [len(str(item.get("narration") or "").split()) for item in planned]
         avg_w = sum(counts) / max(1, len(counts))
         too_verbose = (len(planned) == 1 and counts[0] > word_cap) or (max(counts) > word_cap + 6) or (avg_w > word_cap + 1)
@@ -1060,7 +1077,9 @@ def structured_scene_beats(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
         }
     measured_duration = _num(scene.get("audio_duration_sec"), 0.0)
     duration = measured_duration if measured_duration > 0 else _num(scene.get("duration"), 7.0)
-    target_count = 2 if duration < 7.0 else (3 if duration < 11.0 else (4 if duration < 14.0 else 5))
+    field_count = max(2, min(4, max(len(flow_nodes), len(blocks))))
+    target_count = max(field_count, 2 if duration < 7.0 else (3 if duration < 11.0 else (4 if duration < 14.0 else 5)))
+    target_count = min(5, max(2, target_count))
     if isinstance(raw, list) and raw:
         cleaned = []
         for idx, item in enumerate(raw[:5]):
@@ -1143,8 +1162,11 @@ def align_scene_beats(scene: Mapping[str, Any], word_timestamps: Sequence[Mappin
                     break
         starts.append(found if found is not None else duration * idx / max(1, len(beats)))
     starts[0] = 0.0
+    min_step = min(.16, duration / max(2.0, len(starts) * 2.2))
     for idx in range(1, len(starts)):
-        starts[idx] = max(starts[idx - 1] + min(.12, duration / (len(starts) * 2)), min(duration * .95, starts[idx]))
+        tail_reserve = (len(starts) - idx) * min(.28, duration / max(2.0, len(starts) * 1.8))
+        max_start = max(starts[idx - 1] + min_step, duration - tail_reserve)
+        starts[idx] = max(starts[idx - 1] + min_step, min(max_start, starts[idx]))
     for idx, beat in enumerate(beats):
         beat["start_sec"] = round(min(duration, starts[idx]), 4)
         beat["end_sec"] = round(min(duration, starts[idx + 1] if idx + 1 < len(starts) else duration), 4)
@@ -1574,10 +1596,11 @@ def generate_new_timeline(
     # narrative beat, then lay the scenes out end-to-end so the blueprint
     # storyboard shows real start/end times (refined against measured TTS later).
     _allocate_scene_durations(scenes, duration_mode, intent_structure)
+    mode_min = _MODE_MIN_SCENE_SEC.get(str(duration_mode or "auto").lower(), _MIN_SCENE_SEC)
     cursor = 0.0
     for scene in scenes:
         scene["beats"] = structured_scene_beats(scene)
-        dur = max(_MIN_SCENE_SEC, _num(scene.get("duration"), _MIN_SCENE_SEC))
+        dur = max(mode_min, _num(scene.get("duration"), mode_min))
         scene["start_time"] = round(cursor, 3)
         cursor += dur
         scene["end_time"] = round(cursor, 3)
