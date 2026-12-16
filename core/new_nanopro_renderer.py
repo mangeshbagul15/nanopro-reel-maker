@@ -3466,9 +3466,23 @@ def _render_topic_stage(
             beat_index = max(0, int(scene.get("_voice_beat_index", 0) or 0))
             beat_wave = math.sin(math.pi * max(0.0, min(1.0, p)))
             beat_phase = (beat_index % 4) * (math.pi / 2.0)
-            motion_zoom = 1.0 + 0.075 * beat_wave
+            word_cue = _word_motion_cue(
+                scene,
+                scene.get("_scene_words") if isinstance(scene.get("_scene_words"), list) else None,
+                float(scene.get("_elapsed_sec") or p * float(scene.get("duration") or 1.0)),
+                float(scene.get("duration") or 1.0),
+            )
+            word_action = str(word_cue.get("action") or "focus")
+            word_intensity = float(word_cue.get("intensity") or 0.0)
+            direction = {"forward": 1.0, "reverse": -1.0, "split": 0.0, "warning": 0.25, "connect": 0.6}.get(word_action, 0.0)
+            motion_zoom = 1.0 + 0.075 * beat_wave + (0.045 * word_intensity if word_action in {"warning", "split"} else 0.0)
             drift_x = math.sin((p * 2.0 * math.pi) + beat_phase) * width * 0.045
+            drift_x += direction * width * 0.035 * word_intensity
             drift_y = math.cos((p * 2.0 * math.pi) + beat_phase) * height * 0.018
+            if word_action == "split":
+                drift_y += math.sin(p * math.pi * 2.0) * height * 0.026 * word_intensity
+            elif word_action == "warning":
+                drift_x += math.sin(p * math.pi * 12.0) * width * 0.012 * word_intensity
             art_w = max(80, int(width * 0.72 * motion_zoom))
             art_h = max(80, int((bottom - top) * 0.66 * motion_zoom))
             art = _raster_svg(public_path, art_w, art_h, strip_text=False)
@@ -4287,6 +4301,42 @@ def _word_node_sync(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, 
     local = max(0.0, min(1.0, (now - start) / max(.08, end - start)))
     pulse = math.sin(math.pi * local)
     return {"term": term.upper(), "target": target, "intensity": round(.45 + .55 * pulse, 4)}
+
+
+def _word_motion_cue(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]], elapsed: float, duration: float) -> Dict[str, Any]:
+    """Resolve the currently spoken word to a deterministic semantic motion cue."""
+    if not scene_words:
+        return {}
+    start_time = float(scene.get("start_time") or 0.0)
+    now = start_time + max(0.0, min(float(duration), float(elapsed)))
+    active = None
+    for word in scene_words:
+        word_start = float(word.get("start", start_time) or start_time)
+        word_end = float(word.get("end", word_start + .18) or word_start + .18)
+        if word_start - .035 <= now <= word_end + .09:
+            raw = str(word.get("word") or word.get("text") or "").strip()
+            clean = "".join(ch for ch in raw.lower() if ch.isalnum())
+            if clean:
+                active = (raw, clean, word_start, word_end)
+                break
+    if not active:
+        return {}
+    raw, clean, word_start, word_end = active
+    groups = {
+        "forward": {"send", "publish", "produce", "push", "write", "emit", "ingest", "flow", "forward"},
+        "reverse": {"consume", "consumer", "read", "pull", "fetch", "process", "receive", "output"},
+        "split": {"partition", "partitions", "分区", "split", "route", "topic", "topics"},
+        "warning": {"lag", "error", "fail", "retry", "drop", "loss", "slow", "backpressure", "alert"},
+        "connect": {"connect", "link", "join", "sync", "replicate", "cluster", "broker"},
+    }
+    action = "focus"
+    for candidate, terms in groups.items():
+        if clean in terms or any(term in clean for term in terms if len(term) > 3):
+            action = candidate
+            break
+    local = max(0.0, min(1.0, (now - word_start) / max(.08, word_end - word_start)))
+    pulse = math.sin(math.pi * local)
+    return {"word": raw[:24], "action": action, "pulse": round(pulse, 4), "intensity": round(.35 + .65 * pulse, 4)}
 
 
 def _voice_beat_index(scene: Dict[str, Any], scene_words: Optional[List[Dict[str, Any]]], elapsed: float, duration: float) -> int:
