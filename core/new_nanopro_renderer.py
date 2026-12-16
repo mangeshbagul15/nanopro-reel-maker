@@ -936,6 +936,25 @@ def _repository_3d_preview(path: str, width: int, height: int, progress: float, 
     return canvas
 
 
+@lru_cache(maxsize=96)
+def _repository_raster_asset(path: str, width: int, height: int) -> Optional[Image.Image]:
+    """Load any local repository visual, not only SVG files."""
+    if not path or not Path(path).exists():
+        return None
+    suffix = Path(path).suffix.lower()
+    if suffix == ".svg":
+        return _raster_svg(path, width, height, strip_text=False)
+    if suffix not in {".png", ".jpg", ".jpeg", ".webp"}:
+        return None
+    try:
+        with Image.open(path) as source:
+            art = source.convert("RGBA")
+            art.thumbnail((int(width), int(height)), Image.Resampling.LANCZOS)
+            return art.copy()
+    except Exception:
+        return None
+
+
 def _draw_code_snippet_card(
     img: Image.Image,
     panel: tuple[int, int, int, int],
@@ -3555,7 +3574,7 @@ def _render_topic_stage(
             art = (
                 _repository_3d_preview(public_path, art_w, art_h, p, a3)
                 if is_repository_3d
-                else _raster_svg(public_path, art_w, art_h, strip_text=False)
+                else _repository_raster_asset(public_path, art_w, art_h)
             )
             if art is not None:
                 art.thumbnail((art_w, art_h), Image.Resampling.LANCZOS)
@@ -3565,6 +3584,19 @@ def _render_topic_stage(
                 art_x = max(margin_x + 12, min(width - margin_x - art.width - 12, art_x))
                 art_y = max(top + 64, min(bottom - art.height - 18, art_y))
                 strict.alpha_composite(art, (art_x, art_y))
+            else:
+                # Never leave a repository scene blank when a remote model is
+                # unsupported or a malformed image was downloaded. This keeps
+                # the card animated and gives the user a visible asset cue.
+                fallback = ImageDraw.Draw(strict, "RGBA")
+                cx, cy = width // 2, int(top + (bottom - top) * 0.47)
+                pulse = 1.0 + 0.18 * math.sin(p * math.pi * 2.0)
+                radius = max(34, int(min(width, height) * 0.105 * pulse))
+                fallback.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=(*a3, 38), outline=(*a3, 220), width=4)
+                fallback.ellipse((cx - radius // 2, cy - radius // 2, cx + radius // 2, cy + radius // 2), outline=(*a1, 210), width=3)
+                fallback.line((cx - radius, cy, cx + radius, cy), fill=(*a3, 180), width=2)
+                fallback.line((cx, cy - radius, cx, cy + radius), fill=(*a3, 180), width=2)
+                fallback.text((cx, cy + radius + 18), _fit(Path(public_path).name or "repository asset", 34), anchor="ma", fill=(220, 235, 255, 235), font=font(max(14, int(width * 0.014)), True))
             sd = ImageDraw.Draw(strict)
             badge = str(vd.get("public_hero_label") or ("3D REPOSITORY CARD" if is_repository_3d else "PUBLIC REPOSITORY CARD"))[:32]
             sd.text((margin_x + 26, top + 22), badge, fill=(*a3, 255), font=font(max(13, int(width * 0.014)), True))
