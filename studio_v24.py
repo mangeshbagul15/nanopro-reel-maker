@@ -2123,7 +2123,7 @@ def _start_async_render(
     return job_id
 
 
-@st.fragment(run_every=1)
+@st.fragment(run_every=2)
 def _render_live_preview() -> None:
     """Refresh progress and scene posters while the final MP4 is rendering."""
     job_id = st.session_state.get("np_async_render_job")
@@ -2157,6 +2157,8 @@ def _render_live_preview() -> None:
         frame_current = int(job.get("frame_current") or 0)
         frame_total = int(job.get("frame_total") or 0)
         active_scene = int(job.get("active_scene") or 0)
+        worker_name = f"nanopro-render-{job_id}"
+        worker_alive = any(thread.name == worker_name and thread.is_alive() for thread in threading.enumerate())
         audio_path = Path(str(job.get("audio_path") or ""))
         audio_ready = audio_path.is_file()
 
@@ -2181,6 +2183,7 @@ def _render_live_preview() -> None:
             '<div class="np-render-meta">'
             f'<span>Stage time <b>{_fmt_clock(stage_elapsed)}</b></span>'
             f'<span>Last update <b>{_fmt_clock(last_update_age)} ago</b></span>'
+            f'<span>Worker <b>{"active" if worker_alive else "stopped"}</b></span>'
             + (f'<span>Scene <b>{active_scene}/{total_scenes} · frame {frame_current}/{frame_total}</b></span>' if frame_total else '')
             + '</div>'
             f'<div class="np-render-msg">{esc(str(job.get("message") or "Rendering your reel…"))}</div>'
@@ -2188,8 +2191,16 @@ def _render_live_preview() -> None:
             '</div>',
             unsafe_allow_html=True,
         )
-        if last_update_age >= 180:
-            st.warning(f"No render update for {_fmt_clock(last_update_age)}. Current stage: {stage_label} ({_fmt_clock(stage_elapsed)}).")
+        if last_update_age >= 180 and worker_alive:
+            st.warning(
+                f"Render worker is active, but has sent no progress update for {_fmt_clock(last_update_age)}. "
+                f"It is still in {stage_label} ({_fmt_clock(stage_elapsed)})."
+            )
+        elif not worker_alive and elapsed >= 5:
+            st.error(
+                f"Render worker stopped after {_fmt_clock(elapsed)} without finishing. "
+                f"Last stage: {stage_label}; last update {_fmt_clock(last_update_age)} ago."
+            )
         elif audio_ready:
             st.caption(f"Voice track ready · {esc(job.get('audio_status') or 'audio generated')}")
         if live_rows:
