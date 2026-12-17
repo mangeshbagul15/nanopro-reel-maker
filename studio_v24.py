@@ -1779,13 +1779,18 @@ https://github.com/rough-stuff/rough"""
         height=160,
         help="Add public GitHub repositories, one per line. Supported image and 3D files are selected per scene. Source-code libraries are not executed as plugins; NanoPro's renderer creates the scene diagrams, code cards, charts, and motion.",
     )
-    repository_sources = normalize_github_repos(repository_input)
+    configured_repository_sources = normalize_github_repos(repository_input)
+    # The toggle is authoritative. Default URLs remain visible as a convenient
+    # source list, but must not silently turn the feature on while the toggle is
+    # OFF. This keeps preview, stale detection, and export behavior consistent.
+    repository_sources = configured_repository_sources if public_hero_cards else []
     repository_source = "|".join(repository_sources)
-    if repository_sources:
-        public_hero_cards = True
+    if public_hero_cards and repository_sources:
         st.caption(f"✓ Active repository sources: {len(repository_sources)} · scene-specific layouts retained, matching repository artwork added")
     elif public_hero_cards:
         st.caption("✓ Bundled public sources active · add a repository URL to use repository-specific assets")
+    elif configured_repository_sources:
+        st.caption("○ Repository URLs saved but inactive · turn ON the switch to add public artwork")
     if public_hero_cards:
         st.caption("✓ Repository artwork is an additive layer; the AI storyboard still chooses each scene's visual layout")
 
@@ -1865,16 +1870,17 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
         return "repository_source_changed"
     # A blueprint from the first repository implementation contains the URL
     # but only applies the repository asset to scene 1. Force one rebuild so
-    # the new repository-only contract reaches every scene before rendering.
+    # the additive repository layer reaches every scene before rendering.
     if str(repository_val or "").strip():
         scenes = tl.get("scenes") or []
         strict_count = sum(
             1 for sc in scenes
-            if str((sc.get("visual_data") or {}).get("visual_mode") or "") == "public_hero_all"
+            if bool((sc.get("visual_data") or {}).get("repository_visual_layer"))
+            and bool((sc.get("visual_data") or {}).get("public_hero_asset") or (sc.get("visual_data") or {}).get("repository_asset_error"))
             and set(normalize_github_repos((sc.get("visual_data") or {}).get("repository_sources") or (sc.get("visual_data") or {}).get("repository_source"))) == set(wanted_repos)
         )
         if strict_count != len(scenes):
-            return "repository_cards_not_strict"
+            return "repository_layer_incomplete"
     scenes_list = tl.get("scenes") or []
     # Toggling the public hero / repository card sources on or off must rebuild
     # the blueprint, otherwise the previous card mode stays baked into the
