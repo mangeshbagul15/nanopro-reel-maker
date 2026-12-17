@@ -1132,6 +1132,7 @@ def _draw_code_snippet_card(
     height: int,
     domain: str = "",
     code_snippet_asset: Optional[str] = None,
+    progress: float = 1.0,
 ) -> Image.Image:
     """Render a crisp VS Code-style syntax-highlighted Claymorphism card."""
     a1, a2, a3 = accents[0], accents[1 % len(accents)], accents[2 % len(accents)]
@@ -1167,7 +1168,18 @@ def _draw_code_snippet_card(
     code_bot = y1 - chips_h - int(height * .018)
     n_lines = max(1, len(code_lines))
     line_step = max(28, min(int(height * .048), (code_bot - code_top) // n_lines))
-    active_line = active_step % n_lines
+    reveal_total = max(1, sum(len(line) + 1 for line in code_lines))
+    reveal_left = int(reveal_total * max(0.0, min(1.0, float(progress))))
+    visible_chars: List[int] = []
+    typing_line = n_lines - 1
+    for line_index, code_line in enumerate(code_lines):
+        shown = min(len(code_line), reveal_left)
+        visible_chars.append(shown)
+        if shown < len(code_line):
+            typing_line = line_index
+        reveal_left = max(0, reveal_left - len(code_line) - 1)
+    is_typing = float(progress) < 0.999
+    active_line = typing_line if is_typing else active_step % n_lines
 
     num_font = font_fn(max(11, int(width * .012)), False)
     code_font = font_fn(max(13, int(width * .014)), False)
@@ -1199,7 +1211,8 @@ def _draw_code_snippet_card(
         d.text((num_x, mid_y), f"{li + 1}", anchor="lm", font=num_font, fill=a3 if is_active_line else _blend(muted, bg0, 0.25 if is_future_line else 0.0))
         cx = x0 + max(48, int(width * .096))
         max_x = x1 - 26
-        for token in _SYNTAX_TOKEN_RE.findall(raw_line):
+        visible_line = raw_line[:visible_chars[li]]
+        for token in _SYNTAX_TOKEN_RE.findall(visible_line):
             if cx >= max_x:
                 break
             upper = token.upper()
@@ -1222,6 +1235,9 @@ def _draw_code_snippet_card(
                 break
             d.text((cx, mid_y), token, anchor="lm", font=f_use, fill=tcol)
             cx += tw
+        if is_active_line and is_typing and cx < max_x:
+            cursor_h = max(10, int(line_step * .52))
+            d.line((cx + 2, mid_y - cursor_h // 2, cx + 2, mid_y + cursor_h // 2), fill=white, width=2)
 
     # SQL Execution Order / Python Step pills at bottom of code card
     flow_chips = (
@@ -1539,6 +1555,7 @@ def _draw_funnel_gauge_card(
     font_fn: Any,
     width: int,
     height: int,
+    progress: float = 1.0,
 ) -> Image.Image:
     """Render tapered 3D Clay funnel slabs plus a clean SLA/KPI percentage arc gauge."""
     a1, a2, a3 = accents[0], accents[1 % len(accents)], accents[2 % len(accents)]
@@ -1589,14 +1606,16 @@ def _draw_funnel_gauge_card(
         pct = 99.4
     if pct is not None:
         prog_ratio = min(1.0, (act_slab + 1) / max(1, len(items)))
-        draw_pct = max(8.0, pct * (0.45 + 0.55 * prog_ratio))
+        frame_ratio = _ease_camera(max(0.0, min(1.0, float(progress))), "ease_out")
+        draw_pct = pct * frame_ratio * (0.45 + 0.55 * prog_ratio)
         gx, gy = cx, y1 - int(height * .042)
         r = max(44, int(min((x1 - x0) * 0.185, (y1 - fy - 12) * 0.68)))
         d = ImageDraw.Draw(img, "RGBA")
         arc_w = max(11, int(r * 0.22))
         d.arc((gx - r, gy - r, gx + r, gy + r), 180, 360, fill=(30, 41, 59, 255), width=arc_w)
         end_deg = int(180 + 1.8 * draw_pct)
-        d.arc((gx - r, gy - r, gx + r, gy + r), 180, end_deg, fill=(52, 211, 153, 255), width=arc_w)
+        if draw_pct > 0:
+            d.arc((gx - r, gy - r, gx + r, gy + r), 180, end_deg, fill=(52, 211, 153, 255), width=arc_w)
         val_str = f"{draw_pct:.1f}%" if abs(draw_pct - round(draw_pct)) >= 0.05 else f"{int(round(draw_pct))}%"
         d.text((gx, gy - int(r * 0.36)), val_str, anchor="mm", font=font_fn(max(16, int(width * .018)), True), fill=white)
         d.text((gx, gy + int(r * 0.06)), gauge_title, anchor="mm", font=font_fn(max(10, int(width * .0105)), True), fill=(52, 211, 153, 255))
@@ -3344,15 +3363,37 @@ def _draw_metric_bars_card(
     hdr_m_font = font_fn(max(11, int(width * .0115)), True)
     d.text(
         (x0 + 24, y0 + 24),
-        _fit_pixels(d, "BENCHMARK METRICS · LIVE SCALE", hdr_m_font, x1 - x0 - 48, 36),
+        _fit_pixels(d, "BENCHMARK METRICS · LIVE SCALE", hdr_m_font, x1 - x0 - 150, 36),
         anchor="lm",
         font=hdr_m_font,
         fill=accents[2 % len(accents)],
     )
 
+    # Frame-animated SLA gauge complements the quantitative metric bars below.
+    sla_metric = next(
+        (m for m in metrics if "%" in str(m.get("unit") or "") or any(k in str(m.get("label") or "").lower() for k in ("sla", "uptime", "availability", "success rate"))),
+        None,
+    )
+    if sla_metric is not None:
+        sla_value = float(sla_metric.get("value", 0.0))
+        if 0.0 <= sla_value <= 1.0:
+            sla_value *= 100.0
+        sla_value = max(0.0, min(100.0, sla_value))
+        gauge_progress = _ease_camera(min(1.0, max(0.0, p) / 0.38), "ease_out")
+        shown_pct = sla_value * gauge_progress
+        gr = max(24, int(width * .031))
+        gx, gy = x1 - gr - 28, y0 + gr + 12
+        gauge_draw = ImageDraw.Draw(img, "RGBA")
+        gauge_draw.arc((gx - gr, gy - gr, gx + gr, gy + gr), 180, 360, fill=(30, 41, 59, 255), width=max(5, gr // 5))
+        if shown_pct > 0:
+            gauge_draw.arc((gx - gr, gy - gr, gx + gr, gy + gr), 180, int(180 + 1.8 * shown_pct), fill=(52, 211, 153, 255), width=max(5, gr // 5))
+        gauge_draw.text((gx, gy - int(gr * .25)), f"{int(shown_pct)}%", anchor="mm", font=font_fn(max(11, int(width * .011)), True), fill=white)
+        gauge_draw.text((gx, gy + int(gr * .23)), "SLA", anchor="mm", font=font_fn(max(8, int(width * .0085)), True), fill=(52, 211, 153, 255))
+
     count = min(4, len(metrics))
     max_val = max(1e-6, max(float(m["value"]) for m in metrics[:count]))
-    grow = 0.55 + 0.45 * _ease_camera(min(1.0, p / 0.35), "ease_out")
+    frame_ease = _ease_camera(min(1.0, max(0.0, p) / 0.35), "ease_out")
+    grow = 0.08 + 0.92 * frame_ease
     base_y = y1 - int(height * .068)
     top_limit = y0 + int(height * .085)
     max_bar_h = max(48, base_y - top_limit)
@@ -3376,7 +3417,7 @@ def _draw_metric_bars_card(
             col = accents[idx % len(accents)]
         focused = idx == bar_step
         future = idx > bar_step
-        reveal_scale = 0.42 if future else grow
+        reveal_scale = (0.08 + 0.34 * frame_ease) if future else grow
         ratio = max(0.08, min(1.0, float(item["value"]) / max_val)) * reveal_scale
         bar_h = max(20, int(max_bar_h * ratio))
         pop_x = 3 if focused else 0
@@ -3849,7 +3890,7 @@ def _render_topic_stage(
         img = _draw_tree_card(img, card_panel, node_labels, active_step, bg0, accents, white, muted, font, width, height)
         d = ImageDraw.Draw(img)
     elif is_funnel:
-        img = _draw_funnel_gauge_card(img, card_panel, node_labels, metrics, active_step, bg0, accents, white, font, width, height)
+        img = _draw_funnel_gauge_card(img, card_panel, node_labels, metrics, active_step, bg0, accents, white, font, width, height, progress=p)
         d = ImageDraw.Draw(img)
     elif is_mistake_diff:
         vd_step = dict(vd, _active_step=active_step)
@@ -3877,6 +3918,7 @@ def _render_topic_stage(
             height,
             domain=str(vd.get("domain") or ""),
             code_snippet_asset=code_snippet_asset,
+            progress=p,
         )
         d = ImageDraw.Draw(img)
     elif archetype == "hero_alert_card":
@@ -4209,18 +4251,19 @@ def _render_topic_stage(
                     # A short luminous trail makes clean and corrupt packets
                     # readable at mobile speed without adding another widget.
                     trail_color = color if kind in {"quarantine", "retry", "fallback"} else (220, 245, 255)
-                    for trail_i in range(3, 0, -1):
-                        trail_t = max(0.0, t - trail_i * .035)
+                    for trail_i in range(6, 0, -1):
+                        trail_t = max(0.0, t - trail_i * .022)
                         trail_distance = trail_t * total_len
                         for trail_j, trail_length in enumerate(seg_len):
                             if trail_distance <= trail_length or trail_j == len(seg_len) - 1:
                                 trail_q = trail_distance / max(1.0, trail_length)
                                 tx = int(pts[trail_j][0] + (pts[trail_j+1][0] - pts[trail_j][0]) * trail_q)
                                 ty = int(pts[trail_j][1] + (pts[trail_j+1][1] - pts[trail_j][1]) * trail_q)
-                                tr = max(2, r - trail_i)
-                                d.ellipse((tx-tr, ty-tr, tx+tr, ty+tr), fill=(*trail_color, max(35, 160-trail_i*38)))
+                                tr = max(2, r - trail_i // 2)
+                                d.ellipse((tx-tr, ty-tr, tx+tr, ty+tr), fill=(*trail_color, max(28, 165-trail_i*22)))
                                 break
                             trail_distance -= trail_length
+                    d.ellipse((qx-r-4,qy-r-4,qx+r+4,qy+r+4),fill=(*color,105))
                     d.ellipse((qx-r,qy-r,qx+r,qy+r),fill=(245,250,255))
                     # Ripple when the packet reaches its destination node.
                     if t > .84:
