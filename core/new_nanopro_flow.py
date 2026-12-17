@@ -22,9 +22,14 @@ from core.asset_selector import (
 )
 from core.clay_sprite_gen import ensure_topic_clay_sprite
 from core.intent_parser import expand_structure, intent_focus, parse_intent, tone_palette
-from core.public_hero_cards import choose_public_hero, choose_public_icon
+from core.public_hero_cards import choose_public_icon
 from core.reference_locked import fixed_etl_scenes
-from core.repository_assets import choose_repository_asset, normalize_github_repo, normalize_github_repos
+from core.repository_assets import (
+    build_scene_asset_query,
+    choose_repository_asset,
+    normalize_github_repos,
+    repository_asset_key,
+)
 
 
 AI_DIRECTOR_LAST_STATUS = "not_run"
@@ -1060,7 +1065,7 @@ def _llm_plan_scenes(
         "Rules:\n"
         "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
-        "- semantic_visual_brief: 1 concise sentence that semantically identifies the entities, process, relationship and action to visualize for this exact narration beat (for example: Kafka producer sends events into topic partitions, consumers read offsets, and a lag monitor updates). Do not choose a generic business illustration.\n"
+        "- semantic_visual_brief: REQUIRED, 1 concise sentence naming the exact objects, action, and relationship to draw for this narration beat. Use concrete scene terms (for example: GPS pings enter a Kafka topic, Spark groups them into a 30-second event-time window, and a surge alert updates). Do not use generic business art.\n"
         "- scene_intent and visual_grammar: classify the exact teaching beat and choose the most explanatory grammar; these are semantic labels, not art styles. Never use one grammar for the whole reel.\n"
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
         "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
@@ -1172,14 +1177,32 @@ def _llm_plan_scenes(
                     cols = [str(c).strip()[:16] for c in row["cols"][:4] if str(c).strip()]
                     if cols:
                         table_rows.append({"cols": cols, "match": bool(row.get("match"))})
-        v_mode = str(item.get("visual_mode") or "").strip().lower()[:20]
-        if v_mode not in {"sql_table", "venn", "tree", "funnel", "gauge", "mistake_diff"}:
+        v_mode = str(item.get("visual_mode") or "").strip().lower()[:32]
+        valid_modes = set(_CREATIVE_CARD_POOL) | {
+            "auto", "star_hub", "sql_table", "venn", "tree", "funnel", "gauge",
+            "mistake_diff", "pipeline", "timeline", "layers", "hub", "compare",
+            "hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card",
+        }
+        if v_mode not in valid_modes:
             v_mode = ""
+        scene_title = str(item.get("title") or "").strip()
+        scene_subtitle = str(item.get("subtitle") or "").strip()
+        semantic_brief = str(item.get("semantic_visual_brief") or "").strip()[:320]
+        if not semantic_brief:
+            concrete_labels = blocks[:4]
+            if flow_nodes:
+                concrete_labels.extend(node["label"] for node in flow_nodes[:4])
+            fallback_parts = [scene_title, scene_subtitle, *concrete_labels]
+            if not any(fallback_parts):
+                fallback_parts.append(str(item.get("narration") or "").strip())
+            semantic_brief = "Show the scene's exact concept and relationships: " + "; ".join(part for part in fallback_parts if part)[:250]
         planned.append(
             {
-                "title": str(item.get("title") or "").strip(),
-                "subtitle": str(item.get("subtitle") or "").strip(),
-                "semantic_visual_brief": str(item.get("semantic_visual_brief") or "").strip()[:220],
+                "title": scene_title,
+                "subtitle": scene_subtitle,
+                "scene_intent": str(item.get("scene_intent") or "").strip().lower()[:32],
+                "visual_grammar": str(item.get("visual_grammar") or "").strip().lower()[:40],
+                "semantic_visual_brief": semantic_brief,
                 "visual_mode": v_mode,
                 "code_line": str(item.get("code_line") or "").strip()[:120],
                 "blocks": blocks,
@@ -1192,6 +1215,9 @@ def _llm_plan_scenes(
             }
         )
     planned = [p for p in planned if p["title"] or p["narration"]]
+    if len(planned) != int(scene_count):
+        _set_ai_director_status("scene_plan_rejected_scene_count")
+        return None
     mode_low = str(duration_mode).lower()
     word_cap = 16 if (mode_low == "short" or _content_language(voice) == "en") else 22
     if mode_low in {"short", "auto", "smooth"} and planned:
@@ -1375,10 +1401,15 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
         subtitle = str(entry.get("subtitle") or "").strip()
         if subtitle:
             data["subtitle"] = subtitle[:48]
-        if entry.get("scene_intent"):
-            data["scene_intent"] = str(entry.get("scene_intent"))[:32]
-        if entry.get("visual_grammar"):
-            data["visual_grammar"] = str(entry.get("visual_grammar"))[:40]
+        scene_intent = str(entry.get("scene_intent") or "").strip().lower()[:32]
+        visual_grammar = str(entry.get("visual_grammar") or "").strip().lower()[:40]
+        semantic_visual_brief = str(entry.get("semantic_visual_brief") or "").strip()[:320]
+        if scene_intent:
+            data["scene_intent"] = scene_intent
+        if visual_grammar:
+            data["visual_grammar"] = visual_grammar
+        if semantic_visual_brief:
+            data["semantic_visual_brief"] = semantic_visual_brief
         plugin_choice = entry.get("hero_card_plugin")
         if isinstance(plugin_choice, Mapping):
             try:
@@ -1407,9 +1438,10 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
 
                 planning_scene = dict(scene)
                 planning_scene["title"] = title or planning_scene.get("title")
-                planning_scene["scene_intent"] = str(entry.get("scene_intent") or planning_scene.get("scene_intent") or "")
-                planning_scene["visual_grammar"] = str(entry.get("visual_grammar") or planning_scene.get("visual_grammar") or "")
+                planning_scene["scene_intent"] = scene_intent or planning_scene.get("scene_intent") or ""
+                planning_scene["visual_grammar"] = visual_grammar or planning_scene.get("visual_grammar") or ""
                 planning_data = dict(data)
+                planning_data["semantic_visual_brief"] = semantic_visual_brief or planning_data.get("semantic_visual_brief") or ""
                 if isinstance(entry.get("blocks"), list):
                     planning_data["blocks"] = entry.get("blocks")
                 if isinstance(entry.get("data_flow"), Mapping):
@@ -2211,6 +2243,7 @@ def generate_new_timeline(
         # Repository art is optional and supplementary; the native scene
         # compositions remain in control of diagrams, code, charts and motion.
         used_public_icon_paths: set = set()
+        used_repository_asset_keys: set = set()
         for scene_index, scene in enumerate(scenes):
             hero_data = scene.setdefault("visual_data", {})
             # Repository files supplement the generated scene; they must not
@@ -2222,14 +2255,7 @@ def generate_new_timeline(
                 hero_data["visual_mode"] = "public_hero_all"
             hero_data["public_hero_label"] = "REPOSITORY HERO CARD"
             hero_data["public_hero_source"] = "https://github.com/themesberg/flowbite-illustrations | https://github.com/antvis/Infographic | https://github.com/tabler/tabler-icons"
-            semantic_query = " ".join(
-                str(value or "") for value in (
-                    scene.get("title"), hero_data.get("title"),
-                    scene.get("subtitle"), hero_data.get("subtitle"),
-                    scene.get("semantic_visual_brief"), scene.get("narration"),
-                    " ".join(str(b.get("trigger_text") or b.get("callout_text") or "") for b in (scene.get("beats") or []) if isinstance(b, dict)),
-                )
-            ).strip() or text
+            semantic_query = build_scene_asset_query(scene, text)
             icon_query = " ".join(
                 str(value or "") for value in (
                     scene.get("title"), hero_data.get("title"),
@@ -2239,7 +2265,7 @@ def generate_new_timeline(
             ).strip() or semantic_query
             icon_item = choose_public_icon(icon_query, scene_index, exclude_paths=used_public_icon_paths)
             icon_path = str(icon_item.get("path") or "")
-            if icon_path:
+            if icon_path and not repository_source:
                 used_public_icon_paths.add(icon_path)
             hero_data["public_brand_icon_svg"] = icon_path
             hero_data["public_brand_icon_id"] = str(icon_item.get("id") or "server")
@@ -2253,24 +2279,37 @@ def generate_new_timeline(
                     scene_index=scene_index,
                     hero_only=False,
                     prefer_3d=True,
-                    prefer_png=True,
+                    prefer_png=False,
+                    exclude_asset_keys=used_repository_asset_keys,
                 )
-                hero_data["repository_source"] = repository_source
+                picked = repo_pick.get("asset") if isinstance(repo_pick.get("asset"), Mapping) else None
+                if picked:
+                    if icon_path:
+                        used_public_icon_paths.add(icon_path)
+                    asset_key = str(picked.get("asset_key") or repository_asset_key(str(picked.get("repository_url") or ""), str(picked.get("path") or "")))
+                    used_repository_asset_keys.add(asset_key)
+                    hero_data["repository_visual_layer"] = True
+                    hero_data["repository_asset_status"] = "matched"
+                    hero_data["repository_asset_match_score"] = int(repo_pick.get("relevance_score") or 0)
+                    hero_data["repository_source"] = str(picked.get("repository_url") or repository_source)
+                    hero_data["public_hero_asset"] = str(picked.get("local_path") or "")
+                    hero_data["public_hero_asset_path"] = str(picked.get("path") or "")
+                    hero_data["repository_asset_key"] = asset_key
+                    hero_data["repository_asset_kind"] = str(picked.get("asset_kind") or picked.get("kind") or "hero")
+                    hero_data["public_hero_source"] = str(picked.get("repository_url") or repository_source)
+                else:
+                    hero_data["repository_visual_layer"] = False
+                    hero_data["repository_asset_status"] = "native_fallback"
+                    hero_data["repository_asset_match_score"] = int(repo_pick.get("relevance_score") or 0)
+                    hero_data["repository_asset_error"] = str(repo_pick.get("error") or "No confidently topic-matched repository artwork was found.")
+                    hero_data["repository_source"] = ""
+                    hero_data["public_hero_source"] = ""
+                    hero_data["public_brand_icon_svg"] = ""
+                    hero_data["public_brand_icon_id"] = ""
+                    hero_data["public_brand_icon_label"] = ""
                 hero_data["repository_sources"] = repository_sources
                 hero_data["repository_assets_found"] = int(repo_pick.get("assets_found") or 0)
-                hero_data["repository_3d_assets_available"] = bool(choose_repository_asset(repository_sources, semantic_query, scene_index=scene_index, hero_only=False).get("assets_found"))
-                if repo_pick.get("asset"):
-                    hero_data["public_hero_asset"] = str(repo_pick["asset"].get("local_path") or "")
-                    hero_data["public_hero_asset_path"] = str(repo_pick["asset"].get("path") or "")
-                    hero_data["repository_asset_kind"] = str(repo_pick["asset"].get("asset_kind") or repo_pick["asset"].get("kind") or "hero")
-                    hero_data["public_hero_source"] = str(repo_pick["asset"].get("repository_url") or repository_source)
-                else:
-                    hero_data["repository_asset_error"] = str(repo_pick.get("error") or "No repository image asset found")
-                    fallback_visual = choose_public_hero(icon_query, scene_index)
-                    hero_data["public_hero_asset"] = str(fallback_visual.get("path") or "")
-                    hero_data["public_hero_asset_path"] = str(fallback_visual.get("file") or "")
-                    hero_data["repository_asset_kind"] = "hero"
-                    hero_data["public_hero_source"] = str(fallback_visual.get("source") or "Bundled public illustration")
+                hero_data["repository_3d_assets_available"] = str(hero_data.get("repository_asset_kind") or "").lower() == "3d"
     for scene in scenes:
         scene["beats"] = structured_scene_beats(scene)
     seed_repo = "|".join(normalize_github_repos((viral_context or {}).get("repository_sources") or (viral_context or {}).get("repository_source")))

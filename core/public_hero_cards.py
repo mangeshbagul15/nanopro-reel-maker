@@ -158,7 +158,14 @@ def choose_public_icon(
 
     excluded = {str(Path(p)) for p in (exclude_paths or set())}
     unused = [candidate for candidate in candidates if str(candidate[3]) not in excluded]
-    available = unused or candidates
+    if unused:
+        available = unused
+    elif exclude_paths is not None:
+        # A reel may have fewer icon variants than scenes. Omit the minor badge
+        # rather than silently repeating the same glyph in every remaining scene.
+        return {"id": item_key, "label": label, "file": "", "path": "", "source": "", "license": "", "category": item_key}
+    else:
+        available = candidates
     if not available:
         return {"id": item_key, "label": label, "file": "", "path": "", "source": "tabler", "license": "MIT", "category": item_key}
 

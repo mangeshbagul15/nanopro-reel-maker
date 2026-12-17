@@ -42,8 +42,13 @@ from core.new_nanopro_flow import (  # noqa: E402
 )
 from core.new_nanopro_renderer import render_fallback_scene_frames, render_new_scene_frames  # noqa: E402
 from core import new_nanopro_renderer as _scene_renderer  # noqa: E402
-from core.public_hero_cards import choose_public_hero, choose_public_icon  # noqa: E402
-from core.repository_assets import choose_repository_asset, normalize_github_repo, normalize_github_repos  # noqa: E402
+from core.public_hero_cards import choose_public_icon  # noqa: E402
+from core.repository_assets import (  # noqa: E402
+    build_scene_asset_query,
+    choose_repository_asset,
+    normalize_github_repos,
+    repository_asset_key,
+)
 from core.renderer import active_encoder_label, last_encoder_label, render_final_reel  # noqa: E402
 from core.subtitles import generate_ass_subtitles  # noqa: E402
 from core.tone_engine import DEFAULT_TONE_KEY, collect_sfx_timeline  # noqa: E402
@@ -341,6 +346,9 @@ def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
                 # layout selected by the dynamic router.
                 "visual_type": str(vd.get("layout") or sc.get("visual_type") or "topic_block"),
                 "visual_mode": str(vd.get("visual_mode") or vd.get("layout") or sc.get("visual_type") or "auto"),
+                "scene_intent": str(vd.get("scene_intent") or sc.get("scene_intent") or ""),
+                "visual_grammar": str(vd.get("visual_grammar") or sc.get("visual_grammar") or ""),
+                "semantic_visual_brief": str(vd.get("semantic_visual_brief") or sc.get("semantic_visual_brief") or ""),
                 "camera_zoom": str(sc.get("camera_zoom") or vd.get("camera_zoom") or ("zoom_in" if idx % 2 else "zoom_out")),
                 "alert_badge": str(vd.get("alert_badge") or vd.get("callout_badge") or ""),
                 "clay_sprite": str(vd.get("clay_sprite") or ""),
@@ -357,6 +365,9 @@ def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "repository_asset_path": str(vd.get("public_hero_asset_path") or ""),
                 "repository_asset_kind": str(vd.get("repository_asset_kind") or "hero"),
                 "repository_asset_query": str(vd.get("repository_asset_query") or ""),
+                "repository_asset_status": str(vd.get("repository_asset_status") or ""),
+                "repository_asset_match_score": int(vd.get("repository_asset_match_score") or 0),
+                "repository_asset_error": str(vd.get("repository_asset_error") or ""),
                 "caption_ui": str(vd.get("caption_ui") or ""),
                 "background": str(vd.get("background") or ""),
                 "font": str(vd.get("font") or ""),
@@ -451,9 +462,8 @@ def render_reel(
     if not scenes:
         raise ValueError("No scenes found in the blueprint. Generate a blueprint first.")
 
-    # Hard render-time guard: an old Streamlit session may retain a blueprint
-    # created before repository-only routing. Never let stale scene data reach
-    # the video renderer when a repository is selected.
+    # Keep the AI storyboard's scene layouts. Resolve only missing public assets
+    # for legacy blueprints; never force every scene into one repository card.
     repository_sources = normalize_github_repos(
         (timeline.get("meta_director") or {}).get("repository_sources")
         or (timeline.get("meta_director") or {}).get("repository_source")
@@ -461,31 +471,27 @@ def render_reel(
     repository_source = repository_sources[0] if repository_sources else ""
     if repository_sources:
         used_public_icon_paths = set()
+        used_repository_asset_keys = set()
+        for existing_scene in scenes:
+            existing_data = existing_scene.get("visual_data") if isinstance(existing_scene.get("visual_data"), dict) else {}
+            existing_path = str(existing_data.get("public_hero_asset_path") or "").strip()
+            existing_repo = str(existing_data.get("repository_source") or "").strip()
+            if existing_path and existing_repo:
+                used_repository_asset_keys.add(repository_asset_key(existing_repo, existing_path))
         for scene_index, scene in enumerate(scenes):
             vd = dict(scene.get("visual_data") or {})
-            semantic_query = str(vd.get("repository_asset_query") or "").strip()
-            if not semantic_query:
-                semantic_query = " ".join(
-                    str(value or "") for value in (
-                        vd.get("title"), vd.get("subtitle"), scene.get("narration"),
-                        " ".join(str(b.get("trigger_text") or b.get("callout_text") or "") for b in (scene.get("beats") or []) if isinstance(b, dict)),
-                    )
-                ).strip() or str(timeline.get("topic") or "")
+            # Old renderers wrote this override into the timeline. Restore the
+            # native scene layout when that legacy flag is present.
+            was_repository_only = bool(vd.pop("repository_only_cards", False))
+            if was_repository_only and str(vd.get("visual_mode") or "").lower() == "public_hero_all" and vd.get("layout"):
+                vd.pop("visual_mode", None)
+            semantic_query = build_scene_asset_query(scene, str(timeline.get("topic") or ""))
             icon_query = " ".join(
                 str(value or "") for value in (
-                    scene.get("title"), vd.get("title"),
-                    scene.get("subtitle"), vd.get("subtitle"),
-                    scene.get("semantic_visual_brief"), vd.get("semantic_visual_brief"),
+                    scene.get("title"), vd.get("title"), scene.get("subtitle"),
+                    vd.get("subtitle"), vd.get("semantic_visual_brief"),
                 )
             ).strip() or semantic_query
-            pick = choose_repository_asset(
-                repository_sources,
-                semantic_query,
-                scene_index=scene_index,
-                hero_only=False,
-                prefer_3d=True,
-                prefer_png=True,
-            )
             existing_icon = str(vd.get("public_brand_icon_svg") or "")
             if Path(existing_icon).suffix.lower() == ".svg" and Path(existing_icon).is_file() and existing_icon not in used_public_icon_paths:
                 icon_item = {
@@ -496,31 +502,63 @@ def render_reel(
             else:
                 icon_item = choose_public_icon(icon_query, scene_index, exclude_paths=used_public_icon_paths)
             icon_path = str(icon_item.get("path") or "")
-            if icon_path:
-                used_public_icon_paths.add(icon_path)
             vd["public_brand_icon_svg"] = icon_path
-            vd["public_brand_icon_id"] = str(icon_item.get("id") or "server")
-            vd["public_brand_icon_label"] = str(icon_item.get("label") or "Server")
-            vd["public_hero_render_format"] = "png"
-            vd["visual_mode"] = "public_hero_all"
-            vd["repository_only_cards"] = True
-            vd["repository_source"] = repository_source
+            vd["public_brand_icon_id"] = str(icon_item.get("id") or "")
+            vd["public_brand_icon_label"] = str(icon_item.get("label") or "")
             vd["repository_sources"] = repository_sources
-            vd["repository_asset_query"] = semantic_query[:700]
-            vd["public_hero_label"] = "REPOSITORY HERO CARD"
-            vd["repository_assets_found"] = int(pick.get("assets_found") or 0)
-            if pick.get("asset"):
-                vd["public_hero_asset"] = str(pick["asset"].get("local_path") or "")
-                vd["public_hero_asset_path"] = str(pick["asset"].get("path") or "")
-                vd["repository_asset_kind"] = str(pick["asset"].get("asset_kind") or pick["asset"].get("kind") or "hero")
-                vd["public_hero_source"] = str(pick["asset"].get("repository_url") or repository_source)
-            else:
-                vd["repository_asset_error"] = str(pick.get("error") or "No repository image asset found")
-                fallback_visual = choose_public_hero(icon_query, scene_index)
-                vd["public_hero_asset"] = str(fallback_visual.get("path") or "")
-                vd["public_hero_asset_path"] = str(fallback_visual.get("file") or "")
-                vd["repository_asset_kind"] = "hero"
-                vd["public_hero_source"] = str(fallback_visual.get("source") or "Bundled public illustration")
+            vd["repository_asset_query"] = semantic_query[:900]
+
+            selected_path = str(vd.get("public_hero_asset") or "").strip()
+            selection_is_current = (
+                str(vd.get("repository_asset_status") or "") in {"matched", "native_fallback"}
+                and (not selected_path or Path(selected_path).is_file())
+            )
+            if not selection_is_current:
+                pick = choose_repository_asset(
+                    repository_sources,
+                    semantic_query,
+                    scene_index=scene_index,
+                    hero_only=False,
+                    prefer_3d=True,
+                    prefer_png=False,
+                    exclude_asset_keys=used_repository_asset_keys,
+                )
+                picked = pick.get("asset") if isinstance(pick.get("asset"), dict) else None
+                vd["repository_assets_found"] = int(pick.get("assets_found") or 0)
+                vd["repository_asset_match_score"] = int(pick.get("relevance_score") or 0)
+                if picked:
+                    if icon_path:
+                        used_public_icon_paths.add(icon_path)
+                    asset_key = str(picked.get("asset_key") or repository_asset_key(str(picked.get("repository_url") or ""), str(picked.get("path") or "")))
+                    used_repository_asset_keys.add(asset_key)
+                    vd["public_hero_asset"] = str(picked.get("local_path") or "")
+                    vd["public_hero_asset_path"] = str(picked.get("path") or "")
+                    vd["repository_asset_key"] = asset_key
+                    vd["repository_asset_kind"] = str(picked.get("asset_kind") or picked.get("kind") or "hero")
+                    vd["repository_source"] = str(picked.get("repository_url") or repository_source)
+                    vd["public_hero_source"] = vd["repository_source"]
+                    vd["repository_asset_status"] = "matched"
+                    vd["repository_asset_error"] = ""
+                    vd["repository_visual_layer"] = True
+                else:
+                    vd["public_hero_asset"] = ""
+                    vd["public_hero_asset_path"] = ""
+                    vd["repository_source"] = ""
+                    vd["public_hero_source"] = ""
+                    vd["public_brand_icon_svg"] = ""
+                    vd["public_brand_icon_id"] = ""
+                    vd["public_brand_icon_label"] = ""
+                    vd["repository_asset_status"] = "native_fallback"
+                    vd["repository_asset_error"] = str(pick.get("error") or "No confidently topic-matched repository artwork was found.")
+                    vd["repository_visual_layer"] = False
+            elif selected_path:
+                if icon_path:
+                    used_public_icon_paths.add(icon_path)
+                selected_repo = str(vd.get("repository_source") or repository_source)
+                asset_path = str(vd.get("public_hero_asset_path") or "")
+                if asset_path:
+                    used_repository_asset_keys.add(repository_asset_key(selected_repo, asset_path))
+                vd["repository_visual_layer"] = True
             scene["visual_data"] = vd
         timeline["scenes"] = scenes
 

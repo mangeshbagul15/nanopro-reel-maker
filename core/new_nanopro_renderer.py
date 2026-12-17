@@ -150,6 +150,8 @@ def _scene_public_icon_path(visual_data: Mapping[str, Any], topic: str, scene_in
     candidate = str(visual_data.get("public_brand_icon_svg") or "").strip()
     if Path(candidate).suffix.lower() == ".svg" and Path(candidate).is_file():
         return candidate
+    if "public_brand_icon_svg" in visual_data:
+        return ""
     icon_query = " ".join(
         str(value or "") for value in (
             visual_data.get("title"), visual_data.get("subtitle"),
@@ -1084,7 +1086,7 @@ def _repository_vfx_card(
     d.text((margin_x+34, top+29), _fit_pixels(d, badge, badge_font, badge_w-20, 32), fill=(*accent2, 255), font=badge_font)
     icon_path = str(brand_icon_path or "")
     if Path(icon_path).suffix.lower() != ".svg" or not Path(icon_path).is_file():
-        icon_path = str(choose_public_icon(title, max(0, int(scene_idx) - 1)).get("path") or "")
+        icon_path = ""
     brand_art = _raster_svg(icon_path, max(18, int(width * .048)), max(18, int(width * .048)), tint="#F1F5F9") if icon_path else None
     if brand_art is not None:
         brand_label = str(brand_label or "").strip()[:16]
@@ -4601,15 +4603,16 @@ def _render_topic_stage(
 
     repo_asset = str(vd.get("public_hero_asset") or "").strip()
     if vd.get("repository_visual_layer") and repo_asset:
-        # A single compact card holds both the repository raster visual and its
-        # topic-matched SVG brand mark; the scene's native layout remains intact.
-        thumb_size = max(32, int(width * .095))
+        # Keep the native scene diagram while giving a relevant repository
+        # illustration enough area to read as a real visual layer, not a tiny icon.
+        thumb_width = max(96, int(width * .27))
+        thumb_height = max(72, int(height * .115))
         icon_size = max(18, int(width * .045))
         pad, gap = max(5, int(width * .008)), max(5, int(width * .008))
-        card_w = thumb_size + icon_size + gap + pad * 2
-        card_h = max(thumb_size, icon_size) + pad * 2
+        card_w = thumb_width + icon_size + gap + pad * 2
+        card_h = max(thumb_height, icon_size) + pad * 2
         card_x = width - inner - card_w
-        card_y = int(height * .715 + math.sin(2 * math.pi * p) * height * .003)
+        card_y = int(height * .708 + math.sin(2 * math.pi * p) * height * .003)
         pulse_alpha = int(130 + 90 * (0.5 + 0.5 * math.sin(2 * math.pi * p)))
         img = _clay_card(
             img,
@@ -4623,16 +4626,20 @@ def _render_topic_stage(
         )
         is_repo_3d = str(vd.get("repository_asset_kind") or "").lower() == "3d"
         if is_repo_3d:
-            repo_art = _repository_3d_preview(repo_asset, thumb_size - 4, thumb_size - 4, p, a1)
+            repo_art = _repository_3d_preview(repo_asset, thumb_width - 4, thumb_height - 4, p, a1)
         else:
-            repo_art = _repository_raster_asset(repo_asset, thumb_size - 4, thumb_size - 4)
+            repo_art = _repository_raster_asset(repo_asset, thumb_width - 4, thumb_height - 4)
         if repo_art is not None:
-            repo_art.thumbnail((thumb_size - 4, thumb_size - 4), Image.Resampling.LANCZOS)
-            img = _paste_scaled(img, repo_art, card_x + pad + thumb_size // 2, card_y + card_h // 2, target_w=thumb_size - 4)
+            repo_art.thumbnail((thumb_width - 4, thumb_height - 4), Image.Resampling.LANCZOS)
+            art_x = card_x + pad + thumb_width // 2
+            art_y = card_y + pad + thumb_height // 2
+            img = img.convert("RGBA")
+            img.alpha_composite(repo_art, (int(art_x - repo_art.width / 2), int(art_y - repo_art.height / 2)))
+            d = ImageDraw.Draw(img)
         public_icon_path = _scene_public_icon_path(vd, str(vd.get("topic") or title), scene_idx - 1)
         public_icon = _raster_svg(public_icon_path, icon_size, icon_size, tint="#F1F5F9") if public_icon_path else None
         if public_icon is not None:
-            icon_x = card_x + pad + thumb_size + gap
+            icon_x = card_x + pad + thumb_width + gap
             img = _clay_card(img, (icon_x - 3, card_y + pad - 3, icon_x + icon_size + 3, card_y + pad + icon_size + 3), (18, 30, 52), a1, _shade(a1, .48), radius=10, depth=2, shadow_blur=3)
             img = _paste_scaled(img, public_icon, icon_x + icon_size // 2, card_y + card_h // 2, target_w=icon_size)
 

@@ -833,19 +833,38 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
         ico = icons.get(role, "◆")
         repo_label = str(r.get("repository_source") or "").strip()
         repo_asset = str(r.get("repository_asset_path") or "").strip()
+        repo_status = str(r.get("repository_asset_status") or "").strip()
         repo_kind = "3D" if str(r.get("repository_asset_kind") or "").lower() == "3d" else "2D"
-        repo_line = (
+        if repo_status == "native_fallback":
+            repo_line = (
+                '<div class="np-scene-repo"><span class="np-repo-badge">TOPIC MATCH</span> '
+                f'<b>NanoPro scene retained</b> · {esc(trunc(r.get("repository_asset_error") or "No relevant repository art found", 120))}</div>'
+            )
+        elif repo_label or repo_asset:
+            repo_line = (
             f'<div class="np-scene-repo">'
             f'<span class="np-repo-badge">SOURCE REPO</span> '
             f'<b>{esc(repo_label or "Repository asset not selected")}</b>'
             f' <span class="np-repo-kind np-repo-kind-{repo_kind.lower()}">{repo_kind}</span>'
+            f' <span class="np-repo-kind">FIT {int(r.get("repository_asset_match_score") or 0)}</span>'
             + (f' <span class="np-repo-asset">ASSET <code>{esc(repo_asset)}</code></span>' if repo_asset else "")
             + "</div>"
-        ) if (repo_label or repo_asset) else ""
+            )
+        else:
+            repo_line = ""
         if "test" in (r.get("title", "") + r.get("visual_type", "")).lower():
             ico = "🧪"
         _title = esc(str(r.get("title") or "").replace("\n", " "))
         _narr = esc(trunc(r.get("narration"), 110)).replace("\n", " ")
+        visual_brief = str(r.get("semantic_visual_brief") or "").strip()
+        visual_grammar = " · ".join(
+            value for value in (str(r.get("scene_intent") or "").strip(), str(r.get("visual_grammar") or "").strip()) if value
+        )
+        visual_label = f'{esc(visual_grammar)} · ' if visual_grammar else ""
+        visual_plan_line = (
+            '<div class="np-scene-line"><span class="np-k">VISUAL PLAN:</span> '
+            f'<span>{visual_label}{esc(trunc(visual_brief, 180))}</span></div>'
+        ) if visual_brief else ""
         out.append(
             f'<div class="np-scene">\n'
             f'<div class="np-thumb">{ico}</div>\n'
@@ -854,6 +873,7 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
             f'<span class="np-role np-role-{esc(role)}">{esc(role)}</span></div>\n'
             f'<div class="np-scene-line"><span class="np-k">⏱ {fmt(r.get("start_time"))}-{fmt(end)}s</span> '
             f'<span class="np-k">🎙 Voiceover:</span> <span>{_narr}</span></div>\n'
+            f'{visual_plan_line}'
             f'{repo_line}'
             f'<div class="np-scene-meta"><span class="np-k">⚙ {esc(r.get("engine"))}</span> '
             f'<span class="np-k">▦ {esc(r.get("visual_type"))}</span> '
@@ -1910,17 +1930,17 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
     )
     if actual_repos != wanted_repos:
         return "repository_source_changed"
-    # A blueprint from the first repository implementation contains the URL
-    # but only applies the repository asset to scene 1. Force one rebuild so
-    # the additive repository layer reaches every scene before rendering.
+    # Rebuild old blueprints that do not have a per-scene repository decision.
     if str(repository_val or "").strip():
         scenes = tl.get("scenes") or []
-        strict_count = sum(
-            1 for sc in scenes
-            if bool((sc.get("visual_data") or {}).get("repository_visual_layer"))
-            and bool((sc.get("visual_data") or {}).get("public_hero_asset") or (sc.get("visual_data") or {}).get("repository_asset_error"))
-            and set(normalize_github_repos((sc.get("visual_data") or {}).get("repository_sources") or (sc.get("visual_data") or {}).get("repository_source"))) == set(wanted_repos)
-        )
+        strict_count = 0
+        for sc in scenes:
+            data = sc.get("visual_data") or {}
+            matched_asset = bool(data.get("repository_visual_layer") and data.get("public_hero_asset_path"))
+            explicit_fallback = str(data.get("repository_asset_status") or "") == "native_fallback" and bool(data.get("repository_asset_error"))
+            same_sources = set(normalize_github_repos(data.get("repository_sources") or data.get("repository_source"))) == set(wanted_repos)
+            if (matched_asset or explicit_fallback) and same_sources:
+                strict_count += 1
         if strict_count != len(scenes):
             return "repository_layer_incomplete"
     scenes_list = tl.get("scenes") or []
@@ -1930,6 +1950,8 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
     hero_wanted = bool(hero_toggle) or bool(str(repository_val or "").strip())
     hero_present = any(
         str((sc.get("visual_data") or {}).get("visual_mode") or "").startswith("public_hero_")
+        or bool((sc.get("visual_data") or {}).get("repository_visual_layer"))
+        or str((sc.get("visual_data") or {}).get("repository_asset_status") or "") == "native_fallback"
         for sc in scenes_list
     )
     if hero_wanted != hero_present:

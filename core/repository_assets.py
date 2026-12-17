@@ -13,13 +13,18 @@ import urllib.parse
 import urllib.request
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterable, List, Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 CACHE_DIR = BASE_DIR / "assets" / "repository_cache"
 _ALLOWED = {".svg", ".png", ".jpg", ".jpeg", ".webp", ".glb", ".gltf", ".fbx", ".obj"}
 _HERO_ALLOWED = {".svg", ".png", ".jpg", ".jpeg", ".webp"}
 _THREE_D_ALLOWED = {".glb", ".gltf", ".fbx", ".obj"}
+_GENERIC_ASSET_TERMS = {
+    "a", "an", "and", "app", "architecture", "asset", "card", "concept", "data",
+    "diagram", "event", "flow", "image", "model", "node", "pipeline", "process",
+    "real", "reel", "scene", "server", "system", "the", "visual", "workflow",
+}
 
 
 def normalize_github_repo(value: str) -> str:
@@ -152,9 +157,12 @@ _DOC_PATH_HINTS = (
 
 def _topic_tokens(topic: str) -> set[str]:
     raw = str(topic or "").lower()
-    tokens = set(re.findall(r"[a-z0-9]+", raw))
+    raw_tokens = set(re.findall(r"[a-z0-9]+", raw))
+    tokens = set(raw_tokens)
     for key, aliases in _TOPIC_ALIASES.items():
-        if key in raw or any(token in raw for token in aliases):
+        key_tokens = set(re.findall(r"[a-z0-9]+", key))
+        specific_aliases = aliases - _GENERIC_ASSET_TERMS
+        if (key_tokens and key_tokens.issubset(raw_tokens)) or bool(raw_tokens & specific_aliases):
             tokens.update(aliases)
     return tokens
 
@@ -170,20 +178,78 @@ def _is_model_path(item: Dict[str, str]) -> bool:
     return Path(str(item.get("path") or "")).suffix.lower() in _THREE_D_ALLOWED or item.get("kind") == "3d"
 
 
-def _asset_relevance(path: str, topic: str) -> tuple[int, int]:
-    """Return (topic score, unrelated/doc penalty) from the asset path only.
+def repository_asset_key(repository_url: str, path: str) -> str:
+    """Return a stable per-repository key suitable for reel-level de-duplication."""
+    normalized_path = "/".join(part for part in str(path or "").replace("\\", "/").split("/") if part)
+    return f"{normalize_github_repo(repository_url).lower()}|{normalized_path.lower()}"
 
-    Topic words are matched as substrings so ``sql`` matches ``mysql``/
-    ``postgresql`` artwork, and documentation/demo files are penalised so they
-    never win over real product or diagram assets.
+
+def build_scene_asset_query(scene: Dict[str, Any], topic: str = "") -> str:
+    """Build a focused search query from one scene's semantic blueprint fields."""
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    parts: List[str] = []
+    for value in (
+        data.get("semantic_visual_brief"),
+        scene.get("semantic_visual_brief"),
+        data.get("title"), scene.get("title"),
+        data.get("subtitle"), scene.get("subtitle"),
+        data.get("scene_intent"), scene.get("scene_intent"),
+        data.get("visual_grammar"), scene.get("visual_grammar"),
+    ):
+        text = str(value or "").strip()
+        if text:
+            parts.append(text)
+    blocks = data.get("blocks") or scene.get("blocks") or []
+    if isinstance(blocks, (list, tuple)):
+        for block in blocks[:6]:
+            label = block.get("label") if isinstance(block, dict) else block
+            if str(label or "").strip():
+                parts.append(str(label).strip())
+    flow = data.get("data_flow") if isinstance(data.get("data_flow"), dict) else {}
+    nodes = flow.get("nodes") or data.get("nodes") or []
+    if isinstance(nodes, (list, tuple)):
+        for node in nodes[:6]:
+            if isinstance(node, dict):
+                parts.extend(str(node.get(key) or "").strip() for key in ("label", "payload", "role"))
+    beats = scene.get("beats") or data.get("beats") or []
+    if isinstance(beats, (list, tuple)):
+        for beat in beats[:4]:
+            if isinstance(beat, dict):
+                parts.extend(str(beat.get(key) or "").strip() for key in ("callout_text", "visual_hint"))
+    narration = str(scene.get("narration") or "").strip()
+    if narration:
+        parts.append(narration)
+    if not parts and str(topic or "").strip():
+        parts.append(str(topic).strip())
+    seen: set[str] = set()
+    unique = []
+    for part in parts:
+        normalized = re.sub(r"\s+", " ", part).strip()
+        key = normalized.casefold()
+        if normalized and key not in seen:
+            seen.add(key)
+            unique.append(normalized)
+    return " | ".join(unique)[:900]
+
+
+def _asset_relevance(path: str, topic: str) -> tuple[int, int]:
+    """Return (topic score, penalty), requiring a real path-token match.
+
+    Direct scene terms outweigh broad aliases. Substring matches are avoided so
+    ``data`` cannot accidentally match ``database`` or ``sql`` match ``mysql``.
     """
-    lower = str(path or "").lower()
-    words = set(re.findall(r"[a-z0-9]+", lower))
-    tokens = _topic_tokens(topic)
-    positive = sum(1 for token in tokens if len(token) > 2 and token in lower)
-    penalty = sum(1 for group in _UNRELATED_GROUPS.values() if words & group)
+    path_tokens = set(re.findall(r"[a-z0-9]+", str(path or "").lower()))
+    raw_tokens = set(re.findall(r"[a-z0-9]+", str(topic or "").lower()))
+    direct_tokens = raw_tokens - _GENERIC_ASSET_TERMS
+    expanded_tokens = _topic_tokens(topic) - raw_tokens - _GENERIC_ASSET_TERMS
+    direct_matches = direct_tokens & path_tokens
+    alias_matches = expanded_tokens & path_tokens
+    positive = 4 * len(direct_matches) + len(alias_matches)
+    penalty = sum(1 for group in _UNRELATED_GROUPS.values() if path_tokens & group)
     if _is_doc_path(path):
         penalty += 3
+    if path_tokens & {"logo", "logos", "avatar", "avatars", "brand", "branding", "social", "preview"}:
+        penalty += 2
     return positive, penalty
 
 
@@ -194,13 +260,14 @@ def choose_repository_asset(
     hero_only: bool = True,
     prefer_3d: bool = False,
     prefer_png: bool = False,
+    exclude_asset_keys: Optional[Iterable[str]] = None,
 ) -> Dict[str, Any]:
     """Choose and cache a stable repository asset based on repo + topic + scene.
 
     Repository-card mode can include real 3D model files. When ``prefer_3d`` is
-    enabled, a supported model wins deterministic ties. ``prefer_png`` first
-    narrows to topic-ranked PNG artwork when any PNG exists, with all existing
-    SVG/image/3D choices retained as a fallback for repositories without PNGs.
+    enabled, a supported model receives deterministic tie priority. ``prefer_png``
+    is only a tie preference; it cannot override semantic relevance or remove
+    an otherwise better-matched SVG/3D candidate.
     """
     repositories = normalize_github_repos(repo_url)
     if not repositories:
@@ -213,14 +280,14 @@ def choose_repository_asset(
                 candidates.append({**asset, "repository_url": discovered.get("repo_url") or ""})
     if not candidates:
         return {"repo_url": "|".join(repositories), "error": next((d.get("error") for d in discovered_all if d.get("error")), "No supported visual assets found."), "asset": None, "assets_found": 0}
-    if prefer_png:
-        png_candidates = [
+    excluded = {str(key or "").strip().lower() for key in (exclude_asset_keys or ()) if str(key or "").strip()}
+    if excluded:
+        candidates = [
             item for item in candidates
-            if Path(str(item.get("path") or "")).suffix.lower() == ".png"
-            and not _is_doc_path(str(item.get("path") or ""))
+            if repository_asset_key(str(item.get("repository_url") or ""), str(item.get("path") or "")) not in excluded
         ]
-        if png_candidates:
-            candidates = png_candidates
+    if not candidates:
+        return {"repo_url": "|".join(repositories), "error": "No unused repository visual assets remain for this reel.", "asset": None, "assets_found": 0}
     # Drop documentation/demo/test files first so real product or diagram
     # artwork is never beaten by a README/screenshot asset.
     doc_free = [item for item in candidates if not _is_doc_path(str(item.get("path") or ""))]
@@ -235,30 +302,44 @@ def choose_repository_asset(
         # A logo/brand repository only helps when the topic names a brand;
         # otherwise its brand icons are unrelated artwork and must not win.
         brand_only = brand_repo and positive == 0
+        icon_repo = any(hint in repo_name for hint in ("lucide", "simple-icons", "skill-icons", "tabler-icons", "heroicons", "icon-pack"))
+        # Icon collections are useful as small node marks, not as a scene's main artwork.
+        if icon_repo or Path(path).stem.lower().endswith(("-icon", "_icon")) or Path(path).stem.lower() in {"icon", "logo", "avatar", "brand"}:
+            penalty += 4
         scored.append((item, positive, penalty, brand_only))
     content = [row for row in scored if not row[3]]
     if content:
         scored = content
     best_positive = max(row[1] for row in scored)
-    if best_positive > 0:
-        # When the repository contains topic-named files, never select an
-        # unrelated family merely because a hash landed on it.
-        ranked = [row for row in scored if row[1] == best_positive]
-    else:
-        # Generic illustration repositories often have no Kafka/API filename.
-        # Prefer neutral illustrations over obvious account/e-commerce artwork.
-        lowest_penalty = min(row[2] for row in scored)
-        ranked = [row for row in scored if row[2] == lowest_penalty]
-        if prefer_3d:
-            model_ranked = [row for row in ranked if _is_model_path(row[0])]
-            if model_ranked:
-                ranked = model_ranked
-    # Keep both formats eligible for topic-specific matches, but make a model
-    # win deterministic ties so 3D cards are actually exercised.
+    # Do not turn a no-match into a random-looking stock image. Let the native
+    # scene renderer handle the visual when the repositories have no strong fit.
+    if best_positive < 4:
+        return {
+            "repo_url": "|".join(repositories),
+            "error": "No confidently topic-matched repository artwork was found.",
+            "asset": None,
+            "assets_found": len(candidates),
+            "relevance_score": best_positive,
+        }
+    relevant = [row for row in scored if row[1] >= 4]
+    top_score = max(row[1] - row[2] for row in relevant)
+    if top_score < 3:
+        return {
+            "repo_url": "|".join(repositories),
+            "error": "The only topic-matched repository files are generic icons or preview artwork.",
+            "asset": None,
+            "assets_found": len(candidates),
+            "relevance_score": best_positive,
+        }
+    ranked = [row for row in relevant if row[1] - row[2] == top_score]
+    # Format and 3D preferences break ties only; they can never displace a
+    # stronger scene-specific match or force a PNG over a relevant SVG.
     ranked.sort(
         key=lambda row: (
             0 if prefer_3d and _is_model_path(row[0]) else 1,
+            0 if prefer_png and Path(str(row[0].get("path") or "")).suffix.lower() == ".png" else 1,
             str(row[0].get("path") or "").lower(),
+            str(row[0].get("repository_url") or "").lower(),
         )
     )
     digest = hashlib.sha256(f"{'|'.join(repositories)}|{str(topic).strip().lower()}|{int(scene_index)}".encode()).hexdigest()
@@ -273,7 +354,9 @@ def choose_repository_asset(
         "asset": {
             **item,
             "local_path": local_path,
+            "asset_key": repository_asset_key(str(item.get("repository_url") or ""), str(item.get("path") or "")),
             "asset_kind": "3d" if Path(str(item.get("path") or "")).suffix.lower() in _THREE_D_ALLOWED or item.get("kind") == "3d" else "hero",
         },
         "assets_found": len(candidates),
+        "relevance_score": best_positive,
     }
