@@ -2023,12 +2023,7 @@ def _render_live_preview() -> None:
     if status == "running":
         st.info(f"Rendering in background · {job.get('stage', 'render')} · {job.get('message', '')}")
         st.progress(int(job.get("progress") or 0))
-        live_timeline = job.get("timeline") or st.session_state.get("timeline")
-        live_rows = rows_from_timeline(live_timeline)
-        if live_rows:
-            rendered = sum(1 for i in range(1, len(live_rows) + 1) if first_frame(i) is not None)
-            st.caption(f"Preview ready: {rendered}/{len(live_rows)} scenes · final MP4 is still rendering")
-            st.markdown(scene_gallery_html(live_rows, len(live_rows), None), unsafe_allow_html=True)
+        st.caption("Preview images are being prepared and will be shown together after the final MP4 is ready.")
         return
     if status == "error":
         st.error(str(job.get("error") or "Render failed"))
