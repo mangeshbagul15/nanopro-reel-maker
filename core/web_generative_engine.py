@@ -1272,11 +1272,13 @@ def render_web_generative_frames(
     if not ok:
         return None
 
-    eff_fps = max(15, int(fps or VIDEO_FPS))
+    requested_fps = int(fps or VIDEO_FPS)
+    preview_only = requested_fps <= 1
+    eff_fps = max(1, requested_fps) if preview_only else max(15, requested_fps)
     eff_scale = max(1.0, float(res_scale or 1.0))
     ext = "png" if str(frame_ext or "jpg").lower() == "png" else "jpg"
     duration = max(1.5, float(scene.get("duration", 5.0)))
-    total_frames = max(15, round(duration * eff_fps))
+    total_frames = 1 if preview_only else max(15, round(duration * eff_fps))
     spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
     canvas_w = spec.get("width", VIDEO_WIDTH)
     canvas_h = spec.get("height", VIDEO_HEIGHT)
@@ -1348,7 +1350,7 @@ def render_web_generative_frames(
         pace_boost = max(0.96, min(1.06, wps / 2.95))
 
         for f in range(total_frames):
-            lin_p = f / max(1, total_frames - 1)
+            lin_p = 0.5 if preview_only else f / max(1, total_frames - 1)
             cur_t = sc_start + lin_p * duration
             energy = 0.55
             word_p = lin_p
