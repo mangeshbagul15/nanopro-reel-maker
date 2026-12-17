@@ -2140,16 +2140,10 @@ def _render_live_preview() -> None:
         elif audio_ready:
             st.caption(f"Voice track ready · {esc(job.get('audio_status') or 'audio generated')}")
         if live_rows:
-            show_live_frames = st.toggle(
-                "Show live scene images (uses extra render time)",
-                value=False,
-                key=f"np_live_image_preview_{job_id}",
+            st.caption(
+                f"Live image previews are disabled for faster rendering · "
+                f"{rendered}/{len(live_rows)} scenes complete. The scene gallery appears when the reel is ready."
             )
-            if show_live_frames:
-                st.caption(f"Live scene images · {rendered}/{len(live_rows)} scenes complete")
-                st.markdown(scene_gallery_html(live_rows, len(live_rows), None, frames_after=job_started_at), unsafe_allow_html=True)
-            else:
-                st.caption(f"Live image previews are off for faster rendering · {rendered}/{len(live_rows)} scenes complete")
         recent_logs = list(job.get("logs") or [])[-6:]
         if recent_logs:
             with st.expander("Recent render events", expanded=False):
