@@ -1950,6 +1950,33 @@ def _friendly_stage(stage: str) -> str:
     return _STAGE_LABELS.get(key, key.replace("_", " ").title() or "Rendering")
 
 
+def _render_started_at(job: Dict[str, Any], job_id: str, now: Optional[float] = None) -> float:
+    """Return a stable start time, even for jobs saved by an older app version."""
+    now = time.time() if now is None else float(now)
+    clock_key = f"_np_render_started_at_{job_id}"
+    remembered = st.session_state.get(clock_key)
+    candidates = (job.get("started_at"), job.get("created_at"), remembered, job.get("last_update_at"))
+    started_at = None
+    for candidate in candidates:
+        try:
+            value = float(candidate)
+        except (TypeError, ValueError):
+            continue
+        if 0 < value <= now:
+            started_at = value
+            break
+    if started_at is None:
+        started_at = now
+    # Keep the earliest valid timestamp for this job across Streamlit reruns.
+    if remembered:
+        try:
+            started_at = min(started_at, float(remembered))
+        except (TypeError, ValueError):
+            pass
+    st.session_state[clock_key] = started_at
+    return started_at
+
+
 def _active_render_job() -> Optional[Dict[str, Any]]:
     """Snapshot of the in-flight render job, or None when nothing is running."""
     job_id = st.session_state.get("np_async_render_job")
@@ -2009,7 +2036,7 @@ def _start_async_render(
             "status": "running", "progress": 0, "stage": "starting",
             "message": "Starting render…", "logs": [], "result": None,
             "timeline": timeline_value, "error": "",
-            "started_at": time.time(), "stage_started_at": time.time(),
+            "started_at": time.time(), "created_at": time.time(), "stage_started_at": time.time(),
             "last_update_at": time.time(), "completed_scenes": 0,
             "total_scenes": len(rows_from_timeline(timeline_value)),
         }
@@ -2117,15 +2144,16 @@ def _render_live_preview() -> None:
         live_timeline = job.get("timeline") or st.session_state.get("timeline")
         live_rows = rows_from_timeline(live_timeline)
         total_scenes = int(job.get("total_scenes") or len(live_rows) or 0)
-        job_started_at = float(job.get("started_at") or time.time())
+        now = time.time()
+        job_started_at = _render_started_at(job, str(job_id), now)
         rendered = min(total_scenes, int(job.get("completed_scenes") or 0))
         pct = max(0, min(100, int(job.get("progress") or 0)))
-        elapsed = max(0.0, time.time() - float(job.get("started_at") or time.time()))
+        elapsed = max(0.0, now - job_started_at)
         stage_label = _friendly_stage(str(job.get("stage") or ""))
         eta_txt = f"~{_fmt_clock(elapsed * (100 - pct) / pct)} left" if pct >= 6 else "estimating…"
         scenes_txt = f"{rendered}/{total_scenes} scenes rendered" if total_scenes else "preparing scenes…"
-        last_update_age = max(0.0, time.time() - float(job.get("last_update_at") or job_started_at))
-        stage_elapsed = max(0.0, time.time() - float(job.get("stage_started_at") or job_started_at))
+        last_update_age = max(0.0, now - float(job.get("last_update_at") or job_started_at))
+        stage_elapsed = max(0.0, now - float(job.get("stage_started_at") or job_started_at))
         frame_current = int(job.get("frame_current") or 0)
         frame_total = int(job.get("frame_total") or 0)
         active_scene = int(job.get("active_scene") or 0)
