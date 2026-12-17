@@ -2020,23 +2020,23 @@ center, right = st.columns([2.25, 1.35], gap="medium")
 with center:
     _cur_var_run = int(((timeline or {}).get("meta_director") or {}).get("variation_run") or 0)
     _var_chip = f'<span class="np-chip">Variation #{_cur_var_run}</span>' if _cur_var_run > 0 else ""
+    _chips_3d = f'<span class="np-chip ok">{repository_3d_card_count} 3D Repo Cards</span>' if repository_3d_card_count else ""
     st.markdown(
-        f'''<div class="np-topbar">
-  <div class="np-crumbs"><span class="np-crumb-muted">Projects</span><span class="np-sep">/</span>
-  <span class="np-crumb-muted">{esc(live_project.get("workspace", "Projects"))}</span><span class="np-sep">/</span>
-  <span class="np-crumb-muted">{esc(live_project.get("brand", "@MangeshDataAI"))}</span><span class="np-sep">/</span>
-  <span class="np-crumb-active">{esc(live_project.get("name") or topic_project_name(topic))}</span></div>
-  <div class="np-chips">
-    <span class="np-chip">{len(rows)} Scenes</span>
-    <span class="np-chip">{hero_card_count} Main Visual / Hero Cards</span>
-    {f'<span class="np-chip ok">{repository_3d_card_count} 3D Repo Cards</span>' if repository_3d_card_count else ''}
-    <span class="np-chip">{total_duration:.1f}s</span>
-    {_var_chip}
-    <span class="np-chip">{res_label}</span>
-    <span class="np-chip ok"><i></i>FFmpeg Render Ready</span>
-    <span class="np-chip">Manifest: {manifest.get("total_indexed", len(manifest.get("assets", [])))} Assets</span>
-  </div>
-</div>''',
+        f'<div class="np-topbar">'
+        f'<div class="np-crumbs"><span class="np-crumb-muted">Projects</span><span class="np-sep">/</span>'
+        f'<span class="np-crumb-muted">{esc(live_project.get("workspace", "Projects"))}</span><span class="np-sep">/</span>'
+        f'<span class="np-crumb-muted">{esc(live_project.get("brand", "@MangeshDataAI"))}</span><span class="np-sep">/</span>'
+        f'<span class="np-crumb-active">{esc(live_project.get("name") or topic_project_name(topic))}</span></div>'
+        f'<div class="np-chips">'
+        f'<span class="np-chip">{len(rows)} Scenes</span>'
+        f'<span class="np-chip">{hero_card_count} Main Visual / Hero Cards</span>'
+        f'{_chips_3d}'
+        f'<span class="np-chip">{total_duration:.1f}s</span>'
+        f'{_var_chip}'
+        f'<span class="np-chip">{res_label}</span>'
+        f'<span class="np-chip ok"><i></i>FFmpeg Render Ready</span>'
+        f'<span class="np-chip">Manifest: {manifest.get("total_indexed", len(manifest.get("assets", [])))} Assets</span>'
+        f'</div></div>',
         unsafe_allow_html=True,
     )
 
