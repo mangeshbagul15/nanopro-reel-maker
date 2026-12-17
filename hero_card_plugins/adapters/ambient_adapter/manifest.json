@@ -1,0 +1,50 @@
+{
+  "adapter_id": "ambient_micro_motion",
+  "name": "Ambient micro-motion",
+  "source_repo": "https://github.com/animate-css/animate.css",
+  "repo_inspirations": [
+    "Restrained ambient motion principles"
+  ],
+  "license": "MIT",
+  "version": "offline-css-1.0",
+  "attribution": "Self-contained deterministic particle treatment; no upstream code is bundled.",
+  "capabilities": [
+    "transparent_ambient_layer",
+    "deterministic_particles",
+    "subordinate_motion",
+    "safe_zone_aware"
+  ],
+  "best_for_intents": [
+    "ambient",
+    "background",
+    "context",
+    "micro motion",
+    "atmosphere"
+  ],
+  "dimension_mode": "2d",
+  "input_schema": {
+    "required": [
+      "title"
+    ],
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "particles": {
+        "type": "array"
+      },
+      "word_timestamps": {
+        "type": "array"
+      },
+      "animation_beats": {
+        "type": "array"
+      }
+    }
+  },
+  "entry_html": "template.html",
+  "assets_dir": "assets",
+  "renderer_id": "ambient_micro_motion"
+}

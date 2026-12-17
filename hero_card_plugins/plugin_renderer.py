@@ -104,6 +104,16 @@ def _prepare_slots(renderer_id: str, slots: Mapping[str, Any]) -> Dict[str, Any]
         payload["nodes"] = cleaned_nodes[:12]
     if "edges" in payload:
         payload["edges"] = [dict(e) for e in (payload.get("edges") or []) if isinstance(e, Mapping)][:24]
+    # Keep adapter-specific tabular/comparison payloads bounded and JSON-only.
+    for key, limit in (("headers", 12), ("rows", 24), ("tradeoffs", 12), ("mask_columns", 24), ("particles", 48)):
+        if key in payload and isinstance(payload.get(key), list):
+            payload[key] = [item if isinstance(item, (str, int, float, bool)) else dict(item) if isinstance(item, Mapping) else str(item) for item in payload[key][:limit]]
+    for key in ("left", "right", "before", "after"):
+        if isinstance(payload.get(key), Mapping):
+            item = dict(payload[key])
+            if isinstance(item.get("bullets"), list):
+                item["bullets"] = [str(x)[:240] if not isinstance(x, Mapping) else dict(x) for x in item["bullets"][:12]]
+            payload[key] = item
     if renderer_id == "live_typing_terminal":
         payload["code"] = str(payload.get("code") or "")[:24000]
         payload["output_lines"] = [str(x)[:300] for x in (payload.get("output_lines") or [])[:4]]
@@ -189,8 +199,8 @@ def render_plugin_frame(
         active_word_index = -1
         for index, word in enumerate(payload.get("word_timestamps", [])):
             try:
-                start_ms = float(word.get("start_ms", 0.0))
-                end_ms = float(word.get("end_ms", start_ms))
+                start_ms = float(word.get("start_ms", word.get("start", 0.0)))
+                end_ms = float(word.get("end_ms", word.get("end", start_ms)))
                 if start_ms <= float(current_time_ms) <= end_ms:
                     active_word_index = index
                     break

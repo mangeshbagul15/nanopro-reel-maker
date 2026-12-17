@@ -1,0 +1,52 @@
+{
+  "adapter_id": "spatial_depth_scene",
+  "name": "Spatial depth scene",
+  "source_repo": "https://developer.mozilla.org/en-US/docs/Web/CSS/transform-style",
+  "repo_inspirations": [
+    "CSS 3D transforms"
+  ],
+  "license": "CC0-1.0",
+  "version": "offline-css-1.0",
+  "attribution": "Deterministic CSS 3D-inspired layout with 2D HTML fallback; no WebGL or Three.js dependency.",
+  "capabilities": [
+    "css_depth_orbit",
+    "deterministic_camera_orbit",
+    "2d_fallback",
+    "spotlight"
+  ],
+  "best_for_intents": [
+    "spatial",
+    "3d concept",
+    "topology",
+    "layers",
+    "network topology",
+    "object relationship"
+  ],
+  "dimension_mode": "2.5d",
+  "input_schema": {
+    "required": [
+      "title",
+      "nodes"
+    ],
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "nodes": {
+        "type": "array"
+      },
+      "camera_orbit": {
+        "type": "number"
+      },
+      "word_timestamps": {
+        "type": "array"
+      },
+      "animation_beats": {
+        "type": "array"
+      }
+    }
+  },
+  "entry_html": "template.html",
+  "assets_dir": "assets",
+  "renderer_id": "spatial_depth_scene"
+}

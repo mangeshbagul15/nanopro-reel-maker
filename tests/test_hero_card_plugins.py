@@ -11,11 +11,18 @@ from core.new_nanopro_flow import _apply_plan_to_scenes
 
 def test_registry_has_three_dynamic_cards_and_requested_topic_routes():
     config = registry()
-    assert set(config["plugins"]) == {
+    assert {
         "animated_beam_flow",
         "live_typing_terminal",
         "animated_sla_gauge",
-    }
+    }.issubset(config["plugins"])
+    assert {
+        "dynamic_architecture_diagram",
+        "comparison_matrix",
+        "table_transformation",
+        "spatial_depth_scene",
+        "ambient_micro_motion",
+    }.issubset(config["plugins"])
     for topic in (
         "Data Engineering CDC",
         "Data Analyst KPI",
@@ -60,12 +67,37 @@ def test_local_icons_are_inlined_and_unknown_keys_can_fall_back_to_monomer():
 def test_adapter_manifests_are_auto_discovered_with_local_entries():
     adapters, errors = discover_adapters()
     assert errors == []
-    assert len(adapters) == 3
+    assert len(adapters) >= 8
     assert all(Path(item["entry_path"]).is_file() for item in adapters)
     catalog = capability_catalog()
     assert all(item["license"] in {"MIT", "Apache-2.0", "ISC", "CC0-1.0", "BSD-3-Clause"} for item in catalog["adapters"])
     prompt = director_capability_prompt()
     assert "input_schema" in prompt and "animated_beam_flow" in prompt
+    assert "table_transformation" in prompt and "dynamic_architecture_diagram" in prompt
+
+
+def test_new_adapter_payloads_are_bounded_and_timestamp_aliases_are_supported():
+    payload = _prepare_slots(
+        "table_transformation",
+        {
+            "title": "x" * 400,
+            "headers": list(range(30)),
+            "rows": [["secret"]] * 40,
+            "word_timestamps": [{"start": 10, "end": 20}],
+            "animation_beats": [{"trigger_word_range": [0, 0], "target_element_id": "row-0"}],
+        },
+    )
+    assert len(payload["headers"]) == 12
+    assert len(payload["rows"]) == 24
+    assert payload["word_timestamps"][0]["start"] == 10
+
+
+def test_adapter_templates_have_no_network_or_clock_dependencies():
+    adapters, _ = discover_adapters()
+    for item in adapters:
+        html = Path(item["entry_path"]).read_text(encoding="utf-8")
+        assert "setInterval(" not in html and "requestAnimationFrame(" not in html
+        assert "https://" not in html
 
 
 def test_ai_director_can_select_only_discovered_plugin_with_required_slots():

@@ -1,0 +1,45 @@
+{
+  "scenes": [
+    {
+      "plugin_renderer_id": "dynamic_architecture_diagram",
+      "duration_ms": 3000,
+      "plugin_slots": {
+        "title": "Service topology",
+        "nodes": [
+          {"id": "api", "title": "API", "subtitle": "ingress"},
+          {"id": "worker", "title": "Worker", "subtitle": "transform"},
+          {"id": "db", "title": "Database", "subtitle": "storage"}
+        ],
+        "edges": [
+          {"from": "api", "to": "worker", "label": "request"},
+          {"from": "worker", "to": "db", "label": "write"}
+        ],
+        "animation_beats": [
+          {"trigger_word_range": [0, 1], "target_element_id": "api", "action": "spotlight"},
+          {"trigger_word_range": [2, 4], "target_element_id": "db", "action": "reveal"}
+        ]
+      }
+    },
+    {
+      "plugin_renderer_id": "comparison_matrix",
+      "duration_ms": 3000,
+      "plugin_slots": {
+        "title": "Before and after",
+        "left": {"name": "Before", "bullets": ["Manual release", "Slow checks"]},
+        "right": {"name": "After", "bullets": ["Automated release", "Fast checks"]},
+        "tradeoffs": ["speed vs control"]
+      }
+    },
+    {
+      "plugin_renderer_id": "table_transformation",
+      "duration_ms": 3000,
+      "plugin_slots": {
+        "title": "Safe data transformation",
+        "headers": ["id", "email", "status"],
+        "rows": [["1", "user@example.com", "active"], ["2", "two@example.com", "pending"]],
+        "mask_columns": ["email"],
+        "badges": {"id": "PK", "email": "PII"}
+      }
+    }
+  ]
+}

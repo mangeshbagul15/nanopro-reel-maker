@@ -1,0 +1,59 @@
+{
+  "adapter_id": "dynamic_architecture_diagram",
+  "name": "Dynamic architecture diagram",
+  "source_repo": "https://github.com/mermaid-js/mermaid",
+  "repo_inspirations": [
+    "Mermaid flowchart/sequence/ER/state/class notation"
+  ],
+  "license": "MIT",
+  "version": "offline-subset-1.0",
+  "attribution": "Self-contained SVG/HTML renderer; Mermaid syntax is inspiration only and Mermaid.js is not bundled.",
+  "capabilities": [
+    "structured_nodes_edges",
+    "mermaid_like_flowchart_subset",
+    "progressive_reveal",
+    "spotlight",
+    "fallback_for_unsupported_syntax"
+  ],
+  "best_for_intents": [
+    "architecture",
+    "flowchart",
+    "sequence diagram",
+    "er diagram",
+    "state machine",
+    "class diagram",
+    "system design",
+    "data flow"
+  ],
+  "dimension_mode": "2d",
+  "input_schema": {
+    "required": [
+      "title",
+      "nodes",
+      "edges"
+    ],
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "nodes": {
+        "type": "array"
+      },
+      "edges": {
+        "type": "array"
+      },
+      "mermaid_source": {
+        "type": "string"
+      },
+      "word_timestamps": {
+        "type": "array"
+      },
+      "animation_beats": {
+        "type": "array"
+      }
+    }
+  },
+  "entry_html": "template.html",
+  "assets_dir": "assets",
+  "renderer_id": "dynamic_architecture_diagram"
+}

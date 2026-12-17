@@ -1,0 +1,58 @@
+{
+  "adapter_id": "comparison_matrix",
+  "name": "Comparison matrix",
+  "source_repo": "https://github.com/tabler/tabler",
+  "repo_inspirations": [
+    "Tabler comparison/table visual language"
+  ],
+  "license": "MIT",
+  "version": "offline-subset-1.0",
+  "attribution": "Self-contained HTML/CSS renderer; no upstream code is bundled.",
+  "capabilities": [
+    "two_entity_comparison",
+    "pros_cons",
+    "tradeoff_highlight",
+    "progressive_reveal",
+    "spotlight"
+  ],
+  "best_for_intents": [
+    "comparison",
+    "versus",
+    "tradeoff",
+    "old new",
+    "before after",
+    "option analysis",
+    "vulnerable patched"
+  ],
+  "dimension_mode": "2d",
+  "input_schema": {
+    "required": [
+      "title",
+      "left",
+      "right"
+    ],
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "left": {
+        "type": "object"
+      },
+      "right": {
+        "type": "object"
+      },
+      "tradeoffs": {
+        "type": "array"
+      },
+      "word_timestamps": {
+        "type": "array"
+      },
+      "animation_beats": {
+        "type": "array"
+      }
+    }
+  },
+  "entry_html": "template.html",
+  "assets_dir": "assets",
+  "renderer_id": "comparison_matrix"
+}

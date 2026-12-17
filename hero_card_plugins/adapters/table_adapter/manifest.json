@@ -1,0 +1,64 @@
+{
+  "adapter_id": "table_transformation",
+  "name": "Table transformation",
+  "source_repo": "https://github.com/antvis/S2",
+  "repo_inspirations": [
+    "AntV S2 table transformation concepts"
+  ],
+  "license": "MIT",
+  "version": "offline-subset-1.0",
+  "attribution": "Self-contained HTML/CSS table renderer; no upstream code is bundled.",
+  "capabilities": [
+    "arbitrary_headers_rows",
+    "before_after_rows",
+    "join_reveal",
+    "masking",
+    "pk_fk_pii_badges",
+    "dense_table_scaling",
+    "spotlight"
+  ],
+  "best_for_intents": [
+    "table",
+    "schema",
+    "database",
+    "join",
+    "transformation",
+    "data mapping",
+    "before after data",
+    "pii"
+  ],
+  "dimension_mode": "2d",
+  "input_schema": {
+    "required": [
+      "title",
+      "headers",
+      "rows"
+    ],
+    "properties": {
+      "title": {
+        "type": "string"
+      },
+      "headers": {
+        "type": "array"
+      },
+      "rows": {
+        "type": "array"
+      },
+      "mask_columns": {
+        "type": "array"
+      },
+      "badges": {
+        "type": "object"
+      },
+      "word_timestamps": {
+        "type": "array"
+      },
+      "animation_beats": {
+        "type": "array"
+      }
+    }
+  },
+  "entry_html": "template.html",
+  "assets_dir": "assets",
+  "renderer_id": "table_transformation"
+}
