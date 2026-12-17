@@ -1754,9 +1754,20 @@ with st.sidebar:
         )
 
     quality_opts = new_export_quality_options(EXPORT_QUALITY_OPTIONS, EXPORT_QUALITY_PROFILES)
+    if not IS_LOCAL:
+        quality_opts = [
+            (key, "⚡ Auto · 720p · 24 FPS (fast cloud render)" if key == "auto_hardware" else label)
+            for key, label in quality_opts
+        ]
     q_map = dict(quality_opts)
     export_key = st.selectbox("🎞️ Export Quality", [k for k, _ in quality_opts],
                               format_func=lambda k: q_map.get(k, str(k)), key="np_export")
+    # The online Streamlit service renders on CPU. Render the default reel at
+    # 720p/24 FPS; keep explicit higher-quality choices available to the user.
+    FORMAT_SPECS["9:16"].update(
+        width=720 if (not IS_LOCAL and export_key == "auto_hardware") else 1080,
+        height=1280 if (not IS_LOCAL and export_key == "auto_hardware") else 1920,
+    )
 
     has_ai_keys = bool(
         runtime_gemini or runtime_groq or runtime_claude or runtime_claude_1 or runtime_openrouter or runtime_mistral
@@ -1858,6 +1869,8 @@ https://github.com/rough-stuff/rough"""
 # derived export spec
 is_local_machine = IS_LOCAL
 export_spec = resolve_export_quality(export_key, is_local=is_local_machine)
+if not is_local_machine and export_key == "auto_hardware":
+    export_spec.update(fps=24, res_scale=1.0, frame_ext="jpg", x264_crf="20", x264_preset="ultrafast", key="cloud_fast_720p24")
 export_fps = int(export_spec.get("fps") or VIDEO_FPS)
 export_scale = float(export_spec.get("res_scale") or 1.0)
 export_ext = str(export_spec.get("frame_ext") or "jpg")
@@ -2062,7 +2075,7 @@ def _start_async_render(
                 job["audio_path"] = str(_kw["audio_path"])
                 job["audio_duration"] = _kw.get("audio_duration")
                 job["audio_status"] = _kw.get("audio_status")
-            for key in ("completed_scenes", "active_scene", "frame_current", "frame_total"):
+            for key in ("completed_scenes", "active_scene", "frame_current", "frame_total", "encode_current", "encode_total"):
                 if key in _kw:
                     job[key] = _kw[key]
             _persist_render_job(job_id, job)
@@ -2156,6 +2169,8 @@ def _render_live_preview() -> None:
         stage_elapsed = max(0.0, now - float(job.get("stage_started_at") or job_started_at))
         frame_current = int(job.get("frame_current") or 0)
         frame_total = int(job.get("frame_total") or 0)
+        encode_current = float(job.get("encode_current") or 0.0)
+        encode_total = float(job.get("encode_total") or 0.0)
         active_scene = int(job.get("active_scene") or 0)
         worker_name = f"nanopro-render-{job_id}"
         worker_alive = any(thread.name == worker_name and thread.is_alive() for thread in threading.enumerate())
@@ -2184,7 +2199,7 @@ def _render_live_preview() -> None:
             f'<span>Stage time <b>{_fmt_clock(stage_elapsed)}</b></span>'
             f'<span>Last update <b>{_fmt_clock(last_update_age)} ago</b></span>'
             f'<span>Worker <b>{"active" if worker_alive else "stopped"}</b></span>'
-            + (f'<span>Scene <b>{active_scene}/{total_scenes} · frame {frame_current}/{frame_total}</b></span>' if frame_total else '')
+            + (f'<span>Encode <b>{_fmt_clock(encode_current)}/{_fmt_clock(encode_total)}</b></span>' if stage_label == _friendly_stage("encode") and encode_total else (f'<span>Scene <b>{active_scene}/{total_scenes} · frame {frame_current}/{frame_total}</b></span>' if frame_total else ''))
             + '</div>'
             f'<div class="np-render-msg">{esc(str(job.get("message") or "Rendering your reel…"))}</div>'
             f'{audio_chip}'
