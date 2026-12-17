@@ -19,7 +19,9 @@ import json
 import re
 import subprocess
 import sys
+import threading
 import time
+import uuid
 from html import escape
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -82,6 +84,12 @@ CHECKPOINT_DIR = BASE_DIR / "cache" / "studio_checkpoints"
 DEFAULT_BRAND_WATERMARK = "@MangeshDataAI"
 APP_VERSION = "2.5.0"
 APP_EDITION = "Enterprise"
+
+# Streamlit reruns the script only after a callback returns.  Final reel
+# rendering is deliberately moved to a background worker so scene frame
+# folders can be displayed while FFmpeg is still encoding the MP4.
+_ASYNC_RENDER_JOBS: Dict[str, Dict[str, Any]] = {}
+_ASYNC_RENDER_LOCK = threading.RLock()
 
 TIMELINE_LANES: List[Tuple[str, str]] = [
     ("🎥", "Layer 0: Camera & Zoom"),
@@ -1898,6 +1906,147 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
     return ""
 
 
+def _start_async_render(
+    *,
+    timeline_value: Dict[str, Any],
+    topic_value: str,
+    dur_value: str,
+    notes_value: str,
+    repository_value: str,
+    public_sources: bool,
+    auto_vary: bool,
+    voice_value: str,
+    elevenlabs_value: str,
+    format_value: str,
+    export_value: str,
+    local_value: bool,
+    caption_value: str,
+    bgm_value: str,
+    bgm_volume_value: float,
+    voice_delivery_value: str,
+    voice_rate_value: int,
+    voice_pitch_value: int,
+    vocal_eq_value: bool,
+    repeat_rerender: bool = False,
+) -> str:
+    """Start one render without blocking the Streamlit script.
+
+    The worker never touches Streamlit APIs or session state.  It only updates
+    a small shared job record; the fragment below reads that record and
+    refreshes the gallery while scene frame directories are being written.
+    """
+    job_id = uuid.uuid4().hex[:12]
+    with _ASYNC_RENDER_LOCK:
+        _ASYNC_RENDER_JOBS[job_id] = {
+            "status": "running", "progress": 0, "stage": "starting",
+            "message": "Starting render…", "logs": [], "result": None,
+            "timeline": timeline_value, "error": "",
+        }
+
+    def update(stage: str = "", progress: Optional[int] = None, message: str = "", **_kw: Any) -> None:
+        with _ASYNC_RENDER_LOCK:
+            job = _ASYNC_RENDER_JOBS.get(job_id)
+            if not job:
+                return
+            if progress is not None:
+                job["progress"] = min(100, max(0, int(progress)))
+            if stage:
+                job["stage"] = stage
+            if message:
+                job["message"] = message
+                job["logs"].append(f"[{time.strftime('%H:%M:%S')}] {stage}: {message}")
+                job["logs"] = job["logs"][-80:]
+
+    def worker() -> None:
+        try:
+            timeline = timeline_value
+            stale = _blueprint_stale_reason(
+                timeline, topic_value, dur_value, notes_value, repository_value, public_sources
+            )
+            if stale or repeat_rerender:
+                why = stale or "auto-rotating cards for repeat render"
+                update("blueprint", 4, f"Refreshing blueprint ({why}) for {dur_value}…")
+                timeline = build_blueprint(
+                    update,
+                    topic=topic_value,
+                    duration_mode=dur_value,
+                    voice=voice_value,
+                    format_ratio=format_value,
+                    notes=notes_value,
+                    viral_context={
+                        "mode": viral_mode,
+                        "platform": viral_platform,
+                        "comment": viral_comment,
+                        "auto_generate_3d": bool(auto_gen_clay),
+                        "visual_emphasis": visual_emphasis,
+                        "public_hero_cards": bool(public_sources),
+                        "repository_source": repository_value,
+                    },
+                    variation_run=None if auto_vary else 0,
+                )
+            with _ASYNC_RENDER_LOCK:
+                _ASYNC_RENDER_JOBS[job_id]["timeline"] = timeline
+            result = render_reel(
+                update, timeline, voice=voice_value,
+                elevenlabs_model=elevenlabs_value, format_ratio=format_value,
+                export_key=export_value, is_local=local_value,
+                caption_style=caption_value, platform_safe_zone="instagram_reels",
+                bgm_style=bgm_value, bgm_volume=bgm_volume_value, watermark="",
+                voice_delivery=voice_delivery_value, voice_rate_pct=voice_rate_value,
+                voice_pitch_hz=voice_pitch_value, vocal_eq=vocal_eq_value,
+            )
+            with _ASYNC_RENDER_LOCK:
+                job = _ASYNC_RENDER_JOBS[job_id]
+                job.update(status="done", progress=100, stage="done", message="Reel ready", result=result, timeline=timeline)
+        except Exception as exc:  # noqa: BLE001
+            with _ASYNC_RENDER_LOCK:
+                job = _ASYNC_RENDER_JOBS.get(job_id)
+                if job:
+                    job.update(status="error", stage="error", error=f"{type(exc).__name__}: {exc}", message="Render failed")
+
+    threading.Thread(target=worker, name=f"nanopro-render-{job_id}", daemon=True).start()
+    return job_id
+
+
+@st.fragment(run_every=1)
+def _render_live_preview() -> None:
+    """Refresh progress and scene posters while the final MP4 is rendering."""
+    job_id = st.session_state.get("np_async_render_job")
+    if not job_id:
+        return
+    with _ASYNC_RENDER_LOCK:
+        job = dict(_ASYNC_RENDER_JOBS.get(job_id) or {})
+        job["logs"] = list(job.get("logs") or [])
+    if not job:
+        return
+    status = str(job.get("status") or "running")
+    if status == "running":
+        st.info(f"Rendering in background · {job.get('stage', 'render')} · {job.get('message', '')}")
+        st.progress(int(job.get("progress") or 0))
+        live_timeline = job.get("timeline") or st.session_state.get("timeline")
+        live_rows = rows_from_timeline(live_timeline)
+        if live_rows:
+            rendered = sum(1 for i in range(1, len(live_rows) + 1) if first_frame(i) is not None)
+            st.caption(f"Preview ready: {rendered}/{len(live_rows)} scenes · final MP4 is still rendering")
+            st.markdown(scene_gallery_html(live_rows, len(live_rows), None), unsafe_allow_html=True)
+        return
+    if status == "error":
+        st.error(str(job.get("error") or "Render failed"))
+        st.session_state.pop("np_async_render_job", None)
+        return
+    result = job.get("result") or {}
+    st.session_state.result = result
+    if job.get("timeline"):
+        st.session_state.timeline = job["timeline"]
+    st.session_state.logs = list(job.get("logs") or [])
+    st.session_state["_user_edited_timeline"] = False
+    st.session_state["_last_rendered_seed"] = str((st.session_state.get("timeline") or {}).get("render_seed") or "")
+    st.session_state["last_render_flash"] = f"Reel ready in {result.get('elapsed_sec')}s 🎉"
+    save_studio_checkpoint(topic.strip(), st.session_state.timeline, result, st.session_state.logs)
+    st.session_state.pop("np_async_render_job", None)
+    st.rerun()
+
+
 if "_prev_dur_key" not in st.session_state:
     _init_tl = st.session_state.get("timeline")
     st.session_state["_prev_dur_key"] = _timeline_dur_mode(_init_tl) or str(dur_key)
@@ -2371,19 +2520,14 @@ with right:
     if render_clicked:
         if not topic.strip():
             st.error("Enter a topic or scenario first.")
+        elif st.session_state.get("np_async_render_job"):
+            st.warning("A reel is already rendering. Scene previews will appear here as they become ready.")
         else:
-            pbar = prog.progress(0)
-            st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] render: starting pipeline")
-
-            def remit(stage: str = "", progress: Optional[int] = None, message: str = "", **_kw: Any) -> None:
-                if progress is not None:
-                    pbar.progress(min(100, max(0, int(progress))))
-                if message:
-                    rstatus.markdown(f":violet[**{stage or 'render'}**] · {message}")
-                    st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] {stage}: {message}")
-
             try:
-                _render_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source, bool(public_hero_cards))
+                _render_stale = _blueprint_stale_reason(
+                    timeline, topic.strip(), dur_key, effective_notes,
+                    repository_source, bool(public_hero_cards),
+                )
                 _repeat_rerender = bool(
                     auto_vary_cards
                     and isinstance(st.session_state.get("result"), dict)
@@ -2391,62 +2535,26 @@ with right:
                     and timeline
                     and str(st.session_state.get("_last_rendered_seed") or "") == str(timeline.get("render_seed") or "")
                 )
-                if _render_stale or _repeat_rerender:
-                    _why = _render_stale or "auto-rotating cards for repeat render"
-                    remit(stage="blueprint", progress=4, message=f"Refreshing blueprint ({_why}) for {dur_key}...")
-                    _sync_r2_clay_once()
-                    timeline = build_blueprint(
-                        remit,
-                        topic=topic.strip(),
-                        duration_mode=dur_key,
-                        voice=chosen_voice,
-                        format_ratio=chosen_format,
-                        notes=effective_notes,
-                        viral_context={
-                            "mode": viral_mode,
-                            "platform": viral_platform,
-                            "comment": viral_comment,
-                            "auto_generate_3d": bool(auto_gen_clay),
-                            "visual_emphasis": visual_emphasis,
-                            "public_hero_cards": bool(public_hero_cards),
-                            "repository_source": repository_source,
-                        },
-                        variation_run=None if auto_vary_cards else 0,
-                    )
-                    st.session_state.timeline = timeline
-                    st.session_state["_prev_dur_key"] = str(dur_key)
-                    rows = rows_from_timeline(timeline)
-
-                out = render_reel(
-                    remit,
-                    timeline,
-                    voice=chosen_voice,
-                    elevenlabs_model=elevenlabs_model_id,
-                    format_ratio=chosen_format,
-                    export_key=export_key,
-                    is_local=is_local_machine,
-                    caption_style=caption_style,
-                    platform_safe_zone="instagram_reels",
-                    bgm_style=bgm_style,
-                    bgm_volume=bgm_volume,
-                    watermark="",
-                    voice_delivery=voice_delivery,
-                    voice_rate_pct=voice_rate_pct,
-                    voice_pitch_hz=voice_pitch_hz,
-                    vocal_eq=vocal_eq,
+                _sync_r2_clay_once()
+                st.session_state["np_async_render_job"] = _start_async_render(
+                    timeline_value=json.loads(json.dumps(timeline or {})),
+                    topic_value=topic.strip(), dur_value=dur_key,
+                    notes_value=effective_notes, repository_value=repository_source,
+                    public_sources=bool(public_hero_cards), auto_vary=auto_vary_cards,
+                    voice_value=chosen_voice, elevenlabs_value=elevenlabs_model_id,
+                    format_value=chosen_format, export_value=export_key,
+                    local_value=is_local_machine, caption_value=caption_style,
+                    bgm_value=bgm_style, bgm_volume_value=bgm_volume,
+                    voice_delivery_value=voice_delivery, voice_rate_value=voice_rate_pct,
+                    voice_pitch_value=voice_pitch_hz, vocal_eq_value=vocal_eq,
+                    repeat_rerender=_repeat_rerender or bool(_render_stale),
                 )
-                st.session_state.result = out
-                st.session_state["_user_edited_timeline"] = False
-                if out.get("timeline"):
-                    st.session_state.timeline = out["timeline"]
-                st.session_state["_last_rendered_seed"] = str((st.session_state.timeline or {}).get("render_seed") or "")
-                st.session_state["last_render_flash"] = f"Reel ready in {out.get('elapsed_sec')}s 🎉"
-                save_studio_checkpoint(topic.strip(), st.session_state.timeline, out, st.session_state.logs)
-                pbar.progress(100)
-                st.toast("Reel rendered", icon="🎉")
+                st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] render: background pipeline started")
                 st.rerun()
             except Exception as exc:  # noqa: BLE001
-                rstatus.error(f"Render failed: {exc}")
+                rstatus.error(f"Render failed to start: {exc}")
+
+    _render_live_preview()
 
     # Output video & download button directly below "Reel ready in ..."
     result = st.session_state.get("result")
