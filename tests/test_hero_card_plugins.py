@@ -137,6 +137,19 @@ def test_semantic_planner_repairs_missing_plugin_choices_per_scene():
     assert all(scene["visual_data"].get("visual_selection_reason") == "semantic_scene_planner" for scene in scenes)
 
 
+def test_unseen_topic_uses_declared_scene_grammar_instead_of_topic_keywords():
+    scenes = [{"visual_data": {}, "narration": "The glaze changes after the kiln reaches the target temperature."}]
+    _apply_plan_to_scenes(scenes, [{
+        "title": "Kiln transformation",
+        "narration": scenes[0]["narration"],
+        "scene_intent": "transformation",
+        "visual_grammar": "comparison",
+        "blocks": ["Raw glaze", "Heat", "Finished surface"],
+    }])
+    assert scenes[0]["visual_data"]["plugin_renderer_id"] == "comparison_matrix"
+    assert scenes[0]["visual_data"]["scene_intent"] == "transformation"
+
+
 def _plugin_scene():
     return {
         "visual_type": "topic_block",

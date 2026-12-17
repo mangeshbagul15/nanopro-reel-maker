@@ -1374,6 +1374,10 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
         subtitle = str(entry.get("subtitle") or "").strip()
         if subtitle:
             data["subtitle"] = subtitle[:48]
+        if entry.get("scene_intent"):
+            data["scene_intent"] = str(entry.get("scene_intent"))[:32]
+        if entry.get("visual_grammar"):
+            data["visual_grammar"] = str(entry.get("visual_grammar"))[:40]
         plugin_choice = entry.get("hero_card_plugin")
         if isinstance(plugin_choice, Mapping):
             try:
@@ -1402,6 +1406,8 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
 
                 planning_scene = dict(scene)
                 planning_scene["title"] = title or planning_scene.get("title")
+                planning_scene["scene_intent"] = str(entry.get("scene_intent") or planning_scene.get("scene_intent") or "")
+                planning_scene["visual_grammar"] = str(entry.get("visual_grammar") or planning_scene.get("visual_grammar") or "")
                 planning_data = dict(data)
                 if isinstance(entry.get("blocks"), list):
                     planning_data["blocks"] = entry.get("blocks")

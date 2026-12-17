@@ -25,7 +25,7 @@ _RULES: Tuple[Tuple[str, Tuple[str, ...], Tuple[str, ...]], ...] = (
 
 def _text(scene: Mapping[str, Any]) -> str:
     data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
-    values = [scene.get("title"), scene.get("narration"), data.get("title"), data.get("subtitle"), data.get("semantic_visual_brief"), data.get("visual_mode")]
+    values = [scene.get("title"), scene.get("narration"), scene.get("scene_intent"), scene.get("visual_grammar"), scene.get("visual_mode"), data.get("title"), data.get("subtitle"), data.get("semantic_visual_brief"), data.get("scene_intent"), data.get("visual_grammar"), data.get("visual_mode")]
     blocks = data.get("blocks") or scene.get("blocks") or []
     if isinstance(blocks, Sequence) and not isinstance(blocks, (str, bytes)):
         values.extend((b.get("label") if isinstance(b, Mapping) else b) for b in blocks)
@@ -35,6 +35,9 @@ def _text(scene: Mapping[str, Any]) -> str:
 def infer_scene_intent(scene: Mapping[str, Any]) -> str:
     """Return a compact semantic intent, never a topic-specific hardcoded card."""
     text = _text(scene)
+    declared_intent = str(scene.get("scene_intent") or "").strip().lower().replace("-", "_")
+    if declared_intent in {"hook", "concept", "mechanism", "architecture", "process", "comparison", "transformation", "metric", "failure", "optimization", "application", "summary"}:
+        return declared_intent
     if any(x in text for x in ("hook", "why", "problem", "question")):
         return "hook"
     adapter, _ = _candidate(scene)
@@ -87,6 +90,22 @@ def _beats(scene: Mapping[str, Any]) -> list[Dict[str, Any]]:
 
 def _candidate(scene: Mapping[str, Any]) -> Tuple[Optional[str], str]:
     text = _text(scene)
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    declared = str(scene.get("visual_grammar") or data.get("visual_grammar") or "").strip().lower().replace("-", "_")
+    declared_map = {
+        "architecture": ("dynamic_architecture_diagram", "architecture_flow"),
+        "architecture_flow": ("dynamic_architecture_diagram", "architecture_flow"),
+        "comparison": ("comparison_matrix", "side_by_side_vs"),
+        "table": ("table_transformation", "sql_table"),
+        "transformation": ("table_transformation", "sql_table"),
+        "terminal": ("live_typing_terminal", "code_snippet"),
+        "metric": ("animated_sla_gauge", "metric_bars"),
+        "flow": ("animated_beam_flow", "pipeline"),
+        "pipeline": ("animated_beam_flow", "pipeline"),
+        "spatial": ("spatial_depth_scene", "spatial_layers"),
+    }
+    if declared in declared_map:
+        return declared_map[declared]
     scored = []
     for order, (adapter, terms, pair) in enumerate(_RULES):
         score = 0
