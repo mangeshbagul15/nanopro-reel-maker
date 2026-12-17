@@ -1754,9 +1754,20 @@ with st.sidebar:
         )
 
     quality_opts = new_export_quality_options(EXPORT_QUALITY_OPTIONS, EXPORT_QUALITY_PROFILES)
+    if not IS_LOCAL:
+        quality_opts = [
+            (key, "⚡ Auto · 720p · 24 FPS (fast cloud render)" if key == "auto_hardware" else label)
+            for key, label in quality_opts
+        ]
     q_map = dict(quality_opts)
     export_key = st.selectbox("🎞️ Export Quality", [k for k, _ in quality_opts],
                               format_func=lambda k: q_map.get(k, str(k)), key="np_export")
+    # The online Streamlit service renders on CPU. Render the default reel at
+    # 720p/24 FPS; keep explicit higher-quality choices available to the user.
+    FORMAT_SPECS["9:16"].update(
+        width=720 if (not IS_LOCAL and export_key == "auto_hardware") else 1080,
+        height=1280 if (not IS_LOCAL and export_key == "auto_hardware") else 1920,
+    )
 
     has_ai_keys = bool(
         runtime_gemini or runtime_groq or runtime_claude or runtime_claude_1 or runtime_openrouter or runtime_mistral
@@ -1858,6 +1869,8 @@ https://github.com/rough-stuff/rough"""
 # derived export spec
 is_local_machine = IS_LOCAL
 export_spec = resolve_export_quality(export_key, is_local=is_local_machine)
+if not is_local_machine and export_key == "auto_hardware":
+    export_spec.update(fps=24, res_scale=1.0, frame_ext="jpg", key="cloud_fast_720p24")
 export_fps = int(export_spec.get("fps") or VIDEO_FPS)
 export_scale = float(export_spec.get("res_scale") or 1.0)
 export_ext = str(export_spec.get("frame_ext") or "jpg")
@@ -1950,6 +1963,33 @@ def _friendly_stage(stage: str) -> str:
     return _STAGE_LABELS.get(key, key.replace("_", " ").title() or "Rendering")
 
 
+def _render_started_at(job: Dict[str, Any], job_id: str, now: Optional[float] = None) -> float:
+    """Return a stable start time, even for jobs saved by an older app version."""
+    now = time.time() if now is None else float(now)
+    clock_key = f"_np_render_started_at_{job_id}"
+    remembered = st.session_state.get(clock_key)
+    candidates = (job.get("started_at"), job.get("created_at"), remembered, job.get("last_update_at"))
+    started_at = None
+    for candidate in candidates:
+        try:
+            value = float(candidate)
+        except (TypeError, ValueError):
+            continue
+        if 0 < value <= now:
+            started_at = value
+            break
+    if started_at is None:
+        started_at = now
+    # Keep the earliest valid timestamp for this job across Streamlit reruns.
+    if remembered:
+        try:
+            started_at = min(started_at, float(remembered))
+        except (TypeError, ValueError):
+            pass
+    st.session_state[clock_key] = started_at
+    return started_at
+
+
 def _active_render_job() -> Optional[Dict[str, Any]]:
     """Snapshot of the in-flight render job, or None when nothing is running."""
     job_id = st.session_state.get("np_async_render_job")
@@ -1957,7 +1997,21 @@ def _active_render_job() -> Optional[Dict[str, Any]]:
         return None
     with _ASYNC_RENDER_LOCK:
         job = _ASYNC_RENDER_JOBS.get(job_id)
-        return dict(job) if job else None
+        if job:
+            return dict(job)
+    try:
+        return json.loads((OUTPUT_DIR / ".render_jobs" / f"{job_id}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _persist_render_job(job_id: str, job: Dict[str, Any]) -> None:
+    job_dir = OUTPUT_DIR / ".render_jobs"
+    job_dir.mkdir(parents=True, exist_ok=True)
+    target = job_dir / f"{job_id}.json"
+    temp = target.with_suffix(".tmp")
+    temp.write_text(json.dumps(job, ensure_ascii=False, default=str), encoding="utf-8")
+    temp.replace(target)
 
 
 def _start_async_render(
@@ -1995,15 +2049,18 @@ def _start_async_render(
             "status": "running", "progress": 0, "stage": "starting",
             "message": "Starting render…", "logs": [], "result": None,
             "timeline": timeline_value, "error": "",
-            "started_at": time.time(), "stage_started_at": time.time(),
+            "started_at": time.time(), "created_at": time.time(), "stage_started_at": time.time(),
+            "last_update_at": time.time(), "completed_scenes": 0,
             "total_scenes": len(rows_from_timeline(timeline_value)),
         }
+        _persist_render_job(job_id, _ASYNC_RENDER_JOBS[job_id])
 
     def update(stage: str = "", progress: Optional[int] = None, message: str = "", **_kw: Any) -> None:
         with _ASYNC_RENDER_LOCK:
             job = _ASYNC_RENDER_JOBS.get(job_id)
             if not job:
                 return
+            job["last_update_at"] = time.time()
             if progress is not None:
                 job["progress"] = min(100, max(0, int(progress)))
             if stage:
@@ -2018,9 +2075,14 @@ def _start_async_render(
                 job["audio_path"] = str(_kw["audio_path"])
                 job["audio_duration"] = _kw.get("audio_duration")
                 job["audio_status"] = _kw.get("audio_status")
+            for key in ("completed_scenes", "active_scene", "frame_current", "frame_total"):
+                if key in _kw:
+                    job[key] = _kw[key]
+            _persist_render_job(job_id, job)
 
     def worker() -> None:
         try:
+            update("starting", 1, "Background render worker started")
             timeline = timeline_value
             stale = _blueprint_stale_reason(
                 timeline, topic_value, dur_value, notes_value, repository_value, public_sources
@@ -2060,17 +2122,21 @@ def _start_async_render(
             with _ASYNC_RENDER_LOCK:
                 job = _ASYNC_RENDER_JOBS[job_id]
                 job.update(status="done", progress=100, stage="done", message="Reel ready", result=result, timeline=timeline)
+                job["last_update_at"] = time.time()
+                _persist_render_job(job_id, job)
         except Exception as exc:  # noqa: BLE001
             with _ASYNC_RENDER_LOCK:
                 job = _ASYNC_RENDER_JOBS.get(job_id)
                 if job:
                     job.update(status="error", stage="error", error=f"{type(exc).__name__}: {exc}", message="Render failed")
+                    job["last_update_at"] = time.time()
+                    _persist_render_job(job_id, job)
 
     threading.Thread(target=worker, name=f"nanopro-render-{job_id}", daemon=True).start()
     return job_id
 
 
-@st.fragment(run_every=1)
+@st.fragment(run_every=2)
 def _render_live_preview() -> None:
     """Refresh progress and scene posters while the final MP4 is rendering."""
     job_id = st.session_state.get("np_async_render_job")
@@ -2078,6 +2144,11 @@ def _render_live_preview() -> None:
         return
     with _ASYNC_RENDER_LOCK:
         job = dict(_ASYNC_RENDER_JOBS.get(job_id) or {})
+        if not job:
+            try:
+                job = json.loads((OUTPUT_DIR / ".render_jobs" / f"{job_id}.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                job = {}
         job["logs"] = list(job.get("logs") or [])
     if not job:
         return
@@ -2086,13 +2157,21 @@ def _render_live_preview() -> None:
         live_timeline = job.get("timeline") or st.session_state.get("timeline")
         live_rows = rows_from_timeline(live_timeline)
         total_scenes = int(job.get("total_scenes") or len(live_rows) or 0)
-        job_started_at = float(job.get("started_at") or time.time())
-        rendered = sum(1 for i in range(1, total_scenes + 1) if first_frame(i, newer_than=job_started_at) is not None)
+        now = time.time()
+        job_started_at = _render_started_at(job, str(job_id), now)
+        rendered = min(total_scenes, int(job.get("completed_scenes") or 0))
         pct = max(0, min(100, int(job.get("progress") or 0)))
-        elapsed = max(0.0, time.time() - float(job.get("started_at") or time.time()))
+        elapsed = max(0.0, now - job_started_at)
         stage_label = _friendly_stage(str(job.get("stage") or ""))
         eta_txt = f"~{_fmt_clock(elapsed * (100 - pct) / pct)} left" if pct >= 6 else "estimating…"
         scenes_txt = f"{rendered}/{total_scenes} scenes rendered" if total_scenes else "preparing scenes…"
+        last_update_age = max(0.0, now - float(job.get("last_update_at") or job_started_at))
+        stage_elapsed = max(0.0, now - float(job.get("stage_started_at") or job_started_at))
+        frame_current = int(job.get("frame_current") or 0)
+        frame_total = int(job.get("frame_total") or 0)
+        active_scene = int(job.get("active_scene") or 0)
+        worker_name = f"nanopro-render-{job_id}"
+        worker_alive = any(thread.name == worker_name and thread.is_alive() for thread in threading.enumerate())
         audio_path = Path(str(job.get("audio_path") or ""))
         audio_ready = audio_path.is_file()
 
@@ -2114,19 +2193,38 @@ def _render_live_preview() -> None:
             f'<span>⏱ Elapsed <b>{_fmt_clock(elapsed)}</b></span>'
             f'<span>⏳ <b>{esc(eta_txt)}</b></span>'
             f'<span>🎞 <b>{esc(scenes_txt)}</b></span></div>'
+            '<div class="np-render-meta">'
+            f'<span>Stage time <b>{_fmt_clock(stage_elapsed)}</b></span>'
+            f'<span>Last update <b>{_fmt_clock(last_update_age)} ago</b></span>'
+            f'<span>Worker <b>{"active" if worker_alive else "stopped"}</b></span>'
+            + (f'<span>Scene <b>{active_scene}/{total_scenes} · frame {frame_current}/{frame_total}</b></span>' if frame_total else '')
+            + '</div>'
             f'<div class="np-render-msg">{esc(str(job.get("message") or "Rendering your reel…"))}</div>'
             f'{audio_chip}'
             '</div>',
             unsafe_allow_html=True,
         )
-        if audio_ready:
-            st.audio(str(audio_path))
+        if last_update_age >= 180 and worker_alive:
+            st.warning(
+                f"Render worker is active, but has sent no progress update for {_fmt_clock(last_update_age)}. "
+                f"It is still in {stage_label} ({_fmt_clock(stage_elapsed)})."
+            )
+        elif not worker_alive and elapsed >= 5:
+            st.error(
+                f"Render worker stopped after {_fmt_clock(elapsed)} without finishing. "
+                f"Last stage: {stage_label}; last update {_fmt_clock(last_update_age)} ago."
+            )
+        elif audio_ready:
+            st.caption(f"Voice track ready · {esc(job.get('audio_status') or 'audio generated')}")
         if live_rows:
-            if rendered:
-                st.caption(f"Scene frames are streaming in live · {rendered}/{len(live_rows)} ready")
-            else:
-                st.caption("Scene frames will stream in here automatically as each scene finishes rendering.")
-            st.markdown(scene_gallery_html(live_rows, len(live_rows), None, frames_after=job_started_at), unsafe_allow_html=True)
+            st.caption(
+                f"Live image previews are disabled for faster rendering · "
+                f"{rendered}/{len(live_rows)} scenes complete. The scene gallery appears when the reel is ready."
+            )
+        recent_logs = list(job.get("logs") or [])[-6:]
+        if recent_logs:
+            with st.expander("Recent render events", expanded=False):
+                st.code("\n".join(recent_logs), language="log")
         return
     if status == "error":
         st.error(str(job.get("error") or "Render failed"))
@@ -2656,7 +2754,9 @@ with right:
 
     # Output video & download button directly below "Reel ready in ..."
     result = st.session_state.get("result")
-    if isinstance(result, dict) and result.get("video_path") and Path(str(result["video_path"])).exists():
+    _render_job = _active_render_job()
+    _render_running = bool(_render_job and str(_render_job.get("status")) == "running")
+    if not _render_running and isinstance(result, dict) and result.get("video_path") and Path(str(result["video_path"])).exists():
         if not flash_msg:
             rstatus.success(f"Reel ready in {result.get('elapsed_sec')}s 🎉")
         if result.get("audio_path") and Path(str(result["audio_path"])).is_file():
@@ -2665,8 +2765,8 @@ with right:
 
     rendered_count = int(result.get("scenes", 0) or 0) if isinstance(result, dict) else 0
     gallery_rows = rows or []
-    result_video = Path(str(result.get("video_path"))) if isinstance(result, dict) and result.get("video_path") and Path(str(result.get("video_path"))).exists() else None
-    has_rendered_frames = bool(result_video) or any(first_frame(i) is not None for i in range(1, len(gallery_rows) + 1))
+    result_video = Path(str(result.get("video_path"))) if not _render_running and isinstance(result, dict) and result.get("video_path") and Path(str(result.get("video_path"))).exists() else None
+    has_rendered_frames = bool(result_video)
 
     st.markdown('<div class="np-card"><div class="np-head"><span>9:16 Scene Preview Gallery</span>'
                 '<span class="head-icons" style="color:#8da0bd">🎞</span></div>',
@@ -2680,13 +2780,12 @@ with right:
             unsafe_allow_html=True,
         )
     else:
-        _live = _active_render_job()
-        if _live and str(_live.get("status")) == "running":
-            _live_pct = max(0, min(100, int(_live.get("progress") or 0)))
+        if _render_running:
+            _live_pct = max(0, min(100, int(_render_job.get("progress") or 0)))
             st.markdown(
                 '<div class="np-preview-empty">🎬 Rendering in progress '
-                f'({_live_pct}%) — rendered scene frames appear here automatically as each scene '
-                'finishes. No action needed.</div></div>',
+                f'({_live_pct}%) — image previews are hidden to keep rendering fast. '
+                'The normal scene gallery appears when the reel is ready.</div></div>',
                 unsafe_allow_html=True,
             )
         else:
@@ -2697,7 +2796,7 @@ with right:
 
     # The final MP4 is intentionally shown after audio and the complete
     # preview gallery, matching the preview-first export experience.
-    if isinstance(result, dict) and result.get("video_path") and Path(str(result["video_path"])).exists():
+    if not _render_running and isinstance(result, dict) and result.get("video_path") and Path(str(result["video_path"])).exists():
         st.markdown(
             f'<div class="np-card" style="border-color:rgba(52,211,153,.3)">'
             f'<div class="np-head"><span>⬇ {esc(result.get("video_filename"))}</span>'

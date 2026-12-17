@@ -98,7 +98,7 @@ FORMAT_SPECS = {
 
 EXPORT_QUALITY_PROFILES: Dict[str, Dict[str, Any]] = {
     "auto_hardware": {
-        "label": "⚡ Auto (Local RTX GPU -> 1080p 60 FPS Fast Crisp | Cloud -> 1080p 30 FPS) [Recommended]",
+        "label": "⚡ Auto (Local RTX GPU -> 1080p 60 FPS | Cloud -> 720p 24 FPS Fast) [Recommended]",
     },
     "4k_60fps_ultra": {
         "label": "🚀 4K Ultra-HD (2160×3840) · 60 FPS · Lossless PNG + High Profile (Local RTX GPU)",
@@ -150,6 +150,16 @@ EXPORT_QUALITY_PROFILES: Dict[str, Dict[str, Any]] = {
         "nvenc_bv": "8M",
         "x264_crf": "18",
     },
+    "720p_24fps_fast": {
+        "label": "⚡ Cloud Fast · 720p · 24 FPS (quickest online render)",
+        "short": "720p · 24 FPS",
+        "fps": 24,
+        "res_scale": 0.667,
+        "frame_ext": "jpg",
+        "nvenc_cq": "20",
+        "nvenc_bv": "5M",
+        "x264_crf": "20",
+    },
 }
 
 EXPORT_QUALITY_OPTIONS: List[Tuple[str, str]] = [
@@ -162,7 +172,7 @@ def resolve_export_quality(choice_key: str = "auto_hardware", is_local: Optional
     local_flag = (sys.platform == "win32") if is_local is None else bool(is_local)
     req = str(choice_key or "auto_hardware").strip().lower()
     if req == "auto_hardware" or req not in EXPORT_QUALITY_PROFILES:
-        eff_key = "1080p_60fps_png" if local_flag else "1080p_30fps_fast"
+        eff_key = "1080p_60fps_png" if local_flag else "720p_24fps_fast"
     else:
         eff_key = req
     prof = dict(EXPORT_QUALITY_PROFILES[eff_key])

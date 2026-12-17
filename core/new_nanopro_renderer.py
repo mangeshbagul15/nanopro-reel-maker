@@ -9,7 +9,7 @@ import re
 from contextvars import ContextVar
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
 
@@ -4856,7 +4856,7 @@ def render_fallback_scene_frames(
     and upholds the 9:16 contract without any topic-specific content.
     """
     spec = FORMAT_SPECS.get("9:16", FORMAT_SPECS["9:16"])
-    scale = max(1.0, float(res_scale or 1.0))
+    scale = max(0.5, float(res_scale or 1.0))
     width = int(round(spec["width"] * scale))
     height = int(round(spec["height"] * scale))
     ext = "png" if str(frame_ext).lower() == "png" else "jpg"
@@ -4876,10 +4876,11 @@ def _render_topic_frames(
     res_scale: float,
     frame_ext: str,
     scene_words: Optional[List[Dict[str, Any]]] = None,
+    progress_callback: Optional[Callable[[int, int], None]] = None,
 ) -> List[Path]:
     """Render one topic-driven 9:16 scene to a fresh frame directory."""
     spec = FORMAT_SPECS.get("9:16", FORMAT_SPECS["9:16"])
-    scale = max(1.0, float(res_scale or 1.0))
+    scale = max(0.5, float(res_scale or 1.0))
     width = int(round(spec["width"] * scale))
     height = int(round(spec["height"] * scale))
     duration = max(0.05, float(scene.get("audio_duration_sec") or scene.get("duration") or 1.0))
@@ -4925,6 +4926,8 @@ def _render_topic_frames(
                 continue
         prev_target = target
         frames.append(target)
+        if progress_callback and ((frame_no + 1) % max(1, int(fps) // 2) == 0 or frame_no + 1 == count):
+            progress_callback(frame_no + 1, count)
     if not frames:
         frames = _write_frames(
             out_dir, ext, frames, count,
@@ -5309,6 +5312,7 @@ def _render_banking_three_frames(
     res_scale: float,
     frame_ext: str,
     scene_words: Optional[List[Dict[str, Any]]],
+    progress_callback: Optional[Callable[[int, int], None]] = None,
 ) -> Optional[List[Path]]:
     """Render banking scenes as actual animated Three.js/WebGL frames.
 
@@ -5325,7 +5329,7 @@ def _render_banking_three_frames(
         from core.web_generative_engine import render_web_generative_frames
 
         spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
-        scale = max(1.0, float(res_scale or 1.0))
+        scale = max(0.5, float(res_scale or 1.0))
         width = int(round(spec["width"] * scale))
         height = int(round(spec["height"] * scale))
 
@@ -5436,6 +5440,7 @@ def _render_banking_three_frames(
             frame_ext=frame_ext,
             scene_words=scene_words,
             tone="auto_2026_director",
+            progress_callback=progress_callback,
         )
     except Exception:
         return None
@@ -5450,6 +5455,7 @@ def render_new_scene_frames(
     res_scale: float = 1.0,
     frame_ext: str = "jpg",
     scene_words: Optional[List[Dict[str, Any]]] = None,
+    progress_callback: Optional[Callable[[int, int], None]] = None,
 ) -> List[Path]:
     if format_ratio != "9:16":
         raise ValueError("New NanoPro renderer only supports its continuous 9:16 canvas")
@@ -5459,15 +5465,19 @@ def render_new_scene_frames(
     # would drop the selected asset and render an empty scene.
     _is_public_hero_scene = str(data.get("visual_mode") or "").startswith("public_hero_")
     if str(data.get("layout") or "") in TOPIC_CANVAS_LAYOUTS or _is_public_hero_scene:
-        return _render_topic_frames(scene, scene_idx, total_scenes, fps, res_scale, frame_ext, scene_words)
+        return _render_topic_frames(
+            scene, scene_idx, total_scenes, fps, res_scale, frame_ext, scene_words,
+            progress_callback=progress_callback,
+        )
     three_frames = _render_banking_three_frames(
-        scene, scene_idx, total_scenes, format_ratio, fps, res_scale, frame_ext, scene_words
+        scene, scene_idx, total_scenes, format_ratio, fps, res_scale, frame_ext, scene_words,
+        progress_callback=progress_callback,
     )
     if three_frames:
         return three_frames
     spec = FORMAT_SPECS["9:16"]
-    width = int(round(spec["width"] * max(1.0, float(res_scale or 1.0))))
-    height = int(round(spec["height"] * max(1.0, float(res_scale or 1.0))))
+    width = int(round(spec["width"] * max(0.5, float(res_scale or 1.0))))
+    height = int(round(spec["height"] * max(0.5, float(res_scale or 1.0))))
     duration = max(0.05, float(scene.get("audio_duration_sec") or scene.get("duration") or 1.0))
     count = _scene_frame_count(duration, fps)
     out_dir = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"
@@ -5572,6 +5582,9 @@ def render_new_scene_frames(
             _finish(img, target)
         except Exception:
             _finish(_fallback_frame(width, height, scene_idx, total_scenes, "scene recovery"), target)
+        finally:
+            if progress_callback and ((frame_no + 1) % max(1, int(fps) // 2) == 0 or frame_no + 1 == count):
+                progress_callback(frame_no + 1, count)
     if not frames:
         frames = _write_frames(
             out_dir, ext, frames, count,
