@@ -550,6 +550,9 @@ def render_reel(
             if audio_ok
             else "⚠️ Voiceover track is silent — check TTS connectivity/keys"
         ),
+        audio_path=str(audio_path),
+        audio_duration=round(audio_duration, 2),
+        audio_status=audio_status,
     )
 
     # --- 2. Align scene beats to measured voice timing ----------------------

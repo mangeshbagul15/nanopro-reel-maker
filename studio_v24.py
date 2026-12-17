@@ -1956,6 +1956,10 @@ def _start_async_render(
                 job["message"] = message
                 job["logs"].append(f"[{time.strftime('%H:%M:%S')}] {stage}: {message}")
                 job["logs"] = job["logs"][-80:]
+            if _kw.get("audio_path"):
+                job["audio_path"] = str(_kw["audio_path"])
+                job["audio_duration"] = _kw.get("audio_duration")
+                job["audio_status"] = _kw.get("audio_status")
 
     def worker() -> None:
         try:
@@ -2023,6 +2027,10 @@ def _render_live_preview() -> None:
     if status == "running":
         st.info(f"Rendering in background · {job.get('stage', 'render')} · {job.get('message', '')}")
         st.progress(int(job.get("progress") or 0))
+        audio_path = Path(str(job.get("audio_path") or ""))
+        if audio_path.exists():
+            st.caption(f"Audio ready · {job.get('audio_duration', '')}s · preview comes next")
+            st.audio(str(audio_path))
         live_timeline = job.get("timeline") or st.session_state.get("timeline")
         live_rows = rows_from_timeline(live_timeline)
         if live_rows:
@@ -2561,30 +2569,9 @@ with right:
     if isinstance(result, dict) and result.get("video_path") and Path(str(result["video_path"])).exists():
         if not flash_msg:
             rstatus.success(f"Reel ready in {result.get('elapsed_sec')}s 🎉")
-        st.markdown(
-            f'<div class="np-card" style="border-color:rgba(52,211,153,.3)">'
-            f'<div class="np-head"><span>⬇ {esc(result.get("video_filename"))}</span>'
-            f'<span class="np-role np-role-summary">done</span></div>',
-            unsafe_allow_html=True,
-        )
-        st.video(result["video_path"])
-        with open(result["video_path"], "rb") as vf:
-            st.download_button(
-                "⬇ Download MP4",
-                data=vf.read(),
-                file_name=Path(result["video_path"]).name,
-                mime="video/mp4",
-                type="primary",
-                use_container_width=True,
-            )
         if result.get("audio_path") and Path(str(result["audio_path"])).exists():
+            st.caption(f'Audio ready · {result.get("audio_status", "ready")}')
             st.audio(result["audio_path"])
-        st.caption(
-            f'{result.get("resolution")} @ {result.get("fps")} FPS · {result.get("duration_sec")}s · '
-            f'{result.get("scenes")} scenes · {result.get("words")} words · '
-            f'audio: {result.get("audio_status", "ready")} · encoded in {result.get("elapsed_sec")}s'
-        )
-        st.markdown("</div>", unsafe_allow_html=True)
 
     rendered_count = int(result.get("scenes", 0) or 0) if isinstance(result, dict) else 0
     gallery_rows = rows or []
@@ -2607,6 +2594,32 @@ with right:
             '<div class="np-preview-empty">Generate a blueprint and click <b>Render Final 9:16 Reel</b> above to browse rendered scenes.</div></div>',
             unsafe_allow_html=True,
         )
+
+    # The final MP4 is intentionally shown after audio and the complete
+    # preview gallery, matching the preview-first export experience.
+    if isinstance(result, dict) and result.get("video_path") and Path(str(result["video_path"])).exists():
+        st.markdown(
+            f'<div class="np-card" style="border-color:rgba(52,211,153,.3)">'
+            f'<div class="np-head"><span>⬇ {esc(result.get("video_filename"))}</span>'
+            f'<span class="np-role np-role-summary">done</span></div>',
+            unsafe_allow_html=True,
+        )
+        st.video(result["video_path"])
+        with open(result["video_path"], "rb") as vf:
+            st.download_button(
+                "⬇ Download MP4",
+                data=vf.read(),
+                file_name=Path(result["video_path"]).name,
+                mime="video/mp4",
+                type="primary",
+                use_container_width=True,
+            )
+        st.caption(
+            f'{result.get("resolution")} @ {result.get("fps")} FPS · {result.get("duration_sec")}s · '
+            f'{result.get("scenes")} scenes · {result.get("words")} words · '
+            f'audio: {result.get("audio_status", "ready")} · encoded in {result.get("elapsed_sec")}s'
+        )
+        st.markdown("</div>", unsafe_allow_html=True)
 
     live_encoder = str((result or {}).get("encoder") or active_encoder_label(export_spec))
     voice_status = f"{voice_label}" + (f" · {result.get('audio_status')}" if isinstance(result, dict) and result.get("audio_status") else "")
