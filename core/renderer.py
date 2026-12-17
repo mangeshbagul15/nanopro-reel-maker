@@ -2,7 +2,7 @@ import subprocess
 import shutil
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 from core.config import FFMPEG_EXE, VIDEO_WIDTH, VIDEO_HEIGHT, VIDEO_FPS, OUTPUT_DIR, SFX_DIR
 
 _CACHED_ENCODER_MAP: Dict[str, List[str]] = {}
@@ -15,7 +15,8 @@ def _spec_key(export_spec: Optional[Dict[str, Any]] = None) -> str:
     cq = str(spec.get("nvenc_cq") or "16")
     bv = str(spec.get("nvenc_bv") or "12M")
     crf = str(spec.get("x264_crf") or "16")
-    return f"{cq}|{bv}|{crf}"
+    preset = str(spec.get("x264_preset") or "veryfast")
+    return f"{cq}|{bv}|{crf}|{preset}"
 
 def active_encoder_label(export_spec: Optional[Dict[str, Any]] = None) -> str:
     """Return the encoder that will be used for ``export_spec`` (detects & caches).
@@ -40,6 +41,7 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
     cq = str(spec.get("nvenc_cq") or "16")
     bv = str(spec.get("nvenc_bv") or "12M")
     crf = str(spec.get("x264_crf") or "16")
+    x264_preset = str(spec.get("x264_preset") or "veryfast")
     cache_key = _spec_key(spec)
     if cache_key in _CACHED_ENCODER_MAP:
         return _CACHED_ENCODER_MAP[cache_key]
@@ -56,7 +58,7 @@ def _get_encoder_args(export_spec: Optional[Dict[str, Any]] = None) -> List[str]
         ),
         # Candidate 2: libx264 High Profile CPU (stillimage tuning preserves razor-sharp UI strokes without ringing/dropouts)
         (
-            ["-c:v", "libx264", "-profile:v", "high", "-preset", "veryfast", "-tune", "stillimage", "-crf", crf, "-g", "60", "-x264-params", "ref=1:bframes=1:rc-lookahead=4:sync-lookahead=0:aq-mode=1", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"],
+            ["-c:v", "libx264", "-profile:v", "high", "-preset", x264_preset, "-tune", "stillimage", "-crf", crf, "-g", "60", "-x264-params", "ref=1:bframes=1:rc-lookahead=4:sync-lookahead=0:aq-mode=1", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-pix_fmt", "yuv420p"],
             f"libx264 High Profile StillImage Crisp (CRF {crf})"
         ),
         # Candidate 3: Windows Media Foundation Hardware Acceleration
@@ -107,6 +109,8 @@ def render_final_reel(
     fps: int = VIDEO_FPS,
     export_spec: Optional[Dict[str, Any]] = None,
     watermark: str = "Projects / @MangeshDataAI",
+    progress_callback: Optional[Callable[[float, float], None]] = None,
+    duration_sec: Optional[float] = None,
 ) -> Path:
     """
     Assembles all scene image frames, audio, micro-SFX cues, selected BGM track/volume,
@@ -305,7 +309,7 @@ def render_final_reel(
     cmd.extend(["-fps_mode", "cfr", "-r", str(eff_fps), "-c:a", "aac", "-ac", "2", "-ar", "44100", "-b:a", "192k", "-movflags", "+faststart", "-shortest", str(final_output_path.resolve())])
 
     try:
-        _run_ffmpeg(cmd)
+        _run_ffmpeg(cmd, progress_callback=progress_callback, duration_sec=duration_sec)
     except Exception as e:
         print(f"[Renderer] Primary encode failed ({e}), falling back to low-memory High-Profile 4K CPU...")
         fb_audio = audio_path
@@ -364,7 +368,7 @@ def render_final_reel(
             str(final_output_path.resolve())
         ]
         try:
-            _run_ffmpeg(fallback_cmd)
+            _run_ffmpeg(fallback_cmd, progress_callback=progress_callback, duration_sec=duration_sec)
         except Exception as e2:
             print(f"[Renderer] Low-RAM 4K encode failed ({e2}), rescuing via crisp 1080p Lanczos encode...")
             rescue_vf = f"scale=1080:-2:flags=lanczos,{sub_filter_arg}" if has_subs else "scale=1080:-2:flags=lanczos"
@@ -384,7 +388,7 @@ def render_final_reel(
                 "-shortest",
                 str(final_output_path.resolve())
             ]
-            _run_ffmpeg(rescue_cmd)
+            _run_ffmpeg(rescue_cmd, progress_callback=progress_callback, duration_sec=duration_sec)
         finally:
             if mixed_fb_wav.exists():
                 try:
@@ -401,8 +405,55 @@ def render_final_reel(
 
     return final_output_path
 
-def _run_ffmpeg(cmd: List[str]) -> None:
-    """Executes FFmpeg command and raises on error with informative output."""
+def _run_ffmpeg(
+    cmd: List[str],
+    *,
+    progress_callback: Optional[Callable[[float, float], None]] = None,
+    duration_sec: Optional[float] = None,
+) -> None:
+    """Run FFmpeg and optionally stream its encoded timestamp to the caller."""
+    if progress_callback:
+        progress_cmd = [cmd[0], "-progress", "pipe:1", "-nostats", *cmd[1:]]
+        proc = subprocess.Popen(
+            progress_cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+        )
+        tail: List[str] = []
+        progress_values: Dict[str, str] = {}
+        if proc.stdout is not None:
+            for line in proc.stdout:
+                line = line.rstrip()
+                if "=" not in line:
+                    if line:
+                        tail.append(line)
+                        tail = tail[-30:]
+                    continue
+                key, value = line.split("=", 1)
+                if key in {"out_time_us", "out_time_ms"}:
+                    progress_values[key] = value
+                    continue
+                if key != "progress":
+                    continue
+                if value not in {"continue", "end"}:
+                    continue
+                timestamp = progress_values.get("out_time_us") or progress_values.get("out_time_ms")
+                try:
+                    encoded_sec = float(duration_sec or 0.0) if value == "end" else max(0.0, float(timestamp or 0.0) / 1_000_000.0)
+                except ValueError:
+                    continue
+                total = max(0.0, float(duration_sec or 0.0))
+                try:
+                    progress_callback(min(encoded_sec, total) if total else encoded_sec, total)
+                except Exception as exc:  # Progress UI must never interrupt encoding.
+                    print(f"[Renderer] Progress callback failed: {exc}")
+        returncode = proc.wait()
+        if returncode != 0:
+            raise RuntimeError(f"FFmpeg failed with code {returncode}:\n" + "\n".join(tail[-8:]))
+        return
+
     result = subprocess.run(
         cmd,
         stdout=subprocess.PIPE,
