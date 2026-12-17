@@ -1807,7 +1807,7 @@ with st.sidebar:
     public_hero_cards = st.toggle(
         "🌐 Public GitHub Card Sources (Flowbite · AntV · Tabler · More)",
         value=False,
-        help="Every scene gets a topic-matched SVG brand icon inside its hero card alongside a raster visual. Repository PNGs are preferred; supported SVG or 3D artwork is rasterized as a fallback.",
+        help="Scenes can use topic-matched repository artwork alongside NanoPro's own animated diagrams and card layouts. Supported image files are rasterized locally; animated GIF/APNG artwork is frame-seeked with the scene clock.",
         key="np_public_hero_cards",
     )
     st.markdown("**Repository Visual Source**")
@@ -1853,6 +1853,17 @@ https://github.com/rough-stuff/rough"""
         st.caption("○ Repository URLs saved but inactive · turn ON the switch to add public artwork")
     if public_hero_cards:
         st.caption("✓ Repository artwork is an additive layer; the AI storyboard still chooses each scene's visual layout")
+        with st.expander("Asset format guide"):
+            st.markdown(
+                "**Direct image assets:** PNG, JPG/JPEG, WebP, BMP, GIF/APNG, TIFF and SVG. "
+                "**3D assets:** GLB/GLTF, FBX and OBJ are rendered as local previews. "
+                "GIF/APNG frames follow scene time; the final reel still uses NanoPro's scene animation and transitions.\n\n"
+                "**Canva:** export artwork as PNG or SVG. **HTML5/CSS:** NanoPro renders its vetted local card templates; public repository scripts are not executed. "
+                "**WebGL/WebGPU:** rendering technologies, not image-file types; 3D model files use the supported 3D preview path. "
+                "**Lottie:** `.json`/`.lottie` animation playback is not wired into this renderer yet.\n\n"
+                "**Needs conversion before use as card art:** EPS, Illustrator AI, CorelDRAW CDR, Affinity Designer, DXF/DWG, WMF and EMF. Export these to SVG or PNG. "
+                "OTF/TTF/WOFF2 are typefaces, not artwork; this GitHub visual picker does not import repository fonts. Configure local OTF/TTF fonts in NanoPro's font assets."
+            )
 
     generate_clicked = st.button("Generate AI Video Blueprint (JSON)", type="primary", use_container_width=True)
 

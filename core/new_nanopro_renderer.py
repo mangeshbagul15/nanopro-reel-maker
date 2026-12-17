@@ -1155,17 +1155,20 @@ def _repository_3d_preview(path: str, width: int, height: int, progress: float, 
 
 
 @lru_cache(maxsize=96)
-def _repository_raster_asset(path: str, width: int, height: int) -> Optional[Image.Image]:
-    """Load any local repository visual, not only SVG files."""
+def _repository_raster_asset(path: str, width: int, height: int, frame_index: int = 0) -> Optional[Image.Image]:
+    """Load local raster/vector artwork and seek animated image frames deterministically."""
     if not path or not Path(path).exists():
         return None
     suffix = Path(path).suffix.lower()
     if suffix == ".svg":
         return _raster_svg(path, width, height, strip_text=False)
-    if suffix not in {".png", ".jpg", ".jpeg", ".webp"}:
+    if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".apng", ".tif", ".tiff"}:
         return None
     try:
         with Image.open(path) as source:
+            frame_count = max(1, int(getattr(source, "n_frames", 1) or 1))
+            if frame_count > 1:
+                source.seek(int(frame_index) % frame_count)
             art = source.convert("RGBA")
             art.thumbnail((int(width), int(height)), Image.Resampling.LANCZOS)
             return art.copy()
@@ -4665,7 +4668,7 @@ def _render_topic_stage(
             d = ImageDraw.Draw(img)
             local = str(asset.get("local_path") or "")
             kind = str(asset.get("asset_kind") or asset.get("kind") or "").lower()
-            art = _repository_3d_preview(local, tile_w - 8, tile_h - label_h - 6, p, a1) if kind == "3d" else _repository_raster_asset(local, tile_w - 8, tile_h - label_h - 6)
+            art = _repository_3d_preview(local, tile_w - 8, tile_h - label_h - 6, p, a1) if kind == "3d" else _repository_raster_asset(local, tile_w - 8, tile_h - label_h - 6, int(max(0.0, p) * 18))
             if art is not None:
                 art.thumbnail((tile_w - 8, tile_h - label_h - 6), Image.Resampling.LANCZOS)
                 rgba = img.convert("RGBA")

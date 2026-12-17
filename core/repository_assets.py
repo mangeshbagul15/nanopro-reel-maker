@@ -17,8 +17,9 @@ from typing import Any, Dict, Iterable, List, Optional
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 CACHE_DIR = BASE_DIR / "assets" / "repository_cache"
-_ALLOWED = {".svg", ".png", ".jpg", ".jpeg", ".webp", ".glb", ".gltf", ".fbx", ".obj"}
-_HERO_ALLOWED = {".svg", ".png", ".jpg", ".jpeg", ".webp"}
+_RASTER_ALLOWED = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".apng", ".tif", ".tiff"}
+_ALLOWED = _RASTER_ALLOWED | {".svg", ".glb", ".gltf", ".fbx", ".obj"}
+_HERO_ALLOWED = _RASTER_ALLOWED | {".svg"}
 _THREE_D_ALLOWED = {".glb", ".gltf", ".fbx", ".obj"}
 _GENERIC_ASSET_TERMS = {
     "a", "an", "and", "app", "architecture", "asset", "card", "concept", "data",
