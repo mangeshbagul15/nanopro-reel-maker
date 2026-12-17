@@ -829,23 +829,24 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
         ) if (repo_label or repo_asset) else ""
         if "test" in (r.get("title", "") + r.get("visual_type", "")).lower():
             ico = "🧪"
+        _title = esc(str(r.get("title") or "").replace("\n", " "))
+        _narr = esc(trunc(r.get("narration"), 110)).replace("\n", " ")
         out.append(
-            f'''<div class="np-scene">
-  <div class="np-thumb">{ico}</div>
-  <div class="np-scene-info">
-    <div class="np-scene-title">SCENE {esc(r.get("scene_id"))} ({fmt(r.get("start_time"))}-{fmt(end)}s): {esc(r.get("title"))}
-      <span class="np-role np-role-{esc(role)}">{esc(role)}</span></div>
-    <div class="np-scene-line"><span class="np-k">⏱ {fmt(r.get("start_time"))}-{fmt(end)}s</span>
-      <span class="np-k">🎙 Voiceover:</span> <span>{esc(trunc(r.get("narration"), 110))}</span></div>
-    {repo_line}
-    <div class="np-scene-meta"><span class="np-k">⚙ {esc(r.get("engine"))}</span>
-      <span class="np-k">▦ {esc(r.get("visual_type"))}</span>
-      <span class="np-k">♪ {esc(r.get("sfx_cue"))}</span>
-      <span class="np-k">✧ {esc(_stem(r.get("motion")) or "motion")}</span>
-      <span class="np-k">▭ {esc(_stem(r.get("caption_ui")) or "caption")}</span>
-      <span class="np-k">◈ {len(r.get("icons") or [])} icons</span></div>
-  </div>
-</div>'''
+            f'<div class="np-scene">\n'
+            f'<div class="np-thumb">{ico}</div>\n'
+            f'<div class="np-scene-info">\n'
+            f'<div class="np-scene-title">SCENE {esc(r.get("scene_id"))} ({fmt(r.get("start_time"))}-{fmt(end)}s): {_title} '
+            f'<span class="np-role np-role-{esc(role)}">{esc(role)}</span></div>\n'
+            f'<div class="np-scene-line"><span class="np-k">⏱ {fmt(r.get("start_time"))}-{fmt(end)}s</span> '
+            f'<span class="np-k">🎙 Voiceover:</span> <span>{_narr}</span></div>\n'
+            f'{repo_line}'
+            f'<div class="np-scene-meta"><span class="np-k">⚙ {esc(r.get("engine"))}</span> '
+            f'<span class="np-k">▦ {esc(r.get("visual_type"))}</span> '
+            f'<span class="np-k">♪ {esc(r.get("sfx_cue"))}</span> '
+            f'<span class="np-k">✧ {esc(_stem(r.get("motion")) or "motion")}</span> '
+            f'<span class="np-k">▭ {esc(_stem(r.get("caption_ui")) or "caption")}</span> '
+            f'<span class="np-k">◈ {len(r.get("icons") or [])} icons</span></div>\n'
+            f'</div>\n</div>'
         )
     out.append("</div>")
     return "".join(out)
