@@ -94,6 +94,7 @@ GROUPS: list[tuple[str, list[tuple[str, str, list[str]]]]] = [
         ("text_slots", "textart", ["text", "slot", "placeholder", "layout"]),
         ("caption_styles", "textart", ["caption", "style", "subtitle", "text"]),
         ("title_cards", "textart", ["title", "card", "heading", "intro"]),
+        ("it_hero_cards", "card", ["it", "hero", "card", "technology", "topic"]),
         ("font_pairings", "textart", ["font", "pairing", "typography", "text"]),
         ("safe_zones", "layout", ["safe", "zone", "margin", "layout"]),
     ]),

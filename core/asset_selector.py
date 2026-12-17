@@ -165,7 +165,7 @@ _ROLE_CAPTION: Dict[str, List[str]] = {
 # subject-specific badge (for example Redis or Power BI) can win merely because
 # it shares the requested colour and role with a generic step badge.
 _GENERIC_UI_TAGS = frozenset({
-    "caption", "card", "banner", "badge", "progress", "lower", "third",
+    "caption", "card", "hero", "banner", "badge", "progress", "lower", "third",
     "checklist", "error", "follow", "highlight", "pill", "kpi", "stat",
     "number", "pro", "tip", "bar", "ring", "quote", "rating", "stars",
     "save", "step", "subscribe", "tag", "chip", "trap", "warning", "cta",
@@ -185,7 +185,7 @@ _GENERIC_UI_TAGS = frozenset({
 })
 _STRICT_TOPIC_CATEGORIES = frozenset(
     {
-        "captions_ui", "backgrounds", "3d_motion", "code_snippets", "charts_graphs", "transitions",
+        "captions_ui", "backgrounds", "3d_motion", "code_snippets", "charts_graphs", "transitions", "it_hero_cards",
         "interactive_process_motion", "data_storytelling_motion", "micro_interactions_motion",
         "logos_brands", "cloud_providers",
         "file_transfer_streams", "warehouse_star_schemas", "sql_execution_plans",
@@ -886,6 +886,22 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
 
     font = _font_entry(_indexed().get("fonts", []), rng)
 
+    # One topic-matched, original IT hero-card frame per reel. The renderer
+    # layers this only on the opening scene so it adds a distinct hook treatment
+    # without repeating the same card across all scenes.
+    hero_query = _scene_query(0)
+    hero_card_entry = _pick(
+        _filter("it_hero_cards"),
+        topic_tokens(hero_query),
+        rng,
+        used,
+        hero_query,
+        negative,
+        category="it_hero_cards",
+        strict_topic=True,
+        shortlist_cap=24,
+    )
+
     # Icons: rank separately for every scene using its title/narration/action
     # context. Keep the renderer's maximum of four icons in every composition,
     # while drawing each icon only once across the reel.
@@ -1216,6 +1232,7 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
         "background": _brief(background_entry),
         "backgrounds": [_brief(a) for a in backgrounds],
         "font": font,
+        "it_hero_card": _brief(hero_card_entry),
         "icons": [_brief(a) for a in icons],
         "icons_by_scene": [[_brief(a) for a in group] for group in icons_by_scene],
         "captions_ui": [_brief(a) for a in captions],

@@ -75,6 +75,7 @@ RUNTIME_SELECTOR_CAPS: dict[str, int] = {
     "code_snippets": 512, "charts_graphs": 512, "transitions": 768, "clay_3d": 64,
     "interactive_process_motion": 384, "data_storytelling_motion": 384, "micro_interactions_motion": 384,
     "logos_brands": 256, "cloud_providers": 256,
+    "it_hero_cards": 64,
     "file_transfer_streams": 256, "warehouse_star_schemas": 256, "sql_execution_plans": 256,
     "python_execution_traces": 256, "audit_compliance_seals": 256, "zero_trust_gates": 256,
     "bi_drilldown_cards": 256, "interactive_alert_popups": 256, "etl_pipeline_stages": 256,

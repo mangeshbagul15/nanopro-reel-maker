@@ -367,6 +367,7 @@ def _static_scene_bg(
     bg_asset: Optional[str],
     motion_asset: Optional[str],
     scene_visual_asset: Optional[str] = None,
+    hero_card_asset: Optional[str] = None,
 ) -> Image.Image:
     """Pre-compute the static vertical gradient, ambient glow and stripped SVG art once per scene."""
     if _HAS_NUMPY:
@@ -394,6 +395,8 @@ def _static_scene_bg(
         img = _composite(img, _raster_svg(motion_asset, width, height, strip_text=True), alpha=14)
     if scene_visual_asset:
         img = _composite(img, _raster_svg(scene_visual_asset, width, height, strip_text=True), alpha=12)
+    if hero_card_asset:
+        img = _composite(img, _raster_svg(hero_card_asset, width, height, strip_text=True), alpha=72)
     return img
 
 
@@ -3574,6 +3577,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     bg_asset = str(vd.get("background") or "") or None
     motion_asset = str(vd.get("motion") or "") or None
     scene_visual_asset = str(vd.get("scene_visual") or "") or None
+    hero_card_asset = str(vd.get("it_hero_card") or "") or None
     caption_asset = str(vd.get("caption_ui") or "") or None
     transition_asset = str(vd.get("transition") or "") or None
     code_snippet_asset = str(vd.get("code_snippet") or "") or None
@@ -3612,7 +3616,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             font, font_scale, icons, bg_asset, motion_asset, scene_visual_asset,
             caption_asset, transition_asset, code_snippet_asset, chart_asset, clay_asset,
             kicker, domain_label, title, subtitle, archetype, style_variant,
-            node_labels, p, phase, scene_idx, total_scenes, width, height,
+            node_labels, p, phase, scene_idx, total_scenes, width, height, hero_card_asset,
         )
     finally:
         _STYLE_3D_CTX.reset(style_tok)
@@ -3653,9 +3657,10 @@ def _render_topic_stage(
     total_scenes: int,
     width: int,
     height: int,
+    hero_card_asset: Optional[str] = None,
 ) -> Image.Image:
 
-    bg_img = _static_scene_bg(width, height, bg0, bg1, a1, a2, bg_asset, motion_asset, scene_visual_asset)
+    bg_img = _static_scene_bg(width, height, bg0, bg1, a1, a2, bg_asset, motion_asset, scene_visual_asset, hero_card_asset)
 
     # Render foreground cards & flow diagrams on a transparent RGBA stage so
     # camera pan/zoom keeps the backdrop smooth and clutter-free.

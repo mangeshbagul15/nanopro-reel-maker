@@ -337,6 +337,7 @@ def _inject_assets(
     brand_logos = selection.get("brand_logos") or []
     brand_badges = selection.get("brand_badges") or []
     extended_visuals = selection.get("extended_visuals") or []
+    it_hero_card = selection.get("it_hero_card") or None
     clay_sprites = selection.get("clay_3d") or []
     style_offset = _style_rotation(topic, notes, variety) + int(variation_run or 0)
     used_primitives: set = set()
@@ -354,6 +355,7 @@ def _inject_assets(
         scene_visual = scene_visuals[idx] if idx < len(scene_visuals) else None
         data["scene_visual"] = (scene_visual or {}).get("path")
         data["scene_visual_category"] = (scene_visual or {}).get("category")
+        data["it_hero_card"] = (it_hero_card or {}).get("path") if idx == 0 else None
         transition = transitions[idx] if idx > 0 and idx < len(transitions) else None
         data["transition"] = (transition or {}).get("path")
         code_snippet = code_snippets[idx] if idx < len(code_snippets) else None
