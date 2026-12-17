@@ -787,6 +787,14 @@ def render_reel(
         fps=fps,
         export_spec=spec,
         watermark=brand,
+        duration_sec=audio_duration,
+        progress_callback=lambda current, total: emit(
+            stage="encode",
+            progress=82 + min(17, int(17 * current / max(0.1, total))),
+            message=f"Encoding MP4 · {current:.1f}/{total:.1f}s processed",
+            encode_current=round(current, 2),
+            encode_total=round(total, 2),
+        ),
     )
     stage_timings["final_encoding"] = round(time.perf_counter() - encode_started, 2)
     used_encoder = last_encoder_label() or enc_label
