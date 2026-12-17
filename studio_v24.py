@@ -73,6 +73,7 @@ from core.voice import (  # noqa: E402
 )
 from core.clay_sprite_gen import sync_clay_from_r2  # noqa: E402
 from core.repository_assets import normalize_github_repo, normalize_github_repos  # noqa: E402
+from core.hero_card_catalog import card_domains, search_cards  # noqa: E402
 from webstudio.pipeline import active_encoder_label, build_blueprint, render_reel, scene_storyboard  # noqa: E402
 from core.viral_features import HOOK_STYLES, build_viral_pack  # noqa: E402
 
@@ -2457,8 +2458,8 @@ with center:
         unsafe_allow_html=True,
     )
 
-    tab_story, tab_viral, tab_monitor, tab_json, tab_assets, tab_queue = st.tabs(
-        ["▤ AI Storyboard", "🚀 Viral Toolkit", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
+    tab_story, tab_viral, tab_monitor, tab_json, tab_assets, tab_hero, tab_queue = st.tabs(
+        ["▤ AI Storyboard", "🚀 Viral Toolkit", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "✦ Hero Card Library", "≡ Render Queue"]
     )
 
     with tab_story:
@@ -2723,6 +2724,36 @@ with center:
         ]
         st.caption(f"{len(filtered):,} matching preview samples · showing first 48 (out of {total_idx:,} indexed & pushed to GitHub)")
         st.markdown(asset_grid_html(filtered), unsafe_allow_html=True)
+
+    with tab_hero:
+        st.markdown("### NanoPro Hero Card Library")
+        st.caption("2,000 direct-use animated card contracts · topology · connectors · components · SVG · Lottie · click cue · error state · tip · web-search slots")
+        h1, h2 = st.columns([2, 1])
+        with h1:
+            hero_query = st.text_input("Search hero cards", placeholder="429 rate limit, SCD, MCP, topology, error…", key="np_hero_q")
+        with h2:
+            hero_domain = st.selectbox("Domain", ["all"] + card_domains(), format_func=lambda value: "All domains" if value == "all" else value.replace("_", " ").title(), key="np_hero_domain")
+        hero_rows = search_cards(hero_query, hero_domain, limit=60)
+        st.caption(f"{len(hero_rows):,} matching cards · all records are generated from NanoPro repository assets only")
+        if hero_rows:
+            st.dataframe([
+                {
+                    "Card ID": row["id"],
+                    "Domain": row["domain"],
+                    "Topic": row["topic"],
+                    "Variant": row["variant"],
+                    "Animation": "Lottie → SVG fallback",
+                    "Interaction": row["interaction"]["type"],
+                    "Error": row["error"]["label"],
+                    "Tip": row["tip"]["label"],
+                }
+                for row in hero_rows
+            ], use_container_width=True, hide_index=True)
+            chosen = st.selectbox("Inspect card contract", [row["id"] for row in hero_rows], key="np_hero_selected")
+            selected = next(row for row in hero_rows if row["id"] == chosen)
+            st.json(selected, expanded=False)
+        else:
+            st.info("No hero cards match that search. Try a domain, topic, or visual primitive.")
 
     with tab_queue:
         res = st.session_state.get("result")

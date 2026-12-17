@@ -22,6 +22,7 @@ except Exception:
 from core.config import FORMAT_SPECS, OUTPUT_DIR
 from core.asset_selector import MOTION_PRIMITIVES
 from core.public_hero_cards import choose_antv_template, choose_public_diagram, choose_public_hero, choose_public_icon
+from core.hero_card_catalog import card_for_topic
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -161,6 +162,17 @@ def _scene_public_icon_path(visual_data: Mapping[str, Any], topic: str, scene_in
     selected = choose_public_icon(icon_query, max(0, int(scene_index)))
     path = str(selected.get("path") or "").strip()
     return path if Path(path).suffix.lower() == ".svg" and Path(path).is_file() else ""
+
+
+def _local_hero_card(visual_data: Mapping[str, Any], topic: str, scene_index: int) -> Dict[str, Any]:
+    """Resolve a reusable NanoPro hero card without leaving the repository."""
+    card_id = str(visual_data.get("hero_card_id") or "").strip()
+    if card_id:
+        from core.hero_card_catalog import catalog
+        hit = next((c for c in catalog() if str(c.get("id")) == card_id), None)
+        if hit:
+            return hit
+    return card_for_topic(" ".join((str(topic or ""), str(visual_data.get("title") or ""))), max(0, int(scene_index) - 1))
 
 
 def _composite(img: Image.Image, art: Optional[Image.Image], alpha: int = 255) -> Image.Image:
@@ -3543,6 +3555,12 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     manifest library instead of one fixed layout.
     """
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    hero_card = _local_hero_card(vd, str(vd.get("topic") or scene.get("title") or ""), scene_idx)
+    if not vd.get("lottie_asset"):
+        vd = dict(vd)
+        vd["lottie_asset"] = str((hero_card.get("animation") or {}).get("lottie") or "")
+        vd["lottie_svg_fallback"] = str((hero_card.get("animation") or {}).get("svg_fallback") or "")
+        vd["hero_card_id"] = str(hero_card.get("id") or "")
     meta = vd.get("palette_meta") if isinstance(vd.get("palette_meta"), dict) else {}
     raw_palette = vd.get("palette") if isinstance(vd.get("palette"), list) else []
     palette = list(raw_palette) + ["#070A12", "#111827", "#38BDF8", "#A855F7", "#22D3EE"]
@@ -3577,7 +3595,8 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     bg_asset = str(vd.get("background") or "") or None
     motion_asset = str(vd.get("motion") or "") or None
     scene_visual_asset = str(vd.get("scene_visual") or "") or None
-    hero_card_asset = str(vd.get("it_hero_card") or "") or None
+    hero_card_asset = str(vd.get("it_hero_card") or vd.get("lottie_svg_fallback") or "") or None
+    lottie_asset = str(vd.get("lottie_asset") or "") or None
     caption_asset = str(vd.get("caption_ui") or "") or None
     transition_asset = str(vd.get("transition") or "") or None
     code_snippet_asset = str(vd.get("code_snippet") or "") or None
@@ -3616,7 +3635,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
             font, font_scale, icons, bg_asset, motion_asset, scene_visual_asset,
             caption_asset, transition_asset, code_snippet_asset, chart_asset, clay_asset,
             kicker, domain_label, title, subtitle, archetype, style_variant,
-            node_labels, p, phase, scene_idx, total_scenes, width, height, hero_card_asset,
+            node_labels, p, phase, scene_idx, total_scenes, width, height, hero_card_asset, lottie_asset,
         )
     finally:
         _STYLE_3D_CTX.reset(style_tok)
@@ -3658,6 +3677,7 @@ def _render_topic_stage(
     width: int,
     height: int,
     hero_card_asset: Optional[str] = None,
+    lottie_asset: Optional[str] = None,
 ) -> Image.Image:
 
     bg_img = _static_scene_bg(width, height, bg0, bg1, a1, a2, bg_asset, motion_asset, scene_visual_asset, hero_card_asset)
@@ -3666,6 +3686,17 @@ def _render_topic_stage(
     # camera pan/zoom keeps the backdrop smooth and clutter-free.
     img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+
+    # Lottie is preferred; any runtime/JSON error leaves the local SVG fallback intact.
+    if lottie_asset:
+        try:
+            from core.lottie_frame import render_lottie_frame
+            lottie = render_lottie_frame(lottie_asset, float(p) * 1800.0, width, height)
+            if lottie is not None:
+                lottie.putalpha(lottie.getchannel("A").point(lambda value: int(value * 0.22)))
+                img.alpha_composite(lottie)
+        except Exception as exc:
+            _LOGGER.debug("Lottie playback unavailable; keeping SVG fallback: %s", exc)
 
     pad = int(width * 0.065)
     inner = pad + int(width * .015)
