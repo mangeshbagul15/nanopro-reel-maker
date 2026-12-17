@@ -1,0 +1,169 @@
+"""Scene-local semantic visual planning for the New NanoPro flow.
+
+This is deliberately deterministic and dependency-free. It does not replace the
+AI Director: it validates/repairs its optional visual choice and supplies a safe
+semantic fallback when the Director leaves the choice empty.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple
+
+_WORD_RE = re.compile(r"[a-z0-9]+", re.I)
+
+# Ordered from specific visual evidence to broad semantic categories.
+_RULES: Tuple[Tuple[str, Tuple[str, ...], Tuple[str, ...]], ...] = (
+    ("comparison", (" vs ", "versus", "compare", "comparison", "tradeoff", "before", "after", "legacy", "patched", "vulnerable"), ("comparison_matrix", "side_by_side_vs")),
+    ("table_transformation", ("schema", "table", "join", "row", "column", "pii", "mask", "sql"), ("table_transformation", "sql_table")),
+    ("live_typing_terminal", ("code", "query", "python", "bash", "cli", "command", "script", "function", "select ", "terminal", "yaml", "json"), ("live_typing_terminal", "code_snippet")),
+    ("animated_sla_gauge", ("kpi", "metric", "latency", "throughput", "uptime", "sla", "slo", "benchmark", "score", "cost", "p99", "performance"), ("animated_sla_gauge", "metric_bars")),
+    ("dynamic_architecture_diagram", ("architecture", "topology", "system design", "component", "service", "microservice", "deployment", "state machine", "sequence", "flowchart", "er diagram"), ("dynamic_architecture_diagram", "architecture_flow")),
+    ("animated_beam_flow", ("pipeline", "stream", "event", "producer", "consumer", "kafka", "cdc", "api flow", "data flow", "request", "message"), ("animated_beam_flow", "pipeline")),
+    ("spatial_depth_scene", ("spatial", "layer", "relationship", "network topology", "3d concept", "depth", "orbit"), ("spatial_depth_scene", "spatial_layers")),
+)
+
+
+def _text(scene: Mapping[str, Any]) -> str:
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    values = [scene.get("title"), scene.get("narration"), data.get("title"), data.get("subtitle"), data.get("semantic_visual_brief"), data.get("visual_mode")]
+    blocks = data.get("blocks") or scene.get("blocks") or []
+    if isinstance(blocks, Sequence) and not isinstance(blocks, (str, bytes)):
+        values.extend((b.get("label") if isinstance(b, Mapping) else b) for b in blocks)
+    return " ".join(str(x or "") for x in values).lower()
+
+
+def infer_scene_intent(scene: Mapping[str, Any]) -> str:
+    """Return a compact semantic intent, never a topic-specific hardcoded card."""
+    text = _text(scene)
+    if any(x in text for x in ("hook", "why", "problem", "question")):
+        return "hook"
+    adapter, _ = _candidate(scene)
+    if adapter:
+        return {"comparison_matrix": "comparison", "table_transformation": "transformation"}.get(adapter, adapter)
+    if any(x in text for x in ("step", "first", "then", "process", "workflow", "how")):
+        return "process"
+    if any(x in text for x in ("risk", "failure", "incident", "attack", "pitfall", "error")):
+        return "failure"
+    return "concept"
+
+
+def _blocks(scene: Mapping[str, Any]) -> list[str]:
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    raw = data.get("blocks") or scene.get("blocks") or []
+    result = []
+    for item in raw:
+        value = item.get("label") if isinstance(item, Mapping) else item
+        value = str(value or "").strip()
+        if value:
+            result.append(value[:80])
+    return result[:12]
+
+
+def _nodes(scene: Mapping[str, Any]) -> list[Dict[str, Any]]:
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    flow = data.get("data_flow") if isinstance(data.get("data_flow"), Mapping) else {}
+    raw = flow.get("nodes") or data.get("nodes") or []
+    result = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, Mapping):
+            item = {"label": str(item)}
+        label = str(item.get("title") or item.get("label") or f"Step {index + 1}")[:80]
+        result.append({"id": str(item.get("id") or f"n{index + 1}"), "title": label, "subtitle": str(item.get("subtitle") or item.get("role") or "")[:100], "column": int(item.get("column", index)) if str(item.get("column", "")).lstrip("-").isdigit() else index})
+    if not result:
+        result = [{"id": f"n{i+1}", "title": value} for i, value in enumerate(_blocks(scene)[:6])]
+    return result[:12]
+
+
+def _words(scene: Mapping[str, Any]) -> list[Dict[str, Any]]:
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    raw = data.get("word_timestamps") or scene.get("word_timestamps") or []
+    return [dict(x) for x in raw if isinstance(x, Mapping)][:100]
+
+
+def _beats(scene: Mapping[str, Any]) -> list[Dict[str, Any]]:
+    raw = scene.get("animation_beats") or scene.get("beats") or []
+    return [dict(x) for x in raw if isinstance(x, Mapping)][:20]
+
+
+def _candidate(scene: Mapping[str, Any]) -> Tuple[Optional[str], str]:
+    text = _text(scene)
+    scored = []
+    for order, (adapter, terms, pair) in enumerate(_RULES):
+        score = 0
+        for term in terms:
+            if term in text:
+                # Specific evidence should dominate broad words such as
+                # "before", "service", or "row" when concepts overlap.
+                score += 2 + min(4, len(term) // 4)
+                if term in {"join", "schema", "sql", "pii", "mask", "architecture", "topology", "versus", "tradeoff", "kafka", "cdc"}:
+                    score += 5
+        if score:
+            scored.append((score, -order, pair[0], pair[1]))
+    if scored:
+        _, _, adapter, grammar = max(scored)
+        return adapter, grammar
+    return None, "concept_card"
+
+
+def _slots(scene: Mapping[str, Any], adapter: str) -> Dict[str, Any]:
+    data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    title = str(data.get("title") or scene.get("title") or "Concept")[:42]
+    common = {"title": title, "subtitle": str(data.get("subtitle") or "")[:48], "word_timestamps": _words(scene), "animation_beats": _beats(scene)}
+    blocks = _blocks(scene)
+    if adapter in {"dynamic_architecture_diagram", "animated_beam_flow"}:
+        nodes = _nodes(scene)
+        edges = []
+        flow = data.get("data_flow") if isinstance(data.get("data_flow"), Mapping) else {}
+        for edge in flow.get("edges") or data.get("edges") or []:
+            if isinstance(edge, Mapping):
+                edges.append({"from": str(edge.get("from") or ""), "to": str(edge.get("to") or ""), "label": str(edge.get("label") or edge.get("kind") or "")[:60]})
+        if not edges:
+            edges = [{"from": nodes[i]["id"], "to": nodes[i + 1]["id"], "label": "next step"} for i in range(len(nodes) - 1)]
+        return {**common, "nodes": nodes, "edges": edges[:24]}
+    if adapter == "comparison_matrix":
+        half = max(1, (len(blocks) + 1) // 2)
+        return {**common, "left": {"name": "Before / Option A", "bullets": blocks[:half] or ["Current approach"]}, "right": {"name": "After / Option B", "bullets": blocks[half:] or ["Improved approach"]}, "tradeoffs": ["choose for this constraint"]}
+    if adapter == "table_transformation":
+        rows = data.get("table_rows") or []
+        headers = ["step", "concept", "result"]
+        clean_rows = []
+        for i, row in enumerate(rows[:12]):
+            if isinstance(row, Mapping):
+                cols = row.get("cols") or row.get("values") or list(row.values())
+            else:
+                cols = row if isinstance(row, Sequence) and not isinstance(row, (str, bytes)) else [row]
+            clean_rows.append([str(x)[:60] for x in list(cols)[:len(headers)]])
+        if not clean_rows:
+            clean_rows = [[str(i + 1), value, "active"] for i, value in enumerate(blocks[:10])] or [["1", title, "ready"]]
+        return {**common, "headers": headers, "rows": clean_rows}
+    if adapter == "live_typing_terminal":
+        code = str(data.get("code") or data.get("code_line") or "# " + (blocks[0] if blocks else title))[:24000]
+        return {**common, "language": str(data.get("language") or "text")[:24], "code": code, "output_lines": blocks[:4]}
+    if adapter == "animated_sla_gauge":
+        return {**common, "value": float(data.get("value") or 92), "unit": str(data.get("unit") or "%"), "status": "ON TRACK", "gauge_label": "SCENE SIGNAL", "latency_ms": 120, "latency_start_ms": 480}
+    if adapter == "spatial_depth_scene":
+        return {**common, "nodes": _nodes(scene)[:8]}
+    return common
+
+
+def plan_scene_visual(scene: Mapping[str, Any], used_renderers: Iterable[str] = (), *, allow_plugin: bool = True) -> Dict[str, Any]:
+    """Return ``intent``, ``visual_grammar`` and optional validated plugin slots."""
+    intent = infer_scene_intent(scene)
+    adapter, grammar = _candidate(scene)
+    used = {str(x) for x in used_renderers}
+    # Avoid a plugin repeating immediately; native grammar remains a safe fallback.
+    if allow_plugin and adapter and adapter not in used:
+        return {"intent": intent, "visual_grammar": grammar, "renderer_id": adapter, "slots": _slots(scene, adapter), "confidence": 0.86}
+    return {"intent": intent, "visual_grammar": grammar, "renderer_id": None, "slots": {}, "confidence": 0.58 if adapter else 0.35}
+
+
+def director_visual_grammar_prompt() -> str:
+    """Compact guidance kept next to the executable semantic planner."""
+    return (
+        "SEMANTIC VISUAL GRAMMAR GUIDANCE (scene by scene): "
+        "architecture/topology→dynamic_architecture_diagram; comparison/before-after/tradeoff→comparison_matrix; "
+        "schema/join/PII/table transformation→table_transformation; code/query/CLI→live_typing_terminal; "
+        "metrics/latency/KPI→animated_sla_gauge; producer/consumer/pipeline/events→animated_beam_flow; "
+        "genuine spatial relationships→spatial_depth_scene. Choose based on the exact narration beat, not topic keywords alone; "
+        "the local planner validates slots and falls back to native rendering when evidence is weak.\n"
+    )

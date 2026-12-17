@@ -1027,8 +1027,9 @@ def _llm_plan_scenes(
     plugin_catalog = ""
     try:
         from hero_card_plugins.plugin_registry import director_capability_prompt
+        from core.visual_planner import director_visual_grammar_prompt
 
-        plugin_catalog = director_capability_prompt()
+        plugin_catalog = director_capability_prompt() + "\n" + director_visual_grammar_prompt()
     except Exception:
         # Plugin discovery is optional; the native NanoPro Director must remain usable.
         plugin_catalog = ""
@@ -1048,7 +1049,7 @@ def _llm_plan_scenes(
         + intent_lines
         + (plugin_catalog + "\n" if plugin_catalog else "")
         + "Return STRICT JSON only, no markdown:\n"
-        '{"scenes":[{"title":"..","subtitle":"..","semantic_visual_brief":"Explain the exact concept, entities, action and relationship this scene should visually show; do not mention art style.","visual_mode":"auto|mobile_app_mockup|chat_thread|pr_diff_card|mcq_quiz_card|prompt_agent_card|kpi_glass_card|notification_stack|iam_security_matrix|api_request_card|roadmap_timeline|flashcard_flip|scoreboard_leaderboard|file_transfer|bento_grid|laptop_demo|before_after_slider|marker_draw|tunnel_helix|browser_highlight|extrude_stat|page_scroll|code_snippet|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
+        '{"scenes":[{"title":"..","subtitle":"..","scene_intent":"hook|concept|mechanism|architecture|process|comparison|transformation|metric|failure|optimization|application|summary","visual_grammar":"architecture|comparison|table|terminal|metric|flow|spatial|timeline|native","semantic_visual_brief":"Explain the exact concept, entities, action and relationship this scene should visually show; do not mention art style.","visual_mode":"auto|mobile_app_mockup|chat_thread|pr_diff_card|mcq_quiz_card|prompt_agent_card|kpi_glass_card|notification_stack|iam_security_matrix|api_request_card|roadmap_timeline|flashcard_flip|scoreboard_leaderboard|file_transfer|bento_grid|laptop_demo|before_after_slider|marker_draw|tunnel_helix|browser_highlight|extrude_stat|page_scroll|code_snippet|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
         '"metrics":[{"label":"Full Scan","value":420,"unit":"ms","tone":"warn"}],'
         '"table_rows":[{"cols":["T-801","104","12900","MATCH"],"match":true}],'
         '"narration":"..","narration_hinglish":"..",'
@@ -1059,10 +1060,11 @@ def _llm_plan_scenes(
         "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
         "- semantic_visual_brief: 1 concise sentence that semantically identifies the entities, process, relationship and action to visualize for this exact narration beat (for example: Kafka producer sends events into topic partitions, consumers read offsets, and a lag monitor updates). Do not choose a generic business illustration.\n"
+        "- scene_intent and visual_grammar: classify the exact teaching beat and choose the most explanatory grammar; these are semantic labels, not art styles. Never use one grammar for the whole reel.\n"
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
         "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
         "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
-        "- hero_card_plugin: OPTIONAL object {renderer_id, slots}; choose a discovered adapter only when it best explains this exact scene, vary selection scene-by-scene, and populate slots matching that adapter's input_schema. Use null for all other scenes; never invent renderer IDs.\n"
+        "- hero_card_plugin: OPTIONAL object {renderer_id, slots}; choose a discovered adapter only when it best explains this exact scene, vary selection scene-by-scene, and populate slots matching that adapter's input_schema. The local semantic planner will safely repair omitted choices, so never invent renderer IDs.\n"
         "- visual_mode: Vary visual cards across scenes (NEVER use the same visual_mode twice in adjacent scenes). Use modern full-canvas cards freely: 'mobile_app_mockup' (phone UI/live order feed), 'chat_thread' (Q&A/Slack/interview dialogue), 'pr_diff_card' (Git PR +/- diff), 'mcq_quiz_card' (A/B/C/D quiz check), 'prompt_agent_card' (Prompt -> Tool -> Output), 'kpi_glass_card' (2x2 frosted KPI sparkline tiles), 'notification_stack' (stacked 3D alert toasts), 'iam_security_matrix' (RBAC allow/deny & PII lock), 'api_request_card' (POST /v1 -> 200 OK JSON), 'roadmap_timeline' (vertical CI/CD milestone rail), 'flashcard_flip' (Myth vs Truth card), 'scoreboard_leaderboard' (ranked #1/#2/#3 leaderboard), plus 'file_transfer', 'laptop_demo', 'before_after_slider', 'bento_grid', 'marker_draw', 'tunnel_helix', 'extrude_stat', 'page_scroll', 'browser_highlight', 'code_snippet', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'sql_table', 'venn', 'tree', 'funnel', 'mistake_diff'."
         + length_rule + narration_rule + "\n"
         "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
@@ -1362,6 +1364,7 @@ _STYLE_LEAK_RE = re.compile(
 def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[str, Any]]) -> None:
     """Overwrite each scene's on-screen text, narration and duration from the AI plan."""
     prev_vmode = ""
+    used_plugin_renderers: set[str] = set()
     for idx, scene in enumerate(scenes):
         entry = plan[idx % len(plan)]
         data = scene.setdefault("visual_data", {})
@@ -1385,8 +1388,42 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
                 if renderer_id and isinstance(slots, Mapping) and required_slots.issubset(clean_slots):
                     data["plugin_renderer_id"] = renderer_id
                     data["plugin_slots"] = clean_slots
+                    used_plugin_renderers.add(renderer_id)
             except Exception:
                 # An invalid/unavailable optional plugin silently leaves the native card path intact.
+                pass
+        # The Director may omit the optional plugin even when the scene has a
+        # strong semantic visual explanation. Repair that omission locally from
+        # the live discovered adapter catalog; explicit valid choices above win.
+        if not data.get("plugin_renderer_id"):
+            try:
+                from core.visual_planner import plan_scene_visual
+                from hero_card_plugins.plugin_renderer import registry as _plugin_registry
+
+                planning_scene = dict(scene)
+                planning_scene["title"] = title or planning_scene.get("title")
+                planning_data = dict(data)
+                if isinstance(entry.get("blocks"), list):
+                    planning_data["blocks"] = entry.get("blocks")
+                if isinstance(entry.get("data_flow"), Mapping):
+                    planning_data["data_flow"] = entry.get("data_flow")
+                if isinstance(entry.get("table_rows"), list):
+                    planning_data["table_rows"] = entry.get("table_rows")
+                planning_scene["visual_data"] = planning_data
+                visual_plan = plan_scene_visual(planning_scene, used_plugin_renderers)
+                data["scene_intent"] = visual_plan["intent"]
+                data["visual_grammar"] = visual_plan["visual_grammar"]
+                renderer_id = str(visual_plan.get("renderer_id") or "")
+                slots = visual_plan.get("slots") or {}
+                config = _plugin_registry().get("plugins", {}).get(renderer_id, {})
+                required = set(config.get("required_slots") or [])
+                if renderer_id and isinstance(slots, Mapping) and required.issubset(slots):
+                    data["plugin_renderer_id"] = renderer_id
+                    data["plugin_slots"] = dict(slots)
+                    used_plugin_renderers.add(renderer_id)
+                    data["visual_selection_reason"] = "semantic_scene_planner"
+            except Exception:
+                # Semantic planning must never block the existing native path.
                 pass
         code_line = str(entry.get("code_line") or "").strip()
         if code_line:

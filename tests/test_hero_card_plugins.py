@@ -118,6 +118,25 @@ def test_ai_director_can_select_only_discovered_plugin_with_required_slots():
     assert "plugin_renderer_id" not in invalid[0]["visual_data"]
 
 
+def test_semantic_planner_repairs_missing_plugin_choices_per_scene():
+    scenes = [
+        {"visual_data": {}, "narration": "The API sends requests through the service architecture."},
+        {"visual_data": {}, "narration": "Before versus after: the patched version removes the vulnerability."},
+        {"visual_data": {}, "narration": "The SQL table masks the PII column before the join."},
+    ]
+    _apply_plan_to_scenes(scenes, [
+        {"title": "Service architecture", "narration": scenes[0]["narration"], "blocks": ["API", "Service", "Database"]},
+        {"title": "Before versus after", "narration": scenes[1]["narration"], "blocks": ["Vulnerable", "Patched", "Verified"]},
+        {"title": "Masked SQL table", "narration": scenes[2]["narration"], "blocks": ["User ID", "Email", "Status"]},
+    ])
+    ids = [scene["visual_data"].get("plugin_renderer_id") for scene in scenes]
+    assert ids == ["dynamic_architecture_diagram", "comparison_matrix", "table_transformation"]
+    assert scenes[0]["visual_data"]["plugin_slots"]["edges"]
+    assert scenes[1]["visual_data"]["plugin_slots"]["left"]["bullets"]
+    assert scenes[2]["visual_data"]["plugin_slots"]["rows"]
+    assert all(scene["visual_data"].get("visual_selection_reason") == "semantic_scene_planner" for scene in scenes)
+
+
 def _plugin_scene():
     return {
         "visual_type": "topic_block",
