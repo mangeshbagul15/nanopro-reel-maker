@@ -1,0 +1,29 @@
+{
+  "adapter_id": "animated_sla_gauge",
+  "name": "Animated SLA and KPI Gauge",
+  "source_repo": "apache/echarts",
+  "repo_inspirations": ["tremorlabs/tremor"],
+  "license": "Apache-2.0",
+  "companion_licenses": {"tremorlabs/tremor": "MIT"},
+  "capabilities": ["svg_gauge", "latency_reduction", "status_badge", "kpi_metric", "word_sync"],
+  "best_for_intents": ["sla", "slo", "kpi", "latency", "uptime", "analytics", "ml_metrics", "security_scores", "cost_benchmarks"],
+  "dimension_mode": "2d",
+  "input_schema": {
+    "type": "object",
+    "required": ["title", "value", "status"],
+    "properties": {
+      "title": {"type": "string"},
+      "value": {"type": "number"},
+      "unit": {"type": "string"},
+      "status": {"type": "string"},
+      "latency_ms": {"type": "number"},
+      "latency_start_ms": {"type": "number"},
+      "word_timestamps": {"type": "array"},
+      "animation_beats": {"type": "array"}
+    }
+  },
+  "entry_html": "template.html",
+  "assets_dir": "assets",
+  "dimension_contract": {"width": 960, "height": 820, "transparent_body": true},
+  "renderer_id": "animated_sla_gauge"
+}

@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "frame": {
+    "width": 960,
+    "height": 820,
+    "safe_zone": "Layer 3",
+    "transparent_body": true,
+    "progress_complete_at": 0.8,
+    "hold_final_state_fraction": 0.2
+  },
+  "plugins": {
+    "animated_beam_flow": {
+      "template": "animated_beam_flow.html",
+      "description": "Dynamic directed graph with curved packet paths and a progress-synced counter.",
+      "required_slots": ["title", "nodes", "edges"],
+      "optional_slots": ["kicker", "subtitle", "metric", "icons"],
+      "topic_keywords": ["etl", "cdc", "data flow", "data pipeline", "streaming", "api", "microservice", "system design", "cloud architecture", "event driven", "kafka", "airflow", "data engineering", "network", "distributed system"]
+    },
+    "live_typing_terminal": {
+      "template": "live_typing_terminal.html",
+      "description": "Language-neutral code or SQL terminal with deterministic typing and scanline.",
+      "required_slots": ["title", "code", "language"],
+      "optional_slots": ["filename", "active_lines", "output_lines", "output_label", "status", "status_label"],
+      "topic_keywords": ["sql", "python", "bash", "yaml", "json", "code", "programming", "airflow dag", "query", "script", "software engineering", "interview answer", "terminal", "dockerfile", "javascript", "java", "golang"]
+    },
+    "animated_sla_gauge": {
+      "template": "animated_sla_gauge.html",
+      "description": "Dynamic KPI/SLA ring gauge with progress-driven latency reduction and status.",
+      "required_slots": ["title", "value", "status"],
+      "optional_slots": ["unit", "gauge_label", "gauge_subtitle", "latency_ms", "latency_start_ms", "latency_label", "latency_unit", "latency_caption", "icon_key", "icons"],
+      "topic_keywords": ["sla", "kpi", "latency", "uptime", "availability", "success rate", "reliability", "analytics", "data analyst", "data science", "machine learning", "ai/ml", "model metric", "security score", "vulnerability score", "cost benchmark", "performance", "slo"]
+    }
+  },
+  "aliases": {
+    "dynamic_beam_graph": "animated_beam_flow",
+    "dynamic_code_terminal": "live_typing_terminal",
+    "dynamic_data_viz": "animated_sla_gauge",
+    "beam_flow": "animated_beam_flow",
+    "typing_terminal": "live_typing_terminal",
+    "sla_gauge": "animated_sla_gauge"
+  },
+  "topic_routes": {
+    "data engineering": "animated_beam_flow",
+    "data analyst": "animated_sla_gauge",
+    "data science": "animated_sla_gauge",
+    "cybersecurity": "animated_beam_flow",
+    "software engineering": "live_typing_terminal",
+    "ai/ml": "animated_sla_gauge",
+    "cloud": "animated_beam_flow",
+    "system design": "animated_beam_flow",
+    "interview prep": "live_typing_terminal"
+  }
+}

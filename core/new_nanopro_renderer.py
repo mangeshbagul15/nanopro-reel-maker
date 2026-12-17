@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import hashlib
+import logging
 import math
 import re
 from contextvars import ContextVar
@@ -21,6 +22,8 @@ except Exception:
 from core.config import FORMAT_SPECS, OUTPUT_DIR
 from core.asset_selector import MOTION_PRIMITIVES
 from core.public_hero_cards import choose_antv_template, choose_public_diagram, choose_public_hero, choose_public_icon
+
+_LOGGER = logging.getLogger(__name__)
 
 try:
     import resvg_py
@@ -3725,7 +3728,45 @@ def _render_topic_stage(
     card_panel = (bx0 + int(width * .022), by0 + int(height * .012), bx1 - int(width * .022), by1 - int(height * .015))
     bob_y = int(height * .0055 * math.sin(2 * math.pi * (p + scene_idx * 0.19)))
 
-    if is_public_hero:
+    # Isolated HTML plugins are strictly opt-in. If Playwright, a template, or
+    # the scene slots fail, leave plugin_frame unset and keep the original cards.
+    plugin_frame = None
+    plugin_renderer_id = str(vd.get("plugin_renderer_id") or "").strip()
+    if plugin_renderer_id:
+        try:
+            from hero_card_plugins.plugin_renderer import render_plugin_frame
+
+            plugin_slots = vd.get("plugin_slots") or vd.get("plugin_data") or {}
+            if not isinstance(plugin_slots, Mapping):
+                raise TypeError("plugin_slots must be a JSON object")
+            plugin_slots = dict(plugin_slots)
+            if "word_timestamps" not in plugin_slots:
+                plugin_slots["word_timestamps"] = scene.get("word_timestamps") or vd.get("word_timestamps") or []
+            if "animation_beats" not in plugin_slots:
+                plugin_slots["animation_beats"] = scene.get("animation_beats") or scene.get("beats") or []
+            elapsed_ms = 1000.0 * _safe_float(
+                scene.get("_elapsed_sec"), p * max(.05, _safe_float(scene.get("duration"), 1.0))
+            )
+            duration_ms = 1000.0 * max(.05, _safe_float(scene.get("audio_duration_sec"), _safe_float(scene.get("duration"), 1.0)))
+            theme_hex = tuple("#%02X%02X%02X" % tuple(int(v) for v in col) for col in (a1, a2))
+            active_word_index = scene.get("_active_word_index", scene.get("_word_index"))
+            plugin_frame = render_plugin_frame(
+                plugin_renderer_id, plugin_slots, elapsed_ms, duration_ms,
+                theme=theme_hex,
+                active_word_index=int(active_word_index) if active_word_index is not None else None,
+            )
+        except Exception:
+            _LOGGER.warning("Hero-card plugin %r failed; using the existing NanoPro card renderer", plugin_renderer_id, exc_info=True)
+
+    if plugin_frame is not None:
+        plugin_scale = min(width / 1080.0, height / 1920.0)
+        plugin_w, plugin_h = max(1, int(round(960 * plugin_scale))), max(1, int(round(820 * plugin_scale)))
+        plugin_x = (width - plugin_w) // 2
+        plugin_y = (height - int(round(1920 * plugin_scale))) // 2 + int(round(430 * plugin_scale))
+        plugin_panel = plugin_frame.resize((plugin_w, plugin_h), Image.Resampling.LANCZOS)
+        img.alpha_composite(plugin_panel, (plugin_x, plugin_y))
+        d = ImageDraw.Draw(img)
+    elif is_public_hero:
         # Public assets are deliberately confined to this branch. All existing
         # visual modes continue through their original renderer paths unchanged.
         public_item = choose_public_hero(str(vd.get("topic") or title), scene_idx - 1)

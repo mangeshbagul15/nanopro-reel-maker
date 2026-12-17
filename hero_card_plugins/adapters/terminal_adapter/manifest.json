@@ -1,0 +1,28 @@
+{
+  "adapter_id": "live_typing_terminal",
+  "name": "Deterministic Typing Terminal",
+  "source_repo": "shikijs/shiki",
+  "repo_inspirations": ["mattboldt/typed.js"],
+  "license": "MIT",
+  "capabilities": ["language_agnostic_code", "sql_highlighting", "deterministic_typing", "active_line_spotlight", "scanline", "word_sync"],
+  "best_for_intents": ["code", "sql", "python", "configuration", "cli", "queries", "interview_prep", "software_engineering"],
+  "dimension_mode": "2d",
+  "input_schema": {
+    "type": "object",
+    "required": ["title", "code", "language"],
+    "properties": {
+      "title": {"type": "string"},
+      "filename": {"type": "string"},
+      "code": {"type": "string"},
+      "language": {"type": "string"},
+      "active_lines": {"type": "array", "items": {"type": "integer"}},
+      "output_lines": {"type": "array", "items": {"type": "string"}},
+      "word_timestamps": {"type": "array"},
+      "animation_beats": {"type": "array"}
+    }
+  },
+  "entry_html": "template.html",
+  "assets_dir": "assets",
+  "dimension_contract": {"width": 960, "height": 820, "transparent_body": true},
+  "renderer_id": "live_typing_terminal"
+}

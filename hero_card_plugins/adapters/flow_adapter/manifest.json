@@ -1,0 +1,25 @@
+{
+  "adapter_id": "animated_beam_flow",
+  "name": "Dynamic Beam Flow",
+  "source_repo": "xyflow/xyflow",
+  "repo_inspirations": ["magicuidesign/magicui"],
+  "license": "MIT",
+  "capabilities": ["directed_graph", "curved_svg_edges", "deterministic_packets", "word_spotlight", "live_counter"],
+  "best_for_intents": ["data_flow", "etl", "cdc", "api", "system_handoffs", "architecture", "distributed_systems"],
+  "dimension_mode": "2d",
+  "input_schema": {
+    "type": "object",
+    "required": ["title", "nodes", "edges"],
+    "properties": {
+      "title": {"type": "string"},
+      "nodes": {"type": "array", "items": {"type": "object", "required": ["id", "title"], "properties": {"id": {"type": "string"}, "title": {"type": "string"}, "subtitle": {"type": "string"}, "icon_key": {"type": "string"}, "column": {"type": "integer"}, "row": {"type": "integer"}}}},
+      "edges": {"type": "array", "items": {"type": "object", "required": ["from", "to"], "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "label": {"type": "string"}, "packet_color": {"type": "string"}}}},
+      "word_timestamps": {"type": "array"},
+      "animation_beats": {"type": "array"}
+    }
+  },
+  "entry_html": "template.html",
+  "assets_dir": "assets",
+  "dimension_contract": {"width": 960, "height": 820, "transparent_body": true},
+  "renderer_id": "animated_beam_flow"
+}

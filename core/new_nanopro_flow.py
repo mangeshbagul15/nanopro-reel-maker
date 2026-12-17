@@ -1024,6 +1024,15 @@ def _llm_plan_scenes(
             prev_seq = ", ".join(str(m or "auto") for m in list(avoid_modes)[:8])
             intent_lines += f"AVOID REPEATING PREVIOUS RUN SEQUENCE ({prev_seq}) — assign diverse visual_mode cards across scenes.\n"
 
+    plugin_catalog = ""
+    try:
+        from hero_card_plugins.plugin_registry import director_capability_prompt
+
+        plugin_catalog = director_capability_prompt()
+    except Exception:
+        # Plugin discovery is optional; the native NanoPro Director must remain usable.
+        plugin_catalog = ""
+
     prompt = (
         "You are NanoPro, a script writer for 9:16 vertical tech reels (Reels / Shorts).\n"
         f"TOPIC: {topic}\n"
@@ -1037,13 +1046,15 @@ def _llm_plan_scenes(
         "(a hook, then the real explanation, then a takeaway).\n"
         + (pacing + "\n" if pacing else "")
         + intent_lines
+        + (plugin_catalog + "\n" if plugin_catalog else "")
         + "Return STRICT JSON only, no markdown:\n"
         '{"scenes":[{"title":"..","subtitle":"..","semantic_visual_brief":"Explain the exact concept, entities, action and relationship this scene should visually show; do not mention art style.","visual_mode":"auto|mobile_app_mockup|chat_thread|pr_diff_card|mcq_quiz_card|prompt_agent_card|kpi_glass_card|notification_stack|iam_security_matrix|api_request_card|roadmap_timeline|flashcard_flip|scoreboard_leaderboard|file_transfer|bento_grid|laptop_demo|before_after_slider|marker_draw|tunnel_helix|browser_highlight|extrude_stat|page_scroll|code_snippet|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
         '"metrics":[{"label":"Full Scan","value":420,"unit":"ms","tone":"warn"}],'
         '"table_rows":[{"cols":["T-801","104","12900","MATCH"],"match":true}],'
         '"narration":"..","narration_hinglish":"..",'
         '"beats":[{"focus_id":"..","callout_text":"..","trigger_text":"exact phrase","action":"highlight|reveal|verify|compare|warn"}],'
-        '"data_flow":{"nodes":[{"id":"n1","label":"Source","role":"source","state":"active","column":0,"lane":0}],"edges":[{"from":"n1","to":"n2","kind":"data"}]}}]}\n'
+        '"data_flow":{"nodes":[{"id":"n1","label":"Source","role":"source","state":"active","column":0,"lane":0}],"edges":[{"from":"n1","to":"n2","kind":"data"}]},'
+        '"hero_card_plugin":null}]}\n'
         "Rules:\n"
         "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
@@ -1051,6 +1062,7 @@ def _llm_plan_scenes(
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
         "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
         "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
+        "- hero_card_plugin: OPTIONAL object {renderer_id, slots}; choose a discovered adapter only when it best explains this exact scene, vary selection scene-by-scene, and populate slots matching that adapter's input_schema. Use null for all other scenes; never invent renderer IDs.\n"
         "- visual_mode: Vary visual cards across scenes (NEVER use the same visual_mode twice in adjacent scenes). Use modern full-canvas cards freely: 'mobile_app_mockup' (phone UI/live order feed), 'chat_thread' (Q&A/Slack/interview dialogue), 'pr_diff_card' (Git PR +/- diff), 'mcq_quiz_card' (A/B/C/D quiz check), 'prompt_agent_card' (Prompt -> Tool -> Output), 'kpi_glass_card' (2x2 frosted KPI sparkline tiles), 'notification_stack' (stacked 3D alert toasts), 'iam_security_matrix' (RBAC allow/deny & PII lock), 'api_request_card' (POST /v1 -> 200 OK JSON), 'roadmap_timeline' (vertical CI/CD milestone rail), 'flashcard_flip' (Myth vs Truth card), 'scoreboard_leaderboard' (ranked #1/#2/#3 leaderboard), plus 'file_transfer', 'laptop_demo', 'before_after_slider', 'bento_grid', 'marker_draw', 'tunnel_helix', 'extrude_stat', 'page_scroll', 'browser_highlight', 'code_snippet', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'sql_table', 'venn', 'tree', 'funnel', 'mistake_diff'."
         + length_rule + narration_rule + "\n"
         "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
@@ -1359,6 +1371,23 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
         subtitle = str(entry.get("subtitle") or "").strip()
         if subtitle:
             data["subtitle"] = subtitle[:48]
+        plugin_choice = entry.get("hero_card_plugin")
+        if isinstance(plugin_choice, Mapping):
+            try:
+                from hero_card_plugins.plugin_renderer import registry as _plugin_registry, resolve_renderer_id
+
+                renderer_id = resolve_renderer_id(str(plugin_choice.get("renderer_id") or ""))
+                slots = plugin_choice.get("slots")
+                plugin_config = _plugin_registry().get("plugins", {}).get(renderer_id or "", {})
+                required_slots = set(plugin_config.get("required_slots") or [])
+                clean_slots = dict(slots) if isinstance(slots, Mapping) else {}
+                clean_slots.setdefault("title", title or data.get("title") or "")
+                if renderer_id and isinstance(slots, Mapping) and required_slots.issubset(clean_slots):
+                    data["plugin_renderer_id"] = renderer_id
+                    data["plugin_slots"] = clean_slots
+            except Exception:
+                # An invalid/unavailable optional plugin silently leaves the native card path intact.
+                pass
         code_line = str(entry.get("code_line") or "").strip()
         if code_line:
             data["code_line"] = code_line[:120]
