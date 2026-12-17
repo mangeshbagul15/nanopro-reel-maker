@@ -1747,27 +1747,47 @@ with st.sidebar:
     public_hero_cards = st.toggle(
         "🌐 Public GitHub Card Sources (Flowbite · AntV · Tabler · More)",
         value=False,
-        help="Opt-in only: changes the opening Hero Card illustration using a vendored MIT-licensed public GitHub asset. All other scenes, layers, audio, captions and the canonical manifest remain unchanged.",
+        help="Uses public repository artwork as a supporting animated layer while keeping each scene's topic-specific diagram, code, chart, or motion layout.",
         key="np_public_hero_cards",
     )
     st.markdown("**Repository Visual Source**")
+    default_repository_sources = """https://github.com/magicuidesign/magicui
+https://github.com/ibelick/ui-snippets
+https://github.com/mermaid-js/mermaid
+https://github.com/mingrammer/diagrams
+https://github.com/tremorlabs/tremor
+https://github.com/lucide-icons/lucide
+https://github.com/tandpfun/skill-icons
+https://github.com/simple-icons/simple-icons
+https://github.com/xyflow/xyflow
+https://github.com/motion-canvas/motion-canvas
+https://github.com/remotion-dev/remotion
+https://github.com/3b1b/manim
+https://github.com/apache/echarts
+https://github.com/shikijs/shiki
+https://github.com/d2lang/d2
+https://github.com/pmndrs/react-three-fiber
+https://github.com/airbnb/lottie-web
+https://github.com/VincentGarreau/particles.js
+https://github.com/mattboldt/typed.js
+https://github.com/rough-stuff/rough"""
     repository_input = st.text_area(
         "Selected public GitHub repositories (one URL per line)",
-        value=st.session_state.get("np_repository_source", ""),
+        value=st.session_state.get("np_repository_source", default_repository_sources),
         key="np_repository_source",
         placeholder="https://github.com/owner/repository-one\nhttps://github.com/owner/repository-two",
-        height=86,
-        help="Add multiple public GitHub repository URLs, one per line. For every scene, AI Director selects the most semantically suitable asset across all selected repositories.",
+        height=160,
+        help="Add public GitHub repositories, one per line. Supported image and 3D files are selected per scene. Source-code libraries are not executed as plugins; NanoPro's renderer creates the scene diagrams, code cards, charts, and motion.",
     )
     repository_sources = normalize_github_repos(repository_input)
     repository_source = "|".join(repository_sources)
     if repository_sources:
         public_hero_cards = True
-        st.caption(f"✓ Active repository sources: {len(repository_sources)} · AI-selected per-scene repository cards")
+        st.caption(f"✓ Active repository sources: {len(repository_sources)} · scene-specific layouts retained, matching repository artwork added")
     elif public_hero_cards:
         st.caption("✓ Bundled public sources active · add a repository URL to use repository-specific assets")
     if public_hero_cards:
-        st.caption("✓ Repository URL active: every scene foreground card uses the selected public repository; no bundled-card fallback")
+        st.caption("✓ Repository artwork is an additive layer; the AI storyboard still chooses each scene's visual layout")
 
     generate_clicked = st.button("Generate AI Video Blueprint (JSON)", type="primary", use_container_width=True)
 

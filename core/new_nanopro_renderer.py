@@ -4451,6 +4451,33 @@ def _render_topic_stage(
             if blab:
                 d.text((bx0 + 12 + brand_size, by0_em + pill_h // 2), blab, anchor="lm", font=bf, fill=white)
 
+    repo_asset = str(vd.get("public_hero_asset") or "").strip()
+    if vd.get("repository_visual_layer") and repo_asset:
+        # Keep the GitHub asset visible as a supporting source badge while the
+        # main scene remains the selected diagram/code/chart/animation layout.
+        badge_size = max(34, int(width * .105))
+        badge_x = width - inner - badge_size
+        badge_y = int(height * .715 + math.sin(2 * math.pi * p) * height * .003)
+        pulse_alpha = int(130 + 90 * (0.5 + 0.5 * math.sin(2 * math.pi * p)))
+        img = _clay_card(
+            img,
+            (badge_x - 5, badge_y - 5, badge_x + badge_size + 5, badge_y + badge_size + 5),
+            (12, 22, 40), a1, _shade(a1, .42), radius=14, depth=5, shadow_blur=6,
+        )
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle(
+            (badge_x - 3, badge_y - 3, badge_x + badge_size + 3, badge_y + badge_size + 3),
+            radius=12, outline=(*a1, pulse_alpha), width=2,
+        )
+        is_repo_3d = str(vd.get("repository_asset_kind") or "").lower() == "3d"
+        if is_repo_3d:
+            repo_art = _repository_3d_preview(repo_asset, badge_size - 8, badge_size - 8, p, a1)
+        else:
+            repo_art = _repository_raster_asset(repo_asset, badge_size - 8, badge_size - 8)
+        if repo_art is not None:
+            repo_art.thumbnail((badge_size - 8, badge_size - 8), Image.Resampling.LANCZOS)
+            img = _paste_scaled(img, repo_art, badge_x + badge_size // 2, badge_y + badge_size // 2, target_w=badge_size - 8)
+
     return img.convert("RGB")
 
 
