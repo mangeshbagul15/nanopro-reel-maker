@@ -2689,7 +2689,7 @@ with right:
     rendered_count = int(result.get("scenes", 0) or 0) if isinstance(result, dict) else 0
     gallery_rows = rows or []
     result_video = Path(str(result.get("video_path"))) if not _render_running and isinstance(result, dict) and result.get("video_path") and Path(str(result.get("video_path"))).exists() else None
-    has_rendered_frames = bool(result_video)
+    has_rendered_frames = bool(result_video) and not _render_running and not _render_running
 
     st.markdown('<div class="np-card"><div class="np-head"><span>9:16 Scene Preview Gallery</span>'
                 '<span class="head-icons" style="color:#8da0bd">🎞</span></div>',
