@@ -1,11 +1,12 @@
 import hashlib
+import base64
 import json
 import os
 import re
 import sys
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from core.config import DEFAULT_WATERMARK, FORMAT_SPECS, OUTPUT_DIR, VIDEO_FPS, VIDEO_HEIGHT, VIDEO_WIDTH
 from core.palette_engine import resolve_studio_world
@@ -1261,6 +1262,7 @@ def render_web_generative_frames(
     fps: int = VIDEO_FPS,
     res_scale: float = 1.0,
     frame_ext: str = "jpg",
+    progress_callback: Optional[Callable[[int, int], None]] = None,
 ) -> Optional[List[Path]]:
     """
     Renders true HTML5 / CSS3 / Canvas 3D / SVG motion graphics deterministically at 30/60fps via Playwright + Chromium.
@@ -1309,14 +1311,22 @@ def render_web_generative_frames(
 
     frame_paths: List[Path] = []
     sc_start = float(scene.get("start_time", 0.0))
+    browser = None
+    playwright = None
+    context = None
     try:
         from playwright.sync_api import sync_playwright
-        p = sync_playwright().start()
+        playwright = sync_playwright().start()
         kwargs: Dict[str, Any] = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync"]}
         if exe_path:
             kwargs["executable_path"] = exe_path
-        browser = p.chromium.launch(**kwargs)
-        page = browser.new_page(viewport={"width": canvas_w, "height": canvas_h}, device_scale_factor=eff_scale)
+        browser = playwright.chromium.launch(**kwargs)
+        context = browser.new_context(viewport={"width": canvas_w, "height": canvas_h}, device_scale_factor=eff_scale)
+        page = context.new_page()
+        try:
+            cdp = context.new_cdp_session(page)
+        except Exception:
+            cdp = None
         page_errors: List[str] = []
         page.on("pageerror", lambda exc: page_errors.append(str(exc)))
         page.set_content(html_doc, wait_until="domcontentloaded", timeout=10000)
@@ -1368,14 +1378,48 @@ def render_web_generative_frames(
                 },
             )
             fpath = scene_frames_dir / f"frame_{f:04d}.{ext}"
-            if ext == "png":
-                page.screenshot(path=str(fpath), type="png")
-            else:
-                page.screenshot(path=str(fpath), type="jpeg", quality=96)
+            try:
+                if cdp is None:
+                    raise RuntimeError("CDP screenshot capture unavailable")
+                capture_args: Dict[str, Any] = {
+                    "format": "png" if ext == "png" else "jpeg",
+                    "fromSurface": True,
+                    "optimizeForSpeed": True,
+                }
+                if ext != "png":
+                    capture_args["quality"] = 90
+                image_data = cdp.send("Page.captureScreenshot", capture_args)["data"]
+                fpath.write_bytes(base64.b64decode(image_data))
+            except Exception:
+                cdp = None
+                screenshot_options: Dict[str, Any] = {
+                    "path": str(fpath),
+                    "type": "png" if ext == "png" else "jpeg",
+                    "timeout": 90000,
+                }
+                if ext != "png":
+                    screenshot_options["quality"] = 90
+                page.screenshot(**screenshot_options)
             frame_paths.append(fpath)
+            if progress_callback and ((f + 1) % max(1, eff_fps // 2) == 0 or f + 1 == total_frames):
+                progress_callback(f + 1, total_frames)
 
-        browser.close()
-        p.stop()
         return frame_paths
     except Exception:
         return None
+    finally:
+        try:
+            if context is not None:
+                context.close()
+        except Exception:
+            pass
+        try:
+            if browser is not None:
+                browser.close()
+        except Exception:
+            pass
+        try:
+            if playwright is not None:
+                playwright.stop()
+        except Exception:
+            pass
