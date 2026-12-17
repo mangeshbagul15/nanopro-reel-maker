@@ -1769,7 +1769,7 @@ with st.sidebar:
     public_hero_cards = st.toggle(
         "🌐 Public GitHub Card Sources (Flowbite · AntV · Tabler · More)",
         value=False,
-        help="Uses public repository artwork as a supporting animated layer while keeping each scene's topic-specific diagram, code, chart, or motion layout.",
+        help="Every scene gets a topic-matched SVG brand icon inside its hero card alongside a raster visual. Repository PNGs are preferred; supported SVG or 3D artwork is rasterized as a fallback.",
         key="np_public_hero_cards",
     )
     st.markdown("**Repository Visual Source**")

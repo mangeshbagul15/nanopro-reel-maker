@@ -117,8 +117,15 @@ def _raster_svg(path: str, width: int, height: int, tint: Optional[str] = None, 
         text = full.read_text(encoding="utf-8")
     except (OSError, UnicodeError):
         return None
-    if tint and "currentColor" in text:
+    if tint:
         text = text.replace("currentColor", tint)
+        text = re.sub(
+            r'\b(fill|stroke)\s*=\s*(["\'])(.*?)\2',
+            lambda m: m.group(0) if m.group(3).strip().lower() in {"none", "transparent"} or m.group(3).strip().lower().startswith("url(") else f'{m.group(1)}="{tint}"',
+            text,
+        )
+        if not re.search(r"\b(?:fill|stroke)\s*=", text):
+            text = re.sub(r"<svg\b", f'<svg fill="{tint}"', text, count=1)
     elif tint is None:
         fn_low = Path(path).name.lower()
         is_multi = any(k in fn_low for k in ("logos_", "thesvg-color", "fluent-emoji-flat", "devicon"))
@@ -136,6 +143,22 @@ def _raster_svg(path: str, width: int, height: int, tint: Optional[str] = None, 
         return Image.open(io.BytesIO(png)).convert("RGBA")
     except Exception:
         return None
+
+
+def _scene_public_icon_path(visual_data: Mapping[str, Any], topic: str, scene_index: int) -> str:
+    """Return a valid local SVG path for the topic-matched public scene icon."""
+    candidate = str(visual_data.get("public_brand_icon_svg") or "").strip()
+    if Path(candidate).suffix.lower() == ".svg" and Path(candidate).is_file():
+        return candidate
+    icon_query = " ".join(
+        str(value or "") for value in (
+            visual_data.get("title"), visual_data.get("subtitle"),
+            visual_data.get("semantic_visual_brief"), topic,
+        )
+    ).strip() or topic
+    selected = choose_public_icon(icon_query, max(0, int(scene_index)))
+    path = str(selected.get("path") or "").strip()
+    return path if Path(path).suffix.lower() == ".svg" and Path(path).is_file() else ""
 
 
 def _composite(img: Image.Image, art: Optional[Image.Image], alpha: int = 255) -> Image.Image:
@@ -917,6 +940,9 @@ def _repository_vfx_card(
     is_3d: bool,
     word_action: str = "focus",
     word_intensity: float = 0.0,
+    brand_icon_path: str = "",
+    brand_label: str = "",
+    fallback_visual_path: str = "",
 ) -> Image.Image:
     """Compose a repository asset as a deterministic VFX/motion-industry card.
 
@@ -1006,6 +1032,10 @@ def _repository_vfx_card(
     art_w = max(80, int(card_w*.73))
     art_h = max(80, int(card_h*.66))
     art = _repository_3d_preview(public_path, art_w, art_h, p, accent) if is_3d else _repository_raster_asset(public_path, art_w, art_h)
+    if art is None and fallback_visual_path:
+        # Convert the bundled/public illustration to a raster layer instead of
+        # leaving an empty hero when a repository file is malformed or unsupported.
+        art = _repository_raster_asset(fallback_visual_path, art_w, art_h)
     if art is not None:
         art.thumbnail((art_w, art_h), Image.Resampling.LANCZOS)
         bob = math.sin(phase + scene_idx*.7) * height*.012
@@ -1052,6 +1082,28 @@ def _repository_vfx_card(
     badge_w = min(int(card_w*.72), max(int(width*.17), int(d.textlength(badge, font=badge_font))+22))
     d.rounded_rectangle((margin_x+24, top+22, margin_x+24+badge_w, top+52), radius=14, fill=(*accent, 38), outline=(*accent, 175), width=1)
     d.text((margin_x+34, top+29), _fit_pixels(d, badge, badge_font, badge_w-20, 32), fill=(*accent2, 255), font=badge_font)
+    icon_path = str(brand_icon_path or "")
+    if Path(icon_path).suffix.lower() != ".svg" or not Path(icon_path).is_file():
+        icon_path = str(choose_public_icon(title, max(0, int(scene_idx) - 1)).get("path") or "")
+    brand_art = _raster_svg(icon_path, max(18, int(width * .048)), max(18, int(width * .048)), tint="#F1F5F9") if icon_path else None
+    if brand_art is not None:
+        brand_label = str(brand_label or "").strip()[:16]
+        brand_font = _font(max(10, int(width * .010)), True)
+        label_width = int(d.textlength(brand_label, font=brand_font)) if brand_label else 0
+        icon_size = max(18, int(width * .048))
+        pill_w = icon_size + label_width + (30 if brand_label else 18)
+        pill_h = icon_size + 14
+        bx1 = width - margin_x - 22
+        bx0 = bx1 - pill_w
+        by0 = top + 18
+        d.rounded_rectangle((bx0, by0, bx1, by0 + pill_h), radius=pill_h // 2, fill=(8, 18, 34), outline=(*accent, 225), width=2)
+        brand_art.thumbnail((icon_size, icon_size), Image.Resampling.LANCZOS)
+        out_rgba = out.convert("RGBA")
+        out_rgba.alpha_composite(brand_art, (bx0 + 8, by0 + (pill_h - brand_art.height) // 2))
+        out = out_rgba.convert("RGB")
+        d = ImageDraw.Draw(out)
+        if brand_label:
+            d.text((bx0 + icon_size + 14, by0 + pill_h // 2), brand_label, anchor="lm", fill=(232, 241, 252), font=brand_font)
     repo_label = source_repo.replace("https://github.com/", "").strip("/") or "public repository"
     d.text((margin_x+26, bottom-56), f"SOURCE  {repo_label[:58]}", fill=(170, 198, 224), font=_font(max(11, int(width*.011)), True))
     tx0, tx1, ty = margin_x+26, width-margin_x-26, bottom-28
@@ -3772,9 +3824,8 @@ def _render_topic_stage(
         public_item = choose_public_hero(str(vd.get("topic") or title), scene_idx - 1)
         public_path = str(vd.get("public_hero_asset") or public_item["path"])
         if bool(vd.get("repository_only_cards")) and vd.get("public_hero_asset"):
-            # Strict repository mode intentionally renders no bundled NanoPro
-            # card, AntV diagram, Tabler icon, topic chips, or generated bars.
-            # The selected public repository asset is the complete visual card.
+            # The repository asset remains the hero visual; the required local
+            # topic SVG is a compact badge inside the same animated card.
             beat_index = max(0, int(scene.get("_voice_beat_index", 0) or 0))
             beat_wave = math.sin(math.pi * max(0.0, min(1.0, p)))
             beat_phase = (beat_index % 4) * (math.pi / 2.0)
@@ -3804,43 +3855,49 @@ def _render_topic_stage(
                 is_repository_3d,
                 word_action,
                 word_intensity,
+                brand_icon_path=_scene_public_icon_path(vd, str(vd.get("topic") or title), scene_idx - 1),
+                brand_label=str(vd.get("public_brand_icon_label") or ""),
+                fallback_visual_path=str(public_item.get("path") or ""),
             )
         img = _clay_card(img, card_panel, _blend(bg0, a2, 0.18), a1, _shade(a1, 0.56), radius=30, depth=12, shadow_blur=12)
         d = ImageDraw.Draw(img)
+        panel_w = card_panel[2] - card_panel[0]
+        art = _repository_raster_asset(public_path, int(width * .31), int(height * .20))
+        text_gap = max(8, int(width * .025))
+        left_content_w = max(64, panel_w - (art.width if art is not None else 0) - 68 - text_gap)
         badge_font = font(max(14, int(width * .014)), True)
-        d.text((card_panel[0] + 34, card_panel[1] + 38), "PUBLIC HERO CARD", fill=a3, font=badge_font)
+        d.text((card_panel[0] + 34, card_panel[1] + 38), _fit_pixels(d, "PUBLIC HERO CARD", badge_font, left_content_w, 100), fill=a3, font=badge_font)
         headline = str(vd.get("subtitle") or title or vd.get("topic") or "Topic")
-        lines, hfont, lh, _ = _fit_text_block(d, font, headline, max(22, int(width * .027)), int((card_panel[2] - card_panel[0]) * .52), int(height * .14), 3, font_scale)
+        lines, hfont, lh, _ = _fit_text_block(d, font, headline, max(16, int(width * .027)), min(int(panel_w * .52), left_content_w), int(height * .14), 3, font_scale)
         for hi, line in enumerate(lines):
             d.text((card_panel[0] + 34, card_panel[1] + int(height * .105) + hi * lh), line, anchor="lm", font=hfont, fill=white)
-        # Flowbite illustration (public MIT source).
-        art = _raster_svg(public_path, int(width * .31), int(height * .20), strip_text=False)
+        # Rasterize SVG art or load PNG/JPEG/WebP repository artwork uniformly.
         if art is not None:
             img.alpha_composite(art, (card_panel[2] - art.width - 34, card_panel[1] + 24 + bob_y))
             d = ImageDraw.Draw(img)
         # AntV Infographic template identity rendered through NanoPro's stable
         # PIL canvas, keeping the existing video pipeline and animation intact.
         antv_template = choose_antv_template(str(vd.get("topic") or title), scene_idx - 1)
-        d.text((card_panel[0] + 34, card_panel[1] + int(height * .205)), f"ANTV · {antv_template.upper()}", fill=a2, font=font(max(12, int(width * .011)), True))
+        d.text((card_panel[0] + 34, card_panel[1] + int(height * .205)), _fit_pixels(d, f"ANTV · {antv_template.upper()}", font(max(12, int(width * .011)), True), left_content_w, 100), fill=a2, font=font(max(12, int(width * .011)), True))
         diagram = choose_public_diagram(str(vd.get("topic") or title), scene_idx - 1)
-        d.text((card_panel[0] + 34, card_panel[1] + int(height * .222)), f"{diagram['source'].upper()} · {diagram['template'].upper()}", fill=muted, font=font(max(10, int(width * .009)), False))
+        d.text((card_panel[0] + 34, card_panel[1] + int(height * .222)), _fit_pixels(d, f"{diagram['source'].upper()} · {diagram['template'].upper()}", font(max(10, int(width * .009)), False), left_content_w, 100), fill=muted, font=font(max(10, int(width * .009)), False))
         bar_y = card_panel[1] + int(height * .235)
-        bar_w = int((card_panel[2] - card_panel[0]) * .52)
+        bar_w = min(int(panel_w * .52), left_content_w)
         vals = [max(0.25, min(1.0, (i + 2) / 5.0)) for i in range(3)]
         for bi, value in enumerate(vals):
             yy = bar_y + bi * int(height * .026)
             d.rounded_rectangle((card_panel[0] + 34, yy, card_panel[0] + 34 + int(bar_w * value), yy + int(height * .012)), radius=5, fill=accents[bi % len(accents)])
-        # Tabler icon (public MIT source) anchors the card's semantic domain.
-        icon_item = choose_public_icon(str(vd.get("topic") or title), scene_idx - 1)
-        icon = _raster_svg(icon_item["path"], int(width * .075), int(width * .075), tint="#F1F5F9")
-        if icon is not None:
-            img.alpha_composite(icon, (card_panel[2] - int(width * .075) - 42, card_panel[1] + int(height * .245)))
-            d = ImageDraw.Draw(img)
+        # A distinct, scene-matched SVG badge anchors the hero card's topic.
+        icon_path = _scene_public_icon_path(vd, str(vd.get("topic") or title), scene_idx - 1)
+        icon_size = max(18, int(width * .045))
+        icon = _raster_svg(icon_path, icon_size, icon_size, tint="#F1F5F9") if icon_path else None
         chips = [str(x) for x in node_labels[:3] if str(x).strip()]
-        chip_y = card_panel[1] + int(height * .245)
+        chip_y = card_panel[1] + int(height * .315)
         gap = int(width * .018)
         n_chips = max(1, len(chips))
-        chip_w = (card_panel[2] - card_panel[0] - 68 - gap * (n_chips - 1)) // n_chips
+        badge_w = icon_size + 18 if icon is not None else 0
+        icon_gap = gap if badge_w else 0
+        chip_w = max(1, (card_panel[2] - card_panel[0] - 68 - gap * (n_chips - 1) - badge_w - icon_gap) // n_chips)
         for ci, label in enumerate(chips):
             x0 = card_panel[0] + 34 + ci * (chip_w + gap)
             active = ci == min(active_step, n_chips - 1) and p >= 0.16
@@ -3849,6 +3906,13 @@ def _render_topic_stage(
             d = ImageDraw.Draw(img)
             chip_font = font(max(13, int(width * .014)), True)
             d.text((x0 + chip_w // 2, chip_y + int(height * .037)), _fit_pixels(d, label, chip_font, chip_w - 20, 100), anchor="mm", font=chip_font, fill=white)
+        if icon is not None:
+            badge_h = icon_size + 18
+            badge_x = card_panel[2] - badge_w - 22
+            badge_y = chip_y + (int(height * .075) - badge_h) // 2
+            img = _clay_card(img, (badge_x, badge_y, badge_x + badge_w, badge_y + badge_h), (10, 20, 38), a1, _shade(a1, .45), radius=badge_h // 2, depth=4, shadow_blur=5)
+            img = _paste_scaled(img, icon, badge_x + badge_w // 2, badge_y + badge_h // 2, target_w=icon_size)
+            d = ImageDraw.Draw(img)
     elif is_star_hub:
         img = _draw_star_hub_card(img, card_panel, node_labels, active_step, p, bg0, accents, white, muted, font, width, height)
         d = ImageDraw.Draw(img)
@@ -4517,7 +4581,7 @@ def _render_topic_stage(
         sub_col = _blend(muted, white, 0.72)
         d.text((inner, int(height * .146)), _fit_pixels(d, subtitle, subtitle_font, title_avail, 52), font=subtitle_font, fill=sub_col)
 
-    if vd.get("brand_icon") and archetype != "hero_alert_card":
+    if vd.get("brand_icon") and not vd.get("public_brand_icon_svg") and archetype != "hero_alert_card":
         brand_size = max(18, int(width * .028))
         brand_art = _raster_svg(str(vd["brand_icon"]), brand_size, brand_size, tint=None)
         if brand_art is not None:
@@ -4537,30 +4601,40 @@ def _render_topic_stage(
 
     repo_asset = str(vd.get("public_hero_asset") or "").strip()
     if vd.get("repository_visual_layer") and repo_asset:
-        # Keep the GitHub asset visible as a supporting source badge while the
-        # main scene remains the selected diagram/code/chart/animation layout.
-        badge_size = max(34, int(width * .105))
-        badge_x = width - inner - badge_size
-        badge_y = int(height * .715 + math.sin(2 * math.pi * p) * height * .003)
+        # A single compact card holds both the repository raster visual and its
+        # topic-matched SVG brand mark; the scene's native layout remains intact.
+        thumb_size = max(32, int(width * .095))
+        icon_size = max(18, int(width * .045))
+        pad, gap = max(5, int(width * .008)), max(5, int(width * .008))
+        card_w = thumb_size + icon_size + gap + pad * 2
+        card_h = max(thumb_size, icon_size) + pad * 2
+        card_x = width - inner - card_w
+        card_y = int(height * .715 + math.sin(2 * math.pi * p) * height * .003)
         pulse_alpha = int(130 + 90 * (0.5 + 0.5 * math.sin(2 * math.pi * p)))
         img = _clay_card(
             img,
-            (badge_x - 5, badge_y - 5, badge_x + badge_size + 5, badge_y + badge_size + 5),
+            (card_x - 4, card_y - 4, card_x + card_w + 4, card_y + card_h + 4),
             (12, 22, 40), a1, _shade(a1, .42), radius=14, depth=5, shadow_blur=6,
         )
         d = ImageDraw.Draw(img)
         d.rounded_rectangle(
-            (badge_x - 3, badge_y - 3, badge_x + badge_size + 3, badge_y + badge_size + 3),
+            (card_x - 2, card_y - 2, card_x + card_w + 2, card_y + card_h + 2),
             radius=12, outline=(*a1, pulse_alpha), width=2,
         )
         is_repo_3d = str(vd.get("repository_asset_kind") or "").lower() == "3d"
         if is_repo_3d:
-            repo_art = _repository_3d_preview(repo_asset, badge_size - 8, badge_size - 8, p, a1)
+            repo_art = _repository_3d_preview(repo_asset, thumb_size - 4, thumb_size - 4, p, a1)
         else:
-            repo_art = _repository_raster_asset(repo_asset, badge_size - 8, badge_size - 8)
+            repo_art = _repository_raster_asset(repo_asset, thumb_size - 4, thumb_size - 4)
         if repo_art is not None:
-            repo_art.thumbnail((badge_size - 8, badge_size - 8), Image.Resampling.LANCZOS)
-            img = _paste_scaled(img, repo_art, badge_x + badge_size // 2, badge_y + badge_size // 2, target_w=badge_size - 8)
+            repo_art.thumbnail((thumb_size - 4, thumb_size - 4), Image.Resampling.LANCZOS)
+            img = _paste_scaled(img, repo_art, card_x + pad + thumb_size // 2, card_y + card_h // 2, target_w=thumb_size - 4)
+        public_icon_path = _scene_public_icon_path(vd, str(vd.get("topic") or title), scene_idx - 1)
+        public_icon = _raster_svg(public_icon_path, icon_size, icon_size, tint="#F1F5F9") if public_icon_path else None
+        if public_icon is not None:
+            icon_x = card_x + pad + thumb_size + gap
+            img = _clay_card(img, (icon_x - 3, card_y + pad - 3, icon_x + icon_size + 3, card_y + pad + icon_size + 3), (18, 30, 52), a1, _shade(a1, .48), radius=10, depth=2, shadow_blur=3)
+            img = _paste_scaled(img, public_icon, icon_x + icon_size // 2, card_y + card_h // 2, target_w=icon_size)
 
     return img.convert("RGB")
 

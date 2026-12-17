@@ -22,6 +22,7 @@ from core.asset_selector import (
 )
 from core.clay_sprite_gen import ensure_topic_clay_sprite
 from core.intent_parser import expand_structure, intent_focus, parse_intent, tone_palette
+from core.public_hero_cards import choose_public_hero, choose_public_icon
 from core.reference_locked import fixed_etl_scenes
 from core.repository_assets import choose_repository_asset, normalize_github_repo, normalize_github_repos
 
@@ -2209,8 +2210,8 @@ def generate_new_timeline(
     if bool((viral_context or {}).get("public_hero_cards", False)) and scenes:
         # Repository art is optional and supplementary; the native scene
         # compositions remain in control of diagrams, code, charts and motion.
-        target_scenes = scenes if repository_source else scenes[:1]
-        for scene_index, scene in enumerate(target_scenes):
+        used_public_icon_paths: set = set()
+        for scene_index, scene in enumerate(scenes):
             hero_data = scene.setdefault("visual_data", {})
             # Repository files supplement the generated scene; they must not
             # replace the Director's topic-specific diagram, code, chart or
@@ -2221,14 +2222,30 @@ def generate_new_timeline(
                 hero_data["visual_mode"] = "public_hero_all"
             hero_data["public_hero_label"] = "REPOSITORY HERO CARD"
             hero_data["public_hero_source"] = "https://github.com/themesberg/flowbite-illustrations | https://github.com/antvis/Infographic | https://github.com/tabler/tabler-icons"
+            semantic_query = " ".join(
+                str(value or "") for value in (
+                    scene.get("title"), hero_data.get("title"),
+                    scene.get("subtitle"), hero_data.get("subtitle"),
+                    scene.get("semantic_visual_brief"), scene.get("narration"),
+                    " ".join(str(b.get("trigger_text") or b.get("callout_text") or "") for b in (scene.get("beats") or []) if isinstance(b, dict)),
+                )
+            ).strip() or text
+            icon_query = " ".join(
+                str(value or "") for value in (
+                    scene.get("title"), hero_data.get("title"),
+                    scene.get("subtitle"), hero_data.get("subtitle"),
+                    scene.get("semantic_visual_brief"), hero_data.get("semantic_visual_brief"),
+                )
+            ).strip() or semantic_query
+            icon_item = choose_public_icon(icon_query, scene_index, exclude_paths=used_public_icon_paths)
+            icon_path = str(icon_item.get("path") or "")
+            if icon_path:
+                used_public_icon_paths.add(icon_path)
+            hero_data["public_brand_icon_svg"] = icon_path
+            hero_data["public_brand_icon_id"] = str(icon_item.get("id") or "server")
+            hero_data["public_brand_icon_label"] = str(icon_item.get("label") or "Server")
+            hero_data["public_hero_render_format"] = "png"
             if repository_source:
-                semantic_query = " ".join(
-                    str(value or "") for value in (
-                        scene.get("title"), scene.get("subtitle"),
-                        scene.get("semantic_visual_brief"), scene.get("narration"),
-                        " ".join(str(b.get("trigger_text") or b.get("callout_text") or "") for b in (scene.get("beats") or []) if isinstance(b, dict)),
-                    )
-                ).strip() or text
                 hero_data["repository_asset_query"] = semantic_query[:700]
                 repo_pick = choose_repository_asset(
                     repository_sources,
@@ -2236,6 +2253,7 @@ def generate_new_timeline(
                     scene_index=scene_index,
                     hero_only=False,
                     prefer_3d=True,
+                    prefer_png=True,
                 )
                 hero_data["repository_source"] = repository_source
                 hero_data["repository_sources"] = repository_sources
@@ -2248,6 +2266,11 @@ def generate_new_timeline(
                     hero_data["public_hero_source"] = str(repo_pick["asset"].get("repository_url") or repository_source)
                 else:
                     hero_data["repository_asset_error"] = str(repo_pick.get("error") or "No repository image asset found")
+                    fallback_visual = choose_public_hero(icon_query, scene_index)
+                    hero_data["public_hero_asset"] = str(fallback_visual.get("path") or "")
+                    hero_data["public_hero_asset_path"] = str(fallback_visual.get("file") or "")
+                    hero_data["repository_asset_kind"] = "hero"
+                    hero_data["public_hero_source"] = str(fallback_visual.get("source") or "Bundled public illustration")
     for scene in scenes:
         scene["beats"] = structured_scene_beats(scene)
     seed_repo = "|".join(normalize_github_repos((viral_context or {}).get("repository_sources") or (viral_context or {}).get("repository_source")))

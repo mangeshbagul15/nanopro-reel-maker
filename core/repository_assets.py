@@ -193,12 +193,14 @@ def choose_repository_asset(
     scene_index: int = 0,
     hero_only: bool = True,
     prefer_3d: bool = False,
+    prefer_png: bool = False,
 ) -> Dict[str, Any]:
     """Choose and cache a stable repository asset based on repo + topic + scene.
 
     Repository-card mode can include real 3D model files. When ``prefer_3d`` is
-    enabled, a supported model wins whenever the selected repositories contain
-    one, instead of silently selecting the first SVG/PNG hero asset.
+    enabled, a supported model wins deterministic ties. ``prefer_png`` first
+    narrows to topic-ranked PNG artwork when any PNG exists, with all existing
+    SVG/image/3D choices retained as a fallback for repositories without PNGs.
     """
     repositories = normalize_github_repos(repo_url)
     if not repositories:
@@ -211,6 +213,14 @@ def choose_repository_asset(
                 candidates.append({**asset, "repository_url": discovered.get("repo_url") or ""})
     if not candidates:
         return {"repo_url": "|".join(repositories), "error": next((d.get("error") for d in discovered_all if d.get("error")), "No supported visual assets found."), "asset": None, "assets_found": 0}
+    if prefer_png:
+        png_candidates = [
+            item for item in candidates
+            if Path(str(item.get("path") or "")).suffix.lower() == ".png"
+            and not _is_doc_path(str(item.get("path") or ""))
+        ]
+        if png_candidates:
+            candidates = png_candidates
     # Drop documentation/demo/test files first so real product or diagram
     # artwork is never beaten by a README/screenshot asset.
     doc_free = [item for item in candidates if not _is_doc_path(str(item.get("path") or ""))]

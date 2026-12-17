@@ -6,8 +6,9 @@ contains only vendored, MIT-licensed public sources used by the Hero Card layer.
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional, Set
 
 ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 PUBLIC_DIR = ASSETS_DIR / "public_hero_cards"
@@ -93,15 +94,86 @@ def choose_public_hero(topic: str, scene_index: int = 0) -> Dict[str, str]:
     return {"id": Path(file_name).stem, "label": Path(file_name).stem, "file": file_name, "path": str(Path(source["dir"]) / file_name), "source": str(source["source"]), "license": str(source["license"])}
 
 
-def choose_public_icon(topic: str, scene_index: int = 0) -> Dict[str, str]:
-    source_keys = list(PUBLIC_ICON_SOURCES)
-    source_digest = hashlib.sha256(f"{topic}|{scene_index}|public-source".encode("utf-8")).hexdigest()
-    source_name = source_keys[int(source_digest[:8], 16) % len(source_keys)]
-    source = PUBLIC_ICON_SOURCES[source_name]
-    files = dict(source["files"])
-    keys = list(files)
-    item_key = keys[int(source_digest[8:16], 16) % len(keys)]
-    return {"id": item_key, "file": str(files[item_key]), "path": str(Path(source["dir"]) / str(files[item_key])), "source": source_name, "license": str(source["license"])}
+_BRAND_ICON_ALIASES = (
+    ("python", {"python", "pandas", "numpy", "django", "flask"}, "Python"),
+    ("docker", {"docker", "containerization"}, "Docker"),
+    ("kubernetes", {"kubernetes", "k8s"}, "Kubernetes"),
+    ("react", {"react", "reactjs"}, "React"),
+    ("github", {"github", "git"}, "GitHub"),
+    ("copilot", {"copilot"}, "Copilot"),
+)
+_SEMANTIC_ICON_ALIASES = (
+    ("database", {"database", "db", "sql", "postgres", "postgresql", "mysql", "query", "table", "schema", "warehouse", "datastore", "join", "index"}),
+    ("api", {"api", "rest", "graphql", "endpoint", "http", "request", "response", "microservice", "integration"}),
+    ("security", {"security", "auth", "authentication", "authorization", "oauth", "jwt", "token", "permission", "access", "iam", "encryption", "privacy"}),
+    ("cloud", {"cloud", "aws", "azure", "gcp", "serverless", "infrastructure", "storage", "vpc"}),
+    ("pipeline", {"pipeline", "etl", "kafka", "stream", "streaming", "event", "workflow", "deploy", "deployment", "cicd", "batch", "orchestration"}),
+    ("metrics", {"analytics", "metric", "metrics", "chart", "dashboard", "monitoring", "observability", "performance", "latency", "kpi", "trend", "growth"}),
+    ("timeline", {"timeline", "roadmap", "schedule", "sequence", "history", "milestone"}),
+    ("server", {"server", "backend", "cluster", "host", "hosting", "compute", "node", "service"}),
+)
+
+
+def choose_public_icon(
+    topic: str,
+    scene_index: int = 0,
+    exclude_paths: Optional[Set[str]] = None,
+) -> Dict[str, str]:
+    """Choose a local SVG icon that matches the scene topic, not a random glyph.
+
+    Technology brands use their own Simple Icons asset. Concept icons rotate
+    across compatible MIT/ISC icon families for visual variety; ``exclude_paths``
+    keeps a reel from reusing the same SVG while another matching variant exists.
+    """
+    raw = str(topic or "").lower()
+    words = set(re.findall(r"[a-z0-9]+", raw))
+    matches = []
+    for key, aliases, brand_label in _BRAND_ICON_ALIASES:
+        score = len(words & aliases)
+        if score:
+            matches.append((score, 1, key, brand_label))
+    for key, aliases in _SEMANTIC_ICON_ALIASES:
+        score = len(words & aliases)
+        if score:
+            matches.append((score, 0, key, key.replace("_", " ").title()))
+    item_key, label = ("server", "Server")
+    if matches:
+        _, _, item_key, label = max(matches, key=lambda match: (match[0], match[1]))
+
+    candidates = []
+    for source_name, source in PUBLIC_ICON_SOURCES.items():
+        file_name = dict(source["files"]).get(item_key)
+        if not file_name:
+            continue
+        path = Path(source["dir"]) / str(file_name)
+        if path.is_file() and path.suffix.lower() == ".svg":
+            candidates.append((source_name, source, str(file_name), path))
+
+    # Vendored Tabler files are maintained as the safe, universal SVG fallback.
+    if not candidates:
+        item_key, label = "server", "Server"
+        fallback = PUBLIC_ICON_SOURCES["tabler"]
+        fallback_path = Path(fallback["dir"]) / str(dict(fallback["files"]).get("server", "server.svg"))
+        candidates = [("tabler", fallback, fallback_path.name, fallback_path)] if fallback_path.is_file() else []
+
+    excluded = {str(Path(p)) for p in (exclude_paths or set())}
+    unused = [candidate for candidate in candidates if str(candidate[3]) not in excluded]
+    available = unused or candidates
+    if not available:
+        return {"id": item_key, "label": label, "file": "", "path": "", "source": "tabler", "license": "MIT", "category": item_key}
+
+    digest = hashlib.sha256(f"{raw}|{item_key}|{int(scene_index)}|public-svg".encode("utf-8")).hexdigest()
+    selected = available[int(digest[:8], 16) % len(available)]
+    source_name, source, file_name, path = selected
+    return {
+        "id": item_key,
+        "label": label,
+        "file": file_name,
+        "path": str(path),
+        "source": source_name,
+        "license": str(source["license"]),
+        "category": item_key,
+    }
 
 
 def choose_antv_template(topic: str, scene_index: int = 0) -> str:

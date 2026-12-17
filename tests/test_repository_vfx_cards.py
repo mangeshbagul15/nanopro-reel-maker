@@ -5,7 +5,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from PIL import Image, ImageChops, ImageStat
 
-from core.new_nanopro_renderer import _repository_vfx_card
+from core.public_hero_cards import choose_public_icon, choose_public_hero
+from core.new_nanopro_renderer import _raster_svg, _repository_vfx_card
 
 
 def _base():
@@ -61,3 +62,27 @@ def test_missing_repository_asset_keeps_animated_safe_card(tmp_path: Path):
     middle = _repository_vfx_card(progress=0.5, **_args(missing, is_3d=True))
     assert first.getbbox() is not None
     assert ImageStat.Stat(ImageChops.difference(first, middle)).mean[0] > 0.05
+
+
+def test_repository_only_card_contains_svg_brand_badge_and_raster_fallback(tmp_path: Path):
+    missing = tmp_path / "missing.svg"
+    icon = choose_public_icon("PostgreSQL database schema", 0)
+    fallback = choose_public_hero("PostgreSQL database schema", 0)
+    args = _args(missing)
+    args["brand_icon_path"] = icon["path"]
+    args["brand_label"] = icon["label"]
+    args["fallback_visual_path"] = fallback["path"]
+
+    with_brand = _repository_vfx_card(progress=0.35, **args)
+    without_brand_args = dict(args)
+    without_brand_args.pop("brand_icon_path")
+    without_brand_args.pop("brand_label")
+    without_brand = _repository_vfx_card(progress=0.35, **without_brand_args)
+
+    assert with_brand.getbbox() is not None
+    assert Path(icon["path"]).suffix.lower() == ".svg"
+    raster_icon = _raster_svg(icon["path"], 40, 40, tint="#F1F5F9")
+    assert raster_icon is not None and raster_icon.getchannel("A").getbbox() is not None
+    badge_crop = (int(360 * .58), int(640 * .18), int(360 * .96), int(640 * .34))
+    delta = ImageChops.difference(with_brand.crop(badge_crop), without_brand.crop(badge_crop))
+    assert ImageStat.Stat(delta).mean[0] > 1.0
