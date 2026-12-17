@@ -125,6 +125,10 @@ _TOPIC_ALIASES = {
     "rabbitmq": {"rabbitmq", "rabbit", "queue", "message", "broker", "event", "stream"},
     "data engineering": {"data", "etl", "pipeline", "warehouse", "database", "stream", "event", "table", "server"},
     "sql": {"sql", "database", "query", "table", "schema", "server", "data"},
+    # Database / SQL-Join topics must pull database, query and diagram artwork
+    # rather than generic or brand illustrations.
+    "database": {"sql", "database", "db", "query", "table", "schema", "join", "index", "rdbms", "warehouse", "datastore", "server", "data", "diagram"},
+    "diagram": {"diagram", "flowchart", "flow", "graph", "node", "edge", "topology", "architecture", "pipeline", "model"},
     "api": {"api", "server", "request", "response", "code", "cloud", "integration"},
     "cloud": {"cloud", "server", "database", "network", "cluster", "storage"},
 }
@@ -132,6 +136,18 @@ _UNRELATED_GROUPS = {
     "account": {"account", "profile", "user", "login", "customer", "crm"},
     "commerce": {"commerce", "ecommerce", "shopping", "shop", "cart", "payment", "marketing", "sale"},
 }
+
+# Repositories that are brand/logo collections. Their icons are valid artwork
+# only when the topic itself names a brand or technology; they must never
+# supply generic hero art for a database/SQL/pipeline topic.
+_BRAND_REPO_HINTS = ("simple-icons", "skill-icons", "devicon", "logos", "brand", "svg-logos", "icon-pack")
+
+# Path fragments that mark documentation, demo, test or social-preview assets
+# rather than real product/diagram artwork.
+_DOC_PATH_HINTS = (
+    "docs/", "/doc/", ".vitepress/", "test", "example", "sample", "screenshot",
+    "readme", "changelog", "fixture", ".github/", "/ci/", "ogimage", "og-template", "og_template",
+)
 
 
 def _topic_tokens(topic: str) -> set[str]:
@@ -143,12 +159,31 @@ def _topic_tokens(topic: str) -> set[str]:
     return tokens
 
 
+def _is_doc_path(path: str) -> bool:
+    """True when an asset path marks a doc/demo/test/social asset, not artwork."""
+    lower = str(path or "").lower()
+    return any(hint in lower for hint in _DOC_PATH_HINTS)
+
+
+def _is_model_path(item: Dict[str, str]) -> bool:
+    """True when a repository candidate is a real 3D model file."""
+    return Path(str(item.get("path") or "")).suffix.lower() in _THREE_D_ALLOWED or item.get("kind") == "3d"
+
+
 def _asset_relevance(path: str, topic: str) -> tuple[int, int]:
-    """Return (positive topic score, unrelated penalty) from asset path only."""
-    words = set(re.findall(r"[a-z0-9]+", str(path or "").lower()))
+    """Return (topic score, unrelated/doc penalty) from the asset path only.
+
+    Topic words are matched as substrings so ``sql`` matches ``mysql``/
+    ``postgresql`` artwork, and documentation/demo files are penalised so they
+    never win over real product or diagram assets.
+    """
+    lower = str(path or "").lower()
+    words = set(re.findall(r"[a-z0-9]+", lower))
     tokens = _topic_tokens(topic)
-    positive = sum(1 for word in words if word in tokens)
+    positive = sum(1 for token in tokens if len(token) > 2 and token in lower)
     penalty = sum(1 for group in _UNRELATED_GROUPS.values() if words & group)
+    if _is_doc_path(path):
+        penalty += 3
     return positive, penalty
 
 
@@ -176,8 +211,25 @@ def choose_repository_asset(
                 candidates.append({**asset, "repository_url": discovered.get("repo_url") or ""})
     if not candidates:
         return {"repo_url": "|".join(repositories), "error": next((d.get("error") for d in discovered_all if d.get("error")), "No supported visual assets found."), "asset": None, "assets_found": 0}
-    scored = [(item, *_asset_relevance(str(item.get("path") or ""), topic)) for item in candidates]
-    best_positive = max(score for _, score, _ in scored)
+    # Drop documentation/demo/test files first so real product or diagram
+    # artwork is never beaten by a README/screenshot asset.
+    doc_free = [item for item in candidates if not _is_doc_path(str(item.get("path") or ""))]
+    if doc_free:
+        candidates = doc_free
+    scored = []
+    for item in candidates:
+        path = str(item.get("path") or "")
+        positive, penalty = _asset_relevance(path, topic)
+        repo_name = Path(str(item.get("repository_url") or "")).name.lower()
+        brand_repo = any(hint in repo_name for hint in _BRAND_REPO_HINTS)
+        # A logo/brand repository only helps when the topic names a brand;
+        # otherwise its brand icons are unrelated artwork and must not win.
+        brand_only = brand_repo and positive == 0
+        scored.append((item, positive, penalty, brand_only))
+    content = [row for row in scored if not row[3]]
+    if content:
+        scored = content
+    best_positive = max(row[1] for row in scored)
     if best_positive > 0:
         # When the repository contains topic-named files, never select an
         # unrelated family merely because a hash landed on it.
@@ -185,21 +237,17 @@ def choose_repository_asset(
     else:
         # Generic illustration repositories often have no Kafka/API filename.
         # Prefer neutral illustrations over obvious account/e-commerce artwork.
-        lowest_penalty = min(penalty for _, _, penalty in scored)
+        lowest_penalty = min(row[2] for row in scored)
         ranked = [row for row in scored if row[2] == lowest_penalty]
         if prefer_3d:
-            model_ranked = [
-                row for row in ranked
-                if Path(str(row[0].get("path") or "")).suffix.lower() in _THREE_D_ALLOWED
-                or row[0].get("kind") == "3d"
-            ]
+            model_ranked = [row for row in ranked if _is_model_path(row[0])]
             if model_ranked:
                 ranked = model_ranked
     # Keep both formats eligible for topic-specific matches, but make a model
     # win deterministic ties so 3D cards are actually exercised.
     ranked.sort(
         key=lambda row: (
-            0 if prefer_3d and (Path(str(row[0].get("path") or "")).suffix.lower() in _THREE_D_ALLOWED or row[0].get("kind") == "3d") else 1,
+            0 if prefer_3d and _is_model_path(row[0]) else 1,
             str(row[0].get("path") or "").lower(),
         )
     )
