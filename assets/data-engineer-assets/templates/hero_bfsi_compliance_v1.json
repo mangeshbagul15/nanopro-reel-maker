@@ -1,0 +1,13 @@
+{
+  "template_id": "hero_bfsi_compliance_v1",
+  "version": 1,
+  "aspect_ratio": "9:16",
+  "scene_beats": [
+    "core_source",
+    "cdc",
+    "controls",
+    "audit_report"
+  ],
+  "transition": "card_enter_snappy",
+  "safe_zone": "safe_zone_frame_guide"
+}

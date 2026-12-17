@@ -1,0 +1,5073 @@
+{
+  "manifest_version": "data-engineer-1.0",
+  "project": "NanoPro Reel Maker v2.5.0 Enterprise",
+  "source_repository": "https://github.com/mangeshbagul15/nanopro-reel-maker",
+  "catalog_root": "assets/data-engineer-assets",
+  "selection_policy": {
+    "dedupe": "sha256_svg_content",
+    "prefer_canonical": true,
+    "avoid_consecutive_cooldown_group": true,
+    "scene_aware": true
+  },
+  "categories": {
+    "icons": 74,
+    "diagrams": 22,
+    "cards": 8,
+    "backgrounds": 8,
+    "overlays": 6
+  },
+  "total_indexed": 118,
+  "assets": [
+    {
+      "id": "data_engineer_icons_select_project",
+      "name": "select_project",
+      "path": "icons_cache/lucide_lasso-select.svg",
+      "type": "svg",
+      "tags": [
+        "select",
+        "project",
+        "lucide",
+        "lasso"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "sql",
+        "query",
+        "database",
+        "index",
+        "transaction"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:select",
+      "supports_seek_frame": true,
+      "source_hash": "4453f91a4b2c96e333b3368bd2f0958996156760c72e93c5058e85315477c396",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_group_by_agg",
+      "name": "group_by_agg",
+      "path": "icons_cache/lucide_group.svg",
+      "type": "svg",
+      "tags": [
+        "group",
+        "by",
+        "agg",
+        "lucide"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "sql",
+        "query",
+        "database",
+        "index",
+        "transaction"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:group",
+      "supports_seek_frame": true,
+      "source_hash": "b3d2043da897ed742d4a0a4a8b7ce66ec33d34cd5d1e7f434ef8d3bd6e9d9ec8",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_window_partition",
+      "name": "window_partition",
+      "path": "icons_cache/lucide_app-window-mac-minus.svg",
+      "type": "svg",
+      "tags": [
+        "window",
+        "partition",
+        "lucide",
+        "app",
+        "mac",
+        "minus"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "sql",
+        "query",
+        "database",
+        "index",
+        "transaction"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:window",
+      "supports_seek_frame": true,
+      "source_hash": "05488e835abea910c3154191c295d37f665bf14e2e0f43020cdd6323dc260d6a",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_lag_lead_offset",
+      "name": "lag_lead_offset",
+      "path": "icons_cache/lucide_chevrons-down-up-offset.svg",
+      "type": "svg",
+      "tags": [
+        "lag",
+        "lead",
+        "offset",
+        "lucide",
+        "chevrons",
+        "down",
+        "up"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "sql",
+        "query",
+        "database",
+        "index",
+        "transaction"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:lag",
+      "supports_seek_frame": true,
+      "source_hash": "378c9096b508f6a6a4947aa9d7fedd481dc000e6ea284b8997d6ce05bf290911",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_exists_anti_join",
+      "name": "exists_anti_join",
+      "path": "icons_cache/lucide_stroke-line-join-bevel.svg",
+      "type": "svg",
+      "tags": [
+        "exists",
+        "anti",
+        "join",
+        "lucide",
+        "stroke",
+        "line",
+        "bevel"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "sql",
+        "query",
+        "database",
+        "index",
+        "transaction"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:exists",
+      "supports_seek_frame": true,
+      "source_hash": "93d95b90d9161460ab6a4f78b7cd43cbc87d476393f21718dc1cd729a483a0b7",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_union_all_set",
+      "name": "union_all_set",
+      "path": "icons_cache/vector_mdi-light_vector-union.svg",
+      "type": "svg",
+      "tags": [
+        "union",
+        "all",
+        "set",
+        "vector",
+        "mdi",
+        "light"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "sql",
+        "query",
+        "database",
+        "index",
+        "transaction"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:union",
+      "supports_seek_frame": true,
+      "source_hash": "5b8f26fa799296f64e9b25f51796afab0f9e0642a0392e000eae7aaead5039ae",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_btree_index",
+      "name": "btree_index",
+      "path": "icons_cache/ollama_logos_llama-index-icon.svg",
+      "type": "svg",
+      "tags": [
+        "btree",
+        "index",
+        "ollama",
+        "logos",
+        "llama",
+        "icon"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "sql",
+        "query",
+        "database",
+        "index",
+        "transaction"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:btree",
+      "supports_seek_frame": true,
+      "source_hash": "00a60d096ff7dc69c7724c65af45bccb929609cf551ca99c0886c257a14ff442",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_bitmap_index",
+      "name": "bitmap_index",
+      "path": "icons_cache/ollama_logos_llama-index.svg",
+      "type": "svg",
+      "tags": [
+        "bitmap",
+        "index",
+        "ollama",
+        "logos",
+        "llama"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "sql",
+        "query",
+        "database",
+        "index",
+        "transaction"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:bitmap",
+      "supports_seek_frame": true,
+      "source_hash": "6e78492c63fcfd150cd0fcae60501d306e1bfe5e407e8d2cc1489daaa0c22f20",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_composite_key",
+      "name": "composite_key",
+      "path": "icons_cache/agent_iconmind_agent-key-duotone-bold.svg",
+      "type": "svg",
+      "tags": [
+        "composite",
+        "key",
+        "agent",
+        "iconmind",
+        "duotone",
+        "bold"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "sql",
+        "query",
+        "database",
+        "index",
+        "transaction"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:composite",
+      "supports_seek_frame": true,
+      "source_hash": "b976aa73ed6a4f646c540fb49fb5a09ad7601cb6974aca68d779d1261f8cceff",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_explain_cost_node",
+      "name": "explain_cost_node",
+      "path": "icons_cache/airflow_uix-sharp_dag-node.svg",
+      "type": "svg",
+      "tags": [
+        "explain",
+        "cost",
+        "node",
+        "airflow",
+        "uix",
+        "sharp",
+        "dag"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "sql",
+        "query",
+        "database",
+        "index",
+        "transaction"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:explain",
+      "supports_seek_frame": true,
+      "source_hash": "2d64df2bf9133f47980fbde3add09f2089131e18396aa7b3ec92343b35708ba6",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_lock_row_exclusive",
+      "name": "lock_row_exclusive",
+      "path": "icons_cache/lucide_book-lock.svg",
+      "type": "svg",
+      "tags": [
+        "lock",
+        "row",
+        "exclusive",
+        "lucide",
+        "book"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "sql",
+        "query",
+        "database",
+        "index",
+        "transaction"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:lock",
+      "supports_seek_frame": true,
+      "source_hash": "915b9cdb4fe4da53540fb071b6a162e6b2bbd6617fdc4ce1696d0c8654e377e8",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_sql_query_spotlight",
+      "name": "sql_query_spotlight",
+      "path": "icons_cache/dbt_uix_sql-query.svg",
+      "type": "svg",
+      "tags": [
+        "sql",
+        "query",
+        "spotlight",
+        "dbt",
+        "uix"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "sql",
+        "query",
+        "database",
+        "index",
+        "transaction"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:sql",
+      "supports_seek_frame": true,
+      "source_hash": "42e88ff3022ae0c973f77b73cbcfe70a5c8097552a93b663ab3abe7379df52c9",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_batch_cron",
+      "name": "batch_cron",
+      "path": "cdc_streams/cdc_streams_spark_crimson_v01_0006_bigdata_batch_distributed.svg",
+      "type": "svg",
+      "tags": [
+        "batch",
+        "cron",
+        "cdc",
+        "streams",
+        "spark",
+        "crimson",
+        "v01",
+        "0006",
+        "bigdata",
+        "distributed"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:batch",
+      "supports_seek_frame": true,
+      "source_hash": "19b0c66f19e35fc7b862817e6bb73cd09866b7de64e37716836ae59171d0d66f",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_micro_batch_stream",
+      "name": "micro_batch_stream",
+      "path": "icons_cache/python_logos_micro-python.svg",
+      "type": "svg",
+      "tags": [
+        "micro",
+        "batch",
+        "stream",
+        "python",
+        "logos"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:micro",
+      "supports_seek_frame": true,
+      "source_hash": "2a5e1cf7e3b17c9e89dfa393a6409d07780db0c77e1696d5f5f1b938752a7827",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_cdc_log_tail",
+      "name": "cdc_log_tail",
+      "path": "cdc_streams/cdc_streams_agent_crimson_v01_0036_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "cdc",
+        "log",
+        "tail",
+        "streams",
+        "agent",
+        "crimson",
+        "v01",
+        "0036",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:cdc",
+      "supports_seek_frame": true,
+      "source_hash": "589f3f948c71c88af235d431aabc4064f78a074d1a01238c33ff3ea97fa3f33f",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_redo_log_stream",
+      "name": "redo_log_stream",
+      "path": "icons_cache/lucide_redo-2.svg",
+      "type": "svg",
+      "tags": [
+        "redo",
+        "log",
+        "stream",
+        "lucide",
+        "2"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:redo",
+      "supports_seek_frame": true,
+      "source_hash": "4bbdde4a53a2daba689e0185799a5f88cfd8487b2430606eda6151b636c25512",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_binlog_event",
+      "name": "binlog_event",
+      "path": "cdc_streams/cdc_streams_kafka_emerald_v01_0052_streaming_event_broker_partition.svg",
+      "type": "svg",
+      "tags": [
+        "binlog",
+        "event",
+        "cdc",
+        "streams",
+        "kafka",
+        "emerald",
+        "v01",
+        "0052",
+        "streaming",
+        "broker",
+        "partition"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:binlog",
+      "supports_seek_frame": true,
+      "source_hash": "52af48b9201d73cc4c9a3590b5b6973c69a68b1e06a46b44521c76045c0bf0be",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_upsert_merge_key",
+      "name": "upsert_merge_key",
+      "path": "cdc_streams/cdc_streams_git_emerald_v01_0031_versioncontrol_commit_branch_merge.svg",
+      "type": "svg",
+      "tags": [
+        "upsert",
+        "merge",
+        "key",
+        "cdc",
+        "streams",
+        "git",
+        "emerald",
+        "v01",
+        "0031",
+        "versioncontrol",
+        "commit",
+        "branch"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:upsert",
+      "supports_seek_frame": true,
+      "source_hash": "0471e012d3735c43430c510274ab5004216513dbd44801ba886bff1aa0324c04",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_hash_dedup_key",
+      "name": "hash_dedup_key",
+      "path": "icons_cache/lucide_hash.svg",
+      "type": "svg",
+      "tags": [
+        "hash",
+        "dedup",
+        "key",
+        "lucide"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:hash",
+      "supports_seek_frame": true,
+      "source_hash": "ff842062683497ecb5a3037b6df8e04565014ad244280602aecf37c1c7a47171",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_surrogate_key_gen",
+      "name": "surrogate_key_gen",
+      "path": "icons_cache/agent_iconmind_agent-key-duotone-regular.svg",
+      "type": "svg",
+      "tags": [
+        "surrogate",
+        "key",
+        "gen",
+        "agent",
+        "iconmind",
+        "duotone",
+        "regular"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:surrogate",
+      "supports_seek_frame": true,
+      "source_hash": "a607296e62820c843fa6d42d2595ac0db444652e1402577b024b92c0e5279e4f",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_natural_key_check",
+      "name": "natural_key_check",
+      "path": "icons_cache/api_carbon_api-key.svg",
+      "type": "svg",
+      "tags": [
+        "natural",
+        "key",
+        "check",
+        "api",
+        "carbon"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:natural",
+      "supports_seek_frame": true,
+      "source_hash": "1670e77fbdbb7b5204f9ab87ff02c7978b7e52c3044766c8f11daa8190eed430",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_late_event_lag",
+      "name": "late_event_lag",
+      "path": "cdc_streams/cdc_streams_kafka_emerald_v02_0129_streaming_event_broker_partition.svg",
+      "type": "svg",
+      "tags": [
+        "late",
+        "event",
+        "lag",
+        "cdc",
+        "streams",
+        "kafka",
+        "emerald",
+        "v02",
+        "0129",
+        "streaming",
+        "broker",
+        "partition"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:late",
+      "supports_seek_frame": true,
+      "source_hash": "c7820d950184504069d5a7b6e4dccacdd21b641e74f1e54ed77afaf21cc6ea2e",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_schema_version_bump",
+      "name": "schema_version_bump",
+      "path": "cdc_streams/cdc_streams_data_modeling_indigo_v01_0053_schema_star_dimensional_normalization.svg",
+      "type": "svg",
+      "tags": [
+        "schema",
+        "version",
+        "bump",
+        "cdc",
+        "streams",
+        "data",
+        "modeling",
+        "indigo",
+        "v01",
+        "0053",
+        "star",
+        "dimensional",
+        "normalization"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:schema",
+      "supports_seek_frame": true,
+      "source_hash": "441c8db364d638ee0511ec013820d77a026a95522ad2f7e63a36789eb61bae35",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_contract_schema_lock",
+      "name": "contract_schema_lock",
+      "path": "icons_cache/debugging_uix_fixed-term-contract.svg",
+      "type": "svg",
+      "tags": [
+        "contract",
+        "schema",
+        "lock",
+        "debugging",
+        "uix",
+        "fixed",
+        "term"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:contract",
+      "supports_seek_frame": true,
+      "source_hash": "edc488495abfa822b7d7bdbe631a8435e02bfc6ea51096bb6e664afb55cc33ae",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_quarantine_route",
+      "name": "quarantine_route",
+      "path": "icons_cache/lucide_route-arrow-right.svg",
+      "type": "svg",
+      "tags": [
+        "quarantine",
+        "route",
+        "lucide",
+        "arrow",
+        "right"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:quarantine",
+      "supports_seek_frame": true,
+      "source_hash": "cc957c2570794271f3d7625c8f3378569545d148690bdbf2fe0a169d9d1a8bd4",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_dlq_retry_queue",
+      "name": "dlq_retry_queue",
+      "path": "icons_cache/pipeline_iconmind_pipeline-retry-duotone-bold.svg",
+      "type": "svg",
+      "tags": [
+        "dlq",
+        "retry",
+        "queue",
+        "pipeline",
+        "iconmind",
+        "duotone",
+        "bold"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:dlq",
+      "supports_seek_frame": true,
+      "source_hash": "9a8ec6f9dc29e318e47c96e87c9667055c7afa3df104d0658dd4886beee922f3",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_backfill_window",
+      "name": "backfill_window",
+      "path": "icons_cache/lucide_app-window-mac-plus.svg",
+      "type": "svg",
+      "tags": [
+        "backfill",
+        "window",
+        "lucide",
+        "app",
+        "mac",
+        "plus"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "etl",
+        "pipeline",
+        "streaming",
+        "cdc",
+        "reliability"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:backfill",
+      "supports_seek_frame": true,
+      "source_hash": "c10073946c7260b84f8b2cd119cb0f9e5f6d25ef22d938de2cd5f3e6b13a4f30",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_s3_bucket_raw",
+      "name": "s3_bucket_raw",
+      "path": "cloud_providers/cloud_providers_aws_emerald_v01_0026_s3_lambda_ec2_cloud.svg",
+      "type": "svg",
+      "tags": [
+        "s3",
+        "bucket",
+        "raw",
+        "cloud",
+        "providers",
+        "aws",
+        "emerald",
+        "v01",
+        "0026",
+        "lambda",
+        "ec2"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:s3",
+      "supports_seek_frame": true,
+      "source_hash": "2f9cdbb08baad123dfbd2b979a3e3594137f57fbbe439c0a1311a9cef30f0ea5",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_s3_parquet_file",
+      "name": "s3_parquet_file",
+      "path": "cloud_providers/cloud_providers_aws_emerald_v02_0103_s3_lambda_ec2_cloud.svg",
+      "type": "svg",
+      "tags": [
+        "s3",
+        "parquet",
+        "file",
+        "cloud",
+        "providers",
+        "aws",
+        "emerald",
+        "v02",
+        "0103",
+        "lambda",
+        "ec2"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:s3",
+      "supports_seek_frame": true,
+      "source_hash": "41c5f71dbc8d712592ad798b1bf0142fa3334b6da2fdbb2da9bac87c7e6a963e",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_s3_lifecycle_rule",
+      "name": "s3_lifecycle_rule",
+      "path": "cloud_providers/cloud_providers_aws_emerald_v03_0180_s3_lambda_ec2_cloud.svg",
+      "type": "svg",
+      "tags": [
+        "s3",
+        "lifecycle",
+        "rule",
+        "cloud",
+        "providers",
+        "aws",
+        "emerald",
+        "v03",
+        "0180",
+        "lambda",
+        "ec2"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:s3",
+      "supports_seek_frame": true,
+      "source_hash": "702878893469476c15459b739877fb2f810f09e12d91dd0585d20dc8ca84c1cc",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_glue_etl_job",
+      "name": "glue_etl_job",
+      "path": "cloud_providers/cloud_providers_data_engineering_indigo_v01_0033_engineering_etl_pipeline_warehouse.svg",
+      "type": "svg",
+      "tags": [
+        "glue",
+        "etl",
+        "job",
+        "cloud",
+        "providers",
+        "data",
+        "engineering",
+        "indigo",
+        "v01",
+        "0033",
+        "pipeline",
+        "warehouse"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:glue",
+      "supports_seek_frame": true,
+      "source_hash": "6e4b7dd0fefbd3df4355b2b4adb31850519a1381c6f2a3aece0b7c773a9ab5e5",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_glue_data_catalog",
+      "name": "glue_data_catalog",
+      "path": "cloud_providers/cloud_providers_data_engineering_indigo_v02_0110_engineering_etl_pipeline_warehouse.svg",
+      "type": "svg",
+      "tags": [
+        "glue",
+        "data",
+        "catalog",
+        "cloud",
+        "providers",
+        "engineering",
+        "indigo",
+        "v02",
+        "0110",
+        "etl",
+        "pipeline",
+        "warehouse"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:glue",
+      "supports_seek_frame": true,
+      "source_hash": "178f810b8d41c178b90276c0bb582f49be226727c5190075c0753c16ce502f57",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_iam_least_privilege",
+      "name": "iam_least_privilege",
+      "path": "cloud_providers/cloud_providers_auth_emerald_v01_0071_jwt_iam_authentication_apikeys.svg",
+      "type": "svg",
+      "tags": [
+        "iam",
+        "least",
+        "privilege",
+        "cloud",
+        "providers",
+        "auth",
+        "emerald",
+        "v01",
+        "0071",
+        "jwt",
+        "authentication",
+        "apikeys"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:iam",
+      "supports_seek_frame": true,
+      "source_hash": "5b7e841d57587ecee70eab2e2cdad9f64c9b3b323e7d9d9a189e2ee379581689",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_kms_key_encrypt",
+      "name": "kms_key_encrypt",
+      "path": "icons_cache/api_energy-icons_api-key-20-bold.svg",
+      "type": "svg",
+      "tags": [
+        "kms",
+        "key",
+        "encrypt",
+        "api",
+        "energy",
+        "icons",
+        "20",
+        "bold"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:kms",
+      "supports_seek_frame": true,
+      "source_hash": "f7d66f8fd5afad05eb911008654a66a8daedd59e8dbebc9a728900c00cd6a7b4",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_snowflake_virtual_wh",
+      "name": "snowflake_virtual_wh",
+      "path": "cloud_providers/cloud_providers_snowflake_indigo_v01_0027_warehouse_sql_cloud.svg",
+      "type": "svg",
+      "tags": [
+        "snowflake",
+        "virtual",
+        "wh",
+        "cloud",
+        "providers",
+        "indigo",
+        "v01",
+        "0027",
+        "warehouse",
+        "sql"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:snowflake",
+      "supports_seek_frame": true,
+      "source_hash": "a1a92464444070ab3862f70d7b00f70858f037077c0ec7b284c6d3615b949577",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_snowflake_micro_part",
+      "name": "snowflake_micro_part",
+      "path": "cloud_providers/cloud_providers_snowflake_indigo_v02_0104_warehouse_sql_cloud.svg",
+      "type": "svg",
+      "tags": [
+        "snowflake",
+        "micro",
+        "part",
+        "cloud",
+        "providers",
+        "indigo",
+        "v02",
+        "0104",
+        "warehouse",
+        "sql"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:snowflake",
+      "supports_seek_frame": true,
+      "source_hash": "f77486982c4d18f6952c4a27ff0bf49b2e72d7e0ffa4990794d3c89258701623",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_snowflake_time_travel",
+      "name": "snowflake_time_travel",
+      "path": "cloud_providers/cloud_providers_snowflake_indigo_v03_0181_warehouse_sql_cloud.svg",
+      "type": "svg",
+      "tags": [
+        "snowflake",
+        "time",
+        "travel",
+        "cloud",
+        "providers",
+        "indigo",
+        "v03",
+        "0181",
+        "warehouse",
+        "sql"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:snowflake",
+      "supports_seek_frame": true,
+      "source_hash": "526fc8213fc074d705d0e86167a70eaccee0e09c13e6dd377715e74f02f19c0c",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_snowflake_zero_clone",
+      "name": "snowflake_zero_clone",
+      "path": "cloud_providers/cloud_providers_snowflake_indigo_v04_0258_warehouse_sql_cloud.svg",
+      "type": "svg",
+      "tags": [
+        "snowflake",
+        "zero",
+        "clone",
+        "cloud",
+        "providers",
+        "indigo",
+        "v04",
+        "0258",
+        "warehouse",
+        "sql"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:snowflake",
+      "supports_seek_frame": true,
+      "source_hash": "bfcb0d78c5b38272f88d8174f2df81c55e95ebee1b3a506da6428f1215546ed2",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_snowflake_streams_tasks",
+      "name": "snowflake_streams_tasks",
+      "path": "cloud_providers/cloud_providers_snowflake_indigo_v05_0335_warehouse_sql_cloud.svg",
+      "type": "svg",
+      "tags": [
+        "snowflake",
+        "streams",
+        "tasks",
+        "cloud",
+        "providers",
+        "indigo",
+        "v05",
+        "0335",
+        "warehouse",
+        "sql"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:snowflake",
+      "supports_seek_frame": true,
+      "source_hash": "9f9b8c8aea8697ae2c10d3f8bc6e110391000be20a666159357b2d61ca9bf725",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_iceberg_metadata_json",
+      "name": "iceberg_metadata_json",
+      "path": "cloud_providers/cloud_providers_iceberg_crimson_v01_0055_delta_parquet_tableformat_lakehouse.svg",
+      "type": "svg",
+      "tags": [
+        "iceberg",
+        "metadata",
+        "json",
+        "cloud",
+        "providers",
+        "crimson",
+        "v01",
+        "0055",
+        "delta",
+        "parquet",
+        "tableformat",
+        "lakehouse"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:iceberg",
+      "supports_seek_frame": true,
+      "source_hash": "8f8a913fd930d981d7f79939e16c635f076186f61831d74fbe9fae3cc37e4fdd",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_iceberg_manifest_avro",
+      "name": "iceberg_manifest_avro",
+      "path": "cloud_providers/cloud_providers_iceberg_crimson_v02_0132_delta_parquet_tableformat_lakehouse.svg",
+      "type": "svg",
+      "tags": [
+        "iceberg",
+        "manifest",
+        "avro",
+        "cloud",
+        "providers",
+        "crimson",
+        "v02",
+        "0132",
+        "delta",
+        "parquet",
+        "tableformat",
+        "lakehouse"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:iceberg",
+      "supports_seek_frame": true,
+      "source_hash": "78c1848e589be1108218630f2fcb45dad0350ea0dc41fcafc71724d5a647fa2f",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_iceberg_snapshot_id",
+      "name": "iceberg_snapshot_id",
+      "path": "cloud_providers/cloud_providers_iceberg_crimson_v03_0209_delta_parquet_tableformat_lakehouse.svg",
+      "type": "svg",
+      "tags": [
+        "iceberg",
+        "snapshot",
+        "id",
+        "cloud",
+        "providers",
+        "crimson",
+        "v03",
+        "0209",
+        "delta",
+        "parquet",
+        "tableformat",
+        "lakehouse"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:iceberg",
+      "supports_seek_frame": true,
+      "source_hash": "23f5eee087c9bc3b45e7c933ef17ee91471df790b14e7138bf6193ae3ca249a1",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_delta_txn_log",
+      "name": "delta_txn_log",
+      "path": "cloud_providers/cloud_providers_iceberg_crimson_v04_0286_delta_parquet_tableformat_lakehouse.svg",
+      "type": "svg",
+      "tags": [
+        "delta",
+        "txn",
+        "log",
+        "cloud",
+        "providers",
+        "iceberg",
+        "crimson",
+        "v04",
+        "0286",
+        "parquet",
+        "tableformat",
+        "lakehouse"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:delta",
+      "supports_seek_frame": true,
+      "source_hash": "bde4e7634f1ea3483acdd874582489cea747b4e44ce2d39fc77e6e3697005a9d",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_hudi_timeline",
+      "name": "hudi_timeline",
+      "path": "cloud_providers/cloud_providers_lakehouse_crimson_v01_0004_delta_iceberg_hudi.svg",
+      "type": "svg",
+      "tags": [
+        "hudi",
+        "timeline",
+        "cloud",
+        "providers",
+        "lakehouse",
+        "crimson",
+        "v01",
+        "0004",
+        "delta",
+        "iceberg"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "cloud",
+        "storage",
+        "lakehouse",
+        "warehouse"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:hudi",
+      "supports_seek_frame": true,
+      "source_hash": "b8628d051b3798a33e630a47052bad8dd66466aaaf0dee38cbc77db3fc84a50a",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_finacle_core_db",
+      "name": "finacle_core_db",
+      "path": "audit_compliance_seals/audit_compliance_seals_vector_db_violet_v01_0015_embedding_similarity_index.svg",
+      "type": "svg",
+      "tags": [
+        "finacle",
+        "core",
+        "db",
+        "audit",
+        "compliance",
+        "seals",
+        "vector",
+        "violet",
+        "v01",
+        "0015",
+        "embedding",
+        "similarity",
+        "index"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:finacle",
+      "supports_seek_frame": true,
+      "source_hash": "94ebdfb83d539559d9c895d0231ff19cf268f60f02eff3a60a5e2b737702660b",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_account_master_dim",
+      "name": "account_master_dim",
+      "path": "icons_cache/mdi_account-badge-outline.svg",
+      "type": "svg",
+      "tags": [
+        "account",
+        "master",
+        "dim",
+        "mdi",
+        "badge",
+        "outline"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:account",
+      "supports_seek_frame": true,
+      "source_hash": "4c28c7e22dc6a4f2ce96429eb303a702634a8dbeacc79b29ac1211447d9f361c",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_upi_switch_event",
+      "name": "upi_switch_event",
+      "path": "audit_compliance_seals/audit_compliance_seals_kafka_amber_v01_0052_streaming_event_broker_partition.svg",
+      "type": "svg",
+      "tags": [
+        "upi",
+        "switch",
+        "event",
+        "audit",
+        "compliance",
+        "seals",
+        "kafka",
+        "amber",
+        "v01",
+        "0052",
+        "streaming",
+        "broker",
+        "partition"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:upi",
+      "supports_seek_frame": true,
+      "source_hash": "db0b9cc0c8eff43993d259b1cbbf7fe825535854c8f24d4f5a48af88518ed41f",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_neft_rtgs_batch",
+      "name": "neft_rtgs_batch",
+      "path": "audit_compliance_seals/audit_compliance_seals_spark_violet_v01_0006_bigdata_batch_distributed.svg",
+      "type": "svg",
+      "tags": [
+        "neft",
+        "rtgs",
+        "batch",
+        "audit",
+        "compliance",
+        "seals",
+        "spark",
+        "violet",
+        "v01",
+        "0006",
+        "bigdata",
+        "distributed"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:neft",
+      "supports_seek_frame": true,
+      "source_hash": "d98aee16759529e262dd5403e4406095d150e55b4dbdb667487bd638b5fb1d5c",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_aml_alert_rule",
+      "name": "aml_alert_rule",
+      "path": "icons_cache/analytics_uix-sharp_analytics-alert.svg",
+      "type": "svg",
+      "tags": [
+        "aml",
+        "alert",
+        "rule",
+        "analytics",
+        "uix",
+        "sharp"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:aml",
+      "supports_seek_frame": true,
+      "source_hash": "fcd97a409174f14b32d27aa6ea2ccc473422d16578c2de8a9f6d8168e46c405d",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_rbi_regulatory_report",
+      "name": "rbi_regulatory_report",
+      "path": "audit_compliance_seals/audit_compliance_seals_powerbi_violet_v01_0042_bi_report_dashboard_analytics.svg",
+      "type": "svg",
+      "tags": [
+        "rbi",
+        "regulatory",
+        "report",
+        "audit",
+        "compliance",
+        "seals",
+        "powerbi",
+        "violet",
+        "v01",
+        "0042",
+        "bi",
+        "dashboard",
+        "analytics"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:rbi",
+      "supports_seek_frame": true,
+      "source_hash": "75201c65086076ba69360b7b10e6b8b7e98d0374bcdf60aef1b7b34ea2ea03d3",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_pii_masked_field",
+      "name": "pii_masked_field",
+      "path": "audit_compliance_seals/audit_compliance_seals_security_amber_v01_0025_pii_rbac_encryption.svg",
+      "type": "svg",
+      "tags": [
+        "pii",
+        "masked",
+        "field",
+        "audit",
+        "compliance",
+        "seals",
+        "security",
+        "amber",
+        "v01",
+        "0025",
+        "rbac",
+        "encryption"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:pii",
+      "supports_seek_frame": true,
+      "source_hash": "40dc39f16c7def80323fbb300283daecc67674ab4da0f3b2b24edc62dab94444",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_token_vault_ref",
+      "name": "token_vault_ref",
+      "path": "icons_cache/agent_token_ai.svg",
+      "type": "svg",
+      "tags": [
+        "token",
+        "vault",
+        "ref",
+        "agent",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:token",
+      "supports_seek_frame": true,
+      "source_hash": "1f30ac00f492a7e62e3d965f268c711e446ab97112f8643c4ee6c08c71d3bd51",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_audit_log_immutable",
+      "name": "audit_log_immutable",
+      "path": "audit_compliance_seals/audit_compliance_seals_agent_violet_v01_0036_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "audit",
+        "log",
+        "immutable",
+        "compliance",
+        "seals",
+        "agent",
+        "violet",
+        "v01",
+        "0036",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:audit",
+      "supports_seek_frame": true,
+      "source_hash": "e6fa1d3daa5b63ca4533e115bcc41c24cb8410b344bb7c0214657623f0d1b882",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_sod_check_gate",
+      "name": "sod_check_gate",
+      "path": "icons_cache/flow_andrsrxn_flow-check.svg",
+      "type": "svg",
+      "tags": [
+        "sod",
+        "check",
+        "gate",
+        "flow",
+        "andrsrxn"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:sod",
+      "supports_seek_frame": true,
+      "source_hash": "8927f15fd7f21384ce6b291593228332b71e498b9e7b3c62383c4a280c47363a",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_bod_init_step",
+      "name": "bod_init_step",
+      "path": "icons_cache/lucide_step-back.svg",
+      "type": "svg",
+      "tags": [
+        "bod",
+        "init",
+        "step",
+        "lucide",
+        "back"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:bod",
+      "supports_seek_frame": true,
+      "source_hash": "1c580faca9ae3307ce179ca2257b4b155de81140022f3379aac3b929000bc73c",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_eod_close_batch",
+      "name": "eod_close_batch",
+      "path": "audit_compliance_seals/audit_compliance_seals_spark_violet_v02_0083_bigdata_batch_distributed.svg",
+      "type": "svg",
+      "tags": [
+        "eod",
+        "close",
+        "batch",
+        "audit",
+        "compliance",
+        "seals",
+        "spark",
+        "violet",
+        "v02",
+        "0083",
+        "bigdata",
+        "distributed"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:eod",
+      "supports_seek_frame": true,
+      "source_hash": "87ea839635d05c526f1627e4851b6a405fd079288dcf102dabee75c2c6848a50",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_recon_diff_badge",
+      "name": "recon_diff_badge",
+      "path": "audit_compliance_seals/audit_compliance_seals_comparison_violet_v01_0075_versus_diff_tradeoff_contrast.svg",
+      "type": "svg",
+      "tags": [
+        "recon",
+        "diff",
+        "badge",
+        "audit",
+        "compliance",
+        "seals",
+        "comparison",
+        "violet",
+        "v01",
+        "0075",
+        "versus",
+        "tradeoff",
+        "contrast"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "bfsi",
+        "banking",
+        "compliance",
+        "audit",
+        "security"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:recon",
+      "supports_seek_frame": true,
+      "source_hash": "d14eac01b6dc57a5eefee6c6ae54eec2e85cd3ec61b439215b3cdf3421ff2810",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_llm_prompt_node",
+      "name": "llm_prompt_node",
+      "path": "embedding_vectors/embedding_vectors_ai_indigo_v01_0035_artificial_intelligence_genai_llm.svg",
+      "type": "svg",
+      "tags": [
+        "llm",
+        "prompt",
+        "node",
+        "embedding",
+        "vectors",
+        "ai",
+        "indigo",
+        "v01",
+        "0035",
+        "artificial",
+        "intelligence",
+        "genai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:llm",
+      "supports_seek_frame": true,
+      "source_hash": "077d651c9e708c6beec498369db42555bf9e2dd748351839ebdcab041df3ce33",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_system_guardrail",
+      "name": "system_guardrail",
+      "path": "guardrail_filters/guardrail_filters_system_design_crimson_v01_0072_loadbalancer_microservices_ratelimit_webhooks.svg",
+      "type": "svg",
+      "tags": [
+        "system",
+        "guardrail",
+        "filters",
+        "design",
+        "crimson",
+        "v01",
+        "0072",
+        "loadbalancer",
+        "microservices",
+        "ratelimit",
+        "webhooks"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:system",
+      "supports_seek_frame": true,
+      "source_hash": "d1f91aa32fb8090797cb592fff1da9c3a1dee867e0c5dc96552e580be06150cd",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_text_chunker",
+      "name": "text_chunker",
+      "path": "icons_cache/comparison_iconmind_diff-text-duotone-bold.svg",
+      "type": "svg",
+      "tags": [
+        "text",
+        "chunker",
+        "comparison",
+        "iconmind",
+        "diff",
+        "duotone",
+        "bold"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:text",
+      "supports_seek_frame": true,
+      "source_hash": "bf9052ed2303aa956212a209ba17c9524ba40654a2e2e46e16b4138cb3cd5982",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_embedding_model",
+      "name": "embedding_model",
+      "path": "embedding_vectors/embedding_vectors_dbt_indigo_v01_0008_transform_model_sql.svg",
+      "type": "svg",
+      "tags": [
+        "embedding",
+        "model",
+        "vectors",
+        "dbt",
+        "indigo",
+        "v01",
+        "0008",
+        "transform",
+        "sql"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:embedding",
+      "supports_seek_frame": true,
+      "source_hash": "bb851266c7119fddf8f3b918c1a45325896c24507a4a4d0e4f367dc50920e44c",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_vector_db_hnsw",
+      "name": "vector_db_hnsw",
+      "path": "embedding_vectors/embedding_vectors_vector_db_crimson_v01_0015_embedding_similarity_index.svg",
+      "type": "svg",
+      "tags": [
+        "vector",
+        "db",
+        "hnsw",
+        "embedding",
+        "vectors",
+        "crimson",
+        "v01",
+        "0015",
+        "similarity",
+        "index"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:vector",
+      "supports_seek_frame": true,
+      "source_hash": "255d15951049445227ba56189f75e2ea93f96f2e8dada9d3fd59af780e200966",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_bm25_keyword_index",
+      "name": "bm25_keyword_index",
+      "path": "embedding_vectors/embedding_vectors_vector_db_crimson_v02_0092_embedding_similarity_index.svg",
+      "type": "svg",
+      "tags": [
+        "bm25",
+        "keyword",
+        "index",
+        "embedding",
+        "vectors",
+        "vector",
+        "db",
+        "crimson",
+        "v02",
+        "0092",
+        "similarity"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:bm25",
+      "supports_seek_frame": true,
+      "source_hash": "f1fd1d18c1df04f5eb8ceb67a861db096ae47d6d2fd6e5d5d8000f883d13acf4",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_cross_encoder_rerank",
+      "name": "cross_encoder_rerank",
+      "path": "icons_cache/lucide_cross.svg",
+      "type": "svg",
+      "tags": [
+        "cross",
+        "encoder",
+        "rerank",
+        "lucide"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:cross",
+      "supports_seek_frame": true,
+      "source_hash": "48323ac004818aef3e2dfaea286d200a220228aa69297940f24c3c3e907b70f2",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_context_window_pack",
+      "name": "context_window_pack",
+      "path": "icons_cache/mcp_thesvg-color_mcp-model-context-protocol.svg",
+      "type": "svg",
+      "tags": [
+        "context",
+        "window",
+        "pack",
+        "mcp",
+        "thesvg",
+        "color",
+        "model",
+        "protocol"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:context",
+      "supports_seek_frame": true,
+      "source_hash": "02571ab96e3043836e1864eb56cee37eb6874ed92cf095f9787322a1254d5e7b",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_tool_registry",
+      "name": "tool_registry",
+      "path": "icons_cache/lucide_pen-tool.svg",
+      "type": "svg",
+      "tags": [
+        "tool",
+        "registry",
+        "lucide",
+        "pen"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:tool",
+      "supports_seek_frame": true,
+      "source_hash": "dc71d87c4fb39749e0d7221ced206b0d0dffdf81adfa95b3a309830dde29b282",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_mcp_client_host",
+      "name": "mcp_client_host",
+      "path": "icons_cache/mcp_iconmind_mcp-client-duotone-bold.svg",
+      "type": "svg",
+      "tags": [
+        "mcp",
+        "client",
+        "host",
+        "iconmind",
+        "duotone",
+        "bold"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:mcp",
+      "supports_seek_frame": true,
+      "source_hash": "5b089c1daad4c0715d198d82a53a4b3eff89742b345ba4a830e5af64f960ca46",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_mcp_tool_server",
+      "name": "mcp_tool_server",
+      "path": "tool_calling_nodes/tool_calling_nodes_mcp_amber_v01_0057_protocol_toolcall_server_integration.svg",
+      "type": "svg",
+      "tags": [
+        "mcp",
+        "tool",
+        "server",
+        "calling",
+        "nodes",
+        "amber",
+        "v01",
+        "0057",
+        "protocol",
+        "toolcall",
+        "integration"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:mcp",
+      "supports_seek_frame": true,
+      "source_hash": "ac5e8abf82318090097a6129fd0c9364343b08194711a445be67623507d5c205",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_function_call_json",
+      "name": "function_call_json",
+      "path": "icons_cache/lucide_square-function.svg",
+      "type": "svg",
+      "tags": [
+        "function",
+        "call",
+        "json",
+        "lucide",
+        "square"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:function",
+      "supports_seek_frame": true,
+      "source_hash": "d072435a56189a866691a1e256d26a1950e4267b43646ccf53d890a6a1181991",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_planner_agent",
+      "name": "planner_agent",
+      "path": "embedding_vectors/embedding_vectors_agent_crimson_v01_0036_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "planner",
+        "agent",
+        "embedding",
+        "vectors",
+        "crimson",
+        "v01",
+        "0036",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:planner",
+      "supports_seek_frame": true,
+      "source_hash": "0001adafedf01e716b67f61ff499fd2ea680a9fbd063f8e5e4ae43d8dda4bc8d",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_critic_verifier_agent",
+      "name": "critic_verifier_agent",
+      "path": "embedding_vectors/embedding_vectors_agent_crimson_v02_0113_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "critic",
+        "verifier",
+        "agent",
+        "embedding",
+        "vectors",
+        "crimson",
+        "v02",
+        "0113",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:critic",
+      "supports_seek_frame": true,
+      "source_hash": "6e9314e569ef6720d74ebccc47abfd0919fa22975e1bf2436a47bf5244dd991d",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_memory_episodic_store",
+      "name": "memory_episodic_store",
+      "path": "icons_cache/lucide_memory-stick.svg",
+      "type": "svg",
+      "tags": [
+        "memory",
+        "episodic",
+        "store",
+        "lucide",
+        "stick"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:memory",
+      "supports_seek_frame": true,
+      "source_hash": "5f8d890100282224cab875c4ea847eab6be084d22d56a74fe7ea73408a2c297c",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_eval_ground_truth",
+      "name": "eval_ground_truth",
+      "path": "icons_cache/llm_iconmind_eval-rag-duotone-bold.svg",
+      "type": "svg",
+      "tags": [
+        "eval",
+        "ground",
+        "truth",
+        "llm",
+        "iconmind",
+        "rag",
+        "duotone",
+        "bold"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:eval",
+      "supports_seek_frame": true,
+      "source_hash": "96ab25cb41b5fbfaaa0ab7a532d1aa399565911733e3d6faff3051c4c6f6650c",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_icons_hallucination_flag",
+      "name": "hallucination_flag",
+      "path": "icons_cache/cursor_flag_ai-1x1.svg",
+      "type": "svg",
+      "tags": [
+        "hallucination",
+        "flag",
+        "cursor",
+        "ai",
+        "1x1"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "ai",
+        "llm",
+        "rag",
+        "agentic"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "icons:hallucination",
+      "supports_seek_frame": true,
+      "source_hash": "6092dff0e9fa78836c5f5327dcff95e3bdaa1d8480c27358c51905174591efd1",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_end_to_end_elt_pipeline",
+      "name": "end_to_end_elt_pipeline",
+      "path": "diagrams/diagrams_data_engineering_azure_v01_0033_engineering_etl_pipeline_warehouse.svg",
+      "type": "svg",
+      "tags": [
+        "end",
+        "to",
+        "elt",
+        "pipeline",
+        "diagrams",
+        "data",
+        "engineering",
+        "azure",
+        "v01",
+        "0033",
+        "etl",
+        "warehouse"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:end",
+      "supports_seek_frame": true,
+      "source_hash": "fc7d9e7950d002033ce16ab01b08a8e75b50b269b4c172cdddc17f415a59c1f5",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_bronze_silver_gold_medallion",
+      "name": "bronze_silver_gold_medallion",
+      "path": "diagrams/diagrams_medallion_azure_v01_0054_silver_lakehouse.svg",
+      "type": "svg",
+      "tags": [
+        "bronze",
+        "silver",
+        "gold",
+        "medallion",
+        "diagrams",
+        "azure",
+        "v01",
+        "0054",
+        "lakehouse"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:bronze",
+      "supports_seek_frame": true,
+      "source_hash": "f5842cdff4bdccb94235807dad8b1a355b6bab00fd462ebefeeda29ea547e677",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_data_lake_vs_warehouse_vs_lakehouse",
+      "name": "data_lake_vs_warehouse_vs_lakehouse",
+      "path": "lakehouse_layers/lakehouse_layers_data_engineering_violet_v01_0033_engineering_etl_pipeline_warehouse.svg",
+      "type": "svg",
+      "tags": [
+        "data",
+        "lake",
+        "vs",
+        "warehouse",
+        "lakehouse",
+        "layers",
+        "engineering",
+        "violet",
+        "v01",
+        "0033",
+        "etl",
+        "pipeline"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:data",
+      "supports_seek_frame": true,
+      "source_hash": "21a6337a2f6e831f071674a2eec726fc9558233eabcf054d407356e52e748309",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_apache_iceberg_read_write_flow",
+      "name": "apache_iceberg_read_write_flow",
+      "path": "flow_nodes_edges/flow_nodes_edges_iceberg_amber_v01_0055_delta_parquet_tableformat_lakehouse.svg",
+      "type": "svg",
+      "tags": [
+        "apache",
+        "iceberg",
+        "read",
+        "write",
+        "flow",
+        "nodes",
+        "edges",
+        "amber",
+        "v01",
+        "0055",
+        "delta",
+        "parquet",
+        "tableformat",
+        "lakehouse"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:apache",
+      "supports_seek_frame": true,
+      "source_hash": "e2edb85d8228d1c1842c34787d61605a20073a68b0386a822aba816debb48ed9",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_delta_log_optimistic_concurrency",
+      "name": "delta_log_optimistic_concurrency",
+      "path": "diagrams/diagrams_iceberg_violet_v01_0055_delta_parquet_tableformat_lakehouse.svg",
+      "type": "svg",
+      "tags": [
+        "delta",
+        "log",
+        "optimistic",
+        "concurrency",
+        "diagrams",
+        "iceberg",
+        "violet",
+        "v01",
+        "0055",
+        "parquet",
+        "tableformat",
+        "lakehouse"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:delta",
+      "supports_seek_frame": true,
+      "source_hash": "709c21a379006e7a7994151f767971df77ffa3fd532edb9d157b5c10e091de17",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_partition_pruning_vs_full_scan",
+      "name": "partition_pruning_vs_full_scan",
+      "path": "diagrams/diagrams_kafka_violet_v01_0052_streaming_event_broker_partition.svg",
+      "type": "svg",
+      "tags": [
+        "partition",
+        "pruning",
+        "vs",
+        "full",
+        "scan",
+        "diagrams",
+        "kafka",
+        "violet",
+        "v01",
+        "0052",
+        "streaming",
+        "event",
+        "broker"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:partition",
+      "supports_seek_frame": true,
+      "source_hash": "4bfddaf23279bd11aa2b50bb5ca4793ac14354302df3f86bf6cfb9a3ffba1150",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_oracle_redo_to_kafka_snowflake",
+      "name": "oracle_redo_to_kafka_snowflake",
+      "path": "diagrams/diagrams_oracle_azure_v01_0063_rdbms_plsql_enterprise_database.svg",
+      "type": "svg",
+      "tags": [
+        "oracle",
+        "redo",
+        "to",
+        "kafka",
+        "snowflake",
+        "diagrams",
+        "azure",
+        "v01",
+        "0063",
+        "rdbms",
+        "plsql",
+        "enterprise",
+        "database"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:oracle",
+      "supports_seek_frame": true,
+      "source_hash": "f4ff849545ea219dc87d240c33a3b3c7041c4336ea3494703a5fe239a1690f96",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_aws_dms_cdc_to_s3_iceberg",
+      "name": "aws_dms_cdc_to_s3_iceberg",
+      "path": "diagrams/diagrams_aws_amber_v01_0026_s3_lambda_ec2_cloud.svg",
+      "type": "svg",
+      "tags": [
+        "aws",
+        "dms",
+        "cdc",
+        "to",
+        "s3",
+        "iceberg",
+        "diagrams",
+        "amber",
+        "v01",
+        "0026",
+        "lambda",
+        "ec2",
+        "cloud"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:aws",
+      "supports_seek_frame": true,
+      "source_hash": "1212475774d318ff752b651c636442591f136df7c26ea1e85c600d637fa4afd1",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_source_vs_target_row_and_amount_recon",
+      "name": "source_vs_target_row_and_amount_recon",
+      "path": "diagrams/diagrams_ingestion_amber_v01_0002_ingest_source_connector.svg",
+      "type": "svg",
+      "tags": [
+        "source",
+        "vs",
+        "target",
+        "row",
+        "and",
+        "amount",
+        "recon",
+        "diagrams",
+        "ingestion",
+        "amber",
+        "v01",
+        "0002",
+        "ingest",
+        "connector"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:source",
+      "supports_seek_frame": true,
+      "source_hash": "5809855497f0d483dad4c47c68742e9d7b30b22cdab2742f6366ef129001bab8",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_pii_masking_and_tokenization_flow",
+      "name": "pii_masking_and_tokenization_flow",
+      "path": "flow_nodes_edges/flow_nodes_edges_security_amber_v01_0025_pii_rbac_encryption.svg",
+      "type": "svg",
+      "tags": [
+        "pii",
+        "masking",
+        "and",
+        "tokenization",
+        "flow",
+        "nodes",
+        "edges",
+        "security",
+        "amber",
+        "v01",
+        "0025",
+        "rbac",
+        "encryption"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:pii",
+      "supports_seek_frame": true,
+      "source_hash": "ced011c4dfcf6b350db225b795de568f71f0132a9044ed248d2a176d483314ac",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_late_arriving_events_and_watermark_flow",
+      "name": "late_arriving_events_and_watermark_flow",
+      "path": "diagrams/diagrams_flow_azure_v01_0048_flowchart_diagram_process.svg",
+      "type": "svg",
+      "tags": [
+        "late",
+        "arriving",
+        "events",
+        "and",
+        "watermark",
+        "flow",
+        "diagrams",
+        "azure",
+        "v01",
+        "0048",
+        "flowchart",
+        "diagram",
+        "process"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:late",
+      "supports_seek_frame": true,
+      "source_hash": "d202f1426e754c139b151a93cc5b7aaacc1903d0060dfeac29044de06bc2ec1c",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_spark_data_skew_and_salting",
+      "name": "spark_data_skew_and_salting",
+      "path": "diagrams/diagrams_pyspark_azure_v01_0051_spark_partition_dataframe_distributed.svg",
+      "type": "svg",
+      "tags": [
+        "spark",
+        "data",
+        "skew",
+        "and",
+        "salting",
+        "diagrams",
+        "pyspark",
+        "azure",
+        "v01",
+        "0051",
+        "partition",
+        "dataframe",
+        "distributed"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:spark",
+      "supports_seek_frame": true,
+      "source_hash": "aa8dcd5cc36aa156a1c14acabe7bef6f0dbbca0ebd3469d28006e6d6d7bf8736",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_broadcast_join_vs_sort_merge_shuffle",
+      "name": "broadcast_join_vs_sort_merge_shuffle",
+      "path": "diagrams/diagrams_git_violet_v01_0031_versioncontrol_commit_branch_merge.svg",
+      "type": "svg",
+      "tags": [
+        "broadcast",
+        "join",
+        "vs",
+        "sort",
+        "merge",
+        "shuffle",
+        "diagrams",
+        "git",
+        "violet",
+        "v01",
+        "0031",
+        "versioncontrol",
+        "commit",
+        "branch"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:broadcast",
+      "supports_seek_frame": true,
+      "source_hash": "3e758211984df53368887f9482d89fab78b43837543a59bdbe3c6a46f11fee37",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_index_seek_vs_table_scan_cost",
+      "name": "index_seek_vs_table_scan_cost",
+      "path": "diagrams/diagrams_vector_db_azure_v01_0015_embedding_similarity_index.svg",
+      "type": "svg",
+      "tags": [
+        "index",
+        "seek",
+        "vs",
+        "table",
+        "scan",
+        "cost",
+        "diagrams",
+        "vector",
+        "db",
+        "azure",
+        "v01",
+        "0015",
+        "embedding",
+        "similarity"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:index",
+      "supports_seek_frame": true,
+      "source_hash": "7bac6ec670d1715ed332332a8a7ce34b7d2eba00d15d01896ab223b3c801a039",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_idempotent_merge_upsert_pattern",
+      "name": "idempotent_merge_upsert_pattern",
+      "path": "diagrams/diagrams_git_violet_v02_0108_versioncontrol_commit_branch_merge.svg",
+      "type": "svg",
+      "tags": [
+        "idempotent",
+        "merge",
+        "upsert",
+        "pattern",
+        "diagrams",
+        "git",
+        "violet",
+        "v02",
+        "0108",
+        "versioncontrol",
+        "commit",
+        "branch"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:idempotent",
+      "supports_seek_frame": true,
+      "source_hash": "311532bdaf588ab30cbf0647d7d1d3cddc5048f415af8dd4ba7553b51d1d46e1",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_quarantine_and_dlq_recovery_flow",
+      "name": "quarantine_and_dlq_recovery_flow",
+      "path": "diagrams/diagrams_flow_azure_v02_0125_flowchart_diagram_process.svg",
+      "type": "svg",
+      "tags": [
+        "quarantine",
+        "and",
+        "dlq",
+        "recovery",
+        "flow",
+        "diagrams",
+        "azure",
+        "v02",
+        "0125",
+        "flowchart",
+        "diagram",
+        "process"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:quarantine",
+      "supports_seek_frame": true,
+      "source_hash": "49bd89c5920b885ffdb6a1d0d84e912dabea54dae2aa5adc6a9f5472574ced30",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_zero_downtime_schema_evolution",
+      "name": "zero_downtime_schema_evolution",
+      "path": "diagrams/diagrams_data_modeling_amber_v01_0053_schema_star_dimensional_normalization.svg",
+      "type": "svg",
+      "tags": [
+        "zero",
+        "downtime",
+        "schema",
+        "evolution",
+        "diagrams",
+        "data",
+        "modeling",
+        "amber",
+        "v01",
+        "0053",
+        "star",
+        "dimensional",
+        "normalization"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:zero",
+      "supports_seek_frame": true,
+      "source_hash": "2fcf76f2949c3fb572cb0e9c28dac4e20c3d1026cc926ef4db347fb6fd67c38c",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_rag_ingestion_chunk_embed_index",
+      "name": "rag_ingestion_chunk_embed_index",
+      "path": "diagrams/diagrams_llm_violet_v01_0013_rag_genai_embedding.svg",
+      "type": "svg",
+      "tags": [
+        "rag",
+        "ingestion",
+        "chunk",
+        "embed",
+        "index",
+        "diagrams",
+        "llm",
+        "violet",
+        "v01",
+        "0013",
+        "genai",
+        "embedding"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:rag",
+      "supports_seek_frame": true,
+      "source_hash": "e8f8fa87f9044151e1a103eff25ce8a9fe831e236fc4dc2ec1d3190964ae4d1e",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_hybrid_search_plus_rerank_flow",
+      "name": "hybrid_search_plus_rerank_flow",
+      "path": "diagrams/diagrams_flow_azure_v03_0202_flowchart_diagram_process.svg",
+      "type": "svg",
+      "tags": [
+        "hybrid",
+        "search",
+        "plus",
+        "rerank",
+        "flow",
+        "diagrams",
+        "azure",
+        "v03",
+        "0202",
+        "flowchart",
+        "diagram",
+        "process"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:hybrid",
+      "supports_seek_frame": true,
+      "source_hash": "e519551c12adf995b3a96fc3ef83a102443a14c31f2bfa2321a49ddd31f015cc",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_mcp_host_to_tool_server_protocol",
+      "name": "mcp_host_to_tool_server_protocol",
+      "path": "diagrams/diagrams_mcp_azure_v01_0057_protocol_toolcall_server_integration.svg",
+      "type": "svg",
+      "tags": [
+        "mcp",
+        "host",
+        "to",
+        "tool",
+        "server",
+        "protocol",
+        "diagrams",
+        "azure",
+        "v01",
+        "0057",
+        "toolcall",
+        "integration"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:mcp",
+      "supports_seek_frame": true,
+      "source_hash": "9e012b3f0f6ff98b9678d637cd828d19daa266278e628e59e2457615274cf5b9",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_multi_agent_router_worker_critic",
+      "name": "multi_agent_router_worker_critic",
+      "path": "diagrams/diagrams_agent_azure_v01_0036_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "multi",
+        "agent",
+        "router",
+        "worker",
+        "critic",
+        "diagrams",
+        "azure",
+        "v01",
+        "0036",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:multi",
+      "supports_seek_frame": true,
+      "source_hash": "ec63537890f50340162f080dc3bb78d11d3db1b9c23b8bbc179659480a943f4d",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_diagrams_text_to_sql_with_schema_guardrails",
+      "name": "text_to_sql_with_schema_guardrails",
+      "path": "diagrams/diagrams_data_modeling_amber_v02_0130_schema_star_dimensional_normalization.svg",
+      "type": "svg",
+      "tags": [
+        "text",
+        "to",
+        "sql",
+        "with",
+        "schema",
+        "guardrails",
+        "diagrams",
+        "data",
+        "modeling",
+        "amber",
+        "v02",
+        "0130",
+        "star",
+        "dimensional",
+        "normalization"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "pipeline",
+        "architecture",
+        "comparison",
+        "flow"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "diagrams:text",
+      "supports_seek_frame": true,
+      "source_hash": "4c5f4fb1e6fd9fcd19611d374582e842b87e211c5fb747246a52c3bd76887333",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_cards_interview_prompt_card",
+      "name": "interview_prompt_card",
+      "path": "interview_scorecards/interview_scorecards_agent_azure_v01_0036_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "interview",
+        "prompt",
+        "card",
+        "scorecards",
+        "agent",
+        "azure",
+        "v01",
+        "0036",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "interview",
+        "comparison",
+        "code",
+        "audit",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "cards:interview",
+      "supports_seek_frame": true,
+      "source_hash": "45a26ec8a6b3aa907dc78faf11cbd82b5590e877bb29691d920fe82b7a8ecdf6",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_cards_tradeoff_pros_cons_card",
+      "name": "tradeoff_pros_cons_card",
+      "path": "before_after_slider_cards/before_after_slider_cards_comparison_emerald_v01_0075_versus_diff_tradeoff_contrast.svg",
+      "type": "svg",
+      "tags": [
+        "tradeoff",
+        "pros",
+        "cons",
+        "card",
+        "before",
+        "after",
+        "slider",
+        "cards",
+        "comparison",
+        "emerald",
+        "v01",
+        "0075",
+        "versus",
+        "diff",
+        "contrast"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "interview",
+        "comparison",
+        "code",
+        "audit",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "cards:tradeoff",
+      "supports_seek_frame": true,
+      "source_hash": "38565f2ce1622e1a4019a52be060a2be8c724b1a3d6164316530bc5472ec44f2",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_cards_before_after_perf_card",
+      "name": "before_after_perf_card",
+      "path": "before_after_slider_cards/before_after_slider_cards_agent_emerald_v01_0036_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "before",
+        "after",
+        "perf",
+        "card",
+        "slider",
+        "cards",
+        "agent",
+        "emerald",
+        "v01",
+        "0036",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "interview",
+        "comparison",
+        "code",
+        "audit",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "cards:before",
+      "supports_seek_frame": true,
+      "source_hash": "b71b6cf10d42a65610034ce9c751d193a6c0a82b25e951691dec2390b1681da8",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_cards_sql_query_spotlight_card",
+      "name": "sql_query_spotlight_card",
+      "path": "before_after_slider_cards/before_after_slider_cards_sql_emerald_v01_0009_query_joins_database.svg",
+      "type": "svg",
+      "tags": [
+        "sql",
+        "query",
+        "spotlight",
+        "card",
+        "before",
+        "after",
+        "slider",
+        "cards",
+        "emerald",
+        "v01",
+        "0009",
+        "joins",
+        "database"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "interview",
+        "comparison",
+        "code",
+        "audit",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "cards:sql",
+      "supports_seek_frame": true,
+      "source_hash": "f8fb4e68b320f5e3a706af87e4ea08d3c05f7479cb035c11adb9aea4cd3473f3",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_cards_python_pyspark_code_card",
+      "name": "python_pyspark_code_card",
+      "path": "before_after_slider_cards/before_after_slider_cards_python_indigo_v01_0010_pandas_numpy_code.svg",
+      "type": "svg",
+      "tags": [
+        "python",
+        "pyspark",
+        "code",
+        "card",
+        "before",
+        "after",
+        "slider",
+        "cards",
+        "indigo",
+        "v01",
+        "0010",
+        "pandas",
+        "numpy"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "interview",
+        "comparison",
+        "code",
+        "audit",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "cards:python",
+      "supports_seek_frame": true,
+      "source_hash": "4e149ded4ca535451347783c6bd583879be6790e03d697eab7010e381194d2ea",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_cards_sql_diff_before_after_card",
+      "name": "sql_diff_before_after_card",
+      "path": "before_after_slider_cards/before_after_slider_cards_dbt_crimson_v01_0008_transform_model_sql.svg",
+      "type": "svg",
+      "tags": [
+        "sql",
+        "diff",
+        "before",
+        "after",
+        "card",
+        "slider",
+        "cards",
+        "dbt",
+        "crimson",
+        "v01",
+        "0008",
+        "transform",
+        "model"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "interview",
+        "comparison",
+        "code",
+        "audit",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "cards:sql",
+      "supports_seek_frame": true,
+      "source_hash": "1d89819455884e0267d138df0f335bb9a850e2fec12ebf5b45caf7461b861889",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_cards_schema_change_alert_card",
+      "name": "schema_change_alert_card",
+      "path": "before_after_slider_cards/before_after_slider_cards_data_modeling_crimson_v01_0053_schema_star_dimensional_normalization.svg",
+      "type": "svg",
+      "tags": [
+        "schema",
+        "change",
+        "alert",
+        "card",
+        "before",
+        "after",
+        "slider",
+        "cards",
+        "data",
+        "modeling",
+        "crimson",
+        "v01",
+        "0053",
+        "star",
+        "dimensional",
+        "normalization"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "interview",
+        "comparison",
+        "code",
+        "audit",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "cards:schema",
+      "supports_seek_frame": true,
+      "source_hash": "e2f38dbfc2650c60b75da8ffdabfb3af2d919fd1151c89605e2a8f9e1f944485",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_cards_kpi_stat_card",
+      "name": "kpi_stat_card",
+      "path": "kpi_cards/kpi_cards_agent_indigo_v01_0036_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "kpi",
+        "stat",
+        "card",
+        "cards",
+        "agent",
+        "indigo",
+        "v01",
+        "0036",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "interview",
+        "comparison",
+        "code",
+        "audit",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "medium",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "cards:kpi",
+      "supports_seek_frame": true,
+      "source_hash": "2cd126aaaf09da8d3be311ff4a323fb35f4e1405a4c85539a7f59534f0a9cd54",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_backgrounds_dark_slate_grid_fine",
+      "name": "dark_slate_grid_fine",
+      "path": "backgrounds/dark_grid_amber_agent_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "dark",
+        "slate",
+        "grid",
+        "fine",
+        "amber",
+        "agent",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "all"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "ambient_low",
+      "cooldown_group": "backgrounds:dark",
+      "supports_seek_frame": true,
+      "source_hash": "83c9793cd57d8ce0ab581fd8e4bad2b0f4c6fabd5ccd30fc3d351514a6166074",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_backgrounds_dark_slate_grid_major",
+      "name": "dark_slate_grid_major",
+      "path": "backgrounds/dark_grid_amber_agentic_autonomous_multiagent_workflow_ai.svg",
+      "type": "svg",
+      "tags": [
+        "dark",
+        "slate",
+        "grid",
+        "major",
+        "amber",
+        "agentic",
+        "autonomous",
+        "multiagent",
+        "workflow",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "all"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "ambient_low",
+      "cooldown_group": "backgrounds:dark",
+      "supports_seek_frame": true,
+      "source_hash": "b30c03af47c1b102b225ea7b559e92786fd0a091c08b9f09c35d974ffbd2bfda",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_backgrounds_circuit_trace_cyan",
+      "name": "circuit_trace_cyan",
+      "path": "backgrounds/circuit_trace_amber_agent_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "circuit",
+        "trace",
+        "cyan",
+        "amber",
+        "agent",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "all"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "ambient_low",
+      "cooldown_group": "backgrounds:circuit",
+      "supports_seek_frame": true,
+      "source_hash": "fa94765ad32c9dce3557b74a01a597944ea6dae589020d6bf9cb970aff0b471b",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_backgrounds_circuit_trace_emerald",
+      "name": "circuit_trace_emerald",
+      "path": "backgrounds/circuit_trace_emerald_agent_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "circuit",
+        "trace",
+        "emerald",
+        "agent",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "all"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "ambient_low",
+      "cooldown_group": "backgrounds:circuit",
+      "supports_seek_frame": true,
+      "source_hash": "c825b237cc58e6acd81cc07baa3d780a80c7332fa0f770b2ddc3a2c6f36fbb53",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_backgrounds_particle_mesh_dark",
+      "name": "particle_mesh_dark",
+      "path": "backgrounds/particle_field_amber_agent_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "particle",
+        "mesh",
+        "dark",
+        "field",
+        "amber",
+        "agent",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "all"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "ambient_low",
+      "cooldown_group": "backgrounds:particle",
+      "supports_seek_frame": true,
+      "source_hash": "b9bae12415461a06d0c2434e2a1aafc301f9db22e6f4cbb09e91e2207a0ce5c3",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_backgrounds_slate_waves_layered",
+      "name": "slate_waves_layered",
+      "path": "backgrounds/band_waves_amber_agent_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "slate",
+        "waves",
+        "layered",
+        "band",
+        "amber",
+        "agent",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "all"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "ambient_low",
+      "cooldown_group": "backgrounds:slate",
+      "supports_seek_frame": true,
+      "source_hash": "4bf0f9d5c7d0f281fdca7b9e7cdf22ea8196999e20fde34c9fef283d74303551",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_backgrounds_isometric_layers_faint",
+      "name": "isometric_layers_faint",
+      "path": "backgrounds/isometric_tiles_amber_agent_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "isometric",
+        "layers",
+        "faint",
+        "tiles",
+        "amber",
+        "agent",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "all"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "ambient_low",
+      "cooldown_group": "backgrounds:isometric",
+      "supports_seek_frame": true,
+      "source_hash": "874ce6e98c91776123e57a42e9f6a71c00be421e91aa4b71c7948161d0ae50fe",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_backgrounds_blueprint_ticks_dark",
+      "name": "blueprint_ticks_dark",
+      "path": "backgrounds/blueprint_amber_agent_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "blueprint",
+        "ticks",
+        "dark",
+        "amber",
+        "agent",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "all"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "ambient_low",
+      "cooldown_group": "backgrounds:blueprint",
+      "supports_seek_frame": true,
+      "source_hash": "9efc2fea1770b4c759e8ccdc4446e2fbc1ef9f2e363e1817ae72e47e20ad8ed5",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_overlays_callout_arrow_curved",
+      "name": "callout_arrow_curved",
+      "path": "callout_annotations/callout_annotations_agent_emerald_v01_0036_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "callout",
+        "arrow",
+        "curved",
+        "annotations",
+        "agent",
+        "emerald",
+        "v01",
+        "0036",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "overlay",
+        "callout",
+        "interview",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "overlays:callout",
+      "supports_seek_frame": true,
+      "source_hash": "8b98be90103a7d041f12329f2c0acce768ba779bcc981e004c65a7a95817c973",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_overlays_callout_arrow_straight",
+      "name": "callout_arrow_straight",
+      "path": "callout_annotations/callout_annotations_agent_emerald_v02_0113_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "callout",
+        "arrow",
+        "straight",
+        "annotations",
+        "agent",
+        "emerald",
+        "v02",
+        "0113",
+        "aiagent",
+        "agentic",
+        "autonomous",
+        "ai"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "overlay",
+        "callout",
+        "interview",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "overlays:callout",
+      "supports_seek_frame": true,
+      "source_hash": "17b457656f7009c28aff6954150c1b0fae4f00c0c8ff6ccf7c17d54007f72fe4",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_overlays_pill_badge_fix",
+      "name": "pill_badge_fix",
+      "path": "badges/badges_debugging_violet_v01_0074_rca_troubleshooting_incident_fix.svg",
+      "type": "svg",
+      "tags": [
+        "pill",
+        "badge",
+        "fix",
+        "badges",
+        "debugging",
+        "violet",
+        "v01",
+        "0074",
+        "rca",
+        "troubleshooting",
+        "incident"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "overlay",
+        "callout",
+        "interview",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "overlays:pill",
+      "supports_seek_frame": true,
+      "source_hash": "98cb5266b3e3d8ddf2d7e066fdf2d0d290abf938d7efb8532c27c2a4ebba6703",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_overlays_pill_badge_sql",
+      "name": "pill_badge_sql",
+      "path": "badges/badges_dbt_violet_v01_0008_transform_model_sql.svg",
+      "type": "svg",
+      "tags": [
+        "pill",
+        "badge",
+        "sql",
+        "badges",
+        "dbt",
+        "violet",
+        "v01",
+        "0008",
+        "transform",
+        "model"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "overlay",
+        "callout",
+        "interview",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "overlays:pill",
+      "supports_seek_frame": true,
+      "source_hash": "52c57af218e2237a8d75e8ff34c5081ae206f20b8faa0d4472be9d5af39c96ba",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_overlays_pill_badge_ai",
+      "name": "pill_badge_ai",
+      "path": "badges/badges_agent_amber_v01_0036_aiagent_agentic_autonomous_ai.svg",
+      "type": "svg",
+      "tags": [
+        "pill",
+        "badge",
+        "ai",
+        "badges",
+        "agent",
+        "amber",
+        "v01",
+        "0036",
+        "aiagent",
+        "agentic",
+        "autonomous"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "overlay",
+        "callout",
+        "interview",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "overlays:pill",
+      "supports_seek_frame": true,
+      "source_hash": "8e859c44f791ffe8f6e93dc3704c0e6dd4684c861b186927a579433be675c38d",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    },
+    {
+      "id": "data_engineer_overlays_safe_zone_frame_guide",
+      "name": "safe_zone_frame_guide",
+      "path": "safe_zones/safe_zones_guide_azure_v01_0047_tutorial_howto_steps.svg",
+      "type": "svg",
+      "tags": [
+        "safe",
+        "zone",
+        "frame",
+        "guide",
+        "zones",
+        "azure",
+        "v01",
+        "0047",
+        "tutorial",
+        "howto",
+        "steps"
+      ],
+      "domain": [
+        "data_engineering"
+      ],
+      "palette": {
+        "bg": "#070B14",
+        "surface": "#0B1220",
+        "primary": "#22D3EE",
+        "text": "#F8FAFC"
+      },
+      "scene_type": [
+        "overlay",
+        "callout",
+        "interview",
+        "takeaway"
+      ],
+      "style": "dark_neon_data_engineering",
+      "aspect_ratio": "9:16",
+      "visual_density": "minimal",
+      "contrast_tier": "high_legibility",
+      "cooldown_group": "overlays:safe",
+      "supports_seek_frame": true,
+      "source_hash": "bf7d37d23696a816db176601c62e953f11d2d0d39a13db291d6d011f8de6f301",
+      "source_repository": "mangeshbagul15/nanopro-reel-maker",
+      "canonical": true
+    }
+  ],
+  "unresolved_requested_names": [
+    "where_predicate",
+    "dense_rank_topn",
+    "cte_with_clause",
+    "subquery_scalar",
+    "deadlock_cycle",
+    "acid_atomicity",
+    "isolation_serializable",
+    "wal_record",
+    "watermark_threshold",
+    "idempotency_guard",
+    "athena_federated",
+    "cbs_gl_posting",
+    "txn_ledger_fact",
+    "kyc_verification",
+    "hybrid_retriever",
+    "small_file_compaction_before_after",
+    "finacle_sod_bod_eod_lifecycle",
+    "exactly_once_vs_at_least_once_delivery",
+    "window_function_vs_self_join",
+    "cte_materialized_vs_inlined_plan",
+    "airflow_3day_backfill_and_catchup",
+    "circuit_breaker_and_fallback_chain",
+    "interviewer_expectation_card",
+    "five_step_answer_framework",
+    "common_trap_card",
+    "production_reality_card",
+    "key_takeaway_card",
+    "rule_of_thumb_card",
+    "two_column_vs_card",
+    "three_way_matrix_card",
+    "when_to_use_when_to_skip_card",
+    "cost_vs_latency_card",
+    "recon_mismatch_card",
+    "sla_breach_card",
+    "connected_nodes_constellation",
+    "topographic_contours",
+    "spotlight_box_corners",
+    "spotlight_circle_ring",
+    "pointer_hand_tap",
+    "pill_badge_bfsi",
+    "pill_badge_trap",
+    "beat_timeline_bar",
+    "interviewer_badge_frame",
+    "candidate_response_frame",
+    "speaking_indicator_pill",
+    "key_takeaway_banner",
+    "interview_pro_tip_banner"
+  ],
+  "supplemental": {
+    "lottie": [
+      "lottie/packet_flow.json",
+      "lottie/batch_stream_bridge.json",
+      "lottie/pipeline_pulse.json",
+      "lottie/dedup_collapse.json",
+      "lottie/merge_upsert_rows.json",
+      "lottie/partition_prune_scan.json",
+      "lottie/compaction_merge_files.json",
+      "lottie/tick_success.json",
+      "lottie/loading_ring.json",
+      "lottie/alert_pulse.json",
+      "lottie/error_shake.json",
+      "lottie/retry_backoff_spin.json",
+      "lottie/circuit_trip.json",
+      "lottie/sla_countdown_ring.json",
+      "lottie/counter_burst.json",
+      "lottie/metric_up_arrow.json",
+      "lottie/shield_lock_verify.json",
+      "lottie/search_vector_pulse.json",
+      "lottie/sync_arrows_loop.json"
+    ],
+    "templates": [
+      "templates/hero_interview_scenario_v1.json",
+      "templates/hero_vs_comparison_v1.json",
+      "templates/hero_code_and_tuning_v1.json",
+      "templates/hero_bfsi_compliance_v1.json",
+      "templates/hero_ai_agent_rag_v1.json"
+    ]
+  }
+}

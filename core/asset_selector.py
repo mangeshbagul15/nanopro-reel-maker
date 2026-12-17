@@ -31,6 +31,7 @@ ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
 # The full manifest remains the canonical catalog, but the deployed runtime
 # uses this prebuilt bounded index so Cloud never parses 254k records at once.
 MANIFEST_PATH = ASSETS_DIR / "manifest_selector.json"
+DATA_ENGINEER_MANIFEST_PATH = ASSETS_DIR / "data-engineer-assets" / "manifest.json"
 
 # Asset ids/paths containing these substrings are skipped so the resulting
 # blueprint can never trip the New-flow legacy-marker validation. Mirrors
@@ -234,11 +235,59 @@ def manifest_signature() -> tuple:
     The signature changes the moment the manifest is rebuilt, which is what lets
     the caches below notice a new file instead of serving a stale asset count.
     """
+    signature = []
+    for path in (MANIFEST_PATH, DATA_ENGINEER_MANIFEST_PATH):
+        try:
+            stat = path.stat()
+            signature.append((str(path), stat.st_mtime_ns, stat.st_size))
+        except OSError:
+            signature.append((str(path), 0, 0))
+    return tuple(signature)
+
+
+def _supplemental_assets() -> List[Dict[str, Any]]:
+    """Load the curated data-engineering view without copying source SVGs.
+
+    The supplemental catalog deliberately maps back to the repository's
+    canonical asset paths. It enriches the existing 270+ category catalog and
+    is therefore safe to disable or rebuild independently.
+    """
     try:
-        stat = MANIFEST_PATH.stat()
-        return (str(MANIFEST_PATH), stat.st_mtime_ns, stat.st_size)
-    except OSError:
-        return (str(MANIFEST_PATH), 0, 0)
+        payload = json.loads(DATA_ENGINEER_MANIFEST_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    category_map = {
+        "icons": "icons",
+        "diagrams": "flow_nodes_edges",
+        "cards": "kpi_cards",
+        "backgrounds": "backgrounds",
+        "overlays": "callout_annotations",
+    }
+    result: List[Dict[str, Any]] = []
+    for item in payload.get("assets", []) if isinstance(payload, dict) else []:
+        if not isinstance(item, dict) or not item.get("path"):
+            continue
+        kind = str(item.get("id", "")).split("_")[2] if str(item.get("id", "")).count("_") >= 2 else ""
+        category = category_map.get(kind)
+        if not category:
+            continue
+        result.append({
+            "asset_id": str(item.get("id")),
+            "category": category,
+            "path": str(item.get("path")),
+            "role": {"icons": "node", "flow_nodes_edges": "diagram", "kpi_cards": "ui_overlay", "backgrounds": "bg_ambient", "callout_annotations": "ui_overlay"}.get(category, "ui_overlay"),
+            "layer_fit": [1] if category == "backgrounds" else [2, 4],
+            "intent": "neutral",
+            "semantic_tags": list(item.get("tags") or []),
+            "domain": list(item.get("domain") or ["data_engineering"]),
+            "scene_type": list(item.get("scene_type") or []),
+            "style": item.get("style", "dark_neon_data_engineering"),
+            "cooldown_group": item.get("cooldown_group", f"data_engineer:{kind}"),
+            "supports_seek_frame": bool(item.get("supports_seek_frame", True)),
+            "source_hash": item.get("source_hash", ""),
+            "canonical": True,
+        })
+    return result
 
 
 @lru_cache(maxsize=4)
@@ -247,7 +296,10 @@ def _load_manifest_for(signature: tuple) -> Dict[str, Any]:
         data = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
         if isinstance(data, dict) and isinstance(data.get("assets"), list):
             selected: Dict[str, List[Dict[str, Any]]] = {}
-            for asset in data["assets"]:
+            # Put the curated data-engineering view first so the bounded
+            # runtime cap cannot discard it behind the generated 2k icon slice.
+            all_assets = _supplemental_assets() + list(data["assets"])
+            for asset in all_assets:
                 category = str(asset.get("category") or "")
                 if not category:
                     continue

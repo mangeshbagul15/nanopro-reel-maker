@@ -79,6 +79,7 @@ from core.viral_features import HOOK_STYLES, build_viral_pack  # noqa: E402
 IS_LOCAL = sys.platform == "win32"
 MANIFEST_PATH = BASE_DIR / "assets" / "manifest.json"
 MANIFEST_COMPACT_PATH = BASE_DIR / "assets" / "manifest_runtime.json"
+DATA_ENGINEER_MANIFEST_PATH = BASE_DIR / "assets" / "data-engineer-assets" / "manifest.json"
 CONFIG_PATH = BASE_DIR / "config.json"
 CHECKPOINT_DIR = BASE_DIR / "cache" / "studio_checkpoints"
 DEFAULT_BRAND_WATERMARK = "@MangeshDataAI"
@@ -408,14 +409,15 @@ def build_production_contract(
     }
 
 
-def _manifest_signature() -> Tuple[int, int, int, int]:
+def _manifest_signature() -> Tuple[int, int, int, int, int, int]:
     """(mtime_ns, size) of manifest files — changes whenever manifests update."""
     try:
         s1 = MANIFEST_PATH.stat()
         s2 = MANIFEST_COMPACT_PATH.stat() if MANIFEST_COMPACT_PATH.exists() else s1
-        return (s1.st_mtime_ns, s1.st_size, s2.st_mtime_ns, s2.st_size)
+        s3 = DATA_ENGINEER_MANIFEST_PATH.stat() if DATA_ENGINEER_MANIFEST_PATH.exists() else s1
+        return (s1.st_mtime_ns, s1.st_size, s2.st_mtime_ns, s2.st_size, s3.st_mtime_ns, s3.st_size)
     except OSError:
-        return (0, 0, 0, 0)
+        return (0, 0, 0, 0, 0, 0)
 
 
 @st.cache_resource(show_spinner=False)
@@ -427,7 +429,7 @@ def _sync_r2_clay_once() -> int:
 
 
 @st.cache_data(show_spinner=False)
-def _load_manifest_cached(_signature: Tuple[int, int, int, int]) -> Dict[str, Any]:
+def _load_manifest_cached(_signature: Tuple[int, int, int, int, int, int]) -> Dict[str, Any]:
     try:
         compact = json.loads(MANIFEST_COMPACT_PATH.read_text(encoding="utf-8"))
         if isinstance(compact, dict) and isinstance(compact.get("assets"), list):
@@ -1894,6 +1896,15 @@ https://github.com/rough-stuff/rough"""
                 f'Assets Tree (manifest.json · GitHub Synced) · <span class="np-chip-mini">{manifest.get("total_indexed", len(manifest.get("assets", [])))}</span></div>',
                 unsafe_allow_html=True)
     st.caption(f"📁 {len(manifest.get('categories', {}))} Categories · Brand watermark `{DEFAULT_BRAND_WATERMARK}`")
+    try:
+        curated = json.loads(DATA_ENGINEER_MANIFEST_PATH.read_text(encoding="utf-8"))
+        st.caption(
+            f"✓ Data-engineer catalog: {int(curated.get('total_indexed', 0))} unique SVGs · "
+            f"{len(curated.get('supplemental', {}).get('lottie', []))} Lottie contracts · "
+            f"{len(curated.get('supplemental', {}).get('templates', []))} hero templates · SHA-256 deduped"
+        )
+    except (OSError, ValueError):
+        pass
     st.caption("Indexed = full manifest catalog · Shown = lightweight UI samples; blueprint selection remains deterministic and memory-safe.")
     st.markdown(assets_tree_html(manifest), unsafe_allow_html=True)
 
