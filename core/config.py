@@ -159,6 +159,7 @@ EXPORT_QUALITY_PROFILES: Dict[str, Dict[str, Any]] = {
         "nvenc_cq": "20",
         "nvenc_bv": "5M",
         "x264_crf": "20",
+        "x264_preset": "ultrafast",
     },
 }
 
