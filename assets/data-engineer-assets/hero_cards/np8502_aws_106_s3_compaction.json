@@ -1,0 +1,59 @@
+{
+  "id": "np8502_aws_106_s3_compaction",
+  "domain": "aws",
+  "tags": [
+    "aws",
+    "compaction",
+    "mouse_click_walkthrough",
+    "s3"
+  ],
+  "topic": "S3 compaction",
+  "card_archetype": "mouse_click_walkthrough",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "loading_ring",
+  "svg_id": "topology_connector",
+  "cooldown_group": "aws:mouse_click_walkthrough:03",
+  "recommended_scene_type": "hook",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#A78BFA",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in S3 compaction."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make S3 compaction observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/loading_ring.json",
+    "svg": "data-engineer-assets/components/topology_connector.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

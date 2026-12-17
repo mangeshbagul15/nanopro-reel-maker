@@ -1,0 +1,61 @@
+{
+  "id": "np8502_data_engineer_025_scd_1_2_3",
+  "domain": "data_engineer",
+  "tags": [
+    "1",
+    "2",
+    "3",
+    "data_engineer",
+    "scd",
+    "topology"
+  ],
+  "topic": "SCD 1 2 3",
+  "card_archetype": "topology",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "loading_ring",
+  "svg_id": "tips_trick_callout",
+  "cooldown_group": "data_engineer:topology:07",
+  "recommended_scene_type": "takeaway",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#34D399",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in SCD 1 2 3."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make SCD 1 2 3 observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/loading_ring.json",
+    "svg": "data-engineer-assets/components/tips_trick_callout.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

@@ -1,0 +1,60 @@
+{
+  "id": "np8502_git_098_revert_vs_reset",
+  "domain": "git",
+  "tags": [
+    "git",
+    "reset",
+    "revert",
+    "vs",
+    "web_search_mock"
+  ],
+  "topic": "revert vs reset",
+  "card_archetype": "web_search_mock",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "sync_spin",
+  "svg_id": "mouse_click_cursor",
+  "cooldown_group": "git:web_search_mock:12",
+  "recommended_scene_type": "comparison",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#34D399",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in revert vs reset."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make revert vs reset observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/sync_spin.json",
+    "svg": "data-engineer-assets/components/mouse_click_cursor.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

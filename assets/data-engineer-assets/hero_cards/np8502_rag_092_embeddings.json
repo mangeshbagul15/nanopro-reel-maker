@@ -1,0 +1,58 @@
+{
+  "id": "np8502_rag_092_embeddings",
+  "domain": "rag",
+  "tags": [
+    "embeddings",
+    "rag",
+    "web_search_mock"
+  ],
+  "topic": "embeddings",
+  "card_archetype": "web_search_mock",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "tick_success",
+  "svg_id": "error_hint_badge",
+  "cooldown_group": "rag:web_search_mock:06",
+  "recommended_scene_type": "explain",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#FB7185",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in embeddings."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make embeddings observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/tick_success.json",
+    "svg": "data-engineer-assets/components/error_hint_badge.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

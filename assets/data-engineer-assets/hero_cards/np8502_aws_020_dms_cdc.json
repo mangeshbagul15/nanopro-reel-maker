@@ -1,0 +1,59 @@
+{
+  "id": "np8502_aws_020_dms_cdc",
+  "domain": "aws",
+  "tags": [
+    "aws",
+    "cdc",
+    "dms",
+    "web_search_mock"
+  ],
+  "topic": "DMS CDC",
+  "card_archetype": "web_search_mock",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "packet_flow",
+  "svg_id": "tips_trick_callout",
+  "cooldown_group": "aws:web_search_mock:02",
+  "recommended_scene_type": "takeaway",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#FB7185",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in DMS CDC."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make DMS CDC observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/packet_flow.json",
+    "svg": "data-engineer-assets/components/tips_trick_callout.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

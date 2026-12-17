@@ -1,0 +1,58 @@
+{
+  "id": "np8502_aws_030_glue",
+  "domain": "aws",
+  "tags": [
+    "aws",
+    "glue",
+    "tips_trick"
+  ],
+  "topic": "Glue",
+  "card_archetype": "tips_trick",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "loading_ring",
+  "svg_id": "error_hint_badge",
+  "cooldown_group": "aws:tips_trick:12",
+  "recommended_scene_type": "takeaway",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#A78BFA",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in Glue."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make Glue observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/loading_ring.json",
+    "svg": "data-engineer-assets/components/error_hint_badge.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

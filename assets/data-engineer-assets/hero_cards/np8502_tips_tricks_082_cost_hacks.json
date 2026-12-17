@@ -1,0 +1,59 @@
+{
+  "id": "np8502_tips_tricks_082_cost_hacks",
+  "domain": "tips_tricks",
+  "tags": [
+    "cost",
+    "hacks",
+    "mouse_click_walkthrough",
+    "tips_tricks"
+  ],
+  "topic": "cost hacks",
+  "card_archetype": "mouse_click_walkthrough",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "pipeline_pulse",
+  "svg_id": "tips_trick_callout",
+  "cooldown_group": "tips_tricks:mouse_click_walkthrough:13",
+  "recommended_scene_type": "explain",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#FBBF24",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in cost hacks."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make cost hacks observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/pipeline_pulse.json",
+    "svg": "data-engineer-assets/components/tips_trick_callout.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

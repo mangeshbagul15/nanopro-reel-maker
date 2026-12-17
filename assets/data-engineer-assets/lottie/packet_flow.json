@@ -5,7 +5,7 @@
   "op": 30,
   "w": 128,
   "h": 128,
-  "nm": "NanoPro Data packet flow",
+  "nm": "NanoPro Batch to stream bridge",
   "ddd": 0,
   "assets": [],
   "layers": [
@@ -13,7 +13,7 @@
       "ddd": 0,
       "ind": 1,
       "ty": 4,
-      "nm": "Data packet flow",
+      "nm": "Batch to stream bridge",
       "sr": 1,
       "ip": 0,
       "op": 30,
@@ -128,7 +128,7 @@
     "generator": "NanoPro Reel Maker v2.5",
     "tags": [
       "data_engineering",
-      "streaming"
+      "etl"
     ],
     "supports_seek_frame": true
   }

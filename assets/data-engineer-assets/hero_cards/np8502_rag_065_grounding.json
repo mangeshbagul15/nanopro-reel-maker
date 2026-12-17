@@ -1,0 +1,58 @@
+{
+  "id": "np8502_rag_065_grounding",
+  "domain": "rag",
+  "tags": [
+    "error_trap",
+    "grounding",
+    "rag"
+  ],
+  "topic": "grounding",
+  "card_archetype": "error_trap",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "mouse_click_ripple",
+  "svg_id": "error_hint_badge",
+  "cooldown_group": "rag:error_trap:13",
+  "recommended_scene_type": "takeaway",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#34D399",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in grounding."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make grounding observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/mouse_click_ripple.json",
+    "svg": "data-engineer-assets/components/error_hint_badge.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

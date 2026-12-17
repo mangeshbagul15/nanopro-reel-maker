@@ -1,0 +1,58 @@
+{
+  "id": "np8502_data_engineer_108_medallion",
+  "domain": "data_engineer",
+  "tags": [
+    "data_engineer",
+    "medallion",
+    "tips_trick"
+  ],
+  "topic": "Medallion",
+  "card_archetype": "tips_trick",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "pipeline_pulse",
+  "svg_id": "topology_connector",
+  "cooldown_group": "data_engineer:tips_trick:05",
+  "recommended_scene_type": "comparison",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#FB7185",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in Medallion."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make Medallion observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/pipeline_pulse.json",
+    "svg": "data-engineer-assets/components/topology_connector.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

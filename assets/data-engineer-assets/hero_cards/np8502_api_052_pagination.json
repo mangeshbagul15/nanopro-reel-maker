@@ -1,0 +1,58 @@
+{
+  "id": "np8502_api_052_pagination",
+  "domain": "api",
+  "tags": [
+    "api",
+    "mouse_click_walkthrough",
+    "pagination"
+  ],
+  "topic": "pagination",
+  "card_archetype": "mouse_click_walkthrough",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "tick_success",
+  "svg_id": "topology_connector",
+  "cooldown_group": "api:mouse_click_walkthrough:00",
+  "recommended_scene_type": "explain",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#FB7185",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in pagination."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make pagination observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/tick_success.json",
+    "svg": "data-engineer-assets/components/topology_connector.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

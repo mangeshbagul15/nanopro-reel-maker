@@ -1,0 +1,60 @@
+{
+  "id": "np8502_tips_tricks_092_do_vs_don_t",
+  "domain": "tips_tricks",
+  "tags": [
+    "do",
+    "don_t",
+    "tips_tricks",
+    "vs",
+    "web_search_mock"
+  ],
+  "topic": "Do vs Don't",
+  "card_archetype": "web_search_mock",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "error_shake",
+  "svg_id": "error_hint_badge",
+  "cooldown_group": "tips_tricks:web_search_mock:06",
+  "recommended_scene_type": "explain",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#A78BFA",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in Do vs Don't."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make Do vs Don't observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/error_shake.json",
+    "svg": "data-engineer-assets/components/error_hint_badge.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

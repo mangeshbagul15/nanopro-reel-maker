@@ -1,0 +1,58 @@
+{
+  "id": "np8502_python_091_generators",
+  "domain": "python",
+  "tags": [
+    "generators",
+    "python",
+    "topology"
+  ],
+  "topic": "generators",
+  "card_archetype": "topology",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "error_shake",
+  "svg_id": "mouse_click_cursor",
+  "cooldown_group": "python:topology:05",
+  "recommended_scene_type": "hook",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#A78BFA",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in generators."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make generators observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/error_shake.json",
+    "svg": "data-engineer-assets/components/mouse_click_cursor.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

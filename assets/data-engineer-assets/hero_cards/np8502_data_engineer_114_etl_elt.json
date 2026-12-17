@@ -1,0 +1,59 @@
+{
+  "id": "np8502_data_engineer_114_etl_elt",
+  "domain": "data_engineer",
+  "tags": [
+    "data_engineer",
+    "elt",
+    "etl",
+    "tips_trick"
+  ],
+  "topic": "ETL ELT",
+  "card_archetype": "tips_trick",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "tick_success",
+  "svg_id": "error_hint_badge",
+  "cooldown_group": "data_engineer:tips_trick:11",
+  "recommended_scene_type": "error",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#FBBF24",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in ETL ELT."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make ETL ELT observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/tick_success.json",
+    "svg": "data-engineer-assets/components/error_hint_badge.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

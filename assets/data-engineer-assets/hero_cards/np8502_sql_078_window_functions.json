@@ -1,0 +1,59 @@
+{
+  "id": "np8502_sql_078_window_functions",
+  "domain": "sql",
+  "tags": [
+    "functions",
+    "sql",
+    "tips_trick",
+    "window"
+  ],
+  "topic": "window functions",
+  "card_archetype": "tips_trick",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "pipeline_pulse",
+  "svg_id": "error_hint_badge",
+  "cooldown_group": "sql:tips_trick:09",
+  "recommended_scene_type": "comparison",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#34D399",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in window functions."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make window functions observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/pipeline_pulse.json",
+    "svg": "data-engineer-assets/components/error_hint_badge.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

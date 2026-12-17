@@ -1,0 +1,60 @@
+{
+  "id": "np8502_api_018_429_rate_limit",
+  "domain": "api",
+  "tags": [
+    "429",
+    "api",
+    "limit",
+    "rate",
+    "tips_trick"
+  ],
+  "topic": "429 rate limit",
+  "card_archetype": "tips_trick",
+  "components": [
+    "topology_connector",
+    "mouse_click_cursor",
+    "error_hint_badge",
+    "tips_trick_callout",
+    "web_search_mock"
+  ],
+  "lottie_id": "tick_success",
+  "svg_id": "mouse_click_cursor",
+  "cooldown_group": "api:tips_trick:00",
+  "recommended_scene_type": "comparison",
+  "palette": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "accent": "#A78BFA",
+    "text": "#FFFFFF"
+  },
+  "safe_zone": {
+    "top": 140,
+    "bottom": 220,
+    "left": 64,
+    "right": 64,
+    "aspect": "9:16"
+  },
+  "animation": {
+    "fps": 30,
+    "loop": true,
+    "seek": "window.seekToFrame(frameIdx, fps)"
+  },
+  "interaction": {
+    "type": "mouse_click",
+    "cue": "click to reveal next beat"
+  },
+  "error_state": {
+    "type": "error_trap",
+    "copy": "Watch the failure boundary in 429 rate limit."
+  },
+  "tip": {
+    "type": "tips_trick",
+    "copy": "Do: make 429 rate limit observable. Don't: hide the failure."
+  },
+  "assets": {
+    "lottie": "data-engineer-assets/lottie/tick_success.json",
+    "svg": "data-engineer-assets/components/mouse_click_cursor.svg",
+    "web_search": "data-engineer-assets/components/web_search_mock.html"
+  },
+  "source": "NanoPro repository only"
+}

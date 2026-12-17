@@ -5,7 +5,7 @@
   "op": 30,
   "w": 128,
   "h": 128,
-  "nm": "NanoPro Error shake",
+  "nm": "NanoPro Merge upsert rows",
   "ddd": 0,
   "assets": [],
   "layers": [
@@ -13,7 +13,7 @@
       "ddd": 0,
       "ind": 1,
       "ty": 4,
-      "nm": "Error shake",
+      "nm": "Merge upsert rows",
       "sr": 1,
       "ip": 0,
       "op": 30,
@@ -128,7 +128,7 @@
     "generator": "NanoPro Reel Maker v2.5",
     "tags": [
       "data_engineering",
-      "error"
+      "upsert"
     ],
     "supports_seek_frame": true
   }

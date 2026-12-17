@@ -35,7 +35,22 @@ def _page(animation_path: Path):
     if _ANIMATION_PATH != key:
         animation = json.loads(animation_path.read_text(encoding="utf-8"))
         runtime = RUNTIME.read_text(encoding="utf-8")
-        html = f'''<!doctype html><html><body style="margin:0;background:transparent;overflow:hidden"><div id="stage" style="width:720px;height:720px"></div><script>{runtime}</script><script>window.__animation={json.dumps(animation,separators=(",",":"))};window.__player=bodymovin.loadAnimation({{container:document.getElementById("stage"),renderer:"svg",loop:false,autoplay:false,animationData:window.__animation,rendererSettings:{{preserveAspectRatio:"xMidYMid meet",progressiveLoad:false}}}});window.__ready=false;window.__player.addEventListener("DOMLoaded",()=>window.__ready=true);</script></body></html>'''
+        html = f'''<!doctype html><html><body style="margin:0;background:transparent;overflow:hidden"><div class="lottie-slot" data-lottie="{key}"><div id="stage" style="width:720px;height:720px"></div></div><script>{runtime}</script><script>
+        window.__animation={json.dumps(animation,separators=(",",":"))};
+        window.__nanoproLotties = window.__nanoproLotties || {{}};
+        window.__player=bodymovin.loadAnimation({{container:document.getElementById("stage"),renderer:"svg",loop:false,autoplay:false,animationData:window.__animation,rendererSettings:{{preserveAspectRatio:"xMidYMid meet",progressiveLoad:false}}}});
+        window.__nanoproLotties[{json.dumps(key)}] = window.__player;
+        window.seekToFrame = function(frameIdx, fps) {{
+            const anim = window.__nanoproLotties[{json.dumps(key)}];
+            const sourceFps = Number(window.__animation.fr) || 30;
+            const start = Number(window.__animation.ip) || 0;
+            const end = Number(window.__animation.op) || (start + 1);
+            const requested = Math.max(0, Number(frameIdx) || 0);
+            const targetFrame = Math.max(start, Math.min(end - 1, start + requested / (Number(fps) || sourceFps) * sourceFps));
+            if (anim) anim.goToAndStop(targetFrame, true);
+            return targetFrame;
+        }};
+        window.__ready=false;window.__player.addEventListener("DOMLoaded",()=>window.__ready=true);</script></body></html>'''
         _PAGE.set_content(html, wait_until="domcontentloaded")
         _PAGE.wait_for_function("window.__ready === true", timeout=5000)
         _ANIMATION_PATH = key
@@ -51,12 +66,8 @@ def render_lottie_frame(animation_path: str, current_time_ms: float, width: int,
     try:
         with _LOCK:
             page = _page(path)
-            png = page.evaluate("([time,w,h]) => { const p=window.__player; const fps=Number(window.__animation.fr)||30; const total=Number(window.__animation.op-window.__animation.ip)||1; p.goToAndStop(Math.max(0, Math.min(total-1, time/1000*fps)), true); const svg=document.querySelector('#stage svg'); svg.setAttribute('width', w); svg.setAttribute('height', h); return new XMLSerializer().serializeToString(svg); }", [float(current_time_ms), int(width), int(height)])
-            # Playwright's SVG string is not a file, so use a data URI in a tiny page.
-            data_uri = "data:image/svg+xml;charset=utf-8," + __import__('urllib.parse').parse.quote(png)
-            shot = page.evaluate("(uri) => new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;c.getContext('2d').drawImage(img,0,0);resolve(c.toDataURL('image/png'))};img.onerror=reject;img.src=uri})", data_uri)
-            import base64
-            raw = base64.b64decode(str(shot).split(",", 1)[1])
+            page.evaluate("([time,fps]) => window.seekToFrame(time/1000*fps, fps)", [float(current_time_ms), float(json.loads(path.read_text(encoding='utf-8')).get('fr') or 30)])
+            raw = page.locator("#stage svg").screenshot(type="png", omit_background=True)
             return Image.open(BytesIO(raw)).convert("RGBA").resize((int(width), int(height)), Image.Resampling.LANCZOS)
     except Exception:
         return None

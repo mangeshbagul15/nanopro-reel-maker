@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Build the repository-driven NanoPro 8502 hero-card manifest.
+
+17 domains x 118 deterministic blueprints = 2,006 cards.  No external asset
+URLs are emitted; every reference resolves below this repository's assets tree.
+"""
+from __future__ import annotations
+import hashlib
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ASSET_ROOT = ROOT / "assets" / "data-engineer-assets"
+OUT = ASSET_ROOT / "hero_cards"
+MANIFEST = ASSET_ROOT / "manifest.json"
+COMPONENT_ROOT = ROOT / "hero_card_plugins" / "components"
+Lottie_NAMES = ["packet_flow", "tick_success", "loading_ring", "alert_pulse", "mouse_click_ripple", "error_shake", "sync_spin", "pipeline_pulse"]
+ARCHETYPES = ["topology", "web_search_mock", "code_diff", "mouse_click_walkthrough", "error_trap", "tips_trick"]
+ACCENTS = ["#38BDF8", "#34D399", "#FBBF24", "#FB7185", "#A78BFA"]
+DOMAINS = {
+ "git": ["merge vs rebase", "revert vs reset", "PR CI-CD", "secret leak fix"],
+ "api": ["REST GraphQL gRPC", "pagination", "429 rate limit", "idempotency", "502 504"],
+ "data_engineer": ["batch vs stream", "ETL ELT", "Medallion", "SCD 1 2 3", "CDC", "backfill", "data quality"],
+ "bfsi": ["Finacle CBS", "SOD BOD EOD", "PII masking", "audit trail", "reconciliation", "RBI checks"],
+ "sql": ["window functions", "CTE", "EXISTS vs IN", "MERGE", "index", "explain plan", "dedup"],
+ "python": ["generators", "chunksize", "asyncio multiprocessing", "decorators", "type hints"],
+ "aws": ["S3 compaction", "Glue", "Athena", "IAM", "KMS", "DMS CDC", "Lambda"],
+ "snowflake": ["Virtual WH", "pruning", "Time Travel", "zero-copy clone", "Dynamic Tables"],
+ "airflow": ["DAGs", "retries SLA", "backfill", "XCom vs S3", "dynamic mapping", "deferrable"],
+ "data_modeling": ["Star vs Snowflake", "grain", "fact types", "SCD", "late-arriving dims"],
+ "data_analysis": ["EDA", "outliers", "skew", "cohort funnel", "A/B test", "p-value", "KPI"],
+ "ai_agentic": ["tool calling", "planning loop", "guardrails", "HITL", "multi-agent"],
+ "rag": ["chunking", "embeddings", "hybrid search", "rerank", "grounding"],
+ "claude": ["Claude Code", "MCP", "skills rules", "structured output", "rubrics"],
+ "networking": ["VPC subnets", "NAT vs VPCE", "DNS", "TCP TLS", "LB", "timeouts"],
+ "data_warehouse": ["OLTP vs OLAP", "Kimball Inmon", "columnar", "partitioning", "cost"],
+ "tips_tricks": ["shortcuts", "cost hacks", "interview traps", "Do vs Don't"],
+}
+
+def slug(v: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", v.lower()).strip("_")
+
+def pick(values, key, salt=0):
+    h = hashlib.sha256(f"{key}|{salt}".encode()).hexdigest()
+    return values[int(h[:8], 16) % len(values)]
+
+def build_cards():
+    cards = []
+    svg_names = ["topology_connector", "mouse_click_cursor", "error_hint_badge", "tips_trick_callout"]
+    for domain, topics in DOMAINS.items():
+        for n in range(118):
+            topic = topics[n % len(topics)]
+            archetype = ARCHETYPES[n % len(ARCHETYPES)]
+            card_id = f"np8502_{domain}_{n+1:03d}_{slug(topic)}"
+            cooldown = f"{domain}:{archetype}:{n % 17:02d}"
+            key = f"{card_id}|{topic}"
+            cards.append({
+                "id": card_id, "domain": domain, "tags": sorted({domain, *[slug(x) for x in topic.split()], archetype}),
+                "topic": topic, "card_archetype": archetype,
+                "components": ["topology_connector", "mouse_click_cursor", "error_hint_badge", "tips_trick_callout", "web_search_mock"],
+                "lottie_id": pick(Lottie_NAMES, key, 1),
+                "svg_id": pick(["topology_connector", "mouse_click_cursor", "error_hint_badge", "tips_trick_callout"], key, 2),
+                "cooldown_group": cooldown,
+                "recommended_scene_type": ["hook", "explain", "comparison", "error", "takeaway"][n % 5],
+                "palette": {"background": "#070B14", "surface": "#0B1220", "accent": pick(ACCENTS, key, 3), "text": "#FFFFFF"},
+                "safe_zone": {"top": 140, "bottom": 220, "left": 64, "right": 64, "aspect": "9:16"},
+                "animation": {"fps": 30, "loop": True, "seek": "window.seekToFrame(frameIdx, fps)"},
+                "interaction": {"type": "mouse_click", "cue": "click to reveal next beat"},
+                "error_state": {"type": "error_trap", "copy": f"Watch the failure boundary in {topic}."},
+                "tip": {"type": "tips_trick", "copy": f"Do: make {topic} observable. Don't: hide the failure."},
+                "assets": {
+                    "lottie": f"data-engineer-assets/lottie/{pick(Lottie_NAMES, key, 1)}.json",
+                    "svg": f"data-engineer-assets/components/{pick(svg_names, key, 2)}.svg",
+                    "web_search": "data-engineer-assets/components/web_search_mock.html",
+                },
+                "source": "NanoPro repository only",
+            })
+    return cards
+
+def main():
+    OUT.mkdir(parents=True, exist_ok=True)
+    cards = build_cards()
+    for old in OUT.glob("np8502_*.json"):
+        old.unlink()
+    for card in cards:
+        (OUT / f"{card['id']}.json").write_text(json.dumps(card, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.exists() else {"assets": [], "categories": {}, "supplemental": {}}
+    manifest["assets"] = [a for a in manifest.get("assets", []) if not str(a.get("id", "")).startswith("np8502_")]
+    manifest["assets"].extend({"id": c["id"], "name": c["topic"], "path": f"data-engineer-assets/hero_cards/{c['id']}.json", "type": "hero_card", "tags": c["tags"], "domain": [c["domain"]], "card_archetype": c["card_archetype"], "lottie_id": c["lottie_id"], "svg_id": c["svg_id"], "cooldown_group": c["cooldown_group"], "scene_type": [c["recommended_scene_type"]], "supports_seek_frame": True, "source_repository": "mangeshbagul15/nanopro-reel-maker", "canonical": True} for c in cards)
+    manifest.setdefault("categories", {})["hero_cards"] = {"count_expected": len(cards), "default_role": "direct_use_animated_hero_card", "card_archetypes": ARCHETYPES}
+    manifest["total_indexed"] = len(manifest["assets"])
+    manifest.setdefault("supplemental", {})["hero_cards"] = {"count": len(cards), "directory": "data-engineer-assets/hero_cards", "generator": "hero_card_plugins/generator/build_2000_cards.py", "cooldown_policy": "avoid_consecutive_cooldown_group"}
+    MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Generated {len(cards):,} cards in {OUT.relative_to(ROOT)} and indexed manifest.json")
+
+if __name__ == "__main__":
+    main()
