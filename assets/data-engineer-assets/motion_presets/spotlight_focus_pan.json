@@ -1,0 +1,12 @@
+{
+  "preset_id": "spotlight_focus_pan",
+  "version": 1,
+  "supports_seek_frame": true,
+  "duration_ms": 720,
+  "easing": "ease-in-out",
+  "focus": [
+    0.5,
+    0.5
+  ],
+  "zoom": 1.08
+}

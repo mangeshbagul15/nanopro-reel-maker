@@ -1,0 +1,17 @@
+{
+  "preset_id": "card_enter_snappy",
+  "version": 1,
+  "supports_seek_frame": true,
+  "duration_ms": 360,
+  "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+  "from": {
+    "opacity": 0,
+    "scale": 0.92,
+    "translate_y": 24
+  },
+  "to": {
+    "opacity": 1,
+    "scale": 1,
+    "translate_y": 0
+  }
+}

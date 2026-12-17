@@ -1,0 +1,17 @@
+{
+  "preset_id": "word_sync_caption_pulse",
+  "version": 1,
+  "supports_seek_frame": true,
+  "duration_ms": 180,
+  "easing": "ease-out",
+  "scale": [
+    1,
+    1.04,
+    1
+  ],
+  "opacity": [
+    0.86,
+    1,
+    0.92
+  ]
+}

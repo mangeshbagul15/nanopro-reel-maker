@@ -1,0 +1,13 @@
+{
+  "preset_id": "ambient_loop_blend",
+  "version": 1,
+  "supports_seek_frame": true,
+  "duration_ms": 1200,
+  "easing": "linear",
+  "opacity": [
+    0.18,
+    0.28,
+    0.18
+  ],
+  "foreground_max_opacity": 0.34
+}

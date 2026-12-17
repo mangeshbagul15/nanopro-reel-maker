@@ -116,13 +116,16 @@ def find_candidates(folders: tuple[str, ...]) -> list[Path]:
     out: list[Path] = []
     seen: set[Path] = set()
     for folder in folders:
-        root = ASSETS / folder
-        if not root.exists():
-            continue
-        for path in root.rglob("*"):
-            if path.is_file() and path.suffix.lower() == ".svg" and path not in seen:
-                seen.add(path)
-                out.append(path)
+        # Prefer the purpose-built catalog folder, then fall back to the
+        # broader NanoPro library for any name not generated locally.
+        roots = (ASSETS / "data-engineer-assets" / folder, ASSETS / folder)
+        for root in roots:
+            if not root.exists():
+                continue
+            for path in root.rglob("*"):
+                if path.is_file() and path.suffix.lower() == ".svg" and path not in seen:
+                    seen.add(path)
+                    out.append(path)
     return out
 
 
@@ -221,6 +224,8 @@ def main() -> None:
         "shield_lock_verify": ("Shield verification", "security"),
         "search_vector_pulse": ("Vector search pulse", "rag"),
         "sync_arrows_loop": ("Sync arrows", "sync"),
+        "spinner_to_checkmark": ("Spinner to checkmark", "success"),
+        "success_burst": ("Success burst", "success"),
     }
     for slug, (label, tag) in lottie_specs.items():
         payload = {
@@ -237,6 +242,17 @@ def main() -> None:
             "meta": {"generator": "NanoPro Reel Maker v2.5", "tags": ["data_engineering", tag], "supports_seek_frame": True},
         }
         (lottie_dir / f"{slug}.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    motion_dir = OUT / "motion_presets"
+    motion_dir.mkdir(exist_ok=True)
+    motion_presets = {
+        "card_enter_snappy": {"duration_ms": 360, "easing": "cubic-bezier(0.22, 1, 0.36, 1)", "from": {"opacity": 0, "scale": 0.92, "translate_y": 24}, "to": {"opacity": 1, "scale": 1, "translate_y": 0}},
+        "spotlight_focus_pan": {"duration_ms": 720, "easing": "ease-in-out", "focus": [0.5, 0.5], "zoom": 1.08},
+        "word_sync_caption_pulse": {"duration_ms": 180, "easing": "ease-out", "scale": [1, 1.04, 1], "opacity": [0.86, 1, 0.92]},
+        "ambient_loop_blend": {"duration_ms": 1200, "easing": "linear", "opacity": [0.18, 0.28, 0.18], "foreground_max_opacity": 0.34},
+    }
+    for slug, payload in motion_presets.items():
+        payload = {"preset_id": slug, "version": 1, "supports_seek_frame": True, **payload}
+        (motion_dir / f"{slug}.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     templates = {
         "hero_interview_scenario_v1": ["hook", "key_concepts", "edge_case", "production_solution", "takeaway"],
         "hero_vs_comparison_v1": ["left_focus", "right_focus", "tradeoff", "verdict"],
@@ -250,6 +266,7 @@ def main() -> None:
     manifest["supplemental"] = {
         "lottie": [f"lottie/{name}.json" for name in lottie_specs],
         "templates": [f"templates/{name}.json" for name in templates],
+        "motion_presets": [f"motion_presets/{name}.json" for name in motion_presets],
     }
     (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     (OUT / "README.md").write_text(
