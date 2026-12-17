@@ -261,6 +261,7 @@ def choose_repository_asset(
     prefer_3d: bool = False,
     prefer_png: bool = False,
     exclude_asset_keys: Optional[Iterable[str]] = None,
+    max_assets: int = 1,
 ) -> Dict[str, Any]:
     """Choose and cache a stable repository asset based on repo + topic + scene.
 
@@ -331,7 +332,11 @@ def choose_repository_asset(
             "assets_found": len(candidates),
             "relevance_score": best_positive,
         }
-    ranked = [row for row in relevant if row[1] - row[2] == top_score]
+    # Allow a small relevance band for supporting art: one exact match remains
+    # the hero, while up to two close semantic matches can add visual depth.
+    # Weak or merely generic matches never enter the bundle.
+    max_assets = max(1, min(4, int(max_assets or 1)))
+    ranked = [row for row in relevant if row[1] - row[2] >= max(3, top_score - 2)]
     # Format and 3D preferences break ties only; they can never displace a
     # stronger scene-specific match or force a PNG over a relevant SVG.
     ranked.sort(
@@ -343,20 +348,63 @@ def choose_repository_asset(
         )
     )
     digest = hashlib.sha256(f"{'|'.join(repositories)}|{str(topic).strip().lower()}|{int(scene_index)}".encode()).hexdigest()
-    item = ranked[int(digest[:8], 16) % len(ranked)][0]
-    try:
-        local_path = _download_asset(item, str(item.get("repository_url") or repositories[0]))
-    except Exception as exc:
-        return {"repo_url": "|".join(repositories), "error": str(exc)[:240], "asset": None, "assets_found": len(candidates)}
-    return {
-        "repo_url": "|".join(repositories),
-        "error": "",
-        "asset": {
+    # Rotate only among equally-scored candidates. Supporting art is then
+    # selected for file-type and repository diversity, with stable ordering.
+    best_rows = [row for row in ranked if row[1] - row[2] == top_score]
+    offset = int(digest[:8], 16) % max(1, len(best_rows))
+    ordered = best_rows[offset:] + best_rows[:offset]
+    ordered.extend(row for row in ranked if row not in best_rows)
+    # Keep the strongest semantic match as the visible hero. Diversity affects
+    # supporting slots only, so an unrelated repository can never take over
+    # the main frame merely because it has a different extension or origin.
+    selected_rows = [ordered[0]] if ordered else []
+    used_suffixes: set[str] = set()
+    used_repositories: set[str] = set()
+    if selected_rows:
+        used_suffixes.add(Path(str(selected_rows[0][0].get("path") or "")).suffix.lower())
+        used_repositories.add(str(selected_rows[0][0].get("repository_url") or "").lower())
+    remaining = list(ordered)
+    remaining = [row for row in remaining if row is not selected_rows[0]] if selected_rows else remaining
+    while remaining and len(selected_rows) < max_assets:
+        choice_index = min(
+            range(len(remaining)),
+            key=lambda index: (
+                1 if str(remaining[index][0].get("repository_url") or "").lower() in used_repositories else 0,
+                1 if Path(str(remaining[index][0].get("path") or "")).suffix.lower() in used_suffixes else 0,
+                -(remaining[index][1] - remaining[index][2]),
+                index,
+            ),
+        )
+        row = remaining.pop(choice_index)
+        selected_rows.append(row)
+        used_suffixes.add(Path(str(row[0].get("path") or "")).suffix.lower())
+        used_repositories.add(str(row[0].get("repository_url") or "").lower())
+
+    selected_assets: List[Dict[str, Any]] = []
+    download_errors: List[str] = []
+    for row in selected_rows:
+        item, positive, penalty, _ = row
+        try:
+            local_path = _download_asset(item, str(item.get("repository_url") or repositories[0]))
+        except Exception as exc:
+            download_errors.append(str(exc)[:120])
+            continue
+        selected_assets.append({
             **item,
             "local_path": local_path,
             "asset_key": repository_asset_key(str(item.get("repository_url") or ""), str(item.get("path") or "")),
             "asset_kind": "3d" if Path(str(item.get("path") or "")).suffix.lower() in _THREE_D_ALLOWED or item.get("kind") == "3d" else "hero",
-        },
+            "relevance_score": positive,
+            "adjusted_score": positive - penalty,
+            "visual_role": "hero" if not selected_assets else "supporting",
+        })
+    if not selected_assets:
+        return {"repo_url": "|".join(repositories), "error": (download_errors[0] if download_errors else "Matched repository assets could not be downloaded."), "asset": None, "assets": [], "assets_found": len(candidates), "relevance_score": best_positive}
+    return {
+        "repo_url": "|".join(repositories),
+        "error": "",
+        "asset": selected_assets[0],
+        "assets": selected_assets,
         "assets_found": len(candidates),
         "relevance_score": best_positive,
     }

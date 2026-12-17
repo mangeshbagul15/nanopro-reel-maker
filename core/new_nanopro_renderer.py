@@ -4631,46 +4631,79 @@ def _render_topic_stage(
                 d.text((bx0 + 12 + brand_size, by0_em + pill_h // 2), blab, anchor="lm", font=bf, fill=white)
 
     repo_asset = str(vd.get("public_hero_asset") or "").strip()
-    if vd.get("repository_visual_layer") and repo_asset:
-        # Keep the native scene diagram while giving a relevant repository
-        # illustration enough area to read as a real visual layer, not a tiny icon.
-        thumb_width = max(96, int(width * .27))
-        thumb_height = max(72, int(height * .115))
-        icon_size = max(18, int(width * .045))
-        pad, gap = max(5, int(width * .008)), max(5, int(width * .008))
-        card_w = thumb_width + icon_size + gap + pad * 2
-        card_h = max(thumb_height, icon_size) + pad * 2
+    repo_assets = [item for item in (vd.get("repository_visual_assets") or []) if isinstance(item, Mapping) and str(item.get("local_path") or "").strip()]
+    if not repo_assets and repo_asset:
+        repo_assets = [{"local_path": repo_asset, "path": str(vd.get("public_hero_asset_path") or ""), "asset_kind": str(vd.get("repository_asset_kind") or "hero"), "visual_role": "hero"}]
+    repo_assets = repo_assets[:3]
+    if vd.get("repository_visual_layer") and repo_assets:
+        # A compact editorial collage keeps the native diagram visible while
+        # showing one large topic asset, two supporting visuals, labels, and
+        # animated relationship lines in the same scene.
+        pad = max(7, int(width * .009))
+        gap = max(7, int(width * .009))
+        hero_w, hero_h = max(116, int(width * .225)), max(116, int(height * .135))
+        support_w = max(84, int(width * .125))
+        support_h = max(56, (hero_h - gap) // 2)
+        card_w, card_h = pad * 2 + hero_w + gap + support_w, pad * 2 + hero_h
         card_x = width - inner - card_w
-        card_y = int(height * .708 + math.sin(2 * math.pi * p) * height * .003)
-        pulse_alpha = int(130 + 90 * (0.5 + 0.5 * math.sin(2 * math.pi * p)))
-        img = _clay_card(
-            img,
-            (card_x - 4, card_y - 4, card_x + card_w + 4, card_y + card_h + 4),
-            (12, 22, 40), a1, _shade(a1, .42), radius=14, depth=5, shadow_blur=6,
-        )
+        card_y = int(height * .695 + math.sin(2 * math.pi * p) * height * .003)
+        pulse_alpha = int(125 + 100 * (0.5 + 0.5 * math.sin(2 * math.pi * p)))
+        img = _clay_card(img, (card_x - 4, card_y - 4, card_x + card_w + 4, card_y + card_h + 4), (10, 20, 38), a1, _shade(a1, .42), radius=16, depth=6, shadow_blur=7)
         d = ImageDraw.Draw(img)
-        d.rounded_rectangle(
-            (card_x - 2, card_y - 2, card_x + card_w + 2, card_y + card_h + 2),
-            radius=12, outline=(*a1, pulse_alpha), width=2,
-        )
-        is_repo_3d = str(vd.get("repository_asset_kind") or "").lower() == "3d"
-        if is_repo_3d:
-            repo_art = _repository_3d_preview(repo_asset, thumb_width - 4, thumb_height - 4, p, a1)
-        else:
-            repo_art = _repository_raster_asset(repo_asset, thumb_width - 4, thumb_height - 4)
-        if repo_art is not None:
-            repo_art.thumbnail((thumb_width - 4, thumb_height - 4), Image.Resampling.LANCZOS)
-            art_x = card_x + pad + thumb_width // 2
-            art_y = card_y + pad + thumb_height // 2
-            img = img.convert("RGBA")
-            img.alpha_composite(repo_art, (int(art_x - repo_art.width / 2), int(art_y - repo_art.height / 2)))
+        d.rounded_rectangle((card_x - 2, card_y - 2, card_x + card_w + 2, card_y + card_h + 2), radius=14, outline=(*a1, pulse_alpha), width=2)
+
+        def asset_label(asset: Mapping[str, Any], fallback: str) -> str:
+            raw = Path(str(asset.get("path") or asset.get("local_path") or fallback)).stem
+            words = re.sub(r"[_-]+", " ", raw).strip()
+            return (words[:21].rstrip() + "…") if len(words) > 22 else (words or fallback)
+
+        def draw_asset_tile(asset: Mapping[str, Any], x: int, y: int, tile_w: int, tile_h: int, primary: bool) -> None:
+            nonlocal img, d
+            label_h = max(18, int(tile_h * (.19 if primary else .25)))
+            tile = _clay_card(img, (x, y, x + tile_w, y + tile_h), (17, 29, 48), a1 if primary else _shade(a1, .58), _shade(a1, .32), radius=10, depth=3, shadow_blur=3)
+            img = tile
             d = ImageDraw.Draw(img)
+            local = str(asset.get("local_path") or "")
+            kind = str(asset.get("asset_kind") or asset.get("kind") or "").lower()
+            art = _repository_3d_preview(local, tile_w - 8, tile_h - label_h - 6, p, a1) if kind == "3d" else _repository_raster_asset(local, tile_w - 8, tile_h - label_h - 6)
+            if art is not None:
+                art.thumbnail((tile_w - 8, tile_h - label_h - 6), Image.Resampling.LANCZOS)
+                rgba = img.convert("RGBA")
+                rgba.alpha_composite(art, (x + (tile_w - art.width) // 2, y + 3 + (tile_h - label_h - art.height) // 2))
+                img = rgba
+                d = ImageDraw.Draw(img)
+            d.rounded_rectangle((x + 3, y + tile_h - label_h, x + tile_w - 3, y + tile_h - 3), radius=5, fill=(8, 16, 30, 225))
+            label_font = font(max(9, int(width * (.009 if primary else .008))))
+            label = asset_label(asset, "PRIMARY VISUAL" if primary else "SUPPORT VISUAL")
+            d.text((x + 7, y + tile_h - label_h // 2), _fit_pixels(d, label, label_font, tile_w - 14, 26), anchor="lm", font=label_font, fill=white)
+
+        hero_x, hero_y = card_x + pad, card_y + pad
+        support_x = hero_x + hero_w + gap
+        # Draw relationship traces before tiles so the assets feel connected
+        # without obscuring the imagery or its labels.
+        d.line((hero_x + hero_w - 2, hero_y + hero_h // 2, support_x + 4, hero_y + hero_h // 2), fill=(*a2, 150), width=max(2, int(width * .002)))
+        for index in range(min(2, max(0, len(repo_assets) - 1))):
+            sy = hero_y + index * (support_h + gap)
+            center_y = sy + support_h // 2
+            d.line((hero_x + hero_w - 2, hero_y + hero_h // 2, support_x + 3, center_y), fill=(*a2, 130), width=max(2, int(width * .0018)))
+        draw_asset_tile(repo_assets[0], hero_x, hero_y, hero_w, hero_h, True)
+        for index, asset in enumerate(repo_assets[1:3]):
+            draw_asset_tile(asset, support_x, hero_y + index * (support_h + gap), support_w, support_h, False)
+
+        # A bright travelling dot makes the relation motion visible at a glance.
+        d = ImageDraw.Draw(img)
+        phase = (p * 2.0) % 1.0
+        dot_x = int(hero_x + hero_w + phase * max(1, support_w * .3))
+        dot_y = int(hero_y + hero_h * .5)
+        radius = max(3, int(width * .004))
+        d.ellipse((dot_x - radius, dot_y - radius, dot_x + radius, dot_y + radius), fill=(*a2, 245))
         public_icon_path = _scene_public_icon_path(vd, str(vd.get("topic") or title), scene_idx - 1)
-        public_icon = _raster_svg(public_icon_path, icon_size, icon_size, tint="#F1F5F9") if public_icon_path else None
+        public_icon = _raster_svg(public_icon_path, max(16, int(width * .035)), max(16, int(width * .035)), tint="#F1F5F9") if public_icon_path else None
         if public_icon is not None:
-            icon_x = card_x + pad + thumb_width + gap
-            img = _clay_card(img, (icon_x - 3, card_y + pad - 3, icon_x + icon_size + 3, card_y + pad + icon_size + 3), (18, 30, 52), a1, _shade(a1, .48), radius=10, depth=2, shadow_blur=3)
-            img = _paste_scaled(img, public_icon, icon_x + icon_size // 2, card_y + card_h // 2, target_w=icon_size)
+            icon_size = max(16, int(width * .035))
+            icon_x, icon_y = card_x + card_w - icon_size // 2, card_y + card_h - icon_size // 2
+            img = _clay_card(img, (icon_x - icon_size // 2 - 3, icon_y - icon_size // 2 - 3, icon_x + icon_size // 2 + 3, icon_y + icon_size // 2 + 3), (18, 30, 52), a1, _shade(a1, .48), radius=icon_size // 2, depth=2, shadow_blur=3)
+            img = _paste_scaled(img, public_icon, icon_x, icon_y, target_w=icon_size)
 
     return img.convert("RGB")
 

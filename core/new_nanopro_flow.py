@@ -2308,24 +2308,31 @@ def generate_new_timeline(
                     prefer_3d=True,
                     prefer_png=False,
                     exclude_asset_keys=used_repository_asset_keys,
+                    max_assets=3,
                 )
                 picked = repo_pick.get("asset") if isinstance(repo_pick.get("asset"), Mapping) else None
+                picked_assets = [asset for asset in (repo_pick.get("assets") or []) if isinstance(asset, Mapping)]
+                if not picked_assets and picked:
+                    picked_assets = [picked]
                 if picked:
                     if icon_path:
                         used_public_icon_paths.add(icon_path)
-                    asset_key = str(picked.get("asset_key") or repository_asset_key(str(picked.get("repository_url") or ""), str(picked.get("path") or "")))
-                    used_repository_asset_keys.add(asset_key)
+                    for asset in picked_assets:
+                        asset_key = str(asset.get("asset_key") or repository_asset_key(str(asset.get("repository_url") or ""), str(asset.get("path") or "")))
+                        used_repository_asset_keys.add(asset_key)
                     hero_data["repository_visual_layer"] = True
                     hero_data["repository_asset_status"] = "matched"
                     hero_data["repository_asset_match_score"] = int(repo_pick.get("relevance_score") or 0)
                     hero_data["repository_source"] = str(picked.get("repository_url") or repository_source)
                     hero_data["public_hero_asset"] = str(picked.get("local_path") or "")
                     hero_data["public_hero_asset_path"] = str(picked.get("path") or "")
-                    hero_data["repository_asset_key"] = asset_key
+                    hero_data["repository_asset_key"] = str(picked.get("asset_key") or repository_asset_key(str(picked.get("repository_url") or ""), str(picked.get("path") or "")))
                     hero_data["repository_asset_kind"] = str(picked.get("asset_kind") or picked.get("kind") or "hero")
+                    hero_data["repository_visual_assets"] = [dict(asset) for asset in picked_assets[:3]]
                     hero_data["public_hero_source"] = str(picked.get("repository_url") or repository_source)
                 else:
                     hero_data["repository_visual_layer"] = False
+                    hero_data["repository_visual_assets"] = []
                     hero_data["repository_asset_status"] = "native_fallback"
                     hero_data["repository_asset_match_score"] = int(repo_pick.get("relevance_score") or 0)
                     hero_data["repository_asset_error"] = str(repo_pick.get("error") or "No confidently topic-matched repository artwork was found.")

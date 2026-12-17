@@ -62,6 +62,25 @@ def _blocks(scene: Mapping[str, Any]) -> list[str]:
     return result[:12]
 
 
+def _icon_key(label: str) -> str:
+    """Map node meaning to one of the adapter's bundled, offline SVG icons."""
+    text = str(label or "").lower()
+    rules = (
+        ("shield", ("security", "secure", "auth", "permission", "protect", "attack", "pii", "mask")),
+        ("database", ("database", "table", "schema", "fact", "dimension", "warehouse", "sql", "query", "row", "column", "storage")),
+        ("api", ("api", "endpoint", "request", "response", "gateway", "rest", "graphql")),
+        ("cloud", ("cloud", "aws", "azure", "gcp", "serverless", "deploy")),
+        ("gauge", ("metric", "latency", "throughput", "uptime", "sla", "slo", "cost", "performance", "monitor")),
+        ("code", ("code", "script", "function", "query", "transform", "compute", "process", "worker")),
+        ("server", ("server", "broker", "cluster", "consumer", "producer", "service", "node", "container", "kafka")),
+        ("activity", ("customer", "user", "event", "stream", "history", "version", "change", "source", "sink")),
+    )
+    for key, terms in rules:
+        if any(term in text for term in terms):
+            return key
+    return "activity"
+
+
 def _nodes(scene: Mapping[str, Any]) -> list[Dict[str, Any]]:
     data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
     flow = data.get("data_flow") if isinstance(data.get("data_flow"), Mapping) else {}
@@ -71,7 +90,7 @@ def _nodes(scene: Mapping[str, Any]) -> list[Dict[str, Any]]:
         if not isinstance(item, Mapping):
             item = {"label": str(item)}
         label = str(item.get("title") or item.get("label") or f"Step {index + 1}")[:80]
-        result.append({"id": str(item.get("id") or f"n{index + 1}"), "title": label, "subtitle": str(item.get("subtitle") or item.get("role") or "")[:100], "column": int(item.get("column", index)) if str(item.get("column", "")).lstrip("-").isdigit() else index})
+        result.append({"id": str(item.get("id") or f"n{index + 1}"), "title": label, "subtitle": str(item.get("subtitle") or item.get("role") or "")[:100], "icon_key": str(item.get("icon_key") or _icon_key(label)), "column": int(item.get("column", index)) if str(item.get("column", "")).lstrip("-").isdigit() else index})
     if not result:
         result = [{"id": f"n{i+1}", "title": value} for i, value in enumerate(_blocks(scene)[:6])]
     return result[:12]
@@ -195,6 +214,7 @@ def _slots(scene: Mapping[str, Any], adapter: str) -> Dict[str, Any]:
             edges = [{"from": "fact", "to": "dimension", "label": "join"}, {"from": "dimension", "to": "subdimension", "label": "extra join"}]
         if not edges:
             edges = [{"from": nodes[i]["id"], "to": nodes[i + 1]["id"], "label": "next step"} for i in range(len(nodes) - 1)]
+        nodes = [{**node, "icon_key": str(node.get("icon_key") or _icon_key(node.get("title") or ""))} for node in nodes]
         return {**common, "nodes": nodes, "edges": edges[:24]}
     if adapter == "comparison_matrix":
         half = max(1, (len(blocks) + 1) // 2)

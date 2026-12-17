@@ -478,6 +478,9 @@ def render_reel(
             existing_repo = str(existing_data.get("repository_source") or "").strip()
             if existing_path and existing_repo:
                 used_repository_asset_keys.add(repository_asset_key(existing_repo, existing_path))
+            for existing_asset in existing_data.get("repository_visual_assets") or []:
+                if isinstance(existing_asset, dict) and existing_asset.get("path"):
+                    used_repository_asset_keys.add(repository_asset_key(str(existing_asset.get("repository_url") or existing_repo), str(existing_asset.get("path") or "")))
         for scene_index, scene in enumerate(scenes):
             vd = dict(scene.get("visual_data") or {})
             # Old renderers wrote this override into the timeline. Restore the
@@ -522,19 +525,25 @@ def render_reel(
                     prefer_3d=True,
                     prefer_png=False,
                     exclude_asset_keys=used_repository_asset_keys,
+                    max_assets=3,
                 )
                 picked = pick.get("asset") if isinstance(pick.get("asset"), dict) else None
+                picked_assets = [asset for asset in (pick.get("assets") or []) if isinstance(asset, dict)]
+                if not picked_assets and picked:
+                    picked_assets = [picked]
                 vd["repository_assets_found"] = int(pick.get("assets_found") or 0)
                 vd["repository_asset_match_score"] = int(pick.get("relevance_score") or 0)
                 if picked:
                     if icon_path:
                         used_public_icon_paths.add(icon_path)
-                    asset_key = str(picked.get("asset_key") or repository_asset_key(str(picked.get("repository_url") or ""), str(picked.get("path") or "")))
-                    used_repository_asset_keys.add(asset_key)
+                    for asset in picked_assets:
+                        asset_key = str(asset.get("asset_key") or repository_asset_key(str(asset.get("repository_url") or ""), str(asset.get("path") or "")))
+                        used_repository_asset_keys.add(asset_key)
                     vd["public_hero_asset"] = str(picked.get("local_path") or "")
                     vd["public_hero_asset_path"] = str(picked.get("path") or "")
-                    vd["repository_asset_key"] = asset_key
+                    vd["repository_asset_key"] = str(picked.get("asset_key") or repository_asset_key(str(picked.get("repository_url") or ""), str(picked.get("path") or "")))
                     vd["repository_asset_kind"] = str(picked.get("asset_kind") or picked.get("kind") or "hero")
+                    vd["repository_visual_assets"] = [dict(asset) for asset in picked_assets[:3]]
                     vd["repository_source"] = str(picked.get("repository_url") or repository_source)
                     vd["public_hero_source"] = vd["repository_source"]
                     vd["repository_asset_status"] = "matched"
@@ -543,6 +552,7 @@ def render_reel(
                 else:
                     vd["public_hero_asset"] = ""
                     vd["public_hero_asset_path"] = ""
+                    vd["repository_visual_assets"] = []
                     vd["repository_source"] = ""
                     vd["public_hero_source"] = ""
                     vd["public_brand_icon_svg"] = ""
@@ -558,6 +568,17 @@ def render_reel(
                 asset_path = str(vd.get("public_hero_asset_path") or "")
                 if asset_path:
                     used_repository_asset_keys.add(repository_asset_key(selected_repo, asset_path))
+                current_assets = [asset for asset in (vd.get("repository_visual_assets") or []) if isinstance(asset, dict)]
+                if not current_assets:
+                    current_assets = [{
+                        "path": asset_path,
+                        "local_path": selected_path,
+                        "repository_url": selected_repo,
+                        "asset_key": repository_asset_key(selected_repo, asset_path),
+                        "asset_kind": str(vd.get("repository_asset_kind") or "hero"),
+                        "visual_role": "hero",
+                    }]
+                vd["repository_visual_assets"] = current_assets[:3]
                 vd["repository_visual_layer"] = True
             scene["visual_data"] = vd
         timeline["scenes"] = scenes
