@@ -1996,6 +1996,7 @@ def _start_async_render(
             "message": "Starting render…", "logs": [], "result": None,
             "timeline": timeline_value, "error": "",
             "started_at": time.time(), "stage_started_at": time.time(),
+            "last_update_at": time.time(), "completed_scenes": 0,
             "total_scenes": len(rows_from_timeline(timeline_value)),
         }
 
@@ -2004,6 +2005,7 @@ def _start_async_render(
             job = _ASYNC_RENDER_JOBS.get(job_id)
             if not job:
                 return
+            job["last_update_at"] = time.time()
             if progress is not None:
                 job["progress"] = min(100, max(0, int(progress)))
             if stage:
@@ -2018,9 +2020,13 @@ def _start_async_render(
                 job["audio_path"] = str(_kw["audio_path"])
                 job["audio_duration"] = _kw.get("audio_duration")
                 job["audio_status"] = _kw.get("audio_status")
+            for key in ("completed_scenes", "active_scene", "frame_current", "frame_total"):
+                if key in _kw:
+                    job[key] = _kw[key]
 
     def worker() -> None:
         try:
+            update("starting", 1, "Background render worker started")
             timeline = timeline_value
             stale = _blueprint_stale_reason(
                 timeline, topic_value, dur_value, notes_value, repository_value, public_sources
@@ -2087,12 +2093,17 @@ def _render_live_preview() -> None:
         live_rows = rows_from_timeline(live_timeline)
         total_scenes = int(job.get("total_scenes") or len(live_rows) or 0)
         job_started_at = float(job.get("started_at") or time.time())
-        rendered = sum(1 for i in range(1, total_scenes + 1) if first_frame(i, newer_than=job_started_at) is not None)
+        rendered = min(total_scenes, int(job.get("completed_scenes") or 0))
         pct = max(0, min(100, int(job.get("progress") or 0)))
         elapsed = max(0.0, time.time() - float(job.get("started_at") or time.time()))
         stage_label = _friendly_stage(str(job.get("stage") or ""))
         eta_txt = f"~{_fmt_clock(elapsed * (100 - pct) / pct)} left" if pct >= 6 else "estimating…"
         scenes_txt = f"{rendered}/{total_scenes} scenes rendered" if total_scenes else "preparing scenes…"
+        last_update_age = max(0.0, time.time() - float(job.get("last_update_at") or job_started_at))
+        stage_elapsed = max(0.0, time.time() - float(job.get("stage_started_at") or job_started_at))
+        frame_current = int(job.get("frame_current") or 0)
+        frame_total = int(job.get("frame_total") or 0)
+        active_scene = int(job.get("active_scene") or 0)
         audio_path = Path(str(job.get("audio_path") or ""))
         audio_ready = audio_path.is_file()
 
@@ -2114,19 +2125,35 @@ def _render_live_preview() -> None:
             f'<span>⏱ Elapsed <b>{_fmt_clock(elapsed)}</b></span>'
             f'<span>⏳ <b>{esc(eta_txt)}</b></span>'
             f'<span>🎞 <b>{esc(scenes_txt)}</b></span></div>'
+            '<div class="np-render-meta">'
+            f'<span>Stage time <b>{_fmt_clock(stage_elapsed)}</b></span>'
+            f'<span>Last update <b>{_fmt_clock(last_update_age)} ago</b></span>'
+            + (f'<span>Scene <b>{active_scene}/{total_scenes} · frame {frame_current}/{frame_total}</b></span>' if frame_total else '')
+            + '</div>'
             f'<div class="np-render-msg">{esc(str(job.get("message") or "Rendering your reel…"))}</div>'
             f'{audio_chip}'
             '</div>',
             unsafe_allow_html=True,
         )
-        if audio_ready:
-            st.audio(str(audio_path))
+        if last_update_age >= 180:
+            st.warning(f"No render update for {_fmt_clock(last_update_age)}. Current stage: {stage_label} ({_fmt_clock(stage_elapsed)}).")
+        elif audio_ready:
+            st.caption(f"Voice track ready · {esc(job.get('audio_status') or 'audio generated')}")
         if live_rows:
-            if rendered:
-                st.caption(f"Scene frames are streaming in live · {rendered}/{len(live_rows)} ready")
+            show_live_frames = st.toggle(
+                "Show live scene images (uses extra render time)",
+                value=False,
+                key=f"np_live_image_preview_{job_id}",
+            )
+            if show_live_frames:
+                st.caption(f"Live scene images · {rendered}/{len(live_rows)} scenes complete")
+                st.markdown(scene_gallery_html(live_rows, len(live_rows), None, frames_after=job_started_at), unsafe_allow_html=True)
             else:
-                st.caption("Scene frames will stream in here automatically as each scene finishes rendering.")
-            st.markdown(scene_gallery_html(live_rows, len(live_rows), None, frames_after=job_started_at), unsafe_allow_html=True)
+                st.caption(f"Live image previews are off for faster rendering · {rendered}/{len(live_rows)} scenes complete")
+        recent_logs = list(job.get("logs") or [])[-6:]
+        if recent_logs:
+            with st.expander("Recent render events", expanded=False):
+                st.code("\n".join(recent_logs), language="log")
         return
     if status == "error":
         st.error(str(job.get("error") or "Render failed"))
