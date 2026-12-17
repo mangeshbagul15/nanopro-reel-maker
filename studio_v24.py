@@ -561,11 +561,14 @@ def to_data_uri(path: Path, width: int = 360) -> Optional[str]:
         return None
 
 
-def first_frame(scene_idx: int) -> Optional[Path]:
+def first_frame(scene_idx: int, newer_than: Optional[float] = None) -> Optional[Path]:
     d = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"
     if not d.exists():
         return None
-    frames = sorted(d.glob("frame_*.*"))
+    frames = sorted(
+        p for p in d.glob("frame_*.*")
+        if newer_than is None or p.stat().st_mtime >= float(newer_than)
+    )
     return frames[int(len(frames) * 0.7)] if frames else None
 
 
@@ -581,11 +584,14 @@ def scene_preview_assets(
     start: float,
     end: float,
     video_path: Optional[Path],
+    frames_after: Optional[float] = None,
 ) -> Tuple[Optional[str], Optional[str]]:
     """Return poster and tiny MP4 data URIs, falling back to the final reel."""
-    frame = first_frame(scene_idx)
+    frame = first_frame(scene_idx, newer_than=frames_after)
     poster = to_data_uri(frame, width=300) if frame else None
-    source = _preview_video_path(video_path)
+    # During an active run never fall back to a previous reel: it would make
+    # stale footage look like the current render's progress.
+    source = video_path if frames_after is not None else _preview_video_path(video_path)
     if not source or end <= start:
         return poster, None
     cache_dir = OUTPUT_DIR / ".preview_cache"
@@ -724,6 +730,7 @@ def scene_gallery_html(
     rows: List[Dict[str, Any]],
     scene_count: int = 0,
     video_path: Optional[Path] = None,
+    frames_after: Optional[float] = None,
 ) -> str:
     """Render every scene keyframe inside a horizontal touch-scroll rail."""
     gallery_rows = list(rows or [])
@@ -737,7 +744,7 @@ def scene_gallery_html(
         start_sec = float(row.get("start_time", 0) or 0)
         end_sec = float(row.get("end_time") or (start_sec + float(row.get("duration", 0) or 0)))
         end = fmt(end_sec)
-        poster_uri, video_uri = scene_preview_assets(idx, start_sec, end_sec, video_path)
+        poster_uri, video_uri = scene_preview_assets(idx, start_sec, end_sec, video_path, frames_after=frames_after)
         title = trunc(row.get("title") or f"Scene {idx}", 48)
         if video_uri:
             image = (f'<video class="np-preview-video" muted playsinline loop preload="metadata"'
@@ -2079,7 +2086,8 @@ def _render_live_preview() -> None:
         live_timeline = job.get("timeline") or st.session_state.get("timeline")
         live_rows = rows_from_timeline(live_timeline)
         total_scenes = int(job.get("total_scenes") or len(live_rows) or 0)
-        rendered = sum(1 for i in range(1, total_scenes + 1) if first_frame(i) is not None)
+        job_started_at = float(job.get("started_at") or time.time())
+        rendered = sum(1 for i in range(1, total_scenes + 1) if first_frame(i, newer_than=job_started_at) is not None)
         pct = max(0, min(100, int(job.get("progress") or 0)))
         elapsed = max(0.0, time.time() - float(job.get("started_at") or time.time()))
         stage_label = _friendly_stage(str(job.get("stage") or ""))
@@ -2118,7 +2126,7 @@ def _render_live_preview() -> None:
                 st.caption(f"Scene frames are streaming in live · {rendered}/{len(live_rows)} ready")
             else:
                 st.caption("Scene frames will stream in here automatically as each scene finishes rendering.")
-            st.markdown(scene_gallery_html(live_rows, len(live_rows), None), unsafe_allow_html=True)
+            st.markdown(scene_gallery_html(live_rows, len(live_rows), None, frames_after=job_started_at), unsafe_allow_html=True)
         return
     if status == "error":
         st.error(str(job.get("error") or "Render failed"))
