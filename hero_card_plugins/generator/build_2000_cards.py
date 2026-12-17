@@ -16,6 +16,12 @@ OUT = ASSET_ROOT / "hero_cards"
 MANIFEST = ASSET_ROOT / "manifest.json"
 COMPONENT_ROOT = ROOT / "hero_card_plugins" / "components"
 Lottie_NAMES = ["packet_flow", "tick_success", "loading_ring", "alert_pulse", "mouse_click_ripple", "error_shake", "sync_spin", "pipeline_pulse"]
+VISUAL_BEATS = [
+    {"beat": 1, "type": "data_transfer", "label": "Data Transfer", "lottie_id": "packet_flow", "svg_id": "data_transfer_track"},
+    {"beat": 2, "type": "pipeline", "label": "Pipeline Processing", "lottie_id": "pipeline_pulse", "svg_id": "pipeline_steps"},
+    {"beat": 3, "type": "data_warehouse", "label": "Data Warehouse", "lottie_id": "loading_ring", "svg_id": "warehouse_vault"},
+    {"beat": 4, "type": "star_schema", "label": "Star Schema", "lottie_id": "sync_spin", "svg_id": "star_schema"},
+]
 ARCHETYPES = ["topology", "web_search_mock", "code_diff", "mouse_click_walkthrough", "error_trap", "tips_trick"]
 ACCENTS = ["#38BDF8", "#34D399", "#FBBF24", "#FB7185", "#A78BFA"]
 DOMAINS = {
@@ -66,6 +72,10 @@ def build_cards():
                 "palette": {"background": "#070B14", "surface": "#0B1220", "accent": pick(ACCENTS, key, 3), "text": "#FFFFFF"},
                 "safe_zone": {"top": 140, "bottom": 220, "left": 64, "right": 64, "aspect": "9:16"},
                 "animation": {"fps": 30, "loop": True, "seek": "window.seekToFrame(frameIdx, fps)"},
+                "visual_beats": [
+                    {**beat, "timing": {"start_ms": (beat["beat"] - 1) * 1800, "duration_ms": 1800}, "svg_path": f"data-engineer-assets/components/{beat['svg_id']}.svg", "lottie_path": f"data-engineer-assets/lottie/{beat['lottie_id']}.json"}
+                    for beat in VISUAL_BEATS
+                ],
                 "interaction": {"type": "mouse_click", "cue": "click to reveal next beat"},
                 "error_state": {"type": "error_trap", "copy": f"Watch the failure boundary in {topic}."},
                 "tip": {"type": "tips_trick", "copy": f"Do: make {topic} observable. Don't: hide the failure."},

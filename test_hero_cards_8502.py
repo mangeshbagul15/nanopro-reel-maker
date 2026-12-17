@@ -11,6 +11,7 @@ ASSET = ROOT / 'assets' / 'data-engineer-assets'
 CARD_DIR = ASSET / 'hero_cards'
 DOMAINS = {'git','api','data_engineer','bfsi','sql','python','aws','snowflake','airflow','data_modeling','data_analysis','ai_agentic','rag','claude','networking','data_warehouse','tips_tricks'}
 LOTTIE = {'packet_flow','tick_success','loading_ring','alert_pulse','mouse_click_ripple','error_shake','sync_spin','pipeline_pulse'}
+BEAT_TYPES = ['data_transfer', 'pipeline', 'data_warehouse', 'star_schema']
 
 def validate_records():
     cards = sorted(CARD_DIR.glob('np8502_*.json'))
@@ -28,6 +29,11 @@ def validate_records():
         assert (ROOT / 'assets' / rec['assets']['svg']).is_file(), rec['assets']['svg']
         assert (ROOT / 'assets' / rec['assets']['web_search']).is_file(), rec['assets']['web_search']
         assert rec['card_archetype'] in {'topology','web_search_mock','code_diff','mouse_click_walkthrough','error_trap','tips_trick'}
+        beats = rec.get('visual_beats') or []
+        assert [b.get('type') for b in beats] == BEAT_TYPES, f'{path.name}: invalid beat sequence'
+        for beat in beats:
+            assert (ROOT / 'assets' / beat['svg_path']).is_file(), beat['svg_path']
+            assert (ROOT / 'assets' / beat['lottie_path']).is_file(), beat['lottie_path']
     assert len(ids) == 2006
     assert any(a != b for a,b in zip(groups, groups[1:])), 'cooldown groups are not varied'
     return cards, ids

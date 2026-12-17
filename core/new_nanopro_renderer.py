@@ -3556,11 +3556,24 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     """
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
     hero_card = _local_hero_card(vd, str(vd.get("topic") or scene.get("title") or ""), scene_idx)
+    beat_rows = hero_card.get("visual_beats") if isinstance(hero_card.get("visual_beats"), list) else []
+    if beat_rows:
+        beat_index = int(vd.get("hero_beat_index", scene.get("_voice_beat_index", scene_idx - 1))) % len(beat_rows)
+        active_beat = beat_rows[beat_index]
+        vd = dict(vd)
+        vd["hero_beat_index"] = beat_index
+        vd["hero_beat_type"] = str(active_beat.get("type") or "pipeline")
+        vd["hero_beat_label"] = str(active_beat.get("label") or "")
+        vd["hero_beat_svg"] = str(active_beat.get("svg_path") or "")
+        vd["hero_beat_lottie"] = str(active_beat.get("lottie_path") or "")
     if not vd.get("lottie_asset"):
         vd = dict(vd)
-        vd["lottie_asset"] = str((hero_card.get("animation") or {}).get("lottie") or "")
-        vd["lottie_svg_fallback"] = str((hero_card.get("animation") or {}).get("svg_fallback") or "")
+        vd["lottie_asset"] = str(vd.get("hero_beat_lottie") or (hero_card.get("animation") or {}).get("lottie") or "")
+        vd["lottie_svg_fallback"] = str(vd.get("hero_beat_svg") or (hero_card.get("animation") or {}).get("svg_fallback") or "")
         vd["hero_card_id"] = str(hero_card.get("id") or "")
+    if beat_rows:
+        vd["lottie_asset"] = str(vd.get("hero_beat_lottie") or vd.get("lottie_asset") or "")
+        vd["lottie_svg_fallback"] = str(vd.get("hero_beat_svg") or vd.get("lottie_svg_fallback") or "")
     meta = vd.get("palette_meta") if isinstance(vd.get("palette_meta"), dict) else {}
     raw_palette = vd.get("palette") if isinstance(vd.get("palette"), list) else []
     palette = list(raw_palette) + ["#070A12", "#111827", "#38BDF8", "#A855F7", "#22D3EE"]
@@ -3639,6 +3652,63 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         )
     finally:
         _STYLE_3D_CTX.reset(style_tok)
+
+
+def _render_hero_beat_visual(
+    img: Image.Image,
+    beat_type: str,
+    beat_svg: Optional[str],
+    phase: float,
+    width: int,
+    height: int,
+    accents: tuple[tuple[int, int, int], ...],
+) -> Image.Image:
+    """Compose one direct-use beat visual, with a local SVG plus deterministic motion.
+
+    The four beat types intentionally have different visual grammar: a moving track,
+    sequential stages, a storage vault, and a hub-and-spoke star schema.
+    """
+    panel_w, panel_h = int(width * 0.82), int(height * 0.27)
+    panel = _raster_svg(beat_svg, panel_w, panel_h, strip_text=False) if beat_svg else None
+    out = img.convert("RGBA")
+    if panel is not None:
+        out.alpha_composite(panel, ((width - panel.width) // 2, int(height * 0.38)))
+    layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    color = accents[0] if accents else (56, 189, 248)
+    green = accents[1] if len(accents) > 1 else (52, 211, 153)
+    y = int(height * 0.515)
+    left, right = int(width * 0.18), int(width * 0.82)
+    if beat_type == "data_transfer":
+        draw.line((left, y, right, y), fill=(*color, 215), width=max(4, width // 180))
+        for idx in range(4):
+            t = (phase * 1.15 + idx * 0.23) % 1.0
+            x = int(left + (right - left) * t)
+            r = max(5, width // 85)
+            draw.ellipse((x-r, y-r, x+r, y+r), fill=(*green, 245))
+    elif beat_type == "pipeline":
+        points = [int(width * (0.22 + i * 0.19)) for i in range(4)]
+        for i, x in enumerate(points):
+            focused = ((phase * 4.0) % 4.0) >= i and ((phase * 4.0) % 4.0) < i + 1
+            fill = green if focused else color
+            draw.rounded_rectangle((x-42, y-28, x+42, y+28), radius=12, outline=(*fill, 230), width=5)
+    elif beat_type == "data_warehouse":
+        cx = width // 2
+        for i in range(3):
+            yy = int(height * (0.46 + i * 0.055))
+            draw.ellipse((cx-int(width*.18), yy-18, cx+int(width*.18), yy+18), outline=(*color, 190), width=4)
+        draw.line((cx-int(width*.18), int(height*.46), cx-int(width*.18), int(height*.57)), fill=(*green, 190), width=4)
+        draw.line((cx+int(width*.18), int(height*.46), cx+int(width*.18), int(height*.57)), fill=(*green, 190), width=4)
+    elif beat_type == "star_schema":
+        cx, cy = width // 2, int(height * .515)
+        for i in range(5):
+            import math as _math
+            angle = 2 * _math.pi * i / 5 - _math.pi / 2
+            x, yy = cx + int(width*.25*_math.cos(angle)), cy + int(height*.12*_math.sin(angle))
+            draw.line((cx, cy, x, yy), fill=(*color, 210), width=4)
+            draw.ellipse((x-16, yy-16, x+16, yy+16), outline=(*green, 230), width=4)
+        draw.ellipse((cx-34, cy-34, cx+34, cy+34), fill=(*color, 190), outline=(255,255,255,235), width=4)
+    return Image.alpha_composite(out, layer)
 
 
 def _render_topic_stage(
@@ -3738,6 +3808,12 @@ def _render_topic_stage(
             y = int(y1 + (y2 - y1) * t)
             r = max(6, int(width * .008))
             d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255))
+
+    beat_type = str(vd.get("hero_beat_type") or "").strip().lower()
+    beat_svg = str(vd.get("hero_beat_svg") or "").strip() or None
+    if beat_type in {"data_transfer", "pipeline", "data_warehouse", "star_schema"}:
+        img = _render_hero_beat_visual(img, beat_type, beat_svg, phase, width, height, accents)
+        d = ImageDraw.Draw(img)
 
     count = min(4, len(node_labels))
     active_step = max(0, min(count - 1, int(scene.get("_voice_beat_index", (scene_idx - 1) % max(1, count)))))
