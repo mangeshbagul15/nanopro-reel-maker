@@ -1957,7 +1957,21 @@ def _active_render_job() -> Optional[Dict[str, Any]]:
         return None
     with _ASYNC_RENDER_LOCK:
         job = _ASYNC_RENDER_JOBS.get(job_id)
-        return dict(job) if job else None
+        if job:
+            return dict(job)
+    try:
+        return json.loads((OUTPUT_DIR / ".render_jobs" / f"{job_id}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _persist_render_job(job_id: str, job: Dict[str, Any]) -> None:
+    job_dir = OUTPUT_DIR / ".render_jobs"
+    job_dir.mkdir(parents=True, exist_ok=True)
+    target = job_dir / f"{job_id}.json"
+    temp = target.with_suffix(".tmp")
+    temp.write_text(json.dumps(job, ensure_ascii=False, default=str), encoding="utf-8")
+    temp.replace(target)
 
 
 def _start_async_render(
@@ -1999,6 +2013,7 @@ def _start_async_render(
             "last_update_at": time.time(), "completed_scenes": 0,
             "total_scenes": len(rows_from_timeline(timeline_value)),
         }
+        _persist_render_job(job_id, _ASYNC_RENDER_JOBS[job_id])
 
     def update(stage: str = "", progress: Optional[int] = None, message: str = "", **_kw: Any) -> None:
         with _ASYNC_RENDER_LOCK:
@@ -2023,6 +2038,7 @@ def _start_async_render(
             for key in ("completed_scenes", "active_scene", "frame_current", "frame_total"):
                 if key in _kw:
                     job[key] = _kw[key]
+            _persist_render_job(job_id, job)
 
     def worker() -> None:
         try:
@@ -2066,11 +2082,15 @@ def _start_async_render(
             with _ASYNC_RENDER_LOCK:
                 job = _ASYNC_RENDER_JOBS[job_id]
                 job.update(status="done", progress=100, stage="done", message="Reel ready", result=result, timeline=timeline)
+                job["last_update_at"] = time.time()
+                _persist_render_job(job_id, job)
         except Exception as exc:  # noqa: BLE001
             with _ASYNC_RENDER_LOCK:
                 job = _ASYNC_RENDER_JOBS.get(job_id)
                 if job:
                     job.update(status="error", stage="error", error=f"{type(exc).__name__}: {exc}", message="Render failed")
+                    job["last_update_at"] = time.time()
+                    _persist_render_job(job_id, job)
 
     threading.Thread(target=worker, name=f"nanopro-render-{job_id}", daemon=True).start()
     return job_id
@@ -2084,6 +2104,11 @@ def _render_live_preview() -> None:
         return
     with _ASYNC_RENDER_LOCK:
         job = dict(_ASYNC_RENDER_JOBS.get(job_id) or {})
+        if not job:
+            try:
+                job = json.loads((OUTPUT_DIR / ".render_jobs" / f"{job_id}.json").read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                job = {}
         job["logs"] = list(job.get("logs") or [])
     if not job:
         return
@@ -2689,7 +2714,7 @@ with right:
     rendered_count = int(result.get("scenes", 0) or 0) if isinstance(result, dict) else 0
     gallery_rows = rows or []
     result_video = Path(str(result.get("video_path"))) if not _render_running and isinstance(result, dict) and result.get("video_path") and Path(str(result.get("video_path"))).exists() else None
-    has_rendered_frames = bool(result_video) and not _render_running and not _render_running
+    has_rendered_frames = bool(result_video)
 
     st.markdown('<div class="np-card"><div class="np-head"><span>9:16 Scene Preview Gallery</span>'
                 '<span class="head-icons" style="color:#8da0bd">🎞</span></div>',
