@@ -3593,7 +3593,13 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     if style_variant not in STYLE_VARIANTS:
         style_variant = STYLE_VARIANTS[(scene_idx - 1) % len(STYLE_VARIANTS)]
     node_labels = [str((b.get("label") if isinstance(b, dict) else b) or "").strip() for b in (vd.get("blocks") or [])]
-    node_labels = [x for x in node_labels if x][:4] or ["Input", "Process", "Verify", "Output"]
+    supplied_flow = vd.get("data_flow") if isinstance(vd.get("data_flow"), dict) else {}
+    for node in supplied_flow.get("nodes") or vd.get("nodes") or []:
+        if isinstance(node, dict):
+            label = str(node.get("label") or node.get("title") or node.get("name") or "").strip()
+            if label:
+                node_labels.append(label)
+    node_labels = list(dict.fromkeys(label for label in node_labels if label))[:6] or ["Input", "Process", "Verify", "Output"]
     p = float(progress)
     phase = (p + scene_idx * 0.11) % 1.0
     style_tok = _STYLE_3D_CTX.set(str(vd.get("style_3d_family") or "claymorphism"))
@@ -3794,16 +3800,39 @@ def _render_topic_stage(
             if not isinstance(plugin_slots, Mapping):
                 raise TypeError("plugin_slots must be a JSON object")
             plugin_slots = dict(plugin_slots)
-            if "word_timestamps" not in plugin_slots:
-                plugin_slots["word_timestamps"] = scene.get("word_timestamps") or vd.get("word_timestamps") or []
-            if "animation_beats" not in plugin_slots:
-                plugin_slots["animation_beats"] = scene.get("animation_beats") or scene.get("beats") or []
+            # Blueprint plugin slots are created before audio exists. Replace
+            # their empty/stale timing with the measured words for this scene.
+            # Plugin clocks are scene-local, while the Whisper timestamps are
+            # reel-global, so translate them before seeking each plugin frame.
+            scene_start = _safe_float(scene.get("start_time"), 0.0)
+            source_words = scene.get("_scene_words") or scene.get("word_timestamps") or vd.get("word_timestamps") or []
+            local_words = []
+            if isinstance(source_words, list):
+                for source_word in source_words:
+                    if not isinstance(source_word, Mapping):
+                        continue
+                    word = dict(source_word)
+                    start_sec = _safe_float(word.get("start"), scene_start) - scene_start
+                    end_sec = _safe_float(word.get("end"), scene_start) - scene_start
+                    word.pop("start_ms", None)
+                    word.pop("end_ms", None)
+                    word["start"] = max(0.0, start_sec)
+                    word["end"] = max(word["start"] + 0.001, end_sec)
+                    word["start_ms"] = round(word["start"] * 1000.0, 3)
+                    word["end_ms"] = round(word["end"] * 1000.0, 3)
+                    local_words.append(word)
+            plugin_slots["word_timestamps"] = local_words
+            plugin_slots["animation_beats"] = scene.get("beats") or scene.get("animation_beats") or plugin_slots.get("animation_beats") or []
             elapsed_ms = 1000.0 * _safe_float(
                 scene.get("_elapsed_sec"), p * max(.05, _safe_float(scene.get("duration"), 1.0))
             )
             duration_ms = 1000.0 * max(.05, _safe_float(scene.get("audio_duration_sec"), _safe_float(scene.get("duration"), 1.0)))
             theme_hex = tuple("#%02X%02X%02X" % tuple(int(v) for v in col) for col in (a1, a2))
-            active_word_index = scene.get("_active_word_index", scene.get("_word_index"))
+            local_elapsed = elapsed_ms / 1000.0
+            active_word_index = next((
+                index for index, word in enumerate(local_words)
+                if float(word.get("start", 0.0)) <= local_elapsed <= float(word.get("end", 0.0))
+            ), -1)
             plugin_frame = render_plugin_frame(
                 plugin_renderer_id, plugin_slots, elapsed_ms, duration_ms,
                 theme=theme_hex,

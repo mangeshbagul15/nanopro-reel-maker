@@ -83,6 +83,20 @@ def _words(scene: Mapping[str, Any]) -> list[Dict[str, Any]]:
     return [dict(x) for x in raw if isinstance(x, Mapping)][:100]
 
 
+def _relationship_graph_kind(scene: Mapping[str, Any]) -> str:
+    """Identify common data-model structures before broad keyword rules fire."""
+    text = _text(scene)
+    if re.search(r"\bstar schema\b|\bfact table\b.{0,80}\bdimension", text) or re.search(r"\bdimension\b.{0,80}\bfact table\b", text):
+        return "star_schema"
+    if re.search(r"\bscd\s*(?:type\s*)?2\b|slowly changing dimension.{0,50}(?:type\s*)?2|\btype 2\b.{0,50}(?:history|version|dimension|row)", text):
+        return "scd_type_2"
+    if re.search(r"\bscd\s*(?:type\s*)?1\b|slowly changing dimension.{0,50}(?:type\s*)?1|\btype 1\b.{0,50}(?:overwrite|dimension|history)", text):
+        return "scd_type_1"
+    if "snowflake schema" in text or "normalized dimension" in text:
+        return "snowflake_schema"
+    return ""
+
+
 def _beats(scene: Mapping[str, Any]) -> list[Dict[str, Any]]:
     raw = scene.get("animation_beats") or scene.get("beats") or []
     return [dict(x) for x in raw if isinstance(x, Mapping)][:20]
@@ -91,6 +105,9 @@ def _beats(scene: Mapping[str, Any]) -> list[Dict[str, Any]]:
 def _candidate(scene: Mapping[str, Any]) -> Tuple[Optional[str], str]:
     text = _text(scene)
     data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    graph_kind = _relationship_graph_kind(scene)
+    if graph_kind in {"star_schema", "snowflake_schema", "scd_type_1", "scd_type_2"}:
+        return "dynamic_architecture_diagram", "architecture_flow"
     declared = str(scene.get("visual_grammar") or data.get("visual_grammar") or "").strip().lower().replace("-", "_")
     declared_map = {
         "architecture": ("dynamic_architecture_diagram", "architecture_flow"),
@@ -136,6 +153,46 @@ def _slots(scene: Mapping[str, Any], adapter: str) -> Dict[str, Any]:
         for edge in flow.get("edges") or data.get("edges") or []:
             if isinstance(edge, Mapping):
                 edges.append({"from": str(edge.get("from") or ""), "to": str(edge.get("to") or ""), "label": str(edge.get("label") or edge.get("kind") or "")[:60]})
+        graph_kind = _relationship_graph_kind(scene)
+        if graph_kind == "star_schema":
+            fact = next((node for node in nodes if "fact" in node["title"].lower()), None)
+            dimensions = [node for node in nodes if node is not fact and "dimension" in (node["title"] + " " + node["subtitle"]).lower()]
+            if fact is None:
+                fact = {"id": "fact", "title": "Fact table", "subtitle": "orders · payment · delivery", "column": 1}
+            if not dimensions:
+                labels = [value for value in blocks if any(term in value.lower() for term in ("customer", "product", "date", "address", "category"))]
+                dimensions = [
+                    {"id": f"dim-{index + 1}", "title": value if "dimension" in value.lower() else f"{value} dimension", "subtitle": "descriptive history", "column": 0 if index % 2 == 0 else 2}
+                    for index, value in enumerate(labels[:4])
+                ]
+            if not dimensions:
+                dimensions = [
+                    {"id": "dim-customer", "title": "Customer dimension", "subtitle": "address · segment", "column": 0},
+                    {"id": "dim-product", "title": "Product dimension", "subtitle": "category · brand", "column": 2},
+                    {"id": "dim-date", "title": "Date dimension", "subtitle": "day · month · year", "column": 0},
+                ]
+            nodes = [fact, *dimensions[:4]]
+            edges = [{"from": fact["id"], "to": dimension["id"], "label": "foreign key"} for dimension in dimensions[:4]]
+        elif graph_kind == "scd_type_2":
+            nodes = [
+                {"id": "current", "title": "Current customer row", "subtitle": "valid_to = open", "column": 0},
+                {"id": "close", "title": "Expire old version", "subtitle": "set valid_to", "column": 1},
+                {"id": "insert", "title": "Insert new version", "subtitle": "new surrogate key", "column": 2},
+            ]
+            edges = [{"from": "current", "to": "close", "label": "attribute changed"}, {"from": "close", "to": "insert", "label": "preserve history"}]
+        elif graph_kind == "scd_type_1":
+            nodes = [
+                {"id": "old", "title": "Existing dimension row", "subtitle": "old attribute", "column": 0},
+                {"id": "overwrite", "title": "Overwrite in place", "subtitle": "latest value only", "column": 1},
+            ]
+            edges = [{"from": "old", "to": "overwrite", "label": "no history retained"}]
+        elif graph_kind == "snowflake_schema":
+            nodes = [
+                {"id": "fact", "title": "Fact table", "subtitle": "measures + keys", "column": 0},
+                {"id": "dimension", "title": "Dimension", "subtitle": "descriptive fields", "column": 1},
+                {"id": "subdimension", "title": "Normalized lookup", "subtitle": "shared attributes", "column": 2},
+            ]
+            edges = [{"from": "fact", "to": "dimension", "label": "join"}, {"from": "dimension", "to": "subdimension", "label": "extra join"}]
         if not edges:
             edges = [{"from": nodes[i]["id"], "to": nodes[i + 1]["id"], "label": "next step"} for i in range(len(nodes) - 1)]
         return {**common, "nodes": nodes, "edges": edges[:24]}

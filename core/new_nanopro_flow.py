@@ -94,15 +94,20 @@ def rebuild_audio_timeline(scenes: Sequence[Mapping[str, Any]], audio_duration_s
 
 
 def normalize_word_timestamps(words: Sequence[Mapping[str, Any]], scenes: Sequence[Mapping[str, Any]], epsilon: float = 0.001) -> List[Dict[str, Any]]:
-    """Clamp words to scene bounds and ensure every word starts after the prior word ends."""
+    """Clamp chronological words to the nearest scene and keep their audio order."""
     bounds = [(int(s.get("scene_id", i + 1)), _num(s.get("start_time")), _num(s.get("end_time"))) for i, s in enumerate(scenes)]
     out: List[Dict[str, Any]] = []
     previous_end = 0.0
-    for raw in words:
-        word = dict(raw)
+    ordered_words = sorted((dict(raw) for raw in words), key=lambda item: (_num(item.get("start")), _num(item.get("end"))))
+    for word in ordered_words:
         original_start = _num(word.get("start"))
         match = next(((sid, lo, hi) for sid, lo, hi in bounds if lo - epsilon <= original_start <= hi + epsilon), None)
-        scene_id, start, end = match if match else ((bounds[0] if bounds else (None, 0.0, max(original_start + 0.01, _num(word.get("end"))))) if bounds else (None, 0.0, max(original_start + 0.01, _num(word.get("end")))))
+        if match is None and bounds:
+            def distance_to_scene(bound: Tuple[int, float, float]) -> float:
+                _, lo, hi = bound
+                return lo - original_start if original_start < lo else (original_start - hi if original_start > hi else 0.0)
+            match = min(bounds, key=distance_to_scene)
+        scene_id, start, end = match if match else (None, 0.0, max(original_start + 0.01, _num(word.get("end"))))
         raw_end = max(original_start + epsilon, _num(word.get("end"), original_start + epsilon))
         new_start = max(start, previous_end + epsilon, original_start)
         new_start = min(new_start, max(start, end - epsilon))
@@ -1067,7 +1072,7 @@ def _llm_plan_scenes(
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
         "- semantic_visual_brief: REQUIRED, 1 concise sentence naming the exact objects, action, and relationship to draw for this narration beat. Use concrete scene terms (for example: GPS pings enter a Kafka topic, Spark groups them into a 30-second event-time window, and a surge alert updates). Do not use generic business art.\n"
         "- scene_intent and visual_grammar: classify the exact teaching beat and choose the most explanatory grammar; these are semantic labels, not art styles. Never use one grammar for the whole reel.\n"
-        "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming concrete concepts on screen.\n"
+        "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming distinct, concrete concepts on screen; avoid reusing generic labels across scenes.\n"
         "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
         "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
         "- hero_card_plugin: OPTIONAL object {renderer_id, slots}; choose a discovered adapter only when it best explains this exact scene, vary selection scene-by-scene, and populate slots matching that adapter's input_schema. The local semantic planner will safely repair omitted choices, so never invent renderer IDs.\n"
@@ -1076,7 +1081,7 @@ def _llm_plan_scenes(
         "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
         "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
         "- beats: 2 to 4 substeps; each trigger_text must quote a short phrase that occurs in the spoken narration.\n"
-        "- data_flow: OPTIONAL — include ONLY on pipeline/flow scenes, omit on hook, compare, log, or summary scenes.\n"
+        "- data_flow: REQUIRED when this narration explains a relationship, topology, schema, sequence, pipeline, or transformation. Include 3-6 scene-specific nodes and labeled edges; show hubs, branches, joins, parent-child links, or before→after transitions when the words describe them. Omit only when the scene is a pure hook, code-only card, or takeaway with no relationships.\n"
         "- Keep all on-screen text (title/subtitle/blocks/code_line) in crisp English. Summary blocks must be technical takeaways (never Like/Follow/Share).\n"
         "JSON only."
     )
@@ -1352,20 +1357,30 @@ def align_scene_beats(scene: Mapping[str, Any], word_timestamps: Sequence[Mappin
     start = _num(scene.get("start_time"), 0.0)
     duration = max(.05, _num(scene.get("audio_duration_sec"), _num(scene.get("duration"), 2.0)))
     words = [w for w in word_timestamps if start - .1 <= _num(w.get("start"), start) <= start + duration + .1]
-    def clean(value: Any) -> str:
-        return "".join(ch for ch in str(value or "").lower() if ch.isalnum() or "\u0900" <= ch <= "\u097f")
+    def tokens(value: Any) -> List[str]:
+        return [part for part in re.findall(r"[a-z0-9]+|[\u0900-\u097f]+", str(value or "").lower()) if part]
     starts: List[float] = []
     cursor = 0
     for idx, beat in enumerate(beats):
-        key = clean(beat.get("trigger_text") or beat.get("focus_id"))
+        key_tokens = tokens(beat.get("trigger_text") or beat.get("callout_text") or beat.get("focus_id"))
         found = None
-        if key:
-            for wi in range(cursor, len(words)):
-                token = clean(words[wi].get("word") or words[wi].get("text"))
-                if token and (key in token or token in key):
-                    found = max(0.0, min(duration, _num(words[wi].get("start"), start) - start))
-                    cursor = wi + 1
-                    break
+        # Match a phrase across consecutive recognized words. Substring matching
+        # used to let common one-letter words trigger an unrelated visual beat.
+        for wi in range(cursor, len(words)):
+            spoken_tokens = tokens(words[wi].get("word") or words[wi].get("text"))
+            if not spoken_tokens:
+                continue
+            candidate = spoken_tokens[0]
+            phrase = next((
+                key_tokens[ki:ki + len(spoken_tokens)]
+                for ki in range(max(0, len(key_tokens) - len(spoken_tokens) + 1))
+                if key_tokens[ki:ki + len(spoken_tokens)] == spoken_tokens
+            ), None)
+            exact_single = len(spoken_tokens) == 1 and len(candidate) >= 4 and candidate in key_tokens
+            if phrase is not None or exact_single:
+                found = max(0.0, min(duration, _num(words[wi].get("start"), start) - start))
+                cursor = wi + 1
+                break
         starts.append(found if found is not None else duration * idx / max(1, len(beats)))
     starts[0] = 0.0
     min_step = min(.16, duration / max(2.0, len(starts) * 2.2))
@@ -2251,8 +2266,6 @@ def generate_new_timeline(
             # animation layout with one repeated icon-card mode.
             if repository_source:
                 hero_data["repository_visual_layer"] = True
-            else:
-                hero_data["visual_mode"] = "public_hero_all"
             hero_data["public_hero_label"] = "REPOSITORY HERO CARD"
             hero_data["public_hero_source"] = "https://github.com/themesberg/flowbite-illustrations | https://github.com/antvis/Infographic | https://github.com/tabler/tabler-icons"
             semantic_query = build_scene_asset_query(scene, text)
@@ -2263,9 +2276,23 @@ def generate_new_timeline(
                     scene.get("semantic_visual_brief"), hero_data.get("semantic_visual_brief"),
                 )
             ).strip() or semantic_query
+            # Without a configured GitHub repository, don't turn on the generic
+            # public-hero fallback. It repeats stock artwork across scenes and
+            # hides the topic-specific native composition.
+            if not repository_source:
+                hero_data["repository_visual_layer"] = False
+                hero_data["repository_asset_status"] = "native_fallback"
+                hero_data["public_hero_asset"] = ""
+                hero_data["public_hero_asset_path"] = ""
+                hero_data["public_hero_source"] = ""
+                hero_data["public_hero_label"] = ""
+                hero_data["public_brand_icon_svg"] = ""
+                hero_data["public_brand_icon_id"] = ""
+                hero_data["public_brand_icon_label"] = ""
+                continue
             icon_item = choose_public_icon(icon_query, scene_index, exclude_paths=used_public_icon_paths)
             icon_path = str(icon_item.get("path") or "")
-            if icon_path and not repository_source:
+            if icon_path:
                 used_public_icon_paths.add(icon_path)
             hero_data["public_brand_icon_svg"] = icon_path
             hero_data["public_brand_icon_id"] = str(icon_item.get("id") or "server")
