@@ -5488,6 +5488,19 @@ def render_new_scene_frames(
     body_font = _font(max(18, int(width * 0.022)))
     small_font = _font(max(14, int(width * 0.016)))
     frames: List[Path] = []
+    # These assets are static for the whole scene. Rebuilding the background
+    # gradient and reopening the reference image for every frame scales this
+    # setup work by duration * FPS (1,260 times for a 42s reel at 30 FPS).
+    reference_path = str(data.get("reference_asset") or "")
+    reference = _reference_image(reference_path) if reference_path else None
+    is_banking_vector = str(data.get("topic_family") or "") == "banking_data_engineering"
+    base_gradient = None
+    if reference is None and not is_banking_vector:
+        base_gradient = Image.new("RGB", (width, height), (6, 15, 29))
+        gradient_draw = ImageDraw.Draw(base_gradient)
+        for y in range(height):
+            mix = y / max(1, height - 1)
+            gradient_draw.line((0, y, width, y), fill=(7, int(17 + 14 * mix), int(34 + 23 * mix)))
 
     def _finish(img_obj: Image.Image, target: Path) -> None:
         """Persist a composed frame, substituting a fallback if the write fails."""
@@ -5503,19 +5516,12 @@ def render_new_scene_frames(
         try:
             p = frame_no / max(1, count - 1)
             zoom = zoom_a + (zoom_b - zoom_a) * (0.5 - 0.5 * math.cos(math.pi * p))
-            reference_path = str(data.get("reference_asset") or "")
-            reference = _reference_image(reference_path) if reference_path else None
-            is_banking_vector = str(data.get("topic_family") or "") == "banking_data_engineering"
             if is_banking_vector:
                 img = _banking_3d_canvas(scene, p, scene_idx, total_scenes, width, height)
             elif reference is not None:
                 img = _reference_canvas(reference, width, height, p, focus)
             else:
-                img = Image.new("RGB", (width, height), (6, 15, 29))
-                # Cohesive canvas gradient for the generic mode.
-                for y in range(height):
-                    mix = y / max(1, height - 1)
-                    ImageDraw.Draw(img).line((0, y, width, y), fill=(7, int(17 + 14 * mix), int(34 + 23 * mix)))
+                img = base_gradient.copy()
             if is_banking_vector:
                 _finish(img, target)
                 continue

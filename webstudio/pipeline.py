@@ -445,6 +445,7 @@ def render_reel(
     vocal_eq: Optional[bool] = None,
 ) -> Dict[str, Any]:
     t0 = time.perf_counter()
+    stage_timings: Dict[str, float] = {}
     scenes = [dict(sc) for sc in timeline.get("scenes", [])]
     if not scenes:
         raise ValueError("No scenes found in the blueprint. Generate a blueprint first.")
@@ -536,6 +537,7 @@ def render_reel(
     out_h = int(round(fmt_spec["height"] * res_scale))
 
     # --- 1. Voiceover + word alignment --------------------------------------
+    voice_started = time.perf_counter()
     emit(stage="voice", progress=20, message="Synthesizing voiceover & word-level timestamps...")
     _dur_mode = str(timeline.get("duration_mode") or (timeline.get("meta_director") or {}).get("duration_mode") or "auto").lower()
     _preset = CREATOR_DELIVERY_PRESETS.get(str(voice_delivery or "punchy_creator"), CREATOR_DELIVERY_PRESETS["punchy_creator"])
@@ -572,13 +574,14 @@ def render_reel(
         audio_duration,
     )
     word_timestamps = normalize_word_timestamps(word_timestamps, aligned_scenes)
+    stage_timings["voice_and_word_sync"] = round(time.perf_counter() - voice_started, 2)
     emit(
         stage="voice",
         progress=40,
         message=(
-            f"Voice ready · {audio_duration:.1f}s · {len(word_timestamps)} words aligned · {audio_status}"
+            f"Voice ready · {audio_duration:.1f}s · {len(word_timestamps)} words aligned · {audio_status} · {stage_timings['voice_and_word_sync']:.1f}s elapsed"
             if audio_ok
-            else "⚠️ Voiceover track is silent — check TTS connectivity/keys"
+            else f"⚠️ Voiceover track is silent — check TTS connectivity/keys · {stage_timings['voice_and_word_sync']:.1f}s elapsed"
         ),
         audio_path=str(audio_path),
         audio_duration=round(audio_duration, 2),
@@ -599,6 +602,7 @@ def render_reel(
         aligned_scenes[i]["beats"] = sc["beats"]
 
     # --- 3. Pre-render visual QA -> corrected, validated story JSON ----------
+    qa_started = time.perf_counter()
     emit(stage="visual_qa", progress=41, message="Rendering low-cost scene previews for visual/voice timing QA...")
     try:
         preview_sheet = _build_visual_preview_sheet(aligned_scenes, word_timestamps)
@@ -626,6 +630,8 @@ def render_reel(
         visual_qa["story_json_validated"] = False
         emit(stage="visual_qa", progress=42, message=f"Visual QA not completed ({qa_raw.get('reason', 'review unavailable')}); continuing with original plan")
     timeline["visual_qa"] = visual_qa
+    stage_timings["visual_qa"] = round(time.perf_counter() - qa_started, 2)
+    emit(stage="visual_qa", progress=42, message=f"Visual QA stage finished · {stage_timings['visual_qa']:.1f}s")
     if preview_sheet is not None:
         shutil.rmtree(preview_sheet.parent, ignore_errors=True)
     # --- 4. Render continuous 9:16 final frames ------------------------------
@@ -633,6 +639,8 @@ def render_reel(
         shutil.rmtree(old_dir, ignore_errors=True)
     frame_dirs = [OUTPUT_DIR / f"scene_{i + 1:02d}_frames" for i in range(total_scenes)]
     scene_fallbacks: List[int] = []
+    scene_render_times: Dict[int, float] = {}
+    frames_started = time.perf_counter()
     emit(stage="frames", progress=43, message=f"Rendering {total_scenes} scenes @ {fps} FPS...")
 
     ass_active = str(caption_style or "karaoke_pop").strip().lower() != "off"
@@ -647,6 +655,7 @@ def render_reel(
 
     def _render_one(item):
         idx, sc_item, sc_words = item
+        scene_started = time.perf_counter()
         try:
             render_new_scene_frames(
                 sc_item,
@@ -673,7 +682,9 @@ def render_reel(
                 fps=fps, res_scale=res_scale, frame_ext=frame_ext, note="scene recovery",
             )
             used_fb = True
-        return idx, used_fb
+        elapsed = time.perf_counter() - scene_started
+        frame_count = sum(1 for _ in frame_dirs[idx].glob("frame_*.*"))
+        return idx, used_fb, elapsed, frame_count
 
     workers = min(4, total_scenes, max(1, (os.cpu_count() or 2)))
     if workers > 1:
@@ -681,21 +692,27 @@ def render_reel(
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futs = [pool.submit(_render_one, item) for item in scene_inputs]
             for fut in as_completed(futs):
-                idx, used_fb = fut.result()
+                idx, used_fb, scene_elapsed, frame_count = fut.result()
+                scene_render_times[idx + 1] = round(scene_elapsed, 2)
                 if used_fb:
                     scene_fallbacks.append(idx + 1)
                 done_count += 1
                 pct = 43 + int(37 * done_count / max(1, total_scenes))
-                emit(stage="frames", progress=pct, message=f"Rendered {done_count}/{total_scenes} scenes")
+                rate = frame_count / max(0.01, scene_elapsed)
+                emit(stage="frames", progress=pct, message=f"Rendered scene {idx + 1}/{total_scenes} · {frame_count} frames in {scene_elapsed:.1f}s ({rate:.1f} fps throughput)")
         scene_fallbacks.sort()
     else:
         for item in scene_inputs:
-            idx, used_fb = _render_one(item)
+            idx, used_fb, scene_elapsed, frame_count = _render_one(item)
+            scene_render_times[idx + 1] = round(scene_elapsed, 2)
             if used_fb:
                 scene_fallbacks.append(idx + 1)
             pct = 43 + int(37 * (idx + 1) / max(1, total_scenes))
-            emit(stage="frames", progress=pct, message=f"Rendered scene {idx + 1}/{total_scenes}")
+            rate = frame_count / max(0.01, scene_elapsed)
+            emit(stage="frames", progress=pct, message=f"Rendered scene {idx + 1}/{total_scenes} · {frame_count} frames in {scene_elapsed:.1f}s ({rate:.1f} fps throughput)")
 
+    stage_timings["frame_rendering"] = round(time.perf_counter() - frames_started, 2)
+    stage_timings["slowest_scene_render"] = max(scene_render_times.values(), default=0.0)
     if scene_fallbacks:
         emit(
             stage="frames",
@@ -704,6 +721,7 @@ def render_reel(
         )
 
     # --- 5. Captions + SFX + MP4 encode -------------------------------------
+    encode_started = time.perf_counter()
     enc_label = active_encoder_label(spec)
     emit(
         stage="encode",
@@ -741,8 +759,9 @@ def render_reel(
         export_spec=spec,
         watermark=brand,
     )
+    stage_timings["final_encoding"] = round(time.perf_counter() - encode_started, 2)
     used_encoder = last_encoder_label() or enc_label
-    emit(stage="encode", progress=100, message=f"Reel ready in {time.perf_counter() - t0:.1f}s · {used_encoder}")
+    emit(stage="encode", progress=100, message=f"Reel ready in {time.perf_counter() - t0:.1f}s · encode {stage_timings['final_encoding']:.1f}s · {used_encoder}")
 
     timeline["scenes"] = aligned_scenes
     timeline["audio_duration_sec"] = round(audio_duration, 2)
@@ -764,6 +783,8 @@ def render_reel(
         "fps": fps,
         "encoder": used_encoder,
         "fallback_scenes": scene_fallbacks,
+        "stage_timings_sec": stage_timings,
+        "scene_render_timings_sec": scene_render_times,
         "elapsed_sec": round(time.perf_counter() - t0, 1),
         "timeline": timeline,
         "visual_qa": visual_qa,
