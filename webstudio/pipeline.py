@@ -15,6 +15,7 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
 import time
 import re
 from pathlib import Path
@@ -640,6 +641,8 @@ def render_reel(
     frame_dirs = [OUTPUT_DIR / f"scene_{i + 1:02d}_frames" for i in range(total_scenes)]
     scene_fallbacks: List[int] = []
     scene_render_times: Dict[int, float] = {}
+    scene_progress = [0.0] * total_scenes
+    scene_progress_lock = threading.Lock()
     frames_started = time.perf_counter()
     emit(stage="frames", progress=43, message=f"Rendering {total_scenes} scenes @ {fps} FPS...")
 
@@ -666,6 +669,7 @@ def render_reel(
                 fps=fps,
                 res_scale=res_scale,
                 frame_ext=frame_ext,
+                progress_callback=lambda current, total: _report_scene_frame_progress(idx, current, total),
             )
             used_fb = False
         except Exception as exc:  # noqa: BLE001 - one bad scene must never abort the reel
@@ -686,7 +690,25 @@ def render_reel(
         frame_count = sum(1 for _ in frame_dirs[idx].glob("frame_*.*"))
         return idx, used_fb, elapsed, frame_count
 
-    workers = min(4, total_scenes, max(1, (os.cpu_count() or 2)))
+    def _report_scene_frame_progress(scene_index: int, current: int, total: int) -> None:
+        if total <= 0:
+            return
+        with scene_progress_lock:
+            scene_progress[scene_index] = max(scene_progress[scene_index], min(1.0, current / total))
+            progress_fraction = sum(scene_progress) / max(1, total_scenes)
+            completed = sum(value >= 1.0 for value in scene_progress)
+        pct = 43 + int(37 * progress_fraction)
+        emit(
+            stage="frames",
+            progress=pct,
+            message=f"Rendering scene {scene_index + 1}/{total_scenes} · frame {current}/{total}",
+            completed_scenes=completed,
+            active_scene=scene_index + 1,
+            frame_current=current,
+            frame_total=total,
+        )
+
+    workers = min(2 if is_local else 1, total_scenes, max(1, (os.cpu_count() or 2)))
     if workers > 1:
         done_count = 0
         with ThreadPoolExecutor(max_workers=workers) as pool:
@@ -697,9 +719,13 @@ def render_reel(
                 if used_fb:
                     scene_fallbacks.append(idx + 1)
                 done_count += 1
+                with scene_progress_lock:
+                    scene_progress[idx] = 1.0
+                    completed = sum(value >= 1.0 for value in scene_progress)
+                    progress_fraction = sum(scene_progress) / max(1, total_scenes)
                 pct = 43 + int(37 * done_count / max(1, total_scenes))
                 rate = frame_count / max(0.01, scene_elapsed)
-                emit(stage="frames", progress=pct, message=f"Rendered scene {idx + 1}/{total_scenes} · {frame_count} frames in {scene_elapsed:.1f}s ({rate:.1f} fps throughput)")
+                emit(stage="frames", progress=max(pct, 43 + int(37 * progress_fraction)), message=f"Rendered scene {idx + 1}/{total_scenes} · {frame_count} frames in {scene_elapsed:.1f}s ({rate:.1f} fps throughput)", completed_scenes=completed, active_scene=idx + 1, frame_current=frame_count, frame_total=frame_count)
         scene_fallbacks.sort()
     else:
         for item in scene_inputs:
@@ -707,9 +733,12 @@ def render_reel(
             scene_render_times[idx + 1] = round(scene_elapsed, 2)
             if used_fb:
                 scene_fallbacks.append(idx + 1)
+            with scene_progress_lock:
+                scene_progress[idx] = 1.0
+                completed = sum(value >= 1.0 for value in scene_progress)
             pct = 43 + int(37 * (idx + 1) / max(1, total_scenes))
             rate = frame_count / max(0.01, scene_elapsed)
-            emit(stage="frames", progress=pct, message=f"Rendered scene {idx + 1}/{total_scenes} · {frame_count} frames in {scene_elapsed:.1f}s ({rate:.1f} fps throughput)")
+            emit(stage="frames", progress=pct, message=f"Rendered scene {idx + 1}/{total_scenes} · {frame_count} frames in {scene_elapsed:.1f}s ({rate:.1f} fps throughput)", completed_scenes=completed, active_scene=idx + 1, frame_current=frame_count, frame_total=frame_count)
 
     stage_timings["frame_rendering"] = round(time.perf_counter() - frames_started, 2)
     stage_timings["slowest_scene_render"] = max(scene_render_times.values(), default=0.0)
