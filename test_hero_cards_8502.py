@@ -12,6 +12,7 @@ CARD_DIR = ASSET / 'hero_cards'
 DOMAINS = {'git','api','data_engineer','bfsi','sql','python','aws','snowflake','airflow','data_modeling','data_analysis','ai_agentic','rag','claude','networking','data_warehouse','tips_tricks'}
 LOTTIE = {'packet_flow','tick_success','loading_ring','alert_pulse','mouse_click_ripple','error_shake','sync_spin','pipeline_pulse'}
 BEAT_TYPES = ['data_transfer', 'pipeline', 'data_warehouse', 'star_schema']
+PREMIUM_ARCHETYPES = {'bento_telemetry_grid','liquid_glass_spotlight','before_after_split_wipe','terminal_trace_card','topology_pulse_stage','cursor_action_demo','bfsi_audit_shield_card','key_takeaway_glass_pill'}
 
 def validate_records():
     cards = sorted(CARD_DIR.glob('np8502_*.json'))
@@ -29,6 +30,10 @@ def validate_records():
         assert (ROOT / 'assets' / rec['assets']['svg']).is_file(), rec['assets']['svg']
         assert (ROOT / 'assets' / rec['assets']['web_search']).is_file(), rec['assets']['web_search']
         assert rec['card_archetype'] in {'topology','web_search_mock','code_diff','mouse_click_walkthrough','error_trap','tips_trick'}
+        assert rec['premium_archetype'] in PREMIUM_ARCHETYPES
+        assert rec['visual_type'].startswith('vt_') and 1 <= int(rec['visual_type'][3:]) <= 100
+        assert rec['glass_style']['blur_px'] in {18, 20, 22} and rec['glass_style']['rainbow_blur'] is False
+        assert rec['typography']['line_height'] == 1.42
         beats = rec.get('visual_beats') or []
         assert [b.get('type') for b in beats] == BEAT_TYPES, f'{path.name}: invalid beat sequence'
         for beat in beats:

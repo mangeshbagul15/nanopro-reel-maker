@@ -3566,6 +3566,8 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
         vd["hero_beat_label"] = str(active_beat.get("label") or "")
         vd["hero_beat_svg"] = str(active_beat.get("svg_path") or "")
         vd["hero_beat_lottie"] = str(active_beat.get("lottie_path") or "")
+        vd["premium_archetype"] = str(hero_card.get("premium_archetype") or "")
+        vd["visual_type"] = str(hero_card.get("visual_type") or "")
     if not vd.get("lottie_asset"):
         vd = dict(vd)
         vd["lottie_asset"] = str(vd.get("hero_beat_lottie") or (hero_card.get("animation") or {}).get("lottie") or "")
@@ -3711,6 +3713,65 @@ def _render_hero_beat_visual(
     return Image.alpha_composite(out, layer)
 
 
+def _render_premium_archetype_overlay(
+    img: Image.Image,
+    archetype: str,
+    phase: float,
+    width: int,
+    height: int,
+    accents: tuple[tuple[int, int, int], ...],
+) -> Image.Image:
+    """Draw restrained Liquid Glass 2.0 framing for the selected premium archetype."""
+    layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    cyan = accents[0] if accents else (56, 189, 248)
+    emerald = accents[1] if len(accents) > 1 else (52, 211, 153)
+    amber = accents[2] if len(accents) > 2 else (251, 191, 36)
+    rose = (251, 113, 133)
+    violet = (167, 139, 250)
+    rim = (*cyan, 72)
+    x0, x1 = int(width * .07), int(width * .93)
+    y0, y1 = int(height * .17), int(height * .77)
+    if archetype == "bento_telemetry_grid":
+        tiles = [(x0, y0, x1, y0 + int(height*.23)), (x0, y0 + int(height*.27), int(width*.49), y1), (int(width*.53), y0 + int(height*.27), x1, y1)]
+        for i, box in enumerate(tiles):
+            fill = (11, 18, 32, 112 if i else 145)
+            draw.rounded_rectangle(box, radius=22, fill=fill, outline=(*((cyan, emerald, amber)[i]), 125), width=2)
+    elif archetype == "liquid_glass_spotlight":
+        cx = int(width * (.28 + .44 * phase)); cy = int(height * .48)
+        draw.ellipse((cx-int(width*.22), cy-int(height*.12), cx+int(width*.22), cy+int(height*.12)), fill=(*cyan, 20), outline=(*cyan, 135), width=3)
+        draw.rounded_rectangle((x0, y0, x1, y1), radius=26, fill=(11,18,32,48), outline=rim, width=2)
+    elif archetype == "before_after_split_wipe":
+        mid = int(width * (.5 + (phase - .5) * .08))
+        draw.rounded_rectangle((x0, y0, mid, y1), radius=24, fill=(*rose, 22), outline=(*rose, 125), width=2)
+        draw.rounded_rectangle((mid, y0, x1, y1), radius=24, fill=(*emerald, 22), outline=(*emerald, 145), width=2)
+        draw.line((mid, y0+18, mid, y1-18), fill=(255,255,255,215), width=4)
+    elif archetype == "terminal_trace_card":
+        draw.rounded_rectangle((x0, y0, x1, y1), radius=18, fill=(3,8,17,185), outline=(*emerald, 145), width=2)
+        draw.line((x0+18, y0+46, x1-18, y0+46), fill=(*cyan, 115), width=2)
+        for row in range(4):
+            yy = y0 + 78 + row * 34
+            draw.rounded_rectangle((x0+24, yy, x0+int(width*(.18+.1*row)), yy+8), radius=4, fill=(*(emerald if row < 3 else amber), 180))
+    elif archetype == "topology_pulse_stage":
+        points = [(int(width*.2), int(height*.48)), (int(width*.4), int(height*.58)), (int(width*.62), int(height*.42)), (int(width*.82), int(height*.52))]
+        for a, b in zip(points, points[1:]): draw.line((*a, *b), fill=(*violet, 175), width=4)
+        for i, (x, y) in enumerate(points):
+            r = 18 + (int(phase*4) == i) * 8
+            draw.ellipse((x-r, y-r, x+r, y+r), fill=(*cyan, 180), outline=(255,255,255,180), width=3)
+    elif archetype == "cursor_action_demo":
+        cx = int(width * (.25 + .5 * phase)); cy = int(height * .52); r = max(18, width//32)
+        draw.ellipse((cx-r*2, cy-r*2, cx+r*2, cy+r*2), outline=(*cyan, 125), width=3)
+        draw.line((cx, cy, cx+int(width*.025), cy+int(height*.035)), fill=(255,255,255,230), width=5)
+    elif archetype == "bfsi_audit_shield_card":
+        pts = [(width//2, int(height*.30)), (int(width*.68), int(height*.40)), (int(width*.62), int(height*.63)), (width//2, int(height*.73)), (int(width*.38), int(height*.63)), (int(width*.32), int(height*.40))]
+        draw.polygon(pts, fill=(*emerald, 38), outline=(*amber, 190), width=4)
+        draw.line((int(width*.45), int(height*.51), int(width*.49), int(height*.57), int(width*.59), int(height*.43)), fill=(255,255,255,225), width=7, joint="curve")
+    elif archetype == "key_takeaway_glass_pill":
+        box = (x0, int(height*.68), x1, int(height*.80))
+        draw.rounded_rectangle(box, radius=32, fill=(11,18,32,190), outline=(*amber, 180), width=3)
+    return Image.alpha_composite(img.convert("RGBA"), layer)
+
+
 def _render_topic_stage(
     scene: Dict[str, Any],
     vd: Dict[str, Any],
@@ -3813,6 +3874,10 @@ def _render_topic_stage(
     beat_svg = str(vd.get("hero_beat_svg") or "").strip() or None
     if beat_type in {"data_transfer", "pipeline", "data_warehouse", "star_schema"}:
         img = _render_hero_beat_visual(img, beat_type, beat_svg, phase, width, height, accents)
+        d = ImageDraw.Draw(img)
+    premium_archetype = str(vd.get("premium_archetype") or "").strip().lower()
+    if premium_archetype:
+        img = _render_premium_archetype_overlay(img, premium_archetype, phase, width, height, accents)
         d = ImageDraw.Draw(img)
 
     count = min(4, len(node_labels))

@@ -8,6 +8,8 @@
   ],
   "topic": "outliers",
   "card_archetype": "error_trap",
+  "premium_archetype": "bfsi_audit_shield_card",
+  "visual_type": "vt_093",
   "components": [
     "topology_connector",
     "mouse_click_cursor",
@@ -31,6 +33,19 @@
     "left": 64,
     "right": 64,
     "aspect": "9:16"
+  },
+  "typography": {
+    "primary": "NotoSansDevanagari",
+    "secondary": "Inter",
+    "code": "JetBrainsMono",
+    "line_height": 1.42
+  },
+  "glass_style": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "blur_px": 20,
+    "rim": "rgba(255,255,255,0.12)",
+    "rainbow_blur": false
   },
   "animation": {
     "fps": 30,

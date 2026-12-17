@@ -10,6 +10,8 @@
   ],
   "topic": "OLTP vs OLAP",
   "card_archetype": "web_search_mock",
+  "premium_archetype": "liquid_glass_spotlight",
+  "visual_type": "vt_031",
   "components": [
     "topology_connector",
     "mouse_click_cursor",
@@ -33,6 +35,19 @@
     "left": 64,
     "right": 64,
     "aspect": "9:16"
+  },
+  "typography": {
+    "primary": "NotoSansDevanagari",
+    "secondary": "Inter",
+    "code": "JetBrainsMono",
+    "line_height": 1.42
+  },
+  "glass_style": {
+    "background": "#070B14",
+    "surface": "#0B1220",
+    "blur_px": 20,
+    "rim": "rgba(255,255,255,0.12)",
+    "rainbow_blur": false
   },
   "animation": {
     "fps": 30,
