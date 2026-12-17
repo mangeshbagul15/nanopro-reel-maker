@@ -1823,7 +1823,7 @@ def _timeline_dur_mode(tl: Optional[Dict[str, Any]]) -> str:
     return str(tl.get("duration_mode") or meta.get("duration_mode") or "").strip().lower()
 
 
-def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_val: str, notes_val: str, repository_val: str = "") -> str:
+def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_val: str, notes_val: str, repository_val: str = "", hero_toggle: bool = False) -> str:
     if not isinstance(tl, dict) or not (tl.get("scenes") or []):
         return "missing"
     tl_topic = str(tl.get("topic") or "").strip()
@@ -1855,6 +1855,16 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
         if strict_count != len(scenes):
             return "repository_cards_not_strict"
     scenes_list = tl.get("scenes") or []
+    # Toggling the public hero / repository card sources on or off must rebuild
+    # the blueprint, otherwise the previous card mode stays baked into the
+    # scenes (hero-only scenes keep rendering blank after the switch is off).
+    hero_wanted = bool(hero_toggle) or bool(str(repository_val or "").strip())
+    hero_present = any(
+        str((sc.get("visual_data") or {}).get("visual_mode") or "").startswith("public_hero_")
+        for sc in scenes_list
+    )
+    if hero_wanted != hero_present:
+        return "public_hero_cards_changed"
     multi_block = [sc for sc in scenes_list if len(((sc.get("visual_data") or {}).get("blocks") or [])) >= 3]
     if multi_block and all(len(sc.get("beats") or []) < 3 for sc in multi_block):
         return "stale_beats"
@@ -2323,7 +2333,7 @@ with right:
     if flash_msg:
         rstatus.success(flash_msg)
 
-    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source)
+    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source, bool(public_hero_cards))
     if _active_stale and timeline and timeline.get("scenes"):
         _tl_d = _timeline_dur_mode(timeline) or "unknown"
         st.warning(
@@ -2346,7 +2356,7 @@ with right:
                     st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] {stage}: {message}")
 
             try:
-                _render_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source)
+                _render_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source, bool(public_hero_cards))
                 _repeat_rerender = bool(
                     auto_vary_cards
                     and isinstance(st.session_state.get("result"), dict)

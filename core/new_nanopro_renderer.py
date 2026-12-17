@@ -5269,7 +5269,11 @@ def render_new_scene_frames(
     if format_ratio != "9:16":
         raise ValueError("New NanoPro renderer only supports its continuous 9:16 canvas")
     data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
-    if str(data.get("layout") or "") in TOPIC_CANVAS_LAYOUTS:
+    # Public hero / repository cards are drawn inside the topic canvas stage.
+    # They must never fall through to the 3D-WebGL or flat-card routes, which
+    # would drop the selected asset and render an empty scene.
+    _is_public_hero_scene = str(data.get("visual_mode") or "").startswith("public_hero_")
+    if str(data.get("layout") or "") in TOPIC_CANVAS_LAYOUTS or _is_public_hero_scene:
         return _render_topic_frames(scene, scene_idx, total_scenes, fps, res_scale, frame_ext, scene_words)
     three_frames = _render_banking_three_frames(
         scene, scene_idx, total_scenes, format_ratio, fps, res_scale, frame_ext, scene_words
