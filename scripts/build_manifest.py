@@ -62,35 +62,35 @@ CORE_EXPECTED: dict[str, int] = {
     "theme_palettes": 3000, "captions_ui": 3000, "backgrounds": 3000,
 }
 
-# The deployed selector is intentionally much smaller than the canonical
-# manifest. Core families keep their existing first-N coverage; scene graphics
-# are evenly sampled so the runtime can match more layouts without parsing the
-# 88 MB catalog on every app start.
+# The deployed selector is intentionally smaller than the canonical manifest,
+# but a 16-item slice is too shallow for most of the 270 categories and makes
+# different topics compete for the same handful of visuals. Keep a bounded,
+# evenly sampled index with deeper pools for categories used in every scene.
 RUNTIME_SELECTOR_CAPS: dict[str, int] = {
-    "3d_motion": 768, "backgrounds": 768, "captions_ui": 768,
-    "fonts": 500, "icons": 1024, "theme_palettes": 768,
-    "flow_nodes_edges": 256, "timelines": 256, "comparison_matrices": 256,
-    "screen_recordings": 256, "takeaway_summaries": 256, "mindmaps": 256,
-    "heatmaps": 256, "roadmaps": 256, "infographics": 256,
-    "code_snippets": 256, "charts_graphs": 256, "transitions": 256, "clay_3d": 64,
-    "interactive_process_motion": 128, "data_storytelling_motion": 128, "micro_interactions_motion": 128,
-    "logos_brands": 128, "cloud_providers": 128,
-    "file_transfer_streams": 128, "warehouse_star_schemas": 128, "sql_execution_plans": 128,
-    "python_execution_traces": 128, "audit_compliance_seals": 128, "zero_trust_gates": 128,
-    "bi_drilldown_cards": 128, "interactive_alert_popups": 128, "etl_pipeline_stages": 128,
-    "emoji_reaction_stickers": 128,
-    "laptop_web_demos": 128, "viewport_scroll_frames": 128,
-    "callout_annotations": 128, "interactive_cursor_buttons": 128,
-    "before_after_slider_cards": 128, "marker_callout_draws": 128, "bento_tile_grids": 128,
-    "kinetic_helix_tunnels": 128, "browser_highlighter_demos": 128, "extrude_typography_stats": 128,
-    "claude_ai_agents": 128, "database_cylinders_3d": 128, "server_rack_clusters": 128,
-    "network_vpc_tunnels": 128, "mobile_app_devices": 128, "git_branch_workflows": 128,
-    "chat_bubbles": 128, "speech_bubbles": 128, "pull_request_cards": 128,
-    "mcq_templates": 128, "poll_cards": 128, "flashcards": 128,
-    "prompt_cards": 128, "kpi_cards": 128, "glassmorphism_cards": 128,
-    "executive_scorecards": 128, "notification_popups": 128, "modal_dialogs": 128,
-    "iam_access_cards": 128, "api_schemas": 128, "rest_endpoints": 128,
-    "scoreboards": 128, "interview_scorecards": 128, "roadmaps": 128,
+    "3d_motion": 1536, "backgrounds": 1536, "captions_ui": 1536,
+    "fonts": 500, "icons": 2048, "theme_palettes": 1536,
+    "flow_nodes_edges": 512, "timelines": 512, "comparison_matrices": 512,
+    "screen_recordings": 512, "takeaway_summaries": 512, "mindmaps": 512,
+    "heatmaps": 512, "roadmaps": 512, "infographics": 512,
+    "code_snippets": 512, "charts_graphs": 512, "transitions": 768, "clay_3d": 64,
+    "interactive_process_motion": 384, "data_storytelling_motion": 384, "micro_interactions_motion": 384,
+    "logos_brands": 256, "cloud_providers": 256,
+    "file_transfer_streams": 256, "warehouse_star_schemas": 256, "sql_execution_plans": 256,
+    "python_execution_traces": 256, "audit_compliance_seals": 256, "zero_trust_gates": 256,
+    "bi_drilldown_cards": 256, "interactive_alert_popups": 256, "etl_pipeline_stages": 256,
+    "emoji_reaction_stickers": 256,
+    "laptop_web_demos": 256, "viewport_scroll_frames": 256,
+    "callout_annotations": 256, "interactive_cursor_buttons": 256,
+    "before_after_slider_cards": 256, "marker_callout_draws": 256, "bento_tile_grids": 256,
+    "kinetic_helix_tunnels": 256, "browser_highlighter_demos": 256, "extrude_typography_stats": 256,
+    "claude_ai_agents": 256, "database_cylinders_3d": 256, "server_rack_clusters": 256,
+    "network_vpc_tunnels": 256, "mobile_app_devices": 256, "git_branch_workflows": 256,
+    "chat_bubbles": 256, "speech_bubbles": 256, "pull_request_cards": 256,
+    "mcq_templates": 256, "poll_cards": 256, "flashcards": 256,
+    "prompt_cards": 256, "kpi_cards": 256, "glassmorphism_cards": 256,
+    "executive_scorecards": 256, "notification_popups": 256, "modal_dialogs": 256,
+    "iam_access_cards": 256, "api_schemas": 256, "rest_endpoints": 256,
+    "scoreboards": 256, "interview_scorecards": 256,
 }
 
 # The extended library (transitions, overlays, charts, mockups, quiz, cloud /
@@ -235,7 +235,9 @@ def _select_runtime_slice(assets_list: list[dict]) -> list[dict]:
     all_caps: dict[str, int] = dict(RUNTIME_SELECTOR_CAPS)
     for cat in assets_by_category:
         if cat not in all_caps:
-            all_caps[cat] = 16
+            # Give every registered category enough candidates to avoid the
+            # same tiny shortlist appearing in unrelated technical reels.
+            all_caps[cat] = 64
     for category, limit in all_caps.items():
         candidates = assets_by_category.get(category, [])
         if category == "backgrounds":

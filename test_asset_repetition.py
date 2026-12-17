@@ -1,4 +1,5 @@
-from core.asset_selector import select_reel_assets
+from core.asset_selector import select_reel_assets, _indexed
+from core.new_nanopro_flow import _style_rotation
 
 
 def test_motion_and_icons_are_unique_per_scene():
@@ -30,3 +31,25 @@ def test_motion_and_icons_are_unique_per_scene():
     assert len(caption_ids) == len(set(caption_ids))
     assert len(icon_ids) == len(set(icon_ids))
     assert all(len(group) == 4 for group in icon_groups)
+
+
+def test_runtime_catalog_has_deeper_visual_and_transition_pools():
+    indexed = _indexed()
+    for category, minimum in {
+        "backgrounds": 1400,
+        "3d_motion": 1400,
+        "captions_ui": 1400,
+        "transitions": 700,
+        "flow_nodes_edges": 450,
+        "interactive_process_motion": 350,
+        "data_storytelling_motion": 350,
+    }.items():
+        assert len(indexed.get(category, [])) >= minimum, category
+    assert len(indexed.get("chat_bubbles", [])) >= 64
+
+
+def test_scene_style_rotation_is_topic_specific_and_repeatable():
+    first = _style_rotation("AWS Lambda", "", False)
+    assert first == _style_rotation("AWS Lambda", "", False)
+    assert first != _style_rotation("Snowflake warehouse", "", False)
+    assert _style_rotation("AWS Lambda", "new visual treatment", True) != _style_rotation("AWS Lambda", "", False)

@@ -211,7 +211,7 @@ def preview_plan(topic: str, notes: str = "") -> Dict[str, Any]:
         "palette": tone_palette(list(profile.get("palette") or _DOMAIN_PROFILES["general"]["palette"]), intent["tone"]),
         "motion": motion_primitive(None, rotation),
         "varied": diversity,
-        "style_variant": STYLE_VARIANTS[(rotation + _style_rotation(notes, diversity)) % len(STYLE_VARIANTS)],
+        "style_variant": STYLE_VARIANTS[(rotation + _style_rotation(text, notes, diversity)) % len(STYLE_VARIANTS)],
         "caption": caption,
     }
 
@@ -338,7 +338,7 @@ def _inject_assets(
     brand_badges = selection.get("brand_badges") or []
     extended_visuals = selection.get("extended_visuals") or []
     clay_sprites = selection.get("clay_3d") or []
-    style_offset = _style_rotation(notes, variety) + int(variation_run or 0)
+    style_offset = _style_rotation(topic, notes, variety) + int(variation_run or 0)
     used_primitives: set = set()
     for idx, scene in enumerate(scenes):
         data = scene.setdefault("visual_data", {})
@@ -2003,11 +2003,12 @@ def route_scene_layout(
 STYLE_VARIANTS: tuple = ("rounded", "brackets", "underline", "panel")
 
 
-def _style_rotation(notes: str, variety: bool) -> int:
-    """Per-reel presentation-variant offset, non-zero only when style varied."""
-    if not variety:
-        return 0
-    return int(hashlib.sha256(f"style|{notes}".encode("utf-8")).hexdigest()[:6], 16)
+def _style_rotation(topic: str, notes: str, variety: bool) -> int:
+    """Stable topic-keyed presentation offset, further changed by variety notes."""
+    key = f"style|{str(topic).strip().lower()}"
+    if variety:
+        key += f"|{str(notes).strip().lower()}"
+    return int(hashlib.sha256(key.encode("utf-8")).hexdigest()[:8], 16)
 
 
 _MEMORY_VARIATION_HISTORY: Dict[str, Dict[str, Any]] = {}

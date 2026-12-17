@@ -251,7 +251,7 @@ def _load_manifest_for(signature: tuple) -> Dict[str, Any]:
                 category = str(asset.get("category") or "")
                 if not category:
                     continue
-                cap = _RUNTIME_CATEGORY_CAP if category in _RUNTIME_CATEGORIES else 24
+                cap = _RUNTIME_CATEGORY_CAP if category in _RUNTIME_CATEGORIES else 64
                 bucket = selected.setdefault(category, [])
                 if len(bucket) < cap:
                     bucket.append(asset)
@@ -495,9 +495,9 @@ _EMBED_CATEGORIES = frozenset({
     "interactive_process_motion", "data_storytelling_motion", "micro_interactions_motion",
     "logos_brands", "cloud_providers",
 })
-_EMBED_CATEGORY_CAP = 768
+_EMBED_CATEGORY_CAP = 1536
 _RUNTIME_CATEGORIES = frozenset(_EMBED_CATEGORIES | {"fonts"})
-_RUNTIME_CATEGORY_CAP = 768
+_RUNTIME_CATEGORY_CAP = 2048
 
 
 def _embedder() -> asset_embed.AssetEmbedder:
