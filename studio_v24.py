@@ -2677,7 +2677,9 @@ with right:
 
     # Output video & download button directly below "Reel ready in ..."
     result = st.session_state.get("result")
-    if isinstance(result, dict) and result.get("video_path") and Path(str(result["video_path"])).exists():
+    _render_job = _active_render_job()
+    _render_running = bool(_render_job and str(_render_job.get("status")) == "running")
+    if not _render_running and isinstance(result, dict) and result.get("video_path") and Path(str(result["video_path"])).exists():
         if not flash_msg:
             rstatus.success(f"Reel ready in {result.get('elapsed_sec')}s 🎉")
         if result.get("audio_path") and Path(str(result["audio_path"])).is_file():
@@ -2686,8 +2688,8 @@ with right:
 
     rendered_count = int(result.get("scenes", 0) or 0) if isinstance(result, dict) else 0
     gallery_rows = rows or []
-    result_video = Path(str(result.get("video_path"))) if isinstance(result, dict) and result.get("video_path") and Path(str(result.get("video_path"))).exists() else None
-    has_rendered_frames = bool(result_video) or any(first_frame(i) is not None for i in range(1, len(gallery_rows) + 1))
+    result_video = Path(str(result.get("video_path"))) if not _render_running and isinstance(result, dict) and result.get("video_path") and Path(str(result.get("video_path"))).exists() else None
+    has_rendered_frames = bool(result_video)
 
     st.markdown('<div class="np-card"><div class="np-head"><span>9:16 Scene Preview Gallery</span>'
                 '<span class="head-icons" style="color:#8da0bd">🎞</span></div>',
@@ -2701,13 +2703,12 @@ with right:
             unsafe_allow_html=True,
         )
     else:
-        _live = _active_render_job()
-        if _live and str(_live.get("status")) == "running":
-            _live_pct = max(0, min(100, int(_live.get("progress") or 0)))
+        if _render_running:
+            _live_pct = max(0, min(100, int(_render_job.get("progress") or 0)))
             st.markdown(
                 '<div class="np-preview-empty">🎬 Rendering in progress '
-                f'({_live_pct}%) — rendered scene frames appear here automatically as each scene '
-                'finishes. No action needed.</div></div>',
+                f'({_live_pct}%) — image previews are hidden to keep rendering fast. '
+                'The normal scene gallery appears when the reel is ready.</div></div>',
                 unsafe_allow_html=True,
             )
         else:
@@ -2718,7 +2719,7 @@ with right:
 
     # The final MP4 is intentionally shown after audio and the complete
     # preview gallery, matching the preview-first export experience.
-    if isinstance(result, dict) and result.get("video_path") and Path(str(result["video_path"])).exists():
+    if not _render_running and isinstance(result, dict) and result.get("video_path") and Path(str(result["video_path"])).exists():
         st.markdown(
             f'<div class="np-card" style="border-color:rgba(52,211,153,.3)">'
             f'<div class="np-head"><span>⬇ {esc(result.get("video_filename"))}</span>'
