@@ -2028,7 +2028,7 @@ def _render_live_preview() -> None:
         st.info(f"Rendering in background · {job.get('stage', 'render')} · {job.get('message', '')}")
         st.progress(int(job.get("progress") or 0))
         audio_path = Path(str(job.get("audio_path") or ""))
-        if audio_path.exists():
+        if audio_path.is_file():
             st.caption(f"Audio ready · {job.get('audio_duration', '')}s · preview comes next")
             st.audio(str(audio_path))
         live_timeline = job.get("timeline") or st.session_state.get("timeline")
@@ -2569,7 +2569,7 @@ with right:
     if isinstance(result, dict) and result.get("video_path") and Path(str(result["video_path"])).exists():
         if not flash_msg:
             rstatus.success(f"Reel ready in {result.get('elapsed_sec')}s 🎉")
-        if result.get("audio_path") and Path(str(result["audio_path"])).exists():
+        if result.get("audio_path") and Path(str(result["audio_path"])).is_file():
             st.caption(f'Audio ready · {result.get("audio_status", "ready")}')
             st.audio(result["audio_path"])
 
