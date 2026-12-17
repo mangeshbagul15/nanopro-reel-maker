@@ -180,6 +180,22 @@ def main() -> None:
         used_hashes.add(digest)
         records.append(entry(name, kind, path, scenes, digest))
 
+    # Include every generated variant, not only the attachment's named seed set.
+    generated_dirs = {
+        "icons": ("icons", ("icon", "node", "topic")),
+        "diagrams": ("diagrams", ("diagram", "flow", "architecture")),
+        "cards": ("cards", ("card", "comparison", "kpi")),
+        "backgrounds": ("backgrounds", ("background", "ambient", "topic")),
+        "overlays": ("overlays", ("overlay", "callout", "safe_zone")),
+    }
+    for kind, (folder, scenes) in generated_dirs.items():
+        for path in sorted((OUT / folder).glob("*.svg")):
+            digest = svg_hash(path)
+            if digest in used_hashes:
+                continue
+            used_hashes.add(digest)
+            records.append(entry(path.stem, kind, path, scenes, digest))
+
     categories = {k: sum(1 for r in records if r["id"].split("_")[2] == k) for k in ("icons", "diagrams", "cards", "backgrounds", "overlays")}
     manifest = {
         "manifest_version": "data-engineer-1.0",
@@ -263,8 +279,27 @@ def main() -> None:
     for slug, beats in templates.items():
         payload = {"template_id": slug, "version": 1, "aspect_ratio": "9:16", "scene_beats": beats, "transition": "card_enter_snappy", "safe_zone": "safe_zone_frame_guide"}
         (template_dir / f"{slug}.json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+    # JSON assets also receive manifest records so blueprint planning can query
+    # them by name/domain instead of treating them as invisible sidecars.
+    for kind, folder in (("lottie", "lottie"), ("template", "templates"), ("motion_preset", "motion_presets")):
+        for path in sorted((OUT / folder).glob("*.json")):
+            records.append({
+                "id": f"data_engineer_{kind}_{path.stem}", "name": path.stem,
+                "path": path.relative_to(ASSETS).as_posix(), "type": "json",
+                "tags": list(dict.fromkeys(re.findall(r"[a-z0-9]+", path.stem.lower())))[:20],
+                "domain": ["data_engineering"], "palette": {"bg": "#070B14", "surface": "#0B1220", "primary": "#22D3EE", "text": "#F8FAFC"},
+                "scene_type": ["motion", "status"] if kind == "lottie" else ["scene"],
+                "style": "dark_neon_data_engineering", "aspect_ratio": "9:16",
+                "visual_density": "minimal", "contrast_tier": "high_legibility",
+                "cooldown_group": f"{kind}:{path.stem.split('_')[0]}", "supports_seek_frame": True,
+                "source_hash": hashlib.sha256(path.read_bytes()).hexdigest(), "canonical": True,
+            })
+    manifest["categories"] = {**categories, "lottie": len(list((OUT / "lottie").glob("*.json"))), "template": len(templates), "motion_preset": len(motion_presets)}
+    manifest["total_indexed"] = len(records)
+    manifest["assets"] = records
     manifest["supplemental"] = {
-        "lottie": [f"lottie/{name}.json" for name in lottie_specs],
+        "lottie": [f"lottie/{path.stem}.json" for path in sorted(lottie_dir.glob("*.json"))],
         "templates": [f"templates/{name}.json" for name in templates],
         "motion_presets": [f"motion_presets/{name}.json" for name in motion_presets],
     }

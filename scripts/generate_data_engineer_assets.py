@@ -85,11 +85,48 @@ def main() -> None:
         for index, slug in enumerate(names):
             (target / f"{slug}.svg").write_text(svg_asset(slug, category, index), encoding="utf-8")
         counts[category] = len(names)
+    # Expand every major visual family to 500 topic-aware, deterministic variants.
+    # The topic is part of the filename, so the manifest selector can retrieve
+    # the right visual for AI-generated blueprints without fuzzy substitutions.
+    topics = {
+        "git": ["merge", "rebase", "revert", "reset", "pull_request", "ci_cd", "secret_leak"],
+        "api": ["rest", "graphql", "grpc", "pagination", "rate_limit_429", "idempotency", "gateway_502_504"],
+        "data_engineer": ["batch_stream", "etl_elt", "medallion", "scd", "cdc", "backfill", "data_quality"],
+        "bfsi": ["finacle_cbs", "sod_bod_eod", "pii_masking", "audit_trail", "recon", "rbi_checks"],
+        "sql": ["window_functions", "cte", "exists_in", "merge", "index", "explain_plan", "dedup"],
+        "python": ["generators", "chunksize", "asyncio", "multiprocessing", "decorators", "type_hints"],
+        "aws": ["s3_compaction", "glue", "athena", "iam", "kms", "dms_cdc", "lambda"],
+        "snowflake": ["virtual_warehouse", "pruning", "time_travel", "zero_copy_clone", "dynamic_tables"],
+        "airflow": ["dags", "retries_sla", "backfill", "xcom_s3", "dynamic_mapping", "deferrable"],
+        "data_modeling": ["star_snowflake", "grain", "fact_types", "scd", "late_dimensions"],
+        "data_analysis": ["eda", "outliers", "skew", "cohort_funnel", "ab_test", "p_value", "kpi"],
+        "ai_agentic": ["tool_calling", "planning_loop", "guardrails", "hitl", "multi_agent"],
+        "rag": ["chunking", "embeddings", "hybrid_search", "rerank", "grounding"],
+        "claude": ["claude_code", "mcp", "skills_rules", "structured_output", "rubrics"],
+        "networking": ["vpc_subnets", "nat_vpce", "dns", "tcp_tls", "load_balancer", "timeouts"],
+        "data_warehouse": ["oltp_olap", "kimball_inmon", "columnar", "partitioning", "cost"],
+        "tips_tricks": ["shortcuts", "cost_hacks", "interview_traps", "do_vs_dont"],
+    }
+    topic_pairs = [(domain, concept) for domain, concepts in topics.items() for concept in concepts]
+    for category in ("icons", "diagrams", "cards", "backgrounds", "overlays"):
+        target = OUT / category
+        current = list(target.glob("*.svg"))
+        for variant in range(500 - len(current)):
+            domain, concept = topic_pairs[(variant + len(current) * 3) % len(topic_pairs)]
+            slug = f"{domain}_{concept}_{category}_v{variant+1:04d}"
+            (target / f"{slug}.svg").write_text(svg_asset(slug, category, variant + len(current)), encoding="utf-8")
+        counts[category] = len(list(target.glob("*.svg")))
+
     lottie_dir = OUT / "lottie"
     lottie_dir.mkdir(exist_ok=True)
-    for index, slug in enumerate(("packet_flow", "batch_stream_bridge", "pipeline_pulse", "dedup_collapse", "merge_upsert_rows", "partition_prune_scan", "compaction_merge_files", "tick_success", "loading_ring", "alert_pulse", "error_shake", "retry_backoff_spin", "circuit_trip", "sla_countdown_ring", "counter_burst", "metric_up_arrow", "shield_lock_verify", "search_vector_pulse", "sync_arrows_loop", "spinner_to_checkmark", "success_burst")):
+    core_lotties = ("packet_flow", "batch_stream_bridge", "pipeline_pulse", "dedup_collapse", "merge_upsert_rows", "partition_prune_scan", "compaction_merge_files", "tick_success", "loading_ring", "alert_pulse", "error_shake", "retry_backoff_spin", "circuit_trip", "sla_countdown_ring", "counter_burst", "metric_up_arrow", "shield_lock_verify", "search_vector_pulse", "sync_arrows_loop", "spinner_to_checkmark", "success_burst")
+    lottie_names = list(core_lotties)
+    for variant in range(500 - len(lottie_names)):
+        domain, concept = topic_pairs[(variant * 5) % len(topic_pairs)]
+        lottie_names.append(f"{domain}_{concept}_motion_v{variant+1:04d}")
+    for index, slug in enumerate(lottie_names):
         (lottie_dir / f"{slug}.json").write_text(json.dumps(lottie(slug, index), indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"svg_counts": counts, "lottie": 21}, indent=2))
+    print(json.dumps({"svg_counts": counts, "lottie": len(lottie_names)}, indent=2))
 
 if __name__ == "__main__":
     main()

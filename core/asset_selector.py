@@ -550,6 +550,10 @@ _EMBED_CATEGORIES = frozenset({
 _EMBED_CATEGORY_CAP = 1536
 _RUNTIME_CATEGORIES = frozenset(_EMBED_CATEGORIES | {"fonts"})
 _RUNTIME_CATEGORY_CAP = 2048
+# The curated data-engineer catalog maps cards/overlays onto these existing
+# renderer families. Keep the full 500-item pools instead of the generic 64
+# fallback cap used by rarely queried legacy categories.
+_RUNTIME_CATEGORIES = frozenset(_RUNTIME_CATEGORIES | {"kpi_cards", "callout_annotations"})
 
 
 def _embedder() -> asset_embed.AssetEmbedder:
