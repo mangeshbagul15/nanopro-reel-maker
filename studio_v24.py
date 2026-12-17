@@ -1248,6 +1248,20 @@ div[data-testid="stSidebar"] .block-container{ padding-top:1rem; }
 .np-preview-missing small{ color:#607493; font-size:9px; }
 .np-preview-empty{ border:1px dashed rgba(255,255,255,.15); border-radius:10px; padding:18px 12px; color:#8094b2; font-size:11px; text-align:center; }
 
+/* live render progress */
+.np-render{ background:linear-gradient(180deg,#0d1626,#0b1322); border:1px solid rgba(56,189,248,.28); border-radius:12px; padding:14px 16px; margin-bottom:12px; }
+.np-render-top{ display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+.np-render-stage{ font-size:13px; font-weight:700; color:#eaf2ff; flex:1; min-width:0; overflow-wrap:anywhere; }
+.np-render-pct{ font-size:15px; font-weight:800; color:#7bdcff; font-variant-numeric:tabular-nums; }
+.np-render-live-dot{ width:9px; height:9px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan); flex:0 0 auto; animation:np-pulse 1.1s ease-in-out infinite; }
+@keyframes np-pulse{ 0%,100%{ opacity:1; transform:scale(1); } 50%{ opacity:.35; transform:scale(.7); } }
+.np-render-track{ position:relative; height:9px; border-radius:999px; background:rgba(255,255,255,.08); overflow:hidden; }
+.np-render-fill{ height:100%; border-radius:999px; background:linear-gradient(90deg,#22d3ee,#38bdf8 55%,#a855f7); transition:width .4s ease; box-shadow:0 0 14px rgba(56,189,248,.6); }
+.np-render-meta{ display:flex; gap:16px; flex-wrap:wrap; margin-top:10px; font-size:11.5px; color:#9fb2cf; }
+.np-render-meta b{ color:#dbe7f8; font-weight:700; font-variant-numeric:tabular-nums; }
+.np-render-msg{ margin-top:9px; font-size:11px; color:#8da0bd; overflow-wrap:anywhere; }
+.np-render-audio{ margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+
 /* status */
 .np-status{ display:flex; flex-direction:column; }
 .np-status-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 2px;
@@ -1906,6 +1920,39 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
     return ""
 
 
+_STAGE_LABELS = {
+    "starting": "Starting render",
+    "blueprint": "AI Director blueprint",
+    "voice": "Voiceover & word sync",
+    "visual_qa": "Visual QA review",
+    "frames": "Rendering scene frames",
+    "render": "Rendering scene frames",
+    "encode": "Encoding final MP4",
+    "done": "Finalizing",
+}
+
+
+def _fmt_clock(seconds: float) -> str:
+    seconds = max(0, int(seconds))
+    minutes, secs = divmod(seconds, 60)
+    return f"{minutes}:{secs:02d}" if minutes else f"{secs}s"
+
+
+def _friendly_stage(stage: str) -> str:
+    key = str(stage or "").strip().lower()
+    return _STAGE_LABELS.get(key, key.replace("_", " ").title() or "Rendering")
+
+
+def _active_render_job() -> Optional[Dict[str, Any]]:
+    """Snapshot of the in-flight render job, or None when nothing is running."""
+    job_id = st.session_state.get("np_async_render_job")
+    if not job_id:
+        return None
+    with _ASYNC_RENDER_LOCK:
+        job = _ASYNC_RENDER_JOBS.get(job_id)
+        return dict(job) if job else None
+
+
 def _start_async_render(
     *,
     timeline_value: Dict[str, Any],
@@ -1941,6 +1988,8 @@ def _start_async_render(
             "status": "running", "progress": 0, "stage": "starting",
             "message": "Starting render…", "logs": [], "result": None,
             "timeline": timeline_value, "error": "",
+            "started_at": time.time(), "stage_started_at": time.time(),
+            "total_scenes": len(rows_from_timeline(timeline_value)),
         }
 
     def update(stage: str = "", progress: Optional[int] = None, message: str = "", **_kw: Any) -> None:
@@ -1951,6 +2000,8 @@ def _start_async_render(
             if progress is not None:
                 job["progress"] = min(100, max(0, int(progress)))
             if stage:
+                if job.get("stage") != stage:
+                    job["stage_started_at"] = time.time()
                 job["stage"] = stage
             if message:
                 job["message"] = message
@@ -2025,17 +2076,48 @@ def _render_live_preview() -> None:
         return
     status = str(job.get("status") or "running")
     if status == "running":
-        st.info(f"Rendering in background · {job.get('stage', 'render')} · {job.get('message', '')}")
-        st.progress(int(job.get("progress") or 0))
-        audio_path = Path(str(job.get("audio_path") or ""))
-        if audio_path.is_file():
-            st.caption(f"Audio ready · {job.get('audio_duration', '')}s · preview comes next")
-            st.audio(str(audio_path))
         live_timeline = job.get("timeline") or st.session_state.get("timeline")
         live_rows = rows_from_timeline(live_timeline)
+        total_scenes = int(job.get("total_scenes") or len(live_rows) or 0)
+        rendered = sum(1 for i in range(1, total_scenes + 1) if first_frame(i) is not None)
+        pct = max(0, min(100, int(job.get("progress") or 0)))
+        elapsed = max(0.0, time.time() - float(job.get("started_at") or time.time()))
+        stage_label = _friendly_stage(str(job.get("stage") or ""))
+        eta_txt = f"~{_fmt_clock(elapsed * (100 - pct) / pct)} left" if pct >= 6 else "estimating…"
+        scenes_txt = f"{rendered}/{total_scenes} scenes rendered" if total_scenes else "preparing scenes…"
+        audio_path = Path(str(job.get("audio_path") or ""))
+        audio_ready = audio_path.is_file()
+
+        audio_chip = ""
+        if audio_ready:
+            dur = job.get("audio_duration")
+            audio_chip = (
+                '<div class="np-render-audio"><span class="np-chip ok"><i></i>Voice ready'
+                + (f' · {esc(dur)}s' if dur else "")
+                + "</span></div>"
+            )
+        st.markdown(
+            '<div class="np-render">'
+            '<div class="np-render-top"><span class="np-render-live-dot"></span>'
+            f'<span class="np-render-stage">🎬 {esc(stage_label)}</span>'
+            f'<span class="np-render-pct">{pct}%</span></div>'
+            f'<div class="np-render-track"><div class="np-render-fill" style="width:{pct}%"></div></div>'
+            '<div class="np-render-meta">'
+            f'<span>⏱ Elapsed <b>{_fmt_clock(elapsed)}</b></span>'
+            f'<span>⏳ <b>{esc(eta_txt)}</b></span>'
+            f'<span>🎞 <b>{esc(scenes_txt)}</b></span></div>'
+            f'<div class="np-render-msg">{esc(str(job.get("message") or "Rendering your reel…"))}</div>'
+            f'{audio_chip}'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        if audio_ready:
+            st.audio(str(audio_path))
         if live_rows:
-            rendered = sum(1 for i in range(1, len(live_rows) + 1) if first_frame(i) is not None)
-            st.caption(f"Preview ready: {rendered}/{len(live_rows)} scenes · final MP4 is still rendering")
+            if rendered:
+                st.caption(f"Scene frames are streaming in live · {rendered}/{len(live_rows)} ready")
+            else:
+                st.caption("Scene frames will stream in here automatically as each scene finishes rendering.")
             st.markdown(scene_gallery_html(live_rows, len(live_rows), None), unsafe_allow_html=True)
         return
     if status == "error":
@@ -2590,10 +2672,20 @@ with right:
             unsafe_allow_html=True,
         )
     else:
-        st.markdown(
-            '<div class="np-preview-empty">Generate a blueprint and click <b>Render Final 9:16 Reel</b> above to browse rendered scenes.</div></div>',
-            unsafe_allow_html=True,
-        )
+        _live = _active_render_job()
+        if _live and str(_live.get("status")) == "running":
+            _live_pct = max(0, min(100, int(_live.get("progress") or 0)))
+            st.markdown(
+                '<div class="np-preview-empty">🎬 Rendering in progress '
+                f'({_live_pct}%) — rendered scene frames appear here automatically as each scene '
+                'finishes. No action needed.</div></div>',
+                unsafe_allow_html=True,
+            )
+        else:
+            st.markdown(
+                '<div class="np-preview-empty">Generate a blueprint and click <b>Render Final 9:16 Reel</b> above to browse rendered scenes.</div></div>',
+                unsafe_allow_html=True,
+            )
 
     # The final MP4 is intentionally shown after audio and the complete
     # preview gallery, matching the preview-first export experience.
