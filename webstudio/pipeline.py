@@ -100,9 +100,10 @@ def _build_visual_preview_sheet(scenes: List[Dict[str, Any]], word_timestamps: L
     original_dir = _scene_renderer.OUTPUT_DIR
     try:
         _scene_renderer.OUTPUT_DIR = preview_root
-        tiles = []
         tile_w, tile_h, label_h = 300, 540, 38
-        for idx, scene in enumerate(scenes):
+
+        def _preview_tile(pair):
+            idx, scene = pair
             start = _safe_float(scene.get("start_time"), 0.0)
             end = _safe_float(scene.get("end_time"), start + _scene_duration(scene))
             scene_words = [w for w in word_timestamps if start - 0.1 <= _safe_float(w.get("start"), 0.0) <= end + 0.1]
@@ -112,7 +113,7 @@ def _build_visual_preview_sheet(scenes: List[Dict[str, Any]], word_timestamps: L
                     fps=1, res_scale=1.0, frame_ext="jpg",
                 )
                 if not frames:
-                    continue
+                    return None
                 chosen = frames[len(frames) // 2]
                 with Image.open(chosen) as source:
                     tile = source.convert("RGB")
@@ -140,9 +141,20 @@ def _build_visual_preview_sheet(scenes: List[Dict[str, Any]], word_timestamps: L
                     canvas = Image.new("RGB", (tile_w, tile_h + label_h), (12, 18, 28))
                     canvas.paste(tile, ((tile_w - tile.width) // 2, 0))
                     ImageDraw.Draw(canvas).text((12, tile_h + 9), f"Scene {idx + 1} · preview", fill=(235, 244, 255))
-                    tiles.append(canvas)
+                    return canvas
             except Exception as exc:  # preview is best-effort per scene, QA still validates coverage below
                 print(f"[Visual QA] Preview render failed for scene {idx + 1}: {exc}")
+                return None
+
+        # Scene previews are independent PIL renders; one slow scene no longer
+        # delays the tiles behind it on the QA critical path.
+        preview_workers = min(4, len(scenes))
+        if preview_workers > 1:
+            with ThreadPoolExecutor(max_workers=preview_workers) as pool:
+                built_tiles = list(pool.map(_preview_tile, enumerate(scenes)))
+        else:
+            built_tiles = [_preview_tile(pair) for pair in enumerate(scenes)]
+        tiles = [tile for tile in built_tiles if tile is not None]
         if len(tiles) != len(scenes):
             shutil.rmtree(preview_root, ignore_errors=True)
             return None
@@ -697,6 +709,30 @@ def render_reel(
     emit(stage="visual_qa", progress=42, message=f"Visual QA stage finished · {stage_timings['visual_qa']:.1f}s")
     if preview_sheet is not None:
         shutil.rmtree(preview_sheet.parent, ignore_errors=True)
+
+    # Captions and SFX need only the voice-aligned story, never the rendered
+    # frames, so build them on a worker thread while scene frames render.
+    def _build_caption_inputs():
+        subs = generate_ass_subtitles(
+            word_timestamps,
+            format_ratio=format_ratio,
+            tone=DEFAULT_TONE_KEY,
+            aligned_scenes=aligned_scenes,
+            art_style=str(timeline.get("art_style") or ""),
+            caption_style=caption_style,
+            platform_safe_zone=platform_safe_zone,
+            margin_v_override=305 if format_ratio == "9:16" else None,
+        )
+        raw_sfx = collect_sfx_timeline(aligned_scenes, word_timestamps=word_timestamps, tone=DEFAULT_TONE_KEY)
+        events = [
+            {**ev, "gain": round(min(0.22, float(ev.get("gain", 0.20)) * 0.62), 3)}
+            for ev in raw_sfx
+        ]
+        return subs, events
+
+    caption_pool = ThreadPoolExecutor(max_workers=1)
+    caption_future = caption_pool.submit(_build_caption_inputs)
+
     # --- 4. Render continuous 9:16 final frames ------------------------------
     for old_dir in OUTPUT_DIR.glob("scene_*_frames"):
         shutil.rmtree(old_dir, ignore_errors=True)
@@ -821,21 +857,12 @@ def render_reel(
         progress=82,
         message=f"Encoding {out_w}x{out_h} @ {fps} FPS · {enc_label}",
     )
-    subtitles_path = generate_ass_subtitles(
-        word_timestamps,
-        format_ratio=format_ratio,
-        tone=DEFAULT_TONE_KEY,
-        aligned_scenes=aligned_scenes,
-        art_style=str(timeline.get("art_style") or ""),
-        caption_style=caption_style,
-        platform_safe_zone=platform_safe_zone,
-        margin_v_override=305 if format_ratio == "9:16" else None,
-    )
-    raw_sfx = collect_sfx_timeline(aligned_scenes, word_timestamps=word_timestamps, tone=DEFAULT_TONE_KEY)
-    sfx_events = [
-        {**ev, "gain": round(min(0.22, float(ev.get("gain", 0.20)) * 0.62), 3)}
-        for ev in raw_sfx
-    ]
+    try:
+        subtitles_path, sfx_events = caption_future.result()
+    except Exception as exc:
+        raise RuntimeError(f"caption build failed: {exc}") from exc
+    finally:
+        caption_pool.shutdown(wait=False)
 
     brand = str(DEFAULT_BRAND_WATERMARK if watermark is None else watermark).strip()
     topic_slug = str(timeline.get("topic_slug") or _topic_slug(timeline.get("topic") or "topic"))
