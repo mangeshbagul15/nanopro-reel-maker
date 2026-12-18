@@ -2477,6 +2477,246 @@ with center:
         if rows and st.button("🎲 Re-Roll Different Cards & Visual Mix (Same Topic)", key="np_reroll_cards_btn"):
             st.session_state["np_reroll_requested"] = True
             st.rerun()
+
+        # -----------------------------------------------------------------------
+        # ▦ Visual Model for Hero Card  — inside AI Storyboard tab
+        # -----------------------------------------------------------------------
+        _ctr_vm_options = ["hero_card", "HTML 2.5D Card"]
+        _ctr_vm_labels  = {
+            "hero_card":       "hero_card (Legacy Static)",
+            "HTML 2.5D Card":  "HTML 2.5D Card (Online 3D Browser Render) [NEW]",
+        }
+        _ctr_vm_sel = st.selectbox(
+            "▦ Visual Model for Hero Card",
+            _ctr_vm_options,
+            format_func=lambda k: _ctr_vm_labels.get(k, k),
+            index=st.session_state.get("np_ctr_vm_idx", 0),
+            key="np_ctr_vm_sel",
+        )
+        # Save index so selection persists across reruns
+        st.session_state["np_ctr_vm_idx"] = _ctr_vm_options.index(_ctr_vm_sel)
+
+        if _ctr_vm_sel == "HTML 2.5D Card":
+            st.caption("🟢 Active: **HTML 2.5D Card Mode** — AI-Generated Scene-Wise Render")
+
+            # ---- Build scene-aware content ----------------------------------
+            _ctr_topic = str(topic or "Tech Topic").strip() or "Tech Topic"
+            _ctr_scene_title = "Scene 1"
+            _ctr_tl_scenes = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
+            if isinstance(_ctr_tl_scenes, list) and _ctr_tl_scenes:
+                _ctr_scene_title = str(
+                    (_ctr_tl_scenes[0].get("visual_data") or {}).get("title")
+                    or _ctr_tl_scenes[0].get("title") or "Scene 1"
+                )
+
+            # ---- HTML / CSS / SVG / Lottie samples --------------------------
+            _ctr_html = f"""<!-- HTML 2.5D Card · {_ctr_topic} -->
+<div class="card html25d">
+  <div class="card-glow"></div>
+  <div class="card-eyebrow">NanoPro · AI Generated</div>
+  <div class="card-title">{_ctr_topic}</div>
+  <div class="card-scene">{_ctr_scene_title}</div>
+  <div class="card-badge">▦ HTML 2.5D Card</div>
+</div>"""
+
+            _ctr_css = """.html25d {
+  position: relative;
+  width: 1080px; height: 1920px;
+  background: linear-gradient(145deg, #0f172a 0%, #1e293b 60%, #0f172a 100%);
+  border: 1px solid rgba(99,179,237,0.25);
+  border-radius: 24px;
+  padding: 80px 64px;
+  overflow: hidden;
+  font-family: 'Inter', system-ui, sans-serif;
+  color: #eaf2ff;
+}
+.card-glow {
+  position: absolute; top: -20%; left: -10%;
+  width: 55%; height: 55%;
+  background: radial-gradient(circle, rgba(96,165,250,0.18) 0%, transparent 70%);
+  pointer-events: none;
+}
+.card-eyebrow {
+  font-size: 22px; font-weight: 500;
+  letter-spacing: 3px; text-transform: uppercase;
+  color: rgba(148,163,184,0.7); margin-bottom: 32px;
+}
+.card-title {
+  font-size: 72px; font-weight: 900; line-height: 1.1;
+  background: linear-gradient(135deg, #93c5fd, #e0f2fe);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 28px;
+}
+.card-scene {
+  font-size: 36px; color: rgba(203,213,225,0.75); margin-bottom: 60px;
+}
+.card-badge {
+  display: inline-block;
+  background: rgba(99,179,237,0.12);
+  border: 1px solid rgba(99,179,237,0.35);
+  border-radius: 50px; padding: 8px 24px;
+  font-size: 20px; color: #93c5fd; letter-spacing: 1px;
+}"""
+
+            _ctr_svg = f"""<svg xmlns="http://www.w3.org/2000/svg"
+     width="1080" height="400" viewBox="0 0 1080 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="title_grad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#93c5fd"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="30%" cy="40%" r="50%">
+      <stop offset="0%" stop-color="rgba(96,165,250,0.25)"/>
+      <stop offset="100%" stop-color="rgba(96,165,250,0)"/>
+    </radialGradient>
+  </defs>
+  <rect width="1080" height="400" rx="24" fill="url(#bg)"/>
+  <rect width="1080" height="400" rx="24" fill="url(#glow)"/>
+  <rect y="0" width="1080" height="5" rx="2.5" fill="url(#title_grad)"/>
+  <text x="54" y="88" font-family="Inter,sans-serif" font-size="20"
+        fill="rgba(148,163,184,0.7)" letter-spacing="3">NANOPRO · AI GENERATED</text>
+  <text x="54" y="168" font-family="Inter,sans-serif" font-size="58" font-weight="900"
+        fill="url(#title_grad)">{_ctr_topic[:40]}</text>
+  <text x="54" y="230" font-family="Inter,sans-serif" font-size="30"
+        fill="rgba(203,213,225,0.75)">{_ctr_scene_title[:60]}</text>
+  <rect x="54" y="310" width="260" height="44" rx="22"
+        fill="rgba(99,179,237,0.12)" stroke="rgba(99,179,237,0.35)" stroke-width="1"/>
+  <text x="184" y="338" font-family="Inter,sans-serif" font-size="18"
+        fill="#93c5fd" text-anchor="middle" letter-spacing="1">▦ HTML 2.5D Card</text>
+</svg>"""
+
+            _ctr_lottie = json.dumps({
+                "v": "5.9.0", "fr": 30, "ip": 0, "op": 90,
+                "w": 1080, "h": 1920,
+                "nm": f"NanoPro HTML 2.5D · {_ctr_topic}",
+                "ddd": 0, "assets": [],
+                "layers": [{
+                    "ddd": 0, "ind": 1, "ty": 1, "nm": "BG",
+                    "sr": 1,
+                    "ks": {
+                        "o": {"a": 0, "k": 100},
+                        "p": {"a": 0, "k": [540, 960, 0]},
+                        "s": {"a": 0, "k": [100, 100, 100]},
+                    },
+                    "ao": 0, "sw": 1080, "sh": 1920, "sc": "#0f172a",
+                    "ip": 0, "op": 90,
+                }],
+                "_nanopro": {
+                    "mode": "html25d",
+                    "topic": _ctr_topic,
+                    "scene": _ctr_scene_title,
+                    "note": "Replace layers[] with scene-specific animation data from AI Director",
+                },
+            }, indent=2)
+
+            # ---- Live preview HTML ------------------------------------------
+            _ctr_preview_html = f"""<!DOCTYPE html><html>
+<head><meta charset="utf-8"/>
+<style>
+*{{box-sizing:border-box;margin:0;padding:0}}
+body{{background:#060d1a;display:flex;align-items:center;
+     justify-content:center;min-height:100vh;padding:20px;
+     font-family:Inter,system-ui,sans-serif}}
+.html25d{{
+  position:relative;width:320px;min-height:430px;
+  background:linear-gradient(145deg,#0f172a 0%,#1e293b 60%,#0f172a 100%);
+  border:1px solid rgba(99,179,237,0.25);border-radius:20px;
+  padding:36px 28px;overflow:hidden;color:#eaf2ff;
+}}
+.card-glow{{
+  position:absolute;top:-20%;left:-10%;width:55%;height:55%;
+  background:radial-gradient(circle,rgba(96,165,250,0.18) 0%,transparent 70%);
+  pointer-events:none
+}}
+.card-eyebrow{{font-size:11px;font-weight:500;letter-spacing:3px;
+  text-transform:uppercase;color:rgba(148,163,184,0.7);margin-bottom:16px}}
+.card-title{{font-size:28px;font-weight:900;line-height:1.1;
+  background:linear-gradient(135deg,#93c5fd,#e0f2fe);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  margin-bottom:14px}}
+.card-scene{{font-size:16px;color:rgba(203,213,225,0.75);margin-bottom:28px}}
+.card-badge{{display:inline-block;background:rgba(99,179,237,0.12);
+  border:1px solid rgba(99,179,237,0.35);border-radius:50px;
+  padding:5px 16px;font-size:12px;color:#93c5fd;letter-spacing:1px}}
+.top-bar{{position:absolute;top:0;left:0;right:0;height:3px;
+  background:linear-gradient(90deg,#93c5fd,#e0f2fe);border-radius:20px 20px 0 0}}
+</style></head>
+<body>
+<div class="html25d">
+  <div class="top-bar"></div>
+  <div class="card-glow"></div>
+  <div class="card-eyebrow">NanoPro · AI Generated</div>
+  <div class="card-title">{_ctr_topic[:48]}</div>
+  <div class="card-scene">{_ctr_scene_title[:64]}</div>
+  <div class="card-badge">▦ HTML 2.5D Card</div>
+</div>
+</body></html>"""
+
+            # ---- 5-tab sub-panel --------------------------------------------
+            _ct1, _ct2, _ct3, _ct4, _ct5 = st.tabs([
+                "🔍 HTML Live Preview",
+                "📄 HTML Code",
+                "🧩 CSS-3D",
+                "⚡ SVG Vectors",
+                "📦 Lottie Asset",
+            ])
+
+            with _ct1:
+                st.components.v1.html(_ctr_preview_html, height=490, scrolling=False)
+                st.caption(f"Live preview · 1080×1920 → scaled · topic: {_ctr_topic[:40]}")
+
+            with _ct2:
+                st.caption("AI-generated HTML card template. Applied per-scene at render time.")
+                st.code(_ctr_html, language="html")
+
+            with _ct3:
+                st.caption("CSS-3D glass styles for the 2.5D card — 1080×1920 canvas.")
+                st.code(_ctr_css, language="css")
+
+            with _ct4:
+                st.caption("SVG vector backdrop · 1080×400 · ready for Figma / FFmpeg overlay.")
+                st.code(_ctr_svg, language="xml")
+
+            with _ct5:
+                st.caption("Lottie JSON skeleton — replace layers[] with AI Director animation data.")
+                st.code(_ctr_lottie, language="json")
+
+            # ---- Apply to all scenes ----------------------------------------
+            if st.button(
+                "✅ Apply HTML 2.5D Card to All Scenes",
+                type="primary",
+                use_container_width=True,
+                key="np_ctr_apply_html25d",
+            ):
+                _apply_tl = st.session_state.get("timeline")
+                if isinstance(_apply_tl, dict) and _apply_tl.get("scenes"):
+                    for _ap_sc in _apply_tl["scenes"]:
+                        if isinstance(_ap_sc, dict):
+                            _ap_vd = _ap_sc.setdefault("visual_data", {})
+                            _ap_vd["visual_mode"] = "html25d__default"
+                            _ap_vd["html25d_card_type"] = "default"
+                            _ap_vd["html25d_html"] = _ctr_html
+                            _ap_vd["html25d_css"] = _ctr_css
+                            _ap_vd["html25d_svg"] = _ctr_svg
+                    st.session_state.timeline = _apply_tl
+                    st.session_state["_user_edited_timeline"] = True
+                    st.toast(
+                        f"✅ HTML 2.5D Card applied to all {len(_apply_tl['scenes'])} scenes!",
+                        icon="✅",
+                    )
+                    st.rerun()
+                else:
+                    st.warning("Generate a blueprint first, then apply the HTML 2.5D Card.")
+
+        st.markdown("---")
+        # -----------------------------------------------------------------------
+        # end ▦ Visual Model for Hero Card
+        # -----------------------------------------------------------------------
+
         st.markdown(selected_assets_html(timeline), unsafe_allow_html=True)
         st.markdown(storyboard_html(rows), unsafe_allow_html=True)
         st.markdown(timeline_html(rows), unsafe_allow_html=True)
