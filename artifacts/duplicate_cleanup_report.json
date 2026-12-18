@@ -1,0 +1,539 @@
+{
+  "dry_run": false,
+  "duplicate_groups": 29,
+  "removable_count": 0,
+  "removed_count": 0,
+  "groups": [
+    {
+      "sha256": "894bd3e5f1e4ffa73aca4978fb3bb1b1851a115f41e6ba4452e4e0cc90e540c0",
+      "canonical": "assets/data-engineer-assets/lottie/packet_flow.json",
+      "members": [
+        "assets/data-engineer-assets/lottie/packet_flow.json",
+        "assets/data-engineer-assets/lottie/pipeline_pulse.json",
+        "assets/data-engineer-assets/lottie/batch_stream_bridge.json"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/lottie/pipeline_pulse.json",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "assets/data-engineer-assets/lottie/batch_stream_bridge.json",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "f7fcf846f5ffb3726836dc8c4506fbedff6b3dffad32d6475f4e56516fb00d2d",
+      "canonical": "assets/data-engineer-assets/lottie/circuit_trip.json",
+      "members": [
+        "assets/data-engineer-assets/lottie/circuit_trip.json",
+        "assets/data-engineer-assets/lottie/tick_success.json"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/lottie/tick_success.json",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "d14b4369677abb7e16c0589e65dd51bf9808ee514646280680f8adb1d30db8cf",
+      "canonical": "assets/data-engineer-assets/lottie/loading_ring.json",
+      "members": [
+        "assets/data-engineer-assets/lottie/loading_ring.json",
+        "assets/data-engineer-assets/lottie/compaction_merge_files.json"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/lottie/compaction_merge_files.json",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "b080dad6f77e7f475d60cb4152d0ade26f10bb3e06c8ee0998e36b42dc7b8019",
+      "canonical": "assets/data-engineer-assets/lottie/dedup_collapse.json",
+      "members": [
+        "assets/data-engineer-assets/lottie/dedup_collapse.json",
+        "assets/data-engineer-assets/lottie/mouse_click_ripple.json"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/lottie/mouse_click_ripple.json",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "02de6d08d8496097c14637e89ed9f1c56a5abfbec85f6fefdb84879bb5facaae",
+      "canonical": "assets/data-engineer-assets/lottie/alert_pulse.json",
+      "members": [
+        "assets/data-engineer-assets/lottie/alert_pulse.json",
+        "assets/data-engineer-assets/lottie/counter_burst.json"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/lottie/counter_burst.json",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "a8bd12a84acb93f291c84da9510dc40170c9915a1d99a4b4b9d7d4aba8ad126e",
+      "canonical": "hero_card_plugins/components/data_transfer_track.svg",
+      "members": [
+        "hero_card_plugins/components/data_transfer_track.svg",
+        "assets/data-engineer-assets/components/data_transfer_track.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/components/data_transfer_track.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "6ceb505b5f777038f90c41e2839f614cb390e8e0857fd37484f8adfe69f57a6c",
+      "canonical": "assets/cluster_topologies/cluster_topologies_rag_violet_v13_0980_retrieval_embedding_chunking_augmented.svg",
+      "members": [
+        "assets/cluster_topologies/cluster_topologies_rag_violet_v13_0980_retrieval_embedding_chunking_augmented.svg",
+        "assets/infographics/infographics_rag_violet_v13_0980_retrieval_embedding_chunking_augmented.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/infographics/infographics_rag_violet_v13_0980_retrieval_embedding_chunking_augmented.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "40f4621bb5611b33c5d6bd76f7d1b68c876306ff63ac69747720839a416dcfc5",
+      "canonical": "hero_card_plugins/components/error_hint_badge.svg",
+      "members": [
+        "hero_card_plugins/components/error_hint_badge.svg",
+        "assets/data-engineer-assets/components/error_hint_badge.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/components/error_hint_badge.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "9f898e16320f73750da37c4c7f406dac3b05d9924f27d1d57e7ae12c58efb9d7",
+      "canonical": "hero_card_plugins/components/mouse_click_cursor.svg",
+      "members": [
+        "hero_card_plugins/components/mouse_click_cursor.svg",
+        "assets/data-engineer-assets/components/mouse_click_cursor.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/components/mouse_click_cursor.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "cd7cd516d872fb774fd2c4498ad5fbe1a130e72882d492eddf45650c4caa4329",
+      "canonical": "hero_card_plugins/components/pipeline_steps.svg",
+      "members": [
+        "hero_card_plugins/components/pipeline_steps.svg",
+        "assets/data-engineer-assets/components/pipeline_steps.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/components/pipeline_steps.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "b021022b00f9ba6d53ee6b50fd5494140dce2ebf29752eaa48dde73205922718",
+      "canonical": "hero_card_plugins/components/star_schema.svg",
+      "members": [
+        "hero_card_plugins/components/star_schema.svg",
+        "assets/data-engineer-assets/components/star_schema.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/components/star_schema.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "8c564a1828efb09b8d079d124beade218b8de7b330b7bfabfd2410b7af1889d3",
+      "canonical": "hero_card_plugins/components/tips_trick_callout.svg",
+      "members": [
+        "hero_card_plugins/components/tips_trick_callout.svg",
+        "assets/data-engineer-assets/components/tips_trick_callout.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/components/tips_trick_callout.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "1fc62a816f0d8c02e074ec3a9cfc3721c8330c92088a0bcc6e23e52b94ccfcdf",
+      "canonical": "hero_card_plugins/components/topology_connector.svg",
+      "members": [
+        "hero_card_plugins/components/topology_connector.svg",
+        "assets/data-engineer-assets/components/topology_connector.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/components/topology_connector.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "95e80920d3260be42f72000ecaa37545071a028336ca72835f30baa2f0036681",
+      "canonical": "hero_card_plugins/components/warehouse_vault.svg",
+      "members": [
+        "hero_card_plugins/components/warehouse_vault.svg",
+        "assets/data-engineer-assets/components/warehouse_vault.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/components/warehouse_vault.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "74252c3051813195bce1a91def26d6a23309faefb92de92ce38fd0f672ce12fe",
+      "canonical": "hero_card_plugins/components/web_search_mock.html",
+      "members": [
+        "hero_card_plugins/components/web_search_mock.html",
+        "assets/data-engineer-assets/components/web_search_mock.html"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/components/web_search_mock.html",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "aa7cb9a2cb7a4c9e40cb467dea57e666ee6175f06b5f37c67b85d93f6e407a08",
+      "canonical": "assets/data-engineer-assets/lottie/error_shake.json",
+      "members": [
+        "assets/data-engineer-assets/lottie/error_shake.json",
+        "assets/data-engineer-assets/lottie/merge_upsert_rows.json"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/lottie/merge_upsert_rows.json",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "b7ce9626433cb8dfcc9f907396b01a50fb523ba974a918e5cb39c3274c9abc47",
+      "canonical": "assets/data-engineer-assets/lottie/metric_up_arrow.json",
+      "members": [
+        "assets/data-engineer-assets/lottie/metric_up_arrow.json",
+        "assets/data-engineer-assets/lottie/sync_spin.json"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/data-engineer-assets/lottie/sync_spin.json",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "38fd7308dbbcdb1f8fa78f2531a9aea724c78e719af6ba9515775590b8ed1eaa",
+      "canonical": "hero_card_plugins/icons/api.svg",
+      "members": [
+        "hero_card_plugins/icons/api.svg",
+        "hero_card_plugins/shared_icons/api.svg",
+        "hero_card_plugins/adapters/sla_adapter/assets/api.svg",
+        "hero_card_plugins/adapters/flow_adapter/assets/api.svg",
+        "hero_card_plugins/adapters/terminal_adapter/assets/api.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "hero_card_plugins/shared_icons/api.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/sla_adapter/assets/api.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/flow_adapter/assets/api.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/terminal_adapter/assets/api.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "55a2ca74029d6a96246febd1017a1d28c53d2bbc26202a3e28062e9cd6e1b26a",
+      "canonical": "hero_card_plugins/icons/gauge.svg",
+      "members": [
+        "hero_card_plugins/icons/gauge.svg",
+        "hero_card_plugins/shared_icons/gauge.svg",
+        "hero_card_plugins/adapters/sla_adapter/assets/gauge.svg",
+        "hero_card_plugins/adapters/flow_adapter/assets/gauge.svg",
+        "hero_card_plugins/adapters/terminal_adapter/assets/gauge.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "hero_card_plugins/shared_icons/gauge.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/sla_adapter/assets/gauge.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/flow_adapter/assets/gauge.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/terminal_adapter/assets/gauge.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "cd373844c397c788f8a6f31a3ce8eac67a797bc128b992e60365a7d436aab354",
+      "canonical": "hero_card_plugins/icons/database.svg",
+      "members": [
+        "hero_card_plugins/icons/database.svg",
+        "hero_card_plugins/shared_icons/database.svg",
+        "hero_card_plugins/adapters/sla_adapter/assets/database.svg",
+        "hero_card_plugins/adapters/flow_adapter/assets/database.svg",
+        "hero_card_plugins/adapters/terminal_adapter/assets/database.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "hero_card_plugins/shared_icons/database.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/sla_adapter/assets/database.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/flow_adapter/assets/database.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/terminal_adapter/assets/database.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "d0d6e296d71df4f8bd2e1155c4a471acf9e9adc6263044f970547ce2fb1aada4",
+      "canonical": "hero_card_plugins/icons/server.svg",
+      "members": [
+        "hero_card_plugins/icons/server.svg",
+        "hero_card_plugins/shared_icons/server.svg",
+        "hero_card_plugins/adapters/sla_adapter/assets/server.svg",
+        "hero_card_plugins/adapters/flow_adapter/assets/server.svg",
+        "hero_card_plugins/adapters/terminal_adapter/assets/server.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "hero_card_plugins/shared_icons/server.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/sla_adapter/assets/server.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/flow_adapter/assets/server.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/terminal_adapter/assets/server.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "9b2f8cc73e9d89f8c8011035d04eaba2c9b3e648fbbddda1a15a3ed8d4e91216",
+      "canonical": "hero_card_plugins/icons/cloud.svg",
+      "members": [
+        "hero_card_plugins/icons/cloud.svg",
+        "hero_card_plugins/shared_icons/cloud.svg",
+        "hero_card_plugins/adapters/sla_adapter/assets/cloud.svg",
+        "hero_card_plugins/adapters/flow_adapter/assets/cloud.svg",
+        "hero_card_plugins/adapters/terminal_adapter/assets/cloud.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "hero_card_plugins/shared_icons/cloud.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/sla_adapter/assets/cloud.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/flow_adapter/assets/cloud.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/terminal_adapter/assets/cloud.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "2f8f5102a6c5883cb021573ed9d886573075fd24a83aee3b7d4673303a7b8faf",
+      "canonical": "hero_card_plugins/icons/shield.svg",
+      "members": [
+        "hero_card_plugins/icons/shield.svg",
+        "hero_card_plugins/shared_icons/shield.svg",
+        "hero_card_plugins/adapters/sla_adapter/assets/shield.svg",
+        "hero_card_plugins/adapters/flow_adapter/assets/shield.svg",
+        "hero_card_plugins/adapters/terminal_adapter/assets/shield.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "hero_card_plugins/shared_icons/shield.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/sla_adapter/assets/shield.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/flow_adapter/assets/shield.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/terminal_adapter/assets/shield.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "b6d5c1730f71ab39d3941475b34566e035907493b8127de26aed7e4c32795e19",
+      "canonical": "hero_card_plugins/icons/code.svg",
+      "members": [
+        "hero_card_plugins/icons/code.svg",
+        "hero_card_plugins/shared_icons/code.svg",
+        "hero_card_plugins/adapters/sla_adapter/assets/code.svg",
+        "hero_card_plugins/adapters/flow_adapter/assets/code.svg",
+        "hero_card_plugins/adapters/terminal_adapter/assets/code.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "hero_card_plugins/shared_icons/code.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/sla_adapter/assets/code.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/flow_adapter/assets/code.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/terminal_adapter/assets/code.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "47805b4311a0de0f59b250dbc89c621a7898be10d82a558dae26c7597cf505f0",
+      "canonical": "assets/manifest_runtime.json",
+      "members": [
+        "assets/manifest_runtime.json",
+        "assets/manifest_selector.json"
+      ],
+      "duplicates": [
+        {
+          "path": "assets/manifest_selector.json",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "cac6624ce24f7920c5a6f038c1890874cb87595655fa8e422ddc44dff87af5d0",
+      "canonical": "hero_card_plugins/icons/activity.svg",
+      "members": [
+        "hero_card_plugins/icons/activity.svg",
+        "hero_card_plugins/shared_icons/activity.svg",
+        "hero_card_plugins/adapters/sla_adapter/assets/activity.svg",
+        "hero_card_plugins/adapters/flow_adapter/assets/activity.svg",
+        "hero_card_plugins/adapters/terminal_adapter/assets/activity.svg"
+      ],
+      "duplicates": [
+        {
+          "path": "hero_card_plugins/shared_icons/activity.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/sla_adapter/assets/activity.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/flow_adapter/assets/activity.svg",
+          "action": "keep_referenced_or_protected"
+        },
+        {
+          "path": "hero_card_plugins/adapters/terminal_adapter/assets/activity.svg",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "680bd35fd9e28891713763aa59f0cd7d352eb9e2fa86468c7a6f59d7a662ca2e",
+      "canonical": "hero_card_plugins/animated_beam_flow.html",
+      "members": [
+        "hero_card_plugins/animated_beam_flow.html",
+        "hero_card_plugins/adapters/flow_adapter/template.html"
+      ],
+      "duplicates": [
+        {
+          "path": "hero_card_plugins/adapters/flow_adapter/template.html",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "801347c788c80eaed49c7f01b690d8fccbed3f7904d78a809ebc73205f90590e",
+      "canonical": "hero_card_plugins/animated_sla_gauge.html",
+      "members": [
+        "hero_card_plugins/animated_sla_gauge.html",
+        "hero_card_plugins/adapters/sla_adapter/template.html"
+      ],
+      "duplicates": [
+        {
+          "path": "hero_card_plugins/adapters/sla_adapter/template.html",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    },
+    {
+      "sha256": "8f1f79f639c499212d45ce7ae326d9fbcca4ccf6a5b5d381adbdea75a9151d0d",
+      "canonical": "hero_card_plugins/live_typing_terminal.html",
+      "members": [
+        "hero_card_plugins/live_typing_terminal.html",
+        "hero_card_plugins/adapters/terminal_adapter/template.html"
+      ],
+      "duplicates": [
+        {
+          "path": "hero_card_plugins/adapters/terminal_adapter/template.html",
+          "action": "keep_referenced_or_protected"
+        }
+      ]
+    }
+  ]
+}

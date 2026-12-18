@@ -2352,6 +2352,9 @@ def generate_new_timeline(
     seed_repo = "|".join(normalize_github_repos((viral_context or {}).get("repository_sources") or (viral_context or {}).get("repository_source")))
     seed_tag = f"{text}|{duration_mode}|{seed_repo}|v{eff_variation_run}" if eff_variation_run > 0 else f"{text}|{duration_mode}|{seed_repo}"
     timeline["render_seed"] = int(hashlib.sha256(seed_tag.encode("utf-8")).hexdigest()[:8], 16)
+    for scene in scenes:
+        scene.setdefault("visual_data", {})["native_nanopro_visual"] = True
+        scene["visual_data"]["reel_seed"] = int(timeline["render_seed"])
     clay_status: Dict[str, Any] = {}
     if bool((viral_context or {}).get("auto_generate_3d", False)):
         try:

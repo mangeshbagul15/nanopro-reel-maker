@@ -148,8 +148,14 @@ def card_domains() -> List[str]:
     return list(DOMAIN_TOPICS)
 
 
-def card_for_topic(topic: str, scene_index: int = 0) -> Dict[str, Any]:
+def card_for_topic(topic: str, scene_index: int = 0, variation_seed: Any = "") -> Dict[str, Any]:
+    raw = str(topic or "").lower()
     probe = str(topic or "").lower()
     domain = next((d for d in DOMAIN_TOPICS if d.replace("_", " ") in probe or d in probe), "tips_tricks")
     topic_value = next((t for t in DOMAIN_TOPICS[domain] if t.lower() in probe), DOMAIN_TOPICS[domain][scene_index % 10])
+    seed = str(variation_seed or "").strip()
+    if seed:
+        digest = hashlib.sha256(f"{seed}|{raw}|{int(scene_index)}".encode()).hexdigest()
+        scene_index = int(digest[:8], 16) % (len(DOMAIN_TOPICS[domain]) * len(VARIANTS))
+        topic_value = DOMAIN_TOPICS[domain][scene_index % len(DOMAIN_TOPICS[domain])]
     return card_for(domain, topic_value, VARIANTS[scene_index % len(VARIANTS)], scene_index)

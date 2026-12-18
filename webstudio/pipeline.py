@@ -486,8 +486,11 @@ def render_reel(
             # Old renderers wrote this override into the timeline. Restore the
             # native scene layout when that legacy flag is present.
             was_repository_only = bool(vd.pop("repository_only_cards", False))
-            if was_repository_only and str(vd.get("visual_mode") or "").lower() == "public_hero_all" and vd.get("layout"):
+            if (was_repository_only or str(vd.get("visual_mode") or "").lower().startswith("public_hero_")) and vd.get("layout"):
                 vd.pop("visual_mode", None)
+            if vd.get("layout") or vd.get("archetype") or vd.get("hero_card_id"):
+                vd["native_nanopro_visual"] = True
+            vd.setdefault("reel_seed", int(timeline.get("render_seed") or 0))
             semantic_query = build_scene_asset_query(scene, str(timeline.get("topic") or ""))
             icon_query = " ".join(
                 str(value or "") for value in (

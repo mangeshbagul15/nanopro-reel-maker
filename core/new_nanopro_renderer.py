@@ -33,6 +33,7 @@ except Exception:
     _HAS_RESVG = False
 
 _ASSETS_DIR = Path(__file__).resolve().parent.parent / "assets"
+BASE_DIR = Path(__file__).resolve().parent.parent
 _DEFAULT_FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 _DEFAULT_FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 _WIN_FALLBACK_FONTS = (
@@ -185,7 +186,31 @@ def _local_hero_card(visual_data: Mapping[str, Any], topic: str, scene_index: in
         hit = next((c for c in catalog() if str(c.get("id")) == card_id), None)
         if hit:
             return hit
-    return card_for_topic(" ".join((str(topic or ""), str(visual_data.get("title") or ""))), max(0, int(scene_index) - 1))
+    variation_seed = (
+        visual_data.get("reel_seed")
+        or visual_data.get("render_seed")
+        or visual_data.get("variation_seed")
+        or ""
+    )
+    # Prefer the generated 8502 direct-use catalog for every native scene. The
+    # index is cached once, while each selected JSON is loaded only on demand.
+    direct_dir = BASE_DIR / "assets" / "data-engineer-assets" / "hero_cards"
+    direct_paths = sorted(direct_dir.glob("np8502_*.json"))
+    if direct_paths:
+        digest = hashlib.sha256(
+            f"{topic}|{visual_data.get('title') or ''}|{variation_seed}|{int(scene_index)}".encode("utf-8")
+        ).hexdigest()
+        try:
+            payload = json.loads(direct_paths[int(digest[:12], 16) % len(direct_paths)].read_text(encoding="utf-8"))
+            if isinstance(payload, dict) and payload.get("id"):
+                return payload
+        except (OSError, ValueError, TypeError):
+            pass
+    return card_for_topic(
+        " ".join((str(topic or ""), str(visual_data.get("title") or ""))),
+        max(0, int(scene_index) - 1),
+        variation_seed=variation_seed,
+    )
 
 
 def _composite(img: Image.Image, art: Optional[Image.Image], alpha: int = 255) -> Image.Image:
@@ -3934,7 +3959,18 @@ def _render_topic_stage(
     is_roadmap_tl = visual_mode == "roadmap_timeline"
     is_flashcard = visual_mode == "flashcard_flip"
     is_scoreboard = visual_mode == "scoreboard_leaderboard"
-    is_public_hero = visual_mode.startswith("public_hero_")
+    # Public repository cards are support/fallback assets only. A native
+    # NanoPro layout, archetype, or direct hero-card contract always owns the
+    # canvas even if an old blueprint carries public_hero_* mode.
+    has_native_nanopro_visual = bool(
+        vd.get("native_nanopro_visual")
+        or vd.get("hero_card_id")
+        or vd.get("layout")
+        or vd.get("archetype")
+        or vd.get("lottie_asset")
+        or vd.get("lottie_svg_fallback")
+    )
+    is_public_hero = visual_mode.startswith("public_hero_") and not has_native_nanopro_visual
     _any_new_modern_card = any((
         is_mobile_mockup, is_chat_thread, is_pr_diff, is_mcq_quiz, is_prompt_agent,
         is_kpi_glass, is_notif_stack, is_iam_matrix, is_api_req, is_roadmap_tl,
