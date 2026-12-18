@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import io
 import hashlib
+import json
 import logging
 import math
 import re
