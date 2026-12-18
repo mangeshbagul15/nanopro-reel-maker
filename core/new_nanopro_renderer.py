@@ -193,25 +193,23 @@ def _local_hero_card(visual_data: Mapping[str, Any], topic: str, scene_index: in
         or visual_data.get("variation_seed")
         or ""
     )
-    # Prefer the generated 8502 direct-use catalog for every native scene. The
-    # index is cached once, while each selected JSON is loaded only on demand.
-    direct_dir = BASE_DIR / "assets" / "data-engineer-assets" / "hero_cards"
-    direct_paths = sorted(direct_dir.glob("np8502_*.json"))
-    if direct_paths:
-        digest = hashlib.sha256(
-            f"{topic}|{visual_data.get('title') or ''}|{variation_seed}|{int(scene_index)}".encode("utf-8")
-        ).hexdigest()
-        try:
-            payload = json.loads(direct_paths[int(digest[:12], 16) % len(direct_paths)].read_text(encoding="utf-8"))
-            if isinstance(payload, dict) and payload.get("id"):
-                return payload
-        except (OSError, ValueError, TypeError):
-            pass
-    return card_for_topic(
-        " ".join((str(topic or ""), str(visual_data.get("title") or ""))),
+    # Native scenes use the topic catalog so a card from one domain cannot become
+    # the universal visual for every reel. Explicit card IDs remain authoritative.
+    catalog_query = " ".join(
+        (
+            str(visual_data.get("domain") or ""),
+            str(topic or ""),
+            str(visual_data.get("title") or ""),
+        )
+    )
+    card = card_for_topic(
+        catalog_query,
         max(0, int(scene_index) - 1),
         variation_seed=variation_seed,
     )
+    if isinstance(card, dict) and card.get("id"):
+        return card
+    return {}
 
 
 def _composite(img: Image.Image, art: Optional[Image.Image], alpha: int = 255) -> Image.Image:
@@ -3593,25 +3591,43 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     two different topics render visibly different reels from the shared
     manifest library instead of one fixed layout.
     """
-    vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    vd = dict(scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {})
     hero_card = _local_hero_card(vd, str(vd.get("topic") or scene.get("title") or ""), scene_idx)
+    vd["hero_card_id"] = str(hero_card.get("id") or "")
+    vd["hero_card_domain"] = str(hero_card.get("domain") or vd.get("domain") or "")
+    vd["hero_card_variant"] = str(hero_card.get("variant") or hero_card.get("card_archetype") or "")
+    topology = hero_card.get("topology") if isinstance(hero_card.get("topology"), dict) else {}
+    vd["hero_card_topology_svg"] = str(topology.get("svg") or "")
+    vd["hero_card_source"] = str(hero_card.get("source") or "NanoPro repository assets only")
+    variant_overlay = {
+        "topology": "topology_pulse_stage",
+        "connector_flow": "liquid_glass_spotlight",
+        "component_stack": "bento_telemetry_grid",
+        "comparison": "before_after_split_wipe",
+        "timeline": "key_takeaway_glass_pill",
+        "error_recovery": "bfsi_audit_shield_card",
+        "mouse_click": "cursor_action_demo",
+        "tip_callout": "terminal_trace_card",
+        "web_search": "orbit_search_card",
+        "metric_dashboard": "metric_pulse_grid",
+    }
+    card_overlay = str(hero_card.get("premium_archetype") or variant_overlay.get(vd["hero_card_variant"], ""))
+    if card_overlay:
+        vd["premium_archetype"] = card_overlay
     beat_rows = hero_card.get("visual_beats") if isinstance(hero_card.get("visual_beats"), list) else []
     if beat_rows:
         beat_index = int(vd.get("hero_beat_index", scene.get("_voice_beat_index", scene_idx - 1))) % len(beat_rows)
         active_beat = beat_rows[beat_index]
-        vd = dict(vd)
         vd["hero_beat_index"] = beat_index
         vd["hero_beat_type"] = str(active_beat.get("type") or "pipeline")
         vd["hero_beat_label"] = str(active_beat.get("label") or "")
         vd["hero_beat_svg"] = str(active_beat.get("svg_path") or "")
         vd["hero_beat_lottie"] = str(active_beat.get("lottie_path") or "")
-        vd["premium_archetype"] = str(hero_card.get("premium_archetype") or "")
+        vd["premium_archetype"] = str(hero_card.get("premium_archetype") or vd.get("premium_archetype") or "")
         vd["visual_type"] = str(hero_card.get("visual_type") or "")
     if not vd.get("lottie_asset"):
-        vd = dict(vd)
         vd["lottie_asset"] = str(vd.get("hero_beat_lottie") or (hero_card.get("animation") or {}).get("lottie") or "")
         vd["lottie_svg_fallback"] = str(vd.get("hero_beat_svg") or (hero_card.get("animation") or {}).get("svg_fallback") or "")
-        vd["hero_card_id"] = str(hero_card.get("id") or "")
     if beat_rows:
         vd["lottie_asset"] = str(vd.get("hero_beat_lottie") or vd.get("lottie_asset") or "")
         vd["lottie_svg_fallback"] = str(vd.get("hero_beat_svg") or vd.get("lottie_svg_fallback") or "")
@@ -3649,7 +3665,7 @@ def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_
     bg_asset = str(vd.get("background") or "") or None
     motion_asset = str(vd.get("motion") or "") or None
     scene_visual_asset = str(vd.get("scene_visual") or "") or None
-    hero_card_asset = str(vd.get("it_hero_card") or vd.get("lottie_svg_fallback") or "") or None
+    hero_card_asset = str(vd.get("hero_card_topology_svg") or vd.get("it_hero_card") or vd.get("lottie_svg_fallback") or "") or None
     lottie_asset = str(vd.get("lottie_asset") or "") or None
     caption_asset = str(vd.get("caption_ui") or "") or None
     transition_asset = str(vd.get("transition") or "") or None
@@ -3808,6 +3824,24 @@ def _render_premium_archetype_overlay(
     elif archetype == "key_takeaway_glass_pill":
         box = (x0, int(height*.68), x1, int(height*.80))
         draw.rounded_rectangle(box, radius=32, fill=(11,18,32,190), outline=(*amber, 180), width=3)
+    elif archetype == "orbit_search_card":
+        cx, cy = width // 2, int(height * .49)
+        for radius, color in ((int(width * .22), cyan), (int(width * .14), emerald), (int(width * .07), amber)):
+            draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), outline=(*color, 150), width=3)
+        angle = 2 * math.pi * phase
+        px = cx + int(width * .22 * math.cos(angle))
+        py = cy + int(height * .22 * math.sin(angle))
+        draw.line((cx, cy, px, py), fill=(*cyan, 190), width=3)
+        draw.ellipse((px - 12, py - 12, px + 12, py + 12), fill=(*amber, 220))
+    elif archetype == "metric_pulse_grid":
+        for row in range(3):
+            yy = int(height * (.34 + row * .12))
+            for col in range(4):
+                xx = int(width * (.18 + col * .21))
+                active = (row * 4 + col + int(phase * 12)) % 5 == 0
+                color = amber if active else (cyan, emerald, violet)[(row + col) % 3]
+                radius = 17 if active else 11
+                draw.rounded_rectangle((xx - 34, yy - radius, xx + 34, yy + radius), radius=radius, fill=(*color, 80 if active else 42), outline=(*color, 205), width=3)
     return Image.alpha_composite(img.convert("RGBA"), layer)
 
 
