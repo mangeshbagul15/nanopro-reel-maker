@@ -168,6 +168,19 @@ def _local_hero_card(visual_data: Mapping[str, Any], topic: str, scene_index: in
     """Resolve a reusable NanoPro hero card without leaving the repository."""
     card_id = str(visual_data.get("hero_card_id") or "").strip()
     if card_id:
+        # 8502 direct-use cards are canonical JSON contracts under the
+        # data-engineer catalog. Load the exact card without parsing all 20k
+        # contracts into memory; the regular 2k runtime catalog remains the
+        # backwards-compatible fallback.
+        if card_id.startswith("np8502_"):
+            direct_path = BASE_DIR / "assets" / "data-engineer-assets" / "hero_cards" / f"{card_id}.json"
+            try:
+                if direct_path.is_file():
+                    payload = json.loads(direct_path.read_text(encoding="utf-8"))
+                    if isinstance(payload, dict) and payload.get("id") == card_id:
+                        return payload
+            except (OSError, ValueError, TypeError):
+                pass
         from core.hero_card_catalog import catalog
         hit = next((c for c in catalog() if str(c.get("id")) == card_id), None)
         if hit:

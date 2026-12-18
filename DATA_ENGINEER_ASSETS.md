@@ -12,7 +12,7 @@ This change is scoped only to the `studio_v24.py` Streamlit flow. It adds origin
 - **500 Lottie JSON animations**
 - **5 hero-card templates**
 - **4 motion presets**
-- **3,011 total manifest records**
+- **23,011 total manifest records** (including 20,000 direct-use animated hero cards)
 
 The one extra icon/background is the attachment's exact named seed asset retained in addition to the 500 generated topic variants.
 
@@ -30,3 +30,16 @@ python3 scripts/build_data_engineer_manifest.py
 ```
 
 The generated SVGs are dark, high-contrast, 9:16-safe vector artwork with category-specific layouts. The Lottie files contain seekable animated layers, including packet flow, loading, success, spinner-to-checkmark, success burst, alert, retry, metric, security and sync states.
+
+
+## Direct-use 8502 hero cards
+
+The `assets/data-engineer-assets/hero_cards/` directory contains **20,000** deterministic JSON hero-card contracts across 20 related technical domains. Each card is direct-use and animation-ready: dark glassmorphic styling, modular grid metadata, local Lottie/SVG references, four timed visual beats, camera motion grammar, interaction cues, state badges, captions, and scrubber/up-next metadata.
+
+The generator is `hero_card_plugins/generator/build_2000_cards.py`; rebuild with:
+
+```bash
+python3 hero_card_plugins/generator/build_2000_cards.py
+```
+
+Exact cards can be selected with their `np8502_*` ID. The v2.5 renderer loads those JSON contracts directly and keeps the local SVG fallback if Lottie rendering is unavailable.
