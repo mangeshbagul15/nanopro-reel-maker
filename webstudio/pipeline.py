@@ -770,7 +770,9 @@ def render_reel(
             frame_total=total,
         )
 
-    workers = min(2 if is_local else 1, total_scenes, max(1, (os.cpu_count() or 2)))
+    # Scene frames are pure-PIL compositions (no shared browser/GIL-heavy state),
+    # so parallelize on cloud too — sequential rendering was the main 30+ min cost.
+    workers = min(3, total_scenes, max(1, (os.cpu_count() or 2)))
     if workers > 1:
         done_count = 0
         with ThreadPoolExecutor(max_workers=workers) as pool:
