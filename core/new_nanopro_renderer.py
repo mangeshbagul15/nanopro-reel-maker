@@ -5233,19 +5233,36 @@ def _render_topic_frames(
             progress = frame_no / max(1, count - 1)
             beat_index = _voice_beat_index(scene, scene_words, progress * duration, duration)
             has_cut_fx = scene_idx > 1 and bool((scene.get("visual_data") or {}).get("transition")) and (progress * duration) <= 0.26
-            if stride > 1 and not has_cut_fx and (frame_no % stride) != 0 and frame_no < count - 1 and prev_target is not None and beat_index == prev_beat:
+            # Frames inside one voice beat differ only by camera micro-zoom (<4.5%),
+            # so reuse the previous encoded frame when the beat and hold state match.
+            # This is the main wall-clock saver: a 43s reel drops from ~1300 full
+            # canvas renders to roughly one render per beat.
+            beat_list = scene.get("beats") if isinstance(scene.get("beats"), list) else []
+            in_hold = False
+            if beat_list and beat_index < len(beat_list):
+                current_beat = beat_list[beat_index]
+                in_hold = progress * duration >= float(current_beat.get("end_sec", duration)) - float(current_beat.get("hold_sec", 0.0))
+            if (
+                not has_cut_fx and frame_no < count - 1 and prev_target is not None
+                and beat_index == prev_beat and not in_hold
+            ):
                 try:
                     import os
                     os.link(prev_target, target)
                     frames.append(target)
                     continue
                 except OSError:
-                    pass
+                    try:
+                        import shutil
+                        shutil.copyfile(prev_target, target)
+                        frames.append(target)
+                        continue
+                    except OSError:
+                        pass
             scene_for_frame = dict(scene)
             scene_for_frame["_scene_words"] = scene_words or []
             scene_for_frame["_elapsed_sec"] = progress * duration
             scene_for_frame["_voice_beat_index"] = beat_index
-            beat_list = scene.get("beats") if isinstance(scene.get("beats"), list) else []
             if beat_list and beat_index < len(beat_list):
                 current_beat = beat_list[beat_index]
                 scene_for_frame["_beat_hold"] = progress * duration >= float(current_beat.get("end_sec", duration)) - float(current_beat.get("hold_sec", 0.0))
