@@ -609,7 +609,27 @@ ENGINE_STYLE_DIRECTIVES = {
     ),
     "custom_user_style": (
         "CUSTOM USER AESTHETIC: Follow the user's custom style prompt strictly across all scenes."
-    )
+    ),
+    "html25d": (
+        "HTML 2.5D CARD ENGINE — PLAYWRIGHT + CHROMIUM BROWSER RENDER MODE: "
+        "EVERY scene MUST use `visual_type: 'web_scene'` and populate `visual_data.html` with a complete, "
+        "self-contained HTML document (HTML5 + CSS3 + inline SVG) that renders a beautiful 2.5D glass/depth card. "
+        "RULES:\n"
+        "1. The document MUST be exactly 1080×1920px with `<html style='width:1080px;height:1920px;overflow:hidden'>`.\n"
+        "2. MUST call `window.__setStudioProgress(p, curTime, energy)` on each animation frame (requestAnimationFrame loop), "
+        "where `p` (0.0→1.0) drives text reveals, element fade-ins, border glows, and node animations.\n"
+        "3. MUST include BOTH:\n"
+        "   - `visual_data.css` key: the extracted CSS styles for this scene card (for the CSS-3D tab preview).\n"
+        "   - `visual_data.svg` key: an SVG vector backdrop element (1080×400) with gradients, topic label, scene title.\n"
+        "4. Card style: glassmorphism dark panel (rgba bg, backdrop-filter blur, border-radius 24px, gradient title text). "
+        "Use the topic domain to pick accent colors (data eng → cyan #38bdf8, AI/LLM → violet #a855f7, security → emerald #34d399, "
+        "frontend → pink #f472b6, cloud/infra → blue #60a5fa).\n"
+        "5. Each scene card MUST show: scene badge (HOOK/CONCEPT/SUMMARY), large title (from narration key phrase), "
+        "2-3 animated bullet points or metric nodes that reveal as `p` increases, and a bottom watermark '@MangeshDataAI'.\n"
+        "6. ZERO placeholders — every visible text MUST come from that scene's narration/topic.\n"
+        "IMPORTANT: Output `visual_data.html` (full document), `visual_data.css`, `visual_data.svg`, and standard fields "
+        "(title, subtitle, badge, narration)."
+    ),
 }
 
 # Canonical 2026 TONE_DIRECTIVES imported from core/tone_engine.py (Zero overlapping/legacy tones)

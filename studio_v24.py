@@ -2500,162 +2500,129 @@ with center:
 
             # ---- Build scene-aware content ----------------------------------
             _ctr_topic = str(topic or "Tech Topic").strip() or "Tech Topic"
-            _ctr_scene_title = "Scene 1"
+
+            # ----------------------------------------------------------------
+            # Pick the best available scene for preview
+            # ----------------------------------------------------------------
             _ctr_tl_scenes = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
+            _ctr_scene_title = "Scene 1"
+            _ctr_scene_html: str = ""
+            _ctr_scene_css: str = ""
+            _ctr_scene_svg: str = ""
+            _ctr_sel_idx = 0
+
             if isinstance(_ctr_tl_scenes, list) and _ctr_tl_scenes:
-                _ctr_scene_title = str(
-                    (_ctr_tl_scenes[0].get("visual_data") or {}).get("title")
-                    or _ctr_tl_scenes[0].get("title") or "Scene 1"
+                # Scene selector — let user browse per-scene AI-generated code
+                _sc_labels = [
+                    f"Scene {i+1}: {((_ctr_tl_scenes[i].get('visual_data') or {}).get('title') or _ctr_tl_scenes[i].get('title') or 'Untitled')[:40]}"
+                    for i in range(len(_ctr_tl_scenes))
+                ]
+                _ctr_sel_idx = st.selectbox(
+                    "Scene to preview",
+                    list(range(len(_ctr_tl_scenes))),
+                    format_func=lambda i: _sc_labels[i],
+                    key="np_html25d_scene_sel",
                 )
+                _ctr_sc = _ctr_tl_scenes[_ctr_sel_idx]
+                _ctr_vd = _ctr_sc.get("visual_data") or {}
+                _ctr_scene_title = str(_ctr_vd.get("title") or _ctr_sc.get("title") or f"Scene {_ctr_sel_idx+1}")
+                _ctr_scene_html = str(_ctr_vd.get("html") or _ctr_vd.get("web_code") or "").strip()
+                _ctr_scene_css  = str(_ctr_vd.get("css") or "").strip()
+                _ctr_scene_svg  = str(_ctr_vd.get("svg") or "").strip()
 
-            # ---- HTML / CSS / SVG / Lottie samples --------------------------
-            _ctr_html = f"""<!-- HTML 2.5D Card · {_ctr_topic} -->
-<div class="card html25d">
-  <div class="card-glow"></div>
-  <div class="card-eyebrow">NanoPro · AI Generated</div>
-  <div class="card-title">{_ctr_topic}</div>
-  <div class="card-scene">{_ctr_scene_title}</div>
-  <div class="card-badge">▦ HTML 2.5D Card</div>
-</div>"""
+            _has_ai_html = bool(_ctr_scene_html)
 
-            _ctr_css = """.html25d {
-  position: relative;
-  width: 1080px; height: 1920px;
-  background: linear-gradient(145deg, #0f172a 0%, #1e293b 60%, #0f172a 100%);
-  border: 1px solid rgba(99,179,237,0.25);
-  border-radius: 24px;
-  padding: 80px 64px;
-  overflow: hidden;
-  font-family: 'Inter', system-ui, sans-serif;
-  color: #eaf2ff;
-}
-.card-glow {
-  position: absolute; top: -20%; left: -10%;
-  width: 55%; height: 55%;
-  background: radial-gradient(circle, rgba(96,165,250,0.18) 0%, transparent 70%);
-  pointer-events: none;
-}
-.card-eyebrow {
-  font-size: 22px; font-weight: 500;
-  letter-spacing: 3px; text-transform: uppercase;
-  color: rgba(148,163,184,0.7); margin-bottom: 32px;
-}
-.card-title {
-  font-size: 72px; font-weight: 900; line-height: 1.1;
-  background: linear-gradient(135deg, #93c5fd, #e0f2fe);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-  margin-bottom: 28px;
-}
-.card-scene {
-  font-size: 36px; color: rgba(203,213,225,0.75); margin-bottom: 60px;
-}
-.card-badge {
-  display: inline-block;
-  background: rgba(99,179,237,0.12);
-  border: 1px solid rgba(99,179,237,0.35);
-  border-radius: 50px; padding: 8px 24px;
-  font-size: 20px; color: #93c5fd; letter-spacing: 1px;
-}"""
-
-            _ctr_svg = f"""<svg xmlns="http://www.w3.org/2000/svg"
-     width="1080" height="400" viewBox="0 0 1080 400">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#1e293b"/>
-    </linearGradient>
-    <linearGradient id="title_grad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#93c5fd"/>
-      <stop offset="100%" stop-color="#e0f2fe"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="30%" cy="40%" r="50%">
-      <stop offset="0%" stop-color="rgba(96,165,250,0.25)"/>
-      <stop offset="100%" stop-color="rgba(96,165,250,0)"/>
-    </radialGradient>
-  </defs>
-  <rect width="1080" height="400" rx="24" fill="url(#bg)"/>
-  <rect width="1080" height="400" rx="24" fill="url(#glow)"/>
-  <rect y="0" width="1080" height="5" rx="2.5" fill="url(#title_grad)"/>
-  <text x="54" y="88" font-family="Inter,sans-serif" font-size="20"
-        fill="rgba(148,163,184,0.7)" letter-spacing="3">NANOPRO · AI GENERATED</text>
-  <text x="54" y="168" font-family="Inter,sans-serif" font-size="58" font-weight="900"
-        fill="url(#title_grad)">{_ctr_topic[:40]}</text>
-  <text x="54" y="230" font-family="Inter,sans-serif" font-size="30"
-        fill="rgba(203,213,225,0.75)">{_ctr_scene_title[:60]}</text>
-  <rect x="54" y="310" width="260" height="44" rx="22"
-        fill="rgba(99,179,237,0.12)" stroke="rgba(99,179,237,0.35)" stroke-width="1"/>
-  <text x="184" y="338" font-family="Inter,sans-serif" font-size="18"
-        fill="#93c5fd" text-anchor="middle" letter-spacing="1">▦ HTML 2.5D Card</text>
-</svg>"""
-
-            _ctr_lottie = json.dumps({
-                "v": "5.9.0", "fr": 30, "ip": 0, "op": 90,
-                "w": 1080, "h": 1920,
-                "nm": f"NanoPro HTML 2.5D · {_ctr_topic}",
-                "ddd": 0, "assets": [],
-                "layers": [{
-                    "ddd": 0, "ind": 1, "ty": 1, "nm": "BG",
-                    "sr": 1,
-                    "ks": {
-                        "o": {"a": 0, "k": 100},
-                        "p": {"a": 0, "k": [540, 960, 0]},
-                        "s": {"a": 0, "k": [100, 100, 100]},
-                    },
-                    "ao": 0, "sw": 1080, "sh": 1920, "sc": "#0f172a",
-                    "ip": 0, "op": 90,
-                }],
-                "_nanopro": {
-                    "mode": "html25d",
-                    "topic": _ctr_topic,
-                    "scene": _ctr_scene_title,
-                    "note": "Replace layers[] with scene-specific animation data from AI Director",
-                },
-            }, indent=2)
-
-            # ---- Live preview HTML ------------------------------------------
-            _ctr_preview_html = f"""<!DOCTYPE html><html>
+            # ----------------------------------------------------------------
+            # Fallback template (shown before blueprint or when AI skipped HTML)
+            # ----------------------------------------------------------------
+            if not _ctr_scene_html:
+                _ctr_scene_html = f"""<!DOCTYPE html>
+<html style="width:1080px;height:1920px;overflow:hidden;margin:0">
 <head><meta charset="utf-8"/>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
-body{{background:#060d1a;display:flex;align-items:center;
-     justify-content:center;min-height:100vh;padding:20px;
-     font-family:Inter,system-ui,sans-serif}}
-.html25d{{
-  position:relative;width:320px;min-height:430px;
-  background:linear-gradient(145deg,#0f172a 0%,#1e293b 60%,#0f172a 100%);
-  border:1px solid rgba(99,179,237,0.25);border-radius:20px;
-  padding:36px 28px;overflow:hidden;color:#eaf2ff;
+html,body{{width:1080px;height:1920px;overflow:hidden;
+  font-family:'Inter',system-ui,sans-serif;background:#0f172a}}
+.card{{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  width:920px;min-height:600px;
+  background:linear-gradient(145deg,rgba(15,23,42,0.95),rgba(30,41,59,0.95));
+  border:1px solid rgba(99,179,237,0.3);border-radius:32px;
+  padding:72px 64px;overflow:hidden;color:#eaf2ff;
 }}
-.card-glow{{
-  position:absolute;top:-20%;left:-10%;width:55%;height:55%;
-  background:radial-gradient(circle,rgba(96,165,250,0.18) 0%,transparent 70%);
-  pointer-events:none
-}}
-.card-eyebrow{{font-size:11px;font-weight:500;letter-spacing:3px;
-  text-transform:uppercase;color:rgba(148,163,184,0.7);margin-bottom:16px}}
-.card-title{{font-size:28px;font-weight:900;line-height:1.1;
+.glow{{position:absolute;top:-30%;left:-10%;width:60%;height:60%;
+  background:radial-gradient(circle,rgba(96,165,250,0.15) 0%,transparent 70%);
+  pointer-events:none;animation:pulse 3s ease-in-out infinite}}
+@keyframes pulse{{0%,100%{{opacity:.5}}50%{{opacity:1}}}}
+.top-bar{{position:absolute;top:0;left:0;right:0;height:4px;
+  background:linear-gradient(90deg,#38bdf8,#818cf8,#a855f7);border-radius:32px 32px 0 0}}
+.eyebrow{{font-size:18px;font-weight:600;letter-spacing:4px;text-transform:uppercase;
+  color:rgba(148,163,184,0.7);margin-bottom:28px}}
+.title{{font-size:64px;font-weight:900;line-height:1.1;
   background:linear-gradient(135deg,#93c5fd,#e0f2fe);
-  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
-  margin-bottom:14px}}
-.card-scene{{font-size:16px;color:rgba(203,213,225,0.75);margin-bottom:28px}}
-.card-badge{{display:inline-block;background:rgba(99,179,237,0.12);
-  border:1px solid rgba(99,179,237,0.35);border-radius:50px;
-  padding:5px 16px;font-size:12px;color:#93c5fd;letter-spacing:1px}}
-.top-bar{{position:absolute;top:0;left:0;right:0;height:3px;
-  background:linear-gradient(90deg,#93c5fd,#e0f2fe);border-radius:20px 20px 0 0}}
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:24px}}
+.subtitle{{font-size:30px;color:rgba(203,213,225,0.7);margin-bottom:48px}}
+.badge{{display:inline-block;background:rgba(56,189,248,0.1);
+  border:1px solid rgba(56,189,248,0.3);border-radius:50px;padding:8px 28px;
+  font-size:18px;color:#38bdf8;letter-spacing:2px}}
+.wm{{position:absolute;bottom:40px;right:48px;font-size:16px;
+  color:rgba(148,163,184,0.4);letter-spacing:1px}}
 </style></head>
 <body>
-<div class="html25d">
+<div class="card">
   <div class="top-bar"></div>
-  <div class="card-glow"></div>
-  <div class="card-eyebrow">NanoPro · AI Generated</div>
-  <div class="card-title">{_ctr_topic[:48]}</div>
-  <div class="card-scene">{_ctr_scene_title[:64]}</div>
-  <div class="card-badge">▦ HTML 2.5D Card</div>
+  <div class="glow"></div>
+  <div class="eyebrow">NanoPro · HTML 2.5D Card</div>
+  <div class="title">{_ctr_topic[:48]}</div>
+  <div class="subtitle">{_ctr_scene_title[:64]}</div>
+  <div class="badge">▦ AI-Generated Scene Card</div>
+  <div class="wm">@MangeshDataAI</div>
 </div>
+<script>
+window.__setStudioProgress = function(p, curTime, energy) {{
+  var c = document.querySelector('.card');
+  if(c) c.style.opacity = 0.6 + 0.4 * p;
+}};
+(function loop() {{
+  requestAnimationFrame(loop);
+  window.__setStudioProgress && window.__setStudioProgress(0.5, 0, 0.6);
+}})();
+</script>
 </body></html>"""
+                _ctr_scene_css = """.card {
+  /* glassmorphism 2.5D card — 1080×1920px */
+  background: linear-gradient(145deg, rgba(15,23,42,0.95), rgba(30,41,59,0.95));
+  border: 1px solid rgba(99,179,237,0.3);
+  border-radius: 32px; padding: 72px 64px;
+}
+.title {
+  font-size: 64px; font-weight: 900;
+  background: linear-gradient(135deg, #93c5fd, #e0f2fe);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}"""
+                _ctr_scene_svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="400" viewBox="0 0 1080 400">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+  </defs>
+  <rect width="1080" height="400" rx="24" fill="url(#g1)"/>
+  <rect y="0" width="1080" height="5" rx="2" fill="url(#g2)"/>
+  <text x="54" y="88" font-family="Inter,sans-serif" font-size="18"
+    fill="rgba(148,163,184,0.7)" letter-spacing="3">NANOPRO · HTML 2.5D CARD</text>
+  <text x="54" y="168" font-family="Inter,sans-serif" font-size="54" font-weight="900"
+    fill="url(#g2)">{_ctr_topic[:40]}</text>
+  <text x="54" y="230" font-family="Inter,sans-serif" font-size="28"
+    fill="rgba(203,213,225,0.7)">{_ctr_scene_title[:60]}</text>
+</svg>"""
 
-            # ---- 5-tab sub-panel --------------------------------------------
+            # ----------------------------------------------------------------
+            # 5-tab sub-panel
+            # ----------------------------------------------------------------
             _ct1, _ct2, _ct3, _ct4, _ct5 = st.tabs([
                 "🔍 HTML Live Preview",
                 "📄 HTML Code",
@@ -2665,51 +2632,108 @@ body{{background:#060d1a;display:flex;align-items:center;
             ])
 
             with _ct1:
-                st.components.v1.html(_ctr_preview_html, height=490, scrolling=False)
-                st.caption(f"Live preview · 1080×1920 → scaled · topic: {_ctr_topic[:40]}")
+                if _has_ai_html:
+                    st.success(f"✅ AI-generated HTML for Scene {_ctr_sel_idx+1}: **{_ctr_scene_title}**")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी HTML 2.5D card बनवेल आणि इथे दिसेल.")
+                # Render the HTML card in an iframe
+                _preview_doc = _ctr_scene_html if len(_ctr_scene_html) > 200 else f"""<!DOCTYPE html>
+<html><head><meta charset="utf-8"/>
+<style>*{{box-sizing:border-box;margin:0;padding:0}}
+body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
+  min-height:100vh;font-family:Inter,system-ui,sans-serif}}</style></head>
+<body>{_ctr_scene_html}</body></html>"""
+                st.components.v1.html(_preview_doc, height=500, scrolling=True)
+                st.caption(f"Live preview · Scene {_ctr_sel_idx+1} · 1080×1920 → scaled")
 
             with _ct2:
-                st.caption("AI-generated HTML card template. Applied per-scene at render time.")
-                st.code(_ctr_html, language="html")
+                if _has_ai_html:
+                    st.success(f"✅ AI-generated HTML — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("Blueprint generate केल्यावर AI-generated HTML इथे येईल.")
+                st.code(_ctr_scene_html, language="html")
 
             with _ct3:
-                st.caption("CSS-3D glass styles for the 2.5D card — 1080×1920 canvas.")
-                st.code(_ctr_css, language="css")
+                if _ctr_scene_css:
+                    st.success(f"✅ AI-generated CSS — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("Blueprint generate केल्यावर AI-generated CSS इथे येईल.")
+                st.code(_ctr_scene_css or "/* CSS येईल blueprint नंतर */", language="css")
 
             with _ct4:
-                st.caption("SVG vector backdrop · 1080×400 · ready for Figma / FFmpeg overlay.")
-                st.code(_ctr_svg, language="xml")
+                if _ctr_scene_svg:
+                    st.success(f"✅ AI-generated SVG — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("Blueprint generate केल्यावर AI-generated SVG इथे येईल.")
+                st.code(_ctr_scene_svg or "<!-- SVG येईल blueprint नंतर -->", language="xml")
 
             with _ct5:
-                st.caption("Lottie JSON skeleton — replace layers[] with AI Director animation data.")
-                st.code(_ctr_lottie, language="json")
+                # Lottie skeleton based on AI-generated scene
+                _lottie_data = {
+                    "v": "5.9.0", "fr": 30, "ip": 0, "op": 90,
+                    "w": 1080, "h": 1920,
+                    "nm": f"NanoPro HTML 2.5D · {_ctr_scene_title}",
+                    "ddd": 0, "assets": [],
+                    "layers": [{
+                        "ddd": 0, "ind": 1, "ty": 1, "nm": "HTML 2.5D BG",
+                        "sr": 1,
+                        "ks": {
+                            "o": {"a": 1, "k": [
+                                {"t": 0,  "s": [0],   "h": 0},
+                                {"t": 15, "s": [100], "h": 0},
+                                {"t": 90, "s": [100], "h": 0},
+                            ]},
+                            "p": {"a": 0, "k": [540, 960, 0]},
+                            "s": {"a": 0, "k": [100, 100, 100]},
+                        },
+                        "ao": 0, "sw": 1080, "sh": 1920, "sc": "#0f172a",
+                        "ip": 0, "op": 90,
+                    }],
+                    "_nanopro": {
+                        "mode": "html25d",
+                        "scene_idx": _ctr_sel_idx + 1,
+                        "topic": _ctr_topic,
+                        "scene_title": _ctr_scene_title,
+                        "has_ai_html": _has_ai_html,
+                        "note": "Replace layers[] with scene-specific keyframe data. The HTML card is rendered via Playwright.",
+                    },
+                }
+                st.caption("Lottie JSON contract — Playwright renders HTML card to frames; use this for Lottie-compatible export.")
+                st.code(json.dumps(_lottie_data, indent=2), language="json")
 
-            # ---- Apply to all scenes ----------------------------------------
-            if st.button(
-                "✅ Apply HTML 2.5D Card to All Scenes",
-                type="primary",
-                use_container_width=True,
-                key="np_ctr_apply_html25d",
-            ):
-                _apply_tl = st.session_state.get("timeline")
-                if isinstance(_apply_tl, dict) and _apply_tl.get("scenes"):
-                    for _ap_sc in _apply_tl["scenes"]:
-                        if isinstance(_ap_sc, dict):
-                            _ap_vd = _ap_sc.setdefault("visual_data", {})
-                            _ap_vd["visual_mode"] = "html25d__default"
-                            _ap_vd["html25d_card_type"] = "default"
-                            _ap_vd["html25d_html"] = _ctr_html
-                            _ap_vd["html25d_css"] = _ctr_css
-                            _ap_vd["html25d_svg"] = _ctr_svg
-                    st.session_state.timeline = _apply_tl
-                    st.session_state["_user_edited_timeline"] = True
-                    st.toast(
-                        f"✅ HTML 2.5D Card applied to all {len(_apply_tl['scenes'])} scenes!",
-                        icon="✅",
-                    )
+            # ----------------------------------------------------------------
+            # Generate AI Blueprint with HTML 2.5D mode
+            # ----------------------------------------------------------------
+            st.markdown("---")
+            if not _has_ai_html:
+                st.markdown(
+                    "**🚀 Blueprint Generate करा** — AI प्रत्येक scene साठी HTML 2.5D card बनवेल "
+                    "(HTML + CSS-3D + SVG) आणि Playwright ने render होईल:"
+                )
+                if st.button(
+                    "⚡ Generate AI Blueprint with HTML 2.5D Cards",
+                    type="primary",
+                    use_container_width=True,
+                    key="np_gen_html25d_bp",
+                ):
+                    if not topic.strip():
+                        st.error("Topic enter करा आधी.")
+                    else:
+                        st.session_state["np_html25d_pending"] = True
+                        st.rerun()
+            else:
+                st.success(
+                    f"✅ AI ने HTML 2.5D cards generate केले — {len(_ctr_tl_scenes)} scenes ready. "
+                    "**Render Final 9:16 Reel** button दाबा → Playwright ने frames render होतील."
+                )
+                if st.button(
+                    "🔄 Re-Generate HTML 2.5D Blueprint (New AI Cards)",
+                    use_container_width=True,
+                    key="np_regen_html25d_bp",
+                ):
+                    st.session_state["np_html25d_pending"] = True
                     st.rerun()
-                else:
-                    st.warning("Generate a blueprint first, then apply the HTML 2.5D Card.")
+
 
         st.markdown("---")
         # -----------------------------------------------------------------------

@@ -1043,6 +1043,19 @@ def _llm_plan_scenes(
             intent_lines += f"VIEWER COMMENT REPLY: Directly address and answer this viewer question right in Scene 1: '{v_cmt[:160]}'.\n"
         if v_plat:
             intent_lines += f"TARGET PLATFORM: Optimize pacing and closing takeaway for {v_plat}.\n"
+        # HTML 2.5D Card mode — AI generates HTML+CSS+SVG per scene
+        if str(viral_context.get("html25d_mode") or "").strip():
+            intent_lines += (
+                "HTML 2.5D CARD ENGINE ACTIVE: For EVERY scene set `visual_mode: 'html25d'` and populate "
+                "`visual_data.html` with a complete standalone HTML5+CSS3 document that renders a beautiful "
+                "2.5D glassmorphism card at exactly 1080×1920px. The document MUST call "
+                "`window.__setStudioProgress(p, curTime, energy)` in a requestAnimationFrame loop where "
+                "`p` (0.0→1.0) drives animations. Also set `visual_data.css` (extracted card styles) and "
+                "`visual_data.svg` (1080×400 SVG backdrop with gradients + topic label). "
+                "Card MUST show: role badge, scene title, 2-3 animated bullet points from narration, "
+                "accent color matching domain (data eng=cyan, AI=violet, security=emerald, cloud=blue). "
+                "ZERO generic placeholders — every visible text MUST come from that scene's narration.\n"
+            )
     if int(variation_run or 0) >= 1:
         v_idx = int(variation_run) - 1
         angle_hint = _CREATIVE_VARIATION_ANGLES[v_idx % len(_CREATIVE_VARIATION_ANGLES)]

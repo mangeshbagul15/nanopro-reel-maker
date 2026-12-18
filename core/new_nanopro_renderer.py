@@ -5934,6 +5934,32 @@ def render_new_scene_frames(
     if format_ratio != "9:16":
         raise ValueError("New NanoPro renderer only supports its continuous 9:16 canvas")
     data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    # -----------------------------------------------------------------------
+    # HTML 2.5D Card mode — Playwright renders AI-generated HTML per scene
+    # -----------------------------------------------------------------------
+    _visual_mode = str(data.get("visual_mode") or scene.get("visual_mode") or "")
+    _is_html25d = (
+        _visual_mode.startswith("html25d")
+        or str(scene.get("visual_type") or "") == "web_scene"
+        or bool(str(data.get("html") or data.get("web_code") or "").strip())
+    )
+    if _is_html25d:
+        try:
+            from core.web_generative_engine import render_web_generative_frames, detect_web_engine
+            _pw_ok, _ = detect_web_engine()
+            if _pw_ok:
+                _web_frames = render_web_generative_frames(
+                    scene, scene_idx, total_scenes, format_ratio,
+                    watermark="@MangeshDataAI",
+                    scene_words=scene_words, fps=fps,
+                    res_scale=res_scale, frame_ext=frame_ext,
+                    progress_callback=progress_callback,
+                )
+                if _web_frames:
+                    return _web_frames
+        except Exception:
+            pass  # Fall through to Pillow renderer on any Playwright error
+    # -----------------------------------------------------------------------
     # Public hero / repository cards are drawn inside the topic canvas stage.
     # They must never fall through to the 3D-WebGL or flat-card routes, which
     # would drop the selected asset and render an empty scene.
