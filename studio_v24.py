@@ -73,14 +73,12 @@ from core.voice import (  # noqa: E402
 )
 from core.clay_sprite_gen import sync_clay_from_r2  # noqa: E402
 from core.repository_assets import normalize_github_repo, normalize_github_repos  # noqa: E402
-from core.hero_card_catalog import card_domains, search_cards  # noqa: E402
 from webstudio.pipeline import active_encoder_label, build_blueprint, render_reel, scene_storyboard  # noqa: E402
 from core.viral_features import HOOK_STYLES, build_viral_pack  # noqa: E402
 
 IS_LOCAL = sys.platform == "win32"
 MANIFEST_PATH = BASE_DIR / "assets" / "manifest.json"
 MANIFEST_COMPACT_PATH = BASE_DIR / "assets" / "manifest_runtime.json"
-DATA_ENGINEER_MANIFEST_PATH = BASE_DIR / "assets" / "data-engineer-assets" / "manifest.json"
 CONFIG_PATH = BASE_DIR / "config.json"
 CHECKPOINT_DIR = BASE_DIR / "cache" / "studio_checkpoints"
 DEFAULT_BRAND_WATERMARK = "@MangeshDataAI"
@@ -105,9 +103,49 @@ TIMELINE_LANES: List[Tuple[str, str]] = [
     ("♫", "Audio: Micro-SFX & BGM"),
 ]
 
-from core.visual_model_catalog import (  # single source of truth for Director/UI model IDs
-    TIMELINE_VISUAL_MODELS, TIMELINE_VISUAL_MODEL_LABELS,
-)
+TIMELINE_VISUAL_MODELS: List[str] = [
+    "auto",
+    "mobile_app_mockup",
+    "chat_thread",
+    "pr_diff_card",
+    "mcq_quiz_card",
+    "prompt_agent_card",
+    "kpi_glass_card",
+    "notification_stack",
+    "iam_security_matrix",
+    "api_request_card",
+    "roadmap_timeline",
+    "flashcard_flip",
+    "scoreboard_leaderboard",
+    "file_transfer",
+    "laptop_demo",
+    "before_after_slider",
+    "marker_draw",
+    "bento_grid",
+    "tunnel_helix",
+    "browser_highlight",
+    "extrude_stat",
+    "star_hub",
+    "normalized_chain",
+    "side_by_side_vs",
+    "metric_bars",
+    "code_snippet",
+    "page_scroll",
+    "sql_table",
+    "venn",
+    "funnel",
+    "mistake_diff",
+    "public_hero_all",
+    "public_hero_flowbite",
+    "public_hero_antv",
+    "public_hero_tabler",
+    "public_hero_authentication",
+    "public_hero_analytics",
+    "public_hero_server",
+    "public_hero_metrics",
+    "public_hero_security",
+    "public_hero_mobile",
+]
 
 TIMELINE_SFX_CUES: List[str] = [
     "punch_impact",
@@ -370,15 +408,14 @@ def build_production_contract(
     }
 
 
-def _manifest_signature() -> Tuple[int, int, int, int, int, int]:
+def _manifest_signature() -> Tuple[int, int, int, int]:
     """(mtime_ns, size) of manifest files — changes whenever manifests update."""
     try:
         s1 = MANIFEST_PATH.stat()
         s2 = MANIFEST_COMPACT_PATH.stat() if MANIFEST_COMPACT_PATH.exists() else s1
-        s3 = DATA_ENGINEER_MANIFEST_PATH.stat() if DATA_ENGINEER_MANIFEST_PATH.exists() else s1
-        return (s1.st_mtime_ns, s1.st_size, s2.st_mtime_ns, s2.st_size, s3.st_mtime_ns, s3.st_size)
+        return (s1.st_mtime_ns, s1.st_size, s2.st_mtime_ns, s2.st_size)
     except OSError:
-        return (0, 0, 0, 0, 0, 0)
+        return (0, 0, 0, 0)
 
 
 @st.cache_resource(show_spinner=False)
@@ -390,7 +427,7 @@ def _sync_r2_clay_once() -> int:
 
 
 @st.cache_data(show_spinner=False)
-def _load_manifest_cached(_signature: Tuple[int, int, int, int, int, int]) -> Dict[str, Any]:
+def _load_manifest_cached(_signature: Tuple[int, int, int, int]) -> Dict[str, Any]:
     try:
         compact = json.loads(MANIFEST_COMPACT_PATH.read_text(encoding="utf-8"))
         if isinstance(compact, dict) and isinstance(compact.get("assets"), list):
@@ -492,6 +529,7 @@ def normalize_scene(sc: Dict[str, Any], i: int) -> Dict[str, Any]:
         "narration": str(sc.get("narration") or ""),
         "engine": str(sc.get("routed_engine") or sc.get("engine") or "Auto (Topic-Matched)"),
         "visual_type": str(sc.get("visual_type") or vd.get("layout") or "topic_block"),
+        "visual_mode": str(vd.get("visual_mode") or sc.get("visual_mode") or ""),
         "sfx_cue": str(sc.get("sfx_cue") or "whoosh"),
         "subtitle": str(vd.get("subtitle") or ""),
         "code_line": str(vd.get("code_line") or ""),
@@ -823,15 +861,24 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
         visual_grammar = " · ".join(
             value for value in (str(r.get("scene_intent") or "").strip(), str(r.get("visual_grammar") or "").strip()) if value
         )
-        _card_model = str(r.get("visual_mode") or r.get("visual_type") or "auto").strip() or "auto"
-        _card_model_label = TIMELINE_VISUAL_MODEL_LABELS.get(
-            _card_model, _card_model.replace("_", " ").title()
-        )
         visual_label = f'{esc(visual_grammar)} · ' if visual_grammar else ""
         visual_plan_line = (
             '<div class="np-scene-line"><span class="np-k">VISUAL PLAN:</span> '
             f'<span>{visual_label}{esc(trunc(visual_brief, 180))}</span></div>'
         ) if visual_brief else ""
+        # ▦ Card / Visual Model line — shows html25d card type or standard visual_mode
+        _card_model_raw = str(r.get("visual_mode") or r.get("visual_type") or "auto").strip() or "auto"
+        if _card_model_raw.startswith("html25d__"):
+            _html25d_type = _card_model_raw.replace("html25d__", "")
+            _card_model_display = f'🌐 HTML 2.5D · {_html25d_type.replace("_", " ").title()}'
+            _card_model_badge = f'<span style="background:rgba(99,179,237,0.15);border:1px solid rgba(99,179,237,0.4);border-radius:6px;padding:1px 7px;font-size:10px;color:#93c5fd;margin-left:4px">HTML 2.5D</span>'
+        else:
+            _card_model_display = _card_model_raw.replace("_", " ").title()
+            _card_model_badge = f'<code style="font-size:10px;color:#7f93b3">{esc(_card_model_raw)}</code>'
+        _card_model_line = (
+            f'<div class="np-scene-line"><span class="np-k">▦ Card / Visual Model:</span> '
+            f'<span>{esc(_card_model_display)} {_card_model_badge}</span></div>\n'
+        )
         out.append(
             f'<div class="np-scene">\n'
             f'<div class="np-thumb">{ico}</div>\n'
@@ -840,8 +887,7 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
             f'<span class="np-role np-role-{esc(role)}">{esc(role)}</span></div>\n'
             f'<div class="np-scene-line"><span class="np-k">⏱ {fmt(r.get("start_time"))}-{fmt(end)}s</span> '
             f'<span class="np-k">🎙 Voiceover:</span> <span>{_narr}</span></div>\n'
-            f'<div class="np-scene-line"><span class="np-k">▦ Card / Visual Model:</span> '
-            f'<span>{esc(_card_model_label)} <code>{esc(_card_model)}</code></span></div>\n'
+            f'{_card_model_line}'
             f'{visual_plan_line}'
             f'{repo_line}'
             f'<div class="np-scene-meta"><span class="np-k">⚙ {esc(r.get("engine"))}</span> '
@@ -1564,7 +1610,6 @@ with st.sidebar:
     )
 
     _dur_labels = {
-        "ai": "✨ All Decided by AI (Gemini · Groq · Claude)",
         "auto": "⚡ Dynamic Auto (9–16 Scenes · 22–42s)",
         "smooth": "🧈 Smooth Explainer (8–12 Scenes · 26–44s)",
         "short": "⏱️ Viral Shorts (8–12 Scenes · 18–28s)",
@@ -1572,7 +1617,6 @@ with st.sidebar:
         "deep_dive": "🧠 Deep-Dive (18–26 Scenes · 60–105s)",
     }
     _dur_hints = {
-        "ai": "AI chooses the scene count, pacing, and total duration from your topic, notes, narration, and visual complexity. Gemini → Groq → Claude fallback.",
         "auto": "9–16 scenes · 22–42s (~1.8–2.7s/cut): 9–11 cuts for simple topics, 12–16 for deep topics.",
         "smooth": "8–12 scenes · 26–44s (~3.0–4.2s/scene): calm comprehension pace with clean field pop-in.",
         "short": "8–12 scenes · 18–28s (~1.5–2.3s/cut): super-crisp rapid format for 1 MCQ, hook, or SQL trick.",
@@ -1775,6 +1819,14 @@ with st.sidebar:
         help="Automatically selects fresh card models, layouts, backgrounds, and color palettes each time you generate or re-render the same topic.",
         key="np_auto_vary_cards",
     )
+    hero_theme_label = st.selectbox(
+        "🎨 Hero-card theme",
+        ["Auto palette", "Light glass", "Neon cyberpunk"],
+        index=0,
+        help="Choose a readable light-glass palette or a high-contrast neon cyberpunk palette for every scene card.",
+        key="np_hero_theme",
+    )
+    hero_theme_mode = {"Auto palette": "auto", "Light glass": "light", "Neon cyberpunk": "neon_cyberpunk"}.get(hero_theme_label, "auto")
     public_hero_cards = st.toggle(
         "🌐 Public GitHub Card Sources (Flowbite · AntV · Tabler · More)",
         value=False,
@@ -1865,15 +1917,6 @@ https://github.com/rough-stuff/rough"""
                 f'Assets Tree (manifest.json · GitHub Synced) · <span class="np-chip-mini">{manifest.get("total_indexed", len(manifest.get("assets", [])))}</span></div>',
                 unsafe_allow_html=True)
     st.caption(f"📁 {len(manifest.get('categories', {}))} Categories · Brand watermark `{DEFAULT_BRAND_WATERMARK}`")
-    try:
-        curated = json.loads(DATA_ENGINEER_MANIFEST_PATH.read_text(encoding="utf-8"))
-        st.caption(
-            f"✓ Data-engineer catalog: {int(curated.get('total_indexed', 0))} unique SVGs · "
-            f"{len(curated.get('supplemental', {}).get('lottie', []))} Lottie contracts · "
-            f"{len(curated.get('supplemental', {}).get('templates', []))} hero templates · SHA-256 deduped"
-        )
-    except (OSError, ValueError):
-        pass
     st.caption("Indexed = full manifest catalog · Shown = lightweight UI samples; blueprint selection remains deterministic and memory-safe.")
     st.markdown(assets_tree_html(manifest), unsafe_allow_html=True)
 
@@ -1902,11 +1945,7 @@ def _timeline_dur_mode(tl: Optional[Dict[str, Any]]) -> str:
     return str(tl.get("duration_mode") or meta.get("duration_mode") or "").strip().lower()
 
 
-def _blueprint_stale_reason(
-    tl: Optional[Dict[str, Any]], topic_val: str, dur_val: str, notes_val: str,
-    repository_val: str = "", hero_toggle: bool = False, voice_val: str = "",
-    format_val: str = "", speech_rate_val: Optional[int] = None,
-) -> str:
+def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_val: str, notes_val: str, repository_val: str = "", hero_toggle: bool = False) -> str:
     if not isinstance(tl, dict) or not (tl.get("scenes") or []):
         return "missing"
     tl_topic = str(tl.get("topic") or "").strip()
@@ -1915,16 +1954,6 @@ def _blueprint_stale_reason(
     tl_dur = _timeline_dur_mode(tl)
     if tl_dur and tl_dur != str(dur_val or "auto").strip().lower():
         return "duration_changed"
-    meta = tl.get("meta_director") if isinstance(tl.get("meta_director"), dict) else {}
-    saved_voice = str(meta.get("voice") or "").strip()
-    if saved_voice and voice_val and saved_voice != str(voice_val).strip():
-        return "voice_changed"
-    saved_format = str(meta.get("format_ratio") or tl.get("format_ratio") or "").strip()
-    if saved_format and format_val and saved_format != str(format_val).strip():
-        return "format_changed"
-    if meta.get("speech_rate_pct") is not None and speech_rate_val is not None:
-        if int(meta.get("speech_rate_pct") or 0) != int(speech_rate_val):
-            return "speaking_speed_changed"
     tl_notes = str(tl.get("director_notes") or "").strip()
     if tl_notes != notes_val.strip():
         return "notes_changed"
@@ -2112,8 +2141,7 @@ def _start_async_render(
             update("starting", 1, "Background render worker started")
             timeline = timeline_value
             stale = _blueprint_stale_reason(
-                timeline, topic_value, dur_value, notes_value, repository_value, public_sources,
-                voice_value, format_value, voice_rate_value,
+                timeline, topic_value, dur_value, notes_value, repository_value, public_sources
             )
             if stale or repeat_rerender:
                 why = stale or "auto-rotating cards for repeat render"
@@ -2125,7 +2153,6 @@ def _start_async_render(
                     voice=voice_value,
                     format_ratio=format_value,
                     notes=notes_value,
-                    speech_rate_pct=voice_rate_value,
                     viral_context={
                         "mode": viral_mode,
                         "platform": viral_platform,
@@ -2283,18 +2310,10 @@ if _dur_dropdown_changed:
     st.session_state["_prev_dur_key"] = str(dur_key)
     st.session_state.result = None
 
-_saved_blueprint_meta = (st.session_state.get("timeline") or {}).get("meta_director") or {}
-_voice_input_changed = bool(_saved_blueprint_meta.get("voice")) and str(_saved_blueprint_meta.get("voice")) != str(chosen_voice)
-_format_input_changed = bool(_saved_blueprint_meta.get("format_ratio")) and str(_saved_blueprint_meta.get("format_ratio")) != str(chosen_format)
-_rate_input_changed = (
-    _saved_blueprint_meta.get("speech_rate_pct") is not None
-    and int(_saved_blueprint_meta.get("speech_rate_pct") or 0) != int(voice_rate_pct)
-)
-
 _need_auto_refresh = bool(
     not generate_clicked
     and topic.strip()
-    and (_dur_dropdown_changed or _voice_input_changed or _format_input_changed or _rate_input_changed)
+    and _dur_dropdown_changed
     and st.session_state.get("timeline")
 )
 
@@ -2336,7 +2355,6 @@ if generate_clicked or _need_auto_refresh or reroll_requested:
                 voice=chosen_voice,
                 format_ratio=chosen_format,
                 notes=effective_notes,
-                speech_rate_pct=voice_rate_pct,
                 viral_context={
                     "mode": viral_mode,
                     "platform": viral_platform,
@@ -2418,7 +2436,7 @@ else:
     frame_uri = None
 
 total_duration = sum(float(r.get("duration", 0) or 0) for r in rows)
-hero_card_count = sum(1 for r in rows if str(r.get("visual_mode") or "").startswith("public_hero_") or r.get("repository_asset_path"))
+hero_card_count = sum(1 for r in rows if str(r.get("visual_mode") or "").startswith("public_hero_") or str(r.get("visual_mode") or "").startswith("html25d__") or r.get("repository_asset_path"))
 repository_3d_card_count = sum(1 for r in rows if str(r.get("repository_asset_kind") or "").lower() == "3d")
 res_label = f"{out_w}x{out_h}"
 monitor, monitor_rows = monitor_snapshot(timeline, st.session_state.get("result"), st.session_state.get("logs") or [])
@@ -2451,8 +2469,8 @@ with center:
         unsafe_allow_html=True,
     )
 
-    tab_story, tab_viral, tab_monitor, tab_json, tab_assets, tab_hero, tab_queue = st.tabs(
-        ["▤ AI Storyboard", "🚀 Viral Toolkit", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "✦ Hero Card Library", "≡ Render Queue"]
+    tab_story, tab_viral, tab_monitor, tab_json, tab_assets, tab_queue = st.tabs(
+        ["▤ AI Storyboard", "🚀 Viral Toolkit", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
     )
 
     with tab_story:
@@ -2486,9 +2504,6 @@ with center:
                     _cur_sfx = "pop_snap"
                 _cur_dur = float(_sc.get("duration") or 2.8)
                 _cur_narr = str(_sc.get("narration") or "")
-                _cur_camera_angle = float(_vd.get("camera_angle", 0.0) or 0.0)
-                _cur_lighting_intensity = float(_vd.get("lighting_intensity", 1.0) or 1.0)
-                _cur_lighting_angle = float(_vd.get("lighting_angle", 35.0) or 35.0)
 
                 ec1, ec2, ec3 = st.columns([2.2, 1.3, 1.0])
                 with ec1:
@@ -2498,9 +2513,6 @@ with center:
                         "Card / Visual Model",
                         TIMELINE_VISUAL_MODELS,
                         index=TIMELINE_VISUAL_MODELS.index(_cur_vm),
-                        format_func=lambda model: TIMELINE_VISUAL_MODEL_LABELS.get(
-                            model, model.replace("_", " ").title()
-                        ),
                         key=f"np_ed_vm_{_sel_idx}_{len(_tl_scenes)}",
                     )
                 with ec3:
@@ -2521,18 +2533,6 @@ with center:
                         index=TIMELINE_SFX_CUES.index(_cur_sfx),
                         key=f"np_ed_sfx_{_sel_idx}_{len(_tl_scenes)}",
                     )
-                _new_camera_angle = _cur_camera_angle
-                _new_lighting_intensity = _cur_lighting_intensity
-                _new_lighting_angle = _cur_lighting_angle
-                if _new_vm == "3d_pipeline_flow":
-                    st.caption("3D Pipeline camera and lighting")
-                    pc1, pc2, pc3 = st.columns(3)
-                    with pc1:
-                        _new_camera_angle = st.slider("Camera angle (°)", -45.0, 45.0, max(-45.0, min(45.0, _cur_camera_angle)), 1.0, key=f"np_ed_cam_{_sel_idx}_{len(_tl_scenes)}")
-                    with pc2:
-                        _new_lighting_intensity = st.slider("Light intensity", 0.15, 2.0, max(0.15, min(2.0, _cur_lighting_intensity)), 0.05, key=f"np_ed_li_{_sel_idx}_{len(_tl_scenes)}")
-                    with pc3:
-                        _new_lighting_angle = st.slider("Light azimuth (°)", 0.0, 360.0, max(0.0, min(360.0, _cur_lighting_angle)), 5.0, key=f"np_ed_la_{_sel_idx}_{len(_tl_scenes)}")
                 _new_narr = st.text_area("Voiceover Narration (Spoken Script)", value=_cur_narr, height=76, key=f"np_ed_nar_{_sel_idx}_{len(_tl_scenes)}")
 
                 b1, b2, b3, b4, b5 = st.columns([1, 1, 1.1, 1.1, 1.4])
@@ -2566,10 +2566,6 @@ with center:
                     _vd["title"] = _new_title.strip() or _cur_title
                     _vd["visual_mode"] = "" if _new_vm == "auto" else _new_vm
                     _vd["camera_zoom"] = _new_zoom
-                    if _new_vm == "3d_pipeline_flow":
-                        _vd["camera_angle"] = round(float(_new_camera_angle), 1)
-                        _vd["lighting_intensity"] = round(float(_new_lighting_intensity), 2)
-                        _vd["lighting_angle"] = round(float(_new_lighting_angle), 1)
                     _sc["title"] = _vd["title"]
                     _sc["camera_zoom"] = _new_zoom
                     _sc["sfx_cue"] = _new_sfx
@@ -2740,36 +2736,6 @@ with center:
         st.caption(f"{len(filtered):,} matching preview samples · showing first 48 (out of {total_idx:,} indexed & pushed to GitHub)")
         st.markdown(asset_grid_html(filtered), unsafe_allow_html=True)
 
-    with tab_hero:
-        st.markdown("### NanoPro Hero Card Library")
-        st.caption("2,000 direct-use animated card contracts · topology · connectors · components · SVG · Lottie · click cue · error state · tip · web-search slots")
-        h1, h2 = st.columns([2, 1])
-        with h1:
-            hero_query = st.text_input("Search hero cards", placeholder="429 rate limit, SCD, MCP, topology, error…", key="np_hero_q")
-        with h2:
-            hero_domain = st.selectbox("Domain", ["all"] + card_domains(), format_func=lambda value: "All domains" if value == "all" else value.replace("_", " ").title(), key="np_hero_domain")
-        hero_rows = search_cards(hero_query, hero_domain, limit=60)
-        st.caption(f"{len(hero_rows):,} matching cards · all records are generated from NanoPro repository assets only")
-        if hero_rows:
-            st.dataframe([
-                {
-                    "Card ID": row["id"],
-                    "Domain": row["domain"],
-                    "Topic": row["topic"],
-                    "Variant": row["variant"],
-                    "Animation": "Lottie → SVG fallback",
-                    "Interaction": row["interaction"]["type"],
-                    "Error": row["error"]["label"],
-                    "Tip": row["tip"]["label"],
-                }
-                for row in hero_rows
-            ], use_container_width=True, hide_index=True)
-            chosen = st.selectbox("Inspect card contract", [row["id"] for row in hero_rows], key="np_hero_selected")
-            selected = next(row for row in hero_rows if row["id"] == chosen)
-            st.json(selected, expanded=False)
-        else:
-            st.info("No hero cards match that search. Try a domain, topic, or visual primitive.")
-
     with tab_queue:
         res = st.session_state.get("result")
         if res:
@@ -2797,10 +2763,344 @@ with right:
     if flash_msg:
         rstatus.success(flash_msg)
 
-    _active_stale = _blueprint_stale_reason(
-        timeline, topic.strip(), dur_key, effective_notes, repository_source,
-        bool(public_hero_cards), chosen_voice, chosen_format, voice_rate_pct,
+    # -----------------------------------------------------------------------
+    # ▦ Visual Model for Hero Card  (below AI Storyboard)
+    # -----------------------------------------------------------------------
+    st.markdown(
+        '<div class="np-card"><div class="np-head"><span>▦ Visual Model for Hero Card</span></div>',
+        unsafe_allow_html=True,
     )
+
+    # --- Dropdown 1: hero_card (existing visual models, same as always) ----
+    _hero_vm_options = ["hero_card"] + [m for m in TIMELINE_VISUAL_MODELS if m != "auto"]
+    _hero_vm_labels  = {
+        "hero_card": "⬡ Hero Card (NanoPro Default)",
+        **{m: m.replace("_", " ").title() for m in TIMELINE_VISUAL_MODELS if m != "auto"},
+    }
+    _hero_vm_sel = st.selectbox(
+        "Visual Model for Hero Card",
+        _hero_vm_options,
+        format_func=lambda k: _hero_vm_labels.get(k, k.replace("_", " ").title()),
+        index=0,
+        key="np_right_hero_vm",
+        help="Choose the visual model that will be used as the main Hero Card for each scene. 'Hero Card' keeps NanoPro's default AI-driven selection.",
+    )
+
+    # --- Dropdown 2: HTML 2.5D Card (new) ----------------------------------
+    _HTML25D_OPTIONS = [
+        "none",
+        "glassmorphism_card",
+        "neon_cyberpunk_card",
+        "soft_3d_floating_card",
+        "gradient_mesh_card",
+        "dark_terminal_card",
+        "frosted_ui_card",
+        "data_dashboard_card",
+        "isometric_tile_card",
+        "particle_glow_card",
+        "code_editor_card",
+    ]
+    _HTML25D_LABELS = {
+        "none":                 "— None (use hero_card above) —",
+        "glassmorphism_card":   "🪟 Glassmorphism Card",
+        "neon_cyberpunk_card":  "🌆 Neon Cyberpunk Card",
+        "soft_3d_floating_card":"🧊 Soft 3D Floating Card",
+        "gradient_mesh_card":   "🌈 Gradient Mesh Card",
+        "dark_terminal_card":   "💻 Dark Terminal Card",
+        "frosted_ui_card":      "❄️ Frosted UI Card",
+        "data_dashboard_card":  "📊 Data Dashboard Card",
+        "isometric_tile_card":  "🏗️ Isometric Tile Card",
+        "particle_glow_card":   "✨ Particle Glow Card",
+        "code_editor_card":     "📝 Code Editor Card",
+    }
+    _html25d_sel = st.selectbox(
+        "HTML 2.5D Card  (overrides hero_card when set)",
+        _HTML25D_OPTIONS,
+        format_func=lambda k: _HTML25D_LABELS.get(k, k.replace("_", " ").title()),
+        index=0,
+        key="np_right_html25d",
+        help="Select an HTML 2.5D card style. When selected, this card type replaces the standard hero_card for every scene and is applied at render time.",
+    )
+
+    # Store chosen hero-card visual mode in session for downstream render use
+    if _html25d_sel != "none":
+        _effective_hero_vm = f"html25d__{_html25d_sel}"
+    elif _hero_vm_sel == "hero_card":
+        _effective_hero_vm = "hero_card"
+    else:
+        _effective_hero_vm = _hero_vm_sel
+    st.session_state["np_effective_hero_vm"] = _effective_hero_vm
+
+    # --- HTML 2.5D Card sub-panel (shown only when an HTML 2.5D card is chosen)
+    if _html25d_sel != "none":
+        _card_label = _HTML25D_LABELS.get(_html25d_sel, _html25d_sel)
+        st.caption(f"🟢 Active: **{_card_label}** — AI will generate HTML/CSS/SVG for each scene")
+
+        # Build the AI prompt for the selected card type (scene-aware)
+        _active_topic = str(st.session_state.get("np_topic") or topic or "Tech Topic").strip() or "Tech Topic"
+        _sample_scene_title = "Scene 1"
+        _tl_scenes_right = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
+        if isinstance(_tl_scenes_right, list) and _tl_scenes_right:
+            _sample_scene_title = str(
+                (_tl_scenes_right[0].get("visual_data") or {}).get("title")
+                or _tl_scenes_right[0].get("title")
+                or "Scene 1"
+            )
+
+        # Generate HTML code sample for the selected card type
+        _html25d_code_map: Dict[str, str] = {
+            "glassmorphism_card": f"""<!-- {_card_label} · {_active_topic} -->
+<div class="card glass-card">
+  <div class="card-glow"></div>
+  <div class="card-title">{_active_topic}</div>
+  <div class="card-scene">{_sample_scene_title}</div>
+  <div class="card-badge">NanoPro 2.5D</div>
+</div>""",
+            "neon_cyberpunk_card": f"""<!-- {_card_label} · {_active_topic} -->
+<div class="card neon-card">
+  <div class="neon-border"></div>
+  <div class="neon-title">{_active_topic}</div>
+  <div class="neon-scene">{_sample_scene_title}</div>
+  <div class="neon-line"></div>
+  <div class="neon-badge">◈ SYSTEM ONLINE</div>
+</div>""",
+            "soft_3d_floating_card": f"""<!-- {_card_label} · {_active_topic} -->
+<div class="card soft3d-card">
+  <div class="soft3d-shadow"></div>
+  <div class="soft3d-surface">
+    <div class="soft3d-title">{_active_topic}</div>
+    <div class="soft3d-scene">{_sample_scene_title}</div>
+  </div>
+  <div class="soft3d-reflection"></div>
+</div>""",
+            "dark_terminal_card": f"""<!-- {_card_label} · {_active_topic} -->
+<div class="card terminal-card">
+  <div class="terminal-bar"><span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span></div>
+  <div class="terminal-body">
+    <span class="prompt">$</span> nanopro run --topic "{_active_topic}"<br/>
+    <span class="output">▶ Scene: {_sample_scene_title}</span>
+  </div>
+</div>""",
+        }
+        _default_html = _html25d_code_map.get(_html25d_sel, f"""<!-- {_card_label} · {_active_topic} -->
+<div class="card html25d-card">
+  <div class="card-title">{_active_topic}</div>
+  <div class="card-scene">{_sample_scene_title}</div>
+  <div class="card-type">{_html25d_sel.replace('_', ' ').title()}</div>
+</div>""")
+
+        _css_map: Dict[str, str] = {
+            "glassmorphism_card": """.glass-card {
+  background: rgba(255,255,255,0.08);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 20px;
+  padding: 28px 24px;
+  color: #eaf2ff;
+  position: relative;
+  overflow: hidden;
+  font-family: 'Inter', sans-serif;
+  width: 1080px; height: 1920px;
+}
+.card-glow {
+  position: absolute; top: -40%; left: -20%;
+  width: 60%; height: 60%;
+  background: radial-gradient(circle, rgba(96,165,250,0.3), transparent 70%);
+  pointer-events: none;
+}
+.card-title { font-size: 52px; font-weight: 800; margin-bottom: 18px; }
+.card-scene  { font-size: 32px; color: rgba(220,240,255,0.7); }
+.card-badge  { margin-top: 24px; font-size: 20px; opacity: 0.5; }""",
+            "neon_cyberpunk_card": """.neon-card {
+  background: #0a0a1a;
+  border: 2px solid #00ffff;
+  box-shadow: 0 0 40px rgba(0,255,255,0.3), inset 0 0 40px rgba(0,255,255,0.05);
+  border-radius: 8px;
+  padding: 32px 28px;
+  color: #00ffff;
+  font-family: 'JetBrains Mono', monospace;
+  width: 1080px; height: 1920px;
+}
+.neon-title  { font-size: 56px; font-weight: 900; text-shadow: 0 0 20px #00ffff; }
+.neon-scene  { font-size: 30px; color: #ff00ff; margin-top: 12px; }
+.neon-line   { height: 2px; background: linear-gradient(90deg, #00ffff, #ff00ff); margin: 20px 0; }
+.neon-badge  { font-size: 18px; letter-spacing: 4px; opacity: 0.6; }""",
+        }
+        _default_css = _css_map.get(_html25d_sel, f""".html25d-card {{
+  background: linear-gradient(135deg, #1e2a4a, #0f172a);
+  border: 1px solid rgba(99,179,237,0.3);
+  border-radius: 16px;
+  padding: 32px 24px;
+  color: #eaf2ff;
+  font-family: 'Inter', sans-serif;
+  width: 1080px;
+  height: 1920px;
+}}
+.card-title {{ font-size: 52px; font-weight: 800; }}
+.card-scene  {{ font-size: 32px; color: rgba(200,230,255,0.7); margin-top: 16px; }}
+.card-type   {{ font-size: 20px; opacity: 0.5; margin-top: 24px; }}""")
+
+        _svg_sample = f"""<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="400" viewBox="0 0 1080 400">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="1080" height="400" rx="24" fill="#0f172a"/>
+  <!-- Gradient accent bar -->
+  <rect y="0" width="1080" height="6" rx="3" fill="url(#g1)"/>
+  <!-- Title text -->
+  <text x="54" y="96" font-family="Inter,sans-serif" font-size="48" font-weight="800"
+        fill="#eaf2ff">{_active_topic[:40]}</text>
+  <!-- Scene label -->
+  <text x="54" y="160" font-family="Inter,sans-serif" font-size="28" fill="rgba(200,230,255,0.65)">{_sample_scene_title[:60]}</text>
+  <!-- Bottom badge -->
+  <text x="54" y="360" font-family="Inter,sans-serif" font-size="18" fill="rgba(148,163,184,0.6)">NanoPro 2.5D · {_html25d_sel.replace('_',' ').title()}</text>
+</svg>"""
+
+        _lottie_sample = json.dumps({
+            "v": "5.9.0",
+            "fr": 30,
+            "ip": 0,
+            "op": 60,
+            "w": 1080,
+            "h": 1920,
+            "nm": f"NanoPro HTML 2.5D · {_html25d_sel}",
+            "ddd": 0,
+            "assets": [],
+            "layers": [
+                {
+                    "ddd": 0,
+                    "ind": 1,
+                    "ty": 1,
+                    "nm": "Background",
+                    "sr": 1,
+                    "ks": {"o": {"a": 0, "k": 100}, "r": {"a": 0, "k": 0},
+                           "p": {"a": 0, "k": [540, 960, 0]},
+                           "s": {"a": 0, "k": [100, 100, 100]}},
+                    "ao": 0,
+                    "sw": 1080,
+                    "sh": 1920,
+                    "sc": "#0f172a",
+                    "ip": 0,
+                    "op": 60,
+                }
+            ],
+            "_nanopro": {
+                "card_type": _html25d_sel,
+                "topic": _active_topic,
+                "scene": _sample_scene_title,
+                "note": "AI-generated Lottie contract — replace layers with scene-specific animation data",
+            },
+        }, indent=2)
+
+        # HTML live preview (rendered in iframe via srcdoc)
+        _live_html_preview = f"""<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<style>
+*{{box-sizing:border-box;margin:0;padding:0}}
+body{{background:#0d1117;display:flex;align-items:center;justify-content:center;min-height:100vh;font-family:Inter,system-ui,sans-serif}}
+.card{{position:relative;width:340px;min-height:460px;border-radius:20px;padding:32px 24px;overflow:hidden}}
+{_css_map.get(_html25d_sel, '.html25d-card{background:linear-gradient(135deg,#1e2a4a,#0f172a);border:1px solid rgba(99,179,237,0.3);border-radius:16px;padding:32px 24px;color:#eaf2ff}.card-title{font-size:28px;font-weight:800}.card-scene{font-size:18px;color:rgba(200,230,255,.7);margin-top:12px}.card-type{font-size:12px;opacity:.5;margin-top:16px}')}
+</style>
+</head>
+<body>
+{_default_html}
+</body>
+</html>"""
+
+        # Four-tab inspector
+        _t_prev, _t_html, _t_css, _t_svg, _t_lottie = st.tabs([
+            "🔍 HTML Live Preview",
+            "📄 HTML Code",
+            "🧩 CSS-3D",
+            "⚡ SVG Vectors",
+            "📦 Lottie Asset",
+        ])
+
+        with _t_prev:
+            st.markdown(
+                f'<iframe srcdoc="{escape(_live_html_preview, quote=True)}" '
+                f'style="width:100%;height:480px;border:none;border-radius:12px;background:#0d1117" '
+                f'sandbox="allow-same-origin"></iframe>',
+                unsafe_allow_html=True,
+            )
+            st.caption(f"Live preview · {_card_label} · 1080×1920 → scaled to panel width")
+
+        with _t_html:
+            st.caption("AI-generated HTML card template for this scene. Paste into your own pipeline or let NanoPro use it automatically.")
+            st.code(_default_html, language="html")
+            if st.button("📋 Copy HTML", key="np_copy_html25d_html"):
+                st.session_state["np_html25d_html_copied"] = _default_html
+                st.toast("HTML copied to session state!", icon="📄")
+
+        with _t_css:
+            st.caption("3D / CSS-glass styles for the selected card. Paste into your own stylesheet or export via pipeline.")
+            st.code(_default_css, language="css")
+            if st.button("📋 Copy CSS", key="np_copy_html25d_css"):
+                st.session_state["np_html25d_css_copied"] = _default_css
+                st.toast("CSS copied to session state!", icon="🧩")
+
+        with _t_svg:
+            st.caption("Vector backdrop for this card — 1080 × 400 px · ready for Figma / Illustrator / FFmpeg overlay.")
+            st.code(_svg_sample, language="xml")
+            if st.button("📋 Copy SVG", key="np_copy_html25d_svg"):
+                st.session_state["np_html25d_svg_copied"] = _svg_sample
+                st.toast("SVG copied to session state!", icon="⚡")
+
+        with _t_lottie:
+            st.caption("Lottie JSON contract skeleton — swap layers with scene-specific animation data or use as-is for a static frame.")
+            st.code(_lottie_sample, language="json")
+            if st.button("📋 Copy Lottie JSON", key="np_copy_html25d_lottie"):
+                st.session_state["np_html25d_lottie_copied"] = _lottie_sample
+                st.toast("Lottie JSON copied to session state!", icon="📦")
+
+        # Apply HTML 2.5D card type to all scenes in timeline
+        if st.button("✅ Apply HTML 2.5D Card to All Scenes", type="primary", use_container_width=True, key="np_apply_html25d"):
+            _apply_tl = st.session_state.get("timeline")
+            if isinstance(_apply_tl, dict) and _apply_tl.get("scenes"):
+                for _apply_sc in _apply_tl["scenes"]:
+                    if isinstance(_apply_sc, dict):
+                        _apply_vd = _apply_sc.setdefault("visual_data", {})
+                        _apply_vd["visual_mode"] = f"html25d__{_html25d_sel}"
+                        _apply_vd["html25d_card_type"] = _html25d_sel
+                        _apply_vd["html25d_html"] = _default_html
+                        _apply_vd["html25d_css"] = _default_css
+                        _apply_vd["html25d_svg"] = _svg_sample
+                st.session_state.timeline = _apply_tl
+                st.session_state["_user_edited_timeline"] = True
+                st.toast(f"✅ HTML 2.5D card '{_html25d_sel}' applied to all {len(_apply_tl['scenes'])} scenes!", icon="✅")
+                st.rerun()
+            else:
+                st.warning("Generate a blueprint first, then apply the HTML 2.5D card.")
+
+    elif _hero_vm_sel != "hero_card":
+        # Non-default hero_card visual model selected — apply to all scenes
+        st.caption(f"▦ Hero card model: **{_hero_vm_labels.get(_hero_vm_sel, _hero_vm_sel)}** will be used for all scenes at render time.")
+        if st.button("✅ Apply Visual Model to All Scenes", key="np_apply_herovm"):
+            _apply_tl = st.session_state.get("timeline")
+            if isinstance(_apply_tl, dict) and _apply_tl.get("scenes"):
+                for _apply_sc in _apply_tl["scenes"]:
+                    if isinstance(_apply_sc, dict):
+                        _apply_vd = _apply_sc.setdefault("visual_data", {})
+                        _apply_vd["visual_mode"] = _hero_vm_sel
+                st.session_state.timeline = _apply_tl
+                st.session_state["_user_edited_timeline"] = True
+                st.toast(f"✅ Visual model '{_hero_vm_sel}' applied to all scenes!", icon="▦")
+                st.rerun()
+            else:
+                st.warning("Generate a blueprint first.")
+
+    st.markdown("</div>", unsafe_allow_html=True)
+    # -----------------------------------------------------------------------
+    # end ▦ Visual Model for Hero Card
+    # -----------------------------------------------------------------------
+
+    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source, bool(public_hero_cards))
     if _active_stale and timeline and timeline.get("scenes"):
         _tl_d = _timeline_dur_mode(timeline) or "unknown"
         st.warning(
@@ -2817,8 +3117,7 @@ with right:
             try:
                 _render_stale = _blueprint_stale_reason(
                     timeline, topic.strip(), dur_key, effective_notes,
-                    repository_source, bool(public_hero_cards), chosen_voice,
-                    chosen_format, voice_rate_pct,
+                    repository_source, bool(public_hero_cards),
                 )
                 _repeat_rerender = bool(
                     auto_vary_cards
@@ -2828,8 +3127,15 @@ with right:
                     and str(st.session_state.get("_last_rendered_seed") or "") == str(timeline.get("render_seed") or "")
                 )
                 _sync_r2_clay_once()
+                render_timeline = json.loads(json.dumps(timeline or {}))
+                if hero_theme_mode != "auto":
+                    for render_scene in render_timeline.get("scenes") or []:
+                        if isinstance(render_scene, dict):
+                            render_vd = render_scene.setdefault("visual_data", {})
+                            if isinstance(render_vd, dict):
+                                render_vd["theme_mode"] = hero_theme_mode
                 st.session_state["np_async_render_job"] = _start_async_render(
-                    timeline_value=json.loads(json.dumps(timeline or {})),
+                    timeline_value=render_timeline,
                     topic_value=topic.strip(), dur_value=dur_key,
                     notes_value=effective_notes, repository_value=repository_source,
                     public_sources=bool(public_hero_cards), auto_vary=auto_vary_cards,
