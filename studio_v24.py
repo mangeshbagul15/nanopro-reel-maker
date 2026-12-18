@@ -2911,6 +2911,63 @@ body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
             else:
                 st.info("Generate a blueprint to start monitoring scene health.")
 
+        # -------------------------------------------------------------------
+        # HTML 2.5D Card scene-wise status monitor
+        # -------------------------------------------------------------------
+        _mon_scenes = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
+        if _mon_scenes and str(st.session_state.get("np_ctr_vm_sel") or "") == "HTML 2.5D Card":
+            st.markdown("---")
+            st.markdown("### 🌐 HTML 2.5D Card — Scene-wise Status")
+            st.caption("Each scene: AI HTML / CSS / SVG ready check + Playwright render status")
+            try:
+                from core.web_generative_engine import detect_web_engine as _det_we
+                _pw_ok, _pw_path = _det_we()
+            except Exception:
+                _pw_ok, _pw_path = False, None
+            _mn_total = len(_mon_scenes)
+            _mn_html = sum(1 for s in _mon_scenes if str((s.get("visual_data") or {}).get("html") or (s.get("visual_data") or {}).get("web_code") or "").strip())
+            _mn_css  = sum(1 for s in _mon_scenes if str((s.get("visual_data") or {}).get("css") or "").strip())
+            _mn_svg  = sum(1 for s in _mon_scenes if str((s.get("visual_data") or {}).get("svg") or "").strip())
+            _mc1, _mc2, _mc3, _mc4 = st.columns(4)
+            _mc1.metric("Total Scenes", _mn_total)
+            _mc2.metric("HTML Ready", f"{_mn_html}/{_mn_total}", delta="All done" if _mn_html == _mn_total else f"{_mn_total - _mn_html} pending", delta_color="normal" if _mn_html == _mn_total else "inverse")
+            _mc3.metric("CSS Ready", f"{_mn_css}/{_mn_total}")
+            _mc4.metric("Playwright", "Ready" if _pw_ok else "Not found", help="Install: pip install playwright && playwright install chromium")
+            if not _pw_ok:
+                st.warning("Playwright not found — HTML 2.5D will fall back to Pillow renderer.")
+            _mn_rows = []
+            for _mni, _mnsc in enumerate(_mon_scenes):
+                _mnvd = _mnsc.get("visual_data") or {}
+                _mn_hh = bool(str(_mnvd.get("html") or _mnvd.get("web_code") or "").strip())
+                _mn_rows.append({
+                    "Scene":       f"Scene {_mni + 1}",
+                    "Title":       str(_mnvd.get("title") or _mnsc.get("title") or "Untitled")[:36],
+                    "Visual Mode": str(_mnvd.get("visual_mode") or "auto")[:24],
+                    "HTML":        "Yes" if _mn_hh else "Pending",
+                    "CSS":         "Yes" if str(_mnvd.get("css") or "").strip() else "Pending",
+                    "SVG":         "Yes" if str(_mnvd.get("svg") or "").strip() else "Pending",
+                    "HTML Size":   f"{len(str(_mnvd.get('html') or '')):,} ch" if _mn_hh else "-",
+                    "Render":      "Playwright" if (_mn_hh and _pw_ok) else ("Pillow" if _mn_hh else "pending"),
+                })
+            st.dataframe(_mn_rows, use_container_width=True, hide_index=True)
+            _mn_pct = _mn_html / max(1, _mn_total)
+            st.progress(_mn_pct, text=f"{_mn_html}/{_mn_total} scenes HTML ready ({int(_mn_pct * 100)}%)")
+            if _mn_html == _mn_total:
+                st.success("All scenes ready! Click Render Final 9:16 Reel.")
+            elif _mn_html == 0:
+                st.info("Click Generate AI Blueprint with HTML 2.5D Cards to generate HTML per scene.")
+            else:
+                st.warning(f"{_mn_total - _mn_html} scenes still pending. Re-generate blueprint.")
+        elif _mon_scenes:
+            _mn_vm: Dict[str, int] = {}
+            for _mnsc in _mon_scenes:
+                _mnk = str((_mnsc.get("visual_data") or {}).get("visual_mode") or _mnsc.get("visual_type") or "auto")
+                _mn_vm[_mnk] = _mn_vm.get(_mnk, 0) + 1
+            if _mn_vm:
+                st.markdown("---")
+                st.markdown("**Visual Mode Distribution**")
+                st.dataframe([{"Visual Mode": k, "Scenes": v} for k, v in sorted(_mn_vm.items(), key=lambda x: -x[1])], use_container_width=True, hide_index=True)
+
     with tab_json:
         payload = {"production_contract": production_contract, "config": live_config, "timeline": timeline or {}}
         st.caption("Advanced Production Contract v4.0 + live runtime config + current blueprint")
