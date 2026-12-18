@@ -141,6 +141,7 @@ ZERO_TEMPLATE_50_ARCHETYPES: Tuple[str, ...] = (
     "web_idempotency_vault", "web_load_shedding_queue", "web_hedged_request_p99", "web_slo_burn_meter",
     "web_zero_downtime_ddl", "web_shadow_traffic_diff",
     "web_dual_topology", "web_control_data_plane", "web_geo_active_active", "web_multi_shard_mesh",
+    "web_hero_hook",
     # 56 Animated Crisp Vector Blueprints (`svg_scene`)
     "svg_circuit_bus", "svg_concentric_shields", "svg_dag_lineage", "svg_sequence_lanes",
     "svg_btree_split", "svg_raft_heartbeat", "svg_shard_hash_ring", "svg_tls_handshake_arcs",
@@ -179,7 +180,7 @@ _OPTION1_ARCH_FAMILY: Dict[str, str] = {
     "web_geo_active_active": "dual_topology", "web_multi_shard_mesh": "dual_topology",
     "svg_dual_plane_bus": "dual_topology", "svg_control_data_mesh": "dual_topology",
     "svg_mesh_topologies": "dual_topology", "svg_saga_topology": "dual_topology",
-    "spatial_dual_topology": "dual_topology", "spatial_control_data_grid": "dual_topology",
+    "web_hero_hook": "hero_hook", "spatial_dual_topology": "dual_topology", "spatial_control_data_grid": "dual_topology",
     "spatial_global_mesh_3d": "dual_topology", "spatial_event_backbone_3d": "dual_topology",
     "web_pipeline_3d": "pipeline_3d", "web_hub_mesh": "hub_mesh", "web_bento_layers": "bento_layers",
     "web_orbit_nodes": "orbit_nodes", "web_memory_wal": "memory_wal", "web_benchmark_race": "benchmark",
@@ -401,9 +402,34 @@ def _extract_structured_scene_payload(scene: Dict[str, Any], scene_idx: int) -> 
             cards.append({"title": vb["label"], "sub": vb["sub"], "tag": f"{len(cards)+1:02d}", "val": ""})
 
     var_seed = int(vd.get("_variation_seed") or 0)
+    # Hero hook extraction: question, pills, stat badge (prevents blank hero cards)
+    hook_q = str(vd.get("question") or vd.get("hook_question") or "").strip()
+    hook_pills = [str(p).strip() for p in (vd.get("pills") or []) if str(p).strip()][:4]
+    hook_sub = [str(s).strip() for s in (vd.get("sub_callouts") or []) if str(s).strip()][:3]
+    hook_stat_val = str(vd.get("stat_value") or vd.get("stat_badge") or "").strip()
+    hook_stat_lbl = str(vd.get("stat_label") or "").strip()
+    if blocks:
+        for blk in blocks:
+            if not isinstance(blk, dict):
+                continue
+            bt = str(blk.get("type") or blk.get("block") or "").lower()
+            if bt == "question_card" and not hook_q:
+                hook_q = str(blk.get("text") or "").strip()
+            elif bt == "pills" and not hook_pills:
+                hook_pills = [str(p).strip() for p in (blk.get("items") or []) if str(p).strip()][:4]
+    if not hook_pills and not hook_q and not hook_stat_val:
+        for vb in voice_beats[:2]:
+            if vb.get("label"):
+                hook_pills.append(vb["label"])
+                if len(hook_pills) >= 3:
+                    break
+
     arch_hint = str(vd.get("archetype") or vd.get("option1_archetype") or scene.get("option1_archetype") or vtype).lower().strip()
     sub_variant = ""
-    if arch_hint in _OPTION1_ARCH_FAMILY:
+    if arch_hint in ("web_hero_hook", "hero_hook"):
+        archetype = "hero_hook"
+        sub_variant = "web_hero_hook"
+    elif arch_hint in _OPTION1_ARCH_FAMILY:
         sub_variant = arch_hint
         archetype = _OPTION1_ARCH_FAMILY[arch_hint]
     elif entries:
@@ -455,6 +481,7 @@ def _extract_structured_scene_payload(scene: Dict[str, Any], scene_idx: int) -> 
         "alert": alert_data,
         "gauge": gauge_data,
         "stat_hero": stat_hero,
+        "hero_hook": {"question": hook_q, "pills": hook_pills, "sub_callouts": hook_sub, "stat_value": hook_stat_val, "stat_label": hook_stat_lbl},
         "code": code_snippet,
         "command": str(vd.get("command") or "").strip(),
         "output": str(vd.get("output") or "").strip(),
@@ -667,7 +694,36 @@ function renderArchetype(){{
   mount.innerHTML=''; animNodes=[];
   const arch=P.archetype;
 
-  if(arch==='memory_wal'){{
+  if(arch==='hero_hook'&&P.hero_hook&&(P.hero_hook.pills.length||P.hero_hook.question||P.hero_hook.stat_value)){{
+    const hh=P.hero_hook;
+    if(hh.question){{
+      const q=document.createElement('div'); q.className='gcard active';
+      q.innerHTML=`<div style="display:flex;align-items:center;gap:14px;"><span class="pill-num" style="min-width:48px;height:48px;font-size:22px;background:${{PAL.rose}}">?</span><div class="ctitle" style="font-size:34px;">${{hh.question}}</div></div>`;
+      mount.appendChild(q); animNodes.push(q);
+    }}
+    if(hh.pills.length){{
+      const pr=document.createElement('div'); pr.style.cssText='display:flex;flex-wrap:wrap;gap:14px;';
+      hh.pills.forEach((p,i)=>{{
+        const col=ACCENTS[i%ACCENTS.length];
+        const pl=document.createElement('div'); pl.className='gcard'; pl.style.cssText=`border-color:${{col}};padding:14px 22px;border-radius:999px;`;
+        pl.innerHTML=`<span style="font-weight:900;font-size:21px;color:${{col}}">${{p}}</span>`;
+        pr.appendChild(pl); animNodes.push(pl);
+      }});
+      mount.appendChild(pr);
+    }}
+    if(hh.sub_callouts.length){{
+      hh.sub_callouts.forEach((s,i)=>{{
+        const sc=document.createElement('div'); sc.className='gcard'; sc.style.borderColor=ACCENTS[(i+2)%ACCENTS.length];
+        sc.innerHTML=`<div class="ctitle" style="font-size:22px;">${{s}}</div>`;
+        mount.appendChild(sc); animNodes.push(sc);
+      }});
+    }}
+    if(hh.stat_value){{
+      const sb=document.createElement('div'); sb.className='hero-footer';
+      sb.innerHTML=`<div class="hero-num">${{hh.stat_value}}</div>${{hh.stat_label?`<div style="font-size:22px;font-weight:800;color:${{PAL.cyan}};margin-top:8px;">${{hh.stat_label}}</div>`:''}}`;
+      mount.appendChild(sb);
+    }}
+  }} else if(arch==='memory_wal'){{
     const hdrCard=document.createElement('div'); hdrCard.className='gcard active';
     hdrCard.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-weight:900;font-size:24px;color:${{PAL.cyan}}">WAL / BUFFER MEMORY STREAM</span><span id="walCur" style="font-family:monospace;font-size:22px;color:${{PAL.emerald}};font-weight:800">SCANNING...</span></div><div style="height:14px;border-radius:8px;background:rgba(255,255,255,0.08);margin-top:14px;overflow:hidden;"><div id="walBar" style="height:100%;width:15%;background:linear-gradient(90deg,${{PAL.cyan}},${{PAL.emerald}});border-radius:8px;"></div></div>`;
     mount.appendChild(hdrCard);
@@ -865,7 +921,7 @@ function renderArchetype(){{
   const _NO_EXTRA_GRID = new Set([
     'pipeline_3d','bento_layers','matrix_grid','hub_mesh','spatial_constellation',
     'dual_topology','telemetry','svg_rings','svg_sequence','svg_blueprint',
-    'pyramid_tiers','waterfall_spans','flame_bars','fsm_cycle','split_vs','alert_radar','benchmark'
+    'pyramid_tiers','waterfall_spans','flame_bars','fsm_cycle','split_vs','alert_radar','benchmark','hero_hook'
   ]);
   if(Array.isArray(P.voice_beats)&&P.voice_beats.length>=3&&!_NO_EXTRA_GRID.has(P.archetype)&&animNodes.length<=2){{
     const wrap=document.createElement('div');
