@@ -147,7 +147,15 @@ TIMELINE_VISUAL_MODELS: List[str] = [
     "public_hero_metrics",
     "public_hero_security",
     "public_hero_mobile",
+    "pie_donut_chart",
+    "network_graph",
 ]
+
+TIMELINE_VISUAL_MODEL_LABELS: Dict[str, str] = {
+    "auto": "Auto (AI Director)",
+    "pie_donut_chart": "Pie / Donut Chart",
+    "network_graph": "Network Graph",
+}
 
 TIMELINE_SFX_CUES: List[str] = [
     "punch_impact",
@@ -2502,6 +2510,9 @@ with center:
                         "Card / Visual Model",
                         TIMELINE_VISUAL_MODELS,
                         index=TIMELINE_VISUAL_MODELS.index(_cur_vm),
+                        format_func=lambda model: TIMELINE_VISUAL_MODEL_LABELS.get(
+                            model, model.replace("_", " ").title()
+                        ),
                         key=f"np_ed_vm_{_sel_idx}_{len(_tl_scenes)}",
                     )
                 with ec3:

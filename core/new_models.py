@@ -349,7 +349,7 @@ def render_network_graph(scene: dict, frame: int, fps: float,
         r = base_r * breathe
         glow = tuple(min(255, int(c * (0.35 if is_hub else 0.22))) for c in color)
         draw.ellipse([nx - r * 1.9, ny - r * 1.9, nx + r * 1.9, ny + r * 1.9], fill=glow)
-        draw.ellipse([nx - r, ny - r, nx + r, nx + r], fill=color)
+        draw.ellipse([nx - r, ny - r, nx + r, ny + r], fill=color)
         inner = tuple(max(0, c - 40) for c in color)
         draw.ellipse([nx - r * 0.45, ny - r * 0.45, nx + r * 0.45, ny + r * 0.45],
                      fill=inner)
