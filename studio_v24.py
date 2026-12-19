@@ -823,6 +823,10 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
         visual_grammar = " · ".join(
             value for value in (str(r.get("scene_intent") or "").strip(), str(r.get("visual_grammar") or "").strip()) if value
         )
+        _card_model = str(r.get("visual_mode") or r.get("visual_type") or "auto").strip() or "auto"
+        _card_model_label = TIMELINE_VISUAL_MODEL_LABELS.get(
+            _card_model, _card_model.replace("_", " ").title()
+        )
         visual_label = f'{esc(visual_grammar)} · ' if visual_grammar else ""
         visual_plan_line = (
             '<div class="np-scene-line"><span class="np-k">VISUAL PLAN:</span> '
@@ -836,6 +840,8 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
             f'<span class="np-role np-role-{esc(role)}">{esc(role)}</span></div>\n'
             f'<div class="np-scene-line"><span class="np-k">⏱ {fmt(r.get("start_time"))}-{fmt(end)}s</span> '
             f'<span class="np-k">🎙 Voiceover:</span> <span>{_narr}</span></div>\n'
+            f'<div class="np-scene-line"><span class="np-k">▦ Card / Visual Model:</span> '
+            f'<span>{esc(_card_model_label)} <code>{esc(_card_model)}</code></span></div>\n'
             f'{visual_plan_line}'
             f'{repo_line}'
             f'<div class="np-scene-meta"><span class="np-k">⚙ {esc(r.get("engine"))}</span> '
