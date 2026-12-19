@@ -37,6 +37,10 @@ from .dynamic_3d_models import (
     render_query_plan_waterfall, render_cdc_log_stream, render_data_lineage_graph,
     render_retry_backoff_timeline, render_rag_vector_space, render_agent_tool_trace,
     render_partition_skew_visualizer, render_schema_evolution_diff,
+    LAYERED_3D_STACK_MODEL, AUDIT_SHIELD_CARD_MODEL, ORBITING_METRIC_RING_MODEL,
+    SPLIT_DIFF_TERMINAL_MODEL, VIDEO_SCRUBBER_ZOOM_MODEL, COMMAND_PALETTE_OVERLAY_MODEL,
+    render_layered_3d_stack, render_audit_shield_card, render_orbiting_metric_ring,
+    render_split_diff_terminal, render_video_scrubber_zoom, render_command_palette_overlay,
 )
 
 from .new_models import (
@@ -95,6 +99,8 @@ NEW_TIMELINE_VISUAL_MODELS: List[str] = [
     QUERY_PLAN_WATERFALL_MODEL, CDC_LOG_STREAM_MODEL, DATA_LINEAGE_GRAPH_MODEL,
     RETRY_BACKOFF_TIMELINE_MODEL, RAG_VECTOR_SPACE_MODEL, AGENT_TOOL_TRACE_MODEL,
     PARTITION_SKEW_VISUALIZER_MODEL, SCHEMA_EVOLUTION_DIFF_MODEL,
+    LAYERED_3D_STACK_MODEL, AUDIT_SHIELD_CARD_MODEL, ORBITING_METRIC_RING_MODEL,
+    SPLIT_DIFF_TERMINAL_MODEL, VIDEO_SCRUBBER_ZOOM_MODEL, COMMAND_PALETTE_OVERLAY_MODEL,
 ]
 
 VISUAL_MODEL_LABELS: Dict[str, str] = {
@@ -182,6 +188,12 @@ VISUAL_MODEL_RENDERERS = {
     AGENT_TOOL_TRACE_MODEL: render_agent_tool_trace,
     PARTITION_SKEW_VISUALIZER_MODEL: render_partition_skew_visualizer,
     SCHEMA_EVOLUTION_DIFF_MODEL: render_schema_evolution_diff,
+    LAYERED_3D_STACK_MODEL: render_layered_3d_stack,
+    AUDIT_SHIELD_CARD_MODEL: render_audit_shield_card,
+    ORBITING_METRIC_RING_MODEL: render_orbiting_metric_ring,
+    SPLIT_DIFF_TERMINAL_MODEL: render_split_diff_terminal,
+    VIDEO_SCRUBBER_ZOOM_MODEL: render_video_scrubber_zoom,
+    COMMAND_PALETTE_OVERLAY_MODEL: render_command_palette_overlay,
 }
 
 

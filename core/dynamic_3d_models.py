@@ -40,6 +40,12 @@ RAG_VECTOR_SPACE_MODEL = "rag_vector_space"
 AGENT_TOOL_TRACE_MODEL = "agent_tool_trace"
 PARTITION_SKEW_VISUALIZER_MODEL = "partition_skew_visualizer"
 SCHEMA_EVOLUTION_DIFF_MODEL = "schema_evolution_diff"
+LAYERED_3D_STACK_MODEL = "layered_3d_stack"
+AUDIT_SHIELD_CARD_MODEL = "audit_shield_card"
+ORBITING_METRIC_RING_MODEL = "orbiting_metric_ring"
+SPLIT_DIFF_TERMINAL_MODEL = "split_diff_terminal"
+VIDEO_SCRUBBER_ZOOM_MODEL = "video_scrubber_zoom"
+COMMAND_PALETTE_OVERLAY_MODEL = "command_palette_overlay"
 
 PALETTES = {
     MICROSERVICES_MESH_MODEL: (56, 189, 248),
@@ -71,6 +77,12 @@ PALETTES = {
     AGENT_TOOL_TRACE_MODEL: (192, 132, 252),
     PARTITION_SKEW_VISUALIZER_MODEL: (248, 113, 113),
     SCHEMA_EVOLUTION_DIFF_MODEL: (74, 222, 128),
+    LAYERED_3D_STACK_MODEL: (56, 189, 248),
+    AUDIT_SHIELD_CARD_MODEL: (74, 222, 128),
+    ORBITING_METRIC_RING_MODEL: (251, 191, 36),
+    SPLIT_DIFF_TERMINAL_MODEL: (192, 132, 252),
+    VIDEO_SCRUBBER_ZOOM_MODEL: (34, 211, 238),
+    COMMAND_PALETTE_OVERLAY_MODEL: (167, 139, 250),
 }
 
 
@@ -787,4 +799,74 @@ def render_schema_evolution_diff(scene, frame, fps, size):
             d.rounded_rectangle((x,y,x+w*.30,y+h*.038), radius=4, fill=tuple(int(c*.22) for c in col), outline=col)
             d.text((x+w*.015,y+h*.019), label[:20], anchor="lm", font=_font(max(8,int(h*.010)),True), fill=(241,245,249))
             d.text((x+w*.285,y+h*.019), status[:10], anchor="rm", font=_font(max(7,int(h*.009))), fill=col)
+    return _finish(img,d,scene,a,w,h)
+
+
+def render_layered_3d_stack(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,LAYERED_3D_STACK_MODEL)
+    ns=_nodes(scene)[:7]; n=len(ns)
+    for i,node in enumerate(ns):
+        y=h*(.28+i*.085); x=w*(.50 + .035*math.sin(i+t*.8)); active=i==int(t*1.5)%n
+        d.polygon([(w*.17,y+h*.035),(w*.83,y+h*.035),(w*.89,y),(w*.23,y)],fill=tuple(int(c*.28) for c in a),outline=a)
+        _iso_card(d,x,y,w*.62,h*.075,node["label"],node.get("status") or node.get("metric") or node.get("role",""),a,active)
+    d.text((w*.10,h*.80),_text(scene.get("flow_summary") or scene.get("takeaway"),"Layered flow · input to outcome"),font=_font(max(9,int(h*.013)),True),fill=a)
+    return _finish(img,d,scene,a,w,h)
+
+def render_audit_shield_card(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,AUDIT_SHIELD_CARD_MODEL)
+    cx,cy=w*.5,h*.48; r=min(w,h)*.16
+    shield=[(cx,cy-r),(cx+r*.82,cy-r*.45),(cx+r*.70,cy+r*.48),(cx,cy+r),(cx-r*.70,cy+r*.48),(cx-r*.82,cy-r*.45)]
+    d.polygon(shield,fill=tuple(int(c*.28) for c in a),outline=a)
+    d.line((cx-r*.35,cy,cx-r*.06,cy+r*.25,cx+r*.42,cy-r*.28),fill=(187,247,208),width=max(3,int(w*.008)),joint="curve")
+    controls=scene.get("controls") or scene.get("checks") or _nodes(scene)[:6]
+    for i,item in enumerate(controls[:6] if isinstance(controls,list) else []):
+        label=_text(item.get("label") or item.get("name") if isinstance(item,Mapping) else item,"Control")
+        status=_text(item.get("status") or item.get("result") if isinstance(item,Mapping) else "VERIFIED","VERIFIED")
+        x=w*(.16 if i%2==0 else .58); y=h*(.27+(i//2)*.22); good=not any(k in status.lower() for k in ("fail","deny","risk")); col=(74,222,128) if good else (248,113,113)
+        d.rounded_rectangle((x,y,x+w*.27,y+h*.07),radius=7,fill=(13,28,43),outline=col,width=2); d.text((x+w*.02,y+h*.022),label[:18],font=_font(max(8,int(h*.010)),True),fill=(226,232,240)); d.text((x+w*.02,y+h*.050),status[:16],font=_font(max(8,int(h*.009))),fill=col)
+    return _finish(img,d,scene,a,w,h)
+
+def render_orbiting_metric_ring(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,ORBITING_METRIC_RING_MODEL)
+    metrics=scene.get("metrics") if isinstance(scene.get("metrics"),list) else _nodes(scene)[:6]; metrics=metrics[:6] if metrics else [{"label":"Metric","value":"—"}]
+    cx,cy=w*.5,h*.52; rx,ry=w*.29,h*.22
+    for ring in (1.0,.72,.45): d.ellipse((cx-rx*ring,cy-ry*ring,cx+rx*ring,cy+ry*ring),outline=tuple(int(c*.35) for c in a),width=max(1,int(w*.002)))
+    d.text((cx,cy),_text(scene.get("headline") or scene.get("title"),"Performance"),anchor="mm",font=_font(max(10,int(h*.015)),True),fill=(241,245,249))
+    for i,m in enumerate(metrics):
+        ang=-math.pi/2+2*math.pi*i/len(metrics)+t*.35; x=cx+rx*.86*math.cos(ang); y=cy+ry*.86*math.sin(ang)
+        _iso_card(d,x,y,w*.20,h*.065,_text(m.get("label") if isinstance(m,Mapping) else m,"Metric"),_text(m.get("value") or m.get("display") if isinstance(m,Mapping) else "—","—"),a,i==int(t*1.4)%len(metrics))
+    return _finish(img,d,scene,a,w,h)
+
+def render_split_diff_terminal(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,SPLIT_DIFF_TERMINAL_MODEL)
+    left=scene.get("before") or scene.get("left") or scene.get("old_code") or scene.get("old_query") or _nodes(scene)[:4]
+    right=scene.get("after") or scene.get("right") or scene.get("new_code") or scene.get("new_query") or []
+    if not right: right=[{"label":n["label"],"status":"updated"} for n in left if isinstance(n,Mapping)]
+    for side,items in ((0,left),(1,right)):
+        x0=w*(.09 if side==0 else .53); col=(248,113,113) if side==0 else (74,222,128); d.rounded_rectangle((x0,h*.25,x0+w*.38,h*.77),radius=8,fill=(10,19,32),outline=col,width=2); d.text((x0+w*.03,h*.29),"BEFORE" if side==0 else "AFTER",font=_font(max(9,int(h*.013)),True),fill=col)
+        for i,item in enumerate(items[:8] if isinstance(items,list) else []):
+            label=_text(item.get("label") or item.get("text") if isinstance(item,Mapping) else item,"line"); d.text((x0+w*.03,h*(.36+i*.048)),f"{i+1:02d}  {label[:29]}",font=_font(max(8,int(h*.010))),fill=(226,232,240))
+    d.line((w*.49,h*.30,w*.49,h*.73),fill=tuple(int(c*.45) for c in a),width=2)
+    return _finish(img,d,scene,a,w,h)
+
+def render_video_scrubber_zoom(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,VIDEO_SCRUBBER_ZOOM_MODEL)
+    ns=_nodes(scene)[:8]; n=len(ns); x0,x1=w*.12,w*.88; y=h*.52
+    d.line((x0,y,x1,y),fill=tuple(int(c*.42) for c in a),width=max(3,int(w*.004)))
+    pos=(t*.55)%1; px=x0+(x1-x0)*pos; d.ellipse((px-w*.018,y-w*.018,px+w*.018,y+w*.018),fill=a)
+    active=min(n-1,int(pos*n))
+    for i,node in enumerate(ns):
+        x=x0+(x1-x0)*i/max(1,n-1); d.ellipse((x-w*.009,y-w*.009,x+w*.009,y+w*.009),fill=a if i==active else tuple(int(c*.55) for c in a)); d.text((x,y+h*.075),node["label"][:15],anchor="mm",font=_font(max(8,int(h*.009))),fill=(203,213,225))
+    d.rounded_rectangle((w*.20,h*.28,w*.80,h*.42),radius=8,fill=(12,27,43),outline=a,width=2); focused=ns[active]; d.text((w*.24,h*.32),"ZOOMED FRAME",font=_font(max(9,int(h*.012)),True),fill=a); d.text((w*.24,h*.375),_text(focused.get("detail") or focused.get("status") or focused["label"],"Frame detail"),font=_font(max(11,int(h*.017)),True),fill=(241,245,249))
+    return _finish(img,d,scene,a,w,h)
+
+def render_command_palette_overlay(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,COMMAND_PALETTE_OVERLAY_MODEL)
+    d.rounded_rectangle((w*.10,h*.25,w*.90,h*.75),radius=12,fill=(13,22,38),outline=a,width=max(2,int(w*.003)))
+    query=_text(scene.get("command") or scene.get("query") or scene.get("prompt") or scene.get("title"),"Search commands")
+    d.rounded_rectangle((w*.15,h*.30,w*.85,h*.38),radius=6,fill=(24,38,58),outline=tuple(int(c*.65) for c in a)); d.text((w*.18,h*.34),"⌘K  "+query[:48],anchor="lm",font=_font(max(10,int(h*.014)),True),fill=(241,245,249))
+    actions=scene.get("actions") or scene.get("commands") or _nodes(scene)[:6]
+    for i,item in enumerate(actions[:6] if isinstance(actions,list) else []):
+        label=_text(item.get("label") or item.get("name") or item.get("command") if isinstance(item,Mapping) else item,"Action"); meta=_text(item.get("status") or item.get("shortcut") if isinstance(item,Mapping) else "Run","Run"); y=h*(.45+i*.045); active=i==int(t*1.6)%max(1,min(6,len(actions)))
+        d.rounded_rectangle((w*.15,y-h*.016,w*.85,y+h*.016),radius=4,fill=tuple(int(c*.22) for c in a) if active else (18,29,46)); d.text((w*.18,y),label[:38],anchor="lm",font=_font(max(8,int(h*.011)),True),fill=(241,245,249)); d.text((w*.82,y),meta[:12],anchor="rm",font=_font(max(8,int(h*.010))),fill=a)
     return _finish(img,d,scene,a,w,h)

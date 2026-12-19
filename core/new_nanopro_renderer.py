@@ -4039,6 +4039,12 @@ def _render_topic_stage(
     is_agent_tool_trace = visual_mode == "agent_tool_trace"
     is_partition_skew_visualizer = visual_mode == "partition_skew_visualizer"
     is_schema_evolution_diff = visual_mode == "schema_evolution_diff"
+    is_layered_3d_stack = visual_mode == "layered_3d_stack"
+    is_audit_shield_card = visual_mode == "audit_shield_card"
+    is_orbiting_metric_ring = visual_mode == "orbiting_metric_ring"
+    is_split_diff_terminal = visual_mode == "split_diff_terminal"
+    is_video_scrubber_zoom = visual_mode == "video_scrubber_zoom"
+    is_command_palette_overlay = visual_mode == "command_palette_overlay"
     # Public repository cards are support/fallback assets only. A native
     # NanoPro layout, archetype, or direct hero-card contract always owns the
     # canvas even if an old blueprint carries public_hero_* mode.
@@ -4279,7 +4285,9 @@ def _render_topic_stage(
           or is_soft_3d_product_stage_hero
           or is_query_plan_waterfall or is_cdc_log_stream or is_data_lineage_graph
           or is_retry_backoff_timeline or is_rag_vector_space or is_agent_tool_trace
-          or is_partition_skew_visualizer or is_schema_evolution_diff):
+          or is_partition_skew_visualizer or is_schema_evolution_diff
+          or is_layered_3d_stack or is_audit_shield_card or is_orbiting_metric_ring
+          or is_split_diff_terminal or is_video_scrubber_zoom or is_command_palette_overlay):
         # These renderers own the full canvas and intentionally bypass the
         # generic card shell. Keep the same normalized 30 fps clock used by
         # the rest of the topic renderer so their entrance animations remain

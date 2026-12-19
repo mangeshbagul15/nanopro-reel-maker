@@ -24,6 +24,8 @@ from core.dynamic_3d_models import (
     render_query_plan_waterfall, render_cdc_log_stream, render_data_lineage_graph,
     render_retry_backoff_timeline, render_rag_vector_space, render_agent_tool_trace,
     render_partition_skew_visualizer, render_schema_evolution_diff,
+    render_layered_3d_stack, render_audit_shield_card, render_orbiting_metric_ring,
+    render_split_diff_terminal, render_video_scrubber_zoom, render_command_palette_overlay,
 )
 from core.model_registry import render_new_visual_model, VISUAL_MODEL_RENDERERS
 
@@ -58,6 +60,12 @@ MODELS = {
     "agent_tool_trace": render_agent_tool_trace,
     "partition_skew_visualizer": render_partition_skew_visualizer,
     "schema_evolution_diff": render_schema_evolution_diff,
+    "layered_3d_stack": render_layered_3d_stack,
+    "audit_shield_card": render_audit_shield_card,
+    "orbiting_metric_ring": render_orbiting_metric_ring,
+    "split_diff_terminal": render_split_diff_terminal,
+    "video_scrubber_zoom": render_video_scrubber_zoom,
+    "command_palette_overlay": render_command_palette_overlay,
 }
 
 

@@ -11,8 +11,8 @@ from core.new_nanopro_flow import _resolve_meaning_visuals
 
 
 def test_streamlit_and_unified_registry_have_all_74_same_visual_models():
-    assert len(VISUAL_MODEL_IDS) == 87
-    assert len(TIMELINE_VISUAL_MODELS) == 88  # includes the Auto control
+    assert len(VISUAL_MODEL_IDS) == 93
+    assert len(TIMELINE_VISUAL_MODELS) == 94  # includes the Auto control
     assert TIMELINE_VISUAL_MODELS[0] == "auto"
     assert set(TIMELINE_VISUAL_MODELS[1:]) == set(VISUAL_MODEL_IDS)
     assert set(VISUAL_MODEL_REGISTRY) == set(VISUAL_MODEL_IDS)
@@ -50,6 +50,12 @@ def test_intent_and_semantics_route_to_specific_models():
         ({"title": "Multi-agent MCP execution planner SQL tool guardrail trace"}, "agent_tool_trace"),
         ({"title": "PySpark partition data skew after salting"}, "partition_skew_visualizer"),
         ({"title": "Iceberg Delta schema evolution column drop nullable mismatch"}, "schema_evolution_diff"),
+        ({"title": "Ingestion staging curated serving layered 3D stack"}, "layered_3d_stack"),
+        ({"title": "RBI audit PII masking and SOD reconciliation audit shield"}, "audit_shield_card"),
+        ({"title": "AWS cost savings and SLA completion metric ring"}, "orbiting_metric_ring"),
+        ({"title": "SQL SELECT star versus pruned columns split diff"}, "split_diff_terminal"),
+        ({"title": "Airflow DAG retry timeline video scrubber zoom"}, "video_scrubber_zoom"),
+        ({"title": "Ctrl-K MCP skill command palette overlay"}, "command_palette_overlay"),
         ({"scene_intent": "comparison"}, "side_by_side_vs"),
     ]
     for scene, expected in cases:
@@ -82,7 +88,7 @@ def test_every_model_has_sanitized_payload_and_bad_graphs_get_fallback():
         assert len({node["id"] for node in normalized["nodes"]}) == len(normalized["nodes"])
         assert all(edge["from"] in {n["id"] for n in normalized["nodes"]} for edge in normalized["edges"])
         assert len(normalized["metrics"]) == 1
-    for model in ("network_graph", "prompt_to_product_hero", "integration_ecosystem_hero", "trust_compliance_proof_hero", "soft_3d_product_stage_hero", "query_plan_waterfall", "cdc_log_stream", "data_lineage_graph", "retry_backoff_timeline", "rag_vector_space", "agent_tool_trace", "partition_skew_visualizer", "schema_evolution_diff", "3d_microservices_mesh", "3d_kubernetes_cluster", "3d_api_request_journey", "3d_deployment_rolling", "3d_failure_cascade", "3d_ai_agent_workflow", "3d_event_stream", "3d_authentication_flow", "3d_cache_hierarchy", "3d_backup_recovery", "3d_ml_training_pipeline", "3d_vector_search_pipeline", "3d_distributed_consensus", "3d_database_transaction", "3d_observability_trace", "3d_cost_optimization"):
+    for model in ("network_graph", "prompt_to_product_hero", "integration_ecosystem_hero", "trust_compliance_proof_hero", "soft_3d_product_stage_hero", "query_plan_waterfall", "cdc_log_stream", "data_lineage_graph", "retry_backoff_timeline", "rag_vector_space", "agent_tool_trace", "partition_skew_visualizer", "schema_evolution_diff", "layered_3d_stack", "audit_shield_card", "orbiting_metric_ring", "split_diff_terminal", "video_scrubber_zoom", "command_palette_overlay", "3d_microservices_mesh", "3d_kubernetes_cluster", "3d_api_request_journey", "3d_deployment_rolling", "3d_failure_cascade", "3d_ai_agent_workflow", "3d_event_stream", "3d_authentication_flow", "3d_cache_hierarchy", "3d_backup_recovery", "3d_ml_training_pipeline", "3d_vector_search_pipeline", "3d_distributed_consensus", "3d_database_transaction", "3d_observability_trace", "3d_cost_optimization"):
         normalized = validate_visual_payload(model, {"title": "Water cycle"})
         assert normalized["_visual_validation"]["fallback_used"]
         assert normalized["edges"]
