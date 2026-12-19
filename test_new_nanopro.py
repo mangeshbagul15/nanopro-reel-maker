@@ -33,6 +33,24 @@ def test_ai_scene_response_requires_valid_json_and_exact_scene_count():
     assert not _valid_scene_plan_response('{"scenes":[{"title":"Missing narration"}]}', 1)
 
 
+def test_ai_duration_uses_provider_scene_count_and_narration_runtime(monkeypatch):
+    import core.new_nanopro_flow as flow
+
+    response = json.dumps({"scenes": [
+        {"title": f"Topic step {i}", "narration": f"Explain topic step {i} clearly."}
+        for i in range(12)
+    ]})
+    monkeypatch.setattr(flow, "_llm_complete", lambda _prompt: response)
+
+    plan = flow._llm_plan_scenes("A complex topic", 9, "ai", "en-US-AriaNeural")
+    assert plan and len(plan) == 12
+
+    scenes = [{"role": "content", "narration": "".join(["Explain this detailed technical concept clearly. "] * 5)} for _ in range(8)]
+    total = flow._allocate_scene_durations(scenes, "ai")
+    assert total > 42.0
+    assert round(sum(scene["duration"] for scene in scenes), 3) == total
+
+
 def test_llm_complete_retries_until_a_provider_returns_scene_json(monkeypatch):
     from types import ModuleType, SimpleNamespace
     import core.new_nanopro_flow as flow
@@ -587,7 +605,6 @@ def test_twelve_new_modern_cards_render_cleanly():
         assert frames and frames[0].exists(), f"No frame rendered for {vm}"
         hashes.add(hashlib.md5(frames[0].read_bytes()).hexdigest())
     assert len(hashes) == len(modes), "Each new modern card must render a distinct image"
-
 
 
 

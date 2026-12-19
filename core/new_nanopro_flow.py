@@ -621,7 +621,9 @@ def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, 
             words = len(data.get("blocks") or []) or 3
         seconds = max(mode_min, words / wps) * _BEAT_PACE.get(beats[idx], 1.0)
         durations.append(max(mode_min, min(_MAX_SCENE_SEC, seconds)))
-    ceiling = _PACE_CEILING.get(mode, _PACE_CEILING["auto"])
+    # AI mode derives total runtime from the provider's actual narration; do not
+    # silently apply the Dynamic Auto preset's 42-second ceiling.
+    ceiling = _PACE_CEILING.get(mode, 0.0 if mode == "ai" else _PACE_CEILING["auto"])
     if mode == "auto":
         # Keep simple 9-11 scene reels ~22-30s and rich 12-16 scene reels ~32-42s (~1.8-2.7s/cut).
         ceiling = min(42.0, max(22.0, round(len(scenes) * 2.65, 2)))
@@ -1235,10 +1237,16 @@ def _llm_plan_scenes(
             }
         )
     planned = [p for p in planned if p["title"] or p["narration"]]
-    if len(planned) != int(scene_count):
+    mode_low = str(duration_mode).lower()
+    if mode_low == "ai":
+        # The provider chooses scene count in AI mode. Keep a broad safety
+        # envelope instead of comparing its choice with the local estimate.
+        if not 6 <= len(planned) <= 36:
+            _set_ai_director_status("scene_plan_rejected_scene_count")
+            return None
+    elif len(planned) != int(scene_count):
         _set_ai_director_status("scene_plan_rejected_scene_count")
         return None
-    mode_low = str(duration_mode).lower()
     word_cap = 16 if (mode_low == "short" or _content_language(voice) == "en") else 22
     if mode_low in {"short", "auto", "smooth"} and planned:
         counts = [len(str(item.get("narration") or "").split()) for item in planned]
