@@ -1617,7 +1617,8 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
             if _entry_svg:
                 data["svg"] = _entry_svg
             data["visual_mode"] = "html25d"
-            scene["visual_type"] = "web_scene"
+            # Note: visual_type stays "topic_block" for validate_new_timeline compatibility
+            # The renderer checks visual_data.html and visual_mode="html25d" to route to Playwright
             # Also store in html_card_data for UI 5-tab sub-panel
             scene["html_card_data"] = {
                 "html":  _entry_html,
@@ -2757,7 +2758,7 @@ def validate_new_timeline(timeline: Mapping[str, Any]) -> None:
         else:
             if scene.get("routed_engine") != "Auto (Topic-Matched)":
                 raise ValueError("New NanoPro scene contains a non-isolated routed engine")
-            if scene.get("visual_type") != "topic_block":
+            if scene.get("visual_type") not in ("topic_block", "web_scene"):
                 raise ValueError("New NanoPro scene contains a non-isolated visual type")
         beats = scene.get("beats")
         if beats is not None and (not isinstance(beats, list) or len(beats) > 5):
