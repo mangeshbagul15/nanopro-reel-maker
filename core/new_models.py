@@ -27,6 +27,10 @@ __all__ = [
     "render_heatmap_grid",
     "render_database_schema_3d",
     "render_security_lock_matrix",
+    "render_3d_pipeline_flow", "render_3d_database_explorer",
+    "render_isometric_3d_architecture", "render_holographic_terminal",
+    "render_3d_security_command_center", "render_orbiting_3d_system",
+    "render_3d_git_universe", "render_split_screen_3d_compare",
     "PIE_DONUT_CHART_MODEL",
     "NETWORK_GRAPH_MODEL",
     "ISOMETRIC_3D_CARD_MODEL",
@@ -37,6 +41,10 @@ __all__ = [
     "HEATMAP_GRID_MODEL",
     "DATABASE_SCHEMA_3D_MODEL",
     "SECURITY_LOCK_MATRIX_MODEL",
+    "THREE_D_PIPELINE_FLOW_MODEL", "THREE_D_DATABASE_EXPLORER_MODEL",
+    "ISOMETRIC_3D_ARCHITECTURE_MODEL", "HOLOGRAPHIC_TERMINAL_MODEL",
+    "THREE_D_SECURITY_COMMAND_CENTER_MODEL", "ORBITING_3D_SYSTEM_MODEL",
+    "THREE_D_GIT_UNIVERSE_MODEL", "SPLIT_SCREEN_3D_COMPARE_MODEL",
 ]
 
 PIE_DONUT_CHART_MODEL = "pie_donut_chart"
@@ -49,6 +57,14 @@ DATA_PIPELINE_3D_MODEL = "data_pipeline_3d"
 HEATMAP_GRID_MODEL = "heatmap_grid"
 DATABASE_SCHEMA_3D_MODEL = "database_schema_3d"
 SECURITY_LOCK_MATRIX_MODEL = "security_lock_matrix"
+THREE_D_PIPELINE_FLOW_MODEL = "3d_pipeline_flow"
+THREE_D_DATABASE_EXPLORER_MODEL = "3d_database_explorer"
+ISOMETRIC_3D_ARCHITECTURE_MODEL = "isometric_3d_architecture"
+HOLOGRAPHIC_TERMINAL_MODEL = "holographic_terminal"
+THREE_D_SECURITY_COMMAND_CENTER_MODEL = "3d_security_command_center"
+ORBITING_3D_SYSTEM_MODEL = "orbiting_3d_system"
+THREE_D_GIT_UNIVERSE_MODEL = "3d_git_universe"
+SPLIT_SCREEN_3D_COMPARE_MODEL = "split_screen_3d_compare"
 
 # ---------------------------------------------------------------- utilities --
 
@@ -689,3 +705,77 @@ def render_security_lock_matrix(scene: dict, frame: int, fps: float, size: Tuple
     footer_font = _fit_text(draw, footer, w * .80, "", max(10, int(h * .018)))
     draw.text((x0, y0 + (len(rows[:5]) + 1.8) * row_h), footer, font=footer_font, fill=(148, 163, 184))
     return img
+
+
+# Advanced 3D visual family ----------------------------------------------------
+def _box3(draw, x, y, w, h, skew, label, font, color):
+    pts=[(x-w/2+skew,y-h/2),(x+w/2+skew,y-h/2),(x+w/2-skew,y+h/2),(x-w/2-skew,y+h/2)]
+    draw.polygon(pts,fill=tuple(int(c*.28) for c in color),outline=color)
+    bb=draw.textbbox((0,0),label,font=font); draw.text((x-(bb[2]-bb[0])/2,y-(bb[3]-bb[1])/2),label,font=font,fill=(238,242,255))
+    return pts
+
+
+def render_3d_pipeline_flow(scene: dict, frame: int, fps: float, size: Tuple[int,int]) -> Image.Image:
+    img,d,t,a=_advanced_canvas(scene,frame,fps,size,"3D Pipeline Flow",(56,189,248)); w,h=size; f=_load_font(None,max(10,int(h*.021)))
+    labels=[str(x) for x in (scene.get("stages") or ["INGEST","STREAM","PROCESS","SERVE"])[:5]]; y=h*.48; gap=w*.18
+    for i,label in enumerate(labels):
+        x=w*.14+i*gap; _box3(d,x,y,w*.18,h*.12,w*.025,label,f,a)
+        if i<len(labels)-1:
+            nx=x+gap; d.line((x+w*.09,y,nx-w*.09,y),fill=a,width=3); q=(t*.6+i*.23)%1; px=x+w*.09+(nx-x-w*.18)*q; d.ellipse((px-6,y-6,px+6,y+6),fill=(238,242,255))
+    return img
+
+
+def render_3d_database_explorer(scene: dict, frame: int, fps: float, size: Tuple[int,int]) -> Image.Image:
+    img,d,t,a=_advanced_canvas(scene,frame,fps,size,"3D Database Explorer",(167,139,250)); w,h=size; f=_load_font(None,max(10,int(h*.02))); tables=scene.get("tables") or [{"name":"USERS"},{"name":"ORDERS"},{"name":"EVENTS"}]; centers=[(w*.28,h*.38),(w*.72,h*.38),(w*.50,h*.68)]
+    for i,table in enumerate(tables[:3]):
+        x,y=centers[i]; pts=_box3(d,x,y,w*.29,h*.16,w*.025,str(table.get("name") or "TABLE"),f,a); small=_load_font(None,max(9,int(h*.016)))
+        for j,field in enumerate((table.get("fields") or ["id","key"])[:3]): d.text((pts[0][0]+10,pts[0][1]+24+j*18),str(field),font=small,fill=(148,163,184))
+        if i: d.line((centers[0][0],centers[0][1],x,y),fill=a,width=2)
+    return img
+
+
+def render_isometric_3d_architecture(scene: dict, frame: int, fps: float, size: Tuple[int,int]) -> Image.Image:
+    img,d,t,a=_advanced_canvas(scene,frame,fps,size,"Isometric 3D Architecture",(74,222,128)); w,h=size; f=_load_font(None,max(10,int(h*.021))); layers=scene.get("layers") or ["CLIENT","API","SERVICES","DATA"]
+    for i,label in enumerate(layers[:5]):
+        x=w*.50+(i%2-.5)*w*.25; y=h*.34+i*h*.10; _box3(d,x,y,w*.36,h*.085,w*.03,str(label),f,a)
+        if i: d.line((x,y-h*.055,x-w*.10,y-h*.10),fill=a,width=2)
+    return img
+
+
+def render_holographic_terminal(scene: dict, frame: int, fps: float, size: Tuple[int,int]) -> Image.Image:
+    img,d,t,a=_advanced_canvas(scene,frame,fps,size,"Holographic Terminal",(34,211,238)); w,h=size; f=_load_font(None,max(11,int(h*.022))); x0,y0,x1,y1=w*.10,h*.25,w*.90,h*.75
+    d.rounded_rectangle((x0,y0,x1,y1),radius=18,fill=(8,28,42),outline=a,width=3); lines=scene.get("lines") or ["> initialize_hologram()","scan services...","STATUS: ONLINE"]; count=max(1,int(max(0,t-.2)*42))
+    for i,line in enumerate(lines[:7]): d.text((x0+20,y0+h*(.11+i*.065)),str(line)[:max(0,count-i*12)],font=f,fill=a if i==0 else (226,232,240))
+    return img
+
+
+def render_3d_security_command_center(scene: dict, frame: int, fps: float, size: Tuple[int,int]) -> Image.Image:
+    img,d,t,a=_advanced_canvas(scene,frame,fps,size,"3D Security Command Center",(248,113,113)); w,h=size; cx,cy=w*.5,h*.52; f=_load_font(None,max(10,int(h*.019))); d.ellipse((cx-w*.17,cy-w*.17,cx+w*.17,cy+w*.17),outline=a,width=3); d.ellipse((cx-w*.09,cy-w*.09,cx+w*.09,cy+w*.09),outline=(251,191,36),width=3)
+    labels=scene.get("alerts") or ["THREAT","IAM","PII","AUDIT"]; pos=[(w*.2,h*.35),(w*.8,h*.35),(w*.2,h*.7),(w*.8,h*.7)]
+    for label,(x,y) in zip(labels[:4],pos): d.line((cx,cy,x,y),fill=tuple(int(c*.35) for c in a),width=3); d.ellipse((x-14,y-14,x+14,y+14),fill=tuple(int(c*.35) for c in a),outline=a); d.text((x-28,y+22),str(label),font=f,fill=(226,232,240))
+    return img
+
+
+def render_orbiting_3d_system(scene: dict, frame: int, fps: float, size: Tuple[int,int]) -> Image.Image:
+    img,d,t,a=_advanced_canvas(scene,frame,fps,size,"Orbiting 3D System",(251,191,36)); w,h=size; cx,cy=w*.5,h*.53; f=_load_font(None,max(10,int(h*.019))); d.ellipse((cx-w*.24,cy-h*.12,cx+w*.24,cy+h*.12),outline=a,width=3); d.ellipse((cx-w*.15,cy-h*.20,cx+w*.15,cy+h*.20),outline=tuple(int(c*.45) for c in a),width=3); d.ellipse((cx-25,cy-25,cx+25,cy+25),fill=tuple(int(c*.45) for c in a),outline=a)
+    nodes=scene.get("nodes") or ["API","AUTH","DATA","AI","EDGE"]
+    for i,node in enumerate(nodes[:7]):
+        ang=t*.9+i*2*math.pi/max(1,len(nodes)); x=cx+w*.30*math.cos(ang); y=cy+h*.25*math.sin(ang); d.line((cx,cy,x,y),fill=tuple(int(c*.25) for c in a),width=2); d.ellipse((x-9,y-9,x+9,y+9),fill=a); d.text((x-25,y+14),str(node),font=f,fill=(226,232,240))
+    return img
+
+
+def render_3d_git_universe(scene: dict, frame: int, fps: float, size: Tuple[int,int]) -> Image.Image:
+    img,d,t,a=_advanced_canvas(scene,frame,fps,size,"3D Git Universe",(168,85,247)); w,h=size; cx,cy=w*.5,h*.54; f=_load_font(None,max(10,int(h*.019))); d.ellipse((cx-30,cy-30,cx+30,cy+30),fill=a,outline=(238,242,255),width=2); branches=scene.get("branches") or ["main","feature","release","hotfix"]
+    for i,label in enumerate(branches[:5]):
+        ang=-math.pi/2+i*2*math.pi/max(1,len(branches)); ex,ey=cx+w*.30*math.cos(ang),cy+h*.25*math.sin(ang); d.line((cx,cy,ex,ey),fill=tuple(int(c*.4) for c in a),width=3)
+        for j in range(3): q=(t*.5+j*.25+i*.1)%1; x=cx+(ex-cx)*q; y=cy+(ey-cy)*q; d.ellipse((x-7,y-7,x+7,y+7),fill=a)
+        d.text((ex-28,ey+12),str(label.get("label") if isinstance(label,dict) else label),font=f,fill=(226,232,240))
+    return img
+
+
+def render_split_screen_3d_compare(scene: dict, frame: int, fps: float, size: Tuple[int,int]) -> Image.Image:
+    img,d,t,a=_advanced_canvas(scene,frame,fps,size,"Split Screen 3D Compare",(56,189,248)); w,h=size; mid=w*.5; f=_load_font(None,max(10,int(h*.021))); d.line((mid,h*.25,mid,h*.78),fill=(148,163,184),width=2)
+    for side,title,col in ((.27,scene.get("left_title") or "BEFORE",(248,113,113)),(.73,scene.get("right_title") or "AFTER",(74,222,128))):
+        x=w*side; d.text((x-d.textlength(str(title),font=f)/2,h*.28),str(title),font=f,fill=col)
+        for i in range(3): _box3(d,x,h*(.40+i*.11),w*.28*(.72 if side<.5 else .92),h*.075,w*.025,f"LAYER {i+1}",f,col)
+    d.text((mid-12,h*.49),"→",font=_load_font(None,max(24,int(h*.05))),fill=a); return img

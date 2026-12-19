@@ -25,6 +25,14 @@ from .new_models import (
     render_heatmap_grid,
     render_database_schema_3d,
     render_security_lock_matrix,
+    THREE_D_PIPELINE_FLOW_MODEL, THREE_D_DATABASE_EXPLORER_MODEL,
+    ISOMETRIC_3D_ARCHITECTURE_MODEL, HOLOGRAPHIC_TERMINAL_MODEL,
+    THREE_D_SECURITY_COMMAND_CENTER_MODEL, ORBITING_3D_SYSTEM_MODEL,
+    THREE_D_GIT_UNIVERSE_MODEL, SPLIT_SCREEN_3D_COMPARE_MODEL,
+    render_3d_pipeline_flow, render_3d_database_explorer,
+    render_isometric_3d_architecture, render_holographic_terminal,
+    render_3d_security_command_center, render_orbiting_3d_system,
+    render_3d_git_universe, render_split_screen_3d_compare,
 )
 
 NEW_TIMELINE_VISUAL_MODELS: List[str] = [
@@ -38,6 +46,10 @@ NEW_TIMELINE_VISUAL_MODELS: List[str] = [
     HEATMAP_GRID_MODEL,
     DATABASE_SCHEMA_3D_MODEL,
     SECURITY_LOCK_MATRIX_MODEL,
+    THREE_D_PIPELINE_FLOW_MODEL, THREE_D_DATABASE_EXPLORER_MODEL,
+    ISOMETRIC_3D_ARCHITECTURE_MODEL, HOLOGRAPHIC_TERMINAL_MODEL,
+    THREE_D_SECURITY_COMMAND_CENTER_MODEL, ORBITING_3D_SYSTEM_MODEL,
+    THREE_D_GIT_UNIVERSE_MODEL, SPLIT_SCREEN_3D_COMPARE_MODEL,
 ]
 
 VISUAL_MODEL_LABELS: Dict[str, str] = {
@@ -51,6 +63,14 @@ VISUAL_MODEL_LABELS: Dict[str, str] = {
     HEATMAP_GRID_MODEL: "Heatmap Grid",
     DATABASE_SCHEMA_3D_MODEL: "3D Database Schema",
     SECURITY_LOCK_MATRIX_MODEL: "Security Lock Matrix",
+    THREE_D_PIPELINE_FLOW_MODEL: "3D Pipeline Flow",
+    THREE_D_DATABASE_EXPLORER_MODEL: "3D Database Explorer",
+    ISOMETRIC_3D_ARCHITECTURE_MODEL: "Isometric 3D Architecture",
+    HOLOGRAPHIC_TERMINAL_MODEL: "Holographic Terminal",
+    THREE_D_SECURITY_COMMAND_CENTER_MODEL: "3D Security Command Center",
+    ORBITING_3D_SYSTEM_MODEL: "Orbiting 3D System",
+    THREE_D_GIT_UNIVERSE_MODEL: "3D Git Universe",
+    SPLIT_SCREEN_3D_COMPARE_MODEL: "Split Screen 3D Compare",
 }
 
 VISUAL_MODEL_RENDERERS = {
@@ -64,6 +84,14 @@ VISUAL_MODEL_RENDERERS = {
     HEATMAP_GRID_MODEL: render_heatmap_grid,
     DATABASE_SCHEMA_3D_MODEL: render_database_schema_3d,
     SECURITY_LOCK_MATRIX_MODEL: render_security_lock_matrix,
+    THREE_D_PIPELINE_FLOW_MODEL: render_3d_pipeline_flow,
+    THREE_D_DATABASE_EXPLORER_MODEL: render_3d_database_explorer,
+    ISOMETRIC_3D_ARCHITECTURE_MODEL: render_isometric_3d_architecture,
+    HOLOGRAPHIC_TERMINAL_MODEL: render_holographic_terminal,
+    THREE_D_SECURITY_COMMAND_CENTER_MODEL: render_3d_security_command_center,
+    ORBITING_3D_SYSTEM_MODEL: render_orbiting_3d_system,
+    THREE_D_GIT_UNIVERSE_MODEL: render_3d_git_universe,
+    SPLIT_SCREEN_3D_COMPARE_MODEL: render_split_screen_3d_compare,
 }
 
 

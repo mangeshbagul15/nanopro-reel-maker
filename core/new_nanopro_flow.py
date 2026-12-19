@@ -1547,6 +1547,14 @@ _CREATIVE_CARD_POOL: Tuple[str, ...] = (
     "heatmap_grid",
     "database_schema_3d",
     "security_lock_matrix",
+    "3d_pipeline_flow",
+    "3d_database_explorer",
+    "isometric_3d_architecture",
+    "holographic_terminal",
+    "3d_security_command_center",
+    "orbiting_3d_system",
+    "3d_git_universe",
+    "split_screen_3d_compare",
     "file_transfer",
     "bento_grid",
     "laptop_demo",
@@ -1711,6 +1719,14 @@ def _resolve_meaning_visuals(
         is_heatmap_grid = bool(re.search(r"\b(heatmap|density|error rate|usage intensity|traffic|hotspot|correlation matrix)\b", probe)) and not is_star_structure
         is_database_schema_3d = bool(re.search(r"\b(database schema|table relationship|foreign key|primary key|entity relationship|erd|schema design)\b", probe)) and not is_star_structure
         is_security_lock_matrix = bool(re.search(r"\b(rbac|access policy|security matrix|permission matrix|pii controls|allow deny|authorization|role access)\b", probe)) and not is_star_structure
+        is_3d_pipeline_flow = bool(re.search(r"\b(3d pipeline|pipeline flow|data flow|etl flow|ingest to warehouse|streaming flow)\b", probe)) and not is_star_structure
+        is_3d_database_explorer = bool(re.search(r"\b(3d database|database explorer|tables? and relationships|schema explorer|data model)\b", probe)) and not is_star_structure
+        is_isometric_3d_architecture = bool(re.search(r"\b(isometric architecture|3d architecture|cloud architecture|service architecture|microservice architecture)\b", probe)) and not is_star_structure
+        is_holographic_terminal = bool(re.search(r"\b(holographic terminal|live terminal|terminal dashboard|command console)\b", probe)) and not is_star_structure
+        is_3d_security_command_center = bool(re.search(r"\b(security command center|cyber command center|threat center|soc dashboard)\b", probe)) and not is_star_structure
+        is_orbiting_3d_system = bool(re.search(r"\b(orbiting system|orbiting nodes|ecosystem|connected ecosystem|central hub)\b", probe)) and not is_star_structure
+        is_3d_git_universe = bool(re.search(r"\b(git universe|3d git|commit universe|branch universe)\b", probe)) and not is_star_structure
+        is_split_screen_3d_compare = bool(re.search(r"\b(split screen 3d|3d comparison|before after 3d|old vs new architecture)\b", probe)) and not is_star_structure
 
         # Validate explicit LLM visual_mode choices against spoken words so AI Director
         # never forces unrelated sql_table / tree / mistake_diff / venn onto concepts.
@@ -1821,6 +1837,22 @@ def _resolve_meaning_visuals(
                 inferred = "database_schema_3d"
             elif is_security_lock_matrix and prev_vm != "security_lock_matrix":
                 inferred = "security_lock_matrix"
+            elif is_3d_pipeline_flow and prev_vm != "3d_pipeline_flow":
+                inferred = "3d_pipeline_flow"
+            elif is_3d_database_explorer and prev_vm != "3d_database_explorer":
+                inferred = "3d_database_explorer"
+            elif is_isometric_3d_architecture and prev_vm != "isometric_3d_architecture":
+                inferred = "isometric_3d_architecture"
+            elif is_holographic_terminal and prev_vm != "holographic_terminal":
+                inferred = "holographic_terminal"
+            elif is_3d_security_command_center and prev_vm != "3d_security_command_center":
+                inferred = "3d_security_command_center"
+            elif is_orbiting_3d_system and prev_vm != "orbiting_3d_system":
+                inferred = "orbiting_3d_system"
+            elif is_3d_git_universe and prev_vm != "3d_git_universe":
+                inferred = "3d_git_universe"
+            elif is_split_screen_3d_compare and prev_vm != "split_screen_3d_compare":
+                inferred = "split_screen_3d_compare"
 
         if var_run >= 1 and not is_strict_lock and inferred not in _LOCKED_SEMANTIC_MODES:
             # Build ordered candidate pool tailored by topic signals + rotated by variation_run
@@ -1859,6 +1891,14 @@ def _resolve_meaning_visuals(
                 (is_heatmap_grid, "heatmap_grid"),
                 (is_database_schema_3d, "database_schema_3d"),
                 (is_security_lock_matrix, "security_lock_matrix"),
+                (is_3d_pipeline_flow, "3d_pipeline_flow"),
+                (is_3d_database_explorer, "3d_database_explorer"),
+                (is_isometric_3d_architecture, "isometric_3d_architecture"),
+                (is_holographic_terminal, "holographic_terminal"),
+                (is_3d_security_command_center, "3d_security_command_center"),
+                (is_orbiting_3d_system, "orbiting_3d_system"),
+                (is_3d_git_universe, "3d_git_universe"),
+                (is_split_screen_3d_compare, "split_screen_3d_compare"),
             ):
                 if flag and mode_name not in matched_cands:
                     matched_cands.append(mode_name)

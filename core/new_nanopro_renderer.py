@@ -4004,6 +4004,14 @@ def _render_topic_stage(
     is_heatmap_grid = visual_mode == "heatmap_grid"
     is_database_schema_3d = visual_mode == "database_schema_3d"
     is_security_lock_matrix = visual_mode == "security_lock_matrix"
+    is_3d_pipeline_flow = visual_mode == "3d_pipeline_flow"
+    is_3d_database_explorer = visual_mode == "3d_database_explorer"
+    is_isometric_3d_architecture = visual_mode == "isometric_3d_architecture"
+    is_holographic_terminal = visual_mode == "holographic_terminal"
+    is_3d_security_command_center = visual_mode == "3d_security_command_center"
+    is_orbiting_3d_system = visual_mode == "orbiting_3d_system"
+    is_3d_git_universe = visual_mode == "3d_git_universe"
+    is_split_screen_3d_compare = visual_mode == "split_screen_3d_compare"
     # Public repository cards are support/fallback assets only. A native
     # NanoPro layout, archetype, or direct hero-card contract always owns the
     # canvas even if an old blueprint carries public_hero_* mode.
@@ -4022,7 +4030,10 @@ def _render_topic_stage(
         is_flashcard, is_scoreboard, is_pie_donut, is_network_graph,
         is_isometric_3d, is_glowing_timeline, is_terminal_typing,
         is_git_branch_flow, is_data_pipeline_3d, is_heatmap_grid,
-        is_database_schema_3d, is_security_lock_matrix, is_public_hero,
+        is_database_schema_3d, is_security_lock_matrix, is_3d_pipeline_flow,
+        is_3d_database_explorer, is_isometric_3d_architecture, is_holographic_terminal,
+        is_3d_security_command_center, is_orbiting_3d_system, is_3d_git_universe,
+        is_split_screen_3d_compare, is_public_hero,
     ))
     is_funnel = visual_mode in {"funnel", "gauge"} or (
         visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not is_before_after_slider and not is_marker_draw and not is_bento_grid and not is_tunnel_helix and not is_browser_highlight and not is_extrude_stat and not _any_new_modern_card
@@ -4223,7 +4234,10 @@ def _render_topic_stage(
             d = ImageDraw.Draw(img)
     elif (is_pie_donut or is_network_graph or is_isometric_3d or is_glowing_timeline
           or is_terminal_typing or is_git_branch_flow or is_data_pipeline_3d
-          or is_heatmap_grid or is_database_schema_3d or is_security_lock_matrix):
+          or is_heatmap_grid or is_database_schema_3d or is_security_lock_matrix
+          or is_3d_pipeline_flow or is_3d_database_explorer or is_isometric_3d_architecture
+          or is_holographic_terminal or is_3d_security_command_center or is_orbiting_3d_system
+          or is_3d_git_universe or is_split_screen_3d_compare):
         # These renderers own the full canvas and intentionally bypass the
         # generic card shell. Keep the same normalized 30 fps clock used by
         # the rest of the topic renderer so their entrance animations remain

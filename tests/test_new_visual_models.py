@@ -65,6 +65,24 @@ def test_six_advanced_models_dispatch_without_fallback():
         assert frame.mode in {"RGB", "RGBA"}
 
 
+def test_eight_3d_models_dispatch_without_fallback():
+    extras = {
+        "3d_pipeline_flow": {"stages": ["INGEST", "PROCESS", "SERVE"]},
+        "3d_database_explorer": {"tables": [{"name": "USERS", "fields": ["id"]}]},
+        "isometric_3d_architecture": {"layers": ["CLIENT", "API", "DATA"]},
+        "holographic_terminal": {"lines": ["> deploy", "STATUS: ONLINE"]},
+        "3d_security_command_center": {"alerts": ["THREAT", "IAM"]},
+        "orbiting_3d_system": {"nodes": ["API", "AI", "DB"]},
+        "3d_git_universe": {"branches": [{"label": "main"}, {"label": "feature"}]},
+        "split_screen_3d_compare": {"left_title": "OLD", "right_title": "NEW"},
+    }
+    for mode, extra in extras.items():
+        frame = _topic_canvas(_scene(mode, **extra), 0.8, 1, 1, 360, 640)
+        assert isinstance(frame, Image.Image)
+        assert frame.size == (360, 640)
+        assert frame.mode in {"RGB", "RGBA"}
+
+
 def test_streamlit_dropdown_contains_new_models_and_labels():
     source = (Path(__file__).resolve().parents[1] / "studio_v24.py").read_text(encoding="utf-8")
     assert '"pie_donut_chart"' in source
@@ -73,7 +91,7 @@ def test_streamlit_dropdown_contains_new_models_and_labels():
     assert '"Network Graph"' in source
     assert '"isometric_3d_card"' in source
     assert '"glowing_timeline_chart"' in source
-    for mode in ("terminal_typing", "git_branch_flow", "data_pipeline_3d", "heatmap_grid", "database_schema_3d", "security_lock_matrix"):
+    for mode in ("terminal_typing", "git_branch_flow", "data_pipeline_3d", "heatmap_grid", "database_schema_3d", "security_lock_matrix", "3d_pipeline_flow", "3d_database_explorer", "isometric_3d_architecture", "holographic_terminal", "3d_security_command_center", "orbiting_3d_system", "3d_git_universe", "split_screen_3d_compare"):
         assert f'"{mode}"' in source
 
 
@@ -85,5 +103,5 @@ def test_ai_director_source_contains_new_modes_in_schema_and_pool():
     assert "is_network_graph" in source
     assert "is_isometric_3d" in source
     assert "is_glowing_timeline" in source
-    for flag in ("is_terminal_typing", "is_git_branch_flow", "is_data_pipeline_3d", "is_heatmap_grid", "is_database_schema_3d", "is_security_lock_matrix"):
+    for flag in ("is_terminal_typing", "is_git_branch_flow", "is_data_pipeline_3d", "is_heatmap_grid", "is_database_schema_3d", "is_security_lock_matrix", "is_3d_pipeline_flow", "is_3d_database_explorer", "is_isometric_3d_architecture", "is_holographic_terminal", "is_3d_security_command_center", "is_orbiting_3d_system", "is_3d_git_universe", "is_split_screen_3d_compare"):
         assert flag in source

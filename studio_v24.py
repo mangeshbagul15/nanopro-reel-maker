@@ -157,6 +157,14 @@ TIMELINE_VISUAL_MODELS: List[str] = [
     "heatmap_grid",
     "database_schema_3d",
     "security_lock_matrix",
+    "3d_pipeline_flow",
+    "3d_database_explorer",
+    "isometric_3d_architecture",
+    "holographic_terminal",
+    "3d_security_command_center",
+    "orbiting_3d_system",
+    "3d_git_universe",
+    "split_screen_3d_compare",
 ]
 
 TIMELINE_VISUAL_MODEL_LABELS: Dict[str, str] = {
@@ -171,6 +179,14 @@ TIMELINE_VISUAL_MODEL_LABELS: Dict[str, str] = {
     "heatmap_grid": "Heatmap Grid",
     "database_schema_3d": "3D Database Schema",
     "security_lock_matrix": "Security Lock Matrix",
+    "3d_pipeline_flow": "3D Pipeline Flow",
+    "3d_database_explorer": "3D Database Explorer",
+    "isometric_3d_architecture": "Isometric 3D Architecture",
+    "holographic_terminal": "Holographic Terminal",
+    "3d_security_command_center": "3D Security Command Center",
+    "orbiting_3d_system": "Orbiting 3D System",
+    "3d_git_universe": "3D Git Universe",
+    "split_screen_3d_compare": "Split Screen 3D Compare",
 }
 
 TIMELINE_SFX_CUES: List[str] = [
