@@ -1485,6 +1485,81 @@ _STYLE_LEAK_RE = re.compile(
 )
 
 
+
+def _build_html25d_card(title, role, bullets, accent, narr_short):
+    """Generate a scene-specific glassmorphism HTML 2.5D card for Playwright rendering."""
+    b_items = []
+    for i, b in enumerate(list(bullets)[:3]):
+        b_items.append(
+            '<li id="b%(i)s" style="font-size:28px;color:rgba(203,213,225,.9);'
+            'margin-bottom:14px;opacity:0;transform:translateY(12px);'
+            'transition:all .4s ease %(d)ss">%(b)s</li>' % {"i": i, "d": round(i * 0.2, 1), "b": str(b)[:60]}
+        )
+    b_html = "".join(b_items)
+    # Build CSS separately — no curly braces in string concat
+    css_parts = [
+        ".card{background:linear-gradient(145deg,rgba(15,23,42,.97),rgba(30,41,59,.97));",
+        "border:1px solid %(a)s44;border-radius:28px}" % {"a": accent},
+        "\n.title{font-size:58px;font-weight:900;",
+        "background:linear-gradient(135deg,%(a)s,#e0f2fe);" % {"a": accent},
+        "-webkit-background-clip:text;-webkit-text-fill-color:transparent}",
+        "\n.badge{color:%(a)s;font-size:15px;letter-spacing:4px;text-transform:uppercase}" % {"a": accent},
+    ]
+    css = "".join(css_parts)
+    # Build SVG
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="400" viewBox="0 0 1080 400">'
+        '<defs>'
+        '<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">'
+        '<stop offset="0%%" stop-color="#0f172a"/><stop offset="100%%" stop-color="#1e293b"/>'
+        '</linearGradient>'
+        '<linearGradient id="ac" x1="0" y1="0" x2="1" y2="0">'
+        '<stop offset="0%%" stop-color="%(a)s"/><stop offset="100%%" stop-color="#e0f2fe"/>'
+        '</linearGradient></defs>'
+        '<rect width="1080" height="400" rx="20" fill="url(#bg)"/>'
+        '<rect y="0" width="1080" height="5" rx="2" fill="url(#ac)"/>'
+        '<text x="54" y="88" font-family="Inter,sans-serif" font-size="16" fill="%(a)s" letter-spacing="3">'
+        '%(r)s \u00b7 HTML 2.5D</text>'
+        '<text x="54" y="168" font-family="Inter,sans-serif" font-size="52" font-weight="900" fill="url(#ac)">'
+        '%(t)s</text>'
+        '<text x="54" y="230" font-family="Inter,sans-serif" font-size="26" fill="rgba(203,213,225,.7)">'
+        '%(n)s</text>'
+        '</svg>'
+    ) % {"a": accent, "r": str(role), "t": str(title)[:44], "n": str(narr_short)[:60]}
+    # Build HTML using placeholder substitution
+    tpl = (
+        "<!DOCTYPE html><html style='width:1080px;height:1920px;overflow:hidden;margin:0'>"
+        "<head><meta charset='utf-8'/>"
+        "<style>*{box-sizing:border-box;margin:0;padding:0}"
+        "html,body{width:1080px;height:1920px;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#0f172a}"
+        ".card{position:absolute;top:50%%;left:50%%;transform:translate(-50%%,-50%%);"
+        "width:920px;min-height:580px;"
+        "background:linear-gradient(145deg,rgba(15,23,42,.97),rgba(30,41,59,.97));"
+        "border:1px solid %(a)s44;border-radius:28px;padding:64px 56px;overflow:hidden;color:#eaf2ff}"
+        ".top-bar{position:absolute;top:0;left:0;right:0;height:5px;border-radius:28px 28px 0 0;"
+        "background:linear-gradient(90deg,%(a)s,%(a)s88)}"
+        ".glow{position:absolute;top:-25%%;left:-8%%;width:55%%;height:55%%;"
+        "background:radial-gradient(circle,%(a)s22 0%%,transparent 70%%);pointer-events:none}"
+        ".badge{font-size:15px;font-weight:600;letter-spacing:4px;text-transform:uppercase;color:%(a)s;margin-bottom:20px}"
+        ".title{font-size:58px;font-weight:900;line-height:1.1;"
+        "background:linear-gradient(135deg,%(a)s,#e0f2fe);"
+        "-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:20px}"
+        ".bullets{list-style:none;margin-top:24px}"
+        ".wm{position:absolute;bottom:32px;right:44px;font-size:14px;color:rgba(148,163,184,.35)}"
+        "</style></head><body>"
+        "<div class='card'><div class='top-bar'></div><div class='glow'></div>"
+        "<div class='badge'>%(r)s</div>"
+        "<div class='title'>%(t)s</div>"
+        "<ul class='bullets'>%(b)s</ul>"
+        "<div class='wm'>@MangeshDataAI</div></div>"
+        "<script>window.__setStudioProgress=function(p,t,e){"
+        "var bs=[document.getElementById('b0'),document.getElementById('b1'),document.getElementById('b2')];"
+        "bs.forEach(function(el,i){if(el&&p>(i+1)*.25){el.style.opacity=1;el.style.transform='translateY(0)'}});};"
+        "(function loop(){requestAnimationFrame(loop);window.__setStudioProgress(.5,0,.6)})();"
+        "</script></body></html>"
+    ) % {"a": accent, "r": str(role), "t": str(title)[:52], "b": b_html, "n": str(narr_short)}
+    return tpl, css, svg
+
 def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[str, Any]]) -> None:
     """Overwrite each scene's on-screen text, narration and duration from the AI plan."""
     prev_vmode = ""
@@ -1602,33 +1677,44 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
         # Re-measure the estimate from the resolved narration so scenes get varied timing.
         words = len([w for w in str(scene.get("narration") or "").split() if any(ch.isalnum() for ch in w)])
         scene["duration"] = round(max(2.0, words / 2.4), 2)
-        # HTML 2.5D: apply html/css/svg from AI response into visual_data and scene
-        _entry_vd = entry.get("visual_data") if isinstance(entry.get("visual_data"), dict) else {}
-        _entry_html = str(_entry_vd.get("html") or entry.get("html") or "").strip()
-        _entry_css  = str(_entry_vd.get("css")  or entry.get("css")  or "").strip()
-        _entry_svg  = str(_entry_vd.get("svg")  or entry.get("svg")  or "").strip()
-        _entry_vm   = str(data.get("visual_mode") or entry.get("visual_mode") or "").strip()
-        if _entry_html or _entry_vm == "html25d":
-            # Store in visual_data for renderer
-            if _entry_html:
-                data["html"] = _entry_html
-            if _entry_css:
-                data["css"] = _entry_css
-            if _entry_svg:
-                data["svg"] = _entry_svg
+        # HTML 2.5D: generate per-scene HTML when html25d_mode is active
+        _h25d_active = str((viral_context or {}).get("html25d_mode") or "").strip()
+        _entry_vd    = entry.get("visual_data") if isinstance(entry.get("visual_data"), dict) else {}
+        _ai_html     = str(_entry_vd.get("html") or entry.get("html") or "").strip()
+        _entry_vm    = str(data.get("visual_mode") or entry.get("visual_mode") or "").strip()
+        if _h25d_active or _ai_html or _entry_vm == "html25d":
+            _sc_title  = str(data.get("title") or scene.get("title") or "").strip()
+            _sc_narr   = str(scene.get("narration") or "").strip()
+            _sc_role   = str(scene.get("role") or "content").upper()
+            _sc_blocks = [
+                str((b.get("label") if isinstance(b, dict) else b) or "").strip()
+                for b in (data.get("blocks") or [])
+                if str((b.get("label") if isinstance(b, dict) else b) or "").strip()
+            ][:3]
+            _sc_domain = str(data.get("domain") or "").lower()
+            _accent = (
+                "#38bdf8" if any(k in _sc_domain for k in ("data", "sql", "warehouse", "etl"))
+                else "#a855f7" if any(k in _sc_domain for k in ("ai", "ml", "llm", "rag", "vector"))
+                else "#34d399" if any(k in _sc_domain for k in ("security", "auth", "govern"))
+                else "#f472b6" if any(k in _sc_domain for k in ("front", "ui", "mobile"))
+                else "#60a5fa"
+            )
+            _bullets    = _sc_blocks or [w for w in _sc_narr.split() if len(w) > 4][:3]
+            _narr_short = (_sc_narr[:60] + "...") if len(_sc_narr) > 60 else _sc_narr
+            _gen_html, _gen_css, _gen_svg = _build_html25d_card(
+                _sc_title, _sc_role, _bullets, _accent, _narr_short
+            )
+            data["html"]  = _ai_html or _gen_html
+            data["css"]   = _gen_css
+            data["svg"]   = _gen_svg
             data["visual_mode"] = "html25d"
-            # Note: visual_type stays "topic_block" for validate_new_timeline compatibility
-            # The renderer checks visual_data.html and visual_mode="html25d" to route to Playwright
-            # Also store in html_card_data for UI 5-tab sub-panel
             scene["html_card_data"] = {
-                "html":  _entry_html,
-                "css":   _entry_css,
-                "svg":   _entry_svg,
-                "title": str(data.get("title") or "").strip(),
-                "badge": str(scene.get("role") or "content").upper(),
+                "html":  data["html"],
+                "css":   _gen_css,
+                "svg":   _gen_svg,
+                "title": _sc_title,
+                "badge": _sc_role,
             }
-
-
 _CREATIVE_CARD_POOL: Tuple[str, ...] = (
     "mobile_app_mockup",
     "kpi_glass_card",
