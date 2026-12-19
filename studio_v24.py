@@ -868,13 +868,33 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
         ) if visual_brief else ""
         # ▦ Card / Visual Model line — shows html25d card type or standard visual_mode
         _card_model_raw = str(r.get("visual_mode") or r.get("visual_type") or "auto").strip() or "auto"
-        if _card_model_raw.startswith("html25d__"):
-            _html25d_type = _card_model_raw.replace("html25d__", "")
-            _card_model_display = f'🌐 HTML 2.5D · {_html25d_type.replace("_", " ").title()}'
-            _card_model_badge = f'<span style="background:rgba(99,179,237,0.15);border:1px solid rgba(99,179,237,0.4);border-radius:6px;padding:1px 7px;font-size:10px;color:#93c5fd;margin-left:4px">HTML 2.5D</span>'
+        # Check if this scene has AI-generated HTML (new Playwright render) or old Pillow render
+        _has_ai_html_scene = bool(
+            str(r.get("visual_data", {}).get("html") or r.get("visual_data", {}).get("web_code") or
+                r.get("html_card_data", {}).get("html") or "").strip()
+            if isinstance(r.get("visual_data"), dict) or isinstance(r.get("html_card_data"), dict)
+            else False
+        )
+        _is_web_scene = (
+            _card_model_raw.startswith("html25d")
+            or _card_model_raw == "web_scene"
+            or _has_ai_html_scene
+        )
+        if _is_web_scene:
+            _card_model_display = f'🌐 HTML 2.5D Card'
+            _render_engine_badge = (
+                '<span style="background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.4);'
+                'border-radius:6px;padding:1px 8px;font-size:10px;color:#38bdf8;margin-left:4px;font-weight:600">'
+                '🌐 NEW · Playwright Render</span>'
+            )
+            _card_model_badge = _render_engine_badge
         else:
             _card_model_display = _card_model_raw.replace("_", " ").title()
-            _card_model_badge = f'<code style="font-size:10px;color:#7f93b3">{esc(_card_model_raw)}</code>'
+            _card_model_badge = (
+                '<span style="background:rgba(148,163,184,0.1);border:1px solid rgba(148,163,184,0.25);'
+                f'border-radius:6px;padding:1px 7px;font-size:10px;color:#7f93b3;margin-left:4px">'
+                f'🖌 Legacy · {esc(_card_model_raw)}</span>'
+            )
         _card_model_line = (
             f'<div class="np-scene-line"><span class="np-k">▦ Card / Visual Model:</span> '
             f'<span>{esc(_card_model_display)} {_card_model_badge}</span></div>\n'
@@ -2514,7 +2534,8 @@ with center:
         f'<span class="np-chip">{total_duration:.1f}s</span>'
         f'{_var_chip}'
         f'<span class="np-chip">{res_label}</span>'
-        f'<span class="np-chip ok"><i></i>FFmpeg Render Ready</span>'
+        + (f'<span class="np-chip" style="background:rgba(56,189,248,0.15);border-color:rgba(56,189,248,0.4);color:#38bdf8">🌐 HTML 2.5D · Playwright</span>' if _is_html25d_active else '<span class="np-chip">🖌 Legacy Pillow Render</span>')
+        + f'<span class="np-chip ok"><i></i>FFmpeg Render Ready</span>'
         f'<span class="np-chip">Manifest: {manifest.get("total_indexed", len(manifest.get("assets", [])))} Assets</span>'
         f'</div></div>',
         unsafe_allow_html=True,
@@ -3266,10 +3287,11 @@ with right:
                 type="primary",
                 use_container_width=True,
             )
+        _render_engine_used = "🌐 Playwright HTML 2.5D" if _is_html25d_active else "🖌 Pillow Legacy"
         st.caption(
             f'{result.get("resolution")} @ {result.get("fps")} FPS · {result.get("duration_sec")}s · '
             f'{result.get("scenes")} scenes · {result.get("words")} words · '
-            f'audio: {result.get("audio_status", "ready")} · encoded in {result.get("elapsed_sec")}s'
+            f'Render: {_render_engine_used} · audio: {result.get("audio_status", "ready")} · encoded in {result.get("elapsed_sec")}s'
         )
         st.markdown("</div>", unsafe_allow_html=True)
 
