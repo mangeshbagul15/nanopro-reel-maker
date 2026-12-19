@@ -85,9 +85,11 @@ from .new_models import (
 )
 
 from .clay_squad_pipeline import MODEL_ID as CLAY_SQUAD_PIPELINE_MODEL, render_scene as render_clay_squad_scene
+from .extended_3d_models import MODEL_IDS as EXTENDED_3D_MODEL_IDS, MODEL_LABELS as EXTENDED_3D_MODEL_LABELS, RENDERERS as EXTENDED_3D_RENDERERS
 
 NEW_TIMELINE_VISUAL_MODELS: List[str] = [
     CLAY_SQUAD_PIPELINE_MODEL,
+    *EXTENDED_3D_MODEL_IDS,
     PIE_DONUT_CHART_MODEL,
     NETWORK_GRAPH_MODEL,
     ISOMETRIC_3D_CARD_MODEL,
@@ -123,6 +125,7 @@ NEW_TIMELINE_VISUAL_MODELS: List[str] = [
 
 VISUAL_MODEL_LABELS: Dict[str, str] = {
     CLAY_SQUAD_PIPELINE_MODEL: "3D Clay Squad Pipeline",
+    **EXTENDED_3D_MODEL_LABELS,
     PIE_DONUT_CHART_MODEL: "Pie / Donut Chart",
     NETWORK_GRAPH_MODEL: "Network Graph",
     ISOMETRIC_3D_CARD_MODEL: "3D Isometric Card",
@@ -161,6 +164,7 @@ VISUAL_MODEL_LABELS: Dict[str, str] = {
 
 VISUAL_MODEL_RENDERERS = {
     CLAY_SQUAD_PIPELINE_MODEL: render_clay_squad_scene,
+    **EXTENDED_3D_RENDERERS,
     PIE_DONUT_CHART_MODEL: render_pie_donut_chart,
     NETWORK_GRAPH_MODEL: render_network_graph,
     ISOMETRIC_3D_CARD_MODEL: render_isometric_3d_card,

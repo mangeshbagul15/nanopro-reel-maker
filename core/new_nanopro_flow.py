@@ -1203,6 +1203,9 @@ def _llm_plan_scenes(
             "mistake_diff", "pipeline", "timeline", "layers", "hub", "compare",
             "hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card",
             "3d_clay_squad_pipeline",
+            "3d_human_in_loop_review", "3d_uncertainty_confidence_field",
+            "3d_time_series_anomaly_river", "3d_policy_simulation_matrix",
+            "3d_spatial_route_map", "3d_resource_lifecycle",
         }
         if v_mode not in valid_modes:
             v_mode = ""

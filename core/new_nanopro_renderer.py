@@ -4046,6 +4046,11 @@ def _render_topic_stage(
     is_video_scrubber_zoom = visual_mode == "video_scrubber_zoom"
     is_command_palette_overlay = visual_mode == "command_palette_overlay"
     is_clay_squad_pipeline = visual_mode == "3d_clay_squad_pipeline"
+    is_extended_3d_model = visual_mode in {
+        "3d_human_in_loop_review", "3d_uncertainty_confidence_field",
+        "3d_time_series_anomaly_river", "3d_policy_simulation_matrix",
+        "3d_spatial_route_map", "3d_resource_lifecycle",
+    }
     # Public repository cards are support/fallback assets only. A native
     # NanoPro layout, archetype, or direct hero-card contract always owns the
     # canvas even if an old blueprint carries public_hero_* mode.
@@ -4075,6 +4080,7 @@ def _render_topic_stage(
         is_query_plan_waterfall, is_cdc_log_stream, is_data_lineage_graph, is_retry_backoff_timeline,
         is_rag_vector_space, is_agent_tool_trace, is_partition_skew_visualizer, is_schema_evolution_diff,
         is_clay_squad_pipeline,
+        is_extended_3d_model,
     ))
     is_funnel = visual_mode in {"funnel", "gauge"} or (
         visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not is_before_after_slider and not is_marker_draw and not is_bento_grid and not is_tunnel_helix and not is_browser_highlight and not is_extrude_stat and not _any_new_modern_card
@@ -4290,7 +4296,7 @@ def _render_topic_stage(
           or is_partition_skew_visualizer or is_schema_evolution_diff
           or is_layered_3d_stack or is_audit_shield_card or is_orbiting_metric_ring
           or is_split_diff_terminal or is_video_scrubber_zoom or is_command_palette_overlay
-          or is_clay_squad_pipeline):
+          or is_clay_squad_pipeline or is_extended_3d_model):
         # These renderers own the full canvas and intentionally bypass the
         # generic card shell. Keep the same normalized 30 fps clock used by
         # the rest of the topic renderer so their entrance animations remain
