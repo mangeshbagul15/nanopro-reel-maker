@@ -449,6 +449,17 @@ def test_full_canvas_card_keeps_its_original_title_without_duplicate_header(monk
     assert ImageChops.difference(first.crop(header), second.crop(header)).getbbox() is None
 
 
+def test_bottom_icon_rail_stays_above_karaoke_safe_zone():
+    from core.new_nanopro_renderer import _bottom_icon_rail_geometry
+
+    for height in (640, 960, 1280, 1920):
+        rail_y, rail_h = _bottom_icon_rail_geometry(height)
+        karaoke_top = int(height * .79)
+        min_gap = max(20, int(height * .025))
+        assert rail_y < int(height * .735)
+        assert rail_y + rail_h + min_gap <= karaoke_top
+
+
 def test_six_reference_video_cards_animate_cleanly():
     base_pal = ["#060912", "#0f172a", "#38bdf8", "#a855f7", "#34d399"]
     modes = (
@@ -511,7 +522,6 @@ def test_brand_and_hardware_object_badges_resolve_and_render_inside_cards():
     }
     im = _topic_canvas(sc, 0.54, 1, 4, 540, 960)
     assert im.mode == "RGB" and im.getbbox() is not None
-
 
 
 

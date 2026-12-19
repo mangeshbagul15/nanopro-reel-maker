@@ -3583,6 +3583,15 @@ def _apply_beat_transition(
     return out if img.mode == "RGBA" else out.convert("RGB")
 
 
+def _bottom_icon_rail_geometry(height: int) -> Tuple[int, int]:
+    """Keep topic icons clear of the lower karaoke caption safe zone."""
+    rail_h = max(38, int(height * .066))
+    karaoke_top = int(height * .79)
+    gap = max(20, int(height * .025))
+    rail_y = min(int(height * .735), karaoke_top - gap - rail_h)
+    return max(0, rail_y), rail_h
+
+
 def _topic_canvas(scene: Dict[str, Any], progress: float, scene_idx: int, total_scenes: int, width: int, height: int) -> Image.Image:
     """Asset-driven 9:16 topic canvas.
 
@@ -4917,8 +4926,7 @@ def _render_topic_stage(
         gap = max(6, int(width * .014))
         slot_w = (rail_w - gap * max(0, slot_count - 1)) // slot_count
         rail_x = (width - rail_w) // 2
-        rail_y = int(height * .735)
-        rail_h = max(38, int(height * .066))
+        rail_y, rail_h = _bottom_icon_rail_geometry(height)
         for icon_idx, icon_path in enumerate(icons[:slot_count]):
             x0 = rail_x + icon_idx * (slot_w + gap)
             color = accents[icon_idx % len(accents)]
