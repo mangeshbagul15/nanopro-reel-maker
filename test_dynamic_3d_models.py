@@ -13,6 +13,11 @@ from core.dynamic_3d_models import (
     render_3d_cache_hierarchy,
     render_3d_backup_recovery,
     render_3d_ml_training_pipeline,
+    render_3d_vector_search_pipeline,
+    render_3d_distributed_consensus,
+    render_3d_database_transaction,
+    render_3d_observability_trace,
+    render_3d_cost_optimization,
 )
 from core.model_registry import render_new_visual_model, VISUAL_MODEL_RENDERERS
 
@@ -29,6 +34,11 @@ MODELS = {
     "3d_cache_hierarchy": render_3d_cache_hierarchy,
     "3d_backup_recovery": render_3d_backup_recovery,
     "3d_ml_training_pipeline": render_3d_ml_training_pipeline,
+    "3d_vector_search_pipeline": render_3d_vector_search_pipeline,
+    "3d_distributed_consensus": render_3d_distributed_consensus,
+    "3d_database_transaction": render_3d_database_transaction,
+    "3d_observability_trace": render_3d_observability_trace,
+    "3d_cost_optimization": render_3d_cost_optimization,
 }
 
 

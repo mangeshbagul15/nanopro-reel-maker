@@ -14,12 +14,17 @@ from .dynamic_3d_models import (
     DEPLOYMENT_ROLLING_MODEL, FAILURE_CASCADE_MODEL, AI_AGENT_WORKFLOW_MODEL,
     EVENT_STREAM_MODEL, AUTHENTICATION_FLOW_MODEL, CACHE_HIERARCHY_MODEL,
     BACKUP_RECOVERY_MODEL, ML_TRAINING_PIPELINE_MODEL,
+    VECTOR_SEARCH_PIPELINE_MODEL, DISTRIBUTED_CONSENSUS_MODEL,
+    DATABASE_TRANSACTION_MODEL, OBSERVABILITY_TRACE_MODEL, COST_OPTIMIZATION_MODEL,
     render_3d_microservices_mesh, render_3d_kubernetes_cluster,
     render_3d_api_request_journey, render_3d_deployment_rolling,
     render_3d_failure_cascade, render_3d_ai_agent_workflow,
     render_3d_event_stream, render_3d_authentication_flow,
     render_3d_cache_hierarchy, render_3d_backup_recovery,
     render_3d_ml_training_pipeline,
+    render_3d_vector_search_pipeline, render_3d_distributed_consensus,
+    render_3d_database_transaction, render_3d_observability_trace,
+    render_3d_cost_optimization,
 )
 
 from .new_models import (
@@ -70,6 +75,8 @@ NEW_TIMELINE_VISUAL_MODELS: List[str] = [
     THREE_D_GIT_UNIVERSE_MODEL, SPLIT_SCREEN_3D_COMPARE_MODEL,
     EVENT_STREAM_MODEL, AUTHENTICATION_FLOW_MODEL, CACHE_HIERARCHY_MODEL,
     BACKUP_RECOVERY_MODEL, ML_TRAINING_PIPELINE_MODEL,
+    VECTOR_SEARCH_PIPELINE_MODEL, DISTRIBUTED_CONSENSUS_MODEL,
+    DATABASE_TRANSACTION_MODEL, OBSERVABILITY_TRACE_MODEL, COST_OPTIMIZATION_MODEL,
 ]
 
 VISUAL_MODEL_LABELS: Dict[str, str] = {
@@ -102,6 +109,11 @@ VISUAL_MODEL_LABELS: Dict[str, str] = {
     CACHE_HIERARCHY_MODEL: "3D Cache Hierarchy",
     BACKUP_RECOVERY_MODEL: "3D Backup & Recovery",
     ML_TRAINING_PIPELINE_MODEL: "3D ML Training Pipeline",
+    VECTOR_SEARCH_PIPELINE_MODEL: "3D Vector Search Pipeline",
+    DISTRIBUTED_CONSENSUS_MODEL: "3D Distributed Consensus",
+    DATABASE_TRANSACTION_MODEL: "3D Database Transaction",
+    OBSERVABILITY_TRACE_MODEL: "3D Observability Trace",
+    COST_OPTIMIZATION_MODEL: "3D Cost Optimization",
 }
 
 VISUAL_MODEL_RENDERERS = {
@@ -134,6 +146,11 @@ VISUAL_MODEL_RENDERERS = {
     CACHE_HIERARCHY_MODEL: render_3d_cache_hierarchy,
     BACKUP_RECOVERY_MODEL: render_3d_backup_recovery,
     ML_TRAINING_PIPELINE_MODEL: render_3d_ml_training_pipeline,
+    VECTOR_SEARCH_PIPELINE_MODEL: render_3d_vector_search_pipeline,
+    DISTRIBUTED_CONSENSUS_MODEL: render_3d_distributed_consensus,
+    DATABASE_TRANSACTION_MODEL: render_3d_database_transaction,
+    OBSERVABILITY_TRACE_MODEL: render_3d_observability_trace,
+    COST_OPTIMIZATION_MODEL: render_3d_cost_optimization,
 }
 
 

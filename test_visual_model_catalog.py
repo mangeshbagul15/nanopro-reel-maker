@@ -10,9 +10,9 @@ from core.model_registry import VISUAL_MODEL_REGISTRY
 from core.new_nanopro_flow import _resolve_meaning_visuals
 
 
-def test_streamlit_and_unified_registry_have_all_69_same_visual_models():
-    assert len(VISUAL_MODEL_IDS) == 69
-    assert len(TIMELINE_VISUAL_MODELS) == 70  # includes the Auto control
+def test_streamlit_and_unified_registry_have_all_74_same_visual_models():
+    assert len(VISUAL_MODEL_IDS) == 74
+    assert len(TIMELINE_VISUAL_MODELS) == 75  # includes the Auto control
     assert TIMELINE_VISUAL_MODELS[0] == "auto"
     assert set(TIMELINE_VISUAL_MODELS[1:]) == set(VISUAL_MODEL_IDS)
     assert set(VISUAL_MODEL_REGISTRY) == set(VISUAL_MODEL_IDS)
@@ -32,6 +32,11 @@ def test_intent_and_semantics_route_to_specific_models():
         ({"title": "Multi-level cache hierarchy hit and miss"}, "3d_cache_hierarchy"),
         ({"title": "Disaster recovery backup restore point"}, "3d_backup_recovery"),
         ({"title": "Machine learning training pipeline evaluation"}, "3d_ml_training_pipeline"),
+        ({"title": "RAG vector search with embedding retrieval"}, "3d_vector_search_pipeline"),
+        ({"title": "Raft leader election and quorum vote"}, "3d_distributed_consensus"),
+        ({"title": "ACID database transaction with row locks"}, "3d_database_transaction"),
+        ({"title": "OpenTelemetry distributed trace spans"}, "3d_observability_trace"),
+        ({"title": "FinOps cloud spend and cost optimization"}, "3d_cost_optimization"),
         ({"scene_intent": "comparison"}, "side_by_side_vs"),
     ]
     for scene, expected in cases:
@@ -64,10 +69,24 @@ def test_every_model_has_sanitized_payload_and_bad_graphs_get_fallback():
         assert len({node["id"] for node in normalized["nodes"]}) == len(normalized["nodes"])
         assert all(edge["from"] in {n["id"] for n in normalized["nodes"]} for edge in normalized["edges"])
         assert len(normalized["metrics"]) == 1
-    for model in ("network_graph", "3d_microservices_mesh", "3d_kubernetes_cluster", "3d_api_request_journey", "3d_deployment_rolling", "3d_failure_cascade", "3d_ai_agent_workflow", "3d_event_stream", "3d_authentication_flow", "3d_cache_hierarchy", "3d_backup_recovery", "3d_ml_training_pipeline"):
+    for model in ("network_graph", "3d_microservices_mesh", "3d_kubernetes_cluster", "3d_api_request_journey", "3d_deployment_rolling", "3d_failure_cascade", "3d_ai_agent_workflow", "3d_event_stream", "3d_authentication_flow", "3d_cache_hierarchy", "3d_backup_recovery", "3d_ml_training_pipeline", "3d_vector_search_pipeline", "3d_distributed_consensus", "3d_database_transaction", "3d_observability_trace", "3d_cost_optimization"):
         normalized = validate_visual_payload(model, {"title": "Water cycle"})
         assert normalized["_visual_validation"]["fallback_used"]
         assert normalized["edges"]
+
+
+def test_five_new_models_preserve_their_native_data_arrays():
+    payloads = [
+        ("3d_vector_search_pipeline", "retrieval_steps", [{"id": "q", "label": "Query embedding"}]),
+        ("3d_distributed_consensus", "replicas", [{"id": "r1", "label": "Replica one"}]),
+        ("3d_database_transaction", "transactions", [{"id": "tx", "label": "Commit record"}]),
+        ("3d_observability_trace", "spans", [{"id": "span", "label": "Gateway span"}]),
+        ("3d_cost_optimization", "resources", [{"id": "cpu", "label": "Compute pool", "cost": 12}]),
+    ]
+    for model, key, rows in payloads:
+        normalized = validate_visual_payload(model, {"title": "Topic-derived data", key: rows})
+        assert normalized["nodes"][0]["label"] == rows[0]["label"]
+        assert not normalized["_visual_validation"]["fallback_used"]
 
 
 def test_one_provider_neutral_prompt_contains_all_official_modes():

@@ -22,6 +22,11 @@ AUTHENTICATION_FLOW_MODEL = "3d_authentication_flow"
 CACHE_HIERARCHY_MODEL = "3d_cache_hierarchy"
 BACKUP_RECOVERY_MODEL = "3d_backup_recovery"
 ML_TRAINING_PIPELINE_MODEL = "3d_ml_training_pipeline"
+VECTOR_SEARCH_PIPELINE_MODEL = "3d_vector_search_pipeline"
+DISTRIBUTED_CONSENSUS_MODEL = "3d_distributed_consensus"
+DATABASE_TRANSACTION_MODEL = "3d_database_transaction"
+OBSERVABILITY_TRACE_MODEL = "3d_observability_trace"
+COST_OPTIMIZATION_MODEL = "3d_cost_optimization"
 
 PALETTES = {
     MICROSERVICES_MESH_MODEL: (56, 189, 248),
@@ -35,6 +40,11 @@ PALETTES = {
     CACHE_HIERARCHY_MODEL: (251, 191, 36),
     BACKUP_RECOVERY_MODEL: (74, 222, 128),
     ML_TRAINING_PIPELINE_MODEL: (244, 114, 182),
+    VECTOR_SEARCH_PIPELINE_MODEL: (167, 139, 250),
+    DISTRIBUTED_CONSENSUS_MODEL: (250, 204, 21),
+    DATABASE_TRANSACTION_MODEL: (96, 165, 250),
+    OBSERVABILITY_TRACE_MODEL: (52, 211, 153),
+    COST_OPTIMIZATION_MODEL: (251, 146, 60),
 }
 
 
@@ -56,7 +66,7 @@ def _text(value: Any, default: str = "") -> str:
 
 def _nodes(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
     flow = scene.get("data_flow") if isinstance(scene.get("data_flow"), Mapping) else {}
-    raw = scene.get("nodes") or flow.get("nodes") or scene.get("items") or scene.get("steps") or scene.get("stages") or scene.get("tiers") or scene.get("events") or scene.get("components") or scene.get("services") or scene.get("labels") or scene.get("blocks") or []
+    raw = scene.get("nodes") or flow.get("nodes") or scene.get("items") or scene.get("steps") or scene.get("stages") or scene.get("tiers") or scene.get("events") or scene.get("spans") or scene.get("resources") or scene.get("transactions") or scene.get("retrieval_steps") or scene.get("replicas") or scene.get("components") or scene.get("services") or scene.get("labels") or scene.get("blocks") or []
     if isinstance(raw, str):
         raw = [x.strip() for x in raw.split(",") if x.strip()]
     result = []
@@ -377,3 +387,169 @@ def render_3d_ml_training_pipeline(scene, frame, fps, size):
     d.rounded_rectangle((x0,gy,x0+(x1-x0)*progress,gy+h*.025),radius=max(3,int(h*.008)),fill=accent)
     d.text((w*.5,gy+h*.055), _text(scene.get("epoch") or scene.get("validation_metric") or scene.get("metric") or "Training · evaluation"), anchor="mm", font=_font(max(9,int(h*.013)),True), fill=accent)
     return _finish(img, d, scene, accent, w, h)
+
+
+
+def render_3d_vector_search_pipeline(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, VECTOR_SEARCH_PIPELINE_MODEL)
+    ns = _nodes(scene)[:7]
+    n = len(ns)
+    points = []
+    for i, node in enumerate(ns):
+        x = w * (.13 + .74 * i / max(1, n - 1))
+        y = h * (.42 + .045 * math.sin(i * 1.4))
+        points.append((x, y))
+    for i, (a, b, label) in enumerate(_edges(scene, ns, sequential=True)):
+        _line(d, points[a], points[b], accent, t, i, label, max(2, int(w * .0025)))
+    bw = w * min(.19, .80 / n)
+    for i, (node, (x, y)) in enumerate(zip(ns, points)):
+        meta = node.get("similarity") or node.get("score") or node.get("status") or node.get("kind", "")
+        _iso_card(d, x, y, bw, h * .085, node["label"], meta, accent, i == int(t * 1.5) % n)
+    # A small vector-space projection makes retrieval distinct from a plain flow.
+    vx, vy = w * .5, h * .65
+    d.ellipse((vx-w*.21, vy-h*.075, vx+w*.21, vy+h*.075), outline=tuple(int(c*.38) for c in accent), width=max(1,int(w*.002)))
+    raw_vector = scene.get("embedding") or scene.get("vector") or []
+    values = raw_vector if isinstance(raw_vector, (list, tuple)) else []
+    for i in range(17):
+        value = values[i] if i < len(values) else math.sin(i * 1.7 + .3)
+        try: strength = max(.15, min(1.0, abs(float(value))))
+        except (TypeError, ValueError): strength = .45
+        x = w * (.32 + i * .022)
+        yy = vy + h * .035 * math.sin(i * 2.1 + t * .7)
+        r = max(2, int(w * (.004 + .005 * strength)))
+        d.ellipse((x-r,yy-r,x+r,yy+r),fill=accent if i == int(t*3)%17 else tuple(int(c*.62) for c in accent))
+    d.text((w*.5,h*.75), _text(scene.get("query") or scene.get("retrieval_metric") or scene.get("top_k"), "Nearest matches · ranked by relevance"), anchor="mm", font=_font(max(9,int(h*.013)),True), fill=accent)
+    return _finish(img, d, scene, accent, w, h)
+
+
+def render_3d_distributed_consensus(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, DISTRIBUTED_CONSENSUS_MODEL)
+    ns = _nodes(scene)[:8]
+    n = len(ns)
+    cx, cy = w*.5, h*.50
+    rx, ry = w*.34, h*.205
+    d.ellipse((cx-rx*.72,cy-ry*.64,cx+rx*.72,cy+ry*.64),outline=tuple(int(c*.24) for c in accent),width=max(2,int(w*.003)))
+    leader = str(scene.get("leader_id") or scene.get("leader") or "")
+    quorum = scene.get("quorum") or scene.get("required_votes") or ""
+    d.rounded_rectangle((w*.34,h*.435,w*.66,h*.565),radius=max(6,int(h*.02)),fill=tuple(int(c*.22) for c in accent),outline=accent,width=max(2,int(w*.003)))
+    d.text((cx,cy-h*.018),_text(scene.get("term") or scene.get("epoch") or "Consensus"),anchor="mm",font=_font(max(9,int(h*.014)),True),fill=(241,245,249))
+    d.text((cx,cy+h*.018),_text(quorum,"Quorum"),anchor="mm",font=_font(max(8,int(h*.011)),False),fill=accent)
+    points=[]
+    for i,node in enumerate(ns):
+        angle=-math.pi/2+2*math.pi*i/n
+        x,y=cx+rx*math.cos(angle),cy+ry*math.sin(angle)
+        points.append((x,y))
+    edges=_edges(scene,ns)
+    if not edges:
+        edges=[(i,(i+1)%n,"") for i in range(n)]
+    for i,(a,b,label) in enumerate(edges):
+        _line(d,points[a],points[b],accent,t,i,label,max(2,int(w*.002)))
+    for i,(node,(x,y)) in enumerate(zip(ns,points)):
+        node_id=str(node.get("id") or "")
+        node_leader=node_id==leader or node["label"]==leader or str(node.get("role") or "").lower()=="leader"
+        color=(250,204,21) if node_leader else accent
+        meta=node.get("vote") or node.get("term") or node.get("state") or node.get("status","")
+        _iso_card(d,x,y,w*.185,h*.073,node["label"],meta,color,node_leader or i==int(t*1.4)%n)
+    return _finish(img,d,scene,accent,w,h)
+
+
+def render_3d_database_transaction(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, DATABASE_TRANSACTION_MODEL)
+    ns=_nodes(scene)[:7]
+    n=len(ns)
+    y=h*.43
+    points=[(w*(.11+.78*i/max(1,n-1)),y) for i in range(n)]
+    edges=_edges(scene,ns,sequential=True)
+    for i,(a,b,label) in enumerate(edges):
+        _line(d,points[a],points[b],accent,t,i,label,max(2,int(w*.0025)))
+    bw=w*min(.18,.80/n)
+    for i,(node,(x,cy)) in enumerate(zip(ns,points)):
+        status=str(node.get("status") or node.get("action") or "").lower()
+        color=(74,222,128) if any(k in status for k in ("commit","success","complete")) else ((248,113,113) if any(k in status for k in ("rollback","abort","deadlock")) else accent)
+        meta=node.get("lock") or node.get("table") or node.get("isolation") or node.get("status","")
+        _iso_card(d,x,cy,bw,h*.095,node["label"],meta,color,i==int(t*1.5)%n)
+    locks=scene.get("locks") or scene.get("locked_rows") or []
+    if isinstance(locks,str): locks=[locks]
+    locks=[_text(x) for x in locks[:5]] if isinstance(locks,list) else []
+    panel_y=h*.62
+    d.rounded_rectangle((w*.12,panel_y,w*.88,panel_y+h*.115),radius=max(6,int(h*.015)),fill=(11,22,38),outline=tuple(int(c*.42) for c in accent),width=1)
+    d.text((w*.15,panel_y+h*.024),_text(scene.get("isolation_level") or scene.get("transaction_id") or "Transaction state"),font=_font(max(9,int(h*.013)),True),fill=accent)
+    lock_text=" · ".join(locks) if locks else _text(scene.get("write_set") or scene.get("resource") or "Read set · write set")
+    d.text((w*.15,panel_y+h*.072),lock_text[:66],font=_font(max(8,int(h*.011))),fill=(203,213,225))
+    return _finish(img,d,scene,accent,w,h)
+
+
+def render_3d_observability_trace(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, OBSERVABILITY_TRACE_MODEL)
+    spans=_nodes(scene)[:9]
+    starts=[]; durations=[]
+    for i,node in enumerate(spans):
+        try: start=max(0.0,float(node.get("start_ms",node.get("start",i*.14))))
+        except (TypeError,ValueError): start=i*.14
+        try: duration=max(.03,float(node.get("duration_ms",node.get("duration",.42))))
+        except (TypeError,ValueError): duration=.42
+        starts.append(start);durations.append(duration)
+    origin=min(starts) if starts else 0.0
+    total=max(.1,max((s-origin+d for s,d in zip(starts,durations)),default=1.0))
+    x0,x1=w*.27,w*.89
+    d.line((x0,h*.275,x1,h*.275),fill=tuple(int(c*.4) for c in accent),width=max(1,int(w*.002)))
+    for tick in range(6):
+        x=x0+(x1-x0)*tick/5
+        d.line((x,h*.27,x,h*.755),fill=(22,39,58),width=1)
+        d.text((x,h*.252),f"{total*tick/5:.1f}",anchor="mm",font=_font(max(8,int(h*.009))),fill=(100,116,139))
+    for i,(span,start,duration) in enumerate(zip(spans,starts,durations)):
+        y=h*(.32+i*.048)
+        label=span["label"]
+        d.text((w*.10,y),label[:20],anchor="lm",font=_font(max(8,int(h*.011)),True),fill=(226,232,240))
+        bx=x0+(x1-x0)*max(0,min(1,(start-origin)/total))
+        bw=max(w*.035,(x1-x0)*min(.96,duration/total))
+        by=y-h*.014;bh=h*.028
+        active=i==int(t*1.4)%len(spans)
+        shade=.40 if active else .23
+        fill=tuple(int(c*shade) for c in accent)
+        d.rounded_rectangle((bx,by,bx+bw,by+bh),radius=max(3,int(bh*.3)),fill=fill,outline=accent,width=max(1,int(w*.002)))
+        d.polygon([(bx+bw,by),(bx+bw+w*.009,by-h*.008),(bx+bw+w*.009,by+bh-h*.008),(bx+bw,by+bh)],fill=tuple(int(c*.58) for c in accent))
+        duration_label=_text(span.get("duration_ms") or span.get("duration") or "","")
+        if duration_label:
+            d.text((min(x1-w*.025,bx+bw+w*.012),y),duration_label[:10],anchor="lm",font=_font(max(8,int(h*.009))),fill=accent)
+    return _finish(img,d,scene,accent,w,h)
+
+
+def render_3d_cost_optimization(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, COST_OPTIMIZATION_MODEL)
+    resources=_nodes(scene)[:8]
+    values=[]
+    for i,node in enumerate(resources):
+        raw=node.get("cost") or node.get("spend") or node.get("amount") or node.get("monthly_cost") or node.get("value")
+        try: value=max(0.0,float(raw))
+        except (TypeError,ValueError): value=0.0
+        values.append(value)
+    vmax=max(values,default=0.0)
+    baseline=h*.755
+    d.line((w*.10,baseline,w*.90,baseline),fill=tuple(int(c*.48) for c in accent),width=max(2,int(w*.003)))
+    slot=w*.78/max(1,len(resources));bar_w=min(w*.105,slot*.58)
+    for i,(node,value) in enumerate(zip(resources,values)):
+        cx=w*.11+slot*(i+.5)
+        ratio=(value/vmax) if vmax>0 else (1.0-.52*i/max(1,len(resources)-1))
+        bar_h=h*(.12+.34*ratio)
+        left,right=cx-bar_w/2,cx+bar_w/2
+        top=baseline-bar_h
+        depth=max(5,int(bar_w*.20))
+        active=i==int(t*1.1)%len(resources)
+        face=tuple(int(c*(.38 if active else .23)) for c in accent)
+        side=tuple(int(c*(.56 if active else .34)) for c in accent)
+        d.polygon([(left,top),(left+depth,top-depth),(right+depth,top-depth),(right,top)],fill=tuple(min(255,int(c*.72+18)) for c in accent),outline=accent)
+        d.polygon([(right,top),(right+depth,top-depth),(right+depth,baseline-depth),(right,baseline)],fill=side,outline=accent)
+        d.rectangle((left,top,right,baseline),fill=face,outline=accent,width=max(1,int(w*.002)))
+        label=node["label"][:14]
+        d.text((cx,baseline+h*.035),label,anchor="mm",font=_font(max(8,int(h*.010)),True),fill=(226,232,240))
+        amount=node.get("cost_label") or node.get("formatted_cost")
+        if amount is None and value>0:
+            amount=f"{value:g}"
+        if amount:
+            d.text((cx,top-h*.018),_text(amount)[:12],anchor="mm",font=_font(max(8,int(h*.010)),True),fill=accent)
+    total=scene.get("total_cost") or scene.get("monthly_spend") or scene.get("budget")
+    savings=scene.get("projected_savings") or scene.get("savings")
+    summary=" · ".join(x for x in (f"Spend {total}" if total is not None else "",f"Savings {savings}" if savings is not None else "") if x)
+    d.text((w*.5,h*.82),_text(summary or scene.get("optimization_target") or "Spend · utilization · savings"),anchor="mm",font=_font(max(9,int(h*.013)),True),fill=accent)
+    return _finish(img,d,scene,accent,w,h)
