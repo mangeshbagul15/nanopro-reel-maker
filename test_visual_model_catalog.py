@@ -11,8 +11,8 @@ from core.new_nanopro_flow import _resolve_meaning_visuals
 
 
 def test_streamlit_and_unified_registry_have_all_74_same_visual_models():
-    assert len(VISUAL_MODEL_IDS) == 105
-    assert len(TIMELINE_VISUAL_MODELS) == 106  # includes the Auto control
+    assert len(VISUAL_MODEL_IDS) == 106
+    assert len(TIMELINE_VISUAL_MODELS) == 107  # includes the Auto control
     assert TIMELINE_VISUAL_MODELS[0] == "auto"
     assert set(TIMELINE_VISUAL_MODELS[1:]) == set(VISUAL_MODEL_IDS)
     assert set(VISUAL_MODEL_REGISTRY) == set(VISUAL_MODEL_IDS)

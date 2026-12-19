@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 from core.config import FFMPEG_EXE, VIDEO_WIDTH, VIDEO_HEIGHT, VIDEO_FPS, OUTPUT_DIR, SFX_DIR
+from core.clay_squad_pipeline import audio_normalization_filter
 
 _CACHED_ENCODER_MAP: Dict[str, List[str]] = {}
 _ENCODER_LABELS: Dict[str, str] = {}
@@ -237,6 +238,7 @@ def render_final_reel(
 
     # Filter Complex Construction
     filter_parts = []
+    voice_audio_filter, _voice_loudness_status = audio_normalization_filter(None)
     # Apply branding at the final video layer so it survives every renderer,
     # including Pillow/WebGL fallback scenes.  The y-position is below the
     # top safe zone and the compact box keeps it readable over dark/bright art.
@@ -278,12 +280,12 @@ def render_final_reel(
         # sidechaincompress so background pops/whooshes/chimes stay audible right on beat switches.
         mix_inputs: List[str] = []
         if has_bgm:
-            filter_parts.append("[1:a]aformat=sample_rates=44100:channel_layouts=stereo,asplit=2[sp_mix][sp_sc]")
+            filter_parts.append(f"[1:a]aformat=sample_rates=44100:channel_layouts=stereo,{voice_audio_filter},asplit=2[sp_mix][sp_sc]")
             filter_parts.append(f"[2:a]aformat=sample_rates=44100:channel_layouts=stereo,volume={bgm_eff_vol:.2f}[bgm]")
             filter_parts.append("[bgm][sp_sc]sidechaincompress=threshold=0.028:ratio=2.2:attack=28:release=340:makeup=1[bgm_duck]")
             mix_inputs.extend(["[sp_mix]", "[bgm_duck]"])
         else:
-            filter_parts.append("[1:a]aformat=sample_rates=44100:channel_layouts=stereo[sp_mix]")
+            filter_parts.append(f"[1:a]aformat=sample_rates=44100:channel_layouts=stereo,{voice_audio_filter}[sp_mix]")
             mix_inputs.append("[sp_mix]")
 
         if len(sfx_labels) > 1:
@@ -295,7 +297,8 @@ def render_final_reel(
         filter_parts.append(f"{''.join(mix_inputs)}amix=inputs={len(mix_inputs)}:duration=first:dropout_transition=2:normalize=0,alimiter=limit=0.95[a_out]")
         audio_map = "[a_out]"
     else:
-        audio_map = "1:a"
+        filter_parts.append(f"[1:a]aformat=sample_rates=44100:channel_layouts=stereo,{voice_audio_filter}[voice_norm]")
+        audio_map = "[voice_norm]"
 
     cmd = list(inputs)
     if is_4k_frames:

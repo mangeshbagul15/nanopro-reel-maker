@@ -1202,6 +1202,7 @@ def _llm_plan_scenes(
             "auto", "star_hub", "sql_table", "venn", "tree", "funnel", "gauge",
             "mistake_diff", "pipeline", "timeline", "layers", "hub", "compare",
             "hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card",
+            "3d_clay_squad_pipeline",
         }
         if v_mode not in valid_modes:
             v_mode = ""
