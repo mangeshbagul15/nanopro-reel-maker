@@ -60,6 +60,12 @@ SCENE_INTENT_DEFAULTS = {
 }
 
 ROUTING_RULES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+    ("3d_human_in_loop_review", (r"human.?in.?the.?loop", r"human review", r"approval gate", r"reviewer", r"escalation")),
+    ("3d_uncertainty_confidence_field", (r"uncertainty", r"confidence score", r"calibrat(?:ed|ion)", r"evidence strength", r"decision boundary")),
+    ("3d_time_series_anomaly_river", (r"time series", r"anomal(?:y|ies)", r"trend", r"seasonality", r"signal drift", r"spike detection")),
+    ("3d_policy_simulation_matrix", (r"policy simulation", r"allow.?deny", r"authorization rules?", r"policy what.?if", r"decision policy")),
+    ("3d_spatial_route_map", (r"spatial route", r"geospatial", r"geo.?map", r"origin.{0,20}destination", r"location route")),
+    ("3d_resource_lifecycle", (r"resource lifecycle", r"asset lifecycle", r"provision.{0,20}(?:active|retire)", r"decommission", r"resource state")),
     ("prompt_to_product_hero", (r"prompt.{0,20}(?:live )?output", r"prompt engineering", r"code generation", r"prompt to product")),
     ("integration_ecosystem_hero", (r"integration ecosystem", r"aws.{0,30}(?:snowflake|airflow|mcp|api)", r"(?:aws|snowflake|airflow|mcp) integrations?", r"connected platforms?")),
     ("live_product_dashboard_hero", (r"live product dashboard", r"snowflake credits?", r"analytics dashboard", r"observability dashboard", r"dashboard metrics?")),
