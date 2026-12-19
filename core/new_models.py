@@ -717,11 +717,21 @@ def _box3(draw, x, y, w, h, skew, label, font, color):
 
 def render_3d_pipeline_flow(scene: dict, frame: int, fps: float, size: Tuple[int,int]) -> Image.Image:
     img,d,t,a=_advanced_canvas(scene,frame,fps,size,"3D Pipeline Flow",(56,189,248)); w,h=size; f=_load_font(None,max(10,int(h*.021)))
-    labels=[str(x) for x in (scene.get("stages") or ["INGEST","STREAM","PROCESS","SERVE"])[:5]]; y=h*.48; gap=w*.18
+    # Controls are scene-level values so they work from the editor, AI Director
+    # JSON, and direct renderer calls without changing the renderer contract.
+    camera_angle=max(-45.0,min(45.0,float(scene.get("camera_angle",0.0) or 0.0)))
+    light_intensity=max(0.15,min(2.0,float(scene.get("lighting_intensity",1.0) or 1.0)))
+    light_angle=math.radians(float(scene.get("lighting_angle",35.0) or 35.0)%360.0)
+    camera_skew=w*.025*(1.0+abs(camera_angle)/35.0)
+    labels=[str(x.get("label") if isinstance(x,dict) else x) for x in (scene.get("stages") or ["INGEST","STREAM","PROCESS","SERVE"])[:5]]; y=h*.48; gap=w*.18
     for i,label in enumerate(labels):
-        x=w*.14+i*gap; _box3(d,x,y,w*.18,h*.12,w*.025,label,f,a)
+        x=w*.14+i*gap; y_i=y+(i-len(labels)/2)*math.sin(math.radians(camera_angle))*h*.045
+        shade=max(.18,min(.72,.28*light_intensity*(.72+.28*math.cos(light_angle-i*.55))))
+        face=tuple(max(0,min(255,int(c*shade/.28))) for c in a)
+        _box3(d,x,y_i,w*.18,h*.12,camera_skew,label,f,face)
         if i<len(labels)-1:
-            nx=x+gap; d.line((x+w*.09,y,nx-w*.09,y),fill=a,width=3); q=(t*.6+i*.23)%1; px=x+w*.09+(nx-x-w*.18)*q; d.ellipse((px-6,y-6,px+6,y+6),fill=(238,242,255))
+            nx=x+gap; y_n=y+(i+1-len(labels)/2)*math.sin(math.radians(camera_angle))*h*.045; d.line((x+w*.09,y_i,nx-w*.09,y_n),fill=a,width=3); q=(t*.6+i*.23)%1; px=x+w*.09+(nx-x-w*.18)*q; py=y_i+(y_n-y_i)*q; d.ellipse((px-6,py-6,px+6,py+6),fill=(238,242,255))
+    meta=_load_font(None,max(9,int(h*.016))); d.text((w*.10,h*.80),f"CAM {camera_angle:+.0f}°  ·  LIGHT {light_intensity:.1f}  ·  AZ {math.degrees(light_angle):.0f}°",font=meta,fill=(148,163,184))
     return img
 
 

@@ -1,0 +1,109 @@
+{
+  "generated_at": "2026-12-19T02:23:58Z",
+  "models": {
+    "3d_pipeline_flow": {
+      "frames": 60,
+      "size": [
+        360,
+        640
+      ],
+      "avg_ms": 4.446,
+      "p50_ms": 4.471,
+      "p95_ms": 4.583,
+      "fps": 224.92,
+      "peak_python_mb": 0.045,
+      "rss_delta_mb": 0.875
+    },
+    "3d_database_explorer": {
+      "frames": 60,
+      "size": [
+        360,
+        640
+      ],
+      "avg_ms": 3.896,
+      "p50_ms": 3.909,
+      "p95_ms": 4.036,
+      "fps": 256.7,
+      "peak_python_mb": 0.011,
+      "rss_delta_mb": 0.0
+    },
+    "isometric_3d_architecture": {
+      "frames": 60,
+      "size": [
+        360,
+        640
+      ],
+      "avg_ms": 4.161,
+      "p50_ms": 4.181,
+      "p95_ms": 4.29,
+      "fps": 240.31,
+      "peak_python_mb": 0.014,
+      "rss_delta_mb": 0.0
+    },
+    "holographic_terminal": {
+      "frames": 60,
+      "size": [
+        360,
+        640
+      ],
+      "avg_ms": 4.044,
+      "p50_ms": 4.046,
+      "p95_ms": 4.244,
+      "fps": 247.26,
+      "peak_python_mb": 0.012,
+      "rss_delta_mb": 0.0
+    },
+    "3d_security_command_center": {
+      "frames": 60,
+      "size": [
+        360,
+        640
+      ],
+      "avg_ms": 4.425,
+      "p50_ms": 4.438,
+      "p95_ms": 4.538,
+      "fps": 225.99,
+      "peak_python_mb": 0.033,
+      "rss_delta_mb": 0.0
+    },
+    "orbiting_3d_system": {
+      "frames": 60,
+      "size": [
+        360,
+        640
+      ],
+      "avg_ms": 4.143,
+      "p50_ms": 4.17,
+      "p95_ms": 4.285,
+      "fps": 241.39,
+      "peak_python_mb": 0.025,
+      "rss_delta_mb": 0.0
+    },
+    "3d_git_universe": {
+      "frames": 60,
+      "size": [
+        360,
+        640
+      ],
+      "avg_ms": 3.832,
+      "p50_ms": 3.843,
+      "p95_ms": 3.984,
+      "fps": 260.99,
+      "peak_python_mb": 0.014,
+      "rss_delta_mb": 0.0
+    },
+    "split_screen_3d_compare": {
+      "frames": 60,
+      "size": [
+        360,
+        640
+      ],
+      "avg_ms": 5.547,
+      "p50_ms": 5.537,
+      "p95_ms": 5.676,
+      "fps": 180.29,
+      "peak_python_mb": 0.025,
+      "rss_delta_mb": 0.0
+    }
+  }
+}

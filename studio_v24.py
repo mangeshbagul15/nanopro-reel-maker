@@ -2533,6 +2533,9 @@ with center:
                     _cur_sfx = "pop_snap"
                 _cur_dur = float(_sc.get("duration") or 2.8)
                 _cur_narr = str(_sc.get("narration") or "")
+                _cur_camera_angle = float(_vd.get("camera_angle", 0.0) or 0.0)
+                _cur_lighting_intensity = float(_vd.get("lighting_intensity", 1.0) or 1.0)
+                _cur_lighting_angle = float(_vd.get("lighting_angle", 35.0) or 35.0)
 
                 ec1, ec2, ec3 = st.columns([2.2, 1.3, 1.0])
                 with ec1:
@@ -2565,6 +2568,18 @@ with center:
                         index=TIMELINE_SFX_CUES.index(_cur_sfx),
                         key=f"np_ed_sfx_{_sel_idx}_{len(_tl_scenes)}",
                     )
+                _new_camera_angle = _cur_camera_angle
+                _new_lighting_intensity = _cur_lighting_intensity
+                _new_lighting_angle = _cur_lighting_angle
+                if _new_vm == "3d_pipeline_flow":
+                    st.caption("3D Pipeline camera and lighting")
+                    pc1, pc2, pc3 = st.columns(3)
+                    with pc1:
+                        _new_camera_angle = st.slider("Camera angle (°)", -45.0, 45.0, max(-45.0, min(45.0, _cur_camera_angle)), 1.0, key=f"np_ed_cam_{_sel_idx}_{len(_tl_scenes)}")
+                    with pc2:
+                        _new_lighting_intensity = st.slider("Light intensity", 0.15, 2.0, max(0.15, min(2.0, _cur_lighting_intensity)), 0.05, key=f"np_ed_li_{_sel_idx}_{len(_tl_scenes)}")
+                    with pc3:
+                        _new_lighting_angle = st.slider("Light azimuth (°)", 0.0, 360.0, max(0.0, min(360.0, _cur_lighting_angle)), 5.0, key=f"np_ed_la_{_sel_idx}_{len(_tl_scenes)}")
                 _new_narr = st.text_area("Voiceover Narration (Spoken Script)", value=_cur_narr, height=76, key=f"np_ed_nar_{_sel_idx}_{len(_tl_scenes)}")
 
                 b1, b2, b3, b4, b5 = st.columns([1, 1, 1.1, 1.1, 1.4])
@@ -2598,6 +2613,10 @@ with center:
                     _vd["title"] = _new_title.strip() or _cur_title
                     _vd["visual_mode"] = "" if _new_vm == "auto" else _new_vm
                     _vd["camera_zoom"] = _new_zoom
+                    if _new_vm == "3d_pipeline_flow":
+                        _vd["camera_angle"] = round(float(_new_camera_angle), 1)
+                        _vd["lighting_intensity"] = round(float(_new_lighting_intensity), 2)
+                        _vd["lighting_angle"] = round(float(_new_lighting_angle), 1)
                     _sc["title"] = _vd["title"]
                     _sc["camera_zoom"] = _new_zoom
                     _sc["sfx_cue"] = _new_sfx

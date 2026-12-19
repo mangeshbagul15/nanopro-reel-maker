@@ -83,6 +83,21 @@ def test_eight_3d_models_dispatch_without_fallback():
         assert frame.mode in {"RGB", "RGBA"}
 
 
+def test_3d_pipeline_flow_accepts_camera_and_lighting_controls():
+    from core.new_models import render_3d_pipeline_flow
+
+    scene = _scene(
+        "3d_pipeline_flow",
+        stages=["INGEST", "PROCESS", "SERVE"],
+        camera_angle=32,
+        lighting_intensity=1.6,
+        lighting_angle=210,
+    )
+    frame = render_3d_pipeline_flow(scene, 18, 30, (360, 640))
+    assert frame.size == (360, 640)
+    assert frame.mode == "RGB"
+
+
 def test_streamlit_dropdown_contains_new_models_and_labels():
     source = (Path(__file__).resolve().parents[1] / "studio_v24.py").read_text(encoding="utf-8")
     assert '"pie_donut_chart"' in source
