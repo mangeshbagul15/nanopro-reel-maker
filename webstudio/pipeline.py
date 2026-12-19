@@ -400,6 +400,7 @@ def build_blueprint(
     notes: str = "",
     viral_context: Optional[Dict[str, Any]] = None,
     variation_run: Optional[int] = None,
+    speech_rate_pct: int = 0,
 ) -> Dict[str, Any]:
     topic = " ".join(str(topic or "").split())
     if not topic:
@@ -416,6 +417,7 @@ def build_blueprint(
         notes=notes,
         viral_context=viral_context,
         variation_run=variation_run,
+        speech_rate_pct=speech_rate_pct,
     )
     ai_status = get_ai_director_status()
     if ai_status.startswith(("gemini:", "groq:", "claude:", "openrouter:", "mistral:")):

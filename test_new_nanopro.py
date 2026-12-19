@@ -49,6 +49,9 @@ def test_ai_duration_uses_provider_scene_count_and_narration_runtime(monkeypatch
     total = flow._allocate_scene_durations(scenes, "ai")
     assert total > 42.0
     assert round(sum(scene["duration"] for scene in scenes), 3) == total
+    faster_scenes = [{"role": "content", "narration": scene["narration"]} for scene in scenes]
+    faster_total = flow._allocate_scene_durations(faster_scenes, "ai", speech_rate_pct=25)
+    assert faster_total < total
 
 
 def test_llm_complete_retries_until_a_provider_returns_scene_json(monkeypatch):
@@ -605,7 +608,6 @@ def test_twelve_new_modern_cards_render_cleanly():
         assert frames and frames[0].exists(), f"No frame rendered for {vm}"
         hashes.add(hashlib.md5(frames[0].read_bytes()).hexdigest())
     assert len(hashes) == len(modes), "Each new modern card must render a distinct image"
-
 
 
 

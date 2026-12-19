@@ -1902,7 +1902,11 @@ def _timeline_dur_mode(tl: Optional[Dict[str, Any]]) -> str:
     return str(tl.get("duration_mode") or meta.get("duration_mode") or "").strip().lower()
 
 
-def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_val: str, notes_val: str, repository_val: str = "", hero_toggle: bool = False) -> str:
+def _blueprint_stale_reason(
+    tl: Optional[Dict[str, Any]], topic_val: str, dur_val: str, notes_val: str,
+    repository_val: str = "", hero_toggle: bool = False, voice_val: str = "",
+    format_val: str = "", speech_rate_val: Optional[int] = None,
+) -> str:
     if not isinstance(tl, dict) or not (tl.get("scenes") or []):
         return "missing"
     tl_topic = str(tl.get("topic") or "").strip()
@@ -1911,6 +1915,16 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
     tl_dur = _timeline_dur_mode(tl)
     if tl_dur and tl_dur != str(dur_val or "auto").strip().lower():
         return "duration_changed"
+    meta = tl.get("meta_director") if isinstance(tl.get("meta_director"), dict) else {}
+    saved_voice = str(meta.get("voice") or "").strip()
+    if saved_voice and voice_val and saved_voice != str(voice_val).strip():
+        return "voice_changed"
+    saved_format = str(meta.get("format_ratio") or tl.get("format_ratio") or "").strip()
+    if saved_format and format_val and saved_format != str(format_val).strip():
+        return "format_changed"
+    if meta.get("speech_rate_pct") is not None and speech_rate_val is not None:
+        if int(meta.get("speech_rate_pct") or 0) != int(speech_rate_val):
+            return "speaking_speed_changed"
     tl_notes = str(tl.get("director_notes") or "").strip()
     if tl_notes != notes_val.strip():
         return "notes_changed"
@@ -2098,7 +2112,8 @@ def _start_async_render(
             update("starting", 1, "Background render worker started")
             timeline = timeline_value
             stale = _blueprint_stale_reason(
-                timeline, topic_value, dur_value, notes_value, repository_value, public_sources
+                timeline, topic_value, dur_value, notes_value, repository_value, public_sources,
+                voice_value, format_value, voice_rate_value,
             )
             if stale or repeat_rerender:
                 why = stale or "auto-rotating cards for repeat render"
@@ -2110,6 +2125,7 @@ def _start_async_render(
                     voice=voice_value,
                     format_ratio=format_value,
                     notes=notes_value,
+                    speech_rate_pct=voice_rate_value,
                     viral_context={
                         "mode": viral_mode,
                         "platform": viral_platform,
@@ -2267,10 +2283,18 @@ if _dur_dropdown_changed:
     st.session_state["_prev_dur_key"] = str(dur_key)
     st.session_state.result = None
 
+_saved_blueprint_meta = (st.session_state.get("timeline") or {}).get("meta_director") or {}
+_voice_input_changed = bool(_saved_blueprint_meta.get("voice")) and str(_saved_blueprint_meta.get("voice")) != str(chosen_voice)
+_format_input_changed = bool(_saved_blueprint_meta.get("format_ratio")) and str(_saved_blueprint_meta.get("format_ratio")) != str(chosen_format)
+_rate_input_changed = (
+    _saved_blueprint_meta.get("speech_rate_pct") is not None
+    and int(_saved_blueprint_meta.get("speech_rate_pct") or 0) != int(voice_rate_pct)
+)
+
 _need_auto_refresh = bool(
     not generate_clicked
     and topic.strip()
-    and _dur_dropdown_changed
+    and (_dur_dropdown_changed or _voice_input_changed or _format_input_changed or _rate_input_changed)
     and st.session_state.get("timeline")
 )
 
@@ -2312,6 +2336,7 @@ if generate_clicked or _need_auto_refresh or reroll_requested:
                 voice=chosen_voice,
                 format_ratio=chosen_format,
                 notes=effective_notes,
+                speech_rate_pct=voice_rate_pct,
                 viral_context={
                     "mode": viral_mode,
                     "platform": viral_platform,
@@ -2772,7 +2797,10 @@ with right:
     if flash_msg:
         rstatus.success(flash_msg)
 
-    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source, bool(public_hero_cards))
+    _active_stale = _blueprint_stale_reason(
+        timeline, topic.strip(), dur_key, effective_notes, repository_source,
+        bool(public_hero_cards), chosen_voice, chosen_format, voice_rate_pct,
+    )
     if _active_stale and timeline and timeline.get("scenes"):
         _tl_d = _timeline_dur_mode(timeline) or "unknown"
         st.warning(
@@ -2789,7 +2817,8 @@ with right:
             try:
                 _render_stale = _blueprint_stale_reason(
                     timeline, topic.strip(), dur_key, effective_notes,
-                    repository_source, bool(public_hero_cards),
+                    repository_source, bool(public_hero_cards), chosen_voice,
+                    chosen_format, voice_rate_pct,
                 )
                 _repeat_rerender = bool(
                     auto_vary_cards

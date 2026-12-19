@@ -597,7 +597,10 @@ def _plan_scene_count(text: str, notes: str, duration_mode: str, terms: Sequence
     return int(lo + step)
 
 
-def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, structure: Sequence[str] | None = None) -> float:
+def _allocate_scene_durations(
+    scenes: List[Dict[str, Any]], duration_mode: str,
+    structure: Sequence[str] | None = None, speech_rate_pct: int = 0,
+) -> float:
     """Assign each scene a duration from its spoken length and narrative beat.
 
     A scene's share follows its narration word count (falling back to its
@@ -611,6 +614,9 @@ def _allocate_scene_durations(scenes: List[Dict[str, Any]], duration_mode: str, 
     mode = str(duration_mode or "auto").lower()
     mode_min = _MODE_MIN_SCENE_SEC.get(mode, _MIN_SCENE_SEC)
     wps = 2.22 if mode == "smooth" else (_WORDS_PER_SEC if mode != "short" else 2.65)
+    if mode == "ai":
+        # Faster selected TTS speech reduces the predicted narration runtime.
+        wps *= max(0.75, min(1.35, 1.0 + _num(speech_rate_pct) / 100.0))
     beats = _scene_beats([str(scene.get("role") or "content") for scene in scenes], structure)
     durations: List[float] = []
     for idx, scene in enumerate(scenes):
@@ -2304,6 +2310,7 @@ def generate_new_timeline(
     notes: str = "",
     viral_context: Mapping[str, Any] | None = None,
     variation_run: Optional[int] = 0,
+    speech_rate_pct: int = 0,
 ) -> Dict[str, Any]:
     """Create a New-only, topic-derived blueprint with no legacy router fallback.
 
@@ -2336,6 +2343,7 @@ def generate_new_timeline(
                 "pipeline": "Reference-Locked ETL Explainer",
                 "topic": text,
                 "voice": voice,
+                "speech_rate_pct": int(speech_rate_pct or 0),
                 "format_ratio": format_ratio,
                 "duration_mode": duration_mode,
                 "reference_paths": list(reference_paths),
@@ -2474,6 +2482,7 @@ def generate_new_timeline(
             "topic": text,
             "domain": domain,
             "voice": voice,
+            "speech_rate_pct": int(speech_rate_pct or 0),
             "format_ratio": format_ratio,
             "duration_mode": duration_mode,
             "intent": intent["primary"],
@@ -2626,7 +2635,7 @@ def generate_new_timeline(
     # Pacing: give every scene a length derived from its own spoken line and
     # narrative beat, then lay the scenes out end-to-end so the blueprint
     # storyboard shows real start/end times (refined against measured TTS later).
-    _allocate_scene_durations(scenes, duration_mode, intent_structure)
+    _allocate_scene_durations(scenes, duration_mode, intent_structure, speech_rate_pct=speech_rate_pct)
     mode_min = _MODE_MIN_SCENE_SEC.get(str(duration_mode or "auto").lower(), _MIN_SCENE_SEC)
     cursor = 0.0
     for scene in scenes:
