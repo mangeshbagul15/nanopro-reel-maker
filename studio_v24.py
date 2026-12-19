@@ -2348,10 +2348,19 @@ effective_notes = (
     if _extra_emphasis and _extra_emphasis not in str(director_notes or "")
     else str(director_notes or "").strip()
 )
+# When HTML 2.5D is active, append a hint to notes so AI generates HTML cards
+# even when user clicks the main "Generate AI Video Blueprint" button
+_html25d_note = "HTML 2.5D CARD MODE: generate visual_data.html + visual_data.css + visual_data.svg per scene."
+if st.session_state.get("np_ctr_vm_sel", "HTML 2.5D Card") == "HTML 2.5D Card":
+    if _html25d_note not in effective_notes:
+        effective_notes = (effective_notes + "\n" + _html25d_note).strip()
 
 reroll_requested    = bool(st.session_state.pop("np_reroll_requested", False))
 html25d_pending     = bool(st.session_state.pop("np_html25d_pending", False))
-_is_html25d_active  = str(st.session_state.get("np_ctr_vm_sel") or "") == "HTML 2.5D Card"
+# Default True: dropdown index=1 = HTML 2.5D Card; empty session state = HTML 2.5D active
+_is_html25d_active = (
+    st.session_state.get("np_ctr_vm_sel", "HTML 2.5D Card") == "HTML 2.5D Card"
+)
 
 if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending:
     if not topic.strip():
@@ -3137,10 +3146,17 @@ with right:
     _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source, bool(public_hero_cards), html25d_val="html25d" if _is_html25d_active else "")
     if _active_stale and timeline and timeline.get("scenes"):
         _tl_d = _timeline_dur_mode(timeline) or "unknown"
-        st.warning(
-            f"Sidebar settings changed (`{_active_stale}` · loaded `{_tl_d}`, {len(timeline.get('scenes') or [])} scenes). "
-            f"Click **Render** to auto-rebuild with `{dur_key}` or click **Generate AI Video Blueprint**."
-        )
+        if _active_stale == "html25d_mode_changed":
+            st.warning(
+                f"Blueprint has {len(timeline.get('scenes') or [])} scenes but no AI-generated HTML cards. "
+                "Go to **▤ AI Storyboard** tab and click "
+                "**⚡ Generate AI Blueprint with HTML 2.5D Cards** to regenerate."
+            )
+        else:
+            st.warning(
+                f"Sidebar settings changed (`{_active_stale}` · loaded `{_tl_d}`, {len(timeline.get('scenes') or [])} scenes). "
+                f"Click **Render** to auto-rebuild with `{dur_key}` or click **Generate AI Video Blueprint**."
+            )
 
     if render_clicked:
         if not topic.strip():
