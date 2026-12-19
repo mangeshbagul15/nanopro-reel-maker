@@ -46,6 +46,14 @@ ORBITING_METRIC_RING_MODEL = "orbiting_metric_ring"
 SPLIT_DIFF_TERMINAL_MODEL = "split_diff_terminal"
 VIDEO_SCRUBBER_ZOOM_MODEL = "video_scrubber_zoom"
 COMMAND_PALETTE_OVERLAY_MODEL = "command_palette_overlay"
+STATE_MACHINE_TRANSITION_MODEL = "state_machine_transition"
+QUEUE_WORKER_FLOW_MODEL = "queue_worker_flow"
+FANOUT_FANIN_DAG_MODEL = "fanout_fanin_dag"
+AGENT_PLAN_EXECUTION_MODEL = "agent_plan_execution"
+RAG_GROUNDING_CHAIN_MODEL = "rag_grounding_chain"
+DATA_CONTRACT_VALIDATION_MODEL = "data_contract_validation"
+DEPENDENCY_IMPACT_BLAST_RADIUS_MODEL = "dependency_impact_blast_radius"
+DEPLOYMENT_PROGRESSIVE_DELIVERY_MODEL = "deployment_progressive_delivery"
 
 PALETTES = {
     MICROSERVICES_MESH_MODEL: (56, 189, 248),
@@ -83,6 +91,14 @@ PALETTES = {
     SPLIT_DIFF_TERMINAL_MODEL: (192, 132, 252),
     VIDEO_SCRUBBER_ZOOM_MODEL: (34, 211, 238),
     COMMAND_PALETTE_OVERLAY_MODEL: (167, 139, 250),
+    STATE_MACHINE_TRANSITION_MODEL: (129, 140, 248),
+    QUEUE_WORKER_FLOW_MODEL: (45, 212, 191),
+    FANOUT_FANIN_DAG_MODEL: (56, 189, 248),
+    AGENT_PLAN_EXECUTION_MODEL: (192, 132, 252),
+    RAG_GROUNDING_CHAIN_MODEL: (167, 139, 250),
+    DATA_CONTRACT_VALIDATION_MODEL: (74, 222, 128),
+    DEPENDENCY_IMPACT_BLAST_RADIUS_MODEL: (248, 113, 113),
+    DEPLOYMENT_PROGRESSIVE_DELIVERY_MODEL: (74, 222, 128),
 }
 
 
@@ -858,6 +874,120 @@ def render_video_scrubber_zoom(scene, frame, fps, size):
     for i,node in enumerate(ns):
         x=x0+(x1-x0)*i/max(1,n-1); d.ellipse((x-w*.009,y-w*.009,x+w*.009,y+w*.009),fill=a if i==active else tuple(int(c*.55) for c in a)); d.text((x,y+h*.075),node["label"][:15],anchor="mm",font=_font(max(8,int(h*.009))),fill=(203,213,225))
     d.rounded_rectangle((w*.20,h*.28,w*.80,h*.42),radius=8,fill=(12,27,43),outline=a,width=2); focused=ns[active]; d.text((w*.24,h*.32),"ZOOMED FRAME",font=_font(max(9,int(h*.012)),True),fill=a); d.text((w*.24,h*.375),_text(focused.get("detail") or focused.get("status") or focused["label"],"Frame detail"),font=_font(max(11,int(h*.017)),True),fill=(241,245,249))
+    return _finish(img,d,scene,a,w,h)
+
+def _deep_label(item, fallback):
+    return _text(item.get("label") or item.get("name") or item.get("title") if isinstance(item, Mapping) else item, fallback)
+
+
+def render_state_machine_transition(scene, frame, fps, size):
+    img, d, w, h, a, t = _canvas(scene, frame, fps, size, STATE_MACHINE_TRANSITION_MODEL)
+    states = _nodes(scene)[:7]; n = len(states); y = h * .49; x0, x1 = w * .13, w * .87
+    progress = (t * .42) % 1; active = min(n - 1, int(progress * n))
+    for i in range(n - 1):
+        x_a = x0 + (x1-x0)*i/max(1,n-1); x_b = x0 + (x1-x0)*(i+1)/max(1,n-1)
+        _line(d, (x_a+w*.08,y), (x_b-w*.08,y), a, t, i, _text(_edges(scene, states, True)[i][2]) if i < len(_edges(scene, states, True)) else "transition", max(2,int(w*.0025)))
+    for i, node in enumerate(states):
+        x = x0 + (x1-x0)*i/max(1,n-1); col = (74,222,128) if i < active else a
+        d.ellipse((x-w*.055,y-h*.055,x+w*.055,y+h*.055), fill=tuple(int(c*.22) for c in col), outline=col, width=max(2,int(w*.004)))
+        d.ellipse((x-w*.015,y-h*.015,x+w*.015,y+h*.015), fill=col)
+        d.text((x,y+h*.085), node["label"][:16], anchor="mm", font=_font(max(8,int(h*.011)),True), fill=(241,245,249))
+        d.text((x,y-h*.085), _text(node.get("status") or node.get("event") or f"S{i}"), anchor="mm", font=_font(max(8,int(h*.010))), fill=col)
+    d.text((w*.5,h*.70), _text(scene.get("transition") or scene.get("event") or "transition", "transition"), anchor="mm", font=_font(max(10,int(h*.016)),True), fill=a)
+    return _finish(img,d,scene,a,w,h)
+
+
+def render_queue_worker_flow(scene, frame, fps, size):
+    img, d, w, h, a, t = _canvas(scene, frame, fps, size, QUEUE_WORKER_FLOW_MODEL)
+    workers = (scene.get("workers") or scene.get("consumers") or _nodes(scene)[1:5])[:4]
+    queue = _text(scene.get("queue") or scene.get("topic") or "work queue", "work queue")
+    qx, qy = w*.18, h*.50
+    d.rounded_rectangle((w*.08,h*.39,w*.31,h*.61), radius=10, fill=(12,31,43), outline=a, width=2)
+    d.text((qx,qy-h*.07), queue[:20], anchor="mm", font=_font(max(9,int(h*.014)),True), fill=(241,245,249))
+    backlog = scene.get("backlog") or scene.get("queue_depth") or len(workers)*3
+    d.text((qx,qy+h*.045), f"BACKLOG {str(backlog)[:12]}", anchor="mm", font=_font(max(8,int(h*.010))), fill=a)
+    for i, worker in enumerate(workers):
+        y = h*(.29+i*.14); x = w*.72
+        _node(d,x,y,_deep_label(worker,f"Worker {i+1}"),a,w,h,i==int(t*1.8)%max(1,len(workers)),worker.get("status") or worker.get("rate") or "READY" if isinstance(worker,Mapping) else "READY")
+        _line(d,(w*.31,qy),(x-w*.12,y),a,t,i,_text(worker.get("partition") or worker.get("lane") if isinstance(worker,Mapping) else "job"),max(2,int(w*.002)))
+    return _finish(img,d,scene,a,w,h)
+
+
+def render_fanout_fanin_dag(scene, frame, fps, size):
+    img, d, w, h, a, t = _canvas(scene, frame, fps, size, FANOUT_FANIN_DAG_MODEL)
+    ns = _nodes(scene)[:8]; root = ns[0]; sink = ns[-1]; branches = ns[1:-1] or ns
+    rp=(w*.18,h*.49); sp=(w*.82,h*.49); points=[]
+    for i,node in enumerate(branches): points.append((w*.50,h*(.27+i*.105)))
+    for i,pnt in enumerate(points): _line(d,rp,pnt,a,t,i,"fanout",max(2,int(w*.002)))
+    for i,pnt in enumerate(points): _line(d,pnt,sp,a,t,i+len(points),"fanin",max(2,int(w*.002)))
+    _node(d,*rp,root["label"],a,w,h,True,root.get("status") or "SOURCE")
+    for i,(pnt,node) in enumerate(zip(points,branches)): _node(d,*pnt,node["label"],a,w,h,i==int(t*2)%max(1,len(branches)),node.get("status") or node.get("metric") or "BRANCH")
+    _node(d,*sp,sink["label"],(74,222,128),w,h,True,sink.get("status") or "JOINED")
+    return _finish(img,d,scene,a,w,h)
+
+
+def render_agent_plan_execution(scene, frame, fps, size):
+    img, d, w, h, a, t = _canvas(scene, frame, fps, size, AGENT_PLAN_EXECUTION_MODEL)
+    steps = (scene.get("plan") or scene.get("steps") or _nodes(scene))[:6]; n=len(steps); active=int(t*1.5)%max(1,n)
+    d.rounded_rectangle((w*.10,h*.24,w*.90,h*.76),radius=12,fill=(10,18,34),outline=tuple(int(c*.55) for c in a),width=2)
+    for i,step in enumerate(steps):
+        y=h*(.32+i*.07); done=i<active; col=(74,222,128) if done else a
+        d.ellipse((w*.16,y-h*.014,w*.16+h*.028,y+h*.014),fill=col)
+        d.text((w*.21,y),f"{i+1:02d}",anchor="lm",font=_font(max(8,int(h*.011)),True),fill=col)
+        d.text((w*.27,y),_deep_label(step,f"Plan step {i+1}")[:34],anchor="lm",font=_font(max(9,int(h*.012)),True),fill=(241,245,249))
+        meta = step.get("tool") or step.get("result") or step.get("status") or "execute" if isinstance(step,Mapping) else "execute"
+        d.text((w*.82,y),_text(meta)[:13],anchor="rm",font=_font(max(8,int(h*.010))),fill=col)
+    d.text((w*.16,h*.69),_text(scene.get("agent") or scene.get("role") or "AGENT PLAN"),font=_font(max(9,int(h*.013)),True),fill=a)
+    return _finish(img,d,scene,a,w,h)
+
+
+def render_rag_grounding_chain(scene, frame, fps, size):
+    img, d, w, h, a, t = _canvas(scene, frame, fps, size, RAG_GROUNDING_CHAIN_MODEL)
+    ns = _nodes(scene)[:7]; n=len(ns); pts=[]
+    for i,node in enumerate(ns):
+        x=w*(.14+.72*i/max(1,n-1)); y=h*(.47+.06*math.sin(i*.9)); pts.append((x,y))
+    for i in range(n-1): _line(d,pts[i],pts[i+1],a,t,i,_text(_edges(scene,ns,True)[i][2]) if i<len(_edges(scene,ns,True)) else "ground",max(2,int(w*.002)))
+    for i,(pt,node) in enumerate(zip(pts,ns)):
+        col=(74,222,128) if i<=int((t*.55%1)*n) else a
+        _node(d,*pt,node["label"],col,w,h,i==int(t*1.4)%n,node.get("score") or node.get("status") or "")
+    return _finish(img,d,scene,a,w,h)
+
+
+def render_data_contract_validation(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,DATA_CONTRACT_VALIDATION_MODEL)
+    ns=_nodes(scene)[:5]; n=len(ns); x0,x1=w*.16,w*.84; y=h*.50
+    for i in range(n-1): _line(d,(x0+(x1-x0)*i/max(1,n-1)+w*.09,y),(x0+(x1-x0)*(i+1)/max(1,n-1)-w*.09,y),a,t,i,"schema",max(2,int(w*.002)))
+    for i,node in enumerate(ns):
+        x=x0+(x1-x0)*i/max(1,n-1); status=_text(node.get("status") or node.get("result") or ("VALID" if i else "PUBLISH"))
+        bad=any(k in status.lower() for k in ("fail","reject","break","invalid")); col=(248,113,113) if bad else ((74,222,128) if i<=int(t*1.3)%n else a)
+        _node(d,x,y,node["label"],col,w,h,i==int(t*1.3)%n,status)
+    fields=scene.get("fields") or scene.get("columns") or []
+    if fields:
+        d.text((w*.10,h*.70),"FIELDS  "+" · ".join(_deep_label(x,"field")[:13] for x in fields[:5]),font=_font(max(8,int(h*.011))),fill=(148,163,184))
+    return _finish(img,d,scene,a,w,h)
+
+
+def render_dependency_impact_blast_radius(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,DEPENDENCY_IMPACT_BLAST_RADIUS_MODEL)
+    ns=_nodes(scene)[:8]; n=len(ns); cx,cy=w*.50,h*.49
+    for ring in (.13,.25,.37): d.ellipse((cx-w*ring,cy-h*ring*.58,cx+w*ring,cy+h*ring*.58),outline=tuple(int(c*.38) for c in a),width=2)
+    for i,node in enumerate(ns):
+        ang=-math.pi/2+2*math.pi*i/max(1,n); radius=.12+.24*((i+int(t*.8))%max(1,n))/max(1,n); p=(cx+w*radius*math.cos(ang),cy+h*radius*.58*math.sin(ang)); _line(d,(cx,cy),p,a,t,i,"impact",max(2,int(w*.002))); _node(d,*p,node["label"],(248,113,113) if i<=int(t*1.2)%n else a,w,h,i==int(t*1.2)%n,node.get("status") or node.get("severity") or "DEPENDENCY")
+    d.ellipse((cx-w*.065,cy-h*.065,cx+w*.065,cy+h*.065),fill=tuple(int(c*.30) for c in a),outline=a,width=2); d.text((cx,cy),_text(scene.get("root") or scene.get("failure") or "ROOT"),anchor="mm",font=_font(max(9,int(h*.012)),True),fill=(241,245,249))
+    return _finish(img,d,scene,a,w,h)
+
+
+def render_deployment_progressive_delivery(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,DEPLOYMENT_PROGRESSIVE_DELIVERY_MODEL)
+    stages=(scene.get("stages") or scene.get("waves") or _nodes(scene))[:6]; n=len(stages); progress=(t*.22)%1
+    d.text((w*.10,h*.25),"PROGRESSIVE DELIVERY",font=_font(max(10,int(h*.014)),True),fill=a)
+    for i,stage in enumerate(stages):
+        y=h*(.34+i*.075); threshold=(i+1)/max(1,n); active=progress>=threshold*.78; col=(74,222,128) if active else a
+        d.rounded_rectangle((w*.15,y-h*.020,w*.85,y+h*.020),radius=5,fill=(13,28,43),outline=tuple(int(c*.40) for c in col))
+        d.rounded_rectangle((w*.15,y-h*.020,w*(.15+.70*min(1,progress/threshold)),y+h*.020),radius=5,fill=tuple(int(c*.30) for c in col),outline=col)
+        d.text((w*.18,y),_deep_label(stage,f"Wave {i+1}")[:25],anchor="lm",font=_font(max(8,int(h*.011)),True),fill=(241,245,249))
+        d.text((w*.82,y),_text(stage.get("traffic") or stage.get("percent") or f"{int(threshold*100)}%") if isinstance(stage,Mapping) else f"{int(threshold*100)}%",anchor="rm",font=_font(max(8,int(h*.010))),fill=col)
+    d.text((w*.15,h*.81),_text(scene.get("strategy") or scene.get("from_version") or "blue → green → stable"),font=_font(max(9,int(h*.013)),True),fill=(74,222,128))
     return _finish(img,d,scene,a,w,h)
 
 def render_command_palette_overlay(scene, frame, fps, size):

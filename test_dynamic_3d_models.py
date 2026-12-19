@@ -26,6 +26,9 @@ from core.dynamic_3d_models import (
     render_partition_skew_visualizer, render_schema_evolution_diff,
     render_layered_3d_stack, render_audit_shield_card, render_orbiting_metric_ring,
     render_split_diff_terminal, render_video_scrubber_zoom, render_command_palette_overlay,
+    render_state_machine_transition, render_queue_worker_flow, render_fanout_fanin_dag,
+    render_agent_plan_execution, render_rag_grounding_chain, render_data_contract_validation,
+    render_dependency_impact_blast_radius, render_deployment_progressive_delivery,
 )
 from core.model_registry import render_new_visual_model, VISUAL_MODEL_RENDERERS
 
@@ -66,6 +69,14 @@ MODELS = {
     "split_diff_terminal": render_split_diff_terminal,
     "video_scrubber_zoom": render_video_scrubber_zoom,
     "command_palette_overlay": render_command_palette_overlay,
+    "state_machine_transition": render_state_machine_transition,
+    "queue_worker_flow": render_queue_worker_flow,
+    "fanout_fanin_dag": render_fanout_fanin_dag,
+    "agent_plan_execution": render_agent_plan_execution,
+    "rag_grounding_chain": render_rag_grounding_chain,
+    "data_contract_validation": render_data_contract_validation,
+    "dependency_impact_blast_radius": render_dependency_impact_blast_radius,
+    "deployment_progressive_delivery": render_deployment_progressive_delivery,
 }
 
 
