@@ -9,21 +9,31 @@ from .new_models import (
     PIE_DONUT_CHART_MODEL,
     render_network_graph,
     render_pie_donut_chart,
+    ISOMETRIC_3D_CARD_MODEL,
+    GLOWING_TIMELINE_CHART_MODEL,
+    render_isometric_3d_card,
+    render_glowing_timeline_chart,
 )
 
 NEW_TIMELINE_VISUAL_MODELS: List[str] = [
     PIE_DONUT_CHART_MODEL,
     NETWORK_GRAPH_MODEL,
+    ISOMETRIC_3D_CARD_MODEL,
+    GLOWING_TIMELINE_CHART_MODEL,
 ]
 
 VISUAL_MODEL_LABELS: Dict[str, str] = {
     PIE_DONUT_CHART_MODEL: "Pie / Donut Chart",
     NETWORK_GRAPH_MODEL: "Network Graph",
+    ISOMETRIC_3D_CARD_MODEL: "3D Isometric Card",
+    GLOWING_TIMELINE_CHART_MODEL: "Glowing Timeline Chart",
 }
 
 VISUAL_MODEL_RENDERERS = {
     PIE_DONUT_CHART_MODEL: render_pie_donut_chart,
     NETWORK_GRAPH_MODEL: render_network_graph,
+    ISOMETRIC_3D_CARD_MODEL: render_isometric_3d_card,
+    GLOWING_TIMELINE_CHART_MODEL: render_glowing_timeline_chart,
 }
 
 

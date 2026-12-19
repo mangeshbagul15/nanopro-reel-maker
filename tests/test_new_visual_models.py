@@ -2,7 +2,12 @@ from pathlib import Path
 
 from PIL import Image
 
-from core.new_models import render_network_graph, render_pie_donut_chart
+from core.new_models import (
+    render_glowing_timeline_chart,
+    render_isometric_3d_card,
+    render_network_graph,
+    render_pie_donut_chart,
+)
 from core.new_nanopro_renderer import _topic_canvas
 
 
@@ -23,14 +28,20 @@ def test_new_model_renderers_return_full_size_rgb_frames():
     size = (360, 640)
     pie = render_pie_donut_chart(_scene("pie_donut_chart", data=[{"label": "A", "value": 70}, {"label": "B", "value": 30}]), 18, 30, size)
     graph = render_network_graph(_scene("network_graph", nodes=[{"id": "a", "label": "API", "hub": True}, {"id": "b", "label": "DB"}], edges=[["a", "b"]]), 18, 30, size)
+    iso = render_isometric_3d_card(_scene("isometric_3d_card", blocks=["Source", "Transform", "Ship"]), 18, 30, size)
+    timeline = render_glowing_timeline_chart(_scene("glowing_timeline_chart", events=[{"label": "Plan", "value": 20}, {"label": "Ship", "value": 90}]), 18, 30, size)
     assert pie.size == size and pie.mode == "RGB"
     assert graph.size == size and graph.mode == "RGB"
+    assert iso.size == size and iso.mode == "RGB"
+    assert timeline.size == size and timeline.mode == "RGB"
 
 
 def test_topic_canvas_dispatches_new_models_without_fallback():
     for mode, extra in (
         ("pie_donut_chart", {"data": [{"label": "A", "value": 60}, {"label": "B", "value": 40}]}),
         ("network_graph", {"nodes": [{"id": "a", "label": "API", "hub": True}, {"id": "b", "label": "DB"}], "edges": [["a", "b"]]}),
+        ("isometric_3d_card", {"blocks": ["Source", "Transform", "Ship"]}),
+        ("glowing_timeline_chart", {"events": [{"label": "Plan", "value": 20}, {"label": "Ship", "value": 90}]}),
     ):
         frame = _topic_canvas(_scene(mode, **extra), 0.6, 1, 1, 360, 640)
         assert isinstance(frame, Image.Image)
@@ -44,6 +55,8 @@ def test_streamlit_dropdown_contains_new_models_and_labels():
     assert '"network_graph"' in source
     assert '"Pie / Donut Chart"' in source
     assert '"Network Graph"' in source
+    assert '"isometric_3d_card"' in source
+    assert '"glowing_timeline_chart"' in source
 
 
 def test_ai_director_source_contains_new_modes_in_schema_and_pool():
@@ -52,3 +65,5 @@ def test_ai_director_source_contains_new_modes_in_schema_and_pool():
     assert '"network_graph"' in source
     assert "is_pie_donut" in source
     assert "is_network_graph" in source
+    assert "is_isometric_3d" in source
+    assert "is_glowing_timeline" in source

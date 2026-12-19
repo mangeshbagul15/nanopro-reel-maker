@@ -149,12 +149,16 @@ TIMELINE_VISUAL_MODELS: List[str] = [
     "public_hero_mobile",
     "pie_donut_chart",
     "network_graph",
+    "isometric_3d_card",
+    "glowing_timeline_chart",
 ]
 
 TIMELINE_VISUAL_MODEL_LABELS: Dict[str, str] = {
     "auto": "Auto (AI Director)",
     "pie_donut_chart": "Pie / Donut Chart",
     "network_graph": "Network Graph",
+    "isometric_3d_card": "3D Isometric Card",
+    "glowing_timeline_chart": "Glowing Timeline Chart",
 }
 
 TIMELINE_SFX_CUES: List[str] = [

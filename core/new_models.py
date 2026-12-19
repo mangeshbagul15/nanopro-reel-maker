@@ -1,5 +1,5 @@
 # NanoPro Reel Maker - New Visual Model Renderers (v2.5.0 compatible)
-# Models: pie_donut_chart, network_graph
+# Models: pie_donut_chart, network_graph, isometric_3d_card, glowing_timeline_chart
 #
 # DROP-IN ADDON renderers for the NanoPro Reel Maker Streamlit app.
 # Contract: (scene: dict, frame: int, fps: float, size: (W, H)) -> PIL RGB Image
@@ -19,12 +19,18 @@ from PIL import Image, ImageDraw, ImageFont
 __all__ = [
     "render_pie_donut_chart",
     "render_network_graph",
+    "render_isometric_3d_card",
+    "render_glowing_timeline_chart",
     "PIE_DONUT_CHART_MODEL",
     "NETWORK_GRAPH_MODEL",
+    "ISOMETRIC_3D_CARD_MODEL",
+    "GLOWING_TIMELINE_CHART_MODEL",
 ]
 
 PIE_DONUT_CHART_MODEL = "pie_donut_chart"
 NETWORK_GRAPH_MODEL = "network_graph"
+ISOMETRIC_3D_CARD_MODEL = "isometric_3d_card"
+GLOWING_TIMELINE_CHART_MODEL = "glowing_timeline_chart"
 
 # ---------------------------------------------------------------- utilities --
 
@@ -359,4 +365,133 @@ def render_network_graph(scene: dict, frame: int, fps: float,
         draw.text((nx - lw / 2, ly), label, font=label_font,
                   fill=(226, 232, 240))
 
+    return img
+
+
+# --------------------------------------------------------- isometric_3d_card --
+
+def render_isometric_3d_card(scene: dict, frame: int, fps: float,
+                             size: Tuple[int, int]) -> Image.Image:
+    """Render a layered isometric card with animated depth and content tiles.
+
+    Optional scene keys: ``title``, ``subtitle``, ``blocks`` (strings or
+    objects with ``label``), ``accent`` and ``depth``.
+    """
+    w, h = size
+    t = frame / fps if fps else 0.0
+    img = Image.new("RGB", (w, h), (8, 11, 20))
+    draw = ImageDraw.Draw(img)
+    _background(draw, w, h, t)
+    accent = _hex_or_rgb(scene.get("accent")) or (56, 189, 248)
+    title = str(scene.get("title") or "Isometric Data Card")
+    subtitle = str(scene.get("subtitle") or "Layered system overview")
+    raw_blocks = scene.get("blocks") or ["SOURCE", "TRANSFORM", "VALIDATE", "DELIVER"]
+    labels = [str(item.get("label") if isinstance(item, dict) else item) for item in raw_blocks[:4]]
+    title_font = _fit_text(draw, title, w * .90, "", max(20, int(h * .052)))
+    tw, _ = _text_size(draw, title, title_font)
+    draw.text(((w - tw) / 2, h * .065), title, font=title_font, fill=(238, 242, 255))
+    sub_font = _load_font(None, max(14, int(h * .025)))
+    sw, _ = _text_size(draw, subtitle, sub_font)
+    draw.text(((w - sw) / 2, h * .135), subtitle, font=sub_font, fill=(148, 163, 184))
+
+    cx, top = w * .5, h * .32
+    card_w, card_h = w * .68, h * .25
+    skew = w * .10
+    depth = max(3, min(12, int(scene.get("depth") or 7)))
+    pop = _ease_out_cubic(_clamp(t / .9))
+    pulse = .5 + .5 * math.sin(t * 3.0)
+
+    def poly(y: float, lift: float = 0.0):
+        x0, x1 = cx - card_w / 2, cx + card_w / 2
+        return [(x0 + skew, y - lift), (x1 + skew, y - lift), (x1 - skew, y + card_h - lift), (x0 - skew, y + card_h - lift)]
+
+    for layer in range(depth, 0, -1):
+        offset = layer * pop * max(2, h * .006)
+        pts = poly(top + offset, layer * pop * max(2, h * .003))
+        shade = tuple(max(0, int(c * (.28 + .035 * (depth - layer)))) for c in accent)
+        draw.polygon(pts, fill=shade)
+        draw.line(pts + [pts[0]], fill=tuple(min(255, c + 20) for c in shade), width=max(1, int(w * .004)))
+
+    front = poly(top, 0)
+    draw.polygon(front, fill=(18, 25, 42), outline=accent)
+    draw.line([front[0], front[1]], fill=tuple(min(255, c + 45) for c in accent), width=max(2, int(w * .006)))
+    draw.line([front[1], front[2]], fill=tuple(max(0, c // 2) for c in accent), width=max(2, int(w * .004)))
+
+    inner_x = cx - card_w * .36
+    tile_w = card_w * .15
+    gap = card_w * .035
+    tile_y = top + card_h * .28
+    for i, label in enumerate(labels):
+        entry = _entry_pop(t, .35 + i * .12)
+        x = inner_x + i * (tile_w + gap)
+        tile_h = card_h * .30 * entry
+        if tile_h <= 1:
+            continue
+        color = accent if i == int((t * 1.6) % max(1, len(labels))) else (74, 222, 128)
+        draw.rounded_rectangle([x, tile_y + card_h * .30 - tile_h, x + tile_w, tile_y + card_h * .30], radius=max(4, int(w * .012)), fill=tuple(int(c * .34) for c in color), outline=color, width=max(1, int(w * .003)))
+        lf = _fit_text(draw, label.upper(), tile_w - 8, "", max(10, int(h * .018)))
+        lw, lh = _text_size(draw, label.upper(), lf)
+        draw.text((x + (tile_w - lw) / 2, tile_y + card_h * .39), label.upper(), font=lf, fill=(226, 232, 240))
+
+    node_r = max(5, int(w * .012 + pulse * w * .004))
+    draw.ellipse([cx - node_r, top + card_h * .74 - node_r, cx + node_r, top + card_h * .74 + node_r], fill=accent)
+    return img
+
+
+# ----------------------------------------------------- glowing_timeline_chart --
+
+def render_glowing_timeline_chart(scene: dict, frame: int, fps: float,
+                                  size: Tuple[int, int]) -> Image.Image:
+    """Render a neon timeline chart with progressive line draw and active glow."""
+    w, h = size
+    t = frame / fps if fps else 0.0
+    img = Image.new("RGB", (w, h), (8, 11, 20))
+    draw = ImageDraw.Draw(img)
+    _background(draw, w, h, t)
+    accent = _hex_or_rgb(scene.get("accent")) or (168, 85, 247)
+    title = str(scene.get("title") or "Release Timeline")
+    events = scene.get("events") or [
+        {"label": "Plan", "value": 24}, {"label": "Build", "value": 48},
+        {"label": "Test", "value": 72}, {"label": "Ship", "value": 94},
+    ]
+    events = [e if isinstance(e, dict) else {"label": str(e), "value": (i + 1) * 25} for i, e in enumerate(events[:8])]
+    values = [max(0.0, min(100.0, float(e.get("value", (i + 1) * 25)))) for i, e in enumerate(events)]
+    title_font = _load_font(None, max(20, int(h * .052)))
+    tw, _ = _text_size(draw, title, title_font)
+    draw.text(((w - tw) / 2, h * .07), title, font=title_font, fill=(238, 242, 255))
+    x0, x1 = w * .12, w * .90
+    y0, y1 = h * .28, h * .72
+    draw.line((x0, y1, x1, y1), fill=(55, 65, 90), width=max(2, int(w * .004)))
+    points = []
+    for i, value in enumerate(values):
+        x = x0 + (x1 - x0) * (i / max(1, len(values) - 1))
+        y = y1 - (y1 - y0) * value / 100.0
+        points.append((x, y))
+    reveal = _ease_out_cubic(_clamp(t / 1.1))
+    for i in range(1, len(points)):
+        progress = _clamp(reveal * len(points) - i)
+        if progress <= 0:
+            continue
+        ax, ay = points[i - 1]
+        bx, by = points[i]
+        ex, ey = ax + (bx - ax) * min(1.0, progress), ay + (by - ay) * min(1.0, progress)
+        draw.line((ax, ay, ex, ey), fill=tuple(int(c * .28) for c in accent), width=max(8, int(w * .018)))
+        draw.line((ax, ay, ex, ey), fill=accent, width=max(2, int(w * .006)))
+    active = min(len(points) - 1, max(0, int(t * 1.4))) if points else 0
+    for i, (x, y) in enumerate(points):
+        pop = _entry_pop(t, .25 + i * .10)
+        if pop <= 0:
+            continue
+        r = max(5, int(w * (.014 + .008 * (i == active))))
+        glow = tuple(int(c * (.25 + .12 * (i == active))) for c in accent)
+        draw.ellipse((x - r * 2.2, y - r * 2.2, x + r * 2.2, y + r * 2.2), fill=glow)
+        draw.ellipse((x - r, y - r, x + r, y + r), fill=accent if i == active else (226, 232, 240))
+        label = str(events[i].get("label") or f"Step {i + 1}")
+        lf = _fit_text(draw, label, max(60, w * .16), "", max(12, int(h * .026)))
+        lw, _ = _text_size(draw, label, lf)
+        draw.text((x - lw / 2, y + r + h * .025), label, font=lf, fill=(226, 232, 240))
+        value = str(events[i].get("detail") or f"{values[i]:.0f}%")
+        vf = _load_font(None, max(12, int(h * .022)))
+        vw, vh = _text_size(draw, value, vf)
+        draw.text((x - vw / 2, y - r - vh - h * .015), value, font=vf, fill=accent)
     return img
