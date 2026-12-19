@@ -1046,6 +1046,17 @@ def _llm_plan_scenes(
         # HTML 2.5D Card mode — AI generates HTML+CSS+SVG per scene
         if str(viral_context.get("html25d_mode") or "").strip():
             intent_lines += (
+                "===CRITICAL HTML25D OVERRIDE===\n"
+                "IGNORE all visual_mode suggestions above.\n"
+                "For EVERY scene you MUST set visual_mode to exactly: html25d\n"
+                "And you MUST include visual_data with these fields:\n"
+                "  html: a full standalone HTML document (1080x1920px) with glassmorphism card\n"
+                "  css: the CSS styles extracted from the html\n"
+                "  svg: a 1080x400 SVG backdrop with gradient + topic text\n"
+                "The html MUST include window.__setStudioProgress in a requestAnimationFrame loop.\n"
+                "===END OVERRIDE===\n"
+            )
+            intent_lines += (
                 "HTML 2.5D CARD ENGINE ACTIVE: For EVERY scene set `visual_mode: 'html25d'` and populate "
                 "`visual_data.html` with a complete standalone HTML5+CSS3 document that renders a beautiful "
                 "2.5D glassmorphism card at exactly 1080×1920px. The document MUST call "
@@ -1123,6 +1134,18 @@ def _llm_plan_scenes(
     # The same authoritative model list, routing policy and JSON contract are
     # prepended once here and passed unchanged to Gemini/Groq/Claude/etc.
     prompt = provider_neutral_director_prompt(prompt)
+    # HTML 2.5D override: append strict schema instruction at end of prompt
+    if str((viral_context or {}).get("html25d_mode") or "").strip():
+        prompt += (
+            "\n\n===FINAL MANDATORY OVERRIDE FOR HTML 2.5D MODE===\n"
+            "Return JSON where EVERY scene has:\n"
+            "  visual_mode: \"html25d\"\n"
+            "  visual_data.html: complete HTML5 doc 1080x1920px with glassmorphism card\n"
+            "  visual_data.css: card CSS\n"
+            "  visual_data.svg: 1080x400 SVG backdrop\n"
+            "No other visual_mode allowed. This overrides all previous instructions.\n"
+            "=================================================\n"
+        )
     llm_temp = 0.2 if int(variation_run or 0) <= 0 else min(0.75, 0.45 + 0.08 * ((int(variation_run) - 1) % 4))
     raw_llm = _llm_complete(prompt, temperature=llm_temp) if len(inspect.signature(_llm_complete).parameters) >= 2 else _llm_complete(prompt)
     obj = _parse_json_object(raw_llm)
@@ -1563,6 +1586,30 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
         # Re-measure the estimate from the resolved narration so scenes get varied timing.
         words = len([w for w in str(scene.get("narration") or "").split() if any(ch.isalnum() for ch in w)])
         scene["duration"] = round(max(2.0, words / 2.4), 2)
+        # HTML 2.5D: apply html/css/svg from AI response into visual_data and scene
+        _entry_vd = entry.get("visual_data") if isinstance(entry.get("visual_data"), dict) else {}
+        _entry_html = str(_entry_vd.get("html") or entry.get("html") or "").strip()
+        _entry_css  = str(_entry_vd.get("css")  or entry.get("css")  or "").strip()
+        _entry_svg  = str(_entry_vd.get("svg")  or entry.get("svg")  or "").strip()
+        _entry_vm   = str(data.get("visual_mode") or entry.get("visual_mode") or "").strip()
+        if _entry_html or _entry_vm == "html25d":
+            # Store in visual_data for renderer
+            if _entry_html:
+                data["html"] = _entry_html
+            if _entry_css:
+                data["css"] = _entry_css
+            if _entry_svg:
+                data["svg"] = _entry_svg
+            data["visual_mode"] = "html25d"
+            scene["visual_type"] = "web_scene"
+            # Also store in html_card_data for UI 5-tab sub-panel
+            scene["html_card_data"] = {
+                "html":  _entry_html,
+                "css":   _entry_css,
+                "svg":   _entry_svg,
+                "title": str(data.get("title") or "").strip(),
+                "badge": str(scene.get("role") or "content").upper(),
+            }
 
 
 _CREATIVE_CARD_POOL: Tuple[str, ...] = (
