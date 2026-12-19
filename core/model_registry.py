@@ -25,6 +25,12 @@ from .dynamic_3d_models import (
     render_3d_vector_search_pipeline, render_3d_distributed_consensus,
     render_3d_database_transaction, render_3d_observability_trace,
     render_3d_cost_optimization,
+    PROMPT_TO_PRODUCT_HERO_MODEL, INTEGRATION_ECOSYSTEM_HERO_MODEL,
+    LIVE_PRODUCT_DASHBOARD_HERO_MODEL, TRUST_COMPLIANCE_PROOF_HERO_MODEL,
+    SOFT_3D_PRODUCT_STAGE_HERO_MODEL,
+    render_prompt_to_product_hero, render_integration_ecosystem_hero,
+    render_live_product_dashboard_hero, render_trust_compliance_proof_hero,
+    render_soft_3d_product_stage_hero,
 )
 
 from .new_models import (
@@ -77,6 +83,9 @@ NEW_TIMELINE_VISUAL_MODELS: List[str] = [
     BACKUP_RECOVERY_MODEL, ML_TRAINING_PIPELINE_MODEL,
     VECTOR_SEARCH_PIPELINE_MODEL, DISTRIBUTED_CONSENSUS_MODEL,
     DATABASE_TRANSACTION_MODEL, OBSERVABILITY_TRACE_MODEL, COST_OPTIMIZATION_MODEL,
+    PROMPT_TO_PRODUCT_HERO_MODEL, INTEGRATION_ECOSYSTEM_HERO_MODEL,
+    LIVE_PRODUCT_DASHBOARD_HERO_MODEL, TRUST_COMPLIANCE_PROOF_HERO_MODEL,
+    SOFT_3D_PRODUCT_STAGE_HERO_MODEL,
 ]
 
 VISUAL_MODEL_LABELS: Dict[str, str] = {
@@ -151,6 +160,11 @@ VISUAL_MODEL_RENDERERS = {
     DATABASE_TRANSACTION_MODEL: render_3d_database_transaction,
     OBSERVABILITY_TRACE_MODEL: render_3d_observability_trace,
     COST_OPTIMIZATION_MODEL: render_3d_cost_optimization,
+    PROMPT_TO_PRODUCT_HERO_MODEL: render_prompt_to_product_hero,
+    INTEGRATION_ECOSYSTEM_HERO_MODEL: render_integration_ecosystem_hero,
+    LIVE_PRODUCT_DASHBOARD_HERO_MODEL: render_live_product_dashboard_hero,
+    TRUST_COMPLIANCE_PROOF_HERO_MODEL: render_trust_compliance_proof_hero,
+    SOFT_3D_PRODUCT_STAGE_HERO_MODEL: render_soft_3d_product_stage_hero,
 }
 
 

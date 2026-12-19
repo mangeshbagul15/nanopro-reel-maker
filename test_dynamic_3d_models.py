@@ -18,6 +18,9 @@ from core.dynamic_3d_models import (
     render_3d_database_transaction,
     render_3d_observability_trace,
     render_3d_cost_optimization,
+    render_prompt_to_product_hero, render_integration_ecosystem_hero,
+    render_live_product_dashboard_hero, render_trust_compliance_proof_hero,
+    render_soft_3d_product_stage_hero,
 )
 from core.model_registry import render_new_visual_model, VISUAL_MODEL_RENDERERS
 
@@ -39,6 +42,11 @@ MODELS = {
     "3d_database_transaction": render_3d_database_transaction,
     "3d_observability_trace": render_3d_observability_trace,
     "3d_cost_optimization": render_3d_cost_optimization,
+    "prompt_to_product_hero": render_prompt_to_product_hero,
+    "integration_ecosystem_hero": render_integration_ecosystem_hero,
+    "live_product_dashboard_hero": render_live_product_dashboard_hero,
+    "trust_compliance_proof_hero": render_trust_compliance_proof_hero,
+    "soft_3d_product_stage_hero": render_soft_3d_product_stage_hero,
 }
 
 

@@ -1080,8 +1080,8 @@ def _llm_plan_scenes(
         "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
         "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
         "- hero_card_plugin: OPTIONAL object {renderer_id, slots}; choose a discovered adapter only when it best explains this exact scene, vary selection scene-by-scene, and populate slots matching that adapter's input_schema. The local semantic planner will safely repair omitted choices, so never invent renderer IDs.\n"
-        "- 3D dynamic models are generic visual templates; fill scene-specific nodes, edges, labels, status, metrics and narration from ANY topic. Use 3d_microservices_mesh for connected components/services; 3d_kubernetes_cluster for cluster/node/pod hierarchy; 3d_api_request_journey for request hops; 3d_deployment_rolling for progressive version rollout; 3d_failure_cascade for cause-to-impact chains; 3d_ai_agent_workflow for agent/tool/input/output steps. Never hard-code example domain labels. "
-        "- visual_mode: Vary visual cards across scenes (NEVER use the same visual_mode twice in adjacent scenes). Use modern full-canvas cards freely: 'mobile_app_mockup' (phone UI/live order feed), 'chat_thread' (Q&A/Slack/interview dialogue), 'pr_diff_card' (Git PR +/- diff), 'mcq_quiz_card' (A/B/C/D quiz check), 'prompt_agent_card' (Prompt -> Tool -> Output), 'kpi_glass_card' (2x2 frosted KPI sparkline tiles), 'notification_stack' (stacked 3D alert toasts), 'iam_security_matrix' (RBAC allow/deny & PII lock), 'api_request_card' (POST /v1 -> 200 OK JSON), 'roadmap_timeline' (vertical CI/CD milestone rail), 'flashcard_flip' (Myth vs Truth card), 'scoreboard_leaderboard' (ranked #1/#2/#3 leaderboard), 'pie_donut_chart' (percentages, market share, distribution, ratios), 'network_graph' (services, APIs, dependencies, integrations, mesh), 'isometric_3d_card' (layered systems, stacks, platforms, depth), 'glowing_timeline_chart' (milestones, releases, phases, progress over time), 'terminal_typing' (CLI commands and live logs), 'git_branch_flow' (branches, commits, merges, CI/CD), 'data_pipeline_3d' (source-to-warehouse stages), 'heatmap_grid' (errors, density, usage intensity), 'database_schema_3d' (tables, keys, relationships), 'security_lock_matrix' (RBAC, access policy, PII controls), '3d_microservices_mesh' (any connected entities), '3d_kubernetes_cluster' (any grouped hierarchy), '3d_api_request_journey' (any request/transaction path), '3d_deployment_rolling' (any staged rollout), '3d_failure_cascade' (any cause-impact chain), '3d_ai_agent_workflow' (any actor/tool/process workflow), plus 'file_transfer', 'laptop_demo', 'before_after_slider', 'bento_grid', 'marker_draw', 'tunnel_helix', 'extrude_stat', 'page_scroll', 'browser_highlight', 'code_snippet', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'sql_table', 'venn', 'tree', 'funnel', 'mistake_diff'."
+        "- 3D dynamic models are generic visual templates; fill scene-specific nodes, edges, labels, status, metrics and narration from ANY topic. Use 3d_microservices_mesh for connected components/services; 3d_kubernetes_cluster for cluster/node/pod hierarchy; 3d_api_request_journey for request hops; 3d_deployment_rolling for progressive version rollout; 3d_failure_cascade for cause-to-impact chains; 3d_ai_agent_workflow for agent/tool/input/output steps; prompt_to_product_hero for prompt→live output; integration_ecosystem_hero for connected platforms; live_product_dashboard_hero for live metrics; trust_compliance_proof_hero for RBAC/PII/compliance proof; soft_3d_product_stage_hero for floating product panels. Never hard-code example domain labels. "
+        "- visual_mode: Vary visual cards across scenes (NEVER use the same visual_mode twice in adjacent scenes). Use modern full-canvas cards freely: 'mobile_app_mockup' (phone UI/live order feed), 'chat_thread' (Q&A/Slack/interview dialogue), 'pr_diff_card' (Git PR +/- diff), 'mcq_quiz_card' (A/B/C/D quiz check), 'prompt_agent_card' (Prompt -> Tool -> Output), 'kpi_glass_card' (2x2 frosted KPI sparkline tiles), 'notification_stack' (stacked 3D alert toasts), 'iam_security_matrix' (RBAC allow/deny & PII lock), 'api_request_card' (POST /v1 -> 200 OK JSON), 'roadmap_timeline' (vertical CI/CD milestone rail), 'flashcard_flip' (Myth vs Truth card), 'scoreboard_leaderboard' (ranked #1/#2/#3 leaderboard), 'pie_donut_chart' (percentages, market share, distribution, ratios), 'network_graph' (services, APIs, dependencies, integrations, mesh), 'isometric_3d_card' (layered systems, stacks, platforms, depth), 'glowing_timeline_chart' (milestones, releases, phases, progress over time), 'terminal_typing' (CLI commands and live logs), 'git_branch_flow' (branches, commits, merges, CI/CD), 'data_pipeline_3d' (source-to-warehouse stages), 'heatmap_grid' (errors, density, usage intensity), 'database_schema_3d' (tables, keys, relationships), 'security_lock_matrix' (RBAC, access policy, PII controls), '3d_microservices_mesh' (any connected entities), '3d_kubernetes_cluster' (any grouped hierarchy), '3d_api_request_journey' (any request/transaction path), '3d_deployment_rolling' (any staged rollout), '3d_failure_cascade' (any cause-impact chain), '3d_ai_agent_workflow' (any actor/tool/process workflow), 'prompt_to_product_hero' (prompt → live output), 'integration_ecosystem_hero' (connected platforms), 'live_product_dashboard_hero' (live metrics), 'trust_compliance_proof_hero' (RBAC/PII/compliance), 'soft_3d_product_stage_hero' (floating product panels), plus 'file_transfer', 'laptop_demo', 'before_after_slider', 'bento_grid', 'marker_draw', 'tunnel_helix', 'extrude_stat', 'page_scroll', 'browser_highlight', 'code_snippet', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'sql_table', 'venn', 'tree', 'funnel', 'mistake_diff'."
         + length_rule + narration_rule + "\n"
         "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
         "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
@@ -1567,6 +1567,11 @@ _CREATIVE_CARD_POOL: Tuple[str, ...] = (
     "3d_deployment_rolling",
     "3d_failure_cascade",
     "3d_ai_agent_workflow",
+    "prompt_to_product_hero",
+    "integration_ecosystem_hero",
+    "live_product_dashboard_hero",
+    "trust_compliance_proof_hero",
+    "soft_3d_product_stage_hero",
     "file_transfer",
     "bento_grid",
     "laptop_demo",
@@ -1744,6 +1749,11 @@ def _resolve_meaning_visuals(
         is_3d_deployment_rolling = bool(re.search(r"\b(rolling deployment|rollout|blue.?green deployment|canary release|zero.?downtime deploy)\b", probe)) and not is_star_structure
         is_3d_failure_cascade = bool(re.search(r"\b(failure cascade|cascading failure|blast radius|service outage|incident propagation|dependency failure)\b", probe)) and not is_star_structure
         is_3d_ai_agent_workflow = bool(re.search(r"\b(agent workflow|ai agent|tool.?using agent|agentic workflow|agent tool call)\b", probe)) and not is_star_structure
+        is_prompt_to_product_hero = bool(re.search(r"\b(prompt engineering|prompt to product|code generation|prompt.{0,20}(?:live )?output)\b", probe)) and not is_star_structure
+        is_integration_ecosystem_hero = bool(re.search(r"\b(integration ecosystem|connected platforms?|aws.{0,30}(?:snowflake|airflow|mcp|api)|(?:aws|snowflake|airflow|mcp) integrations?)\b", probe)) and not is_star_structure
+        is_live_product_dashboard_hero = bool(re.search(r"\b(live product dashboard|snowflake credits?|analytics dashboard|observability dashboard|dashboard metrics?)\b", probe)) and not is_star_structure
+        is_trust_compliance_proof_hero = bool(re.search(r"\b(trust and compliance|security proof|rbac.{0,25}pii|pii masking|bfsi|compliance proof)\b", probe)) and not is_star_structure
+        is_soft_3d_product_stage_hero = bool(re.search(r"\b(soft 3d|2\.5d|floating panels?|product stage|3d product hero)\b", probe)) and not is_star_structure
         is_3d_microservices_mesh = bool(re.search(r"\b(microservices? mesh|service mesh|microservice architecture|distributed services)\b", probe)) and not is_star_structure
 
         # Central scene-intent router runs after high-confidence domain locks are known.
@@ -1804,6 +1814,16 @@ def _resolve_meaning_visuals(
                 inferred = "3d_failure_cascade"
             elif is_3d_ai_agent_workflow and prev_vm != "3d_ai_agent_workflow":
                 inferred = "3d_ai_agent_workflow"
+            elif is_prompt_to_product_hero and prev_vm != "prompt_to_product_hero":
+                inferred = "prompt_to_product_hero"
+            elif is_integration_ecosystem_hero and prev_vm != "integration_ecosystem_hero":
+                inferred = "integration_ecosystem_hero"
+            elif is_live_product_dashboard_hero and prev_vm != "live_product_dashboard_hero":
+                inferred = "live_product_dashboard_hero"
+            elif is_trust_compliance_proof_hero and prev_vm != "trust_compliance_proof_hero":
+                inferred = "trust_compliance_proof_hero"
+            elif is_soft_3d_product_stage_hero and prev_vm != "soft_3d_product_stage_hero":
+                inferred = "soft_3d_product_stage_hero"
             elif is_3d_microservices_mesh and prev_vm != "3d_microservices_mesh":
                 inferred = "3d_microservices_mesh"
             elif is_before_after and prev_vm != "before_after_slider":
@@ -1929,6 +1949,11 @@ def _resolve_meaning_visuals(
                 (is_3d_deployment_rolling, "3d_deployment_rolling"),
                 (is_3d_failure_cascade, "3d_failure_cascade"),
                 (is_3d_ai_agent_workflow, "3d_ai_agent_workflow"),
+                (is_prompt_to_product_hero, "prompt_to_product_hero"),
+                (is_integration_ecosystem_hero, "integration_ecosystem_hero"),
+                (is_live_product_dashboard_hero, "live_product_dashboard_hero"),
+                (is_trust_compliance_proof_hero, "trust_compliance_proof_hero"),
+                (is_soft_3d_product_stage_hero, "soft_3d_product_stage_hero"),
                 (is_3d_microservices_mesh, "3d_microservices_mesh"),
                 (is_network_graph, "network_graph"),
                 (is_isometric_3d, "isometric_3d_card"),

@@ -27,6 +27,11 @@ DISTRIBUTED_CONSENSUS_MODEL = "3d_distributed_consensus"
 DATABASE_TRANSACTION_MODEL = "3d_database_transaction"
 OBSERVABILITY_TRACE_MODEL = "3d_observability_trace"
 COST_OPTIMIZATION_MODEL = "3d_cost_optimization"
+PROMPT_TO_PRODUCT_HERO_MODEL = "prompt_to_product_hero"
+INTEGRATION_ECOSYSTEM_HERO_MODEL = "integration_ecosystem_hero"
+LIVE_PRODUCT_DASHBOARD_HERO_MODEL = "live_product_dashboard_hero"
+TRUST_COMPLIANCE_PROOF_HERO_MODEL = "trust_compliance_proof_hero"
+SOFT_3D_PRODUCT_STAGE_HERO_MODEL = "soft_3d_product_stage_hero"
 
 PALETTES = {
     MICROSERVICES_MESH_MODEL: (56, 189, 248),
@@ -45,6 +50,11 @@ PALETTES = {
     DATABASE_TRANSACTION_MODEL: (96, 165, 250),
     OBSERVABILITY_TRACE_MODEL: (52, 211, 153),
     COST_OPTIMIZATION_MODEL: (251, 146, 60),
+    PROMPT_TO_PRODUCT_HERO_MODEL: (192, 132, 252),
+    INTEGRATION_ECOSYSTEM_HERO_MODEL: (45, 212, 191),
+    LIVE_PRODUCT_DASHBOARD_HERO_MODEL: (56, 189, 248),
+    TRUST_COMPLIANCE_PROOF_HERO_MODEL: (96, 165, 250),
+    SOFT_3D_PRODUCT_STAGE_HERO_MODEL: (251, 191, 36),
 }
 
 
@@ -552,4 +562,85 @@ def render_3d_cost_optimization(scene, frame, fps, size):
     savings=scene.get("projected_savings") or scene.get("savings")
     summary=" · ".join(x for x in (f"Spend {total}" if total is not None else "",f"Savings {savings}" if savings is not None else "") if x)
     d.text((w*.5,h*.82),_text(summary or scene.get("optimization_target") or "Spend · utilization · savings"),anchor="mm",font=_font(max(9,int(h*.013)),True),fill=accent)
+    return _finish(img,d,scene,accent,w,h)
+
+
+# Product hero layouts are deliberately distinct from the infrastructure cards above.
+def render_prompt_to_product_hero(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, PROMPT_TO_PRODUCT_HERO_MODEL)
+    ns = _nodes(scene)[:5]
+    prompt = _text(scene.get("prompt") or scene.get("input") or scene.get("code") or (ns[0]["label"] if ns else "Prompt"), "Prompt")
+    output = _text(scene.get("output") or scene.get("result") or (ns[-1]["label"] if ns else "Live output"), "Live output")
+    d.rounded_rectangle((w*.10, h*.27, w*.90, h*.46), radius=max(8, int(h*.02)), fill=(17, 27, 48), outline=accent, width=max(2, int(w*.003)))
+    d.text((w*.14, h*.31), "PROMPT", font=_font(max(9, int(h*.013)), True), fill=accent)
+    d.text((w*.14, h*.375), prompt[:62], font=_font(max(12, int(h*.019)), True), fill=(241,245,249))
+    d.line((w*.50, h*.49, w*.50, h*.59), fill=tuple(int(c*.55) for c in accent), width=max(2, int(w*.003)))
+    pulse = (t*.55) % 1.0
+    py = h*.49 + h*.10*pulse
+    d.ellipse((w*.50-w*.012, py-w*.012, w*.50+w*.012, py+w*.012), fill=accent)
+    d.rounded_rectangle((w*.10, h*.60, w*.90, h*.78), radius=max(8, int(h*.02)), fill=(10, 32, 39), outline=(74,222,128), width=max(2, int(w*.003)))
+    d.text((w*.14, h*.64), "LIVE OUTPUT", font=_font(max(9, int(h*.013)), True), fill=(74,222,128))
+    d.text((w*.14, h*.70), output[:62], font=_font(max(12, int(h*.019)), True), fill=(241,245,249))
+    if ns:
+        d.text((w*.10, h*.82), " · ".join(n["label"] for n in ns[:3])[:70], font=_font(max(8, int(h*.011))), fill=(148,163,184))
+    return _finish(img, d, scene, accent, w, h)
+
+def render_integration_ecosystem_hero(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, INTEGRATION_ECOSYSTEM_HERO_MODEL)
+    ns = _nodes(scene)[:8]; n = len(ns); cx, cy = w*.5, h*.52
+    hub = _text(scene.get("hub") or scene.get("platform") or scene.get("title"), "Platform")
+    d.ellipse((cx-w*.105, cy-h*.07, cx+w*.105, cy+h*.07), fill=tuple(int(c*.30) for c in accent), outline=accent, width=max(2, int(w*.003)))
+    d.text((cx, cy), hub, anchor="mm", font=_font(max(9, int(h*.014)), True), fill=(241,245,249))
+    pts=[]
+    for i, node in enumerate(ns):
+        ang = -math.pi/2 + 2*math.pi*i/n; x, y = cx+w*.32*math.cos(ang), cy+h*.22*math.sin(ang); pts.append((x,y))
+        d.line((cx,cy,x,y), fill=tuple(int(c*.45) for c in accent), width=max(2,int(w*.002)))
+        q=(t*.38+i*.19)%1.0; px,py=cx+(x-cx)*q,cy+(y-cy)*q
+        d.ellipse((px-w*.009,py-w*.009,px+w*.009,py+w*.009), fill=accent)
+    for i,(node,(x,y)) in enumerate(zip(ns,pts)):
+        _iso_card(d,x,y,w*.20,h*.075,node["label"],node.get("protocol") or node.get("status") or node.get("role", ""),accent,i==int(t*1.5)%n)
+    d.text((w*.10,h*.80), _text(scene.get("integration_status") or scene.get("takeaway"), "Connected integrations · live data flow"), font=_font(max(9,int(h*.013)),True), fill=accent)
+    return _finish(img,d,scene,accent,w,h)
+
+def render_live_product_dashboard_hero(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, LIVE_PRODUCT_DASHBOARD_HERO_MODEL)
+    metrics = scene.get("metrics") if isinstance(scene.get("metrics"), list) else []
+    if not metrics:
+        metrics = [{"label": n["label"], "value": n.get("value") or n.get("metric") or n.get("status", "—")} for n in _nodes(scene)[:4]]
+    metrics = metrics[:6]
+    cols = 2; rows = math.ceil(len(metrics)/cols)
+    for i, metric in enumerate(metrics):
+        r,c=divmod(i,cols); x0=w*(.10+c*.42); y0=h*(.28+r*.18); x1=x0+w*.34; y1=y0+h*.13
+        active=i==int(t*1.3)%len(metrics); col=accent if active else tuple(int(v*.65) for v in accent)
+        d.rounded_rectangle((x0,y0,x1,y1),radius=max(7,int(h*.018)),fill=(13,27,45),outline=col,width=max(1,int(w*.002)))
+        d.text((x0+w*.025,y0+h*.035),_text(metric.get("label"),"Metric"),font=_font(max(8,int(h*.011)),True),fill=(148,163,184))
+        d.text((x0+w*.025,y0+h*.086),_text(metric.get("value") or metric.get("display") or metric.get("status"),"—")[:18],font=_font(max(13,int(h*.021)),True),fill=col)
+        d.line((x0+w*.19,y0+h*.096,x1-w*.025,y0+h*.096),fill=tuple(int(v*.35) for v in col),width=max(2,int(w*.003)))
+        d.line((x0+w*.19,y0+h*.096,x0+w*.19+(x1-x0-w*.215)*((t*.2+i*.13)%1),y0+h*.096),fill=col,width=max(2,int(w*.003)))
+    d.text((w*.10,h*.81),_text(scene.get("dashboard_status") or scene.get("status") or scene.get("takeaway"),"Live product telemetry"),font=_font(max(9,int(h*.013)),True),fill=accent)
+    return _finish(img,d,scene,accent,w,h)
+
+def render_trust_compliance_proof_hero(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, TRUST_COMPLIANCE_PROOF_HERO_MODEL)
+    ns=_nodes(scene)[:6]; checks=scene.get("checks") or scene.get("controls") or ns
+    d.rounded_rectangle((w*.10,h*.27,w*.90,h*.78),radius=max(10,int(h*.025)),fill=(11,24,42),outline=accent,width=max(2,int(w*.003)))
+    d.text((w*.15,h*.32),_text(scene.get("framework") or scene.get("compliance") or scene.get("title"),"Trust & compliance"),font=_font(max(12,int(h*.018)),True),fill=(241,245,249))
+    for i,item in enumerate(checks[:5]):
+        label=_text(item.get("label") if isinstance(item,Mapping) else item,"Control")
+        status=_text(item.get("status") or item.get("result") or item.get("role") if isinstance(item,Mapping) else "VERIFIED","VERIFIED")
+        y=h*(.40+i*.075); good=not any(k in status.lower() for k in ("fail","deny","risk","open")); col=(74,222,128) if good else (248,113,113)
+        d.ellipse((w*.15,y-w*.012,w*.15+w*.024,y+w*.012),fill=col)
+        d.text((w*.20,y),label,anchor="lm",font=_font(max(9,int(h*.013)),True),fill=(226,232,240))
+        d.text((w*.84,y),status[:16],anchor="rm",font=_font(max(8,int(h*.011)),True),fill=col)
+    return _finish(img,d,scene,accent,w,h)
+
+def render_soft_3d_product_stage_hero(scene, frame, fps, size):
+    img,d,w,h,accent,t=_canvas(scene,frame,fps,size,SOFT_3D_PRODUCT_STAGE_HERO_MODEL)
+    ns=_nodes(scene)[:6]; n=len(ns); cx,cy=w*.5,h*.57
+    d.ellipse((w*.14,h*.70,w*.86,h*.84),fill=(20,28,45),outline=tuple(int(c*.55) for c in accent),width=max(2,int(w*.003)))
+    for i,node in enumerate(ns):
+        ang=-math.pi/2+2*math.pi*i/n; x=cx+w*.28*math.cos(ang); y=cy+h*.20*math.sin(ang)
+        bob=h*.012*math.sin(t*1.8+i); _iso_card(d,x,y+bob,w*.22,h*.09,node["label"],node.get("status") or node.get("metric") or node.get("role", ""),accent,i==int(t*1.4)%n)
+    d.ellipse((cx-w*.09,cy-h*.06,cx+w*.09,cy+h*.06),fill=tuple(int(c*.34) for c in accent),outline=accent,width=max(2,int(w*.003)))
+    d.text((cx,cy),_text(scene.get("product") or scene.get("title"),"Product"),anchor="mm",font=_font(max(10,int(h*.015)),True),fill=(241,245,249))
     return _finish(img,d,scene,accent,w,h)

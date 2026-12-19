@@ -4026,6 +4026,11 @@ def _render_topic_stage(
     is_3d_deployment_rolling = visual_mode == "3d_deployment_rolling"
     is_3d_failure_cascade = visual_mode == "3d_failure_cascade"
     is_3d_ai_agent_workflow = visual_mode == "3d_ai_agent_workflow"
+    is_prompt_to_product_hero = visual_mode == "prompt_to_product_hero"
+    is_integration_ecosystem_hero = visual_mode == "integration_ecosystem_hero"
+    is_live_product_dashboard_hero = visual_mode == "live_product_dashboard_hero"
+    is_trust_compliance_proof_hero = visual_mode == "trust_compliance_proof_hero"
+    is_soft_3d_product_stage_hero = visual_mode == "soft_3d_product_stage_hero"
     # Public repository cards are support/fallback assets only. A native
     # NanoPro layout, archetype, or direct hero-card contract always owns the
     # canvas even if an old blueprint carries public_hero_* mode.
@@ -4050,6 +4055,8 @@ def _render_topic_stage(
         is_split_screen_3d_compare, is_public_hero, is_3d_microservices_mesh,
         is_3d_kubernetes_cluster, is_3d_api_request_journey,
         is_3d_deployment_rolling, is_3d_failure_cascade, is_3d_ai_agent_workflow,
+        is_prompt_to_product_hero, is_integration_ecosystem_hero, is_live_product_dashboard_hero,
+        is_trust_compliance_proof_hero, is_soft_3d_product_stage_hero,
     ))
     is_funnel = visual_mode in {"funnel", "gauge"} or (
         visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not is_before_after_slider and not is_marker_draw and not is_bento_grid and not is_tunnel_helix and not is_browser_highlight and not is_extrude_stat and not _any_new_modern_card
@@ -4256,7 +4263,10 @@ def _render_topic_stage(
           or is_3d_git_universe or is_split_screen_3d_compare
           or is_3d_microservices_mesh or is_3d_kubernetes_cluster
           or is_3d_api_request_journey or is_3d_deployment_rolling
-          or is_3d_failure_cascade or is_3d_ai_agent_workflow):
+          or is_3d_failure_cascade or is_3d_ai_agent_workflow
+          or is_prompt_to_product_hero or is_integration_ecosystem_hero
+          or is_live_product_dashboard_hero or is_trust_compliance_proof_hero
+          or is_soft_3d_product_stage_hero):
         # These renderers own the full canvas and intentionally bypass the
         # generic card shell. Keep the same normalized 30 fps clock used by
         # the rest of the topic renderer so their entrance animations remain

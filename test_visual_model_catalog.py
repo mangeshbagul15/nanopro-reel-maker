@@ -11,8 +11,8 @@ from core.new_nanopro_flow import _resolve_meaning_visuals
 
 
 def test_streamlit_and_unified_registry_have_all_74_same_visual_models():
-    assert len(VISUAL_MODEL_IDS) == 74
-    assert len(TIMELINE_VISUAL_MODELS) == 75  # includes the Auto control
+    assert len(VISUAL_MODEL_IDS) == 79
+    assert len(TIMELINE_VISUAL_MODELS) == 80  # includes the Auto control
     assert TIMELINE_VISUAL_MODELS[0] == "auto"
     assert set(TIMELINE_VISUAL_MODELS[1:]) == set(VISUAL_MODEL_IDS)
     assert set(VISUAL_MODEL_REGISTRY) == set(VISUAL_MODEL_IDS)
@@ -37,6 +37,11 @@ def test_intent_and_semantics_route_to_specific_models():
         ({"title": "ACID database transaction with row locks"}, "3d_database_transaction"),
         ({"title": "OpenTelemetry distributed trace spans"}, "3d_observability_trace"),
         ({"title": "FinOps cloud spend and cost optimization"}, "3d_cost_optimization"),
+        ({"title": "Prompt engineering to live output code generation"}, "prompt_to_product_hero"),
+        ({"title": "AWS, Snowflake, Airflow and MCP integration ecosystem"}, "integration_ecosystem_hero"),
+        ({"title": "Live Snowflake credits analytics dashboard metrics"}, "live_product_dashboard_hero"),
+        ({"title": "BFSI RBAC and PII masking compliance proof"}, "trust_compliance_proof_hero"),
+        ({"title": "2.5D product stage with floating panels"}, "soft_3d_product_stage_hero"),
         ({"scene_intent": "comparison"}, "side_by_side_vs"),
     ]
     for scene, expected in cases:
@@ -69,7 +74,7 @@ def test_every_model_has_sanitized_payload_and_bad_graphs_get_fallback():
         assert len({node["id"] for node in normalized["nodes"]}) == len(normalized["nodes"])
         assert all(edge["from"] in {n["id"] for n in normalized["nodes"]} for edge in normalized["edges"])
         assert len(normalized["metrics"]) == 1
-    for model in ("network_graph", "3d_microservices_mesh", "3d_kubernetes_cluster", "3d_api_request_journey", "3d_deployment_rolling", "3d_failure_cascade", "3d_ai_agent_workflow", "3d_event_stream", "3d_authentication_flow", "3d_cache_hierarchy", "3d_backup_recovery", "3d_ml_training_pipeline", "3d_vector_search_pipeline", "3d_distributed_consensus", "3d_database_transaction", "3d_observability_trace", "3d_cost_optimization"):
+    for model in ("network_graph", "prompt_to_product_hero", "integration_ecosystem_hero", "trust_compliance_proof_hero", "soft_3d_product_stage_hero", "3d_microservices_mesh", "3d_kubernetes_cluster", "3d_api_request_journey", "3d_deployment_rolling", "3d_failure_cascade", "3d_ai_agent_workflow", "3d_event_stream", "3d_authentication_flow", "3d_cache_hierarchy", "3d_backup_recovery", "3d_ml_training_pipeline", "3d_vector_search_pipeline", "3d_distributed_consensus", "3d_database_transaction", "3d_observability_trace", "3d_cost_optimization"):
         normalized = validate_visual_payload(model, {"title": "Water cycle"})
         assert normalized["_visual_validation"]["fallback_used"]
         assert normalized["edges"]
