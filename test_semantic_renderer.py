@@ -418,6 +418,37 @@ def test_full_canvas_missing_adapter_uses_native_card_fallback(monkeypatch):
     assert len(seen["labels"]) >= 2
 
 
+def test_full_canvas_card_keeps_its_original_title_without_duplicate_header(monkeypatch):
+    from core import model_registry
+    from core.new_nanopro_renderer import _topic_canvas
+
+    monkeypatch.setattr(
+        model_registry,
+        "render_new_visual_model",
+        lambda model, scene, frame, fps, size: Image.new("RGBA", size, (9, 14, 24, 255)),
+    )
+
+    def render(title, subtitle):
+        return _topic_canvas({
+            "title": title,
+            "narration": "Window functions preserve detail.",
+            "visual_data": {
+                "topic": "SQL window functions",
+                "title": title,
+                "subtitle": subtitle,
+                "visual_mode": "terminal_typing",
+                "layout": "pipeline",
+                "archetype": "pipeline",
+                "blocks": [{"label": "Partition"}, {"label": "Order"}, {"label": "Rank"}],
+            },
+        }, 0.5, 1, 4, 360, 640)
+
+    first = render("Gaps & Islands Logic", "Subtract row numbers from dates")
+    second = render("Gaps and Islands Logic", "Group uninterrupted dates")
+    header = (0, int(640 * 0.08), 360, int(640 * 0.17))
+    assert ImageChops.difference(first.crop(header), second.crop(header)).getbbox() is None
+
+
 def test_six_reference_video_cards_animate_cleanly():
     base_pal = ["#060912", "#0f172a", "#38bdf8", "#a855f7", "#34d399"]
     modes = (
@@ -480,7 +511,6 @@ def test_brand_and_hardware_object_badges_resolve_and_render_inside_cards():
     }
     im = _topic_canvas(sc, 0.54, 1, 4, 540, 960)
     assert im.mode == "RGB" and im.getbbox() is not None
-
 
 
 

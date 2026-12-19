@@ -4305,6 +4305,9 @@ def _render_topic_stage(
             model_img = None
         if model_img is not None:
             img = model_img.convert("RGBA")
+            # Full-canvas models draw their own headline; mark this so the
+            # shared scene header below does not stamp a second title over it.
+            vd["_full_canvas_visual_rendered"] = True
         else:
             # A missing optional adapter must not silently leave only the
             # background/title on screen. Reuse the stable native node card.
@@ -4982,11 +4985,12 @@ def _render_topic_stage(
         title_font = tf
         if d.textlength(title, font=tf) <= title_avail:
             break
-    d.text((inner, int(height * .092)), _fit_pixels(d, title, title_font, title_avail, 48), font=title_font, fill=white)
-    if subtitle:
-        subtitle_font = font(max(15, int(width * .0165)))
-        sub_col = _blend(muted, white, 0.72)
-        d.text((inner, int(height * .146)), _fit_pixels(d, subtitle, subtitle_font, title_avail, 52), font=subtitle_font, fill=sub_col)
+    if not vd.get("_full_canvas_visual_rendered"):
+        d.text((inner, int(height * .092)), _fit_pixels(d, title, title_font, title_avail, 48), font=title_font, fill=white)
+        if subtitle:
+            subtitle_font = font(max(15, int(width * .0165)))
+            sub_col = _blend(muted, white, 0.72)
+            d.text((inner, int(height * .146)), _fit_pixels(d, subtitle, subtitle_font, title_avail, 52), font=subtitle_font, fill=sub_col)
 
     if vd.get("brand_icon") and not vd.get("public_brand_icon_svg") and archetype != "hero_alert_card":
         brand_size = max(18, int(width * .028))
