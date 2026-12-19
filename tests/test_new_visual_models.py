@@ -99,15 +99,18 @@ def test_3d_pipeline_flow_accepts_camera_and_lighting_controls():
 
 
 def test_streamlit_dropdown_contains_new_models_and_labels():
-    source = (Path(__file__).resolve().parents[1] / "studio_v24.py").read_text(encoding="utf-8")
-    assert '"pie_donut_chart"' in source
-    assert '"network_graph"' in source
-    assert '"Pie / Donut Chart"' in source
-    assert '"Network Graph"' in source
-    assert '"isometric_3d_card"' in source
-    assert '"glowing_timeline_chart"' in source
-    for mode in ("terminal_typing", "git_branch_flow", "data_pipeline_3d", "heatmap_grid", "database_schema_3d", "security_lock_matrix", "3d_pipeline_flow", "3d_database_explorer", "isometric_3d_architecture", "holographic_terminal", "3d_security_command_center", "orbiting_3d_system", "3d_git_universe", "split_screen_3d_compare"):
-        assert f'"{mode}"' in source
+    from core.visual_model_catalog import TIMELINE_VISUAL_MODEL_LABELS, TIMELINE_VISUAL_MODELS
+
+    for mode in ("pie_donut_chart", "network_graph", "isometric_3d_card", "glowing_timeline_chart",
+                 "terminal_typing", "git_branch_flow", "data_pipeline_3d", "heatmap_grid",
+                 "database_schema_3d", "security_lock_matrix", "3d_pipeline_flow",
+                 "3d_database_explorer", "isometric_3d_architecture", "holographic_terminal",
+                 "3d_security_command_center", "orbiting_3d_system", "3d_git_universe",
+                 "split_screen_3d_compare", "realtime_backpressure_river",
+                 "incident_timeline_reconstruction", "privacy_redaction_pipeline",
+                 "model_evaluation_rubric"):
+        assert mode in TIMELINE_VISUAL_MODELS
+        assert TIMELINE_VISUAL_MODEL_LABELS.get(mode)
 
 
 def test_ai_director_source_contains_new_modes_in_schema_and_pool():

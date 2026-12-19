@@ -29,6 +29,8 @@ from core.dynamic_3d_models import (
     render_state_machine_transition, render_queue_worker_flow, render_fanout_fanin_dag,
     render_agent_plan_execution, render_rag_grounding_chain, render_data_contract_validation,
     render_dependency_impact_blast_radius, render_deployment_progressive_delivery,
+    render_realtime_backpressure_river, render_incident_timeline_reconstruction,
+    render_privacy_redaction_pipeline, render_model_evaluation_rubric,
 )
 from core.model_registry import render_new_visual_model, VISUAL_MODEL_RENDERERS
 
@@ -77,6 +79,10 @@ MODELS = {
     "data_contract_validation": render_data_contract_validation,
     "dependency_impact_blast_radius": render_dependency_impact_blast_radius,
     "deployment_progressive_delivery": render_deployment_progressive_delivery,
+    "realtime_backpressure_river": render_realtime_backpressure_river,
+    "incident_timeline_reconstruction": render_incident_timeline_reconstruction,
+    "privacy_redaction_pipeline": render_privacy_redaction_pipeline,
+    "model_evaluation_rubric": render_model_evaluation_rubric,
 }
 
 

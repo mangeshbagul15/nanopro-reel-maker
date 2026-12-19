@@ -47,6 +47,10 @@ from .dynamic_3d_models import (
     render_state_machine_transition, render_queue_worker_flow, render_fanout_fanin_dag,
     render_agent_plan_execution, render_rag_grounding_chain, render_data_contract_validation,
     render_dependency_impact_blast_radius, render_deployment_progressive_delivery,
+    REALTIME_BACKPRESSURE_RIVER_MODEL, INCIDENT_TIMELINE_RECONSTRUCTION_MODEL,
+    PRIVACY_REDACTION_PIPELINE_MODEL, MODEL_EVALUATION_RUBRIC_MODEL,
+    render_realtime_backpressure_river, render_incident_timeline_reconstruction,
+    render_privacy_redaction_pipeline, render_model_evaluation_rubric,
 )
 
 from .new_models import (
@@ -110,6 +114,8 @@ NEW_TIMELINE_VISUAL_MODELS: List[str] = [
     STATE_MACHINE_TRANSITION_MODEL, QUEUE_WORKER_FLOW_MODEL, FANOUT_FANIN_DAG_MODEL,
     AGENT_PLAN_EXECUTION_MODEL, RAG_GROUNDING_CHAIN_MODEL, DATA_CONTRACT_VALIDATION_MODEL,
     DEPENDENCY_IMPACT_BLAST_RADIUS_MODEL, DEPLOYMENT_PROGRESSIVE_DELIVERY_MODEL,
+    REALTIME_BACKPRESSURE_RIVER_MODEL, INCIDENT_TIMELINE_RECONSTRUCTION_MODEL,
+    PRIVACY_REDACTION_PIPELINE_MODEL, MODEL_EVALUATION_RUBRIC_MODEL,
 ]
 
 VISUAL_MODEL_LABELS: Dict[str, str] = {
@@ -211,6 +217,10 @@ VISUAL_MODEL_RENDERERS = {
     DATA_CONTRACT_VALIDATION_MODEL: render_data_contract_validation,
     DEPENDENCY_IMPACT_BLAST_RADIUS_MODEL: render_dependency_impact_blast_radius,
     DEPLOYMENT_PROGRESSIVE_DELIVERY_MODEL: render_deployment_progressive_delivery,
+    REALTIME_BACKPRESSURE_RIVER_MODEL: render_realtime_backpressure_river,
+    INCIDENT_TIMELINE_RECONSTRUCTION_MODEL: render_incident_timeline_reconstruction,
+    PRIVACY_REDACTION_PIPELINE_MODEL: render_privacy_redaction_pipeline,
+    MODEL_EVALUATION_RUBRIC_MODEL: render_model_evaluation_rubric,
 }
 
 

@@ -54,6 +54,10 @@ RAG_GROUNDING_CHAIN_MODEL = "rag_grounding_chain"
 DATA_CONTRACT_VALIDATION_MODEL = "data_contract_validation"
 DEPENDENCY_IMPACT_BLAST_RADIUS_MODEL = "dependency_impact_blast_radius"
 DEPLOYMENT_PROGRESSIVE_DELIVERY_MODEL = "deployment_progressive_delivery"
+REALTIME_BACKPRESSURE_RIVER_MODEL = "realtime_backpressure_river"
+INCIDENT_TIMELINE_RECONSTRUCTION_MODEL = "incident_timeline_reconstruction"
+PRIVACY_REDACTION_PIPELINE_MODEL = "privacy_redaction_pipeline"
+MODEL_EVALUATION_RUBRIC_MODEL = "model_evaluation_rubric"
 
 PALETTES = {
     MICROSERVICES_MESH_MODEL: (56, 189, 248),
@@ -99,6 +103,10 @@ PALETTES = {
     DATA_CONTRACT_VALIDATION_MODEL: (74, 222, 128),
     DEPENDENCY_IMPACT_BLAST_RADIUS_MODEL: (248, 113, 113),
     DEPLOYMENT_PROGRESSIVE_DELIVERY_MODEL: (74, 222, 128),
+    REALTIME_BACKPRESSURE_RIVER_MODEL: (45, 212, 191),
+    INCIDENT_TIMELINE_RECONSTRUCTION_MODEL: (248, 113, 113),
+    PRIVACY_REDACTION_PIPELINE_MODEL: (167, 139, 250),
+    MODEL_EVALUATION_RUBRIC_MODEL: (251, 191, 36),
 }
 
 
@@ -988,6 +996,83 @@ def render_deployment_progressive_delivery(scene, frame, fps, size):
         d.text((w*.18,y),_deep_label(stage,f"Wave {i+1}")[:25],anchor="lm",font=_font(max(8,int(h*.011)),True),fill=(241,245,249))
         d.text((w*.82,y),_text(stage.get("traffic") or stage.get("percent") or f"{int(threshold*100)}%") if isinstance(stage,Mapping) else f"{int(threshold*100)}%",anchor="rm",font=_font(max(8,int(h*.010))),fill=col)
     d.text((w*.15,h*.81),_text(scene.get("strategy") or scene.get("from_version") or "blue → green → stable"),font=_font(max(9,int(h*.013)),True),fill=(74,222,128))
+    return _finish(img,d,scene,a,w,h)
+
+def _camera_focus(d, target, t, accent, w, h, label):
+    """Draw a lightweight animated camera target: push-in, hold, then pull-back."""
+    x, y = target
+    pulse = 1.0 + .10 * math.sin(t * 4.2)
+    rr = max(9, int(min(w, h) * .035 * pulse))
+    dim = tuple(int(c * .28) for c in accent)
+    d.ellipse((x-rr*1.9,y-rr*1.9,x+rr*1.9,y+rr*1.9), outline=dim, width=2)
+    d.ellipse((x-rr,y-rr,x+rr,y+rr), outline=accent, width=max(2,int(w*.003)))
+    d.line((x-rr*1.35,y,x+rr*1.35,y), fill=accent, width=1)
+    d.line((x,y-rr*1.35,x,y+rr*1.35), fill=accent, width=1)
+    phase=(t*.32)%1.0
+    motion="PUSH-IN" if phase < .34 else ("FOCUS HOLD" if phase < .68 else "PULL-BACK")
+    d.rounded_rectangle((w*.64,h*.19,w*.91,h*.235), radius=5, fill=(9,20,36), outline=dim)
+    d.text((w*.655,h*.212), f"CAM · {motion} · {label[:18]}", anchor="lm", font=_font(max(7,int(h*.009)),True), fill=accent)
+
+
+def render_realtime_backpressure_river(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,REALTIME_BACKPRESSURE_RIVER_MODEL)
+    ns=_nodes(scene)[:5]; n=max(3,len(ns)); labels=[x["label"] for x in ns] or ["Producer","Buffer","Consumer"]
+    y=h*.49; x0,x1=w*.14,w*.86
+    d.rounded_rectangle((w*.10,y-h*.07,w*.90,y+h*.07),radius=int(h*.035),fill=(10,42,52),outline=a,width=2)
+    for i in range(9):
+        q=(t*.55+i*.12)%1; x=w*(.14+.72*q); d.rounded_rectangle((x,y-h*.018,x+w*.025,y+h*.018),radius=4,fill=a)
+    pts=[]
+    for i,label in enumerate(labels[:n]):
+        x=x0+(x1-x0)*i/max(1,n-1); pts.append((x,h*.69)); _node(d,x,h*.69,label,a,w,h,i==int(t*1.7)%len(labels),ns[i].get("status") or ns[i].get("rate") or "LIVE")
+    active=int((t*.6)%1*len(pts)); _camera_focus(d,pts[active],t,a,w,h,"packet flow")
+    d.text((w*.10,h*.81),_text(scene.get("backlog") or scene.get("queue_depth") or scene.get("metric"),"BACKPRESSURE · queue depth adapting"),font=_font(max(9,int(h*.013)),True),fill=a)
+    return _finish(img,d,scene,a,w,h)
+
+
+def render_incident_timeline_reconstruction(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,INCIDENT_TIMELINE_RECONSTRUCTION_MODEL)
+    ns=_nodes(scene)[:7]; n=len(ns); y=h*.52; x0,x1=w*.12,w*.88
+    d.line((x0,y,x1,y),fill=tuple(int(c*.42) for c in a),width=max(2,int(w*.004)))
+    active=int((t*.48)%1*n)
+    pts=[]
+    for i,node in enumerate(ns):
+        x=x0+(x1-x0)*i/max(1,n-1); yy=y+(h*.06 if i%2 else -h*.06); pts.append((x,yy))
+        d.line((x,y,x,yy),fill=tuple(int(c*.40) for c in a),width=2)
+        col=(248,113,113) if i<=active else a
+        d.ellipse((x-w*.018,yy-h*.018,x+w*.018,yy+h*.018),fill=col)
+        d.text((x,yy+(h*.06 if i%2 else -h*.06)),node["label"][:16],anchor="mm",font=_font(max(8,int(h*.010)),True),fill=(241,245,249))
+        d.text((x,yy+(h*.085 if i%2 else -h*.085)),_text(node.get("status") or node.get("timestamp") or f"T+{i}"),anchor="mm",font=_font(max(7,int(h*.009))),fill=col)
+    if pts: _camera_focus(d,pts[min(active,n-1)],t,a,w,h,"root cause")
+    d.text((w*.10,h*.77),_text(scene.get("root_cause") or scene.get("failure") or scene.get("metric"),"alert → symptom → cause → recovery"),font=_font(max(9,int(h*.013)),True),fill=a)
+    return _finish(img,d,scene,a,w,h)
+
+
+def render_privacy_redaction_pipeline(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,PRIVACY_REDACTION_PIPELINE_MODEL)
+    ns=_nodes(scene)[:5]; n=max(3,len(ns)); x0,x1=w*.16,w*.84; y=h*.52; pts=[]
+    for i,node in enumerate(ns[:n]):
+        x=x0+(x1-x0)*i/max(1,n-1); pts.append((x,y));
+        if i<n-1: _line(d,(x+w*.09,y),(x1 if n==2 else x0+(x1-x0)*(i+1)/max(1,n-1)-w*.09,y),a,t,i,"scan",max(2,int(w*.002)))
+    scan=x0+(x1-x0)*((t*.42)%1); d.line((scan,y-h*.15,scan,y+h*.15),fill=a,width=max(2,int(w*.004)))
+    for i,(pt,node) in enumerate(zip(pts,ns)):
+        good=i>=max(1,n-2); col=(74,222,128) if good else a
+        _node(d,*pt,node["label"],col,w,h,i==int((t*.42)%1*n),node.get("status") or node.get("field") or ("MASKED" if good else "DETECT"))
+    _camera_focus(d,pts[min(n-1,int((t*.42)%1*n))],t,a,w,h,"redaction scan")
+    d.text((w*.10,h*.77),_text(scene.get("policy") or scene.get("metric"),"raw fields → detect → mask → approved output"),font=_font(max(9,int(h*.013)),True),fill=a)
+    return _finish(img,d,scene,a,w,h)
+
+
+def render_model_evaluation_rubric(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,MODEL_EVALUATION_RUBRIC_MODEL)
+    ns=_nodes(scene)[:6]; n=max(4,len(ns)); x0,x1=w*.13,w*.87; y=h*.51; pts=[]
+    for i,node in enumerate(ns[:n]):
+        x=x0+(x1-x0)*i/max(1,n-1); pts.append((x,y));
+        if i<n-1: _line(d,(x+w*.08,y),(x0+(x1-x0)*(i+1)/max(1,n-1)-w*.08,y),a,t,i,"evaluate",max(2,int(w*.002)))
+        _node(d,x,y,node["label"],a,w,h,i==int(t*1.5)%n,node.get("score") or node.get("status") or ("PASS" if i==n-1 else ""))
+    focus=pts[int((t*.38)%1*n)]; _camera_focus(d,focus,t,a,w,h,"rubric target")
+    for i,label in enumerate(("faithfulness","grounding","style","safety")):
+        x=w*(.16+i*.20); width=w*.14; value=.48+.12*math.sin(t*1.4+i)
+        d.rounded_rectangle((x,h*.70,x+width,h*.725),radius=4,fill=(15,31,48),outline=tuple(int(c*.4) for c in a)); d.rounded_rectangle((x,h*.70,x+width*value,h*.725),radius=4,fill=a); d.text((x,h*.755),label,anchor="lm",font=_font(max(7,int(h*.009))),fill=(148,163,184))
     return _finish(img,d,scene,a,w,h)
 
 def render_command_palette_overlay(scene, frame, fps, size):
