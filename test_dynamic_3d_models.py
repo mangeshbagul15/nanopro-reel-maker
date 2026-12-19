@@ -21,6 +21,9 @@ from core.dynamic_3d_models import (
     render_prompt_to_product_hero, render_integration_ecosystem_hero,
     render_live_product_dashboard_hero, render_trust_compliance_proof_hero,
     render_soft_3d_product_stage_hero,
+    render_query_plan_waterfall, render_cdc_log_stream, render_data_lineage_graph,
+    render_retry_backoff_timeline, render_rag_vector_space, render_agent_tool_trace,
+    render_partition_skew_visualizer, render_schema_evolution_diff,
 )
 from core.model_registry import render_new_visual_model, VISUAL_MODEL_RENDERERS
 
@@ -47,6 +50,14 @@ MODELS = {
     "live_product_dashboard_hero": render_live_product_dashboard_hero,
     "trust_compliance_proof_hero": render_trust_compliance_proof_hero,
     "soft_3d_product_stage_hero": render_soft_3d_product_stage_hero,
+    "query_plan_waterfall": render_query_plan_waterfall,
+    "cdc_log_stream": render_cdc_log_stream,
+    "data_lineage_graph": render_data_lineage_graph,
+    "retry_backoff_timeline": render_retry_backoff_timeline,
+    "rag_vector_space": render_rag_vector_space,
+    "agent_tool_trace": render_agent_tool_trace,
+    "partition_skew_visualizer": render_partition_skew_visualizer,
+    "schema_evolution_diff": render_schema_evolution_diff,
 }
 
 

@@ -32,6 +32,14 @@ INTEGRATION_ECOSYSTEM_HERO_MODEL = "integration_ecosystem_hero"
 LIVE_PRODUCT_DASHBOARD_HERO_MODEL = "live_product_dashboard_hero"
 TRUST_COMPLIANCE_PROOF_HERO_MODEL = "trust_compliance_proof_hero"
 SOFT_3D_PRODUCT_STAGE_HERO_MODEL = "soft_3d_product_stage_hero"
+QUERY_PLAN_WATERFALL_MODEL = "query_plan_waterfall"
+CDC_LOG_STREAM_MODEL = "cdc_log_stream"
+DATA_LINEAGE_GRAPH_MODEL = "data_lineage_graph"
+RETRY_BACKOFF_TIMELINE_MODEL = "retry_backoff_timeline"
+RAG_VECTOR_SPACE_MODEL = "rag_vector_space"
+AGENT_TOOL_TRACE_MODEL = "agent_tool_trace"
+PARTITION_SKEW_VISUALIZER_MODEL = "partition_skew_visualizer"
+SCHEMA_EVOLUTION_DIFF_MODEL = "schema_evolution_diff"
 
 PALETTES = {
     MICROSERVICES_MESH_MODEL: (56, 189, 248),
@@ -55,6 +63,14 @@ PALETTES = {
     LIVE_PRODUCT_DASHBOARD_HERO_MODEL: (56, 189, 248),
     TRUST_COMPLIANCE_PROOF_HERO_MODEL: (96, 165, 250),
     SOFT_3D_PRODUCT_STAGE_HERO_MODEL: (251, 191, 36),
+    QUERY_PLAN_WATERFALL_MODEL: (244, 114, 182),
+    CDC_LOG_STREAM_MODEL: (45, 212, 191),
+    DATA_LINEAGE_GRAPH_MODEL: (96, 165, 250),
+    RETRY_BACKOFF_TIMELINE_MODEL: (251, 146, 60),
+    RAG_VECTOR_SPACE_MODEL: (167, 139, 250),
+    AGENT_TOOL_TRACE_MODEL: (192, 132, 252),
+    PARTITION_SKEW_VISUALIZER_MODEL: (248, 113, 113),
+    SCHEMA_EVOLUTION_DIFF_MODEL: (74, 222, 128),
 }
 
 
@@ -644,3 +660,131 @@ def render_soft_3d_product_stage_hero(scene, frame, fps, size):
     d.ellipse((cx-w*.09,cy-h*.06,cx+w*.09,cy+h*.06),fill=tuple(int(c*.34) for c in accent),outline=accent,width=max(2,int(w*.003)))
     d.text((cx,cy),_text(scene.get("product") or scene.get("title"),"Product"),anchor="mm",font=_font(max(10,int(h*.015)),True),fill=(241,245,249))
     return _finish(img,d,scene,accent,w,h)
+
+
+def render_query_plan_waterfall(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,QUERY_PLAN_WATERFALL_MODEL)
+    ns=_nodes(scene)[:8]; values=[]
+    for i,n in enumerate(ns):
+        raw=n.get("duration_ms") or n.get("duration") or n.get("time_ms") or n.get("cost") or (i+1)*12
+        try: values.append(max(1.0,float(raw)))
+        except (TypeError,ValueError): values.append(float(i+1)*12)
+    vmax=max(values,default=1); x0,x1=w*.28,w*.88
+    d.text((w*.10,h*.24),_text(scene.get("query") or scene.get("statement"),"SQL execution profile"),font=_font(max(9,int(h*.013)),True),fill=a)
+    for i,(n,val) in enumerate(zip(ns,values)):
+        y=h*(.31+i*.052); width=(x1-x0)*val/vmax; active=i==int(t*1.5)%len(ns)
+        d.text((w*.10,y),n["label"][:22],anchor="lm",font=_font(max(8,int(h*.011)),True),fill=(226,232,240))
+        d.rounded_rectangle((x0,y-h*.014,x1,y+h*.014),radius=5,fill=(18,31,48),outline=tuple(int(c*.35) for c in a))
+        d.rounded_rectangle((x0,y-h*.014,x0+width,y+h*.014),radius=5,fill=a if active else tuple(int(c*.60) for c in a))
+        d.text((min(x1+w*.02,x0+width+w*.012),y),_text(n.get("duration_ms") or n.get("time_ms") or f"{val:g}ms"),anchor="lm",font=_font(max(8,int(h*.010))),fill=a)
+    return _finish(img,d,scene,a,w,h)
+
+def render_cdc_log_stream(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,CDC_LOG_STREAM_MODEL)
+    ns=_nodes(scene)[:8]; stages=[_text(scene.get("source") or scene.get("source_db"),"Source DB"),"WAL / Redo",_text(scene.get("broker") or "Kafka / DMS"),_text(scene.get("sink") or "Sink")]
+    y=h*.50; xs=[w*(.12+i*.25) for i in range(4)]
+    for i,x in enumerate(xs):
+        _iso_card(d,x,y,w*.19,h*.09,stages[i],"CDC",a,i==int(t*1.5)%4)
+        if i<3:
+            d.line((x+w*.095,y,xs[i+1]-w*.095,y),fill=tuple(int(c*.45) for c in a),width=max(2,int(w*.003)))
+            q=(t*.42+i*.2)%1; px=x+w*.095+(xs[i+1]-x-w*.19)*q; d.ellipse((px-w*.01,y-w*.01,px+w*.01,y+w*.01),fill=a)
+    events=scene.get("events") if isinstance(scene.get("events"),list) else ns
+    for i,e in enumerate(events[:5]):
+        label=_text(e.get("operation") or e.get("event") or e.get("label") if isinstance(e,Mapping) else e,"UPDATE")
+        d.text((w*.12+i*w*.15,h*.70),label,anchor="mm",font=_font(max(8,int(h*.011)),True),fill=a)
+    return _finish(img,d,scene,a,w,h)
+
+def render_data_lineage_graph(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,DATA_LINEAGE_GRAPH_MODEL)
+    ns=_nodes(scene)[:8]; n=len(ns); pts=[]
+    for i,node in enumerate(ns):
+        x=w*(.14+.72*i/max(1,n-1)); y=h*(.47+.08*math.sin(i*1.7)); pts.append((x,y))
+    edges=_edges(scene,ns,sequential=True)
+    for i,j,label in edges:
+        _line(d,pts[i],pts[j],a,t,i,label,max(2,int(w*.0025)))
+    focus=str(scene.get("impact_node") or scene.get("highlight") or "")
+    for i,(node,(x,y)) in enumerate(zip(ns,pts)):
+        impacted=focus and (focus==str(node.get("id")) or focus.lower()==node["label"].lower())
+        color=(248,113,113) if impacted else a
+        _iso_card(d,x,y,w*.19,h*.085,node["label"],node.get("column") or node.get("status") or node.get("kind",""),color,impacted or i==int(t*1.5)%n)
+    d.text((w*.10,h*.76),_text(scene.get("impact_summary") or scene.get("takeaway"),"Column-level impact analysis"),font=_font(max(9,int(h*.013)),True),fill=a)
+    return _finish(img,d,scene,a,w,h)
+
+def render_retry_backoff_timeline(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,RETRY_BACKOFF_TIMELINE_MODEL)
+    ns=_nodes(scene)[:8]; n=len(ns); x0,x1=w*.12,w*.88; y=h*.52
+    d.line((x0,y,x1,y),fill=tuple(int(c*.40) for c in a),width=max(2,int(w*.003)))
+    for i,node in enumerate(ns):
+        x=x0+(x1-x0)*i/max(1,n-1); status=str(node.get("status") or node.get("state") or "retry")
+        col=(248,113,113) if any(k in status.lower() for k in ("dead","open","fail")) else ((74,222,128) if any(k in status.lower() for k in ("success","closed","done")) else a)
+        d.ellipse((x-w*.025,y-h*.025,x+w*.025,y+h*.025),fill=tuple(int(c*.25) for c in col),outline=col,width=max(2,int(w*.003)))
+        d.text((x,y),str(i+1),anchor="mm",font=_font(max(9,int(h*.013)),True),fill=(241,245,249))
+        d.text((x,y-h*.065 if i%2==0 else y+h*.07),node["label"][:18],anchor="mm",font=_font(max(8,int(h*.010)),True),fill=col)
+        delay=node.get("delay_ms") or node.get("backoff") or node.get("wait") or ""
+        if delay: d.text((x,y+h*.12),_text(delay),anchor="mm",font=_font(max(8,int(h*.010))),fill=(148,163,184))
+    d.text((w*.10,h*.76),_text(scene.get("circuit_breaker") or scene.get("dead_letter_queue") or scene.get("takeaway"),"Exponential backoff · circuit state"),font=_font(max(9,int(h*.013)),True),fill=a)
+    return _finish(img,d,scene,a,w,h)
+
+def render_rag_vector_space(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,RAG_VECTOR_SPACE_MODEL)
+    ns=_nodes(scene)[:7]; steps=[_text(scene.get("query"),"Query"),"Chunks","Embeddings","Top-k","Rerank","Context"]
+    steps=[n["label"] for n in ns] if ns else steps
+    x0,x1=w*.12,w*.88; y=h*.34
+    for i,label in enumerate(steps[:7]):
+        x=x0+(x1-x0)*i/max(1,len(steps)-1); _iso_card(d,x,y,w*.17,h*.08,label,"RAG",a,i==int(t*1.6)%len(steps))
+        if i<len(steps)-1: _line(d,(x+w*.085,y),(x1-(x1-x0)*(i+1)/max(1,len(steps)-1)-w*.085,y),a,t,i,"",max(2,int(w*.002)))
+    vx,vy=w*.5,h*.65; d.ellipse((vx-w*.28,vy-h*.10,vx+w*.28,vy+h*.10),outline=tuple(int(c*.38) for c in a),width=2)
+    for i in range(20):
+        px=w*(.24+.028*i); py=vy+h*.065*math.sin(i*1.8+t*.8); r=max(2,int(w*(.004+.003*(i%4))))
+        d.ellipse((px-r,py-r,px+r,py+r),fill=a if i==int(t*3)%20 else tuple(int(c*.58) for c in a))
+    return _finish(img,d,scene,a,w,h)
+
+def render_agent_tool_trace(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,AGENT_TOOL_TRACE_MODEL)
+    ns=_nodes(scene)[:8]; n=len(ns); x=w*.5
+    for i,node in enumerate(ns):
+        y=h*(.27+.065*i); side=-1 if i%2==0 else 1; cx=x+side*w*.20
+        d.line((x,y,cx,y),fill=tuple(int(c*.42) for c in a),width=max(2,int(w*.002)))
+        q=(t*.45+i*.17)%1; px=x+(cx-x)*q; d.ellipse((px-w*.008,y-w*.008,px+w*.008,y+w*.008),fill=a)
+        _iso_card(d,cx,y,w*.28,h*.065,node["label"],node.get("tool") or node.get("role") or node.get("status",""),a,i==int(t*1.5)%n)
+        d.ellipse((x-w*.035,y-h*.022,x+w*.035,y+h*.022),fill=tuple(int(c*.25) for c in a),outline=a)
+        d.text((x,y),str(i+1),anchor="mm",font=_font(max(8,int(h*.011)),True),fill=(241,245,249))
+    return _finish(img,d,scene,a,w,h)
+
+def render_partition_skew_visualizer(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,PARTITION_SKEW_VISUALIZER_MODEL)
+    raw=scene.get("before") or scene.get("partitions") or _nodes(scene)[:6]
+    after=scene.get("after") or scene.get("salted_partitions") or []
+    def vals(items):
+        out=[]
+        for i,x in enumerate(items if isinstance(items,list) else []):
+            value=x.get("rows") or x.get("count") or x.get("value") if isinstance(x,Mapping) else x
+            try: out.append(float(value))
+            except (TypeError,ValueError): out.append(float(i+1))
+        return out or [9,2,2,1]
+    before,post=vals(raw),vals(after); maxv=max(before+post); groups=((before,"Before skew",(248,113,113)),(post,"After salting",(74,222,128)))
+    for r,(vals_,label,col) in enumerate(groups):
+        y=h*(.37+r*.25); d.text((w*.10,y-h*.09),label,font=_font(max(9,int(h*.013)),True),fill=col); slot=w*.75/max(1,len(vals_))
+        for i,v in enumerate(vals_):
+            bh=h*.15*v/maxv; x=w*.12+slot*i+slot*.16; d.rectangle((x,y-bh,x+slot*.55,y),fill=tuple(int(c*.42) for c in col),outline=col,width=2); d.text((x+slot*.275,y+h*.03),str(i+1),anchor="mm",font=_font(max(8,int(h*.010))),fill=(203,213,225))
+    return _finish(img,d,scene,a,w,h)
+
+def render_schema_evolution_diff(scene, frame, fps, size):
+    img,d,w,h,a,t=_canvas(scene,frame,fps,size,SCHEMA_EVOLUTION_DIFF_MODEL)
+    left=scene.get("before_schema") or scene.get("before") or _nodes(scene)[:5]; right=scene.get("after_schema") or scene.get("after") or []
+    if not right: right=[{"label":n["label"],"status":"unchanged"} for n in left if isinstance(n,Mapping)]
+    d.line((w*.5,h*.25,w*.5,h*.78),fill=tuple(int(c*.42) for c in a),width=2); d.text((w*.18,h*.25),"BEFORE",anchor="mm",font=_font(max(10,int(h*.014)),True),fill=a); d.text((w*.82,h*.25),"AFTER",anchor="mm",font=_font(max(10,int(h*.014)),True),fill=a)
+    for side,items in ((0,left),(1,right)):
+        for i,item in enumerate(items[:7] if isinstance(items,list) else []):
+            if isinstance(item, Mapping):
+                label = _text(item.get("label") or item.get("name"), "column")
+                status = _text(item.get("status") or item.get("change"), "unchanged")
+            else:
+                label, status = _text(item, "column"), "unchanged"
+            low = status.lower()
+            col = (248,113,113) if any(k in low for k in ("drop", "break", "remove")) else ((74,222,128) if any(k in low for k in ("add", "new", "safe")) else a)
+            x = w*(.15 if side == 0 else .55); y = h*(.34+i*.058)
+            d.rounded_rectangle((x,y,x+w*.30,y+h*.038), radius=4, fill=tuple(int(c*.22) for c in col), outline=col)
+            d.text((x+w*.015,y+h*.019), label[:20], anchor="lm", font=_font(max(8,int(h*.010)),True), fill=(241,245,249))
+            d.text((x+w*.285,y+h*.019), status[:10], anchor="rm", font=_font(max(7,int(h*.009))), fill=col)
+    return _finish(img,d,scene,a,w,h)

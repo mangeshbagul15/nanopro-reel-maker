@@ -31,6 +31,12 @@ from .dynamic_3d_models import (
     render_prompt_to_product_hero, render_integration_ecosystem_hero,
     render_live_product_dashboard_hero, render_trust_compliance_proof_hero,
     render_soft_3d_product_stage_hero,
+    QUERY_PLAN_WATERFALL_MODEL, CDC_LOG_STREAM_MODEL, DATA_LINEAGE_GRAPH_MODEL,
+    RETRY_BACKOFF_TIMELINE_MODEL, RAG_VECTOR_SPACE_MODEL, AGENT_TOOL_TRACE_MODEL,
+    PARTITION_SKEW_VISUALIZER_MODEL, SCHEMA_EVOLUTION_DIFF_MODEL,
+    render_query_plan_waterfall, render_cdc_log_stream, render_data_lineage_graph,
+    render_retry_backoff_timeline, render_rag_vector_space, render_agent_tool_trace,
+    render_partition_skew_visualizer, render_schema_evolution_diff,
 )
 
 from .new_models import (
@@ -86,6 +92,9 @@ NEW_TIMELINE_VISUAL_MODELS: List[str] = [
     PROMPT_TO_PRODUCT_HERO_MODEL, INTEGRATION_ECOSYSTEM_HERO_MODEL,
     LIVE_PRODUCT_DASHBOARD_HERO_MODEL, TRUST_COMPLIANCE_PROOF_HERO_MODEL,
     SOFT_3D_PRODUCT_STAGE_HERO_MODEL,
+    QUERY_PLAN_WATERFALL_MODEL, CDC_LOG_STREAM_MODEL, DATA_LINEAGE_GRAPH_MODEL,
+    RETRY_BACKOFF_TIMELINE_MODEL, RAG_VECTOR_SPACE_MODEL, AGENT_TOOL_TRACE_MODEL,
+    PARTITION_SKEW_VISUALIZER_MODEL, SCHEMA_EVOLUTION_DIFF_MODEL,
 ]
 
 VISUAL_MODEL_LABELS: Dict[str, str] = {
@@ -165,6 +174,14 @@ VISUAL_MODEL_RENDERERS = {
     LIVE_PRODUCT_DASHBOARD_HERO_MODEL: render_live_product_dashboard_hero,
     TRUST_COMPLIANCE_PROOF_HERO_MODEL: render_trust_compliance_proof_hero,
     SOFT_3D_PRODUCT_STAGE_HERO_MODEL: render_soft_3d_product_stage_hero,
+    QUERY_PLAN_WATERFALL_MODEL: render_query_plan_waterfall,
+    CDC_LOG_STREAM_MODEL: render_cdc_log_stream,
+    DATA_LINEAGE_GRAPH_MODEL: render_data_lineage_graph,
+    RETRY_BACKOFF_TIMELINE_MODEL: render_retry_backoff_timeline,
+    RAG_VECTOR_SPACE_MODEL: render_rag_vector_space,
+    AGENT_TOOL_TRACE_MODEL: render_agent_tool_trace,
+    PARTITION_SKEW_VISUALIZER_MODEL: render_partition_skew_visualizer,
+    SCHEMA_EVOLUTION_DIFF_MODEL: render_schema_evolution_diff,
 }
 
 

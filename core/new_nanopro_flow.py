@@ -1080,8 +1080,8 @@ def _llm_plan_scenes(
         "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
         "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
         "- hero_card_plugin: OPTIONAL object {renderer_id, slots}; choose a discovered adapter only when it best explains this exact scene, vary selection scene-by-scene, and populate slots matching that adapter's input_schema. The local semantic planner will safely repair omitted choices, so never invent renderer IDs.\n"
-        "- 3D dynamic models are generic visual templates; fill scene-specific nodes, edges, labels, status, metrics and narration from ANY topic. Use 3d_microservices_mesh for connected components/services; 3d_kubernetes_cluster for cluster/node/pod hierarchy; 3d_api_request_journey for request hops; 3d_deployment_rolling for progressive version rollout; 3d_failure_cascade for cause-to-impact chains; 3d_ai_agent_workflow for agent/tool/input/output steps; prompt_to_product_hero for prompt→live output; integration_ecosystem_hero for connected platforms; live_product_dashboard_hero for live metrics; trust_compliance_proof_hero for RBAC/PII/compliance proof; soft_3d_product_stage_hero for floating product panels. Never hard-code example domain labels. "
-        "- visual_mode: Vary visual cards across scenes (NEVER use the same visual_mode twice in adjacent scenes). Use modern full-canvas cards freely: 'mobile_app_mockup' (phone UI/live order feed), 'chat_thread' (Q&A/Slack/interview dialogue), 'pr_diff_card' (Git PR +/- diff), 'mcq_quiz_card' (A/B/C/D quiz check), 'prompt_agent_card' (Prompt -> Tool -> Output), 'kpi_glass_card' (2x2 frosted KPI sparkline tiles), 'notification_stack' (stacked 3D alert toasts), 'iam_security_matrix' (RBAC allow/deny & PII lock), 'api_request_card' (POST /v1 -> 200 OK JSON), 'roadmap_timeline' (vertical CI/CD milestone rail), 'flashcard_flip' (Myth vs Truth card), 'scoreboard_leaderboard' (ranked #1/#2/#3 leaderboard), 'pie_donut_chart' (percentages, market share, distribution, ratios), 'network_graph' (services, APIs, dependencies, integrations, mesh), 'isometric_3d_card' (layered systems, stacks, platforms, depth), 'glowing_timeline_chart' (milestones, releases, phases, progress over time), 'terminal_typing' (CLI commands and live logs), 'git_branch_flow' (branches, commits, merges, CI/CD), 'data_pipeline_3d' (source-to-warehouse stages), 'heatmap_grid' (errors, density, usage intensity), 'database_schema_3d' (tables, keys, relationships), 'security_lock_matrix' (RBAC, access policy, PII controls), '3d_microservices_mesh' (any connected entities), '3d_kubernetes_cluster' (any grouped hierarchy), '3d_api_request_journey' (any request/transaction path), '3d_deployment_rolling' (any staged rollout), '3d_failure_cascade' (any cause-impact chain), '3d_ai_agent_workflow' (any actor/tool/process workflow), 'prompt_to_product_hero' (prompt → live output), 'integration_ecosystem_hero' (connected platforms), 'live_product_dashboard_hero' (live metrics), 'trust_compliance_proof_hero' (RBAC/PII/compliance), 'soft_3d_product_stage_hero' (floating product panels), plus 'file_transfer', 'laptop_demo', 'before_after_slider', 'bento_grid', 'marker_draw', 'tunnel_helix', 'extrude_stat', 'page_scroll', 'browser_highlight', 'code_snippet', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'sql_table', 'venn', 'tree', 'funnel', 'mistake_diff'."
+        "- 3D dynamic models are generic visual templates; fill scene-specific nodes, edges, labels, status, metrics and narration from ANY topic. Use 3d_microservices_mesh for connected components/services; 3d_kubernetes_cluster for cluster/node/pod hierarchy; 3d_api_request_journey for request hops; 3d_deployment_rolling for progressive version rollout; 3d_failure_cascade for cause-to-impact chains; 3d_ai_agent_workflow for agent/tool/input/output steps; prompt_to_product_hero for prompt→live output; integration_ecosystem_hero for connected platforms; live_product_dashboard_hero for live metrics; trust_compliance_proof_hero for RBAC/PII/compliance proof; soft_3d_product_stage_hero for floating product panels; query_plan_waterfall for SQL execution bars; cdc_log_stream for source-to-sink changes; data_lineage_graph for table/column impact; retry_backoff_timeline for failures and backoff; rag_vector_space for retrieval stages; agent_tool_trace for MCP/tool execution; partition_skew_visualizer for before/after skew; schema_evolution_diff for schema changes. Never hard-code example domain labels. "
+        "- visual_mode: Vary visual cards across scenes (NEVER use the same visual_mode twice in adjacent scenes). Use modern full-canvas cards freely: 'mobile_app_mockup' (phone UI/live order feed), 'chat_thread' (Q&A/Slack/interview dialogue), 'pr_diff_card' (Git PR +/- diff), 'mcq_quiz_card' (A/B/C/D quiz check), 'prompt_agent_card' (Prompt -> Tool -> Output), 'kpi_glass_card' (2x2 frosted KPI sparkline tiles), 'notification_stack' (stacked 3D alert toasts), 'iam_security_matrix' (RBAC allow/deny & PII lock), 'api_request_card' (POST /v1 -> 200 OK JSON), 'roadmap_timeline' (vertical CI/CD milestone rail), 'flashcard_flip' (Myth vs Truth card), 'scoreboard_leaderboard' (ranked #1/#2/#3 leaderboard), 'pie_donut_chart' (percentages, market share, distribution, ratios), 'network_graph' (services, APIs, dependencies, integrations, mesh), 'isometric_3d_card' (layered systems, stacks, platforms, depth), 'glowing_timeline_chart' (milestones, releases, phases, progress over time), 'terminal_typing' (CLI commands and live logs), 'git_branch_flow' (branches, commits, merges, CI/CD), 'data_pipeline_3d' (source-to-warehouse stages), 'heatmap_grid' (errors, density, usage intensity), 'database_schema_3d' (tables, keys, relationships), 'security_lock_matrix' (RBAC, access policy, PII controls), '3d_microservices_mesh' (any connected entities), '3d_kubernetes_cluster' (any grouped hierarchy), '3d_api_request_journey' (any request/transaction path), '3d_deployment_rolling' (any staged rollout), '3d_failure_cascade' (any cause-impact chain), '3d_ai_agent_workflow' (any actor/tool/process workflow), 'prompt_to_product_hero' (prompt → live output), 'integration_ecosystem_hero' (connected platforms), 'live_product_dashboard_hero' (live metrics), 'trust_compliance_proof_hero' (RBAC/PII/compliance), 'soft_3d_product_stage_hero' (floating product panels), 'query_plan_waterfall', 'cdc_log_stream', 'data_lineage_graph', 'retry_backoff_timeline', 'rag_vector_space', 'agent_tool_trace', 'partition_skew_visualizer', 'schema_evolution_diff', plus 'file_transfer', 'laptop_demo', 'before_after_slider', 'bento_grid', 'marker_draw', 'tunnel_helix', 'extrude_stat', 'page_scroll', 'browser_highlight', 'code_snippet', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'sql_table', 'venn', 'tree', 'funnel', 'mistake_diff'."
         + length_rule + narration_rule + "\n"
         "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
         "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
@@ -1572,6 +1572,14 @@ _CREATIVE_CARD_POOL: Tuple[str, ...] = (
     "live_product_dashboard_hero",
     "trust_compliance_proof_hero",
     "soft_3d_product_stage_hero",
+    "query_plan_waterfall",
+    "cdc_log_stream",
+    "data_lineage_graph",
+    "retry_backoff_timeline",
+    "rag_vector_space",
+    "agent_tool_trace",
+    "partition_skew_visualizer",
+    "schema_evolution_diff",
     "file_transfer",
     "bento_grid",
     "laptop_demo",
@@ -1754,6 +1762,14 @@ def _resolve_meaning_visuals(
         is_live_product_dashboard_hero = bool(re.search(r"\b(live product dashboard|snowflake credits?|analytics dashboard|observability dashboard|dashboard metrics?)\b", probe)) and not is_star_structure
         is_trust_compliance_proof_hero = bool(re.search(r"\b(trust and compliance|security proof|rbac.{0,25}pii|pii masking|bfsi|compliance proof)\b", probe)) and not is_star_structure
         is_soft_3d_product_stage_hero = bool(re.search(r"\b(soft 3d|2\.5d|floating panels?|product stage|3d product hero)\b", probe)) and not is_star_structure
+        is_query_plan_waterfall = bool(re.search(r"\b(sql explain|query plan|execution waterfall|partition pruning|hash join|spill.?to.?disk)\b", probe)) and not is_star_structure
+        is_cdc_log_stream = bool(re.search(r"\b(cdc log|change data capture|wal|redo log|oracle.{0,25}(?:kafka|dms|sink)|insert.?update.?delete events?)\b", probe)) and not is_star_structure
+        is_data_lineage_graph = bool(re.search(r"\b(data lineage|table.?to.?column lineage|impact analysis|column lineage|lineage graph)\b", probe)) and not is_star_structure
+        is_retry_backoff_timeline = bool(re.search(r"\b(retry backoff|exponential backoff|dead.?letter queue|circuit.?breaker|airflow.{0,20}failure)\b", probe)) and not is_star_structure
+        is_rag_vector_space = bool(re.search(r"\b(rag vector|chunking.{0,30}embedding|top.?k retrieval|rerank|context window)\b", probe)) and not is_star_structure
+        is_agent_tool_trace = bool(re.search(r"\b(agent tool trace|multi.?agent|mcp execution|planner.{0,25}sql tool|guardrail check)\b", probe)) and not is_star_structure
+        is_partition_skew_visualizer = bool(re.search(r"\b(partition skew|data skew|salting|rows.{0,20}partition|worker skew)\b", probe)) and not is_star_structure
+        is_schema_evolution_diff = bool(re.search(r"\b(schema evolution|breaking schema|column drop|nullable mismatch|iceberg.{0,20}delta)\b", probe)) and not is_star_structure
         is_3d_microservices_mesh = bool(re.search(r"\b(microservices? mesh|service mesh|microservice architecture|distributed services)\b", probe)) and not is_star_structure
 
         # Central scene-intent router runs after high-confidence domain locks are known.
@@ -1824,6 +1840,14 @@ def _resolve_meaning_visuals(
                 inferred = "trust_compliance_proof_hero"
             elif is_soft_3d_product_stage_hero and prev_vm != "soft_3d_product_stage_hero":
                 inferred = "soft_3d_product_stage_hero"
+            elif is_query_plan_waterfall and prev_vm != "query_plan_waterfall": inferred = "query_plan_waterfall"
+            elif is_cdc_log_stream and prev_vm != "cdc_log_stream": inferred = "cdc_log_stream"
+            elif is_data_lineage_graph and prev_vm != "data_lineage_graph": inferred = "data_lineage_graph"
+            elif is_retry_backoff_timeline and prev_vm != "retry_backoff_timeline": inferred = "retry_backoff_timeline"
+            elif is_rag_vector_space and prev_vm != "rag_vector_space": inferred = "rag_vector_space"
+            elif is_agent_tool_trace and prev_vm != "agent_tool_trace": inferred = "agent_tool_trace"
+            elif is_partition_skew_visualizer and prev_vm != "partition_skew_visualizer": inferred = "partition_skew_visualizer"
+            elif is_schema_evolution_diff and prev_vm != "schema_evolution_diff": inferred = "schema_evolution_diff"
             elif is_3d_microservices_mesh and prev_vm != "3d_microservices_mesh":
                 inferred = "3d_microservices_mesh"
             elif is_before_after and prev_vm != "before_after_slider":
@@ -1954,6 +1978,10 @@ def _resolve_meaning_visuals(
                 (is_live_product_dashboard_hero, "live_product_dashboard_hero"),
                 (is_trust_compliance_proof_hero, "trust_compliance_proof_hero"),
                 (is_soft_3d_product_stage_hero, "soft_3d_product_stage_hero"),
+                (is_query_plan_waterfall, "query_plan_waterfall"), (is_cdc_log_stream, "cdc_log_stream"),
+                (is_data_lineage_graph, "data_lineage_graph"), (is_retry_backoff_timeline, "retry_backoff_timeline"),
+                (is_rag_vector_space, "rag_vector_space"), (is_agent_tool_trace, "agent_tool_trace"),
+                (is_partition_skew_visualizer, "partition_skew_visualizer"), (is_schema_evolution_diff, "schema_evolution_diff"),
                 (is_3d_microservices_mesh, "3d_microservices_mesh"),
                 (is_network_graph, "network_graph"),
                 (is_isometric_3d, "isometric_3d_card"),
