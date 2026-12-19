@@ -1945,7 +1945,7 @@ def _timeline_dur_mode(tl: Optional[Dict[str, Any]]) -> str:
     return str(tl.get("duration_mode") or meta.get("duration_mode") or "").strip().lower()
 
 
-def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_val: str, notes_val: str, repository_val: str = "", hero_toggle: bool = False) -> str:
+def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_val: str, notes_val: str, repository_val: str = "", hero_toggle: bool = False, html25d_val: str = "") -> str:
     if not isinstance(tl, dict) or not (tl.get("scenes") or []):
         return "missing"
     tl_topic = str(tl.get("topic") or "").strip()
@@ -1993,6 +1993,16 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
     multi_block = [sc for sc in scenes_list if len(((sc.get("visual_data") or {}).get("blocks") or [])) >= 3]
     if multi_block and all(len(sc.get("beats") or []) < 3 for sc in multi_block):
         return "stale_beats"
+    # HTML 2.5D mode: rebuild if mode is active but scenes lack AI-generated HTML
+    if str(html25d_val or "").strip():
+        scenes_have_html = any(
+            str((sc.get("visual_data") or {}).get("html") or
+                (sc.get("visual_data") or {}).get("web_code") or
+                (sc.get("html_card_data") or {}).get("html") or "").strip()
+            for sc in scenes_list
+        )
+        if not scenes_have_html:
+            return "html25d_mode_changed"
     return ""
 
 
@@ -2005,6 +2015,13 @@ _STAGE_LABELS = {
     "render": "Rendering scene frames",
     "encode": "Encoding final MP4",
     "done": "Finalizing",
+    # HTML 2.5D specific stages
+    "html25d_prepare": "HTML 2.5D scene prepared",
+    "html25d_chromium": "Playwright Chromium started",
+    "html25d_capture": "Capturing PNG frames (Playwright)",
+    "html25d_voice_sync": "Voice sync & karaoke",
+    "html25d_compose": "PNG + audio composition",
+    "html25d_mp4": "Final MP4 ready",
 }
 
 
@@ -2141,7 +2158,8 @@ def _start_async_render(
             update("starting", 1, "Background render worker started")
             timeline = timeline_value
             stale = _blueprint_stale_reason(
-                timeline, topic_value, dur_value, notes_value, repository_value, public_sources
+                timeline, topic_value, dur_value, notes_value, repository_value, public_sources,
+                html25d_val="html25d" if _is_html25d_active else "",
             )
             if stale or repeat_rerender:
                 why = stale or "auto-rotating cards for repeat render"
@@ -2161,6 +2179,7 @@ def _start_async_render(
                         "visual_emphasis": visual_emphasis,
                         "public_hero_cards": bool(public_sources),
                         "repository_source": repository_value,
+                        "html25d_mode": "html25d" if _is_html25d_active else "",
                     },
                     variation_run=None if auto_vary else 0,
                 )
@@ -2330,9 +2349,11 @@ effective_notes = (
     else str(director_notes or "").strip()
 )
 
-reroll_requested = bool(st.session_state.pop("np_reroll_requested", False))
+reroll_requested    = bool(st.session_state.pop("np_reroll_requested", False))
+html25d_pending     = bool(st.session_state.pop("np_html25d_pending", False))
+_is_html25d_active  = str(st.session_state.get("np_ctr_vm_sel") or "") == "HTML 2.5D Card"
 
-if generate_clicked or _need_auto_refresh or reroll_requested:
+if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending:
     if not topic.strip():
         st.warning("Please enter a topic first.")
     else:
@@ -2364,8 +2385,9 @@ if generate_clicked or _need_auto_refresh or reroll_requested:
                     "public_hero_cards": bool(public_hero_cards),
                     "repository_source": repository_source,
                     "repository_sources": repository_sources,
+                    "html25d_mode": "html25d" if (_is_html25d_active or html25d_pending) else "",
                 },
-                variation_run=None if (auto_vary_cards or reroll_requested) else 0,
+                variation_run=None if (auto_vary_cards or reroll_requested or html25d_pending) else 0,
             )
             clay_st = str((tl.get("assets") or {}).get("clay_3d_status") or "")
             if clay_st == "generated":
@@ -2375,6 +2397,26 @@ if generate_clicked or _need_auto_refresh or reroll_requested:
             st.session_state.timeline = tl
             st.session_state["_user_edited_timeline"] = False
             st.session_state.result = None
+            # Store html_card_data per scene so 5-tab sub-panel reflects AI output immediately
+            if _is_html25d_active or html25d_pending:
+                _hcd_count = 0
+                for _hcd_i, _hcd_sc in enumerate(tl.get("scenes") or []):
+                    _hcd_vd = _hcd_sc.get("visual_data") or {}
+                    _html_raw = str(_hcd_vd.get("html") or _hcd_vd.get("web_code") or "").strip()
+                    if _html_raw:
+                        _hcd_sc.setdefault("html_card_data", {}).update({
+                            "html":   _html_raw,
+                            "css":    str(_hcd_vd.get("css") or "").strip(),
+                            "svg":    str(_hcd_vd.get("svg") or "").strip(),
+                            "lottie": _hcd_vd.get("lottie") or {},
+                            "title":  str(_hcd_vd.get("title") or _hcd_sc.get("title") or f"Scene {_hcd_i + 1}"),
+                            "badge":  str(_hcd_sc.get("role") or "content").upper(),
+                        })
+                        _hcd_count += 1
+                if _hcd_count:
+                    st.session_state.timeline = tl
+                    _ts = __import__("time").strftime("%H:%M:%S")
+                    st.session_state.logs.append(f"[{_ts}] html25d: {_hcd_count}/{len(tl.get('scenes', []))} scenes have AI HTML cards")
             save_studio_checkpoint(topic.strip(), tl, None, st.session_state.logs)
             try:
                 st.query_params["topic"] = topic.strip()
@@ -2524,11 +2566,15 @@ with center:
                     key="np_html25d_scene_sel",
                 )
                 _ctr_sc = _ctr_tl_scenes[_ctr_sel_idx]
-                _ctr_vd = _ctr_sc.get("visual_data") or {}
-                _ctr_scene_title = str(_ctr_vd.get("title") or _ctr_sc.get("title") or f"Scene {_ctr_sel_idx+1}")
-                _ctr_scene_html = str(_ctr_vd.get("html") or _ctr_vd.get("web_code") or "").strip()
-                _ctr_scene_css  = str(_ctr_vd.get("css") or "").strip()
-                _ctr_scene_svg  = str(_ctr_vd.get("svg") or "").strip()
+                _ctr_vd  = _ctr_sc.get("visual_data") or {}
+                # html_card_data is the authoritative store after blueprint; fall back to visual_data
+                _ctr_hcd = _ctr_sc.get("html_card_data") or {}
+                _ctr_scene_title = str(_ctr_hcd.get("title") or _ctr_vd.get("title") or _ctr_sc.get("title") or f"Scene {_ctr_sel_idx+1}")
+                _ctr_scene_html = str(_ctr_hcd.get("html") or _ctr_vd.get("html") or _ctr_vd.get("web_code") or "").strip()
+                _ctr_scene_css  = str(_ctr_hcd.get("css")  or _ctr_vd.get("css") or "").strip()
+                _ctr_scene_svg  = str(_ctr_hcd.get("svg")  or _ctr_vd.get("svg") or "").strip()
+                _ctr_scene_lottie = _ctr_hcd.get("lottie") or _ctr_vd.get("lottie") or {}
+                _ctr_scene_badge  = str(_ctr_hcd.get("badge") or _ctr_sc.get("role") or "content").upper()
 
             _has_ai_html = bool(_ctr_scene_html)
 
@@ -2668,38 +2714,42 @@ body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
                 st.code(_ctr_scene_svg or "<!-- SVG येईल blueprint नंतर -->", language="xml")
 
             with _ct5:
-                # Lottie skeleton based on AI-generated scene
-                _lottie_data = {
-                    "v": "5.9.0", "fr": 30, "ip": 0, "op": 90,
-                    "w": 1080, "h": 1920,
-                    "nm": f"NanoPro HTML 2.5D · {_ctr_scene_title}",
-                    "ddd": 0, "assets": [],
-                    "layers": [{
-                        "ddd": 0, "ind": 1, "ty": 1, "nm": "HTML 2.5D BG",
-                        "sr": 1,
-                        "ks": {
-                            "o": {"a": 1, "k": [
-                                {"t": 0,  "s": [0],   "h": 0},
-                                {"t": 15, "s": [100], "h": 0},
-                                {"t": 90, "s": [100], "h": 0},
-                            ]},
-                            "p": {"a": 0, "k": [540, 960, 0]},
-                            "s": {"a": 0, "k": [100, 100, 100]},
+                # Use AI-generated lottie if available; otherwise show skeleton
+                if isinstance(locals().get("_ctr_scene_lottie"), dict) and _ctr_scene_lottie:
+                    _lottie_data = _ctr_scene_lottie
+                    st.success(f"AI-generated Lottie JSON — Scene {_ctr_sel_idx + 1}")
+                else:
+                    _lottie_data = {
+                        "v": "5.9.0", "fr": 30, "ip": 0, "op": 90,
+                        "w": 1080, "h": 1920,
+                        "nm": f"NanoPro HTML 2.5D · {_ctr_scene_title}",
+                        "ddd": 0, "assets": [],
+                        "layers": [{
+                            "ddd": 0, "ind": 1, "ty": 1, "nm": "HTML 2.5D BG",
+                            "sr": 1,
+                            "ks": {
+                                "o": {"a": 1, "k": [
+                                    {"t": 0,  "s": [0],   "h": 0},
+                                    {"t": 15, "s": [100], "h": 0},
+                                    {"t": 90, "s": [100], "h": 0},
+                                ]},
+                                "p": {"a": 0, "k": [540, 960, 0]},
+                                "s": {"a": 0, "k": [100, 100, 100]},
+                            },
+                            "ao": 0, "sw": 1080, "sh": 1920, "sc": "#0f172a",
+                            "ip": 0, "op": 90,
+                        }],
+                        "_nanopro": {
+                            "mode": "html25d",
+                            "scene_idx": _ctr_sel_idx + 1,
+                            "topic": _ctr_topic,
+                            "scene_title": _ctr_scene_title,
+                            "has_ai_html": _has_ai_html,
+                            "note": "Playwright renders HTML card to PNG frames at 30fps. Replace layers[] for Lottie export.",
                         },
-                        "ao": 0, "sw": 1080, "sh": 1920, "sc": "#0f172a",
-                        "ip": 0, "op": 90,
-                    }],
-                    "_nanopro": {
-                        "mode": "html25d",
-                        "scene_idx": _ctr_sel_idx + 1,
-                        "topic": _ctr_topic,
-                        "scene_title": _ctr_scene_title,
-                        "has_ai_html": _has_ai_html,
-                        "note": "Replace layers[] with scene-specific keyframe data. The HTML card is rendered via Playwright.",
-                    },
-                }
-                st.caption("Lottie JSON contract — Playwright renders HTML card to frames; use this for Lottie-compatible export.")
-                st.code(json.dumps(_lottie_data, indent=2), language="json")
+                    }
+                st.caption("Lottie JSON — Playwright renders HTML card to frames at 30fps; this skeleton is for Lottie-compatible export.")
+                st.code(json.dumps(_lottie_data, indent=2, ensure_ascii=False), language="json")
 
             # ----------------------------------------------------------------
             # Generate AI Blueprint with HTML 2.5D mode
@@ -3084,7 +3134,7 @@ with right:
         rstatus.success(flash_msg)
 
 
-    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source, bool(public_hero_cards))
+    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source, bool(public_hero_cards), html25d_val="html25d" if _is_html25d_active else "")
     if _active_stale and timeline and timeline.get("scenes"):
         _tl_d = _timeline_dur_mode(timeline) or "unknown"
         st.warning(
@@ -3102,6 +3152,7 @@ with right:
                 _render_stale = _blueprint_stale_reason(
                     timeline, topic.strip(), dur_key, effective_notes,
                     repository_source, bool(public_hero_cards),
+                    html25d_val="html25d" if _is_html25d_active else "",
                 )
                 _repeat_rerender = bool(
                     auto_vary_cards
