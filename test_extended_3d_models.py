@@ -27,3 +27,10 @@ def test_extended_model_renders_full_canvas_and_sparse_fallback(model):
         assert image.getbbox() == (0, 0, 360, 640)
     routed = render_new_visual_model(model, SCENE, 12, 30, (270, 480))
     assert routed.size == (270, 480)
+
+
+@pytest.mark.parametrize("model", MODEL_IDS)
+def test_extended_model_motion_and_focus_are_dynamic(model):
+    first = RENDERERS[model]({**SCENE, "_active_step": 0}, 0, 30, (360, 640))
+    second = RENDERERS[model]({**SCENE, "_active_step": 2}, 17, 30, (360, 640))
+    assert first.tobytes() != second.tobytes()

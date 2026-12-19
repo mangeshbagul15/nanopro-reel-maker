@@ -47,22 +47,61 @@ def _items(scene: Mapping[str, Any]) -> list[str]:
     return values or [_safe(scene.get("title") or scene.get("topic"), 22, "Input"), "Decision", "Result"]
 
 
+def _smooth_phase(frame: int, fps: float, scene: Mapping[str, Any]) -> float:
+    """Use a looped smoothstep clock so camera and objects ease rather than snap."""
+    period = max(1.0, float(scene.get("motion_period_sec") or 3.6) * max(1.0, float(fps)))
+    raw = (float(frame) % period) / period
+    return 0.5 - 0.5 * math.cos(raw * math.tau)
+
+
+def _focus(scene: Mapping[str, Any], items: Sequence[str], width: int, height: int) -> tuple[float, float, int]:
+    """Resolve a topic/beat-derived focus point without requiring a topic catalog."""
+    active = scene.get("_active_step", scene.get("active_step", 0))
+    try: active_index = max(0, min(len(items) - 1, int(active)))
+    except (TypeError, ValueError): active_index = 0
+    coords = scene.get("focus_coordinates") if isinstance(scene.get("focus_coordinates"), Mapping) else {}
+    x = float(coords.get("x", 0.22 + 0.56 * (active_index / max(1, len(items) - 1))))
+    y = float(coords.get("y", 0.48))
+    return max(.12, min(.88, x)) * width, max(.28, min(.70, y)) * height, active_index
+
+
+def _depth_overlay(d: ImageDraw.ImageDraw, width: int, height: int, accent: tuple[int, int, int], phase: float, focus: tuple[float, float]) -> None:
+    """Perspective floor, depth rails and a soft focus reticle for cinematic camera motion."""
+    fx, fy = focus
+    horizon = int(height * .34)
+    for i in range(8):
+        x = int(width * (0.08 + i * .12 + .012 * math.sin(phase * math.tau + i)))
+        d.line((width // 2, horizon, x, height - 245), fill=(*accent, 24), width=2)
+    for i in range(5):
+        yy = int(horizon + (height - 260 - horizon) * ((i + .4 + phase * .18) / 5.2))
+        d.line((70, yy, width - 70, yy), fill=(*accent, 18), width=2)
+    radius = int(width * (.09 + .012 * math.sin(phase * math.tau)))
+    d.ellipse((fx-radius, fy-radius, fx+radius, fy+radius), outline=(*accent, 105), width=3)
+    d.ellipse((fx-5, fy-5, fx+5, fy+5), fill=(*accent, 190))
+
+
 def _base(scene: Mapping[str, Any], frame: int, size: Tuple[int, int], model: str):
     w, h = size; accent = PALETTES[model]
     image = Image.new("RGB", (w, h), (7, 11, 20)); d = ImageDraw.Draw(image, "RGBA")
     for y in range(h):
         t = y / max(1, h - 1); c = tuple(int((7, 11, 20)[i] * (1-t) + (11, 18, 32)[i] * t) for i in range(3))
         d.line((0, y, w, y), fill=(*c, 255))
-    for x in range(64, w - 64, max(60, w // 8)): d.line((x, 120, x, h - 200), fill=(120, 150, 190, 18))
+    phase = _smooth_phase(frame, 30.0, scene)
+    focus_x, focus_y, _ = _focus(scene, _items(scene), w, h)
+    drift = int(w * .018 * math.sin(phase * math.tau))
+    for x in range(64 + drift, w - 64, max(60, w // 8)): d.line((x, 120, x + drift // 2, h - 200), fill=(120, 150, 190, 18))
     for y in range(120, h - 200, max(60, w // 8)): d.line((64, y, w - 64, y), fill=(120, 150, 190, 18))
+    _depth_overlay(d, w, h, accent, phase, (focus_x, focus_y))
     d.text((64, 110), "@MangeshDataAI", font=_font(max(18, w // 34), True), fill=(235, 241, 255, 240))
     d.text((64, 175), _safe(scene.get("title") or scene.get("topic"), 54, MODEL_LABELS[model]), font=_font(max(23, w // 24), True), fill=(248, 250, 252, 255))
     return image, d, accent, _items(scene)
 
 
 def _node(d, x, y, r, accent, label, active=False):
+    d.ellipse((x-r+10, y+r-2, x+r+22, y+r+22), fill=(0, 0, 0, 75))
     d.ellipse((x-r-8, y-r-8, x+r+8, y+r+8), fill=(*accent, 34 if active else 18))
     d.ellipse((x-r, y-r, x+r, y+r), fill=(15, 27, 46, 245), outline=(*accent, 235 if active else 120), width=4)
+    d.arc((x-r+7, y-r+7, x+r-7, y+r-7), 205, 320, fill=(255, 255, 255, 115), width=max(2, r // 12))
     d.text((x, y), label, anchor="mm", font=_font(max(11, r // 3), True), fill=(242, 247, 255, 245))
 
 
@@ -74,11 +113,12 @@ def _footer(d, scene, accent, model, h):
 
 def render_extended(scene: Mapping[str, Any], frame: int, fps: float, size: Tuple[int, int], model: str) -> Image.Image:
     image, d, accent, items = _base(scene, frame, size, model); w, h = size; n = len(items)
-    phase = (frame % max(1, int(fps))) / max(1.0, fps)
+    phase = _smooth_phase(frame, fps, scene)
+    _focus_x, _focus_y, active_index = _focus(scene, items, w, h)
     if model == "3d_human_in_loop_review":
         xs = [150, 390, 660, 930]; labels = (items + ["Review", "Approve", "Output"])[:4]
         for a, b in zip(xs, xs[1:]): d.line((a+62, 610, b-62, 610), fill=(*accent, 180), width=8)
-        for i, x in enumerate(xs): _node(d, x, 610, 62, accent, labels[i][:10], i == int(phase*4)%4)
+        for i, x in enumerate(xs): _node(d, x, 610, 62, accent, labels[i][:10], i == active_index or i == int(phase*4)%4)
         d.line((660, 673, 660, 760), fill=(*accent, 180), width=6); d.rounded_rectangle((560, 760, 760, 830), 24, fill=(*accent, 48), outline=(*accent, 200), width=3); d.text((660,795), "HUMAN GATE", anchor="mm", font=_font(19, True), fill="white")
     elif model == "3d_uncertainty_confidence_field":
         for i in range(9):
@@ -106,12 +146,12 @@ def render_extended(scene: Mapping[str, Any], frame: int, fps: float, size: Tupl
     elif model == "3d_spatial_route_map":
         points=[(150,700),(360,510),(560,680),(770,460),(930,640)]
         for a,b in zip(points,points[1:]): d.line((a,b), fill=(*accent,190), width=7)
-        for i,(x,y) in enumerate(points): _node(d,x,y,42,accent,items[i%n][:8],i==int(phase*5)%5)
+        for i,(x,y) in enumerate(points): _node(d,x,y,42,accent,items[i%n][:8],i==active_index or i==int(phase*5)%5)
         d.text((110, 400), "ORIGIN · ROUTE · DESTINATION", font=_font(19, True), fill=(*accent,235))
     else:  # resource lifecycle
         states=(items+["Active","Degraded","Retired"])[:5]
         for i,label in enumerate(states):
-            x=120+i*205; y=620+int(38*math.sin(i+phase*6)); _node(d,x,y,55,accent,label[:9],i==int(phase*5)%5)
+            x=120+i*205; y=620+int(38*math.sin(i+phase*math.tau)); _node(d,x,y,55,accent,label[:9],i==active_index or i==int(phase*5)%5)
             if i < len(states)-1: d.line((x+58,y,x+145,y), fill=(*accent,180), width=7)
         d.text((110, 405), "PROVISION → ACTIVE → RETIRE", font=_font(19, True), fill=(*accent,235))
     _footer(d, scene, accent, model, h)
