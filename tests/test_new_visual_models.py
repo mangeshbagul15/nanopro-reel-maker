@@ -49,6 +49,22 @@ def test_topic_canvas_dispatches_new_models_without_fallback():
         assert frame.mode in {"RGB", "RGBA"}
 
 
+def test_six_advanced_models_dispatch_without_fallback():
+    extras = {
+        "terminal_typing": {"lines": ["$ deploy", "OK"]},
+        "git_branch_flow": {"branches": [{"label": "main"}, {"label": "feature"}]},
+        "data_pipeline_3d": {"stages": ["SOURCE", "PROCESS", "WAREHOUSE"]},
+        "heatmap_grid": {"matrix": [[1, 5, 9], [2, 7, 4]]},
+        "database_schema_3d": {"tables": [{"name": "USERS", "fields": ["id"]}, {"name": "ORDERS", "fields": ["user_id"]}]},
+        "security_lock_matrix": {"rows": [{"label": "Admin", "read": True, "write": True, "pii": True}]},
+    }
+    for mode, extra in extras.items():
+        frame = _topic_canvas(_scene(mode, **extra), 0.8, 1, 1, 360, 640)
+        assert isinstance(frame, Image.Image)
+        assert frame.size == (360, 640)
+        assert frame.mode in {"RGB", "RGBA"}
+
+
 def test_streamlit_dropdown_contains_new_models_and_labels():
     source = (Path(__file__).resolve().parents[1] / "studio_v24.py").read_text(encoding="utf-8")
     assert '"pie_donut_chart"' in source
@@ -57,6 +73,8 @@ def test_streamlit_dropdown_contains_new_models_and_labels():
     assert '"Network Graph"' in source
     assert '"isometric_3d_card"' in source
     assert '"glowing_timeline_chart"' in source
+    for mode in ("terminal_typing", "git_branch_flow", "data_pipeline_3d", "heatmap_grid", "database_schema_3d", "security_lock_matrix"):
+        assert f'"{mode}"' in source
 
 
 def test_ai_director_source_contains_new_modes_in_schema_and_pool():
@@ -67,3 +85,5 @@ def test_ai_director_source_contains_new_modes_in_schema_and_pool():
     assert "is_network_graph" in source
     assert "is_isometric_3d" in source
     assert "is_glowing_timeline" in source
+    for flag in ("is_terminal_typing", "is_git_branch_flow", "is_data_pipeline_3d", "is_heatmap_grid", "is_database_schema_3d", "is_security_lock_matrix"):
+        assert flag in source

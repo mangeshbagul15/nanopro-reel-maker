@@ -3998,6 +3998,12 @@ def _render_topic_stage(
     is_network_graph = visual_mode == "network_graph"
     is_isometric_3d = visual_mode == "isometric_3d_card"
     is_glowing_timeline = visual_mode == "glowing_timeline_chart"
+    is_terminal_typing = visual_mode == "terminal_typing"
+    is_git_branch_flow = visual_mode == "git_branch_flow"
+    is_data_pipeline_3d = visual_mode == "data_pipeline_3d"
+    is_heatmap_grid = visual_mode == "heatmap_grid"
+    is_database_schema_3d = visual_mode == "database_schema_3d"
+    is_security_lock_matrix = visual_mode == "security_lock_matrix"
     # Public repository cards are support/fallback assets only. A native
     # NanoPro layout, archetype, or direct hero-card contract always owns the
     # canvas even if an old blueprint carries public_hero_* mode.
@@ -4014,7 +4020,9 @@ def _render_topic_stage(
         is_mobile_mockup, is_chat_thread, is_pr_diff, is_mcq_quiz, is_prompt_agent,
         is_kpi_glass, is_notif_stack, is_iam_matrix, is_api_req, is_roadmap_tl,
         is_flashcard, is_scoreboard, is_pie_donut, is_network_graph,
-        is_isometric_3d, is_glowing_timeline, is_public_hero,
+        is_isometric_3d, is_glowing_timeline, is_terminal_typing,
+        is_git_branch_flow, is_data_pipeline_3d, is_heatmap_grid,
+        is_database_schema_3d, is_security_lock_matrix, is_public_hero,
     ))
     is_funnel = visual_mode in {"funnel", "gauge"} or (
         visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not is_before_after_slider and not is_marker_draw and not is_bento_grid and not is_tunnel_helix and not is_browser_highlight and not is_extrude_stat and not _any_new_modern_card
@@ -4213,7 +4221,9 @@ def _render_topic_stage(
             img = _clay_card(img, (badge_x, badge_y, badge_x + badge_w, badge_y + badge_h), (10, 20, 38), a1, _shade(a1, .45), radius=badge_h // 2, depth=4, shadow_blur=5)
             img = _paste_scaled(img, icon, badge_x + badge_w // 2, badge_y + badge_h // 2, target_w=icon_size)
             d = ImageDraw.Draw(img)
-    elif is_pie_donut or is_network_graph or is_isometric_3d or is_glowing_timeline:
+    elif (is_pie_donut or is_network_graph or is_isometric_3d or is_glowing_timeline
+          or is_terminal_typing or is_git_branch_flow or is_data_pipeline_3d
+          or is_heatmap_grid or is_database_schema_3d or is_security_lock_matrix):
         # These renderers own the full canvas and intentionally bypass the
         # generic card shell. Keep the same normalized 30 fps clock used by
         # the rest of the topic renderer so their entrance animations remain

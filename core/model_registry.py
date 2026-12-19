@@ -13,6 +13,18 @@ from .new_models import (
     GLOWING_TIMELINE_CHART_MODEL,
     render_isometric_3d_card,
     render_glowing_timeline_chart,
+    TERMINAL_TYPING_MODEL,
+    GIT_BRANCH_FLOW_MODEL,
+    DATA_PIPELINE_3D_MODEL,
+    HEATMAP_GRID_MODEL,
+    DATABASE_SCHEMA_3D_MODEL,
+    SECURITY_LOCK_MATRIX_MODEL,
+    render_terminal_typing,
+    render_git_branch_flow,
+    render_data_pipeline_3d,
+    render_heatmap_grid,
+    render_database_schema_3d,
+    render_security_lock_matrix,
 )
 
 NEW_TIMELINE_VISUAL_MODELS: List[str] = [
@@ -20,6 +32,12 @@ NEW_TIMELINE_VISUAL_MODELS: List[str] = [
     NETWORK_GRAPH_MODEL,
     ISOMETRIC_3D_CARD_MODEL,
     GLOWING_TIMELINE_CHART_MODEL,
+    TERMINAL_TYPING_MODEL,
+    GIT_BRANCH_FLOW_MODEL,
+    DATA_PIPELINE_3D_MODEL,
+    HEATMAP_GRID_MODEL,
+    DATABASE_SCHEMA_3D_MODEL,
+    SECURITY_LOCK_MATRIX_MODEL,
 ]
 
 VISUAL_MODEL_LABELS: Dict[str, str] = {
@@ -27,6 +45,12 @@ VISUAL_MODEL_LABELS: Dict[str, str] = {
     NETWORK_GRAPH_MODEL: "Network Graph",
     ISOMETRIC_3D_CARD_MODEL: "3D Isometric Card",
     GLOWING_TIMELINE_CHART_MODEL: "Glowing Timeline Chart",
+    TERMINAL_TYPING_MODEL: "Terminal Typing",
+    GIT_BRANCH_FLOW_MODEL: "Git Branch Flow",
+    DATA_PIPELINE_3D_MODEL: "3D Data Pipeline",
+    HEATMAP_GRID_MODEL: "Heatmap Grid",
+    DATABASE_SCHEMA_3D_MODEL: "3D Database Schema",
+    SECURITY_LOCK_MATRIX_MODEL: "Security Lock Matrix",
 }
 
 VISUAL_MODEL_RENDERERS = {
@@ -34,6 +58,12 @@ VISUAL_MODEL_RENDERERS = {
     NETWORK_GRAPH_MODEL: render_network_graph,
     ISOMETRIC_3D_CARD_MODEL: render_isometric_3d_card,
     GLOWING_TIMELINE_CHART_MODEL: render_glowing_timeline_chart,
+    TERMINAL_TYPING_MODEL: render_terminal_typing,
+    GIT_BRANCH_FLOW_MODEL: render_git_branch_flow,
+    DATA_PIPELINE_3D_MODEL: render_data_pipeline_3d,
+    HEATMAP_GRID_MODEL: render_heatmap_grid,
+    DATABASE_SCHEMA_3D_MODEL: render_database_schema_3d,
+    SECURITY_LOCK_MATRIX_MODEL: render_security_lock_matrix,
 }
 
 

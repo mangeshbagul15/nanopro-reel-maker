@@ -151,6 +151,12 @@ TIMELINE_VISUAL_MODELS: List[str] = [
     "network_graph",
     "isometric_3d_card",
     "glowing_timeline_chart",
+    "terminal_typing",
+    "git_branch_flow",
+    "data_pipeline_3d",
+    "heatmap_grid",
+    "database_schema_3d",
+    "security_lock_matrix",
 ]
 
 TIMELINE_VISUAL_MODEL_LABELS: Dict[str, str] = {
@@ -159,6 +165,12 @@ TIMELINE_VISUAL_MODEL_LABELS: Dict[str, str] = {
     "network_graph": "Network Graph",
     "isometric_3d_card": "3D Isometric Card",
     "glowing_timeline_chart": "Glowing Timeline Chart",
+    "terminal_typing": "Terminal Typing",
+    "git_branch_flow": "Git Branch Flow",
+    "data_pipeline_3d": "3D Data Pipeline",
+    "heatmap_grid": "Heatmap Grid",
+    "database_schema_3d": "3D Database Schema",
+    "security_lock_matrix": "Security Lock Matrix",
 }
 
 TIMELINE_SFX_CUES: List[str] = [

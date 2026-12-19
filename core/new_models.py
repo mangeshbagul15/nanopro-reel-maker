@@ -21,16 +21,34 @@ __all__ = [
     "render_network_graph",
     "render_isometric_3d_card",
     "render_glowing_timeline_chart",
+    "render_terminal_typing",
+    "render_git_branch_flow",
+    "render_data_pipeline_3d",
+    "render_heatmap_grid",
+    "render_database_schema_3d",
+    "render_security_lock_matrix",
     "PIE_DONUT_CHART_MODEL",
     "NETWORK_GRAPH_MODEL",
     "ISOMETRIC_3D_CARD_MODEL",
     "GLOWING_TIMELINE_CHART_MODEL",
+    "TERMINAL_TYPING_MODEL",
+    "GIT_BRANCH_FLOW_MODEL",
+    "DATA_PIPELINE_3D_MODEL",
+    "HEATMAP_GRID_MODEL",
+    "DATABASE_SCHEMA_3D_MODEL",
+    "SECURITY_LOCK_MATRIX_MODEL",
 ]
 
 PIE_DONUT_CHART_MODEL = "pie_donut_chart"
 NETWORK_GRAPH_MODEL = "network_graph"
 ISOMETRIC_3D_CARD_MODEL = "isometric_3d_card"
 GLOWING_TIMELINE_CHART_MODEL = "glowing_timeline_chart"
+TERMINAL_TYPING_MODEL = "terminal_typing"
+GIT_BRANCH_FLOW_MODEL = "git_branch_flow"
+DATA_PIPELINE_3D_MODEL = "data_pipeline_3d"
+HEATMAP_GRID_MODEL = "heatmap_grid"
+DATABASE_SCHEMA_3D_MODEL = "database_schema_3d"
+SECURITY_LOCK_MATRIX_MODEL = "security_lock_matrix"
 
 # ---------------------------------------------------------------- utilities --
 
@@ -494,4 +512,180 @@ def render_glowing_timeline_chart(scene: dict, frame: int, fps: float,
         vf = _load_font(None, max(12, int(h * .022)))
         vw, vh = _text_size(draw, value, vf)
         draw.text((x - vw / 2, y - r - vh - h * .015), value, font=vf, fill=accent)
+    return img
+
+
+# ---------------------------------------------------------- advanced models --
+
+def _advanced_canvas(scene: dict, frame: int, fps: float, size: Tuple[int, int], title: str, accent):
+    w, h = size
+    t = frame / fps if fps else 0.0
+    img = Image.new("RGB", (w, h), (8, 11, 20))
+    draw = ImageDraw.Draw(img)
+    _background(draw, w, h, t)
+    accent = _hex_or_rgb(scene.get("accent")) or accent
+    heading = str(scene.get("title") or title)
+    tf = _fit_text(draw, heading, w * .90, "", max(20, int(h * .052)))
+    tw, _ = _text_size(draw, heading, tf)
+    draw.text(((w - tw) / 2, h * .065), heading, font=tf, fill=(238, 242, 255))
+    return img, draw, t, accent
+
+
+def render_terminal_typing(scene: dict, frame: int, fps: float, size: Tuple[int, int]) -> Image.Image:
+    img, draw, t, accent = _advanced_canvas(scene, frame, fps, size, "Terminal", (74, 222, 128))
+    w, h = size
+    x0, y0, x1, y1 = w * .10, h * .24, w * .90, h * .76
+    draw.rounded_rectangle((x0, y0, x1, y1), radius=int(w * .025), fill=(12, 18, 29), outline=(45, 65, 82), width=max(2, int(w * .004)))
+    draw.rectangle((x0, y0, x1, y0 + h * .055), fill=(22, 32, 46))
+    for i, col in enumerate(((248, 113, 113), (251, 191, 36), (74, 222, 128))):
+        draw.ellipse((x0 + 20 + i * 24, y0 + 16, x0 + 32 + i * 24, y0 + 28), fill=col)
+    lines = scene.get("lines") or ["$ nanopro render --scene pipeline", "loading visual model...", "✓ frames encoded successfully"]
+    lines = [str(x) for x in lines[:7]]
+    chars = int(max(0, t - .35) * 42)
+    body_font = _load_font(None, max(13, int(h * .026)))
+    for i, line in enumerate(lines):
+        text = line[:max(0, chars - i * 18)]
+        if not text:
+            continue
+        color = accent if i == 0 else ((226, 232, 240) if i < len(lines) - 1 else (74, 222, 128))
+        draw.text((x0 + 28, y0 + h * (.095 + i * .065)), text, font=body_font, fill=color)
+    cursor_x = x0 + 28 + draw.textlength(lines[0][:max(0, chars)], font=body_font)
+    if int(t * 3) % 2 == 0:
+        draw.rectangle((cursor_x, y0 + h * .098, cursor_x + 10, y0 + h * .13), fill=accent)
+    return img
+
+
+def render_git_branch_flow(scene: dict, frame: int, fps: float, size: Tuple[int, int]) -> Image.Image:
+    img, draw, t, accent = _advanced_canvas(scene, frame, fps, size, "Git Branch Flow", (251, 191, 36))
+    w, h = size
+    branches = scene.get("branches") or [{"label": "main", "color": "#38BDF8"}, {"label": "feature", "color": "#A855F7"}, {"label": "release", "color": "#4ADE80"}]
+    x0, x1 = w * .16, w * .84
+    ys = [h * .34 + i * h * .13 for i in range(min(4, len(branches)))]
+    font = _load_font(None, max(13, int(h * .025)))
+    for bi, branch in enumerate(branches[:4]):
+        color = _hex_or_rgb(branch.get("color")) or accent
+        y = ys[bi]
+        draw.line((x0, y, x1, y), fill=tuple(int(c * .28) for c in color), width=max(8, int(w * .018)))
+        draw.line((x0, y, x1, y), fill=color, width=max(2, int(w * .005)))
+        label = str(branch.get("label") or f"branch-{bi + 1}")
+        draw.text((x0 - 8, y - h * .05), label, font=font, fill=(226, 232, 240))
+        for ci in range(4):
+            p = _entry_pop(t, .25 + (bi + ci) * .12)
+            if p <= 0:
+                continue
+            x = x0 + (x1 - x0) * ((ci + .5) / 4)
+            r = max(7, int(w * .016))
+            draw.ellipse((x - r * 2, y - r * 2, x + r * 2, y + r * 2), fill=tuple(int(c * .25) for c in color))
+            draw.ellipse((x - r, y - r, x + r, y + r), fill=color)
+    merge_x = x0 + (x1 - x0) * .70
+    draw.line((merge_x, ys[1], merge_x, ys[0]), fill=(226, 232, 240), width=max(2, int(w * .004)))
+    draw.text((merge_x + 12, ys[0] - h * .09), "merge", font=font, fill=(226, 232, 240))
+    return img
+
+
+def render_data_pipeline_3d(scene: dict, frame: int, fps: float, size: Tuple[int, int]) -> Image.Image:
+    img, draw, t, accent = _advanced_canvas(scene, frame, fps, size, "Data Pipeline 3D", (56, 189, 248))
+    w, h = size
+    labels = [str(x.get("label") if isinstance(x, dict) else x) for x in (scene.get("stages") or ["SOURCE", "STREAM", "PROCESS", "WAREHOUSE"])[:5]]
+    x0, y = w * .16, h * .48
+    gap = w * .17
+    font = _load_font(None, max(11, int(h * .022)))
+    for i, label in enumerate(labels):
+        x = x0 + gap * i
+        p = _entry_pop(t, .25 + i * .14)
+        if p <= 0:
+            continue
+        bw, bh = w * .19, h * .105
+        top = y - bh / 2 - p * 8
+        skew = w * .025
+        pts = [(x - bw / 2 + skew, top), (x + bw / 2 + skew, top), (x + bw / 2 - skew, top + bh), (x - bw / 2 - skew, top + bh)]
+        draw.polygon(pts, fill=tuple(int(c * .40) for c in accent), outline=accent)
+        draw.line((pts[0], pts[1]), fill=(226, 232, 240), width=2)
+        stage_font = _fit_text(draw, label, bw - 10, "", max(9, int(h * .018)))
+        tw, th = _text_size(draw, label, stage_font)
+        draw.text((x - tw / 2, top + bh / 2 - th / 2), label, font=stage_font, fill=(238, 242, 255))
+        if i < len(labels) - 1:
+            nx = x + gap
+            draw.line((x + bw / 2, y, nx - bw / 2, y), fill=tuple(int(c * .30) for c in accent), width=8)
+            draw.line((x + bw / 2, y, nx - bw / 2, y), fill=accent, width=3)
+            packet = (t * .55 + i * .21) % 1.0
+            px = x + bw / 2 + (nx - bw) * packet
+            draw.ellipse((px - 6, y - 6, px + 6, y + 6), fill=(238, 242, 255))
+    return img
+
+
+def render_heatmap_grid(scene: dict, frame: int, fps: float, size: Tuple[int, int]) -> Image.Image:
+    img, draw, t, accent = _advanced_canvas(scene, frame, fps, size, "Heatmap Grid", (248, 113, 113))
+    w, h = size
+    matrix = scene.get("matrix") or [[(r * 3 + c * 5) % 10 for c in range(6)] for r in range(7)]
+    rows, cols = min(9, len(matrix)), min(8, max((len(row) for row in matrix), default=1))
+    x0, y0 = w * .12, h * .25
+    cw, ch = w * .76 / cols, h * .46 / rows
+    font = _load_font(None, max(10, int(h * .018)))
+    for r in range(rows):
+        for c in range(cols):
+            value = float(matrix[r][c]) if c < len(matrix[r]) else 0.0
+            intensity = max(0.0, min(1.0, value / 10.0))
+            pulse = .92 + .08 * math.sin(t * 2 + r + c)
+            color = (int(30 + 220 * intensity), int(35 + 55 * (1 - intensity)), int(70 + 80 * (1 - intensity)))
+            rect = (x0 + c * cw, y0 + r * ch, x0 + (c + 1) * cw - 4, y0 + (r + 1) * ch - 4)
+            if _entry_pop(t, .15 + (r + c) * .025) > 0:
+                draw.rounded_rectangle(rect, radius=5, fill=tuple(min(255, int(v * pulse)) for v in color), outline=(90, 110, 140), width=1)
+                txt = str(int(value))
+                tw, th = _text_size(draw, txt, font)
+                draw.text((rect[0] + (cw - tw) / 2, rect[1] + (ch - th) / 2), txt, font=font, fill=(248, 250, 252))
+    draw.text((x0, y0 + rows * ch + 20), "LOW ACTIVITY", font=font, fill=(148, 163, 184))
+    draw.text((x0 + w * .52, y0 + rows * ch + 20), "HIGH ACTIVITY", font=font, fill=(248, 113, 113))
+    return img
+
+
+def render_database_schema_3d(scene: dict, frame: int, fps: float, size: Tuple[int, int]) -> Image.Image:
+    img, draw, t, accent = _advanced_canvas(scene, frame, fps, size, "Database Schema 3D", (167, 139, 250))
+    w, h = size
+    tables = scene.get("tables") or [{"name": "USERS", "fields": ["id", "email"]}, {"name": "ORDERS", "fields": ["id", "user_id"]}, {"name": "EVENTS", "fields": ["id", "type"]}]
+    centers = [(w * .28, h * .42), (w * .68, h * .42), (w * .48, h * .68)]
+    font = _load_font(None, max(11, int(h * .021)))
+    for i, table in enumerate(tables[:3]):
+        x, y = centers[i]
+        p = _entry_pop(t, .25 + i * .16)
+        tw = w * .28
+        th = h * .15
+        skew = w * .018
+        pts = [(x - tw / 2 + skew, y - th / 2 - p * 10), (x + tw / 2 + skew, y - th / 2 - p * 10), (x + tw / 2 - skew, y + th / 2 - p * 10), (x - tw / 2 - skew, y + th / 2 - p * 10)]
+        draw.polygon(pts, fill=(25, 25, 54), outline=accent)
+        name = str(table.get("name") or "TABLE")
+        draw.text((x - draw.textlength(name, font=font) / 2, pts[0][1] + 12), name, font=font, fill=(238, 242, 255))
+        fields = [str(f) for f in (table.get("fields") or [])[:3]]
+        for fi, field in enumerate(fields):
+            draw.text((pts[0][0] + 14, pts[0][1] + 42 + fi * 22), "• " + field, font=font, fill=(148, 163, 184))
+        if i:
+            px, py = centers[0]
+            draw.line((px, py, x, y), fill=tuple(int(c * .32) for c in accent), width=8)
+            draw.line((px, py, x, y), fill=accent, width=2)
+    return img
+
+
+def render_security_lock_matrix(scene: dict, frame: int, fps: float, size: Tuple[int, int]) -> Image.Image:
+    img, draw, t, accent = _advanced_canvas(scene, frame, fps, size, "Security Lock Matrix", (74, 222, 128))
+    w, h = size
+    rows = scene.get("rows") or [{"label": "Admin", "read": True, "write": True, "pii": True}, {"label": "Analyst", "read": True, "write": False, "pii": False}, {"label": "Guest", "read": False, "write": False, "pii": False}]
+    headers = ["ROLE", "READ", "WRITE", "PII"]
+    x0, y0 = w * .10, h * .27
+    col_w, row_h = w * .20, h * .105
+    font = _load_font(None, max(11, int(h * .022)))
+    for ci, head in enumerate(headers):
+        draw.text((x0 + ci * col_w, y0), head, font=font, fill=accent)
+    for ri, row in enumerate(rows[:5]):
+        y = y0 + (ri + 1) * row_h
+        draw.line((x0, y + row_h * .72, x0 + col_w * 4, y + row_h * .72), fill=(45, 60, 80), width=2)
+        draw.text((x0, y), str(row.get("label") or f"Role {ri + 1}"), font=font, fill=(226, 232, 240))
+        for ci, key in enumerate(("read", "write", "pii"), 1):
+            allowed = bool(row.get(key))
+            col = (74, 222, 128) if allowed else (248, 113, 113)
+            symbol = "ALLOW" if allowed else "LOCK"
+            draw.rounded_rectangle((x0 + ci * col_w, y - 4, x0 + (ci + 1) * col_w - 14, y + row_h * .56), radius=6, fill=tuple(int(c * .25) for c in col), outline=col, width=2)
+            draw.text((x0 + ci * col_w + 12, y + 8), symbol, font=font, fill=col)
+    footer = "POLICY ENGINE · REAL-TIME ACCESS CHECK"
+    footer_font = _fit_text(draw, footer, w * .80, "", max(10, int(h * .018)))
+    draw.text((x0, y0 + (len(rows[:5]) + 1.8) * row_h), footer, font=footer_font, fill=(148, 163, 184))
     return img
