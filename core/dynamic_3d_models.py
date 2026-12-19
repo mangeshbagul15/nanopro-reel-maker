@@ -17,6 +17,11 @@ API_REQUEST_JOURNEY_MODEL = "3d_api_request_journey"
 DEPLOYMENT_ROLLING_MODEL = "3d_deployment_rolling"
 FAILURE_CASCADE_MODEL = "3d_failure_cascade"
 AI_AGENT_WORKFLOW_MODEL = "3d_ai_agent_workflow"
+EVENT_STREAM_MODEL = "3d_event_stream"
+AUTHENTICATION_FLOW_MODEL = "3d_authentication_flow"
+CACHE_HIERARCHY_MODEL = "3d_cache_hierarchy"
+BACKUP_RECOVERY_MODEL = "3d_backup_recovery"
+ML_TRAINING_PIPELINE_MODEL = "3d_ml_training_pipeline"
 
 PALETTES = {
     MICROSERVICES_MESH_MODEL: (56, 189, 248),
@@ -25,6 +30,11 @@ PALETTES = {
     DEPLOYMENT_ROLLING_MODEL: (74, 222, 128),
     FAILURE_CASCADE_MODEL: (248, 113, 113),
     AI_AGENT_WORKFLOW_MODEL: (192, 132, 252),
+    EVENT_STREAM_MODEL: (45, 212, 191),
+    AUTHENTICATION_FLOW_MODEL: (96, 165, 250),
+    CACHE_HIERARCHY_MODEL: (251, 191, 36),
+    BACKUP_RECOVERY_MODEL: (74, 222, 128),
+    ML_TRAINING_PIPELINE_MODEL: (244, 114, 182),
 }
 
 
@@ -46,7 +56,7 @@ def _text(value: Any, default: str = "") -> str:
 
 def _nodes(scene: Mapping[str, Any]) -> List[Dict[str, Any]]:
     flow = scene.get("data_flow") if isinstance(scene.get("data_flow"), Mapping) else {}
-    raw = scene.get("nodes") or flow.get("nodes") or scene.get("items") or scene.get("steps") or scene.get("stages") or scene.get("components") or scene.get("services") or scene.get("labels") or scene.get("blocks") or []
+    raw = scene.get("nodes") or flow.get("nodes") or scene.get("items") or scene.get("steps") or scene.get("stages") or scene.get("tiers") or scene.get("events") or scene.get("components") or scene.get("services") or scene.get("labels") or scene.get("blocks") or []
     if isinstance(raw, str):
         raw = [x.strip() for x in raw.split(",") if x.strip()]
     result = []
@@ -214,3 +224,156 @@ def render_3d_ai_agent_workflow(scene, frame, fps, size):
     d.ellipse((cx-w*.065,cy-h*.035,cx+w*.065,cy+h*.035),fill=tuple(int(c*.28) for c in a),outline=a,width=max(2,int(w*.003)))
     d.text((cx,cy),_text(scene.get("agent") or "AGENT"),anchor="mm",font=_font(max(9,int(h*.014)),True),fill=(241,245,249))
     return _finish(img,d,scene,a,w,h)
+
+
+# New focused 3D layouts share a small extruded-card primitive but keep distinct
+# composition and animation so the model choice changes the visual meaning.
+def _iso_card(d, cx, cy, bw, bh, label, meta, accent, active=True):
+    left, right = cx - bw / 2, cx + bw / 2
+    top, bottom = cy - bh / 2, cy + bh / 2
+    depth = max(4, int(bh * .16))
+    front = tuple(int(c * (.30 if active else .16)) for c in accent)
+    side = tuple(int(c * (.48 if active else .26)) for c in accent)
+    top_color = tuple(min(255, int(c * (.68 if active else .40) + 22)) for c in accent)
+    d.polygon([(left, top), (left + depth, top - depth), (right + depth, top - depth), (right, top)], fill=top_color, outline=accent)
+    d.polygon([(right, top), (right + depth, top - depth), (right + depth, bottom - depth), (right, bottom)], fill=side, outline=accent)
+    d.rounded_rectangle((left, top, right, bottom), radius=max(4, int(bh * .10)), fill=front, outline=accent, width=max(1, int(bw * .012)))
+    text = _text(label, "Stage")
+    fs = max(8, int(bh * .27))
+    while fs > 8 and d.textlength(text, font=_font(fs, True)) > bw * .86:
+        fs -= 1
+    d.text((cx, cy - (bh * .11 if meta else 0)), text, anchor="mm", font=_font(fs, True), fill=(241, 245, 249))
+    if meta:
+        detail = _text(meta)[:22]
+        d.text((cx, cy + bh * .24), detail, anchor="mm", font=_font(max(8, int(bh * .17)), False), fill=(203, 213, 225))
+    return (cx, cy)
+
+
+def render_3d_event_stream(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, EVENT_STREAM_MODEL)
+    ns = _nodes(scene)
+    lanes = min(3, len(ns))
+    grouped = [ns[i::lanes] for i in range(lanes)]
+    for row, events in enumerate(grouped):
+        y = h * (.34 + row * .17)
+        d.rounded_rectangle((w * .09, y - h * .055, w * .91, y + h * .055), radius=max(6, int(h * .018)), fill=(10, 22, 38), outline=tuple(int(c * .42) for c in accent), width=max(1, int(w * .002)))
+        d.text((w * .12, y - h * .045), _text(events[0].get("partition") or events[0].get("lane"), f"Partition {row + 1}"), font=_font(max(8, int(h * .011)), True), fill=accent)
+        d.line((w * .16, y + h * .018, w * .87, y + h * .018), fill=tuple(int(c * .35) for c in accent), width=max(1, int(w * .002)))
+        cols = len(events)
+        for col, node in enumerate(events):
+            x = w * (.21 + .62 * col / max(1, cols - 1))
+            active = (col == int(t * 1.6 + row) % cols)
+            _iso_card(d, x, y, w * min(.23, .72 / cols), h * .054, node["label"], node.get("offset") or node.get("status") or node.get("event_type", ""), accent, active)
+        packet_x = w * (.17 + .70 * ((t * .36 + row * .22) % 1.0))
+        py = y + h * .018
+        r = max(3, int(w * .008))
+        d.polygon([(packet_x, py-r), (packet_x+r, py), (packet_x, py+r), (packet_x-r, py)], fill=accent)
+    return _finish(img, d, scene, accent, w, h)
+
+
+def render_3d_authentication_flow(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, AUTHENTICATION_FLOW_MODEL)
+    ns = _nodes(scene)[:6]
+    n = len(ns)
+    y = h * .50
+    points = []
+    bw = w * min(.19, .79 / n)
+    for i, node in enumerate(ns):
+        x = w * (.12 + .76 * i / max(1, n - 1))
+        points.append((x, y))
+    for i, (x, _) in enumerate(points[:-1]):
+        nx = points[i+1][0]
+        d.line((x + bw * .48, y, nx - bw * .48, y), fill=tuple(int(c * .44) for c in accent), width=max(2, int(w * .003)))
+        q = (t * .42 + i * .19) % 1.0
+        px = x + bw * .48 + (nx - x - bw * .96) * q
+        r = max(3, int(w * .009))
+        d.polygon([(px, y-r), (px+r, y), (px, y+r), (px-r, y)], fill=accent)
+    for i, (node, (x, _)) in enumerate(zip(ns, points)):
+        meta = node.get("role") or node.get("scope") or node.get("status") or node.get("token_type", "")
+        _iso_card(d, x, y, bw, h * .10, node["label"], meta, accent, i == int(t * 1.8) % n)
+    d.rounded_rectangle((w*.17, h*.69, w*.83, h*.755), radius=max(5, int(h*.014)), fill=(12, 25, 43), outline=tuple(int(c*.48) for c in accent), width=1)
+    d.text((w*.5, h*.722), _text(scene.get("credential") or scene.get("token") or scene.get("policy") or scene.get("result"), "Identity · policy · access"), anchor="mm", font=_font(max(9, int(h*.014)), True), fill=accent)
+    return _finish(img, d, scene, accent, w, h)
+
+
+def render_3d_cache_hierarchy(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, CACHE_HIERARCHY_MODEL)
+    ns = _nodes(scene)[:6]
+    n = len(ns)
+    x0 = w * .5
+    for i, node in enumerate(ns):
+        y = h * (.29 + .085 * i)
+        shift = w * (.045 if i % 2 else -.045)
+        cx = x0 + shift
+        label = node["label"]
+        meta = node.get("hit_rate") or node.get("hit_ratio") or node.get("status") or node.get("metric") or node.get("latency", "")
+        if isinstance(meta, (int, float)) and "rate" in str(node).lower():
+            meta = f"{float(meta):.0%} hit"
+        _iso_card(d, cx, y, w*.62, h*.065, label, meta, accent, i == int(t * 1.5) % n)
+        if i < n - 1:
+            next_y = h * (.29 + .085 * (i+1))
+            d.line((cx, y+h*.043, x0-w*.025, (y+next_y)/2), fill=tuple(int(c*.48) for c in accent), width=max(2, int(w*.002)))
+            pulse = (t*.52 + i*.27) % 1.0
+            py = y+h*.043 + (next_y-y-h*.043)*pulse
+            r = max(3, int(w*.008))
+            d.ellipse((x0-w*.025-r, py-r, x0-w*.025+r, py+r), fill=accent)
+    d.text((w*.5, h*.80), _text(scene.get("request") or scene.get("cache_policy") or scene.get("metric"), "Lookup · hit or fetch"), anchor="mm", font=_font(max(9, int(h*.014)), True), fill=accent)
+    return _finish(img, d, scene, accent, w, h)
+
+
+def render_3d_backup_recovery(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, BACKUP_RECOVERY_MODEL)
+    ns = _nodes(scene)[:8]
+    half = max(1, (len(ns) + 1) // 2)
+    left_nodes = ns[:half]
+    right_nodes = ns[half:]
+    left_x, right_x = w*.28, w*.72
+    d.rounded_rectangle((w*.09, h*.25, w*.47, h*.78), radius=max(8,int(w*.025)), fill=(12,22,37), outline=tuple(int(c*.38) for c in accent), width=2)
+    d.rounded_rectangle((w*.53, h*.25, w*.91, h*.78), radius=max(8,int(w*.025)), fill=(12,22,37), outline=tuple(int(c*.38) for c in accent), width=2)
+    d.text((left_x, h*.275), _text(scene.get("source_name") or "Primary"), anchor="mm", font=_font(max(9,int(h*.014)), True), fill=accent)
+    d.text((right_x, h*.275), _text(scene.get("backup_target") or scene.get("recovery_site") or "Recovery copy"), anchor="mm", font=_font(max(9,int(h*.014)), True), fill=accent)
+    rows = max(len(left_nodes), len(right_nodes), 1)
+    for i in range(rows):
+        y = h*(.38 + .32*i/max(1, rows-1))
+        source = left_nodes[i] if i < len(left_nodes) else left_nodes[-1]
+        target = right_nodes[i] if i < len(right_nodes) else None
+        source_meta = source.get("snapshot") or source.get("status") or source.get("timestamp") or source.get("metric", "")
+        target_label = target["label"] if target else _text(source.get("backup") or source.get("replica") or f"{source['label']} copy")
+        target_meta = (target.get("restore_point") or target.get("status") or target.get("metric", "")) if target else (scene.get("restore_point") or "Snapshot")
+        _iso_card(d, left_x, y, w*.29, h*.075, source["label"], source_meta, accent, i == int(t*1.5)%rows)
+        _iso_card(d, right_x, y, w*.29, h*.075, target_label, target_meta, (74,222,128), (i <= int((t*.8+0.2)*rows)))
+        d.line((left_x+w*.15, y, right_x-w*.15, y), fill=tuple(int(c*.42) for c in accent), width=max(2,int(w*.002)))
+        q=(t*.32+i*.23)%1.0; px=left_x+w*.15+(right_x-left_x-w*.30)*q; r=max(3,int(w*.008))
+        d.ellipse((px-r,y-r,px+r,y+r),fill=accent)
+    d.text((w*.5,h*.79), _text(scene.get("recovery_objective") or scene.get("rpo") or scene.get("takeaway"), "Replicate · restore · verify"), anchor="mm", font=_font(max(9,int(h*.014)),True), fill=(187,247,208))
+    return _finish(img, d, scene, accent, w, h)
+
+
+def render_3d_ml_training_pipeline(scene, frame, fps, size):
+    img, d, w, h, accent, t = _canvas(scene, frame, fps, size, ML_TRAINING_PIPELINE_MODEL)
+    ns = _nodes(scene)[:6]
+    points = []
+    for i, node in enumerate(ns):
+        row, col = divmod(i, 3)
+        if row == 1:
+            col = 2-col
+        x = w*(.21 + .29*col)
+        y = h*(.37 + .22*row)
+        points.append((x,y))
+    edges = _edges(scene, ns, sequential=True)
+    for i,j,label in edges:
+        if i < len(points) and j < len(points):
+            _line(d, points[i], points[j], accent, t, i, label, max(2,int(w*.0025)))
+    for i, (node, (x,y)) in enumerate(zip(ns, points)):
+        meta = node.get("accuracy") or node.get("loss") or node.get("epoch") or node.get("metric") or node.get("status", "")
+        _iso_card(d, x, y, w*.245, h*.085, node["label"], meta, accent, i == int(t*1.4)%len(ns))
+    progress = scene.get("training_progress", scene.get("progress", (t*.16)%1.0))
+    try:
+        progress = max(0.0, min(1.0, float(progress)))
+    except (TypeError, ValueError):
+        progress = (t*.16)%1.0
+    x0, x1, gy = w*.15, w*.85, h*.75
+    d.rounded_rectangle((x0,gy,x1,gy+h*.025),radius=max(3,int(h*.008)),fill=(18,31,48),outline=tuple(int(c*.45) for c in accent),width=1)
+    d.rounded_rectangle((x0,gy,x0+(x1-x0)*progress,gy+h*.025),radius=max(3,int(h*.008)),fill=accent)
+    d.text((w*.5,gy+h*.055), _text(scene.get("epoch") or scene.get("validation_metric") or scene.get("metric") or "Training · evaluation"), anchor="mm", font=_font(max(9,int(h*.013)),True), fill=accent)
+    return _finish(img, d, scene, accent, w, h)

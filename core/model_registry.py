@@ -12,9 +12,14 @@ from .visual_model_catalog import (
 from .dynamic_3d_models import (
     MICROSERVICES_MESH_MODEL, KUBERNETES_CLUSTER_MODEL, API_REQUEST_JOURNEY_MODEL,
     DEPLOYMENT_ROLLING_MODEL, FAILURE_CASCADE_MODEL, AI_AGENT_WORKFLOW_MODEL,
+    EVENT_STREAM_MODEL, AUTHENTICATION_FLOW_MODEL, CACHE_HIERARCHY_MODEL,
+    BACKUP_RECOVERY_MODEL, ML_TRAINING_PIPELINE_MODEL,
     render_3d_microservices_mesh, render_3d_kubernetes_cluster,
     render_3d_api_request_journey, render_3d_deployment_rolling,
     render_3d_failure_cascade, render_3d_ai_agent_workflow,
+    render_3d_event_stream, render_3d_authentication_flow,
+    render_3d_cache_hierarchy, render_3d_backup_recovery,
+    render_3d_ml_training_pipeline,
 )
 
 from .new_models import (
@@ -63,6 +68,8 @@ NEW_TIMELINE_VISUAL_MODELS: List[str] = [
     ISOMETRIC_3D_ARCHITECTURE_MODEL, HOLOGRAPHIC_TERMINAL_MODEL,
     THREE_D_SECURITY_COMMAND_CENTER_MODEL, ORBITING_3D_SYSTEM_MODEL,
     THREE_D_GIT_UNIVERSE_MODEL, SPLIT_SCREEN_3D_COMPARE_MODEL,
+    EVENT_STREAM_MODEL, AUTHENTICATION_FLOW_MODEL, CACHE_HIERARCHY_MODEL,
+    BACKUP_RECOVERY_MODEL, ML_TRAINING_PIPELINE_MODEL,
 ]
 
 VISUAL_MODEL_LABELS: Dict[str, str] = {
@@ -90,6 +97,11 @@ VISUAL_MODEL_LABELS: Dict[str, str] = {
     DEPLOYMENT_ROLLING_MODEL: "3D Rolling Deployment",
     FAILURE_CASCADE_MODEL: "3D Failure Cascade",
     AI_AGENT_WORKFLOW_MODEL: "3D AI Agent Workflow",
+    EVENT_STREAM_MODEL: "3D Event Stream",
+    AUTHENTICATION_FLOW_MODEL: "3D Authentication Flow",
+    CACHE_HIERARCHY_MODEL: "3D Cache Hierarchy",
+    BACKUP_RECOVERY_MODEL: "3D Backup & Recovery",
+    ML_TRAINING_PIPELINE_MODEL: "3D ML Training Pipeline",
 }
 
 VISUAL_MODEL_RENDERERS = {
@@ -117,6 +129,11 @@ VISUAL_MODEL_RENDERERS = {
     DEPLOYMENT_ROLLING_MODEL: render_3d_deployment_rolling,
     FAILURE_CASCADE_MODEL: render_3d_failure_cascade,
     AI_AGENT_WORKFLOW_MODEL: render_3d_ai_agent_workflow,
+    EVENT_STREAM_MODEL: render_3d_event_stream,
+    AUTHENTICATION_FLOW_MODEL: render_3d_authentication_flow,
+    CACHE_HIERARCHY_MODEL: render_3d_cache_hierarchy,
+    BACKUP_RECOVERY_MODEL: render_3d_backup_recovery,
+    ML_TRAINING_PIPELINE_MODEL: render_3d_ml_training_pipeline,
 }
 
 

@@ -10,9 +10,9 @@ from core.model_registry import VISUAL_MODEL_REGISTRY
 from core.new_nanopro_flow import _resolve_meaning_visuals
 
 
-def test_streamlit_and_unified_registry_have_all_64_same_visual_models():
-    assert len(VISUAL_MODEL_IDS) == 64
-    assert len(TIMELINE_VISUAL_MODELS) == 65  # includes the Auto control
+def test_streamlit_and_unified_registry_have_all_69_same_visual_models():
+    assert len(VISUAL_MODEL_IDS) == 69
+    assert len(TIMELINE_VISUAL_MODELS) == 70  # includes the Auto control
     assert TIMELINE_VISUAL_MODELS[0] == "auto"
     assert set(TIMELINE_VISUAL_MODELS[1:]) == set(VISUAL_MODEL_IDS)
     assert set(VISUAL_MODEL_REGISTRY) == set(VISUAL_MODEL_IDS)
@@ -27,6 +27,11 @@ def test_intent_and_semantics_route_to_specific_models():
         ({"title": "Canary release rollout"}, "3d_deployment_rolling"),
         ({"scene_intent": "failure"}, "3d_failure_cascade"),
         ({"title": "AI agent tool workflow"}, "3d_ai_agent_workflow"),
+        ({"title": "Kafka event stream and consumer lag"}, "3d_event_stream"),
+        ({"title": "OAuth authentication flow with access token"}, "3d_authentication_flow"),
+        ({"title": "Multi-level cache hierarchy hit and miss"}, "3d_cache_hierarchy"),
+        ({"title": "Disaster recovery backup restore point"}, "3d_backup_recovery"),
+        ({"title": "Machine learning training pipeline evaluation"}, "3d_ml_training_pipeline"),
         ({"scene_intent": "comparison"}, "side_by_side_vs"),
     ]
     for scene, expected in cases:
@@ -59,7 +64,7 @@ def test_every_model_has_sanitized_payload_and_bad_graphs_get_fallback():
         assert len({node["id"] for node in normalized["nodes"]}) == len(normalized["nodes"])
         assert all(edge["from"] in {n["id"] for n in normalized["nodes"]} for edge in normalized["edges"])
         assert len(normalized["metrics"]) == 1
-    for model in ("network_graph", "3d_microservices_mesh", "3d_kubernetes_cluster", "3d_api_request_journey", "3d_deployment_rolling", "3d_failure_cascade", "3d_ai_agent_workflow"):
+    for model in ("network_graph", "3d_microservices_mesh", "3d_kubernetes_cluster", "3d_api_request_journey", "3d_deployment_rolling", "3d_failure_cascade", "3d_ai_agent_workflow", "3d_event_stream", "3d_authentication_flow", "3d_cache_hierarchy", "3d_backup_recovery", "3d_ml_training_pipeline"):
         normalized = validate_visual_payload(model, {"title": "Water cycle"})
         assert normalized["_visual_validation"]["fallback_used"]
         assert normalized["edges"]

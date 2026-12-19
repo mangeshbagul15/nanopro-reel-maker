@@ -6,9 +6,9 @@ import re
 from collections.abc import Mapping
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-VISUAL_MODEL_IDS = ('mobile_app_mockup', 'chat_thread', 'pr_diff_card', 'mcq_quiz_card', 'prompt_agent_card', 'kpi_glass_card', 'notification_stack', 'iam_security_matrix', 'api_request_card', 'roadmap_timeline', 'flashcard_flip', 'scoreboard_leaderboard', 'file_transfer', 'laptop_demo', 'before_after_slider', 'marker_draw', 'bento_grid', 'tunnel_helix', 'browser_highlight', 'extrude_stat', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'code_snippet', 'page_scroll', 'sql_table', 'venn', 'funnel', 'mistake_diff', 'public_hero_all', 'public_hero_flowbite', 'public_hero_antv', 'public_hero_tabler', 'public_hero_authentication', 'public_hero_analytics', 'public_hero_server', 'public_hero_metrics', 'public_hero_security', 'public_hero_mobile', 'pie_donut_chart', 'network_graph', 'isometric_3d_card', 'glowing_timeline_chart', 'terminal_typing', 'git_branch_flow', 'data_pipeline_3d', 'heatmap_grid', 'database_schema_3d', 'security_lock_matrix', '3d_pipeline_flow', '3d_database_explorer', 'isometric_3d_architecture', 'holographic_terminal', '3d_security_command_center', 'orbiting_3d_system', '3d_git_universe', 'split_screen_3d_compare', '3d_microservices_mesh', '3d_kubernetes_cluster', '3d_api_request_journey', '3d_deployment_rolling', '3d_failure_cascade', '3d_ai_agent_workflow')
+VISUAL_MODEL_IDS = ('mobile_app_mockup', 'chat_thread', 'pr_diff_card', 'mcq_quiz_card', 'prompt_agent_card', 'kpi_glass_card', 'notification_stack', 'iam_security_matrix', 'api_request_card', 'roadmap_timeline', 'flashcard_flip', 'scoreboard_leaderboard', 'file_transfer', 'laptop_demo', 'before_after_slider', 'marker_draw', 'bento_grid', 'tunnel_helix', 'browser_highlight', 'extrude_stat', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'code_snippet', 'page_scroll', 'sql_table', 'venn', 'funnel', 'mistake_diff', 'public_hero_all', 'public_hero_flowbite', 'public_hero_antv', 'public_hero_tabler', 'public_hero_authentication', 'public_hero_analytics', 'public_hero_server', 'public_hero_metrics', 'public_hero_security', 'public_hero_mobile', 'pie_donut_chart', 'network_graph', 'isometric_3d_card', 'glowing_timeline_chart', 'terminal_typing', 'git_branch_flow', 'data_pipeline_3d', 'heatmap_grid', 'database_schema_3d', 'security_lock_matrix', '3d_pipeline_flow', '3d_database_explorer', 'isometric_3d_architecture', 'holographic_terminal', '3d_security_command_center', 'orbiting_3d_system', '3d_git_universe', 'split_screen_3d_compare', '3d_microservices_mesh', '3d_kubernetes_cluster', '3d_api_request_journey', '3d_deployment_rolling', '3d_failure_cascade', '3d_ai_agent_workflow', '3d_event_stream', '3d_authentication_flow', '3d_cache_hierarchy', '3d_backup_recovery', '3d_ml_training_pipeline')
 TIMELINE_VISUAL_MODELS = ("auto",) + VISUAL_MODEL_IDS
-TIMELINE_VISUAL_MODEL_LABELS = {'auto': 'Auto (AI Director)', 'pie_donut_chart': 'Pie / Donut Chart', 'network_graph': 'Network Graph', 'isometric_3d_card': '3D Isometric Card', 'glowing_timeline_chart': 'Glowing Timeline Chart', 'terminal_typing': 'Terminal Typing', 'git_branch_flow': 'Git Branch Flow', 'data_pipeline_3d': '3D Data Pipeline', 'heatmap_grid': 'Heatmap Grid', 'database_schema_3d': '3D Database Schema', 'security_lock_matrix': 'Security Lock Matrix', '3d_pipeline_flow': '3D Pipeline Flow', '3d_database_explorer': '3D Database Explorer', 'isometric_3d_architecture': 'Isometric 3D Architecture', 'holographic_terminal': 'Holographic Terminal', '3d_security_command_center': '3D Security Command Center', 'orbiting_3d_system': 'Orbiting 3D System', '3d_git_universe': '3D Git Universe', 'split_screen_3d_compare': 'Split Screen 3D Compare', '3d_microservices_mesh': '3D Microservices Mesh', '3d_kubernetes_cluster': '3D Kubernetes Cluster', '3d_api_request_journey': '3D API Request Journey', '3d_deployment_rolling': '3D Rolling Deployment', '3d_failure_cascade': '3D Failure Cascade', '3d_ai_agent_workflow': '3D AI Agent Workflow'}
+TIMELINE_VISUAL_MODEL_LABELS = {'auto': 'Auto (AI Director)', 'pie_donut_chart': 'Pie / Donut Chart', 'network_graph': 'Network Graph', 'isometric_3d_card': '3D Isometric Card', 'glowing_timeline_chart': 'Glowing Timeline Chart', 'terminal_typing': 'Terminal Typing', 'git_branch_flow': 'Git Branch Flow', 'data_pipeline_3d': '3D Data Pipeline', 'heatmap_grid': 'Heatmap Grid', 'database_schema_3d': '3D Database Schema', 'security_lock_matrix': 'Security Lock Matrix', '3d_pipeline_flow': '3D Pipeline Flow', '3d_database_explorer': '3D Database Explorer', 'isometric_3d_architecture': 'Isometric 3D Architecture', 'holographic_terminal': 'Holographic Terminal', '3d_security_command_center': '3D Security Command Center', 'orbiting_3d_system': 'Orbiting 3D System', '3d_git_universe': '3D Git Universe', 'split_screen_3d_compare': 'Split Screen 3D Compare', '3d_microservices_mesh': '3D Microservices Mesh', '3d_kubernetes_cluster': '3D Kubernetes Cluster', '3d_api_request_journey': '3D API Request Journey', '3d_deployment_rolling': '3D Rolling Deployment', '3d_failure_cascade': '3D Failure Cascade', '3d_ai_agent_workflow': '3D AI Agent Workflow', '3d_event_stream': '3D Event Stream', '3d_authentication_flow': '3D Authentication Flow', '3d_cache_hierarchy': '3D Cache Hierarchy', '3d_backup_recovery': '3D Backup & Recovery', '3d_ml_training_pipeline': '3D ML Training Pipeline'}
 
 # Intent-to-model defaults are deliberately conservative; semantic signals below
 # take precedence, and generic intents only select when no explicit model exists.
@@ -20,6 +20,11 @@ SCENE_INTENT_DEFAULTS = {
     "comparison": "side_by_side_vs",
     "transformation": "before_after_slider",
     "optimization": "split_screen_3d_compare",
+    "streaming": "3d_event_stream",
+    "authentication": "3d_authentication_flow",
+    "caching": "3d_cache_hierarchy",
+    "recovery": "3d_backup_recovery",
+    "machine_learning": "3d_ml_training_pipeline",
 }
 
 ROUTING_RULES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
@@ -29,6 +34,11 @@ ROUTING_RULES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("3d_failure_cascade", (r"failure cascade", r"cascading failure", r"blast radius", r"service outage", r"incident propagation", r"dependency failure")),
     ("3d_ai_agent_workflow", (r"agent workflow", r"ai agent", r"tool.?using agent", r"agentic workflow", r"agent tool call")),
     ("3d_microservices_mesh", (r"microservices? mesh", r"service mesh", r"microservice architecture", r"distributed services")),
+    ("3d_event_stream", (r"event stream", r"event streaming", r"kafka topic", r"message broker", r"consumer lag", r"stream processing")),
+    ("3d_authentication_flow", (r"authentication flow", r"oauth", r"single sign.?on", r"\bsso\b", r"identity provider", r"access token", r"authorization flow")),
+    ("3d_cache_hierarchy", (r"cache hierarchy", r"cache hit.?miss", r"cache layer", r"cdn cache", r"cache invalidation", r"multi.?level cache")),
+    ("3d_backup_recovery", (r"backup and recovery", r"backup recovery", r"disaster recovery", r"restore point", r"data restore", r"backup replication")),
+    ("3d_ml_training_pipeline", (r"ml training pipeline", r"machine learning (?:training )?pipeline", r"model training", r"training and evaluation", r"feature engineering pipeline", r"mlops training")),
 )
 
 
@@ -57,7 +67,7 @@ def provider_neutral_director_prompt(prompt: str) -> str:
         "NANOPRO_VISUAL_CONTRACT=v1\n"
         "Provider-neutral contract: use the same scene schema and model IDs regardless of Gemini, Groq, Claude, OpenRouter, Mistral, or another provider.\n"
         f"Allowed visual_mode values: auto|{ids}.\n"
-        "For each scene, respect scene_intent. Prefer specific semantic matches: Kubernetes/cluster→3d_kubernetes_cluster; API request journey→3d_api_request_journey; staged rollout→3d_deployment_rolling; cause-impact failure chain→3d_failure_cascade; AI actor/tool workflow→3d_ai_agent_workflow; connected services→3d_microservices_mesh. Otherwise use intent defaults only when they fit the narration.\n"
+        "For each scene, respect scene_intent. Prefer specific semantic matches: Kubernetes/cluster→3d_kubernetes_cluster; API request journey→3d_api_request_journey; staged rollout→3d_deployment_rolling; cause-impact failure chain→3d_failure_cascade; AI actor/tool workflow→3d_ai_agent_workflow; connected services→3d_microservices_mesh; event/message streaming→3d_event_stream; identity/token authorization→3d_authentication_flow; layered caches→3d_cache_hierarchy; snapshots and restore→3d_backup_recovery; model training/evaluation→3d_ml_training_pipeline. Otherwise use intent defaults only when they fit the narration.\n"
         "Emit topic-derived data_flow.nodes/edges (IDs must match), short labels and optional state/role/payload; never paste fixed example labels. On missing data, the application will build a safe minimal fallback. Return one JSON object with scenes[].\n"
         + str(prompt)
     )
@@ -119,7 +129,7 @@ def validate_visual_payload(model: str, scene: Mapping[str, Any]) -> Dict[str, A
         edges.append(edge)
     if len(raw_edges) > 24:
         issues.append("edges_truncated")
-    graph_models = {"network_graph", "3d_pipeline_flow", "3d_microservices_mesh", "3d_kubernetes_cluster", "3d_api_request_journey", "3d_deployment_rolling", "3d_failure_cascade", "3d_ai_agent_workflow", "git_branch_flow", "data_pipeline_3d", "3d_git_universe", "orbiting_3d_system"}
+    graph_models = {"network_graph", "3d_pipeline_flow", "3d_microservices_mesh", "3d_kubernetes_cluster", "3d_api_request_journey", "3d_deployment_rolling", "3d_failure_cascade", "3d_ai_agent_workflow", "3d_event_stream", "3d_authentication_flow", "3d_cache_hierarchy", "3d_backup_recovery", "3d_ml_training_pipeline", "git_branch_flow", "data_pipeline_3d", "3d_git_universe", "orbiting_3d_system"}
     fallback = False
     if model in graph_models and not nodes:
         title = " ".join(str(result.get("title") or result.get("topic") or "Concept").split())[:40] or "Concept"

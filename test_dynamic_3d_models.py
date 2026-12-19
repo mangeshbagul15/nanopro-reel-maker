@@ -8,6 +8,11 @@ from core.dynamic_3d_models import (
     render_3d_deployment_rolling,
     render_3d_failure_cascade,
     render_3d_ai_agent_workflow,
+    render_3d_event_stream,
+    render_3d_authentication_flow,
+    render_3d_cache_hierarchy,
+    render_3d_backup_recovery,
+    render_3d_ml_training_pipeline,
 )
 from core.model_registry import render_new_visual_model, VISUAL_MODEL_RENDERERS
 
@@ -19,6 +24,11 @@ MODELS = {
     "3d_deployment_rolling": render_3d_deployment_rolling,
     "3d_failure_cascade": render_3d_failure_cascade,
     "3d_ai_agent_workflow": render_3d_ai_agent_workflow,
+    "3d_event_stream": render_3d_event_stream,
+    "3d_authentication_flow": render_3d_authentication_flow,
+    "3d_cache_hierarchy": render_3d_cache_hierarchy,
+    "3d_backup_recovery": render_3d_backup_recovery,
+    "3d_ml_training_pipeline": render_3d_ml_training_pipeline,
 }
 
 
