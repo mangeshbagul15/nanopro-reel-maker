@@ -8,6 +8,14 @@ from PIL import Image
 from webstudio import pipeline
 
 
+def test_scene_render_workers_respect_memory_caps():
+    gib = 1024**3
+    assert pipeline._scene_render_worker_count(9, cpu_count=8, memory_limit_bytes=1 * gib) == 1
+    assert pipeline._scene_render_worker_count(9, cpu_count=8, memory_limit_bytes=3 * gib) == 2
+    assert pipeline._scene_render_worker_count(9, cpu_count=8, memory_limit_bytes=8 * gib) == 3
+    assert pipeline._scene_render_worker_count(1, cpu_count=8, memory_limit_bytes=8 * gib) == 1
+
+
 def _scene():
     return {
         "scene_id": 1,

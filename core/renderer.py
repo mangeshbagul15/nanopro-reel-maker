@@ -1,6 +1,8 @@
 import subprocess
 import shutil
 import time
+from queue import Empty, Queue
+from threading import Thread
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 from core.config import FFMPEG_EXE, VIDEO_WIDTH, VIDEO_HEIGHT, VIDEO_FPS, OUTPUT_DIR, SFX_DIR
@@ -410,8 +412,9 @@ def _run_ffmpeg(
     *,
     progress_callback: Optional[Callable[[float, float], None]] = None,
     duration_sec: Optional[float] = None,
+    stall_timeout_sec: Optional[float] = None,
 ) -> None:
-    """Run FFmpeg and optionally stream its encoded timestamp to the caller."""
+    """Run FFmpeg with bounded waits and optionally stream encoded progress."""
     if progress_callback:
         progress_cmd = [cmd[0], "-progress", "pipe:1", "-nostats", *cmd[1:]]
         proc = subprocess.Popen(
@@ -423,43 +426,74 @@ def _run_ffmpeg(
         )
         tail: List[str] = []
         progress_values: Dict[str, str] = {}
-        if proc.stdout is not None:
-            for line in proc.stdout:
-                line = line.rstrip()
-                if "=" not in line:
-                    if line:
-                        tail.append(line)
-                        tail = tail[-30:]
-                    continue
-                key, value = line.split("=", 1)
-                if key in {"out_time_us", "out_time_ms"}:
-                    progress_values[key] = value
-                    continue
-                if key != "progress":
-                    continue
-                if value not in {"continue", "end"}:
-                    continue
-                timestamp = progress_values.get("out_time_us") or progress_values.get("out_time_ms")
-                try:
-                    encoded_sec = float(duration_sec or 0.0) if value == "end" else max(0.0, float(timestamp or 0.0) / 1_000_000.0)
-                except ValueError:
-                    continue
-                total = max(0.0, float(duration_sec or 0.0))
-                try:
-                    progress_callback(min(encoded_sec, total) if total else encoded_sec, total)
-                except Exception as exc:  # Progress UI must never interrupt encoding.
-                    print(f"[Renderer] Progress callback failed: {exc}")
-        returncode = proc.wait()
+        lines: Queue[Optional[str]] = Queue()
+
+        def _read_progress() -> None:
+            try:
+                if proc.stdout is not None:
+                    for output_line in proc.stdout:
+                        lines.put(output_line)
+            finally:
+                lines.put(None)
+
+        reader = Thread(target=_read_progress, name="nanopro-ffmpeg-progress", daemon=True)
+        reader.start()
+        inactivity_limit = max(1.0, float(stall_timeout_sec or 120.0))
+        while True:
+            try:
+                output_line = lines.get(timeout=inactivity_limit)
+            except Empty:
+                proc.kill()
+                proc.wait()
+                raise TimeoutError(
+                    f"FFmpeg made no progress output for {inactivity_limit:.0f}s; process terminated.\n"
+                    + "\n".join(tail[-8:])
+                )
+            if output_line is None:
+                break
+            line = output_line.rstrip()
+            if "=" not in line:
+                if line:
+                    tail.append(line)
+                    tail = tail[-30:]
+                continue
+            key, value = line.split("=", 1)
+            if key in {"out_time_us", "out_time_ms"}:
+                progress_values[key] = value
+                continue
+            if key != "progress" or value not in {"continue", "end"}:
+                continue
+            timestamp = progress_values.get("out_time_us") or progress_values.get("out_time_ms")
+            try:
+                encoded_sec = float(duration_sec or 0.0) if value == "end" else max(0.0, float(timestamp or 0.0) / 1_000_000.0)
+            except ValueError:
+                continue
+            total = max(0.0, float(duration_sec or 0.0))
+            try:
+                progress_callback(min(encoded_sec, total) if total else encoded_sec, total)
+            except Exception as exc:  # Progress UI must never interrupt encoding.
+                print(f"[Renderer] Progress callback failed: {exc}")
+        try:
+            returncode = proc.wait(timeout=10)
+        except subprocess.TimeoutExpired as exc:
+            proc.kill()
+            proc.wait()
+            raise TimeoutError("FFmpeg closed its progress pipe but did not exit; process terminated.") from exc
         if returncode != 0:
             raise RuntimeError(f"FFmpeg failed with code {returncode}:\n" + "\n".join(tail[-8:]))
         return
 
-    result = subprocess.run(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True
-    )
+    overall_timeout = float(stall_timeout_sec or max(300.0, float(duration_sec or 0.0) * 10.0))
+    try:
+        result = subprocess.run(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            timeout=overall_timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError(f"FFmpeg exceeded its {overall_timeout:.0f}s encode timeout and was terminated.") from exc
     if result.returncode != 0:
         stderr_txt = result.stderr or ""
         err_lines = [ln for ln in stderr_txt.splitlines() if any(k in ln.lower() for k in ("error", "cannot", "failed", "invalid", "unable"))]

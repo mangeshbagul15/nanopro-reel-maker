@@ -1089,6 +1089,7 @@ def _llm_plan_scenes(
         "Rules:\n"
         "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
+        "- TOPIC SCOPE LOCK: teach only the TOPIC and subtopics explicitly named in it or required to explain them. Do NOT add adjacent technologies, SQL features, optimization advice, or unrelated examples just to fill scenes. Every scene title, visual, and narration must directly support the named topic; if the topic is narrow, go deeper rather than broader.\n"
         "- semantic_visual_brief: REQUIRED, 1 concise sentence naming the exact objects, action, and relationship to draw for this narration beat. Use concrete scene terms (for example: GPS pings enter a Kafka topic, Spark groups them into a 30-second event-time window, and a surge alert updates). Do not use generic business art.\n"
         "- scene_intent and visual_grammar: classify the exact teaching beat and choose the most explanatory grammar; these are semantic labels, not art styles. Never use one grammar for the whole reel.\n"
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming distinct, concrete concepts on screen; avoid reusing generic labels across scenes.\n"

@@ -57,6 +57,36 @@ from core.voice import CREATOR_DELIVERY_PRESETS, generate_voiceover, get_audio_d
 Emit = Callable[..., None]
 
 
+def _container_memory_limit_bytes() -> Optional[int]:
+    """Read the Linux cgroup memory cap when running inside a container."""
+    for path in (Path("/sys/fs/cgroup/memory.max"), Path("/sys/fs/cgroup/memory/memory.limit_in_bytes")):
+        try:
+            raw = path.read_text(encoding="ascii").strip()
+            if raw.lower() == "max":
+                continue
+            limit = int(raw)
+            if 0 < limit < (1 << 60):
+                return limit
+        except (OSError, ValueError):
+            continue
+    return None
+
+
+def _scene_render_worker_count(scene_count: int, cpu_count: Optional[int] = None, memory_limit_bytes: Optional[int] = None) -> int:
+    """Choose a conservative scene-worker count for constrained app containers."""
+    cpu_limit = max(1, int(cpu_count if cpu_count is not None else (os.cpu_count() or 2)))
+    memory_limit = _container_memory_limit_bytes() if memory_limit_bytes is None else memory_limit_bytes
+    if memory_limit is None:
+        memory_workers = 2  # Unknown cgroup limits should not assume a large host.
+    elif memory_limit <= 2 * 1024**3:
+        memory_workers = 1
+    elif memory_limit <= 4 * 1024**3:
+        memory_workers = 2
+    else:
+        memory_workers = 3
+    return max(1, min(3, max(1, int(scene_count)), cpu_limit, memory_workers))
+
+
 def _safe_int(value: Any, default: int) -> int:
     try:
         return int(value)
@@ -808,9 +838,9 @@ def render_reel(
             frame_total=total,
         )
 
-    # Scene frames are pure-PIL compositions (no shared browser/GIL-heavy state),
-    # so parallelize on cloud too — sequential rendering was the main 30+ min cost.
-    workers = min(3, total_scenes, max(1, (os.cpu_count() or 2)))
+    # Each worker can hold full-resolution PIL canvases while FFmpeg also runs.
+    # Respect container memory caps to avoid killing the Streamlit process.
+    workers = _scene_render_worker_count(total_scenes)
     if workers > 1:
         done_count = 0
         with ThreadPoolExecutor(max_workers=workers) as pool:

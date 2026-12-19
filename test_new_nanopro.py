@@ -214,6 +214,8 @@ def test_auto_narration_prompt_is_conversational_and_uses_short_spoken_lines(mon
     assert "teleprompter" in prompt
     assert "do not read the title, blocks, or code aloud verbatim" in prompt
     assert "trigger_text must quote a short phrase" in prompt
+    assert "topic scope lock" in prompt
+    assert "go deeper rather than broader" in prompt
 
 
 def test_short_form_rejects_overlong_ai_narration_and_fallback_templates_are_compact(monkeypatch):
@@ -608,7 +610,6 @@ def test_twelve_new_modern_cards_render_cleanly():
         assert frames and frames[0].exists(), f"No frame rendered for {vm}"
         hashes.add(hashlib.md5(frames[0].read_bytes()).hexdigest())
     assert len(hashes) == len(modes), "Each new modern card must render a distinct image"
-
 
 
 

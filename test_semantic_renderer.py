@@ -377,6 +377,47 @@ def test_laptop_demo_page_scroll_cursor_ripple_and_no_top_progress_bar():
         assert changed >= 400, f"{vm} changed too few pixels ({changed})"
 
 
+def test_full_canvas_missing_adapter_uses_native_card_fallback(monkeypatch):
+    from core import model_registry
+    from core import new_nanopro_renderer as renderer
+
+    seen = {}
+
+    def fallback(img, panel, labels, *args):
+        seen["labels"] = labels
+        return img
+
+    monkeypatch.setattr(model_registry, "render_new_visual_model", lambda *args: None)
+    monkeypatch.setattr(renderer, "_draw_normalized_chain_card", fallback)
+    scene = {
+        "title": "Rank within a partition",
+        "narration": "Row number assigns each row its position.",
+        "visual_data": {
+            "title": "Rank within a partition",
+            "subtitle": "Keep each transaction row",
+            "topic": "SQL window functions",
+            "visual_mode": "terminal_typing",
+            "layout": "pipeline",
+            "archetype": "pipeline",
+            "blocks": [{"label": "Partition"}, {"label": "Order rows"}, {"label": "Row number"}],
+        },
+    }
+
+    image = renderer._topic_canvas(scene, 0.5, 1, 3, 360, 640)
+
+    assert image.size == (360, 640)
+    assert len(seen["labels"]) >= 2
+    assert any("Partition" in label for label in seen["labels"])
+
+    def failing_adapter(*args):
+        raise ValueError("adapter render failed")
+
+    monkeypatch.setattr(model_registry, "render_new_visual_model", failing_adapter)
+    recovered = renderer._topic_canvas(scene, 0.5, 1, 3, 360, 640)
+    assert recovered.size == (360, 640)
+    assert len(seen["labels"]) >= 2
+
+
 def test_six_reference_video_cards_animate_cleanly():
     base_pal = ["#060912", "#0f172a", "#38bdf8", "#a855f7", "#34d399"]
     modes = (
@@ -439,8 +480,6 @@ def test_brand_and_hardware_object_badges_resolve_and_render_inside_cards():
     }
     im = _topic_canvas(sc, 0.54, 1, 4, 540, 960)
     assert im.mode == "RGB" and im.getbbox() is not None
-
-
 
 
 

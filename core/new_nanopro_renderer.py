@@ -4295,11 +4295,30 @@ def _render_topic_stage(
         from core.model_registry import render_new_visual_model
 
         model_frame = int(round(max(0.0, min(1.0, p)) * 30.0))
-        model_img = render_new_visual_model(
-            visual_mode, dict(vd), model_frame, 30.0, (width, height)
-        )
+        try:
+            model_img = render_new_visual_model(
+                visual_mode, dict(vd), model_frame, 30.0, (width, height)
+            )
+        except Exception:
+            if p <= 0.001:
+                _LOGGER.warning("Visual adapter %r failed; using the native card fallback", visual_mode, exc_info=True)
+            model_img = None
         if model_img is not None:
             img = model_img.convert("RGBA")
+        else:
+            # A missing optional adapter must not silently leave only the
+            # background/title on screen. Reuse the stable native node card.
+            fallback_labels = [str(label).strip() for label in node_labels if str(label).strip()]
+            for candidate in (title, subtitle, str(scene.get("narration") or "")):
+                candidate = str(candidate).strip()
+                if candidate and candidate.casefold() not in {x.casefold() for x in fallback_labels}:
+                    fallback_labels.append(candidate[:48])
+                if len(fallback_labels) >= 4:
+                    break
+            img = _draw_normalized_chain_card(
+                img, card_panel, fallback_labels[:4], active_step, p,
+                bg0, accents, white, muted, font, width, height,
+            )
         d = ImageDraw.Draw(img)
     elif is_star_hub:
         img = _draw_star_hub_card(img, card_panel, node_labels, active_step, p, bg0, accents, white, muted, font, width, height)
