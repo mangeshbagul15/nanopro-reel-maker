@@ -12,6 +12,8 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
+from core.visual_model_catalog import provider_neutral_director_prompt, route_visual_model
+
 from core.asset_selector import (
     MOTION_PRIMITIVES,
     _detect_style_3d_family,
@@ -1062,7 +1064,7 @@ def _llm_plan_scenes(
         + intent_lines
         + (plugin_catalog + "\n" if plugin_catalog else "")
         + "Return STRICT JSON only, no markdown:\n"
-        '{"scenes":[{"title":"..","subtitle":"..","scene_intent":"hook|concept|mechanism|architecture|process|comparison|transformation|metric|failure|optimization|application|summary","visual_grammar":"architecture|comparison|table|terminal|metric|flow|spatial|timeline|native","semantic_visual_brief":"Explain the exact concept, entities, action and relationship this scene should visually show; do not mention art style.","visual_mode":"auto|mobile_app_mockup|chat_thread|pr_diff_card|mcq_quiz_card|prompt_agent_card|kpi_glass_card|notification_stack|iam_security_matrix|api_request_card|roadmap_timeline|flashcard_flip|scoreboard_leaderboard|file_transfer|bento_grid|laptop_demo|before_after_slider|marker_draw|tunnel_helix|browser_highlight|extrude_stat|page_scroll|code_snippet|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff|pie_donut_chart|network_graph|isometric_3d_card|glowing_timeline_chart|terminal_typing|git_branch_flow|data_pipeline_3d|heatmap_grid|database_schema_3d|security_lock_matrix","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
+        '{"scenes":[{"title":"..","subtitle":"..","scene_intent":"hook|concept|mechanism|architecture|process|comparison|transformation|metric|failure|optimization|application|summary","visual_grammar":"architecture|comparison|table|terminal|metric|flow|spatial|timeline|native","semantic_visual_brief":"Explain the exact concept, entities, action and relationship this scene should visually show; do not mention art style.","visual_mode":"auto|mobile_app_mockup|chat_thread|pr_diff_card|mcq_quiz_card|prompt_agent_card|kpi_glass_card|notification_stack|iam_security_matrix|api_request_card|roadmap_timeline|flashcard_flip|scoreboard_leaderboard|file_transfer|bento_grid|laptop_demo|before_after_slider|marker_draw|tunnel_helix|browser_highlight|extrude_stat|page_scroll|code_snippet|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff|pie_donut_chart|network_graph|isometric_3d_card|glowing_timeline_chart|terminal_typing|git_branch_flow|data_pipeline_3d|heatmap_grid|database_schema_3d|security_lock_matrix|3d_microservices_mesh|3d_kubernetes_cluster|3d_api_request_journey|3d_deployment_rolling|3d_failure_cascade|3d_ai_agent_workflow","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
         '"metrics":[{"label":"Full Scan","value":420,"unit":"ms","tone":"warn"}],'
         '"table_rows":[{"cols":["T-801","104","12900","MATCH"],"match":true}],'
         '"narration":"..","narration_hinglish":"..",'
@@ -1078,7 +1080,8 @@ def _llm_plan_scenes(
         "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
         "- metrics: OPTIONAL — include 2 to 4 numeric items ONLY on latency/cost/speedup/benchmark comparison scenes; omit on concept/flow scenes.\n"
         "- hero_card_plugin: OPTIONAL object {renderer_id, slots}; choose a discovered adapter only when it best explains this exact scene, vary selection scene-by-scene, and populate slots matching that adapter's input_schema. The local semantic planner will safely repair omitted choices, so never invent renderer IDs.\n"
-        "- visual_mode: Vary visual cards across scenes (NEVER use the same visual_mode twice in adjacent scenes). Use modern full-canvas cards freely: 'mobile_app_mockup' (phone UI/live order feed), 'chat_thread' (Q&A/Slack/interview dialogue), 'pr_diff_card' (Git PR +/- diff), 'mcq_quiz_card' (A/B/C/D quiz check), 'prompt_agent_card' (Prompt -> Tool -> Output), 'kpi_glass_card' (2x2 frosted KPI sparkline tiles), 'notification_stack' (stacked 3D alert toasts), 'iam_security_matrix' (RBAC allow/deny & PII lock), 'api_request_card' (POST /v1 -> 200 OK JSON), 'roadmap_timeline' (vertical CI/CD milestone rail), 'flashcard_flip' (Myth vs Truth card), 'scoreboard_leaderboard' (ranked #1/#2/#3 leaderboard), 'pie_donut_chart' (percentages, market share, distribution, ratios), 'network_graph' (services, APIs, dependencies, integrations, mesh), 'isometric_3d_card' (layered systems, stacks, platforms, depth), 'glowing_timeline_chart' (milestones, releases, phases, progress over time), 'terminal_typing' (CLI commands and live logs), 'git_branch_flow' (branches, commits, merges, CI/CD), 'data_pipeline_3d' (source-to-warehouse stages), 'heatmap_grid' (errors, density, usage intensity), 'database_schema_3d' (tables, keys, relationships), 'security_lock_matrix' (RBAC, access policy, PII controls), plus 'file_transfer', 'laptop_demo', 'before_after_slider', 'bento_grid', 'marker_draw', 'tunnel_helix', 'extrude_stat', 'page_scroll', 'browser_highlight', 'code_snippet', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'sql_table', 'venn', 'tree', 'funnel', 'mistake_diff'."
+        "- 3D dynamic models are generic visual templates; fill scene-specific nodes, edges, labels, status, metrics and narration from ANY topic. Use 3d_microservices_mesh for connected components/services; 3d_kubernetes_cluster for cluster/node/pod hierarchy; 3d_api_request_journey for request hops; 3d_deployment_rolling for progressive version rollout; 3d_failure_cascade for cause-to-impact chains; 3d_ai_agent_workflow for agent/tool/input/output steps. Never hard-code example domain labels. "
+        "- visual_mode: Vary visual cards across scenes (NEVER use the same visual_mode twice in adjacent scenes). Use modern full-canvas cards freely: 'mobile_app_mockup' (phone UI/live order feed), 'chat_thread' (Q&A/Slack/interview dialogue), 'pr_diff_card' (Git PR +/- diff), 'mcq_quiz_card' (A/B/C/D quiz check), 'prompt_agent_card' (Prompt -> Tool -> Output), 'kpi_glass_card' (2x2 frosted KPI sparkline tiles), 'notification_stack' (stacked 3D alert toasts), 'iam_security_matrix' (RBAC allow/deny & PII lock), 'api_request_card' (POST /v1 -> 200 OK JSON), 'roadmap_timeline' (vertical CI/CD milestone rail), 'flashcard_flip' (Myth vs Truth card), 'scoreboard_leaderboard' (ranked #1/#2/#3 leaderboard), 'pie_donut_chart' (percentages, market share, distribution, ratios), 'network_graph' (services, APIs, dependencies, integrations, mesh), 'isometric_3d_card' (layered systems, stacks, platforms, depth), 'glowing_timeline_chart' (milestones, releases, phases, progress over time), 'terminal_typing' (CLI commands and live logs), 'git_branch_flow' (branches, commits, merges, CI/CD), 'data_pipeline_3d' (source-to-warehouse stages), 'heatmap_grid' (errors, density, usage intensity), 'database_schema_3d' (tables, keys, relationships), 'security_lock_matrix' (RBAC, access policy, PII controls), '3d_microservices_mesh' (any connected entities), '3d_kubernetes_cluster' (any grouped hierarchy), '3d_api_request_journey' (any request/transaction path), '3d_deployment_rolling' (any staged rollout), '3d_failure_cascade' (any cause-impact chain), '3d_ai_agent_workflow' (any actor/tool/process workflow), plus 'file_transfer', 'laptop_demo', 'before_after_slider', 'bento_grid', 'marker_draw', 'tunnel_helix', 'extrude_stat', 'page_scroll', 'browser_highlight', 'code_snippet', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'sql_table', 'venn', 'tree', 'funnel', 'mistake_diff'."
         + length_rule + narration_rule + "\n"
         "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
         "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
@@ -1088,6 +1091,9 @@ def _llm_plan_scenes(
         "JSON only."
     )
 
+    # The same authoritative model list, routing policy and JSON contract are
+    # prepended once here and passed unchanged to Gemini/Groq/Claude/etc.
+    prompt = provider_neutral_director_prompt(prompt)
     llm_temp = 0.2 if int(variation_run or 0) <= 0 else min(0.75, 0.45 + 0.08 * ((int(variation_run) - 1) % 4))
     raw_llm = _llm_complete(prompt, temperature=llm_temp) if len(inspect.signature(_llm_complete).parameters) >= 2 else _llm_complete(prompt)
     obj = _parse_json_object(raw_llm)
@@ -1555,6 +1561,12 @@ _CREATIVE_CARD_POOL: Tuple[str, ...] = (
     "orbiting_3d_system",
     "3d_git_universe",
     "split_screen_3d_compare",
+    "3d_microservices_mesh",
+    "3d_kubernetes_cluster",
+    "3d_api_request_journey",
+    "3d_deployment_rolling",
+    "3d_failure_cascade",
+    "3d_ai_agent_workflow",
     "file_transfer",
     "bento_grid",
     "laptop_demo",
@@ -1727,6 +1739,24 @@ def _resolve_meaning_visuals(
         is_orbiting_3d_system = bool(re.search(r"\b(orbiting system|orbiting nodes|ecosystem|connected ecosystem|central hub)\b", probe)) and not is_star_structure
         is_3d_git_universe = bool(re.search(r"\b(git universe|3d git|commit universe|branch universe)\b", probe)) and not is_star_structure
         is_split_screen_3d_compare = bool(re.search(r"\b(split screen 3d|3d comparison|before after 3d|old vs new architecture)\b", probe)) and not is_star_structure
+        is_3d_kubernetes_cluster = bool(re.search(r"\b(kubernetes|\bk8s\b|cluster|pods?|containers? orchestration)\b", probe)) and not is_star_structure
+        is_3d_api_request_journey = bool(re.search(r"\b(api request|request journey|request path|http request|trace a request|api call flow)\b", probe)) and not is_star_structure
+        is_3d_deployment_rolling = bool(re.search(r"\b(rolling deployment|rollout|blue.?green deployment|canary release|zero.?downtime deploy)\b", probe)) and not is_star_structure
+        is_3d_failure_cascade = bool(re.search(r"\b(failure cascade|cascading failure|blast radius|service outage|incident propagation|dependency failure)\b", probe)) and not is_star_structure
+        is_3d_ai_agent_workflow = bool(re.search(r"\b(agent workflow|ai agent|tool.?using agent|agentic workflow|agent tool call)\b", probe)) and not is_star_structure
+        is_3d_microservices_mesh = bool(re.search(r"\b(microservices? mesh|service mesh|microservice architecture|distributed services)\b", probe)) and not is_star_structure
+
+        # Central scene-intent router runs after high-confidence domain locks are known.
+        # Preserve legacy/manual modes and strict star/snowflake/join semantics.
+        if cur_vm in {"", "auto"} and not (is_star_structure or is_norm_structure or is_set_join):
+            inferred = route_visual_model(
+                {
+                    "title": title, "subtitle": sub, "narration": narr,
+                    "blocks": vd.get("blocks") or [],
+                    "scene_intent": vd.get("scene_intent") or sc.get("scene_intent") or "",
+                },
+                current_mode=cur_vm,
+            ) or ""
 
         # Validate explicit LLM visual_mode choices against spoken words so AI Director
         # never forces unrelated sql_table / tree / mistake_diff / venn onto concepts.
@@ -1764,6 +1794,18 @@ def _resolve_meaning_visuals(
             elif is_set_join:
                 inferred = "venn"
                 is_strict_lock = True
+            elif is_3d_kubernetes_cluster and prev_vm != "3d_kubernetes_cluster":
+                inferred = "3d_kubernetes_cluster"
+            elif is_3d_api_request_journey and prev_vm != "3d_api_request_journey":
+                inferred = "3d_api_request_journey"
+            elif is_3d_deployment_rolling and prev_vm != "3d_deployment_rolling":
+                inferred = "3d_deployment_rolling"
+            elif is_3d_failure_cascade and prev_vm != "3d_failure_cascade":
+                inferred = "3d_failure_cascade"
+            elif is_3d_ai_agent_workflow and prev_vm != "3d_ai_agent_workflow":
+                inferred = "3d_ai_agent_workflow"
+            elif is_3d_microservices_mesh and prev_vm != "3d_microservices_mesh":
+                inferred = "3d_microservices_mesh"
             elif is_before_after and prev_vm != "before_after_slider":
                 inferred = "before_after_slider"
             elif is_browser_hl and prev_vm != "browser_highlight":
@@ -1882,6 +1924,12 @@ def _resolve_meaning_visuals(
                 (is_tradeoff_vs, "side_by_side_vs"),
                 (bool(code_line), "code_snippet"),
                 (is_pie_donut, "pie_donut_chart"),
+                (is_3d_kubernetes_cluster, "3d_kubernetes_cluster"),
+                (is_3d_api_request_journey, "3d_api_request_journey"),
+                (is_3d_deployment_rolling, "3d_deployment_rolling"),
+                (is_3d_failure_cascade, "3d_failure_cascade"),
+                (is_3d_ai_agent_workflow, "3d_ai_agent_workflow"),
+                (is_3d_microservices_mesh, "3d_microservices_mesh"),
                 (is_network_graph, "network_graph"),
                 (is_isometric_3d, "isometric_3d_card"),
                 (is_glowing_timeline, "glowing_timeline_chart"),

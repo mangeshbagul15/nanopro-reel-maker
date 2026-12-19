@@ -1,0 +1,50 @@
+"""Regression coverage for the topic-agnostic dynamic 3D visual family."""
+from PIL import Image
+
+from core.dynamic_3d_models import (
+    render_3d_microservices_mesh,
+    render_3d_kubernetes_cluster,
+    render_3d_api_request_journey,
+    render_3d_deployment_rolling,
+    render_3d_failure_cascade,
+    render_3d_ai_agent_workflow,
+)
+from core.model_registry import render_new_visual_model, VISUAL_MODEL_RENDERERS
+
+
+MODELS = {
+    "3d_microservices_mesh": render_3d_microservices_mesh,
+    "3d_kubernetes_cluster": render_3d_kubernetes_cluster,
+    "3d_api_request_journey": render_3d_api_request_journey,
+    "3d_deployment_rolling": render_3d_deployment_rolling,
+    "3d_failure_cascade": render_3d_failure_cascade,
+    "3d_ai_agent_workflow": render_3d_ai_agent_workflow,
+}
+
+
+def test_every_dynamic_model_renders_custom_topic_data():
+    scene = {
+        "title": "Community Garden Watering",
+        "subtitle": "A domain unrelated to software infrastructure",
+        "nodes": [
+            {"id": "sensor", "label": "Soil Sensor", "status": "DRY"},
+            {"id": "controller", "label": "Garden Controller", "metric": "42% moisture"},
+            {"id": "valve", "label": "Water Valve", "status": "OPEN"},
+        ],
+        "edges": [{"from": "sensor", "to": "controller", "label": "telemetry"}, ["controller", "valve", "activate"]],
+        "metric": "Save water · keep plants healthy",
+    }
+    for name, renderer in MODELS.items():
+        for frame in (0, 15):
+            result = renderer(scene, frame, 30, (540, 960))
+            assert isinstance(result, Image.Image)
+            assert result.size == (540, 960)
+            assert result.getbbox() == (0, 0, 540, 960)
+        assert name in VISUAL_MODEL_RENDERERS
+        assert render_new_visual_model(name, scene, 10, 30, (360, 640)).size == (360, 640)
+
+
+def test_renderers_fallback_with_missing_or_sparse_data():
+    for renderer in MODELS.values():
+        result = renderer({}, 0, 30, (320, 568))
+        assert result.size == (320, 568)

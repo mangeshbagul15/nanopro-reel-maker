@@ -1,0 +1,150 @@
+"""Single source of truth for NanoPro's visual model options and Director contract."""
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Mapping
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+VISUAL_MODEL_IDS = ('mobile_app_mockup', 'chat_thread', 'pr_diff_card', 'mcq_quiz_card', 'prompt_agent_card', 'kpi_glass_card', 'notification_stack', 'iam_security_matrix', 'api_request_card', 'roadmap_timeline', 'flashcard_flip', 'scoreboard_leaderboard', 'file_transfer', 'laptop_demo', 'before_after_slider', 'marker_draw', 'bento_grid', 'tunnel_helix', 'browser_highlight', 'extrude_stat', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'code_snippet', 'page_scroll', 'sql_table', 'venn', 'funnel', 'mistake_diff', 'public_hero_all', 'public_hero_flowbite', 'public_hero_antv', 'public_hero_tabler', 'public_hero_authentication', 'public_hero_analytics', 'public_hero_server', 'public_hero_metrics', 'public_hero_security', 'public_hero_mobile', 'pie_donut_chart', 'network_graph', 'isometric_3d_card', 'glowing_timeline_chart', 'terminal_typing', 'git_branch_flow', 'data_pipeline_3d', 'heatmap_grid', 'database_schema_3d', 'security_lock_matrix', '3d_pipeline_flow', '3d_database_explorer', 'isometric_3d_architecture', 'holographic_terminal', '3d_security_command_center', 'orbiting_3d_system', '3d_git_universe', 'split_screen_3d_compare', '3d_microservices_mesh', '3d_kubernetes_cluster', '3d_api_request_journey', '3d_deployment_rolling', '3d_failure_cascade', '3d_ai_agent_workflow')
+TIMELINE_VISUAL_MODELS = ("auto",) + VISUAL_MODEL_IDS
+TIMELINE_VISUAL_MODEL_LABELS = {'auto': 'Auto (AI Director)', 'pie_donut_chart': 'Pie / Donut Chart', 'network_graph': 'Network Graph', 'isometric_3d_card': '3D Isometric Card', 'glowing_timeline_chart': 'Glowing Timeline Chart', 'terminal_typing': 'Terminal Typing', 'git_branch_flow': 'Git Branch Flow', 'data_pipeline_3d': '3D Data Pipeline', 'heatmap_grid': 'Heatmap Grid', 'database_schema_3d': '3D Database Schema', 'security_lock_matrix': 'Security Lock Matrix', '3d_pipeline_flow': '3D Pipeline Flow', '3d_database_explorer': '3D Database Explorer', 'isometric_3d_architecture': 'Isometric 3D Architecture', 'holographic_terminal': 'Holographic Terminal', '3d_security_command_center': '3D Security Command Center', 'orbiting_3d_system': 'Orbiting 3D System', '3d_git_universe': '3D Git Universe', 'split_screen_3d_compare': 'Split Screen 3D Compare', '3d_microservices_mesh': '3D Microservices Mesh', '3d_kubernetes_cluster': '3D Kubernetes Cluster', '3d_api_request_journey': '3D API Request Journey', '3d_deployment_rolling': '3D Rolling Deployment', '3d_failure_cascade': '3D Failure Cascade', '3d_ai_agent_workflow': '3D AI Agent Workflow'}
+
+# Intent-to-model defaults are deliberately conservative; semantic signals below
+# take precedence, and generic intents only select when no explicit model exists.
+SCENE_INTENT_DEFAULTS = {
+    "architecture": "isometric_3d_architecture",
+    "mechanism": "3d_api_request_journey",
+    "process": "3d_pipeline_flow",
+    "failure": "3d_failure_cascade",
+    "comparison": "side_by_side_vs",
+    "transformation": "before_after_slider",
+    "optimization": "split_screen_3d_compare",
+}
+
+ROUTING_RULES: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
+    ("3d_kubernetes_cluster", (r"\bkubernetes\b", r"\bk8s\b", r"\bcluster\b", r"\bpods?\b")),
+    ("3d_api_request_journey", (r"api request", r"request journey", r"request path", r"http request", r"trace a request", r"api call flow")),
+    ("3d_deployment_rolling", (r"rolling deployment", r"rollout", r"blue.?green deployment", r"canary release", r"zero.?downtime deploy")),
+    ("3d_failure_cascade", (r"failure cascade", r"cascading failure", r"blast radius", r"service outage", r"incident propagation", r"dependency failure")),
+    ("3d_ai_agent_workflow", (r"agent workflow", r"ai agent", r"tool.?using agent", r"agentic workflow", r"agent tool call")),
+    ("3d_microservices_mesh", (r"microservices? mesh", r"service mesh", r"microservice architecture", r"distributed services")),
+)
+
+
+def route_visual_model(scene: Mapping[str, Any], current_mode: str = "") -> Optional[str]:
+    """Route a scene by explicit model, semantic phrases, then scene intent."""
+    current = str(current_mode or scene.get("visual_mode") or "").strip().lower()
+    if current in VISUAL_MODEL_IDS:
+        return current
+    parts = [scene.get(k, "") for k in ("title", "subtitle", "narration", "narration_hinglish", "semantic_visual_brief")]
+    blocks = scene.get("blocks") or []
+    if isinstance(blocks, list):
+        parts.extend((b.get("label", "") if isinstance(b, Mapping) else b) for b in blocks)
+    probe = " ".join(str(x or "") for x in parts).lower()
+    for model, patterns in ROUTING_RULES:
+        if any(re.search(pattern, probe) for pattern in patterns):
+            return model
+    intent = str(scene.get("scene_intent") or "").strip().lower()
+    candidate = SCENE_INTENT_DEFAULTS.get(intent)
+    return candidate if candidate in VISUAL_MODEL_IDS else None
+
+
+def provider_neutral_director_prompt(prompt: str) -> str:
+    """Attach the identical model-routing/JSON contract sent to every provider."""
+    ids = "|".join(VISUAL_MODEL_IDS)
+    return (
+        "NANOPRO_VISUAL_CONTRACT=v1\n"
+        "Provider-neutral contract: use the same scene schema and model IDs regardless of Gemini, Groq, Claude, OpenRouter, Mistral, or another provider.\n"
+        f"Allowed visual_mode values: auto|{ids}.\n"
+        "For each scene, respect scene_intent. Prefer specific semantic matches: Kubernetes/cluster→3d_kubernetes_cluster; API request journey→3d_api_request_journey; staged rollout→3d_deployment_rolling; cause-impact failure chain→3d_failure_cascade; AI actor/tool workflow→3d_ai_agent_workflow; connected services→3d_microservices_mesh. Otherwise use intent defaults only when they fit the narration.\n"
+        "Emit topic-derived data_flow.nodes/edges (IDs must match), short labels and optional state/role/payload; never paste fixed example labels. On missing data, the application will build a safe minimal fallback. Return one JSON object with scenes[].\n"
+        + str(prompt)
+    )
+
+
+def validate_visual_payload(model: str, scene: Mapping[str, Any]) -> Dict[str, Any]:
+    """Normalize potentially sparse/malformed scene data for every registered mode.
+
+    Non-fatal errors are reported in _visual_validation; a tiny topic-derived
+    node/edge graph is added only when the chosen visual is graph-like and empty.
+    """
+    result = dict(scene or {})
+    issues: List[str] = []
+    if model not in VISUAL_MODEL_IDS:
+        issues.append("unknown_model")
+    flow = result.get("data_flow") if isinstance(result.get("data_flow"), Mapping) else {}
+    raw_nodes = result.get("nodes") or flow.get("nodes") or result.get("stages") or result.get("steps") or result.get("items") or result.get("blocks") or []
+    if isinstance(raw_nodes, str):
+        raw_nodes = [x.strip() for x in raw_nodes.split(",") if x.strip()]
+    if not isinstance(raw_nodes, list):
+        raw_nodes = []
+        issues.append("nodes_not_list")
+    nodes = []
+    ids = set()
+    for i, raw in enumerate(raw_nodes[:12]):
+        node = dict(raw) if isinstance(raw, Mapping) else {"label": raw}
+        label = " ".join(str(node.get("label") or node.get("name") or node.get("title") or node.get("text") or "").split())[:40]
+        if not label:
+            label = f"Step {i+1}"
+            issues.append("empty_node_label")
+        node_id = str(node.get("id") or f"node_{i+1}")[:40]
+        if node_id in ids:
+            node_id = f"{node_id}_{i+1}"
+            issues.append("duplicate_node_id")
+        ids.add(node_id)
+        node.update({"id": node_id, "label": label})
+        nodes.append(node)
+    if len(raw_nodes) > 12:
+        issues.append("nodes_truncated")
+    raw_edges = result.get("edges") or flow.get("edges") or result.get("connections") or []
+    if not isinstance(raw_edges, list):
+        raw_edges = []
+        issues.append("edges_not_list")
+    edges = []
+    for raw in raw_edges[:24]:
+        if isinstance(raw, Mapping):
+            a, b = str(raw.get("from") or raw.get("source") or ""), str(raw.get("to") or raw.get("target") or "")
+            edge = dict(raw); edge["from"], edge["to"] = a, b
+        elif isinstance(raw, (list, tuple)) and len(raw) >= 2:
+            a, b = str(raw[0]), str(raw[1]); edge = {"from": a, "to": b}
+            if len(raw) > 2: edge["label"] = str(raw[2])[:24]
+        else:
+            issues.append("malformed_edge")
+            continue
+        if a not in ids or b not in ids or a == b:
+            issues.append("dangling_edge")
+            continue
+        edge["label"] = str(edge.get("label") or edge.get("kind") or "")[:24]
+        edges.append(edge)
+    if len(raw_edges) > 24:
+        issues.append("edges_truncated")
+    graph_models = {"network_graph", "3d_pipeline_flow", "3d_microservices_mesh", "3d_kubernetes_cluster", "3d_api_request_journey", "3d_deployment_rolling", "3d_failure_cascade", "3d_ai_agent_workflow", "git_branch_flow", "data_pipeline_3d", "3d_git_universe", "orbiting_3d_system"}
+    fallback = False
+    if model in graph_models and not nodes:
+        title = " ".join(str(result.get("title") or result.get("topic") or "Concept").split())[:40] or "Concept"
+        nodes = [{"id": "topic", "label": title}, {"id": "result", "label": "Result"}]
+        edges = [{"from": "topic", "to": "result", "label": "explains"}]
+        fallback = True
+        issues.append("graph_fallback_created")
+    if raw_nodes or fallback:
+        result["nodes"] = nodes
+    if raw_edges or fallback or raw_nodes:
+        result["edges"] = edges
+    if flow:
+        result["data_flow"] = {**dict(flow), "nodes": nodes, "edges": edges}
+    metrics = result.get("metrics")
+    if isinstance(metrics, list):
+        clean = []
+        for metric in metrics[:8]:
+            if not isinstance(metric, Mapping):
+                issues.append("malformed_metric"); continue
+            try: value = float(metric.get("value"))
+            except (TypeError, ValueError):
+                issues.append("invalid_metric_value"); continue
+            if not math.isfinite(value):
+                issues.append("nonfinite_metric_value"); continue
+            clean.append({**dict(metric), "label": " ".join(str(metric.get("label") or "Metric").split())[:32], "value": value})
+        result["metrics"] = clean
+    result["_visual_validation"] = {"model": model, "valid_model": model in VISUAL_MODEL_IDS, "issues": sorted(set(issues)), "fallback_used": fallback}
+    return result

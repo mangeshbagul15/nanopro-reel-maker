@@ -4,6 +4,19 @@ from __future__ import annotations
 
 from typing import Any, Dict, Iterable, List, Optional
 
+from .visual_model_catalog import (
+    VISUAL_MODEL_IDS, TIMELINE_VISUAL_MODEL_LABELS, SCENE_INTENT_DEFAULTS,
+    ROUTING_RULES, route_visual_model, validate_visual_payload,
+)
+
+from .dynamic_3d_models import (
+    MICROSERVICES_MESH_MODEL, KUBERNETES_CLUSTER_MODEL, API_REQUEST_JOURNEY_MODEL,
+    DEPLOYMENT_ROLLING_MODEL, FAILURE_CASCADE_MODEL, AI_AGENT_WORKFLOW_MODEL,
+    render_3d_microservices_mesh, render_3d_kubernetes_cluster,
+    render_3d_api_request_journey, render_3d_deployment_rolling,
+    render_3d_failure_cascade, render_3d_ai_agent_workflow,
+)
+
 from .new_models import (
     NETWORK_GRAPH_MODEL,
     PIE_DONUT_CHART_MODEL,
@@ -71,6 +84,12 @@ VISUAL_MODEL_LABELS: Dict[str, str] = {
     ORBITING_3D_SYSTEM_MODEL: "Orbiting 3D System",
     THREE_D_GIT_UNIVERSE_MODEL: "3D Git Universe",
     SPLIT_SCREEN_3D_COMPARE_MODEL: "Split Screen 3D Compare",
+    MICROSERVICES_MESH_MODEL: "3D Microservices Mesh",
+    KUBERNETES_CLUSTER_MODEL: "3D Kubernetes Cluster",
+    API_REQUEST_JOURNEY_MODEL: "3D API Request Journey",
+    DEPLOYMENT_ROLLING_MODEL: "3D Rolling Deployment",
+    FAILURE_CASCADE_MODEL: "3D Failure Cascade",
+    AI_AGENT_WORKFLOW_MODEL: "3D AI Agent Workflow",
 }
 
 VISUAL_MODEL_RENDERERS = {
@@ -92,7 +111,28 @@ VISUAL_MODEL_RENDERERS = {
     ORBITING_3D_SYSTEM_MODEL: render_orbiting_3d_system,
     THREE_D_GIT_UNIVERSE_MODEL: render_3d_git_universe,
     SPLIT_SCREEN_3D_COMPARE_MODEL: render_split_screen_3d_compare,
+    MICROSERVICES_MESH_MODEL: render_3d_microservices_mesh,
+    KUBERNETES_CLUSTER_MODEL: render_3d_kubernetes_cluster,
+    API_REQUEST_JOURNEY_MODEL: render_3d_api_request_journey,
+    DEPLOYMENT_ROLLING_MODEL: render_3d_deployment_rolling,
+    FAILURE_CASCADE_MODEL: render_3d_failure_cascade,
+    AI_AGENT_WORKFLOW_MODEL: render_3d_ai_agent_workflow,
 }
+
+
+# Canonical metadata registry covers every Streamlit visual mode, including
+# legacy native modes whose drawing code lives in _topic_canvas itself.
+VISUAL_MODEL_REGISTRY = {
+    model: {
+        "id": model,
+        "label": TIMELINE_VISUAL_MODEL_LABELS.get(model, model.replace("_", " ").title()),
+        "renderer": VISUAL_MODEL_RENDERERS.get(model) or "core.new_nanopro_renderer:_topic_canvas",
+        "intent_defaults": tuple(k for k, v in SCENE_INTENT_DEFAULTS.items() if v == model),
+        "semantic_routes": tuple(pattern for target, patterns in ROUTING_RULES if target == model for pattern in patterns),
+    }
+    for model in VISUAL_MODEL_IDS
+}
+VISUAL_MODEL_LABELS.update({model: meta["label"] for model, meta in VISUAL_MODEL_REGISTRY.items()})
 
 
 def extend_visual_model_options(existing: Iterable[str]) -> List[str]:

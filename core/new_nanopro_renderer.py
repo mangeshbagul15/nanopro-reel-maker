@@ -3967,6 +3967,14 @@ def _render_topic_stage(
     has_flow_nodes = bool(isinstance(vd.get("data_flow"), dict) and vd["data_flow"].get("nodes"))
     code_snip = str(vd.get("code_line") or "").strip()
     visual_mode = str(vd.get("visual_mode") or "").strip().lower()
+    if visual_mode:
+        try:
+            from core.visual_model_catalog import VISUAL_MODEL_IDS, validate_visual_payload
+            if visual_mode in VISUAL_MODEL_IDS:
+                vd = validate_visual_payload(visual_mode, vd)
+        except Exception:
+            # Validation must never make a frame render fail; legacy safe paths remain available.
+            pass
     has_explicit_metrics = isinstance(vd.get("metrics"), list) and len(vd.get("metrics") or []) >= 2
     has_table_rows = isinstance(vd.get("table_rows"), list) and len(vd.get("table_rows") or []) >= 2
     metrics = _extract_scene_metrics(vd, node_labels, layout_mode, archetype)
@@ -4012,6 +4020,12 @@ def _render_topic_stage(
     is_orbiting_3d_system = visual_mode == "orbiting_3d_system"
     is_3d_git_universe = visual_mode == "3d_git_universe"
     is_split_screen_3d_compare = visual_mode == "split_screen_3d_compare"
+    is_3d_microservices_mesh = visual_mode == "3d_microservices_mesh"
+    is_3d_kubernetes_cluster = visual_mode == "3d_kubernetes_cluster"
+    is_3d_api_request_journey = visual_mode == "3d_api_request_journey"
+    is_3d_deployment_rolling = visual_mode == "3d_deployment_rolling"
+    is_3d_failure_cascade = visual_mode == "3d_failure_cascade"
+    is_3d_ai_agent_workflow = visual_mode == "3d_ai_agent_workflow"
     # Public repository cards are support/fallback assets only. A native
     # NanoPro layout, archetype, or direct hero-card contract always owns the
     # canvas even if an old blueprint carries public_hero_* mode.
@@ -4033,7 +4047,9 @@ def _render_topic_stage(
         is_database_schema_3d, is_security_lock_matrix, is_3d_pipeline_flow,
         is_3d_database_explorer, is_isometric_3d_architecture, is_holographic_terminal,
         is_3d_security_command_center, is_orbiting_3d_system, is_3d_git_universe,
-        is_split_screen_3d_compare, is_public_hero,
+        is_split_screen_3d_compare, is_public_hero, is_3d_microservices_mesh,
+        is_3d_kubernetes_cluster, is_3d_api_request_journey,
+        is_3d_deployment_rolling, is_3d_failure_cascade, is_3d_ai_agent_workflow,
     ))
     is_funnel = visual_mode in {"funnel", "gauge"} or (
         visual_mode != "metric_bars" and not is_star_hub and not is_normalized_chain and not is_side_by_side and not is_file_transfer and not is_laptop_demo and not is_page_scroll and not is_before_after_slider and not is_marker_draw and not is_bento_grid and not is_tunnel_helix and not is_browser_highlight and not is_extrude_stat and not _any_new_modern_card
@@ -4237,7 +4253,10 @@ def _render_topic_stage(
           or is_heatmap_grid or is_database_schema_3d or is_security_lock_matrix
           or is_3d_pipeline_flow or is_3d_database_explorer or is_isometric_3d_architecture
           or is_holographic_terminal or is_3d_security_command_center or is_orbiting_3d_system
-          or is_3d_git_universe or is_split_screen_3d_compare):
+          or is_3d_git_universe or is_split_screen_3d_compare
+          or is_3d_microservices_mesh or is_3d_kubernetes_cluster
+          or is_3d_api_request_journey or is_3d_deployment_rolling
+          or is_3d_failure_cascade or is_3d_ai_agent_workflow):
         # These renderers own the full canvas and intentionally bypass the
         # generic card shell. Keep the same normalized 30 fps clock used by
         # the rest of the topic renderer so their entrance animations remain
