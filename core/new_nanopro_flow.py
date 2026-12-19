@@ -1247,6 +1247,8 @@ def _llm_plan_scenes(
             "auto", "star_hub", "sql_table", "venn", "tree", "funnel", "gauge",
             "mistake_diff", "pipeline", "timeline", "layers", "hub", "compare",
             "hero_alert_card", "terminal_log_view", "checklist_takeaway", "cta_summary_card",
+            # HTML 2.5D Playwright render mode
+            "html25d", "web_scene",
         }
         if v_mode not in valid_modes:
             v_mode = ""
@@ -1261,8 +1263,15 @@ def _llm_plan_scenes(
             if not any(fallback_parts):
                 fallback_parts.append(str(item.get("narration") or "").strip())
             semantic_brief = "Show the scene's exact concept and relationships: " + "; ".join(part for part in fallback_parts if part)[:250]
-        planned.append(
-            {
+        # Extract html/css/svg from AI response (html25d mode)
+        _item_vd = item.get("visual_data") if isinstance(item.get("visual_data"), dict) else {}
+        _ai_html = str(_item_vd.get("html") or item.get("html") or "").strip()
+        _ai_css  = str(_item_vd.get("css")  or item.get("css")  or "").strip()
+        _ai_svg  = str(_item_vd.get("svg")  or item.get("svg")  or "").strip()
+        # If AI returned html, force visual_mode to html25d
+        if _ai_html:
+            v_mode = "html25d"
+        planned_item = {
                 "title": scene_title,
                 "subtitle": scene_subtitle,
                 "scene_intent": str(item.get("scene_intent") or "").strip().lower()[:32],
@@ -1277,8 +1286,15 @@ def _llm_plan_scenes(
                 "narration_hinglish": str(item.get("narration_hinglish") or "").strip(),
                 "beats": beats,
                 "data_flow": {"nodes": flow_nodes, "edges": flow_edges} if flow_nodes and flow_edges else {},
-            }
-        )
+        }
+        # Store html/css/svg directly in planned item for _apply_plan_to_scenes
+        if _ai_html:
+            planned_item["html"] = _ai_html
+        if _ai_css:
+            planned_item["css"] = _ai_css
+        if _ai_svg:
+            planned_item["svg"] = _ai_svg
+        planned.append(planned_item)
     planned = [p for p in planned if p["title"] or p["narration"]]
     mode_low = str(duration_mode).lower()
     if mode_low == "ai":
