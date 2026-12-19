@@ -1558,6 +1558,7 @@ with st.sidebar:
     )
 
     _dur_labels = {
+        "ai": "✨ All Decided by AI (Gemini · Groq · Claude)",
         "auto": "⚡ Dynamic Auto (9–16 Scenes · 22–42s)",
         "smooth": "🧈 Smooth Explainer (8–12 Scenes · 26–44s)",
         "short": "⏱️ Viral Shorts (8–12 Scenes · 18–28s)",
@@ -1565,6 +1566,7 @@ with st.sidebar:
         "deep_dive": "🧠 Deep-Dive (18–26 Scenes · 60–105s)",
     }
     _dur_hints = {
+        "ai": "AI chooses the scene count, pacing, and total duration from your topic, notes, narration, and visual complexity. Gemini → Groq → Claude fallback.",
         "auto": "9–16 scenes · 22–42s (~1.8–2.7s/cut): 9–11 cuts for simple topics, 12–16 for deep topics.",
         "smooth": "8–12 scenes · 26–44s (~3.0–4.2s/scene): calm comprehension pace with clean field pop-in.",
         "short": "8–12 scenes · 18–28s (~1.5–2.3s/cut): super-crisp rapid format for 1 MCQ, hook, or SQL trick.",

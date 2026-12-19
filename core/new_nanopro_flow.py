@@ -535,6 +535,9 @@ _PACE_CEILING: Dict[str, float] = {
     "short": 28.0, "smooth": 44.0, "standard": 58.0, "deep_dive": 105.0, "auto": 42.0,
 }
 _SCENE_BOUNDS: Dict[str, Tuple[int, int]] = {
+    # AI mode has no creator-selected duration preset. The broad guard only
+    # prevents an invalid/unbounded provider response from exhausting a render.
+    "ai": (6, 36),
     "short": (8, 12), "smooth": (8, 12), "standard": (14, 20), "deep_dive": (18, 26), "auto": (9, 16),
 }
 _PACE_WINDOWS: Dict[str, Tuple[float, float, float]] = {
@@ -998,6 +1001,7 @@ def _llm_plan_scenes(
         )
 
     pacing = {
+        "ai": "You decide the scene count and pacing from topic complexity. Use as many scenes as the explanation genuinely needs, with concise narration and no preset target duration.",
         "short": "Keep every narration to ONE ultra-short punchy sentence (about 5–9 words) for rapid 1.5–2.3s visual cuts.",
         "smooth": "Use ONE clear, conversational sentence per scene (about 6–10 words) calmly paced for ~3.0–4.2s comprehension.",
         "standard": "Keep every narration crisp (1 short punchy sentence, about 6–10 words) so visuals cut briskly every 2.2–3.0s.",
@@ -1058,8 +1062,11 @@ def _llm_plan_scenes(
             "wording, honour it in the on-screen text and the narration):\n" + str(notes).strip() + "\n"
             if str(notes).strip() else ""
         )
-        + f"Write EXACTLY {scene_count} scenes that genuinely teach this topic, in order "
-        "(a hook, then the real explanation, then a takeaway).\n"
+        + (
+            "Choose the number of scenes yourself based on how much this topic genuinely needs; return between 6 and 36 scenes, in order (a hook, then the real explanation, then a takeaway).\n"
+            if str(duration_mode).lower() == "ai"
+            else f"Write EXACTLY {scene_count} scenes that genuinely teach this topic, in order (a hook, then the real explanation, then a takeaway).\n"
+        )
         + (pacing + "\n" if pacing else "")
         + intent_lines
         + (plugin_catalog + "\n" if plugin_catalog else "")
@@ -2368,7 +2375,12 @@ def generate_new_timeline(
         avoid_modes=prev_modes,
     )
     if plan:
-        if len(plan) > mode_hi:
+        if str(duration_mode or "auto").lower() == "ai":
+            # In AI mode the provider owns the scene-count decision; retain its
+            # ordered plan instead of sampling it into a creator preset window.
+            stage_count = max(6, min(36, len(plan)))
+            plan = plan[:stage_count]
+        elif len(plan) > mode_hi:
             mid_need = max(0, mode_hi - 2)
             mid_pool = plan[1:-1]
             if mid_need > 0 and len(mid_pool) > mid_need:
