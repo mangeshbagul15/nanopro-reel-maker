@@ -1484,81 +1484,95 @@ _STYLE_LEAK_RE = re.compile(
 
 
 def _build_html25d_card(title, role, bullets, accent, narr_short):
-    """Generate a scene-specific glassmorphism HTML 2.5D card for Playwright rendering."""
-    b_items = []
-    for i, b in enumerate(list(bullets)[:3]):
-        b_items.append(
-            '<li id="b%(i)s" style="font-size:28px;color:rgba(203,213,225,.9);'
-            'line-height:1.42;max-width:100%%;overflow-wrap:anywhere;word-break:break-word;'
-            'margin-bottom:14px;opacity:0;transform:translateY(12px);'
-            'transition:all .4s ease %(d)ss">%(b)s</li>' % {"i": i, "d": round(i * 0.2, 1), "b": str(b)[:60]}
-        )
-    b_html = "".join(b_items)
-    # Build CSS separately — no curly braces in string concat
-    css_parts = [
-        ".card{width:min(85vw,920px);max-width:calc(100vw - 2 * clamp(24px,5vw,64px));",
-        "background:linear-gradient(145deg,rgba(15,23,42,.97),rgba(30,41,59,.97));",
-        "border:1px solid %(a)s44;border-radius:28px;padding:clamp(28px,5.2vw,56px)}" % {"a": accent},
-        "\n.title{font-size:clamp(30px,5.4vw,58px);font-weight:900;max-width:100%;overflow-wrap:anywhere;",
-        "background:linear-gradient(135deg,%(a)s,#e0f2fe);" % {"a": accent},
-        "-webkit-background-clip:text;-webkit-text-fill-color:transparent}",
-        "\n.badge{color:%(a)s;font-size:clamp(11px,1.4vw,15px);letter-spacing:clamp(1px,.35vw,4px);text-transform:uppercase}" % {"a": accent},
-    ]
-    css = "".join(css_parts)
-    # Build SVG
+    """Build a balanced, scene-specific HTML 2.5D card from AI content.
+
+    The AI supplies the semantic title, bullets and narration; this reusable
+    shell turns them into a visual stage rather than a mostly-empty title card.
+    """
+    from html import escape as _html_escape
+
+    labels = []
+    for value in list(bullets or [])[:3]:
+        label = " ".join(str(value or "").split()).strip()
+        if label and label.lower() not in {x.lower() for x in labels}:
+            labels.append(label[:34])
+    labels += ["Input", "Process", "Outcome"]
+    labels = labels[:3]
+    title_text = " ".join(str(title or "Topic").split()).strip()[:56] or "Topic"
+    role_text = " ".join(str(role or "CONTENT").split()).strip()[:18] or "CONTENT"
+    narr_text = " ".join(str(narr_short or "Topic-driven visual explanation").split()).strip()[:96]
+    safe_title = _html_escape(title_text)
+    safe_role = _html_escape(role_text)
+    safe_narr = _html_escape(narr_text)
+
+    node_html = "".join(
+        "<div class='flow-node' data-stage='%d'><span class='node-index'>%02d</span>"
+        "<span class='node-label'>%s</span></div>" % (i + 1, i + 1, _html_escape(label))
+        for i, label in enumerate(labels)
+    )
+    svg_labels = "".join(
+        "<text x='%d' y='252' text-anchor='middle' class='svg-node-label'>%s</text>"
+        % (220 + i * 320, _html_escape(label[:22]))
+        for i, label in enumerate(labels)
+    )
+
+    html_doc = f"""<!DOCTYPE html>
+<html style='width:1080px;height:1920px;overflow:hidden;margin:0'>
+<head><meta charset='utf-8'/><style>
+*{{box-sizing:border-box;margin:0;padding:0}}
+html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8fafc;font-family:'Noto Sans Devanagari',Inter,system-ui,sans-serif}}
+.card{{position:absolute;top:39%;left:50%;transform:translate(-50%,-50%);width:min(88vw,920px);height:min(880px,48vh);min-height:720px;padding:54px 58px 48px;border:1px solid {accent}55;border-radius:30px;background:linear-gradient(145deg,rgba(12,22,40,.98),rgba(24,38,62,.98));box-shadow:0 32px 100px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden}}
+.card::after{{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent 18%,rgba(255,255,255,.055) 48%,transparent 70%);transform:translateX(-120%);animation:sweep 5s ease-in-out infinite;pointer-events:none}}
+@keyframes sweep{{0%,35%{{transform:translateX(-120%)}}70%,100%{{transform:translateX(120%)}}}}
+.top-bar{{position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,{accent},#e0f2fe,{accent}88)}}
+.glow{{position:absolute;top:-24%;left:-12%;width:72%;height:62%;background:radial-gradient(circle,{accent}2b 0%,transparent 68%);pointer-events:none}}
+.header{{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:30px}}
+.badge,.wm{{border:1px solid {accent}66;border-radius:999px;padding:9px 16px;font-size:14px;letter-spacing:2px;text-transform:uppercase;white-space:nowrap}}
+.badge{{color:{accent};background:{accent}14}}
+.wm{{font-size:13px;letter-spacing:.5px;text-transform:none;color:#dbeafe;background:rgba(15,23,42,.7)}}
+.eyebrow{{position:relative;z-index:2;color:#94a3b8;font-size:15px;letter-spacing:3px;text-transform:uppercase;margin-bottom:16px}}
+.title{{position:relative;z-index:2;font-size:clamp(34px,5.8vw,62px);font-weight:900;line-height:1.08;max-width:100%;overflow-wrap:anywhere;background:linear-gradient(135deg,{accent},#e0f2fe);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:12px}}
+.narration{{position:relative;z-index:2;color:#cbd5e1;font-size:22px;line-height:1.35;max-width:90%;min-height:62px;margin-bottom:28px}}
+.visual-stage{{position:relative;z-index:2;padding:34px 24px 30px;border:1px solid rgba(148,163,184,.2);border-radius:24px;background:linear-gradient(145deg,rgba(8,15,30,.86),rgba(15,31,53,.72));overflow:hidden}}
+.stage-label{{color:#94a3b8;font-size:12px;letter-spacing:3px;text-transform:uppercase;margin-bottom:28px}}
+.flow-line{{position:absolute;left:15%;right:15%;top:132px;height:3px;background:linear-gradient(90deg,{accent}33,{accent},#e0f2fe,{accent}33);box-shadow:0 0 18px {accent}99}}
+.packet{{position:absolute;top:124px;left:15%;width:16px;height:16px;border-radius:50%;background:#f8fafc;box-shadow:0 0 0 6px {accent}33,0 0 24px #fff;animation:packet 3.2s ease-in-out infinite}}
+@keyframes packet{{0%{{left:15%;opacity:.2}}12%{{opacity:1}}88%{{opacity:1}}100%{{left:85%;opacity:.2}}}}
+.flow-nodes{{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:20px}}
+.flow-node{{min-height:132px;padding:20px 16px;border:1px solid {accent}66;border-radius:18px;background:linear-gradient(160deg,{accent}20,rgba(15,23,42,.88));display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;opacity:.32;transform:translateY(18px) scale(.96);transition:all .5s ease;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}}
+.flow-node.active{{opacity:1;transform:translateY(0) scale(1);box-shadow:0 0 30px {accent}22,inset 0 1px 0 rgba(255,255,255,.12)}}
+.node-index{{color:{accent};font-size:13px;letter-spacing:2px}}
+.node-label{{font-weight:800;font-size:20px;line-height:1.15;overflow-wrap:anywhere}}
+.metrics{{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}}
+.metric{{padding:13px 14px;border-radius:14px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.16);color:#cbd5e1;font-size:12px;letter-spacing:1.4px;text-transform:uppercase}}
+.metric strong{{display:block;color:#f8fafc;font-size:17px;letter-spacing:0;text-transform:none;margin-top:5px}}
+.caption{{position:relative;z-index:2;margin-top:24px;padding:15px 20px;border-left:4px solid {accent};border-radius:12px;background:rgba(2,6,23,.62);color:#e2e8f0;font-size:17px;line-height:1.35}}
+</style></head><body>
+<div class='card'><div class='top-bar'></div><div class='glow'></div>
+<div class='header'><div class='badge'>{safe_role} · HTML 2.5D</div><div class='wm'>@MangeshDataAI</div></div>
+<div class='eyebrow'>AI-GENERATED SCENE VISUAL</div><div class='title'>{safe_title}</div>
+<div class='narration'>{safe_narr}</div>
+<div class='visual-stage'><div class='stage-label'>TOPIC FLOW · LIVE FOCUS</div><div class='flow-line'></div><div class='packet'></div><div class='flow-nodes'>{node_html}</div></div>
+<div class='metrics'><div class='metric'>RENDER<strong>LIVE</strong></div><div class='metric'>NODES<strong>03</strong></div><div class='metric'>MODE<strong>FOCUS</strong></div></div>
+<div class='caption' data-caption>{safe_narr}</div></div>
+<script>
+window.__setStudioProgress=function(p){{
+  var nodes=[].slice.call(document.querySelectorAll('.flow-node'));
+  nodes.forEach(function(el,i){{el.classList.toggle('active',p >= (i+1)/(nodes.length+1));}});
+  var c=document.querySelector('[data-caption]'); if(c) c.style.opacity=String(.7+.3*Math.min(1,p));
+}};
+</script></body></html>"""
+
     svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="400" viewBox="0 0 1080 400">'
-        '<defs>'
-        '<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">'
-        '<stop offset="0%%" stop-color="#0f172a"/><stop offset="100%%" stop-color="#1e293b"/>'
-        '</linearGradient>'
-        '<linearGradient id="ac" x1="0" y1="0" x2="1" y2="0">'
-        '<stop offset="0%%" stop-color="%(a)s"/><stop offset="100%%" stop-color="#e0f2fe"/>'
-        '</linearGradient></defs>'
-        '<rect width="1080" height="400" rx="20" fill="url(#bg)"/>'
-        '<rect y="0" width="1080" height="5" rx="2" fill="url(#ac)"/>'
-        '<text x="54" y="88" font-family="Inter,sans-serif" font-size="16" fill="%(a)s" letter-spacing="3">'
-        '%(r)s \u00b7 HTML 2.5D</text>'
-        '<text x="54" y="168" font-family="Inter,sans-serif" font-size="52" font-weight="900" fill="url(#ac)">'
-        '%(t)s</text>'
-        '<text x="54" y="230" font-family="Inter,sans-serif" font-size="26" fill="rgba(203,213,225,.7)">'
-        '%(n)s</text>'
-        '</svg>'
-    ) % {"a": accent, "r": str(role), "t": str(title)[:44], "n": str(narr_short)[:60]}
-    # Build HTML using placeholder substitution
-    tpl = (
-        "<!DOCTYPE html><html style='width:1080px;height:1920px;overflow:hidden;margin:0'>"
-        "<head><meta charset='utf-8'/>"
-        "<style>*{box-sizing:border-box;margin:0;padding:0}"
-        "html,body{width:100vw;height:100vh;overflow:hidden;font-family:'Noto Sans Devanagari',Inter,system-ui,sans-serif;background:#0f172a}"
-        ".card{position:absolute;top:50%%;left:50%%;transform:translate(-50%%,-50%%);"
-        "width:min(85vw,920px);max-width:calc(100vw - 2 * clamp(24px,5vw,64px));min-height:min(580px,50vh);"
-        "background:linear-gradient(145deg,rgba(15,23,42,.97),rgba(30,41,59,.97));"
-        "border:1px solid %(a)s44;border-radius:clamp(16px,2.6vw,28px);padding:clamp(28px,5.2vw,56px);overflow:hidden;color:#eaf2ff;line-height:1.42}"
-        ".top-bar{position:absolute;top:0;left:0;right:0;height:5px;border-radius:28px 28px 0 0;"
-        "background:linear-gradient(90deg,%(a)s,%(a)s88)}"
-        ".glow{position:absolute;top:-25%%;left:-8%%;width:55%%;height:55%%;"
-        "background:radial-gradient(circle,%(a)s22 0%%,transparent 70%%);pointer-events:none}"
-        ".badge{font-size:clamp(11px,1.4vw,15px);font-weight:600;letter-spacing:clamp(1px,.35vw,4px);text-transform:uppercase;color:%(a)s;margin-bottom:clamp(12px,1.85vw,20px);overflow-wrap:anywhere}"
-        ".title{font-size:clamp(30px,5.4vw,58px);font-weight:900;line-height:1.1;max-width:100%%;overflow-wrap:anywhere;word-break:break-word;hyphens:auto;"
-        "background:linear-gradient(135deg,%(a)s,#e0f2fe);"
-        "-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:20px}"
-        ".bullets{list-style:none;margin-top:clamp(14px,2.2vw,24px);max-width:100%%;overflow-wrap:anywhere;word-break:break-word}"
-        ".bullets li{max-width:100%%;line-height:1.42;overflow-wrap:anywhere;word-break:break-word}"
-        ".wm{position:absolute;bottom:clamp(16px,3vw,32px);right:clamp(20px,4vw,44px);font-size:clamp(10px,1.3vw,14px);color:rgba(148,163,184,.35)}"
-        "</style></head><body>"
-        "<div class='card'><div class='top-bar'></div><div class='glow'></div>"
-        "<div class='badge'>%(r)s</div>"
-        "<div class='title'>%(t)s</div>"
-        "<ul class='bullets'>%(b)s</ul>"
-        "<div class='wm'>@MangeshDataAI</div></div>"
-        "<script>window.__setStudioProgress=function(p,t,e){"
-        "var bs=[document.getElementById('b0'),document.getElementById('b1'),document.getElementById('b2')];"
-        "bs.forEach(function(el,i){if(el&&p>(i+1)*.25){el.style.opacity=1;el.style.transform='translateY(0)'}});};"
-        "(function loop(){requestAnimationFrame(loop);window.__setStudioProgress(.5,0,.6)})();"
-        "</script></body></html>"
-    ) % {"a": accent, "r": str(role), "t": str(title)[:52], "b": b_html, "n": str(narr_short)}
-    return tpl, css, svg
+        "<svg xmlns='http://www.w3.org/2000/svg' width='1080' height='420' viewBox='0 0 1080 420'>"
+        "<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='0'>"
+        f"<stop offset='0%' stop-color='{accent}'/><stop offset='100%' stop-color='#e0f2fe'/></linearGradient></defs>"
+        "<rect width='1080' height='420' rx='24' fill='#0b1629'/><rect y='0' width='1080' height='6' fill='url(#g)'/>"
+        "<path d='M140 210 H940' stroke='url(#g)' stroke-width='4' opacity='.8'/><circle cx='220' cy='210' r='62' fill='#10243b' stroke='{0}' stroke-width='3'/><circle cx='540' cy='210' r='62' fill='#10243b' stroke='{0}' stroke-width='3'/><circle cx='860' cy='210' r='62' fill='#10243b' stroke='{0}' stroke-width='3'/>"
+        "{1}</svg>"
+    ).format(accent, svg_labels)
+    return html_doc, "", svg
+
 
 def _apply_plan_to_scenes(
     scenes: List[Dict[str, Any]],
