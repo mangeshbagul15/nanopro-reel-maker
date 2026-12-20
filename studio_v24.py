@@ -58,9 +58,11 @@ from core.config import (  # noqa: E402
     resolve_export_quality,
     set_runtime_keys,
 )
-from core.caption_focus_engine import CAPTION_STYLE_OPTIONS, DEFAULT_CAPTION_STYLE  # noqa: E402
+from core.caption_focus_engine import CAPTION_STYLE_OPTIONS  # noqa: E402
 from core.intent_parser import parse_intent  # noqa: E402
 from core.new_nanopro_flow import (  # noqa: E402
+    AI_STUDIO_SENTINEL,
+    auto_studio_picks,
     duration_mode_hint,
     duration_mode_options,
     new_export_quality_options,
@@ -1637,6 +1639,10 @@ with st.sidebar:
         if _cues:
             st.caption("🎛️ Notes detected: " + " · ".join(dict.fromkeys(_cues)))
 
+    # Resolve once so every control left on "🤖 AI Decides" stays in sync with the
+    # topic + notes (voice gender, captions, hero theme, BGM).
+    _ai_auto = auto_studio_picks(topic, director_notes)
+
     chosen_format = st.selectbox(
         "Format",
         ["9:16"],
@@ -1690,7 +1696,13 @@ with st.sidebar:
 
     voice_engine = st.radio("Voice Engine", ["Edge-TTS (Free)", "ElevenLabs AI"], key="np_voice_engine")
     st.caption("AI Director Gemini/itar provider script ani scene plan sathi aahe. Voiceover veglya engine ne tayar hoto: Edge-TTS kiwa ElevenLabs; Gemini TTS ya app madhye vaparla jat nahi.")
-    voice_mode = st.selectbox("Voice Mode", ["👨 Male", "🗣️ Dual Pair", "👩 Female", "All"], key="np_voice_mode")
+    voice_mode = st.selectbox(
+        "Voice Mode",
+        [AI_STUDIO_SENTINEL, "👨 Male", "🗣️ Dual Pair", "👩 Female", "All"],
+        key="np_voice_mode",
+        help="'🤖 AI Decides' lets the Director pick the voice gender from your topic and settings. Pick Male/Female/Dual/All to override.",
+    )
+    _eff_voice_mode = _ai_auto["voice_mode"] if str(voice_mode).startswith("🤖") else voice_mode
 
     elevenlabs_model_id = "eleven_flash_v2_5"
     if voice_engine == "ElevenLabs AI":
@@ -1706,7 +1718,7 @@ with st.sidebar:
         pick = st.selectbox("ElevenLabs Voice", pool, format_func=lambda x: x[1], key="np_el_voice")
         chosen_voice, voice_label = pick[0], pick[1]
     else:
-        pool = [(v["id"], v["label"]) for v in edge_voice_pool(language, voice_mode)]
+        pool = [(v["id"], v["label"]) for v in edge_voice_pool(language, _eff_voice_mode)]
         if st.session_state.get("np_edge_voice") not in pool:
             st.session_state["np_edge_voice"] = pool[0]
         pick = st.selectbox("Edge-TTS Voice", pool, format_func=lambda x: x[1], key="np_edge_voice")
@@ -1773,8 +1785,9 @@ with st.sidebar:
             st.audio(str(_cached_sample))
 
     _cap_map = dict(CAPTION_STYLE_OPTIONS)
-    if "np_caption_style" not in st.session_state or st.session_state["np_caption_style"] not in _cap_map:
-        st.session_state["np_caption_style"] = DEFAULT_CAPTION_STYLE
+    _cap_labels = {AI_STUDIO_SENTINEL: "🤖 AI Decides (auto)", **_cap_map}
+    if "np_caption_style" not in st.session_state or st.session_state["np_caption_style"] not in _cap_labels:
+        st.session_state["np_caption_style"] = AI_STUDIO_SENTINEL
     _bgm_labels = {
         "lofi_cyber": "🎵 Lo-Fi Cyber Pulse (Subtle Ducking)",
         "dark_cyber_suspense": "🌘 Dark Cyber Suspense",
@@ -1788,18 +1801,21 @@ with st.sidebar:
         "code_benchmark": "🧑‍💻 SQL/Python Code & Live Metrics",
     }
     with st.expander("🎛️ Creator Studio Pro Controls", expanded=False):
-        caption_style = st.selectbox(
+        _cap_raw = st.selectbox(
             "Karaoke Caption Style",
-            [k for k, _ in CAPTION_STYLE_OPTIONS],
-            format_func=lambda k: _cap_map.get(k, str(k)),
+            [AI_STUDIO_SENTINEL] + [k for k, _ in CAPTION_STYLE_OPTIONS],
+            format_func=lambda k: _cap_labels.get(k, str(k)),
             key="np_caption_style",
         )
-        bgm_style = st.selectbox(
+        caption_style = _ai_auto["caption_style"] if str(_cap_raw).startswith("🤖") else _cap_raw
+        _bgm_labels_all = {AI_STUDIO_SENTINEL: "🤖 AI Decides (auto)", **_bgm_labels}
+        _bgm_raw = st.selectbox(
             "Background Audio Bed",
-            list(_bgm_labels.keys()),
-            format_func=lambda k: _bgm_labels.get(k, str(k)),
+            [AI_STUDIO_SENTINEL] + list(_bgm_labels.keys()),
+            format_func=lambda k: _bgm_labels_all.get(k, str(k)),
             key="np_bgm_style",
         )
+        bgm_style = _ai_auto["bgm_style"] if str(_bgm_raw).startswith("🤖") else _bgm_raw
         bgm_volume_pct = st.slider(
             "BGM Ducking Volume (%)",
             0, 18, 6,
@@ -1847,12 +1863,15 @@ with st.sidebar:
     )
     hero_theme_label = st.selectbox(
         "🎨 Hero-card theme",
-        ["Auto palette", "Light glass", "Neon cyberpunk"],
+        [AI_STUDIO_SENTINEL, "Auto palette", "Light glass", "Neon cyberpunk"],
         index=0,
-        help="Choose a readable light-glass palette or a high-contrast neon cyberpunk palette for every scene card.",
+        help="'🤖 AI Decides' picks the palette from your topic and settings. Or force a readable light-glass palette / high-contrast neon cyberpunk palette for every scene card.",
         key="np_hero_theme",
     )
-    hero_theme_mode = {"Auto palette": "auto", "Light glass": "light", "Neon cyberpunk": "neon_cyberpunk"}.get(hero_theme_label, "auto")
+    if str(hero_theme_label).startswith("🤖"):
+        hero_theme_mode = _ai_auto["hero_theme"]
+    else:
+        hero_theme_mode = {"Auto palette": "auto", "Light glass": "light", "Neon cyberpunk": "neon_cyberpunk"}.get(hero_theme_label, "auto")
     public_hero_cards = st.toggle(
         "🌐 Public GitHub Card Sources (Flowbite · AntV · Tabler · More)",
         value=False,

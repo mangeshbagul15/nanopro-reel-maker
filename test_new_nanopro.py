@@ -37,6 +37,27 @@ def test_duration_options_default_to_ai_decides_and_match_engine_bounds():
     assert "setting" in duration_mode_hint("ai")
 
 
+def test_auto_studio_picks_return_valid_engine_values():
+    from core.caption_focus_engine import CAPTION_STYLE_OPTIONS
+    from core.new_nanopro_flow import AI_STUDIO_SENTINEL, auto_studio_picks
+
+    caption_keys = {k for k, _ in CAPTION_STYLE_OPTIONS}
+    bgm_keys = {"lofi_cyber", "dark_cyber_suspense", "upbeat_electro_pulse", "none"}
+    voice_modes = {"👨 Male", "👩 Female", "🗣️ Dual Pair", "All"}
+    assert AI_STUDIO_SENTINEL.startswith("🤖")
+    for topic in (
+        "Apache Kafka Real-Time Streaming Pipeline for E-commerce Orders",
+        "Simple beginner guide to CSS",
+        "Neon cybersecurity breach attack demo",
+        "My story of learning SQL",
+    ):
+        picks = auto_studio_picks(topic, "")
+        assert picks["caption_style"] in caption_keys
+        assert picks["bgm_style"] in bgm_keys
+        assert picks["hero_theme"] in {"auto", "light", "neon_cyberpunk"}
+        assert picks["voice_mode"] in voice_modes
+
+
 def test_ai_scene_response_requires_valid_json_and_exact_scene_count():
     response = json.dumps({"scenes": [
         {"title": "Hook", "narration": "Protect customer records."},

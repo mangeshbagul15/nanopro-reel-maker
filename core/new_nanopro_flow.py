@@ -24,6 +24,7 @@ from core.asset_selector import (
     select_reel_assets,
 )
 from core.clay_sprite_gen import ensure_topic_clay_sprite
+from core.caption_focus_engine import DEFAULT_CAPTION_STYLE
 from core.intent_parser import expand_structure, intent_focus, parse_intent, tone_palette
 from core.public_hero_cards import choose_public_icon
 from core.reference_locked import fixed_etl_scenes
@@ -619,6 +620,46 @@ def duration_mode_hint(key: str) -> str:
     lo, hi = _SCENE_BOUNDS.get(key, _SCENE_BOUNDS["auto"])
     low_s, high_s, _ = _PACE_WINDOWS.get(key, _PACE_WINDOWS["auto"])
     return f"{lo}–{hi} scenes · {low_s:.0f}–{high_s:.0f}s: {_DURATION_MODE_HINTS.get(key, '')}"
+
+
+# Sentinel shown at the top of the AI-managed left-panel controls. When a control
+# keeps this value the Director derives it from the topic + notes instead.
+AI_STUDIO_SENTINEL = "🤖 AI Decides"
+
+_VALID_CAPTION_STYLES = (
+    "tech_keyword_anchor", "beat_word_pulse", "vox_keyword_pair", "karaoke_pop",
+    "clean_minimal", "static_bottom", "off",
+)
+_VALID_BGM_STYLES = ("lofi_cyber", "dark_cyber_suspense", "upbeat_electro_pulse", "none")
+
+
+def auto_studio_picks(topic: str, notes: str = "") -> Dict[str, str]:
+    """Derive voice gender, caption style, hero theme and BGM from the topic + notes.
+
+    Deterministic and offline (no extra API call): reuses the parsed intent tone
+    plus topic wording so every control left on ``🤖 AI Decides`` still yields a
+    single coherent voice + visuals + audio bed for the reel.
+    """
+    try:
+        intent = parse_intent(topic, notes)
+    except Exception:  # pragma: no cover - intent parsing must never break the UI
+        intent = {}
+    tone = intent.get("tone") if isinstance(intent, dict) else {}
+    tone_labels = " ".join(str(v) for v in ((tone or {}).get("labels") or [])).lower()
+    blob = f"{topic} {notes} {tone_labels}".lower()
+    dark = any(w in blob for w in ("neon", "cyber", "dark", "hack", "security", "breach", "attack", "threat", "glitch", "future"))
+    clean = any(w in blob for w in ("clean", "minimal", "simple", "light", "calm", "soft", "beginner", "basics", "intro", "guide"))
+    technical = any(w in blob for w in ("architecture", "system", "sql", "database", "pipeline", "etl", "infra", "kubernetes", "docker", "api", "backend", "server", "engineering", "performance", "optimization", "latency", "scaling"))
+    story = any(w in blob for w in ("story", "journey", "mistake", "interview", "experience", "learn", "lesson"))
+    if clean and not dark:
+        return {"voice_mode": "👩 Female", "caption_style": "clean_minimal", "hero_theme": "light", "bgm_style": "none"}
+    if dark:
+        return {"voice_mode": "👨 Male", "caption_style": "tech_keyword_anchor", "hero_theme": "neon_cyberpunk", "bgm_style": "dark_cyber_suspense"}
+    if story:
+        return {"voice_mode": "👩 Female", "caption_style": "karaoke_pop", "hero_theme": "auto", "bgm_style": "lofi_cyber"}
+    if technical:
+        return {"voice_mode": "👨 Male", "caption_style": "tech_keyword_anchor", "hero_theme": "auto", "bgm_style": "upbeat_electro_pulse"}
+    return {"voice_mode": "👨 Male", "caption_style": DEFAULT_CAPTION_STYLE, "hero_theme": "auto", "bgm_style": "lofi_cyber"}
 
 
 # Relative on-screen time per narrative beat: the opening hook and the closing
