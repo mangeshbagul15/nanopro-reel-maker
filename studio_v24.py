@@ -1965,6 +1965,25 @@ def _timeline_dur_mode(tl: Optional[Dict[str, Any]]) -> str:
     return str(tl.get("duration_mode") or meta.get("duration_mode") or "").strip().lower()
 
 
+def _timeline_renderer_mode(tl: Optional[Dict[str, Any]]) -> str:
+    """Return the renderer path recorded for a blueprint, with legacy-safe inference."""
+    if not isinstance(tl, dict):
+        return "legacy_static"
+    meta = tl.get("meta_director") if isinstance(tl.get("meta_director"), dict) else {}
+    recorded = str(meta.get("studio_renderer_mode") or tl.get("studio_renderer_mode") or "").strip().lower()
+    if recorded in {"html25d", "legacy_static"}:
+        return recorded
+    for scene in tl.get("scenes") or []:
+        if not isinstance(scene, dict):
+            continue
+        visual = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+        card = scene.get("html_card_data") if isinstance(scene.get("html_card_data"), dict) else {}
+        if (str(visual.get("html") or visual.get("web_code") or card.get("html") or "").strip()
+                or str(visual.get("visual_mode") or "").strip().lower() == "html25d"):
+            return "html25d"
+    return "legacy_static"
+
+
 def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_val: str, notes_val: str, repository_val: str = "", hero_toggle: bool = False, html25d_val: str = "") -> str:
     if not isinstance(tl, dict) or not (tl.get("scenes") or []):
         return "missing"
@@ -2128,6 +2147,7 @@ def _start_async_render(
     voice_rate_value: int,
     voice_pitch_value: int,
     vocal_eq_value: bool,
+    renderer_mode_value: str = "legacy_static",
     repeat_rerender: bool = False,
 ) -> str:
     """Start one render without blocking the Streamlit script.
@@ -2179,7 +2199,7 @@ def _start_async_render(
             timeline = timeline_value
             stale = _blueprint_stale_reason(
                 timeline, topic_value, dur_value, notes_value, repository_value, public_sources,
-                html25d_val="html25d" if _is_html25d_active else "",
+                html25d_val="html25d" if renderer_mode_value == "html25d" else "",
             )
             if stale or repeat_rerender:
                 why = stale or "auto-rotating cards for repeat render"
@@ -2199,7 +2219,7 @@ def _start_async_render(
                         "visual_emphasis": visual_emphasis,
                         "public_hero_cards": bool(public_sources),
                         "repository_source": repository_value,
-                        "html25d_mode": "html25d" if _is_html25d_active else "",
+                        "html25d_mode": "html25d" if renderer_mode_value == "html25d" else "",
                     },
                     variation_run=None if auto_vary else 0,
                 )
@@ -2356,6 +2376,18 @@ _need_auto_refresh = bool(
     and st.session_state.get("timeline")
 )
 
+reroll_requested = bool(st.session_state.pop("np_reroll_requested", False))
+html25d_pending = bool(st.session_state.pop("np_html25d_pending", False))
+_saved_renderer_mode = _timeline_renderer_mode(st.session_state.get("timeline"))
+# The main JSON button always uses the Legacy Static card renderer. Only the
+# dedicated HTML 2.5D button opts into HTML cards; automatic refresh/reroll keeps
+# the renderer mode of the blueprint being refreshed.
+_html25d_requested = bool(
+    html25d_pending
+    or (not generate_clicked and not html25d_pending and _saved_renderer_mode == "html25d")
+)
+_is_html25d_active = _html25d_requested
+
 _emphasis_note_map = {
     "auto": "",
     "interactive_ui": "Prefer laptop_demo, before_after_slider, browser_highlight, page_scroll interactive UI visuals.",
@@ -2368,19 +2400,11 @@ effective_notes = (
     if _extra_emphasis and _extra_emphasis not in str(director_notes or "")
     else str(director_notes or "").strip()
 )
-# When HTML 2.5D is active, append a hint to notes so AI generates HTML cards
-# even when user clicks the main "Generate AI Video Blueprint" button
+# Only the dedicated HTML 2.5D action should ask the Director for HTML cards.
 _html25d_note = "HTML 2.5D CARD MODE: generate visual_data.html + visual_data.css + visual_data.svg per scene."
-if st.session_state.get("np_ctr_vm_sel", "HTML 2.5D Card") == "HTML 2.5D Card":
+if _html25d_requested:
     if _html25d_note not in effective_notes:
         effective_notes = (effective_notes + "\n" + _html25d_note).strip()
-
-reroll_requested    = bool(st.session_state.pop("np_reroll_requested", False))
-html25d_pending     = bool(st.session_state.pop("np_html25d_pending", False))
-# Default True: dropdown index=1 = HTML 2.5D Card; empty session state = HTML 2.5D active
-_is_html25d_active = (
-    st.session_state.get("np_ctr_vm_sel", "HTML 2.5D Card") == "HTML 2.5D Card"
-)
 
 if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending:
     if not topic.strip():
@@ -2414,10 +2438,14 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
                     "public_hero_cards": bool(public_hero_cards),
                     "repository_source": repository_source,
                     "repository_sources": repository_sources,
-                    "html25d_mode": "html25d" if (_is_html25d_active or html25d_pending) else "",
+                    "html25d_mode": "html25d" if _html25d_requested else "",
                 },
                 variation_run=None if (auto_vary_cards or reroll_requested or html25d_pending) else 0,
             )
+            tl.setdefault("meta_director", {})["studio_renderer_mode"] = (
+                "html25d" if _html25d_requested else "legacy_static"
+            )
+            tl["studio_renderer_mode"] = tl["meta_director"]["studio_renderer_mode"]
             clay_st = str((tl.get("assets") or {}).get("clay_3d_status") or "")
             if clay_st == "generated":
                 st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] clay_3d: generated & saved new 3D sprite (+ manifests/R2)")
@@ -2427,7 +2455,7 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
             st.session_state["_user_edited_timeline"] = False
             st.session_state.result = None
             # Store html_card_data per scene so 5-tab sub-panel reflects AI output immediately
-            if _is_html25d_active or html25d_pending:
+            if _html25d_requested:
                 _hcd_count = 0
                 for _hcd_i, _hcd_sc in enumerate(tl.get("scenes") or []):
                     _hcd_vd = _hcd_sc.get("visual_data") or {}
@@ -3164,7 +3192,7 @@ with right:
         rstatus.success(flash_msg)
 
 
-    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source, bool(public_hero_cards), html25d_val="html25d" if _is_html25d_active else "")
+    _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source, bool(public_hero_cards), html25d_val="html25d" if _timeline_renderer_mode(timeline) == "html25d" else "")
     if _active_stale and timeline and timeline.get("scenes"):
         _tl_d = _timeline_dur_mode(timeline) or "unknown"
         if _active_stale == "html25d_mode_changed":
@@ -3189,7 +3217,7 @@ with right:
                 _render_stale = _blueprint_stale_reason(
                     timeline, topic.strip(), dur_key, effective_notes,
                     repository_source, bool(public_hero_cards),
-                    html25d_val="html25d" if _is_html25d_active else "",
+                    html25d_val="html25d" if _timeline_renderer_mode(timeline) == "html25d" else "",
                 )
                 _repeat_rerender = bool(
                     auto_vary_cards
@@ -3217,6 +3245,7 @@ with right:
                     bgm_value=bgm_style, bgm_volume_value=bgm_volume,
                     voice_delivery_value=voice_delivery, voice_rate_value=voice_rate_pct,
                     voice_pitch_value=voice_pitch_hz, vocal_eq_value=vocal_eq,
+                    renderer_mode_value=_timeline_renderer_mode(render_timeline),
                     repeat_rerender=_repeat_rerender or bool(_render_stale),
                 )
                 st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] render: background pipeline started")
