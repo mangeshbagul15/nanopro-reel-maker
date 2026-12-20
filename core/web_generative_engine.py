@@ -1203,8 +1203,24 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
   });
 };
 </script>"""
+    # Stray end tags for every raw-text / RCDATA element. Appended right after
+    # the untrusted scene markup they are ignored for well-formed HTML, but if
+    # the AI accidentally left one of these elements open (e.g. an unclosed
+    # <textarea>/<xmp> used to display code) the parser closes it here instead of
+    # swallowing the wrapper's closing tags and artifacts and painting them as
+    # visible text.
+    raw_text_fence = (
+        "</textarea></xmp></plaintext></title></style></script>"
+        "</noscript></iframe></noembed></noframes>"
+    )
     if "<html" in txt.lower():
         out = txt.replace("</head>", _STUDIO_HELPER_SCRIPT + safe_css + fit_runtime + "</head>", 1) if "</head>" in txt else (_STUDIO_HELPER_SCRIPT + safe_css + fit_runtime + txt)
+        if "</body>" in out:
+            out = out.replace("</body>", raw_text_fence + "</body>", 1)
+        elif "</html>" in out:
+            out = out.replace("</html>", raw_text_fence + "</html>", 1)
+        else:
+            out = out + raw_text_fence
         if artifact_markup and "</body>" in out:
             out = out.replace("</body>", artifact_markup + lottie_runtime + "</body>", 1)
         if "__setStudioProgress" not in out:
@@ -1240,7 +1256,7 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
 <html><head><meta charset="utf-8"/>
 {_STUDIO_HELPER_SCRIPT}{safe_css}
 <style>{fit_css}</style>{fallback_hook}{fit_runtime}
-</head><body>{hud}<div data-nanopro-fit>{txt}</div>{artifact_markup}{lottie_runtime}</body></html>"""
+</head><body>{hud}<div data-nanopro-fit>{txt}{raw_text_fence}</div>{artifact_markup}{lottie_runtime}</body></html>"""
 
 
 def capture_studio_playwright_frames(
