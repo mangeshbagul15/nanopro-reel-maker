@@ -21,6 +21,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 import uuid
 from html import escape
 from pathlib import Path
@@ -2484,7 +2485,13 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
             status.success(f"Blueprint ready (Variation #{_v_no}) · {len(tl.get('scenes', []))} scenes · {tl.get('total_duration_sec')}s")
             st.toast(f"Blueprint ready · Variation #{_v_no}", icon="✅")
         except Exception as exc:  # noqa: BLE001
-            status.error(f"Blueprint failed: {exc}")
+            _blueprint_trace = traceback.format_exc()
+            status.error(f"Blueprint failed: {type(exc).__name__}: {exc}")
+            st.session_state.logs.append(
+                f"[{time.strftime('%H:%M:%S')}] blueprint_error: {type(exc).__name__}: {exc}\n{_blueprint_trace}"
+            )
+            with st.expander("Blueprint error details (copy this traceback)", expanded=True):
+                st.code(_blueprint_trace, language="text")
 
 # current state
 timeline = st.session_state.get("timeline")
