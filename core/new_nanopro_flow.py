@@ -1724,7 +1724,15 @@ def _apply_plan_to_scenes(
             _gen_html, _gen_css, _gen_svg = _build_html25d_card(
                 _sc_title, _sc_role, _bullets, _accent, _narr_short
             )
-            data["html"]  = _ai_html or _gen_html
+            # Older blueprints may carry a title-only AI HTML card.  Keep
+            # genuinely rich custom scenes, but replace sparse legacy markup
+            # with the balanced dynamic shell built from the current AI data.
+            _ai_html_probe = _ai_html.lower()
+            _rich_ai_html = bool(_ai_html) and sum(
+                token in _ai_html_probe
+                for token in ("<svg", "<canvas", "data-stage", "flow", "node", "metric", "chart", "diagram")
+            ) >= 2
+            data["html"]  = _ai_html if _rich_ai_html else _gen_html
             data["css"]   = _gen_css
             data["svg"]   = _gen_svg
             data["visual_mode"] = "html25d"
