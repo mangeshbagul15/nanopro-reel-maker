@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import html
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict
@@ -1188,6 +1189,10 @@ def build_three_cinema_html(
     # depth stage, while the generated HTML/CSS/SVG/Lottie is mounted as a
     # perspective plane above it instead of being discarded by the 3D route.
     artifact_html = str(vd.get("html") or vd.get("web_code") or "").strip()
+    if artifact_html:
+        body_match = re.search(r"<body[^>]*>(.*?)</body>", artifact_html, flags=re.IGNORECASE | re.DOTALL)
+        if body_match:
+            artifact_html = body_match.group(1).strip()
     artifact_css = str(vd.get("css") or "").strip()
     artifact_svg = str(vd.get("svg") or vd.get("svg_code") or "").strip()
     artifact_lottie = vd.get("lottie")
