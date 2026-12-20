@@ -2230,6 +2230,7 @@ def _start_async_render(
                         "html25d_mode": "html25d" if renderer_mode_value == "html25d" else "",
                     },
                     variation_run=None if auto_vary else 0,
+                    speech_rate_pct=int(voice_rate_value or 0),
                 )
             with _ASYNC_RENDER_LOCK:
                 _ASYNC_RENDER_JOBS[job_id]["timeline"] = timeline
@@ -2449,6 +2450,7 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
                     "html25d_mode": "html25d" if _html25d_requested else "",
                 },
                 variation_run=None if (auto_vary_cards or reroll_requested or html25d_pending) else 0,
+                speech_rate_pct=int(voice_rate_pct or 0),
             )
             tl.setdefault("meta_director", {})["studio_renderer_mode"] = (
                 "html25d" if _html25d_requested else "legacy_static"
