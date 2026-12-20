@@ -61,6 +61,8 @@ from core.config import (  # noqa: E402
 from core.caption_focus_engine import CAPTION_STYLE_OPTIONS, DEFAULT_CAPTION_STYLE  # noqa: E402
 from core.intent_parser import parse_intent  # noqa: E402
 from core.new_nanopro_flow import (  # noqa: E402
+    duration_mode_hint,
+    duration_mode_options,
     new_export_quality_options,
     preview_plan,
     preview_status,
@@ -289,7 +291,7 @@ def runtime_config(
     video_cfg["width"] = int(runtime.get("width") or video_cfg.get("width") or 1080)
     video_cfg["height"] = int(runtime.get("height") or video_cfg.get("height") or 1920)
     video_cfg["fps"] = int(runtime.get("fps") or video_cfg.get("fps") or 30)
-    video_cfg["duration_mode"] = str(runtime.get("duration_mode") or "auto")
+    video_cfg["duration_mode"] = str(runtime.get("duration_mode") or "ai")
     if current.get("audio_duration_sec") is not None:
         video_cfg["duration_sec"] = round(float(current.get("audio_duration_sec") or 0.0), 2)
     video_cfg["scenes"] = len(current.get("scenes") or [])
@@ -1643,32 +1645,21 @@ with st.sidebar:
         help="NanoPro renders vertical 9:16 reels (Instagram Reels / Shorts / TikTok).",
     )
 
-    _dur_labels = {
-        "auto": "⚡ Dynamic Auto (9–16 Scenes · 22–42s)",
-        "smooth": "🧈 Smooth Explainer (8–12 Scenes · 26–44s)",
-        "short": "⏱️ Viral Shorts (8–12 Scenes · 18–28s)",
-        "standard": "🎬 Standard (14–20 Scenes · 35–58s)",
-        "deep_dive": "🧠 Deep-Dive (18–26 Scenes · 60–105s)",
-    }
-    _dur_hints = {
-        "auto": "9–16 scenes · 22–42s (~1.8–2.7s/cut): 9–11 cuts for simple topics, 12–16 for deep topics.",
-        "smooth": "8–12 scenes · 26–44s (~3.0–4.2s/scene): calm comprehension pace with clean field pop-in.",
-        "short": "8–12 scenes · 18–28s (~1.5–2.3s/cut): super-crisp rapid format for 1 MCQ, hook, or SQL trick.",
-        "standard": "14–20 scenes · 35–58s (~2.2–3.0s/cut): continuous visual changes with zero slow spots.",
-        "deep_dive": "18–26 scenes · 60–105s (~2.8–3.8s/cut): full multi-step architecture split into brisk visual cuts.",
-    }
+    _dur_options = duration_mode_options()
+    _dur_keys = [key for key, _ in _dur_options]
+    _dur_labels = dict(_dur_options)
     if isinstance(st.session_state.get("np_duration"), tuple):
         st.session_state["np_duration"] = st.session_state["np_duration"][0]
     if st.session_state.get("np_duration") not in _dur_labels:
-        st.session_state["np_duration"] = "auto"
+        st.session_state["np_duration"] = "ai"
     dur_key = st.selectbox(
         "Duration",
-        list(_dur_labels.keys()),
+        _dur_keys,
         format_func=lambda k: _dur_labels.get(k, str(k)),
         key="np_duration",
-        help="Choose pacing preset — controls total scenes, seconds per visual cut, and voice energy.",
+        help="Choose a pacing preset — controls total scenes, seconds per visual cut, and voice energy. 'AI Decides' lets the model pick the scene count and runtime from your topic, notes and every other left-panel setting.",
     )
-    st.caption(f"🎯 {_dur_hints.get(dur_key, '')}")
+    st.caption(f"🎯 {duration_mode_hint(dur_key)}")
 
     language = st.selectbox("Language", ["🇮🇳 Hindi", "All", "🇺🇸 English", "🇮🇳 Marathi"], key="np_language")
 

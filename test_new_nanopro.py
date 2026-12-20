@@ -22,6 +22,21 @@ def test_short_form_scene_count_uses_more_visual_beats():
     assert 9 <= _plan_scene_count(simple, "", "deep_dive") <= 13
 
 
+def test_duration_options_default_to_ai_decides_and_match_engine_bounds():
+    from core.new_nanopro_flow import (
+        _PACE_WINDOWS, _SCENE_BOUNDS, duration_mode_hint, duration_mode_options,
+    )
+
+    options = duration_mode_options()
+    assert options[0][0] == "ai", "AI Decides must lead the Duration dropdown (it is the default)"
+    labels = dict(options)
+    for key in ("auto", "smooth", "short", "standard", "deep_dive"):
+        lo, hi = _SCENE_BOUNDS[key]
+        low_s, high_s, _ = _PACE_WINDOWS[key]
+        assert f"{lo}–{hi} Scenes · {low_s:.0f}–{high_s:.0f}s" in labels[key]
+    assert "setting" in duration_mode_hint("ai")
+
+
 def test_ai_scene_response_requires_valid_json_and_exact_scene_count():
     response = json.dumps({"scenes": [
         {"title": "Hook", "narration": "Protect customer records."},

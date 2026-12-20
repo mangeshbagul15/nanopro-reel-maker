@@ -573,6 +573,54 @@ _PACE_WINDOWS: Dict[str, Tuple[float, float, float]] = {
     "deep_dive": (60.0, 105.0, 80.0),
     "auto": (22.0, 42.0, 30.0),
 }
+# AI mode lets the provider choose the count, but every scene still renders one
+# full AI html/css/svg/js bundle out of a single shared plan-response token
+# budget, so the choice stays bounded to keep each card genuinely rich.
+_AI_SCENE_MIN, _AI_SCENE_MAX = _SCENE_BOUNDS["ai"]
+
+# Single source of truth for the Duration dropdown: labels are derived from the
+# pacing tables above so the UI can never advertise a scene/runtime range that
+# the engine no longer uses.
+_DURATION_MODE_LABELS: Dict[str, str] = {
+    "ai": "🤖 AI Decides",
+    "auto": "⚡ Dynamic Auto",
+    "smooth": "🧈 Smooth Explainer",
+    "short": "⏱️ Viral Shorts",
+    "standard": "🎬 Standard",
+    "deep_dive": "🧠 Deep-Dive",
+}
+_DURATION_MODE_HINTS: Dict[str, str] = {
+    "ai": "Reads your topic, notes and every left-panel setting, then picks the scene count and runtime itself.",
+    "auto": "Balanced dynamic pacing with a crisp visual cut every couple of seconds.",
+    "smooth": "Calm comprehension pace for explainers that need a beat to land.",
+    "short": "Super-crisp rapid format for a single trick, hook or MCQ.",
+    "standard": "Steady step-by-step walkthrough with continuous visual change.",
+    "deep_dive": "Full multi-step architecture split into brisk visual cuts.",
+}
+
+
+def duration_mode_options() -> List[Tuple[str, str]]:
+    """Return (key, label) Duration options with ranges read from the engine tables."""
+    options: List[Tuple[str, str]] = [
+        ("ai", f"{_DURATION_MODE_LABELS['ai']} (scenes & length from left panel) [Recommended]")
+    ]
+    for key in ("auto", "smooth", "short", "standard", "deep_dive"):
+        lo, hi = _SCENE_BOUNDS[key]
+        low_s, high_s, _ = _PACE_WINDOWS[key]
+        options.append((key, f"{_DURATION_MODE_LABELS[key]} ({lo}–{hi} Scenes · {low_s:.0f}–{high_s:.0f}s)"))
+    return options
+
+
+def duration_mode_hint(key: str) -> str:
+    """Return the one-line caption shown under the Duration dropdown."""
+    key = str(key or "ai").lower()
+    if key == "ai":
+        return f"{_DURATION_MODE_HINTS['ai']} (~{_AI_SCENE_MIN}–{_AI_SCENE_MAX} scenes)"
+    lo, hi = _SCENE_BOUNDS.get(key, _SCENE_BOUNDS["auto"])
+    low_s, high_s, _ = _PACE_WINDOWS.get(key, _PACE_WINDOWS["auto"])
+    return f"{lo}–{hi} scenes · {low_s:.0f}–{high_s:.0f}s: {_DURATION_MODE_HINTS.get(key, '')}"
+
+
 # Relative on-screen time per narrative beat: the opening hook and the closing
 # takeaway stay snappy while the mechanism/execution beats get room to breathe.
 _BEAT_PACE: Dict[str, float] = {
@@ -615,8 +663,8 @@ def _plan_scene_count(text: str, notes: str, duration_mode: str, terms: Sequence
 
     Fewer, denser scenes keep short-form pacing while leaving each scene enough
     of the shared plan-response token budget to carry a full AI html/css/svg/js card.
-    Simple focused topics stay compact (5-8 rapid scenes), while multi-concept
-    architecture topics expand cleanly (9-13 rapid scenes).
+    Simple focused topics stay compact while multi-concept architecture topics
+    expand toward the mode's ceiling set in ``_SCENE_BOUNDS``.
     """
     lo, hi = _SCENE_BOUNDS.get(str(duration_mode or "auto").lower(), _SCENE_BOUNDS["auto"])
     depth = _topic_depth(text, notes)
@@ -1113,7 +1161,7 @@ def _llm_plan_scenes(
             if str(notes).strip() else ""
         )
         + (
-            "Choose the number of scenes yourself based on how much this topic genuinely needs; return between 6 and 36 scenes, in order (a hook, then the real explanation, then a takeaway).\n"
+            f"Choose the number of scenes yourself based on how much this topic genuinely needs; return between {_AI_SCENE_MIN} and {_AI_SCENE_MAX} scenes, in order (a hook, then the real explanation, then a takeaway).\n"
             if str(duration_mode).lower() == "ai"
             else f"Write EXACTLY {scene_count} scenes that genuinely teach this topic, in order (a hook, then the real explanation, then a takeaway).\n"
         )
@@ -1358,7 +1406,7 @@ def _llm_plan_scenes(
     if mode_low == "ai":
         # The provider chooses scene count in AI mode. Keep a broad safety
         # envelope instead of comparing its choice with the local estimate.
-        if not 6 <= len(planned) <= 36:
+        if not _AI_SCENE_MIN <= len(planned) <= _AI_SCENE_MAX:
             _set_ai_director_status("scene_plan_rejected_scene_count")
             return None
     elif len(planned) != int(scene_count):
@@ -2917,7 +2965,7 @@ def generate_new_timeline(
         if str(duration_mode or "auto").lower() == "ai":
             # In AI mode the provider owns the scene-count decision; retain its
             # ordered plan instead of sampling it into a creator preset window.
-            stage_count = max(6, min(36, len(plan)))
+            stage_count = max(_AI_SCENE_MIN, min(_AI_SCENE_MAX, len(plan)))
             plan = plan[:stage_count]
         elif len(plan) > mode_hi:
             mid_need = max(0, mode_hi - 2)
