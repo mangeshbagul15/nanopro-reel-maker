@@ -1434,9 +1434,36 @@ def render_web_generative_frames(
     world = resolve_studio_world(art_style=art_style, tone=effective_tone, visual_data=visual_data, topic=topic_seed)
     web_rev_pow = float(t_prof.get("reveal_power", 0.96))
 
-    # The five-tab editor writes html_card_data first; keep visual_data only as
-    # the compatibility fallback for older blueprints.
-    raw_html = str(card_data.get("html") or visual_data.get("html") or visual_data.get("web_code") or "").strip()
+    # The five-tab editor writes html_card_data first, but old cached blueprints
+    # can contain a title-only card there.  For HTML 2.5D, reject sparse cached
+    # markup at the final render boundary and rebuild the rich shell from the
+    # scene's current AI-authored title/blocks/narration.  This makes the fix
+    # effective even when the user renders without regenerating the blueprint.
+    _is_html25d = str(scene.get("visual_mode") or visual_data.get("visual_mode") or "").lower() in {"html25d", "web_scene"}
+    _card_html = str(card_data.get("html") or "").strip()
+    _visual_html = str(visual_data.get("html") or visual_data.get("web_code") or "").strip()
+    raw_html = _card_html or _visual_html
+    if _is_html25d:
+        _rich_markers = ("visual-stage", "flow-node", "metrics", "data-caption")
+        _rich_candidates = [_visual_html, _card_html]
+        _rich_html = next((candidate for candidate in _rich_candidates if all(marker in candidate for marker in _rich_markers)), "")
+        if _rich_html:
+            raw_html = _rich_html
+        else:
+            try:
+                from core.new_nanopro_flow import _build_html25d_card
+                _title = str(visual_data.get("title") or scene.get("title") or "Topic").strip()
+                _blocks = visual_data.get("blocks") or visual_data.get("nodes") or []
+                _labels = [
+                    str(item.get("label") if isinstance(item, dict) else item).strip()
+                    for item in _blocks if str(item.get("label") if isinstance(item, dict) else item).strip()
+                ][:3]
+                _role = str(scene.get("role") or visual_data.get("badge") or "CONTENT").strip().upper()
+                _narr = " ".join(str(scene.get("narration") or visual_data.get("subtitle") or "Topic-driven visual explanation").split())
+                _accent = str(visual_data.get("accent") or "#38bdf8")
+                raw_html, card_css, card_svg = _build_html25d_card(_title, _role, _labels, _accent, _narr[:96])
+            except Exception:
+                pass
     fallback_html = _build_default_webgl_html(
         scene, world, canvas_w, canvas_h, watermark, scene_idx=scene_idx, total_scenes=total_scenes
     )
