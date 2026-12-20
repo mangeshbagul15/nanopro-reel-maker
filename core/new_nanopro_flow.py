@@ -1677,8 +1677,9 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
         # Re-measure the estimate from the resolved narration so scenes get varied timing.
         words = len([w for w in str(scene.get("narration") or "").split() if any(ch.isalnum() for ch in w)])
         scene["duration"] = round(max(2.0, words / 2.4), 2)
-        # HTML 2.5D: generate per-scene HTML when html25d_mode is active
-        _h25d_active = str((viral_context or {}).get("html25d_mode") or "").strip()
+        # HTML 2.5D: generate per-scene HTML
+        # _h25d_active is passed via viral_context parameter (None-safe)
+        _h25d_active = str((viral_context or {}).get("html25d_mode") or "") if viral_context else ""
         _entry_vd    = entry.get("visual_data") if isinstance(entry.get("visual_data"), dict) else {}
         _ai_html     = str(_entry_vd.get("html") or entry.get("html") or "").strip()
         _entry_vm    = str(data.get("visual_mode") or entry.get("visual_mode") or "").strip()
@@ -2669,6 +2670,42 @@ def generate_new_timeline(
             scenes, text, domain_label, voice, notes, structure=intent_structure,
             lang_override=str((intent.get("tone") or {}).get("language_override") or ""),
         )
+    # HTML 2.5D: apply HTML cards to ALL scenes when html25d_mode is active
+    # This runs after both plan and fallback paths so it always works
+    _html25d_mode_active = str((viral_context or {}).get("html25d_mode") or "").strip()
+    if _html25d_mode_active:
+        for _h25d_sc in scenes:
+            _h25d_vd = _h25d_sc.setdefault("visual_data", {})
+            # Only generate if not already done by _apply_plan_to_scenes
+            if not str(_h25d_vd.get("html") or "").strip():
+                _h25d_title  = str(_h25d_vd.get("title") or _h25d_sc.get("title") or "").strip()
+                _h25d_narr   = str(_h25d_sc.get("narration") or "").strip()
+                _h25d_role   = str(_h25d_sc.get("role") or "content").upper()
+                _h25d_blocks = [
+                    str((b.get("label") if isinstance(b, dict) else b) or "").strip()
+                    for b in (_h25d_vd.get("blocks") or [])
+                    if str((b.get("label") if isinstance(b, dict) else b) or "").strip()
+                ][:3]
+                _h25d_domain = str(_h25d_vd.get("domain") or "").lower()
+                _h25d_accent = (
+                    "#38bdf8" if any(k in _h25d_domain for k in ("data", "sql", "warehouse", "etl"))
+                    else "#a855f7" if any(k in _h25d_domain for k in ("ai", "ml", "llm", "rag", "vector"))
+                    else "#34d399" if any(k in _h25d_domain for k in ("security", "auth", "govern"))
+                    else "#60a5fa"
+                )
+                _h25d_bullets   = _h25d_blocks or [w for w in _h25d_narr.split() if len(w) > 4][:3]
+                _h25d_narr_sh   = (_h25d_narr[:60] + "...") if len(_h25d_narr) > 60 else _h25d_narr
+                _h25d_html, _h25d_css, _h25d_svg = _build_html25d_card(
+                    _h25d_title, _h25d_role, _h25d_bullets, _h25d_accent, _h25d_narr_sh
+                )
+                _h25d_vd["html"]  = _h25d_html
+                _h25d_vd["css"]   = _h25d_css
+                _h25d_vd["svg"]   = _h25d_svg
+                _h25d_vd["visual_mode"] = "html25d"
+                _h25d_sc["html_card_data"] = {
+                    "html":  _h25d_html, "css": _h25d_css, "svg": _h25d_svg,
+                    "title": _h25d_title, "badge": _h25d_role,
+                }
     _resolve_meaning_visuals(scenes, variation_run=eff_variation_run, avoid_modes=prev_modes)
     # Additive public repository art. With a selected repository, all scenes
     # keep their Director-chosen visual modes and receive a matching asset layer.
