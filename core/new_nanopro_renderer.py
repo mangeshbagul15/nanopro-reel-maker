@@ -5903,6 +5903,8 @@ def _render_banking_three_frames(
             "asset_label": asset_map.get(profile, "pipeline").upper(),
             "badge": f"SCENE {scene_idx}/{total_scenes}",
             "watermark": str(vd.get("watermark") or ""),
+            "platform_safe_zone": str(vd.get("platform_safe_zone") or "instagram_reels"),
+            "show_safe_guides": bool(vd.get("show_safe_guides", False)),
             "_scene_idx": scene_idx - 1,
             "_total_scenes": total_scenes,
         })

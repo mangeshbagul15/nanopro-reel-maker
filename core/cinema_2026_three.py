@@ -64,6 +64,10 @@ const hctx = hudCv.getContext('2d');
 const stepPill = null;
 const kar = null;
 
+// Instagram Reels composition contract. Guides are opt-in and never enabled
+// for final renders unless a developer explicitly sets show_safe_guides.
+const SZ = S.safe_zone || {top:.15,right:.14,bottom:.75,left:.08,hero_top:.17,hero_bottom:.73};
+
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const lerp = (a,b,t) => a + (b-a)*t;
 const easeOut = t => 1 - Math.pow(1 - clamp(t,0,1), 3);
@@ -943,7 +947,7 @@ function drawHud(P, Wp){
   if(S.show_hud_title && (S.kicker || S.hw || S.ha)){
   hctx.save();
   hctx.textAlign = 'center';
-  const topY = H * 0.088;
+  const topY = H * SZ.hero_top + 10;
   hctx.fillStyle = S.acc;
   hctx.font = '800 ' + Math.round(W*0.022) + 'px Consolas';
   hctx.fillText(S.kicker.toUpperCase(), W*0.5, topY + 12, W*0.88);
@@ -951,6 +955,17 @@ function drawHud(P, Wp){
   hctx.font = '900 ' + Math.round(W*0.058) + 'px Segoe UI';
   hctx.fillText((S.hw + ' ' + S.ha).toUpperCase(), W*0.5, topY + 68, W*0.90);
   hctx.restore();
+  }
+
+  if(S.show_safe_guides){
+    hctx.save();
+    hctx.setLineDash([12, 10]);
+    hctx.lineWidth = 3;
+    hctx.strokeStyle = 'rgba(250,204,21,.92)';
+    hctx.strokeRect(W*SZ.left, H*SZ.top, W*(1-SZ.left-SZ.right), H*(SZ.bottom-SZ.top));
+    hctx.strokeStyle = 'rgba(52,211,153,.92)';
+    hctx.strokeRect(W*SZ.left, H*SZ.hero_top, W*(1-SZ.left-SZ.right), H*(SZ.hero_bottom-SZ.hero_top));
+    hctx.restore();
   }
 
   // Draw projected callouts with a deterministic mobile-safe layout pass.
@@ -1078,6 +1093,15 @@ def build_three_cinema_html(
     kara_block = "" if hide_subs else '<div class="kara-wrap"><div class="kara" id="kara"></div></div>'
 
     artifact_html_source = str(vd.get("html") or vd.get("web_code") or "").strip()
+    platform_safe_zone = str(vd.get("platform_safe_zone") or "instagram_reels").lower().strip()
+    safe_zone = {
+        "top": 0.15 if platform_safe_zone == "instagram_reels" else 0.12,
+        "right": 0.14 if platform_safe_zone == "instagram_reels" else 0.10,
+        "bottom": 0.75 if platform_safe_zone == "instagram_reels" else 0.78,
+        "left": 0.08,
+        "hero_top": 0.17,
+        "hero_bottom": 0.73,
+    }
     state_json = json.dumps({
         "style": style_key,
         "kind": kind,
@@ -1093,6 +1117,8 @@ def build_three_cinema_html(
         "asset_kind": str(vd.get("asset_kind") or ""),
         "asset_label": str(vd.get("asset_label") or ""),
         "show_hud_title": not bool(artifact_html_source),
+        "safe_zone": safe_zone,
+        "show_safe_guides": bool(vd.get("show_safe_guides", False)),
         "p_from": float(vd.get("progress_from", 60)),
         "p_to": float(vd.get("progress_to", 100)),
         "action": str(vd.get("action_label") or "MERGE"),
@@ -1140,8 +1166,8 @@ def build_three_cinema_html(
     if artifact_html or artifact_css or artifact_svg or isinstance(artifact_lottie, (dict, list)):
         overlay = [
             '<style data-nanopro-artifact-style>',
-            '#npArtifactPlane{position:absolute;left:7%;right:7%;top:15%;height:53%;z-index:4;perspective:1400px;pointer-events:none;overflow:visible}',
-            '#npArtifactCard{position:absolute;inset:4%;overflow:hidden;border-radius:28px;transform-style:preserve-3d;transform:rotateX(5deg) rotateY(-4deg) translateZ(24px);background:rgba(7,15,31,.34);border:1px solid rgba(148,163,184,.26);box-shadow:0 30px 80px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.14);backdrop-filter:blur(3px);transition:transform .12s linear,opacity .12s linear}',
+            '#npArtifactPlane{position:absolute;left:var(--np-safe-left);right:var(--np-safe-right);top:var(--np-safe-hero-top);height:calc(var(--np-safe-hero-bottom) - var(--np-safe-hero-top));z-index:4;perspective:1400px;pointer-events:none;overflow:visible}',
+            '#npArtifactCard{position:absolute;inset:3% 0;overflow:hidden;border-radius:28px;transform-style:preserve-3d;transform:rotateX(5deg) rotateY(-4deg) translateZ(24px);background:rgba(7,15,31,.34);border:1px solid rgba(148,163,184,.26);box-shadow:0 30px 80px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.14);backdrop-filter:blur(3px);transition:transform .12s linear,opacity .12s linear}',
             '#npArtifactCard>*{max-width:100%!important}',
             '#npArtifactCard svg{filter:drop-shadow(0 10px 20px rgba(0,0,0,.28));}',
             '#npArtifactSvg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.42;mix-blend-mode:screen}',
@@ -1184,5 +1210,15 @@ window.__setStudioProgress=function(p,t){
   if(typeof original==='function') original(p,t);
 };
 })();</script>''')
+        safe = safe_zone
+        safe_css = {
+            "--np-safe-top": f"{float(safe.get('top', .15))*100:.3f}%",
+            "--np-safe-right": f"{float(safe.get('right', .14))*100:.3f}%",
+            "--np-safe-bottom": f"{float(safe.get('bottom', .75))*100:.3f}%",
+            "--np-safe-left": f"{float(safe.get('left', .08))*100:.3f}%",
+            "--np-safe-hero-top": f"{float(safe.get('hero_top', .17))*100:.3f}%",
+            "--np-safe-hero-bottom": f"{float(safe.get('hero_bottom', .73))*100:.3f}%",
+        }
+        overlay.insert(1, '<style data-nanopro-safe-zone-vars>:root{' + ';'.join(f'{k}:{v}' for k,v in safe_css.items()) + '}</style>')
         doc = doc.replace('</body>', ''.join(overlay) + '</body>', 1)
     return doc

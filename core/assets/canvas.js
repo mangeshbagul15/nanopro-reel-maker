@@ -4,8 +4,9 @@ const W = __W__, H = __H__;
 const glCv = document.getElementById('glCv');
 const hudCv = document.getElementById('hudCv');
 const hctx = hudCv.getContext('2d');
-const stepPill = document.getElementById('stepPill');
-const kar = document.getElementById('kara');
+const stepPill = null;
+const kar = null;
+const SZ = S.safe_zone || {top:.15,right:.14,bottom:.75,left:.08,hero_top:.17,hero_bottom:.73};
 
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const lerp = (a,b,t) => a + (b-a)*t;
@@ -91,7 +92,7 @@ const dynamicHooks = [];
 let labelSpecs = [];
 
 // =========================================================================
-// 1. V33 — PIXAR / SPLINE 3D ISOMETRIC WORLD (REAL 3D SCENE + MICROSTEPS)
+// 1. V33 — PIXAR / SPLINE 3D ISOMETRIC WORLD (REAL 3D SCENE + ANIMATION PHASES)
 // =========================================================================
 if(S.style === 'v33_spline_3d_world' || S.style === 'banking_pastel_etl' || S.style === 'banking_reference_world'){
   const pastelBanking = S.style === 'banking_pastel_etl' || S.style === 'banking_reference_world';
@@ -501,10 +502,10 @@ if(S.style === 'v33_spline_3d_world' || S.style === 'banking_pastel_etl' || S.st
       const aP = proj(aws.position.clone().add(new THREE.Vector3(0, 0.9, 0)));
       const shP = proj(shield.position);
       labelSpecs = [
-        { x: oP.x, y: oP.y, txt: S.left || 'ORACLE', bg:'rgba(10,25,60,0.92)', bd:'#38BDF8', fg:'#FFFFFF', sc: 1 },
-        { x: shP.x, y: shP.y, txt: S.fault || 'FILE MISSING!', bg:'rgba(127,29,29,0.95)', bd:'#FCA5A5', fg:'#FFFFFF', sc: shPop },
-        { x: sP.x, y: sP.y, txt: '🔒 ' + (S.right || 'SNOWFLAKE'), bg:'rgba(15,23,42,0.92)', bd:'#F59E0B', fg:'#FFFFFF', sc: 1 },
-        { x: aP.x, y: aP.y, txt: '🔒 ' + (S.mid || 'AWS GLUE'), bg:'rgba(15,23,42,0.92)', bd:'#F59E0B', fg:'#FDE68A', sc: 1 },
+        { x: oP.x, y: oP.y, txt: S.left || '', bg:'rgba(10,25,60,0.92)', bd:'#38BDF8', fg:'#FFFFFF', sc: 1 },
+        { x: shP.x, y: shP.y, txt: S.fault || '', bg:'rgba(127,29,29,0.95)', bd:'#FCA5A5', fg:'#FFFFFF', sc: shPop },
+        { x: sP.x, y: sP.y, txt: S.right ? ('🔒 ' + S.right) : '', bg:'rgba(15,23,42,0.92)', bd:'#F59E0B', fg:'#FFFFFF', sc: 1 },
+        { x: aP.x, y: aP.y, txt: S.mid ? ('🔒 ' + S.mid) : '', bg:'rgba(15,23,42,0.92)', bd:'#F59E0B', fg:'#FDE68A', sc: 1 },
       ];
     });
   }
@@ -621,7 +622,7 @@ else if(S.style === 'v37_miniature_diorama'){
   board.position.y = -0.12; board.receiveShadow = true; board.castShadow = true;
   scene.add(board);
 
-  // Armored ORACLE Metallic Vault Building (Back-Left)
+    // Armored source vault building (Back-Left)
   const vault = new THREE.Group();
   const vBody = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.85, 2.15), new THREE.MeshStandardMaterial({color:0x78716c, metalness:0.55, roughness:0.42}));
   vBody.position.y = 0.95; vBody.castShadow = true; vault.add(vBody);
@@ -718,12 +719,12 @@ else if(S.style === 'v37_miniature_diorama'){
     const gP = proj(gatePillar.position.clone().add(new THREE.Vector3(0.7, 1.35, 0)));
     const cP = proj(heroCube.position.clone().add(new THREE.Vector3(0, 0.72, 0)));
     const sP = proj(new THREE.Vector3(1.55, 0.45, 2.75));
-    const dFault = (S.fault && !String(S.fault).includes('%') && !String(S.fault).includes('OK')) ? String(S.fault).slice(0,14) : 'FILE MISSING!';
+    const dFault = S.fault ? String(S.fault).slice(0,14) : '';
     labelSpecs = [
-      { x: vP.x, y: vP.y, txt: 'ORACLE VAULT', bg:'rgba(15,23,42,0.94)', bd:'#BAE6FD', fg:'#FFFFFF', sc: 1 },
+      { x: vP.x, y: vP.y, txt: S.left || '', bg:'rgba(15,23,42,0.94)', bd:'#BAE6FD', fg:'#FFFFFF', sc: 1 },
       { x: gP.x, y: gP.y, txt: dFault, bg:'rgba(127,29,29,0.94)', bd:'#FCA5A5', fg:'#FFFFFF', sc: easeOut(segP(P, 0.18, 0.42)) },
-      { x: cP.x, y: cP.y, txt: 'CHECKPOINT', bg:'rgba(6,60,72,0.92)', bd:'#2DD4BF', fg:'#FFFFFF', sc: easeOut(segP(P, 0.42, 0.65)) },
-      { x: sP.x, y: sP.y, txt: 'SLA SAVED 05:54 ✓', bg:'rgba(6,78,59,0.95)', bd:'#6EE7B7', fg:'#FFFFFF', sc: easeOut(segP(P, 0.65, 0.92)) },
+      { x: cP.x, y: cP.y, txt: S.mid || '', bg:'rgba(6,60,72,0.92)', bd:'#2DD4BF', fg:'#FFFFFF', sc: easeOut(segP(P, 0.42, 0.65)) },
+      { x: sP.x, y: sP.y, txt: S.right || '', bg:'rgba(6,78,59,0.95)', bd:'#6EE7B7', fg:'#FFFFFF', sc: easeOut(segP(P, 0.65, 0.92)) },
     ];
   });
 }
@@ -857,43 +858,6 @@ function drawHud(P, Wp){
 
   if(S.style === 'banking_reference_world') drawBankingAsset(P);
 
-  // Lower component board keeps the vertical reel visually dense and makes the
-  // topic flow readable instead of leaving a large empty lower half.
-  if(S.style === 'banking_reference_world'){
-    const by = H*0.705, bh = H*0.145, bw = W*0.86, bx = (W-bw)*0.5;
-    hctx.save();
-    hctx.globalAlpha = 0.96;
-    hctx.beginPath(); hctx.roundRect(bx, by, bw, bh, 22);
-    hctx.fillStyle = 'rgba(235,246,252,0.92)'; hctx.fill();
-    hctx.strokeStyle = S.acc + 'AA'; hctx.lineWidth = 3; hctx.stroke();
-    hctx.fillStyle = '#12304D'; hctx.font = '900 '+Math.round(W*0.019)+'px Segoe UI';
-    hctx.textAlign = 'left'; hctx.fillText((S.asset_label || 'DATA FLOW').slice(0,24), bx+24, by+34);
-    const labs = [String(S.left||'SOURCE'), String(S.mid||'TRANSFORM'), String(S.right||'TARGET')];
-    const cols = ['#28BEDC','#8A5DE5','#36C39D'];
-    const cy = by + bh*0.62, gap = bw/3;
-    for(let i=0;i<3;i++){
-      const cx = bx + gap*(i+0.5), lift = Math.sin((P*6.283)+i*1.7)*7;
-      const cw = gap*0.72, ch = bh*0.42;
-      hctx.save(); hctx.translate(cx, cy+lift);
-      hctx.beginPath(); hctx.roundRect(-cw/2,-ch/2,cw,ch,14);
-      hctx.fillStyle = '#FFFFFF'; hctx.fill(); hctx.strokeStyle = cols[i]; hctx.lineWidth = 3; hctx.stroke();
-      hctx.fillStyle = cols[i] + '33'; hctx.fillRect(-cw/2+10,-ch/2+10,cw-20,8);
-      hctx.fillStyle = '#183650'; hctx.font = '900 '+Math.round(W*0.017)+'px Segoe UI'; hctx.textAlign='center';
-      hctx.fillText(labs[i].slice(0,18),0,7);
-      hctx.fillStyle = '#6C8298'; hctx.font = '700 '+Math.round(W*0.012)+'px Consolas';
-      hctx.fillText(i===0?'INGEST':(i===1?'VALIDATE':'DELIVER'),0,ch/2-10);
-      hctx.restore();
-      if(i<2){
-        const x0=bx+gap*(i+0.86), x1=bx+gap*(i+1.14), ay=cy;
-        hctx.strokeStyle=cols[i]+'CC'; hctx.lineWidth=5; hctx.beginPath(); hctx.moveTo(x0,ay); hctx.lineTo(x1,ay); hctx.stroke();
-        const q=(P*1.3+i*.31)%1, px=x0+(x1-x0)*q;
-        hctx.fillStyle='#FFFFFF'; hctx.strokeStyle=cols[i]; hctx.lineWidth=3; hctx.beginPath(); hctx.arc(px,ay,8,0,Math.PI*2); hctx.fill(); hctx.stroke();
-        hctx.fillStyle=cols[i]; hctx.beginPath(); hctx.moveTo(x1,ay); hctx.lineTo(x1-14,ay-8); hctx.lineTo(x1-14,ay+8); hctx.closePath(); hctx.fill();
-      }
-    }
-    hctx.restore();
-  }
-
   // V38 Radiating 45-Degree Bundled Gold & Cyan PCB Traces Under 3D Cube
   if(S.style === 'v38_xray_circuit'){
     const cx = W*0.5, cy = H*0.50;
@@ -919,17 +883,31 @@ function drawHud(P, Wp){
     hctx.restore();
   }
 
-  // Clean Top Cinematic Title Header
-  hctx.save();
-  hctx.textAlign = 'center';
-  const topY = H * 0.088;
-  hctx.fillStyle = S.acc;
-  hctx.font = '800 ' + Math.round(W*0.022) + 'px Consolas';
-  hctx.fillText(S.kicker.toUpperCase(), W*0.5, topY + 12, W*0.88);
-  hctx.fillStyle = (S.style === 'banking_pastel_etl' || S.style === 'banking_reference_world') ? '#12304D' : '#FFFFFF';
-  hctx.font = '900 ' + Math.round(W*0.058) + 'px Segoe UI';
-  hctx.fillText((S.hw + ' ' + S.ha).toUpperCase(), W*0.5, topY + 68, W*0.90);
-  hctx.restore();
+  // AI artifact HTML owns the title when present; keep one fallback title in
+  // the hero safe zone only for scenes without an artifact title.
+  if(S.show_hud_title && (S.kicker || S.hw || S.ha)){
+    hctx.save();
+    hctx.textAlign = 'center';
+    const topY = H * SZ.hero_top + 10;
+    hctx.fillStyle = S.acc;
+    hctx.font = '800 ' + Math.round(W*0.022) + 'px Consolas';
+    if(S.kicker) hctx.fillText(S.kicker.toUpperCase(), W*0.5, topY + 12, W*0.88);
+    hctx.fillStyle = (S.style === 'banking_pastel_etl' || S.style === 'banking_reference_world') ? '#12304D' : '#FFFFFF';
+    hctx.font = '900 ' + Math.round(W*0.058) + 'px Segoe UI';
+    hctx.fillText((S.hw + ' ' + S.ha).trim().toUpperCase(), W*0.5, topY + 68, W*0.90);
+    hctx.restore();
+  }
+
+  if(S.show_safe_guides){
+    hctx.save();
+    hctx.setLineDash([12, 10]);
+    hctx.lineWidth = 3;
+    hctx.strokeStyle = 'rgba(250,204,21,.92)';
+    hctx.strokeRect(W*SZ.left, H*SZ.top, W*(1-SZ.left-SZ.right), H*(SZ.bottom-SZ.top));
+    hctx.strokeStyle = 'rgba(52,211,153,.92)';
+    hctx.strokeRect(W*SZ.left, H*SZ.hero_top, W*(1-SZ.left-SZ.right), H*(SZ.hero_bottom-SZ.hero_top));
+    hctx.restore();
+  }
 
   // Draw projected callouts with a deterministic mobile-safe layout pass.
   const occupied = [];
@@ -979,12 +957,6 @@ function drawHud(P, Wp){
     }
   }
 
-  // Update Microstep Indicator Badge
-  if(stepPill){
-    const stepIdx = P < 0.34 ? 1 : (P < 0.68 ? 2 : 3);
-    const ms = (S.steps && S.steps[stepIdx-1]) ? S.steps[stepIdx-1] : ('MICROSTEP ' + stepIdx + '/3');
-    stepPill.textContent = stepIdx + '/3 · ' + ms.toUpperCase();
-  }
   if(kar && S.nar){
     const words = S.nar.split(/\s+/);
     const hi = Math.min(words.length-1, Math.floor(Wp * words.length));
