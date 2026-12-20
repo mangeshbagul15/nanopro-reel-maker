@@ -5954,19 +5954,12 @@ def render_new_scene_frames(
     if format_ratio != "9:16":
         raise ValueError("New NanoPro renderer only supports its continuous 9:16 canvas")
     data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
-    # Enterprise scenes must use the cinematic stage first. Previously the
-    # html25d switch below short-circuited into the document-style Playwright
-    # card renderer, leaving the bundled WebGL scene, spatial depth, lighting,
-    # and animated asset choreography unused in the final MP4. Keep the HTML
-    # route as a compatibility fallback, but make the real 3D stage canonical.
-    three_frames = _render_banking_three_frames(
-        scene, scene_idx, total_scenes, format_ratio, fps, res_scale, frame_ext, scene_words,
-        progress_callback=progress_callback,
-    )
-    if three_frames:
-        return three_frames
     # -----------------------------------------------------------------------
-    # HTML 2.5D Card mode — Playwright renders AI-generated HTML per scene
+    # HTML 2.5D Card mode — Playwright renders the AI-authored HTML/CSS/SVG/
+    # Lottie bundle as one full-bleed document per scene. Resolve this route
+    # *before* the cinematic WebGL stage: the 3D route mounts the card as a
+    # small clipped plane (overflow:hidden), which hides its lower flow nodes,
+    # code panel and motion and leaves only a sparse title card in the MP4.
     # -----------------------------------------------------------------------
     _visual_mode = str(data.get("visual_mode") or scene.get("visual_mode") or "")
     _renderer_mode = str(scene.get("studio_renderer_mode") or data.get("studio_renderer_mode") or "").strip().lower()
@@ -5998,6 +5991,13 @@ def render_new_scene_frames(
             raise RuntimeError(
                 f"HTML 2.5D Playwright render failed for scene {scene_idx}; refusing mixed Pillow fallback: {exc}"
             ) from exc
+    # Every other (legacy / cinematic) scene keeps the WebGL depth stage.
+    three_frames = _render_banking_three_frames(
+        scene, scene_idx, total_scenes, format_ratio, fps, res_scale, frame_ext, scene_words,
+        progress_callback=progress_callback,
+    )
+    if three_frames:
+        return three_frames
     # -----------------------------------------------------------------------
     # Public hero / repository cards are drawn inside the topic canvas stage.
     # They must never fall through to the 3D-WebGL or flat-card routes, which

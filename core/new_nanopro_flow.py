@@ -1542,12 +1542,10 @@ def _build_html25d_card(title, role, bullets, accent, narr_short, code_lines=Non
         for i, label in enumerate(labels)
     )
 
-    html_doc = f"""<!DOCTYPE html>
-<html style='width:1080px;height:1920px;overflow:hidden;margin:0'>
-<head><meta charset='utf-8'/><style>
+    css = f"""
 *{{box-sizing:border-box;margin:0;padding:0}}
 html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8fafc;font-family:'Noto Sans Devanagari',Inter,system-ui,sans-serif}}
- .card{{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(88vw,920px);height:auto;min-height:0;max-height:calc(100vh - 190px);padding:34px 38px 30px;border:1px solid {accent}55;border-radius:30px;background:linear-gradient(145deg,rgba(12,22,40,.98),rgba(24,38,62,.98));box-shadow:0 32px 100px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden}}
+ .card{{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(85vw,920px);height:auto;min-height:0;max-height:calc(100vh - 190px);padding:34px 38px 30px;border:1px solid {accent}55;border-radius:30px;background:linear-gradient(145deg,rgba(12,22,40,.98),rgba(24,38,62,.98));box-shadow:0 32px 100px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden}}
 .card::after{{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent 18%,rgba(255,255,255,.055) 48%,transparent 70%);transform:translateX(-120%);animation:sweep 5s ease-in-out infinite;pointer-events:none}}
 @keyframes sweep{{0%,35%{{transform:translateX(-120%)}}70%,100%{{transform:translateX(120%)}}}}
 .top-bar{{position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,{accent},#e0f2fe,{accent}88)}}
@@ -1578,7 +1576,11 @@ html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8
  .code-tabs span{{padding:4px 7px;border-radius:5px;background:rgba(56,189,248,.12);color:{accent}}}
  .code-lines{{padding:9px 13px;color:#a7f3d0;font-size:10px;line-height:1.55;white-space:pre-wrap;overflow:hidden}}
  .code-lines .tag{{color:#7dd3fc}} .code-lines .attr{{color:#fbbf24}} .code-lines .value{{color:#c4b5fd}}
-</style></head><body>
+"""
+
+    html_doc = f"""<!DOCTYPE html>
+<html style='width:1080px;height:1920px;overflow:hidden;margin:0'>
+<head><meta charset='utf-8'/><style>{css}</style></head><body>
 <div class='card'><div class='top-bar'></div><div class='glow'></div>
 <div class='header'><div class='badge'>{safe_role} · HTML 2.5D</div><div class='wm'>@MangeshDataAI</div></div>
 <div class='eyebrow'>AI-GENERATED SCENE VISUAL</div><div class='title'>{safe_title}</div>
@@ -1616,7 +1618,7 @@ window.__setStudioProgress=function(p){{
         "<path d='M140 210 H940' stroke='url(#g)' stroke-width='4' opacity='.8'/><circle cx='220' cy='210' r='62' fill='#10243b' stroke='{0}' stroke-width='3'/><circle cx='540' cy='210' r='62' fill='#10243b' stroke='{0}' stroke-width='3'/><circle cx='860' cy='210' r='62' fill='#10243b' stroke='{0}' stroke-width='3'/>"
         "{1}</svg>"
     ).format(accent, svg_labels)
-    return html_doc, "", svg
+    return html_doc, css, svg
 
 
 def _apply_plan_to_scenes(
