@@ -1236,6 +1236,8 @@ st.markdown(
 }
 .stApp{ background:radial-gradient(1200px 700px at 20% -10%, #0e1a30 0%, var(--bg) 55%); color:var(--text); }
 header[data-testid="stHeader"]{ background:transparent; }
+html,body,#root,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMainBlockContainer"]{
+  max-width:100%; overflow-x:hidden; }
 .block-container{ padding:.55rem 1.1rem 2.4rem; max-width:100%; }
 div[data-testid="stSidebar"]{ background:linear-gradient(180deg,#0c1424,#0a101d); border-right:1px solid var(--border); }
 div[data-testid="stSidebar"] .block-container{ padding-top:1rem; }
@@ -1404,6 +1406,16 @@ div[data-testid="stSidebar"] .stTextArea label, div[data-testid="stSidebar"] .st
   .np-titlebar{ gap:9px; }
   .np-tb-title{ font-size:11.5px; }
   .np-phone{ width:min(236px, 54vw); }
+  .np-card{ min-width:0; }
+  [data-testid="stHorizontalBlock"] > div[data-testid="column"]{ min-width:0 !important; }
+}
+@media (max-width: 900px){
+  /* Tablet/small-laptop widths cannot reliably hold the storyboard and the
+     phone preview side by side; stack them before either column becomes clipped. */
+  div[data-testid="stHorizontalBlock"]{ flex-direction:column !important; flex-wrap:nowrap !important; align-items:stretch !important; gap:.75rem !important; width:100% !important; }
+  div[data-testid="stHorizontalBlock"] > div[data-testid="column"]{ width:100% !important; min-width:100% !important; flex:1 1 auto !important; }
+  .np-phone{ width:min(236px, 58vw); }
+  .np-preview-gallery{ width:100%; max-width:100%; }
 }
 @media (max-width: 760px){
   .block-container{ padding:.45rem .65rem 1.5rem; }
@@ -1438,7 +1450,7 @@ div[data-testid="stSidebar"] .stTextArea label, div[data-testid="stSidebar"] .st
   .np-grid{ grid-template-columns:1fr; gap:7px; }
   .np-tile{ padding:8px; }
   /* All desktop column groups become one card/section below another. */
-  div[data-testid="stHorizontalBlock"]{ flex-direction:column !important; flex-wrap:nowrap !important; align-items:stretch !important; gap:.7rem !important; width:100% !important; }
+  div[data-testid="stHorizontalBlock"]{ gap:.7rem !important; }
   div[data-testid="stHorizontalBlock"] > div[data-testid="column"]{ width:100% !important; min-width:100% !important; flex:1 1 auto !important; }
   div[data-testid="stColumn"]{ min-width:100% !important; width:100% !important; }
   div[data-testid="stHorizontalBlock"] > div[data-testid="column"] > div{ width:100% !important; max-width:100% !important; }
