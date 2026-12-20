@@ -1073,13 +1073,43 @@ def _wrap_custom_html(
     total_scenes: int = 4,
     world: Optional[Dict[str, Any]] = None,
     watermark: str = DEFAULT_WATERMARK,
+    css_text: str = "",
+    svg_text: str = "",
+    lottie_data: Any = None,
 ) -> str:
     txt = str(raw_html or "").strip()
     sub_safe = 470 if height >= 1600 else (180 if height >= 1000 else 130)
     hud = _hud_overlay_snippet(width, height, scene_idx, total_scenes, world or resolve_studio_world(), watermark)
+    artifact_css = str(css_text or "").strip()
+    artifact_svg = str(svg_text or "").strip()
+    artifact_lottie = json.dumps(lottie_data, ensure_ascii=False) if isinstance(lottie_data, (dict, list)) else ""
+    artifact_markup = ""
+    if artifact_svg and "<svg" not in txt.lower():
+        artifact_markup += f'<div data-nanopro-svg="1" aria-hidden="true">{artifact_svg}</div>'
+    if artifact_lottie:
+        artifact_markup += f'<script type="application/json" data-nanopro-lottie>{artifact_lottie}</script>'
+    responsive_css = f"""
+<style data-nanopro-safe-zone>
+html,body{{width:{width}px!important;height:{height}px!important;max-width:100vw!important;max-height:100vh!important;overflow:hidden!important;}}
+*,*::before,*::after{{box-sizing:border-box!important;max-width:100%!important;}}
+body{{padding:{max(24, int(width * .055))}px {max(24, int(width * .055))}px {sub_safe}px!important;font-family:'Noto Sans Devanagari',Inter,'Segoe UI',system-ui,sans-serif!important;line-height:1.42!important;}}
+h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere!important;word-break:break-word!important;hyphens:auto!important;}}
+img,svg,canvas,video{{max-width:100%!important;height:auto;}}
+[data-nanopro-svg]{{position:absolute!important;inset:auto {max(24, int(width * .055))}px {sub_safe + 24}px auto!important;opacity:.16!important;pointer-events:none!important;overflow:hidden!important;}}
+[data-nanopro-svg] svg{{width:100%!important;height:auto!important;}}
+@media(max-width:900px){{.card,.panel,.gcard,.container,.stage{{width:100%!important;min-width:0!important;max-width:100%!important;padding:clamp(20px,5vw,48px)!important;}}}}
+</style>
+"""
     safe_css = f"<style>html,body{{width:{width}px!important;height:{height}px!important;overflow:hidden!important;}} .subbox,.narration-box,[data-subtitle-collide]{{display:none!important;}}</style>"
+    if artifact_css:
+        safe_css += f'<style data-nanopro-card-css>{artifact_css}</style>'
+    # Runtime safe-zone rules must come last so AI-authored CSS cannot restore
+    # fixed-width overflow on a smaller cloud viewport.
+    safe_css += responsive_css
     if "<html" in txt.lower():
         out = txt.replace("</head>", _STUDIO_HELPER_SCRIPT + safe_css + "</head>", 1) if "</head>" in txt else (_STUDIO_HELPER_SCRIPT + safe_css + txt)
+        if artifact_markup and "</body>" in out:
+            out = out.replace("</body>", artifact_markup + "</body>", 1)
         if "__setStudioProgress" not in out:
             hook = """<script>
 window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy){
@@ -1110,7 +1140,7 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
 <html><head><meta charset="utf-8"/>
 {_STUDIO_HELPER_SCRIPT}{safe_css}
 <style>html,body{{margin:0;padding:106px 56px {sub_safe}px;width:{width}px;height:{height}px;overflow:hidden;background:#070B16;color:#F8FAFC;font-family:Inter,'Segoe UI',sans-serif;box-sizing:border-box;}}</style>
-</head><body>{hud}{txt}
+</head><body>{hud}{txt}{artifact_markup}
 <script>
 window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy){{
   if(window.__npUpdateHud) window.__npUpdateHud(p,curTime,energy);
@@ -1349,6 +1379,10 @@ def render_web_generative_frames(
     scene_frames_dir.mkdir(parents=True, exist_ok=True)
 
     visual_data = scene.get("visual_data") or {}
+    card_data = scene.get("html_card_data") if isinstance(scene.get("html_card_data"), dict) else {}
+    card_css = str(card_data.get("css") or visual_data.get("css") or "").strip()
+    card_svg = str(card_data.get("svg") or visual_data.get("svg") or "").strip()
+    card_lottie = card_data.get("lottie") or visual_data.get("lottie")
     from core.tone_engine import get_tone_profile
     t_prof = get_tone_profile(tone, scene_tone=scene.get("scene_tone"), role=scene.get("role"), idx=scene_idx - 1)
     effective_tone = t_prof["key"]
@@ -1362,7 +1396,11 @@ def render_web_generative_frames(
         scene, world, canvas_w, canvas_h, watermark, scene_idx=scene_idx, total_scenes=total_scenes
     )
     html_doc = (
-        _wrap_custom_html(raw_html, canvas_w, canvas_h, scene_idx=scene_idx, total_scenes=total_scenes, world=world, watermark=watermark)
+        _wrap_custom_html(
+            raw_html, canvas_w, canvas_h, scene_idx=scene_idx, total_scenes=total_scenes,
+            world=world, watermark=watermark, css_text=card_css, svg_text=card_svg,
+            lottie_data=card_lottie,
+        )
         if raw_html
         else fallback_html
     )

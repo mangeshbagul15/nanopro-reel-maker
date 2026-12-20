@@ -807,7 +807,11 @@ def render_reel(
                 progress_callback=lambda current, total: _report_scene_frame_progress(idx, current, total),
             )
             used_fb = False
-        except Exception as exc:  # noqa: BLE001 - one bad scene must never abort the reel
+        except Exception as exc:  # noqa: BLE001 - preserve legacy recovery only
+            if renderer_mode == "html25d":
+                raise RuntimeError(
+                    f"HTML 2.5D scene {idx + 1} failed; no legacy fallback was used: {exc}"
+                ) from exc
             print(f"[Pipeline] Scene {idx + 1} render failed ({exc}); emitting fallback frames.")
             render_fallback_scene_frames(
                 idx + 1, total_scenes, duration=_scene_duration(sc_item),
@@ -845,7 +849,10 @@ def render_reel(
 
     # Each worker can hold full-resolution PIL canvases while FFmpeg also runs.
     # Respect container memory caps to avoid killing the Streamlit process.
-    workers = _scene_render_worker_count(total_scenes)
+    # HTML 2.5D scenes share a deterministic Playwright timeline; preserve
+    # storyboard order and avoid concurrent browser captures. Legacy rendering
+    # keeps its existing bounded parallelism.
+    workers = 1 if renderer_mode == "html25d" else _scene_render_worker_count(total_scenes)
     if workers > 1:
         done_count = 0
         with ThreadPoolExecutor(max_workers=workers) as pool:

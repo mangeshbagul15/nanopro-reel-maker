@@ -1489,13 +1489,14 @@ def _build_html25d_card(title, role, bullets, accent, narr_short):
     for i, b in enumerate(list(bullets)[:3]):
         b_items.append(
             '<li id="b%(i)s" style="font-size:28px;color:rgba(203,213,225,.9);'
+            'line-height:1.42;max-width:100%%;overflow-wrap:anywhere;word-break:break-word;'
             'margin-bottom:14px;opacity:0;transform:translateY(12px);'
             'transition:all .4s ease %(d)ss">%(b)s</li>' % {"i": i, "d": round(i * 0.2, 1), "b": str(b)[:60]}
         )
     b_html = "".join(b_items)
     # Build CSS separately — no curly braces in string concat
     css_parts = [
-        ".card{width:min(85vw,920px);max-width:calc(100vw - 32px);",
+        ".card{width:min(85vw,920px);max-width:calc(100vw - 2 * clamp(24px,5vw,64px));",
         "background:linear-gradient(145deg,rgba(15,23,42,.97),rgba(30,41,59,.97));",
         "border:1px solid %(a)s44;border-radius:28px;padding:clamp(28px,5.2vw,56px)}" % {"a": accent},
         "\n.title{font-size:clamp(30px,5.4vw,58px);font-weight:900;max-width:100%;overflow-wrap:anywhere;",
@@ -1529,20 +1530,21 @@ def _build_html25d_card(title, role, bullets, accent, narr_short):
         "<!DOCTYPE html><html style='width:1080px;height:1920px;overflow:hidden;margin:0'>"
         "<head><meta charset='utf-8'/>"
         "<style>*{box-sizing:border-box;margin:0;padding:0}"
-        "html,body{width:100vw;height:100vh;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#0f172a}"
+        "html,body{width:100vw;height:100vh;overflow:hidden;font-family:'Noto Sans Devanagari',Inter,system-ui,sans-serif;background:#0f172a}"
         ".card{position:absolute;top:50%%;left:50%%;transform:translate(-50%%,-50%%);"
-        "width:min(85vw,920px);max-width:calc(100vw - 32px);min-height:min(580px,50vh);"
+        "width:min(85vw,920px);max-width:calc(100vw - 2 * clamp(24px,5vw,64px));min-height:min(580px,50vh);"
         "background:linear-gradient(145deg,rgba(15,23,42,.97),rgba(30,41,59,.97));"
-        "border:1px solid %(a)s44;border-radius:clamp(16px,2.6vw,28px);padding:clamp(28px,5.2vw,56px);overflow:hidden;color:#eaf2ff}"
+        "border:1px solid %(a)s44;border-radius:clamp(16px,2.6vw,28px);padding:clamp(28px,5.2vw,56px);overflow:hidden;color:#eaf2ff;line-height:1.42}"
         ".top-bar{position:absolute;top:0;left:0;right:0;height:5px;border-radius:28px 28px 0 0;"
         "background:linear-gradient(90deg,%(a)s,%(a)s88)}"
         ".glow{position:absolute;top:-25%%;left:-8%%;width:55%%;height:55%%;"
         "background:radial-gradient(circle,%(a)s22 0%%,transparent 70%%);pointer-events:none}"
         ".badge{font-size:clamp(11px,1.4vw,15px);font-weight:600;letter-spacing:clamp(1px,.35vw,4px);text-transform:uppercase;color:%(a)s;margin-bottom:clamp(12px,1.85vw,20px);overflow-wrap:anywhere}"
-        ".title{font-size:clamp(30px,5.4vw,58px);font-weight:900;line-height:1.1;max-width:100%%;overflow-wrap:anywhere;"
+        ".title{font-size:clamp(30px,5.4vw,58px);font-weight:900;line-height:1.1;max-width:100%%;overflow-wrap:anywhere;word-break:break-word;hyphens:auto;"
         "background:linear-gradient(135deg,%(a)s,#e0f2fe);"
         "-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:20px}"
-        ".bullets{list-style:none;margin-top:clamp(14px,2.2vw,24px);max-width:100%%;overflow-wrap:anywhere}"
+        ".bullets{list-style:none;margin-top:clamp(14px,2.2vw,24px);max-width:100%%;overflow-wrap:anywhere;word-break:break-word}"
+        ".bullets li{max-width:100%%;line-height:1.42;overflow-wrap:anywhere;word-break:break-word}"
         ".wm{position:absolute;bottom:clamp(16px,3vw,32px);right:clamp(20px,4vw,44px);font-size:clamp(10px,1.3vw,14px);color:rgba(148,163,184,.35)}"
         "</style></head><body>"
         "<div class='card'><div class='top-bar'></div><div class='glow'></div>"

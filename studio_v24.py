@@ -2620,6 +2620,8 @@ with center:
             _ctr_scene_html: str = ""
             _ctr_scene_css: str = ""
             _ctr_scene_svg: str = ""
+            _ctr_scene_lottie: Dict[str, Any] = {}
+            _ctr_scene_badge: str = "CONTENT"
             _ctr_sel_idx = 0
 
             if isinstance(_ctr_tl_scenes, list) and _ctr_tl_scenes:
@@ -2735,6 +2737,40 @@ window.__setStudioProgress = function(p, curTime, energy) {{
     fill="rgba(203,213,225,0.7)">{_ctr_scene_title[:60]}</text>
 </svg>"""
 
+            # These editor values are keyed by scene, so changing one card never
+            # leaks into another scene. Streamlit reruns on every edit; hydrate
+            # the live source before rendering the preview below.
+            _html_editor_keys = {
+                "html": f"np_html25d_html_{_ctr_sel_idx}",
+                "css": f"np_html25d_css_{_ctr_sel_idx}",
+                "svg": f"np_html25d_svg_{_ctr_sel_idx}",
+                "lottie": f"np_html25d_lottie_{_ctr_sel_idx}",
+            }
+            _lottie_editor_default = json.dumps(_ctr_scene_lottie or {}, ensure_ascii=False, indent=2)
+            for _editor_name, _editor_key in _html_editor_keys.items():
+                _editor_default = _lottie_editor_default if _editor_name == "lottie" else {
+                    "html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg,
+                }.get(_editor_name, "")
+                st.session_state.setdefault(_editor_key, str(_editor_default or ""))
+            _ctr_scene_html = str(st.session_state.get(_html_editor_keys["html"], _ctr_scene_html) or "")
+            _ctr_scene_css = str(st.session_state.get(_html_editor_keys["css"], _ctr_scene_css) or "")
+            _ctr_scene_svg = str(st.session_state.get(_html_editor_keys["svg"], _ctr_scene_svg) or "")
+            _ctr_scene_lottie_text = str(st.session_state.get(_html_editor_keys["lottie"], _lottie_editor_default) or "")
+            if _ctr_tl_scenes and 0 <= _ctr_sel_idx < len(_ctr_tl_scenes):
+                _live_scene = _ctr_tl_scenes[_ctr_sel_idx]
+                _live_hcd = _live_scene.setdefault("html_card_data", {})
+                _live_vd = _live_scene.setdefault("visual_data", {})
+                _live_hcd.update({"html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg, "title": _ctr_scene_title, "badge": _ctr_scene_badge})
+                try:
+                    _live_hcd["lottie"] = json.loads(_ctr_scene_lottie_text) if _ctr_scene_lottie_text.strip() else {}
+                except json.JSONDecodeError:
+                    _live_hcd["lottie"] = _ctr_scene_lottie or {}
+                _live_vd.update({"html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg, "visual_mode": "html25d", "renderer_mode": "html25d"})
+                if isinstance(timeline, dict):
+                    timeline["scenes"] = _ctr_tl_scenes
+                    st.session_state.timeline = timeline
+                    st.session_state["_user_edited_timeline"] = True
+
             # ----------------------------------------------------------------
             # 5-tab sub-panel
             # ----------------------------------------------------------------
@@ -2766,21 +2802,24 @@ body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
                     st.success(f"✅ AI-generated HTML — Scene {_ctr_sel_idx+1}")
                 else:
                     st.info("Blueprint generate केल्यावर AI-generated HTML इथे येईल.")
-                st.code(_ctr_scene_html, language="html")
+                st.text_area("Live HTML source", key=_html_editor_keys["html"], height=360, label_visibility="collapsed")
+                st.caption("Saved to this scene's html_card_data and used by Playwright on the next render.")
 
             with _ct3:
                 if _ctr_scene_css:
                     st.success(f"✅ AI-generated CSS — Scene {_ctr_sel_idx+1}")
                 else:
                     st.info("Blueprint generate केल्यावर AI-generated CSS इथे येईल.")
-                st.code(_ctr_scene_css or "/* CSS येईल blueprint नंतर */", language="css")
+                st.text_area("Live CSS source", key=_html_editor_keys["css"], height=300, label_visibility="collapsed")
+                st.caption("Cloud capture appends the responsive safe-zone rules after this stylesheet.")
 
             with _ct4:
                 if _ctr_scene_svg:
                     st.success(f"✅ AI-generated SVG — Scene {_ctr_sel_idx+1}")
                 else:
                     st.info("Blueprint generate केल्यावर AI-generated SVG इथे येईल.")
-                st.code(_ctr_scene_svg or "<!-- SVG येईल blueprint नंतर -->", language="xml")
+                st.text_area("Live SVG source", key=_html_editor_keys["svg"], height=280, label_visibility="collapsed")
+                st.caption("Saved per scene and composited as an additive layer when the HTML does not already contain SVG.")
 
             with _ct5:
                 # Use AI-generated lottie if available; otherwise show skeleton
@@ -2818,7 +2857,10 @@ body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
                         },
                     }
                 st.caption("Lottie JSON — Playwright renders HTML card to frames at 30fps; this skeleton is for Lottie-compatible export.")
-                st.code(json.dumps(_lottie_data, indent=2, ensure_ascii=False), language="json")
+                if not st.session_state.get(_html_editor_keys["lottie"]):
+                    st.session_state[_html_editor_keys["lottie"]] = json.dumps(_lottie_data, indent=2, ensure_ascii=False)
+                st.text_area("Live Lottie JSON", key=_html_editor_keys["lottie"], height=320, label_visibility="collapsed")
+                st.caption("Valid JSON is persisted into html_card_data['lottie']; invalid edits retain the last valid artifact.")
 
             # ----------------------------------------------------------------
             # Generate AI Blueprint with HTML 2.5D mode
