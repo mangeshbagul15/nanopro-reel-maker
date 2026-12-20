@@ -1050,10 +1050,11 @@ def _llm_plan_scenes(
         if str(viral_context.get("html25d_mode") or "").strip():
             intent_lines += (
                 "===CRITICAL HTML25D OVERRIDE===\n"
-                "This mode is locked to html25d for every scene. Return only concise "
-                "topic-specific scene content; do NOT emit HTML/CSS/SVG or code. "
-                "The app generates complete animated HTML/CSS/SVG cards from each "
-                "AI-authored scene after planning.\n===END OVERRIDE===\n"
+                "This mode is locked to html25d for every scene. Return concise "
+                "topic-specific scene content plus a bounded technical code_lines "
+                "array; do not emit full HTML documents or CSS/SVG blobs. The app "
+                "generates the complete animated card locally, while code_lines "
+                "show the relevant implementation logic on screen.\n===END OVERRIDE===\n"
             )
     if int(variation_run or 0) >= 1:
         v_idx = int(variation_run) - 1
@@ -1139,9 +1140,11 @@ def _llm_plan_scenes(
             + "Return STRICT JSON only with this compact schema: "
             '{"scenes":[{"title":"specific short English title","subtitle":"short gist",'
             '"blocks":["specific label","specific label","specific label"],'
+            '"code_lines":["<section data-topic=...>",".flow-node { ... }","<svg data-flow=live />","window.__setStudioProgress(p);"],'
             '"narration":"spoken line","narration_hinglish":"caption line"}]}\n'
-            + "Keep titles, subtitles and blocks specific to the topic; keep narration natural, concise, and accurate. "
-            + "Do not include HTML, CSS, SVG, markdown, extra fields, or commentary."
+            + "Keep titles, subtitles, blocks and code_lines specific to the topic; keep narration natural, concise, and accurate. "
+            + "code_lines must contain 4 to 8 short implementation lines (HTML/CSS/SVG/JS or the relevant technical syntax), each <= 72 characters. "
+            + "Do not include full documents, markdown fences, extra fields, or commentary."
         )
     llm_temp = 0.2 if int(variation_run or 0) <= 0 else min(0.75, 0.45 + 0.08 * ((int(variation_run) - 1) % 4))
     raw_llm = _llm_complete(prompt, temperature=llm_temp) if len(inspect.signature(_llm_complete).parameters) >= 2 else _llm_complete(prompt)
@@ -1268,6 +1271,8 @@ def _llm_plan_scenes(
         # If AI returned html, force visual_mode to html25d
         if _ai_html:
             v_mode = "html25d"
+        code_lines_raw = item.get("code_lines")
+        code_lines = [" ".join(str(line or "").split())[:72] for line in code_lines_raw if str(line or "").strip()][:8] if isinstance(code_lines_raw, list) else []
         planned_item = {
                 "title": scene_title,
                 "subtitle": scene_subtitle,
@@ -1276,6 +1281,7 @@ def _llm_plan_scenes(
                 "semantic_visual_brief": semantic_brief,
                 "visual_mode": v_mode,
                 "code_line": str(item.get("code_line") or "").strip()[:120],
+                "code_lines": code_lines,
                 "blocks": blocks,
                 "metrics": metrics,
                 "table_rows": table_rows,
@@ -1483,7 +1489,7 @@ _STYLE_LEAK_RE = re.compile(
 
 
 
-def _build_html25d_card(title, role, bullets, accent, narr_short):
+def _build_html25d_card(title, role, bullets, accent, narr_short, code_lines=None):
     """Build a balanced, scene-specific HTML 2.5D card from AI content.
 
     The AI supplies the semantic title, bullets and narration; this reusable
@@ -1508,6 +1514,17 @@ def _build_html25d_card(title, role, bullets, accent, narr_short):
     code_label_a = _html_escape(labels[0][:22])
     code_label_b = _html_escape(labels[1][:22])
     code_label_c = _html_escape(labels[2][:22])
+    _provided_code = [" ".join(str(line or "").split()).strip()[:72] for line in (code_lines or []) if str(line or "").strip()][:8]
+    if not _provided_code:
+        _provided_code = [
+            f'<section data-topic="{title_text[:24]}">',
+            f"  <flow-node>{labels[0]} -> {labels[1]} -> {labels[2]}</flow-node>",
+            f"  .flow-node {{ color: {accent}; }}",
+            '  <svg data-flow="live" />',
+            "  window.__setStudioProgress(p);",
+            "</section>",
+        ]
+    code_markup = "\n".join(_provided_code)
 
     node_html = "".join(
         "<div class='flow-node' data-stage='%d'><span class='node-index'>%02d</span>"
@@ -1554,7 +1571,7 @@ html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8
  .code-panel{{position:relative;z-index:2;margin-top:14px;border:1px solid rgba(148,163,184,.18);border-radius:14px;background:#050b17;overflow:hidden;font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace}}
  .code-tabs{{display:flex;gap:8px;padding:9px 12px;border-bottom:1px solid rgba(148,163,184,.15);color:#94a3b8;font-size:10px;letter-spacing:1.5px}}
  .code-tabs span{{padding:4px 7px;border-radius:5px;background:rgba(56,189,248,.12);color:{accent}}}
- .code-lines{{padding:9px 13px;color:#a7f3d0;font-size:10px;line-height:1.55;white-space:pre;overflow:hidden}}
+ .code-lines{{padding:9px 13px;color:#a7f3d0;font-size:10px;line-height:1.55;white-space:pre-wrap;overflow:hidden}}
  .code-lines .tag{{color:#7dd3fc}} .code-lines .attr{{color:#fbbf24}} .code-lines .value{{color:#c4b5fd}}
 </style></head><body>
 <div class='card'><div class='top-bar'></div><div class='glow'></div>
@@ -1562,11 +1579,7 @@ html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8
 <div class='eyebrow'>AI-GENERATED SCENE VISUAL</div><div class='title'>{safe_title}</div>
 <div class='narration'>{safe_narr}</div>
 <div class='visual-stage'><div class='stage-label'>TOPIC FLOW · LIVE FOCUS</div><div class='flow-line'></div><div class='packet'></div><div class='flow-nodes'>{node_html}</div></div>
-<div class='code-panel' data-stage='4'><div class='code-tabs'><span>HTML</span><span>CSS</span><span>SVG</span><span>JS</span></div><div class='code-lines'><span class='tag'>&lt;section</span> <span class='attr'>data-topic</span>=<span class='value'>&quot;{code_title}&quot;</span><span class='tag'>&gt;</span>
-  <span class='tag'>&lt;flow-node&gt;</span>{code_label_a} → {code_label_b} → {code_label_c}<span class='tag'>&lt;/flow-node&gt;</span>
-  <span class='value'>.flow-node {{ color: {accent}; }}</span>  <span class='tag'>&lt;svg&gt;</span> <span class='attr'>data-flow</span>=<span class='value'>&quot;live&quot;</span> <span class='tag'>/&gt;</span>
-  <span class='value'>window.__setStudioProgress(p)</span>;
-<span class='tag'>&lt;/section&gt;</span></div></div>
+<div class='code-panel' data-stage='4'><div class='code-tabs'><span>HTML</span><span>CSS</span><span>SVG</span><span>JS</span></div><div class='code-lines'>{_html_escape(code_markup)}</div></div>
 <div class='metrics'><div class='metric'>RENDER<strong>LIVE</strong></div><div class='metric'>NODES<strong>03</strong></div><div class='metric'>MODE<strong>FOCUS</strong></div></div>
 <div class='caption' data-caption>{safe_narr}</div></div>
 <script>
@@ -1748,8 +1761,9 @@ def _apply_plan_to_scenes(
             )
             _bullets    = _sc_blocks or [w for w in _sc_narr.split() if len(w) > 4][:3]
             _narr_short = (_sc_narr[:60] + "...") if len(_sc_narr) > 60 else _sc_narr
+            _sc_code_lines = entry.get("code_lines") if isinstance(entry.get("code_lines"), list) else []
             _gen_html, _gen_css, _gen_svg = _build_html25d_card(
-                _sc_title, _sc_role, _bullets, _accent, _narr_short
+                _sc_title, _sc_role, _bullets, _accent, _narr_short, _sc_code_lines
             )
             # Auto-generated scenes use the reference-style balanced shell for
             # consistent 9:16 composition.  The AI still controls all semantic
