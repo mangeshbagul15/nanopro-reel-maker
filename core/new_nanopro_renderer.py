@@ -5938,27 +5938,35 @@ def render_new_scene_frames(
     # HTML 2.5D Card mode — Playwright renders AI-generated HTML per scene
     # -----------------------------------------------------------------------
     _visual_mode = str(data.get("visual_mode") or scene.get("visual_mode") or "")
-    _is_html25d = (
-        _visual_mode.startswith("html25d")
-        or str(scene.get("visual_type") or "") == "web_scene"
-        or bool(str(data.get("html") or data.get("web_code") or "").strip())
-    )
+    _renderer_mode = str(scene.get("studio_renderer_mode") or data.get("studio_renderer_mode") or "").strip().lower()
+    if _renderer_mode in {"html25d", "legacy_static"}:
+        _is_html25d = _renderer_mode == "html25d"
+    else:
+        _is_html25d = (
+            _visual_mode.startswith("html25d")
+            or str(scene.get("visual_type") or "") == "web_scene"
+            or bool(str(data.get("html") or data.get("web_code") or "").strip())
+        )
     if _is_html25d:
         try:
             from core.web_generative_engine import render_web_generative_frames, detect_web_engine
             _pw_ok, _ = detect_web_engine()
-            if _pw_ok:
-                _web_frames = render_web_generative_frames(
-                    scene, scene_idx, total_scenes, format_ratio,
-                    watermark="@MangeshDataAI",
-                    scene_words=scene_words, fps=fps,
-                    res_scale=res_scale, frame_ext=frame_ext,
-                    progress_callback=progress_callback,
-                )
-                if _web_frames:
-                    return _web_frames
-        except Exception:
-            pass  # Fall through to Pillow renderer on any Playwright error
+            if not _pw_ok:
+                raise RuntimeError("Playwright Chromium is unavailable for HTML 2.5D rendering")
+            _web_frames = render_web_generative_frames(
+                scene, scene_idx, total_scenes, format_ratio,
+                watermark="@MangeshDataAI",
+                scene_words=scene_words, fps=fps,
+                res_scale=res_scale, frame_ext=frame_ext,
+                progress_callback=progress_callback,
+            )
+            if not _web_frames:
+                raise RuntimeError("Playwright returned no frames")
+            return _web_frames
+        except Exception as exc:
+            raise RuntimeError(
+                f"HTML 2.5D Playwright render failed for scene {scene_idx}; refusing mixed Pillow fallback: {exc}"
+            ) from exc
     # -----------------------------------------------------------------------
     # Public hero / repository cards are drawn inside the topic canvas stage.
     # They must never fall through to the 3D-WebGL or flat-card routes, which

@@ -505,6 +505,11 @@ def render_reel(
     scenes = [dict(sc) for sc in timeline.get("scenes", [])]
     if not scenes:
         raise ValueError("No scenes found in the blueprint. Generate a blueprint first.")
+    meta_director = timeline.get("meta_director") if isinstance(timeline.get("meta_director"), dict) else {}
+    renderer_mode = str(timeline.get("studio_renderer_mode") or meta_director.get("studio_renderer_mode") or "").strip().lower()
+    if renderer_mode in {"html25d", "legacy_static"}:
+        for scene in scenes:
+            scene["studio_renderer_mode"] = renderer_mode
 
     # Keep the AI storyboard's scene layouts. Resolve only missing public assets
     # for legacy blueprints; never force every scene into one repository card.

@@ -83,7 +83,7 @@ MANIFEST_COMPACT_PATH = BASE_DIR / "assets" / "manifest_runtime.json"
 CONFIG_PATH = BASE_DIR / "config.json"
 CHECKPOINT_DIR = BASE_DIR / "cache" / "studio_checkpoints"
 DEFAULT_BRAND_WATERMARK = "@MangeshDataAI"
-APP_VERSION = "2.5.1"
+APP_VERSION = "2.5.2"
 APP_EDITION = "Enterprise"
 
 # Streamlit reruns the script only after a callback returns.  Final reel
@@ -2033,16 +2033,18 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
     multi_block = [sc for sc in scenes_list if len(((sc.get("visual_data") or {}).get("blocks") or [])) >= 3]
     if multi_block and all(len(sc.get("beats") or []) < 3 for sc in multi_block):
         return "stale_beats"
-    # HTML 2.5D mode: rebuild if mode is active but scenes lack AI-generated HTML
+    # HTML 2.5D mode is all-or-nothing: every scene must have HTML before render.
     if str(html25d_val or "").strip():
-        scenes_have_html = any(
-            str((sc.get("visual_data") or {}).get("html") or
-                (sc.get("visual_data") or {}).get("web_code") or
-                (sc.get("html_card_data") or {}).get("html") or "").strip()
+        scenes_with_html = sum(
+            bool(
+                str((sc.get("visual_data") or {}).get("html") or
+                    (sc.get("visual_data") or {}).get("web_code") or
+                    (sc.get("html_card_data") or {}).get("html") or "").strip()
+            )
             for sc in scenes_list
         )
-        if not scenes_have_html:
-            return "html25d_mode_changed"
+        if scenes_with_html != len(scenes_list):
+            return "html25d_scene_html_incomplete"
     return ""
 
 
@@ -2820,13 +2822,22 @@ body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
             # Generate AI Blueprint with HTML 2.5D mode
             # ----------------------------------------------------------------
             st.markdown("---")
-            if not _has_ai_html:
+            _html_scene_count = sum(
+                bool(
+                    str((scene.get("visual_data") or {}).get("html") or
+                        (scene.get("visual_data") or {}).get("web_code") or
+                        (scene.get("html_card_data") or {}).get("html") or "").strip()
+                )
+                for scene in (_ctr_tl_scenes or [])
+            )
+            _all_scenes_have_html = bool(_ctr_tl_scenes) and _html_scene_count == len(_ctr_tl_scenes)
+            if not _all_scenes_have_html:
                 st.markdown(
-                    "**🚀 Blueprint Generate करा** — AI प्रत्येक scene साठी HTML 2.5D card बनवेल "
-                    "(HTML + CSS-3D + SVG) आणि Playwright ने render होईल:"
+                    f"**🚀 HTML 2.5D coverage: {_html_scene_count}/{len(_ctr_tl_scenes or [])} scenes.** "
+                    "Missing scenes साठी blueprint regenerate करा; प्रत्येक scene ला HTML + CSS + SVG लागेल:"
                 )
                 if st.button(
-                    "⚡ Generate AI Blueprint with HTML 2.5D Cards",
+                    "⚡ Generate / Repair HTML 2.5D Blueprint",
                     type="primary",
                     use_container_width=True,
                     key="np_gen_html25d_bp",
@@ -2838,7 +2849,7 @@ body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
                         st.rerun()
             else:
                 st.success(
-                    f"✅ AI ने HTML 2.5D cards generate केले — {len(_ctr_tl_scenes)} scenes ready. "
+                    f"✅ प्रत्येक scene साठी HTML 2.5D card तयार — {_html_scene_count}/{len(_ctr_tl_scenes)} scenes. "
                     "**Render Final 9:16 Reel** button दाबा → Playwright ने frames render होतील."
                 )
                 if st.button(
