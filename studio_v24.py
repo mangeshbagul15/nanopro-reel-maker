@@ -2247,7 +2247,7 @@ def _start_async_render(
                 elevenlabs_model=elevenlabs_value, format_ratio=format_value,
                 export_key=export_value, is_local=local_value,
                 caption_style=caption_value, platform_safe_zone="instagram_reels",
-                bgm_style=bgm_value, bgm_volume=bgm_volume_value, watermark="",
+                bgm_style=bgm_value, bgm_volume=bgm_volume_value, watermark=DEFAULT_BRAND_WATERMARK,
                 voice_delivery=voice_delivery_value, voice_rate_pct=voice_rate_value,
                 voice_pitch_hz=voice_pitch_value, vocal_eq=vocal_eq_value,
             )
