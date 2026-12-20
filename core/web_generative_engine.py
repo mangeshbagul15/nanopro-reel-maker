@@ -583,16 +583,17 @@ def _build_default_webgl_html(
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
 <style>
-*{{box-sizing:border-box;margin:0;padding:0;font-family:Inter,'Segoe UI',system-ui,sans-serif;}}
+*{{box-sizing:border-box;margin:0;padding:0;font-family:'Noto Sans Devanagari',Inter,'Segoe UI',system-ui,sans-serif;}}
 body{{width:{width}px;height:{height}px;overflow:hidden;background:linear-gradient(168deg,{bg_top},{bg_bot});color:{text_col};position:relative;}}
+svg{{overflow:hidden;max-width:100%;}}
 canvas#bg3d{{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;}}
-.stage{{position:relative;z-index:2;padding:106px 64px {sub_reserve}px;height:100%;display:flex;flex-direction:column;gap:22px;}}
+.stage{{position:relative;z-index:2;padding:106px 64px {sub_reserve}px;height:100%;display:flex;flex-direction:column;gap:22px;perspective:1400px;}}
 .hdr{{display:flex;flex-direction:column;gap:14px;flex-shrink:0;}}
 .badge{{display:inline-flex;align-items:center;gap:11px;padding:9px 22px;border-radius:999px;border:2px solid {cyan};background:{card_bg};color:{cyan};font-weight:800;font-size:22px;width:max-content;letter-spacing:0.03em;box-shadow:0 0 26px {_rgba_css(world['cyan'],0.22)};}}
 .dot{{width:11px;height:11px;border-radius:50%;background:{cyan};}}
 h1{{font-size:48px;line-height:1.14;font-weight:900;letter-spacing:-0.02em;color:{text_col};}}
 #mainMount{{flex:1;position:relative;display:flex;flex-direction:column;justify-content:flex-start;gap:22px;padding-top:16px;min-height:0;}}
-.gcard{{background:{card_bg};backdrop-filter:blur(16px);border:2px solid {border_col};border-radius:24px;padding:24px 28px;color:{text_col};box-shadow:0 16px 38px rgba(0,0,0,0.18);position:relative;overflow:hidden;transition:transform 0.28s cubic-bezier(0.22,1,0.36,1), opacity 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;}}
+.gcard{{background:{card_bg};backdrop-filter:blur(16px);border:2px solid {border_col};border-radius:24px;padding:24px 28px;color:{text_col};box-shadow:0 16px 38px rgba(0,0,0,0.18);position:relative;overflow:hidden;transform-style:preserve-3d;will-change:transform,opacity;transition:transform 0.28s cubic-bezier(0.22,1,0.36,1), opacity 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;}}
 .gcard.active{{border-color:{cyan};box-shadow:0 0 38px {_rgba_css(world['cyan'],0.32)}, 0 18px 46px rgba(0,0,0,0.28);}}
 #mainMount{{transition:transform 0.22s ease;}}
 .pill-num{{min-width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,{cyan},{purple});color:#fff;font-size:24px;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0;}}
@@ -725,7 +726,7 @@ function renderArchetype(){{
     }}
   }} else if(arch==='memory_wal'){{
     const hdrCard=document.createElement('div'); hdrCard.className='gcard active';
-    hdrCard.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-weight:900;font-size:24px;color:${{PAL.cyan}}">WAL / BUFFER MEMORY STREAM</span><span id="walCur" style="font-family:monospace;font-size:22px;color:${{PAL.emerald}};font-weight:800">SCANNING...</span></div><div style="height:14px;border-radius:8px;background:rgba(255,255,255,0.08);margin-top:14px;overflow:hidden;"><div id="walBar" style="height:100%;width:15%;background:linear-gradient(90deg,${{PAL.cyan}},${{PAL.emerald}});border-radius:8px;"></div></div>`;
+    hdrCard.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-weight:900;font-size:24px;color:${{PAL.cyan}}">${{P.title||'Live Data Stream'}}</span><span id="walCur" style="font-family:monospace;font-size:22px;color:${{PAL.emerald}};font-weight:800">${{P.status||'ACTIVE'}}</span></div><div style="height:14px;border-radius:8px;background:rgba(255,255,255,0.08);margin-top:14px;overflow:hidden;"><div id="walBar" style="height:100%;width:15%;background:linear-gradient(90deg,${{PAL.cyan}},${{PAL.emerald}});border-radius:8px;"></div></div>`;
     mount.appendChild(hdrCard);
     const list=P.entries.length?P.entries:[{{addr:'0x00A1',op:'COMMIT STREAM',table:'events',status:'REPLICATED'}}];
     list.forEach((e,i)=>{{
@@ -735,7 +736,7 @@ function renderArchetype(){{
       mount.appendChild(el); animNodes.push(el);
     }});
     const ft=document.createElement('div'); ft.className='hero-footer';
-    ft.innerHTML=`<div style="font-size:24px;color:${{PAL.emerald}};font-weight:900;">SEQUENTIAL APPEND-ONLY LOG • ZERO TABLE LOCKS</div>`;
+    ft.innerHTML=`<div style="font-size:24px;color:${{PAL.emerald}};font-weight:900;">${{P.footer||P.sub_variant||P.title||'Live sequence'}}</div>`;
     mount.appendChild(ft);
   }} else if(arch==='benchmark'){{
     const bars=P.bars.length?P.bars:[{{label:P.title,value:100,display:'100%',is_winner:true}}];
@@ -750,7 +751,7 @@ function renderArchetype(){{
       mount.appendChild(el); animNodes.push(el);
     }});
     const ratio=maxV>0&&winnerBar.value>0&&winnerBar.value<maxV?Math.round(maxV/winnerBar.value):0;
-    const badgeTxt=P.winner_badge||(ratio>=2?`${{ratio}}x FASTER • ZERO DOWNTIME`:'BENCHMARK WINNER VERIFIED');
+    const badgeTxt=P.winner_badge||(ratio>=2?`${{ratio}}x ${{P.metric_label||'relative gain'}}`:(P.footer||P.title||'Comparison'));
     const hero=document.createElement('div'); hero.className='hero-footer';
     hero.innerHTML=`<div class="hero-num">${{badgeTxt}}</div><div style="font-size:24px;color:${{PAL.text}};font-weight:700;margin-top:8px;">Winner: ${{winnerBar.label}} (${{winnerBar.display||winnerBar.value}})</div>`;
     mount.appendChild(hero);
@@ -765,7 +766,7 @@ function renderArchetype(){{
     const cL=makeCol(P.split.left_label,P.split.left_points,PAL.rose,false);
     const cR=makeCol(P.split.right_label,P.split.right_points,PAL.emerald,true);
     row.appendChild(cL); row.appendChild(cR); mount.appendChild(row); animNodes.push(cL,cR);
-    const vs=document.createElement('div'); vs.className='hero-footer'; vs.innerHTML=`<div style="font-size:26px;font-weight:900;color:${{PAL.amber}}">ARCHITECTURAL UPGRADE → ZERO DOWNTIME SWITCH</div>`;
+    const vs=document.createElement('div'); vs.className='hero-footer'; vs.innerHTML=`<div style="font-size:26px;font-weight:900;color:${{PAL.amber}}">${{P.footer||P.sub_variant||P.title||'Scene comparison'}}</div>`;
     mount.appendChild(vs);
   }} else if(arch==='terminal_sql'){{
     const tb=document.createElement('div'); tb.className='term-box';
@@ -801,7 +802,7 @@ function renderArchetype(){{
     gc.innerHTML=`<svg viewBox="0 0 420 260" width="420" height="260"><path d="M 60 220 A 150 150 0 1 1 360 220" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="26" stroke-linecap="round"/><path id="gArc" d="M 60 220 A 150 150 0 1 1 360 220" fill="none" stroke="${{PAL.emerald}}" stroke-width="26" stroke-linecap="round" stroke-dasharray="680" stroke-dashoffset="680"/></svg><div style="margin-top:-135px;margin-bottom:45px;"><div class="hero-num">${{P.gauge.val}}</div><div style="font-size:22px;font-weight:800;color:${{PAL.cyan}};margin-top:8px;">${{P.gauge.unit}}</div></div>`;
     mount.appendChild(gc);
     const grid=document.createElement('div'); grid.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:16px;';
-    (P.gauge.items.length?P.gauge.items:[{{label:'THROUGHPUT',val:'Real-Time'}},{{label:'DOWNTIME',val:'0.0s'}},{{label:'SLA',val:'99.999%'}}]).slice(0,3).forEach((m,i)=>{{
+    (P.gauge.items.length?P.gauge.items:(P.cards||[]).slice(0,3)).slice(0,3).forEach((m,i)=>{{
       const mc=document.createElement('div'); mc.className='gcard'; mc.style.textAlign='center';
       mc.innerHTML=`<div style="font-size:32px;font-weight:900;color:${{ACCENTS[i%ACCENTS.length]}}">${{m.val}}</div><div style="font-size:18px;font-weight:700;color:${{PAL.muted}};margin-top:8px;">${{m.label}}</div>`;
       grid.appendChild(mc); animNodes.push(mc);
@@ -820,7 +821,7 @@ function renderArchetype(){{
       sg.appendChild(sc); animNodes.push(sc);
     }});
     const ft=document.createElement('div'); ft.className='hero-footer';
-    ft.innerHTML=`<div style="font-size:24px;color:${{PAL.emerald}};font-weight:900;">CONTINUOUS ZERO-LOCK DATA STREAM</div>`;
+    ft.innerHTML=`<div style="font-size:24px;color:${{PAL.emerald}};font-weight:900;">${{P.footer||P.sub_variant||P.title||'Live data flow'}}</div>`;
     mount.appendChild(ft);
   }} else if(arch==='svg_blueprint'||arch==='svg_sequence'||arch==='svg_rings'||arch==='fsm_cycle'){{
     const svgBox=document.createElement('div'); svgBox.className='gcard active'; svgBox.style.cssText='padding:18px;';
@@ -834,7 +835,7 @@ function renderArchetype(){{
       const arrows=list.map((c,i)=>`<line x1="${{xs[i%2]}}" y1="${{90+i*75}}" x2="${{xs[1+((i+1)%2)]}}" y2="${{90+i*75}}" stroke="${{ACCENTS[i%ACCENTS.length]}}" stroke-width="4"/><text x="440" y="${{80+i*75}}" text-anchor="middle" fill="${{PAL.text}}" font-size="18" font-weight="800">${{(c.title||'Step').slice(0,26)}}</text>`).join('');
       inner=`<svg viewBox="0 0 880 400" width="100%" height="360">${{lines}}${{arrows}}</svg>`;
     }} else {{
-      const paths=list.map((c,i)=>`<rect x="${{70+(i%2)*400}}" y="${{40+Math.floor(i/2)*180}}" width="340" height="120" rx="18" fill="${{PAL.cardBg}}" stroke="${{ACCENTS[i%ACCENTS.length]}}" stroke-width="2.5"/><text x="${{240+(i%2)*400}}" y="${{96+Math.floor(i/2)*180}}" text-anchor="middle" fill="${{PAL.text}}" font-size="20" font-weight="800">${{(c.title||'Module').slice(0,22)}}</text><text x="${{240+(i%2)*400}}" y="${{128+Math.floor(i/2)*180}}" text-anchor="middle" fill="${{ACCENTS[i%ACCENTS.length]}}" font-size="15" font-weight="700">${{(c.sub||P.sub_variant||'SVG NODE').slice(0,26)}}</text>`).join('');
+      const paths=list.map((c,i)=>`<rect x="${{70+(i%2)*400}}" y="${{40+Math.floor(i/2)*180}}" width="340" height="120" rx="18" fill="${{PAL.cardBg}}" stroke="${{ACCENTS[i%ACCENTS.length]}}" stroke-width="2.5"/><text x="${{240+(i%2)*400}}" y="${{96+Math.floor(i/2)*180}}" text-anchor="middle" fill="${{PAL.text}}" font-size="20" font-weight="800">${{(c.title||P.title||'Node').slice(0,22)}}</text><text x="${{240+(i%2)*400}}" y="${{128+Math.floor(i/2)*180}}" text-anchor="middle" fill="${{ACCENTS[i%ACCENTS.length]}}" font-size="15" font-weight="700">${{(c.sub||P.sub_variant||'Flow').slice(0,26)}}</text>`).join('');
       inner=`<svg viewBox="0 0 880 390" width="100%" height="350"><line x1="240" y1="160" x2="640" y2="220" stroke="${{PAL.cyan}}" stroke-width="3" stroke-dasharray="8 6"/>${{paths}}</svg>`;
     }}
     svgBox.innerHTML=inner; mount.appendChild(svgBox); animNodes.push(svgBox);
@@ -891,7 +892,7 @@ function renderArchetype(){{
     boxB.innerHTML=`<div style="font-size:17px;font-weight:900;color:${{PAL.purple}};margin-bottom:12px;">▼ EXECUTION / STORAGE PLANE</div><div id="plBGrid" style="display:grid;grid-template-columns:repeat(${{Math.min(3,Math.max(2,pb.length))}},1fr);gap:12px;"></div>`;
     mount.appendChild(boxB);
     const gB=boxB.querySelector('#plBGrid');
-    (pb.length?pb:[{{title:'Replica Pool',sub:'Async Durable'}}]).forEach((c,j)=>{{
+    (pb.length?pb:(P.cards.length?P.cards:[{{title:P.title||'Output',sub:P.sub_variant||'Ready'}}])).forEach((c,j)=>{{
       const col=ACCENTS[(j+2)%ACCENTS.length];
       const el=document.createElement('div'); el.className='gcard'; el.style.cssText=`padding:14px;border-color:${{col}};`;
       el.innerHTML=`<div class="pill-num" style="min-width:34px;height:34px;font-size:16px;background:${{col}};margin-bottom:8px;">B${{j+1}}</div><div class="ctitle" style="font-size:20px;">${{c.title}}</div>${{c.sub?`<div class="csub" style="font-size:15px;">${{c.sub}}</div>`:''}}`;
@@ -957,7 +958,9 @@ window.__setStudioProgress=function(p, curTime, energy, gates, curWord, fxLabel,
     const isActNode=(i===activeIdx && p>0.04 && p<0.94);
     el.style.opacity=(easeBox*dim);
     const scMorph=isActNode?(1.038):(0.94+0.05*easeBox);
-    el.style.transform=`translateY(${{(1-easeBox)*26}}px) scale(${{scMorph.toFixed(4)}})`;
+    const tiltY=((p-0.5)*7)+(isActNode?2:0);
+    const tiltX=Math.sin((p+i*0.17)*Math.PI*2)*2.4;
+    el.style.transform=`perspective(1400px) translateY(${{(1-easeBox)*26}}px) rotateX(${{tiltX.toFixed(2)}}deg) rotateY(${{tiltY.toFixed(2)}}deg) translateZ(${{isActNode?18:0}}px) scale(${{scMorph.toFixed(4)}})`;
     el.classList.toggle('active', i===activeIdx && p>0.03);
     el.querySelectorAll('.pill-num').forEach(b=>{{b.style.opacity=Math.min(1,g*2.1);b.style.transform=`scale(${{(isActNode?1.14:0.72+0.28*Math.min(1,g*2.0)).toFixed(3)}})`;}});
     el.querySelectorAll('.ctitle').forEach(t=>{{t.style.opacity=easeTitle;}});
@@ -1087,7 +1090,36 @@ def _wrap_custom_html(
     if artifact_svg and "<svg" not in txt.lower():
         artifact_markup += f'<div data-nanopro-svg="1" aria-hidden="true">{artifact_svg}</div>'
     if artifact_lottie:
-        artifact_markup += f'<script type="application/json" data-nanopro-lottie>{artifact_lottie}</script>'
+        artifact_markup += f'<div data-nanopro-lottie-host aria-hidden="true"></div><script type="application/json" data-nanopro-lottie>{artifact_lottie}</script>'
+    lottie_runtime = ""
+    if artifact_lottie:
+        lottie_runtime = f"""
+<script data-nanopro-lottie-runtime>
+(function(){{
+  const raw=document.querySelector('[data-nanopro-lottie]');
+  const host=document.querySelector('[data-nanopro-lottie-host]');
+  if(!raw||!host) return;
+  let data=null; try{{ data=JSON.parse(raw.textContent||'null'); }}catch(e){{ return; }}
+  const activate=()=>{{
+    if(!window.lottie||!data||!Array.isArray(data.layers)) return;
+    try{{
+      host.style.display='block';
+      window.__nanoproLottie=window.lottie.loadAnimation({{container:host,renderer:'svg',loop:false,autoplay:false,animationData:data,rendererSettings:{{progressiveLoad:false,preserveAspectRatio:'xMidYMid meet'}}}});
+      window.__npSeekLottie=(frame)=>{{ if(window.__nanoproLottie) window.__nanoproLottie.goToAndStop(Math.max(0,Number(frame)||0),true); }};
+      window.seekToFrame=window.__npSeekLottie;
+      window.__npSeekLottieProgress=(p)=>{{
+        const ip=Number(data.ip||0), op=Number(data.op||data.fr||1);
+        window.__npSeekLottie(ip+(op-ip)*Math.max(0,Math.min(1,Number(p)||0)));
+      }};
+      document.querySelectorAll('[data-nanopro-lottie-fallback]').forEach((el)=>{{ el.style.visibility='hidden'; }});
+    }}catch(e){{ host.style.display='none'; }}
+  }};
+  const script=document.createElement('script');
+  script.src='https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js';
+  script.onload=activate; script.onerror=()=>{{ host.style.display='none'; }};
+  document.head.appendChild(script);
+}})();
+</script>"""
     responsive_css = f"""
 <style data-nanopro-safe-zone>
 html,body{{width:{width}px!important;height:{height}px!important;max-width:100vw!important;max-height:100vh!important;overflow:hidden!important;}}
@@ -1097,6 +1129,8 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere!important;word-break:break-wor
 img,svg,canvas,video{{max-width:100%!important;height:auto;}}
 [data-nanopro-svg]{{position:absolute!important;inset:auto {max(24, int(width * .055))}px {sub_safe + 24}px auto!important;opacity:.16!important;pointer-events:none!important;overflow:hidden!important;}}
 [data-nanopro-svg] svg{{width:100%!important;height:auto!important;}}
+[data-nanopro-lottie-host]{{display:none;position:absolute;inset:auto {max(24, int(width * .055))}px {sub_safe + 18}px auto!important;width:{max(180, int(width * .72))}px;height:{max(120, int(height * .16))}px;overflow:hidden!important;opacity:.9!important;pointer-events:none!important;z-index:1;}}
+[data-nanopro-lottie-host] svg{{width:100%!important;height:100%!important;overflow:hidden!important;}}
 @media(max-width:900px){{.card,.panel,.gcard,.container,.stage{{width:100%!important;min-width:0!important;max-width:100%!important;padding:clamp(20px,5vw,48px)!important;}}}}
 </style>
 """
@@ -1109,7 +1143,7 @@ img,svg,canvas,video{{max-width:100%!important;height:auto;}}
     if "<html" in txt.lower():
         out = txt.replace("</head>", _STUDIO_HELPER_SCRIPT + safe_css + "</head>", 1) if "</head>" in txt else (_STUDIO_HELPER_SCRIPT + safe_css + txt)
         if artifact_markup and "</body>" in out:
-            out = out.replace("</body>", artifact_markup + "</body>", 1)
+            out = out.replace("</body>", artifact_markup + lottie_runtime + "</body>", 1)
         if "__setStudioProgress" not in out:
             hook = """<script>
 window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy){
@@ -1139,8 +1173,8 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
 {_STUDIO_HELPER_SCRIPT}{safe_css}
-<style>html,body{{margin:0;padding:106px 56px {sub_safe}px;width:{width}px;height:{height}px;overflow:hidden;background:#070B16;color:#F8FAFC;font-family:Inter,'Segoe UI',sans-serif;box-sizing:border-box;}}</style>
-</head><body>{hud}{txt}{artifact_markup}
+<style>html,body{{margin:0;padding:106px 56px {sub_safe}px;width:{width}px;height:{height}px;overflow:hidden;background:#070B16;color:#F8FAFC;font-family:'Noto Sans Devanagari',Inter,'Segoe UI',sans-serif;line-height:1.42;box-sizing:border-box;}}</style>
+</head><body>{hud}{txt}{artifact_markup}{lottie_runtime}
 <script>
 window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy){{
   if(window.__npUpdateHud) window.__npUpdateHud(p,curTime,energy);
@@ -1180,10 +1214,12 @@ def capture_studio_playwright_frames(
     from core.tone_engine import compute_synced_visual_progress
     from playwright.sync_api import sync_playwright
 
-    eff_fps = max(15, int(fps or VIDEO_FPS))
+    eff_fps = max(1, int(fps or VIDEO_FPS))
     eff_scale = max(0.5, float(res_scale or 1.0))
     ext = "png" if str(frame_ext or "jpg").lower() == "png" else "jpg"
-    total_frames = max(18, int(round(duration * eff_fps)))
+    measured_duration = float((scene or {}).get("audio_duration_sec") or (scene or {}).get("duration") or duration or 0.05)
+    duration = max(0.05, measured_duration)
+    total_frames = max(1, int(round(measured_duration * eff_fps)))
     jpg_q = 92 if eff_scale >= 1.5 else 95
 
     tid = threading.get_ident()
@@ -1260,7 +1296,8 @@ def capture_studio_playwright_frames(
         dur_ms = max(100.0, float(duration) * 1000.0)
         _js_step = (
             "(args) => {"
-            "  if (window.__setStudioProgress) window.__setStudioProgress(args.a, args.b);"
+                    "  if (window.__setStudioProgress) window.__setStudioProgress(args.a, args.b);"
+                    "  if (window.__npSeekLottieProgress) window.__npSeekLottieProgress(args.a);"
             "  try {"
             "    for (const an of document.getAnimations()) {"
             "      if (an.playState !== 'paused') an.pause();"
@@ -1360,11 +1397,11 @@ def render_web_generative_frames(
 
     requested_fps = int(fps or VIDEO_FPS)
     preview_only = requested_fps <= 1
-    eff_fps = max(1, requested_fps) if preview_only else max(15, requested_fps)
+    eff_fps = max(1, requested_fps)
     eff_scale = max(0.5, float(res_scale or 1.0))
     ext = "png" if str(frame_ext or "jpg").lower() == "png" else "jpg"
-    duration = max(1.5, float(scene.get("duration", 5.0)))
-    total_frames = 1 if preview_only else max(15, round(duration * eff_fps))
+    duration = max(0.05, float(scene.get("audio_duration_sec") or scene.get("duration") or 0.05))
+    total_frames = 1 if preview_only else max(1, round(duration * eff_fps))
     spec = FORMAT_SPECS.get(format_ratio, FORMAT_SPECS["9:16"])
     canvas_w = spec.get("width", VIDEO_WIDTH)
     canvas_h = spec.get("height", VIDEO_HEIGHT)
@@ -1464,7 +1501,7 @@ def render_web_generative_frames(
             eff_p = 1.0 if lin_p >= 0.94 else min(1.0, (raw_p ** web_rev_pow) * (1.05 if web_rev_pow < 0.95 else 1.02))
             fx_st = eval_voice_gates(voice_tl, lin_p)
             page.evaluate(
-                "(args) => { if (window.__setStudioProgress) window.__setStudioProgress(args.p, args.t, args.e, args.g, args.w, args.fxl, args.act); }",
+                    "(args) => { if (window.__setStudioProgress) window.__setStudioProgress(args.p, args.t, args.e, args.g, args.w, args.fxl, args.act); if (window.__npSeekLottieProgress) window.__npSeekLottieProgress(args.p); }",
                 {
                     "p": round(eff_p, 5),
                     "t": round(cur_t, 4),
