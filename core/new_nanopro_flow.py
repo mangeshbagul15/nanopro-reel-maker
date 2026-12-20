@@ -1560,8 +1560,14 @@ def _build_html25d_card(title, role, bullets, accent, narr_short):
     ) % {"a": accent, "r": str(role), "t": str(title)[:52], "b": b_html, "n": str(narr_short)}
     return tpl, css, svg
 
-def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[str, Any]], viral_context: Any = None) -> None:
+def _apply_plan_to_scenes(
+    scenes: List[Dict[str, Any]],
+    plan: Sequence[Mapping[str, Any]],
+    viral_context: Mapping[str, Any] | None = None,
+) -> None:
     """Overwrite each scene's on-screen text, narration and duration from the AI plan."""
+    # Normalize once in this scope so every scene reads the explicit flow context.
+    context = dict(viral_context) if isinstance(viral_context, Mapping) else {}
     prev_vmode = ""
     used_plugin_renderers: set[str] = set()
     for idx, scene in enumerate(scenes):
@@ -1677,9 +1683,8 @@ def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[s
         # Re-measure the estimate from the resolved narration so scenes get varied timing.
         words = len([w for w in str(scene.get("narration") or "").split() if any(ch.isalnum() for ch in w)])
         scene["duration"] = round(max(2.0, words / 2.4), 2)
-        # HTML 2.5D: generate per-scene HTML
-        # _h25d_active is passed via viral_context parameter (None-safe)
-        _h25d_active = str((viral_context or {}).get("html25d_mode") or "") if viral_context else ""
+        # HTML 2.5D: generate per-scene HTML from the normalized flow context.
+        _h25d_active = str(context.get("html25d_mode") or "")
         _entry_vd    = entry.get("visual_data") if isinstance(entry.get("visual_data"), dict) else {}
         _ai_html     = str(_entry_vd.get("html") or entry.get("html") or "").strip()
         _entry_vm    = str(data.get("visual_mode") or entry.get("visual_mode") or "").strip()

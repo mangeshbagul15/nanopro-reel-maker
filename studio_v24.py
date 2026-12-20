@@ -83,7 +83,7 @@ MANIFEST_COMPACT_PATH = BASE_DIR / "assets" / "manifest_runtime.json"
 CONFIG_PATH = BASE_DIR / "config.json"
 CHECKPOINT_DIR = BASE_DIR / "cache" / "studio_checkpoints"
 DEFAULT_BRAND_WATERMARK = "@MangeshDataAI"
-APP_VERSION = "2.5.0"
+APP_VERSION = "2.5.1"
 APP_EDITION = "Enterprise"
 
 # Streamlit reruns the script only after a callback returns.  Final reel
