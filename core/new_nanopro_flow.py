@@ -1560,7 +1560,7 @@ def _build_html25d_card(title, role, bullets, accent, narr_short):
     ) % {"a": accent, "r": str(role), "t": str(title)[:52], "b": b_html, "n": str(narr_short)}
     return tpl, css, svg
 
-def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[str, Any]]) -> None:
+def _apply_plan_to_scenes(scenes: List[Dict[str, Any]], plan: Sequence[Mapping[str, Any]], viral_context: Any = None) -> None:
     """Overwrite each scene's on-screen text, narration and duration from the AI plan."""
     prev_vmode = ""
     used_plugin_renderers: set[str] = set()
@@ -2663,7 +2663,7 @@ def generate_new_timeline(
         "scenes": scenes,
     }
     if plan:
-        _apply_plan_to_scenes(scenes, plan)
+        _apply_plan_to_scenes(scenes, plan, viral_context=viral_context)
     else:
         _apply_dynamic_narration(
             scenes, text, domain_label, voice, notes, structure=intent_structure,
