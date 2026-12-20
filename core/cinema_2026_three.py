@@ -1183,4 +1183,62 @@ def build_three_cinema_html(
     }
     for k, v in repls.items():
         doc = doc.replace(k, v)
+    # Keep the AI-authored scene package as the single source of truth for the
+    # UI preview and the final MP4. The WebGL world remains the camera/light/
+    # depth stage, while the generated HTML/CSS/SVG/Lottie is mounted as a
+    # perspective plane above it instead of being discarded by the 3D route.
+    artifact_html = str(vd.get("html") or vd.get("web_code") or "").strip()
+    artifact_css = str(vd.get("css") or "").strip()
+    artifact_svg = str(vd.get("svg") or vd.get("svg_code") or "").strip()
+    artifact_lottie = vd.get("lottie")
+    if not artifact_lottie and isinstance(scene.get("html_card_data"), dict):
+        artifact_lottie = scene["html_card_data"].get("lottie")
+    if artifact_html or artifact_css or artifact_svg or isinstance(artifact_lottie, (dict, list)):
+        overlay = [
+            '<style data-nanopro-artifact-style>',
+            '#npArtifactPlane{position:absolute;left:7%;right:7%;top:15%;height:53%;z-index:4;perspective:1400px;pointer-events:none;overflow:visible}',
+            '#npArtifactCard{position:absolute;inset:4%;overflow:hidden;border-radius:28px;transform-style:preserve-3d;transform:rotateX(5deg) rotateY(-4deg) translateZ(24px);background:rgba(7,15,31,.34);border:1px solid rgba(148,163,184,.26);box-shadow:0 30px 80px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.14);backdrop-filter:blur(3px);transition:transform .12s linear,opacity .12s linear}',
+            '#npArtifactCard>*{max-width:100%!important}',
+            '#npArtifactCard svg{filter:drop-shadow(0 10px 20px rgba(0,0,0,.28));}',
+            '#npArtifactSvg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;opacity:.42;mix-blend-mode:screen}',
+            '#npArtifactSvg svg{width:100%;height:100%;}',
+            '#npArtifactLottie{position:absolute;right:4%;bottom:4%;width:30%;height:24%;opacity:.9;filter:drop-shadow(0 0 18px rgba(56,189,248,.42));}',
+            '#npArtifactLottie svg{width:100%;height:100%;}',
+            '</style>',
+            '<div id="npArtifactPlane"><div id="npArtifactCard">',
+        ]
+        if artifact_html:
+            overlay.append(artifact_html)
+        if artifact_svg and "<svg" not in artifact_html.lower():
+            overlay.append(f'<div id="npArtifactSvg">{artifact_svg}</div>')
+        if isinstance(artifact_lottie, (dict, list)):
+            overlay.append('<div id="npArtifactLottie"></div>')
+        overlay.append('</div></div>')
+        if artifact_css:
+            overlay.append(f'<style data-nanopro-artifact-css>{artifact_css}</style>')
+        if isinstance(artifact_lottie, (dict, list)):
+            runtime_path = _CANVAS_DIR / "lottie.min.js"
+            try:
+                runtime = runtime_path.read_text(encoding="utf-8")
+            except OSError:
+                runtime = ""
+            overlay.extend([
+                f'<script data-nanopro-lottie-runtime>{runtime}</script>',
+                f'<script type="application/json" id="npArtifactLottieData">{json.dumps(artifact_lottie, ensure_ascii=False)}</script>',
+            ])
+        overlay.append('''<script data-nanopro-artifact-sync>(function(){
+const plane=document.getElementById('npArtifactPlane'), card=document.getElementById('npArtifactCard');
+const lottieHost=document.getElementById('npArtifactLottie'), raw=document.getElementById('npArtifactLottieData');
+let player=null;
+try{ if(lottieHost&&raw&&window.bodymovin){ player=bodymovin.loadAnimation({container:lottieHost,renderer:'svg',loop:false,autoplay:false,animationData:JSON.parse(raw.textContent||'{}'),rendererSettings:{preserveAspectRatio:'xMidYMid meet'}}); } }catch(e){}
+const original=window.__setStudioProgress;
+window.__setStudioProgress=function(p,t){
+  const q=Math.max(0,Math.min(1,Number(p)||0)), sway=Math.sin(q*Math.PI*2)*3;
+  if(plane){ plane.style.opacity=String(Math.min(1,Math.max(0,(q+.10)*1.25))); plane.style.transform='translateY('+(Math.sin(q*Math.PI)*10)+'px)'; }
+  if(card){ card.style.transform='rotateX('+(5+sway*.35)+'deg) rotateY('+(-4+sway*.55)+'deg) translateZ('+(24+q*16)+'px)'; }
+  if(player){ const a=Number(player.firstFrame||0), b=Number(player.totalFrames||player.getDuration(true)*30||1); player.goToAndStop(a+(b-a)*q,true); }
+  if(typeof original==='function') original(p,t);
+};
+})();</script>''')
+        doc = doc.replace('</body>', ''.join(overlay) + '</body>', 1)
     return doc

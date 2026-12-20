@@ -1918,7 +1918,7 @@ https://github.com/rough-stuff/rough"""
                 "GIF/APNG frames follow scene time; the final reel still uses NanoPro's scene animation and transitions.\n\n"
                 "**Canva:** export artwork as PNG or SVG. **HTML5/CSS:** NanoPro renders its vetted local card templates; public repository scripts are not executed. "
                 "**WebGL/WebGPU:** rendering technologies, not image-file types; 3D model files use the supported 3D preview path. "
-                "**Lottie:** `.json`/`.lottie` animation playback is not wired into this renderer yet.\n\n"
+                "**Lottie:** `.json` animation artifacts are mounted in the cinematic scene stage and synchronized to scene progress; SVG fallback remains available when a runtime or asset is unavailable.\n\n"
                 "**Needs conversion before use as card art:** EPS, Illustrator AI, CorelDRAW CDR, Affinity Designer, DXF/DWG, WMF and EMF. Export these to SVG or PNG. "
                 "OTF/TTF/WOFF2 are typefaces, not artwork; this GitHub visual picker does not import repository fonts. Configure local OTF/TTF fonts in NanoPro's font assets."
             )
