@@ -5920,7 +5920,21 @@ def _render_banking_three_frames(
             tone="auto_2026_director",
             progress_callback=progress_callback,
         )
-    except Exception:
+    except Exception as exc:
+        # Never hide a broken Enterprise cinema render by silently switching to
+        # the basic HTML card route: that produced the exact flat gallery the
+        # studio UI was showing. Legacy scenes may still use the old fallback,
+        # but artifact-backed v2.5 scenes must fail loudly with the real cause.
+        visual_mode = str(vd.get("visual_mode") or scene.get("visual_mode") or "").lower()
+        renderer_mode = str(vd.get("studio_renderer_mode") or scene.get("studio_renderer_mode") or "").lower()
+        enterprise_scene = (
+            renderer_mode in {"html25d", "cinematic_3d", "webgl"}
+            or visual_mode.startswith("html25d")
+            or bool(str(vd.get("html") or vd.get("web_code") or vd.get("css") or vd.get("svg") or "").strip())
+        )
+        print(f"[Enterprise Cinema] scene {scene_idx} failed: {type(exc).__name__}: {exc}")
+        if enterprise_scene:
+            raise RuntimeError(f"Enterprise cinematic 3D render failed for scene {scene_idx}: {exc}") from exc
         return None
 
 
