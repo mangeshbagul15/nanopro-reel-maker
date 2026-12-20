@@ -1515,13 +1515,34 @@ _STYLE_LEAK_RE = re.compile(
 
 
 
-def _build_html25d_card(title, role, bullets, accent, narr_short, code_lines=None):
-    """Build a balanced, scene-specific HTML 2.5D card from AI content.
+def _html25d_layout(scene_intent: str, visual_grammar: str, index: int = 0) -> str:
+    """Choose a distinct 2.5D composition so no two scenes share one template."""
+    grammar = str(visual_grammar or "").strip().lower()
+    intent = str(scene_intent or "").strip().lower()
+    if grammar in ("comparison", "table") or any(k in intent for k in ("comparison", "transformation")):
+        return "compare"
+    if grammar == "timeline" or "timeline" in intent:
+        return "timeline"
+    if grammar == "metric" or any(k in intent for k in ("metric", "optimization")):
+        return "metrics"
+    if grammar in ("architecture", "flow", "spatial", "native") or "architecture" in intent:
+        return "pipeline"
+    return ("pipeline", "timeline", "compare", "metrics")[index % 4]
 
-    The AI supplies the semantic title, bullets and narration; this reusable
-    shell turns them into a visual stage rather than a mostly-empty title card.
+
+def _build_html25d_card(title, role, bullets, accent, narr_short, code_lines=None, layout="pipeline"):
+    """Build a scene-specific HTML 2.5D card from AI content.
+
+    The AI supplies the semantic title, bullets and narration; this shell turns
+    them into one of several distinct compositions (pipeline / timeline /
+    compare / metrics) so neighbouring scenes and different topics never render
+    the exact same template.
     """
     from html import escape as _html_escape
+
+    layout = str(layout or "pipeline").strip().lower()
+    if layout not in ("pipeline", "timeline", "compare", "metrics"):
+        layout = "pipeline"
 
     labels = []
     for value in list(bullets or [])[:3]:
@@ -1563,6 +1584,78 @@ def _build_html25d_card(title, role, bullets, accent, narr_short, code_lines=Non
         for i, label in enumerate(labels)
     )
 
+    layout_label = {
+        "pipeline": "TOPIC FLOW · LIVE FOCUS",
+        "timeline": "SEQUENCE · STEP BY STEP",
+        "compare": "SIDE BY SIDE",
+        "metrics": "KEY METRICS · LIVE",
+    }.get(layout, "TOPIC FLOW · LIVE FOCUS")
+    if layout == "timeline":
+        stage_inner = (
+            "<div class='stage-label'>" + layout_label + "</div>"
+            "<div class='tl-rail'></div><div class='tl-steps'>"
+            + "".join(
+                "<div class='tl-step' data-stage='%d'><span class='tl-dot'>%d</span>"
+                "<span class='tl-label'>%s</span></div>" % (i + 1, i + 1, _html_escape(label))
+                for i, label in enumerate(labels)
+            )
+            + "</div>"
+        )
+        layout_css = (
+            ".stage-timeline .tl-steps{position:relative;display:flex;flex-direction:column;gap:14px;padding-left:8px}"
+            ".stage-timeline .tl-rail{position:absolute;left:34px;top:58px;bottom:16px;width:3px;background:linear-gradient(180deg,ACCENT33,ACCENT,#e0f2fe)}"
+            ".stage-timeline .tl-step{position:relative;display:flex;align-items:center;gap:16px;padding:14px 16px;border:1px solid ACCENT66;border-radius:16px;background:linear-gradient(160deg,ACCENT20,rgba(15,23,42,.88));opacity:.34;transform:translateX(16px)}"
+            ".stage-timeline .tl-step.active{opacity:1;transform:translateX(0)}"
+            ".stage-timeline .tl-dot{width:30px;height:30px;flex:0 0 30px;border-radius:50%;display:grid;place-items:center;background:ACCENT22;border:1px solid ACCENT;color:#f8fafc;font-size:12px;font-weight:800}"
+            ".stage-timeline .tl-label{font-weight:800;font-size:17px;line-height:1.15}"
+        )
+    elif layout == "compare":
+        stage_inner = (
+            "<div class='stage-label'>" + layout_label + "</div>"
+            "<div class='cmp-grid'>"
+            "<div class='cmp-col' data-stage='1'><span class='cmp-tag'>A</span><span class='cmp-label'>"
+            + _html_escape(labels[0]) + "</span></div>"
+            "<div class='cmp-vs'>VS</div>"
+            "<div class='cmp-col' data-stage='2'><span class='cmp-tag'>B</span><span class='cmp-label'>"
+            + _html_escape(labels[1]) + "</span></div>"
+            "</div>"
+        )
+        layout_css = (
+            ".stage-compare .cmp-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center}"
+            ".stage-compare .cmp-col{min-height:150px;padding:18px;border:1px solid ACCENT66;border-radius:18px;background:linear-gradient(160deg,ACCENT20,rgba(15,23,42,.88));display:flex;flex-direction:column;gap:8px;justify-content:center;opacity:.34;transform:translateY(16px)}"
+            ".stage-compare .cmp-col.active{opacity:1;transform:translateY(0)}"
+            ".stage-compare .cmp-tag{color:ACCENT;font-size:12px;letter-spacing:2px}"
+            ".stage-compare .cmp-label{font-weight:800;font-size:19px;line-height:1.15;overflow-wrap:anywhere}"
+            ".stage-compare .cmp-vs{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:1px solid ACCENT;color:#e0f2fe;font-weight:900;background:ACCENT18}"
+        )
+    elif layout == "metrics":
+        stage_inner = (
+            "<div class='stage-label'>" + layout_label + "</div>"
+            "<div class='mt-grid'>"
+            + "".join(
+                "<div class='mt-tile' data-stage='%d'><span class='mt-label'>%s</span>"
+                "<span class='mt-bar'><i></i></span></div>" % (i + 1, _html_escape(label))
+                for i, label in enumerate(labels)
+            )
+            + "</div>"
+        )
+        layout_css = (
+            ".stage-metrics .mt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}"
+            ".stage-metrics .mt-tile{padding:18px 16px;border:1px solid ACCENT66;border-radius:16px;background:linear-gradient(160deg,ACCENT20,rgba(15,23,42,.88));display:flex;flex-direction:column;gap:14px;opacity:.34;transform:translateY(14px)}"
+            ".stage-metrics .mt-tile.active{opacity:1;transform:translateY(0)}"
+            ".stage-metrics .mt-label{font-weight:800;font-size:16px;line-height:1.15;overflow-wrap:anywhere}"
+            ".stage-metrics .mt-bar{height:8px;border-radius:999px;background:rgba(148,163,184,.2);overflow:hidden}"
+            ".stage-metrics .mt-bar i{display:block;height:100%;width:calc(30% + (var(--stage-p,0) * 70%));background:linear-gradient(90deg,ACCENT,#e0f2fe)}"
+        )
+    else:
+        stage_inner = (
+            "<div class='stage-label'>" + layout_label + "</div>"
+            "<div class='flow-line'></div><div class='packet'></div>"
+            "<div class='flow-nodes'>" + node_html + "</div>"
+        )
+        layout_css = ""
+    layout_css = layout_css.replace("ACCENT", accent)
+
     css = f"""
 *{{box-sizing:border-box;margin:0;padding:0}}
 html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8fafc;font-family:'Noto Sans Devanagari',Inter,system-ui,sans-serif}}
@@ -1597,6 +1690,7 @@ html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8
  .code-tabs span{{padding:4px 7px;border-radius:5px;background:rgba(56,189,248,.12);color:{accent}}}
  .code-lines{{padding:9px 13px;color:#a7f3d0;font-size:10px;line-height:1.55;white-space:pre-wrap;overflow:hidden}}
  .code-lines .tag{{color:#7dd3fc}} .code-lines .attr{{color:#fbbf24}} .code-lines .value{{color:#c4b5fd}}
+{layout_css}
 """
 
     html_doc = f"""<!DOCTYPE html>
@@ -1604,28 +1698,29 @@ html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8
 <head><meta charset='utf-8'/><style>{css}</style></head><body>
 <div class='card'><div class='top-bar'></div><div class='glow'></div>
 <div class='header'><div class='badge'>{safe_role} · HTML 2.5D</div><div class='wm'>@MangeshDataAI</div></div>
-<div class='eyebrow'>AI-GENERATED SCENE VISUAL</div><div class='title'>{safe_title}</div>
+<div class='eyebrow'>AI-GENERATED SCENE VISUAL · {layout.upper()}</div><div class='title'>{safe_title}</div>
 <div class='narration'>{safe_narr}</div>
-<div class='visual-stage'><div class='stage-label'>TOPIC FLOW · LIVE FOCUS</div><div class='flow-line'></div><div class='packet'></div><div class='flow-nodes'>{node_html}</div></div>
+<div class='visual-stage stage-{layout}'>{stage_inner}</div>
 <div class='code-panel' data-stage='4'><div class='code-tabs'><span>HTML</span><span>CSS</span><span>SVG</span><span>JS</span></div><div class='code-lines'>{_html_escape(code_markup)}</div></div>
-<div class='metrics'><div class='metric'>RENDER<strong>LIVE</strong></div><div class='metric'>NODES<strong>03</strong></div><div class='metric'>MODE<strong>FOCUS</strong></div></div>
+<div class='metrics'><div class='metric'>RENDER<strong>LIVE</strong></div><div class='metric'>LAYOUT<strong>{layout.upper()}</strong></div><div class='metric'>MODE<strong>FOCUS</strong></div></div>
 <div class='caption' data-caption>{safe_narr}</div></div>
 <script>
 window.__setStudioProgress=function(p){{
   p=Math.max(0,Math.min(1,Number(p)||0));
   document.documentElement.style.setProperty('--flow-p',String(p));
+  var energy=Math.max(.2,Math.min(1,Number(arguments[2])||.55));
   var packet=document.querySelector('.packet');
   if(packet){{
-    var energy=Math.max(.2,Math.min(1,Number(arguments[2])||.55));
     packet.style.left=(15 + (70*p)).toFixed(3)+'%';
     packet.style.opacity=String(.35 + (p*.65));
     packet.style.transform='scale('+(.72 + (energy*.55)).toFixed(3)+')';
   }}
-  var nodes=[].slice.call(document.querySelectorAll('.flow-node'));
-  nodes.forEach(function(el,i){{
-    var threshold=(i+1)/(nodes.length+1);
+  var stages=[].slice.call(document.querySelectorAll('[data-stage]'));
+  stages.forEach(function(el,i){{
+    var threshold=(i+1)/(stages.length+1);
     el.classList.toggle('active',p >= threshold);
     el.style.setProperty('--node-p',String(Math.max(0,Math.min(1,(p-threshold+.18)/.18))));
+    el.style.setProperty('--stage-p',String(Math.max(0,Math.min(1,(p-threshold+.18)/.18))));
   }});
   var c=document.querySelector('[data-caption]'); if(c) c.style.opacity=String(.7+.3*Math.min(1,p));
 }};
@@ -1745,15 +1840,17 @@ def _apply_plan_to_scenes(
     prev_vmode = ""
     used_plugin_renderers: set[str] = set()
     # A provider can echo one visual bundle for every scene (its JSON example is
-    # easier to copy than to invent per scene). Detect that up front: when the
-    # AI html repeats, every scene renders from its own topic-specific local
-    # shell instead, so no two scenes show the same card.
-    _ai_bundle_sigs = [
+    # easier to copy than to invent per scene). Count the signatures up front so
+    # only the duplicated scenes fall back to a local shell; every genuinely
+    # unique AI bundle still renders as authored, and the local fallback picks a
+    # distinct composition per scene.
+    from collections import Counter
+
+    _ai_bundle_sig_counts = Counter(
         hashlib.sha1(str(entry.get("html") or "").encode("utf-8")).hexdigest()
         for entry in plan
         if isinstance(entry, Mapping) and str(entry.get("html") or "").strip()
-    ]
-    _ai_bundles_repeat = len(_ai_bundle_sigs) != len(set(_ai_bundle_sigs))
+    )
     for idx, scene in enumerate(scenes):
         entry = plan[idx % len(plan)]
         data = scene.setdefault("visual_data", {})
@@ -1892,8 +1989,9 @@ def _apply_plan_to_scenes(
             _bullets    = _sc_blocks or [w for w in _sc_narr.split() if len(w) > 4][:3]
             _narr_short = (_sc_narr[:60] + "...") if len(_sc_narr) > 60 else _sc_narr
             _sc_code_lines = entry.get("code_lines") if isinstance(entry.get("code_lines"), list) else []
+            _gen_layout = _html25d_layout(scene_intent, visual_grammar, idx)
             _gen_html, _gen_css, _gen_svg = _build_html25d_card(
-                _sc_title, _sc_role, _bullets, _accent, _narr_short, _sc_code_lines
+                _sc_title, _sc_role, _bullets, _accent, _narr_short, _sc_code_lines, layout=_gen_layout
             )
             _ai_css_scene = str(entry.get("css") or "").strip()
             _ai_svg_scene = str(entry.get("svg") or "").strip()
@@ -1901,8 +1999,8 @@ def _apply_plan_to_scenes(
             _ai_html_scene = str(entry.get("html") or "").strip()
             # Hybrid gate: only trust an AI bundle that is genuinely rich
             # (real markup + motion hook + enough CSS or cinematic markers).
-            # Thin or half-formed bundles fall back to the rich local 2.5D/3D
-            # shell instead of rendering a sparse title card.
+            # Thin, half-formed or duplicated bundles fall back to the rich
+            # local 2.5D shell instead of rendering a sparse/repeated card.
             _ai_rich = any(m in _ai_html_scene for m in ("visual-stage", "flow-node", "data-flow", "np-scene", "np-stage"))
             _ai_bundle_ready = bool(
                 _ai_html_scene
@@ -1910,7 +2008,7 @@ def _apply_plan_to_scenes(
                 and ("<section" in _ai_html_scene.lower() or "<div" in _ai_html_scene.lower())
                 and (len(_ai_html_scene) >= 200 or _ai_rich)
                 and (len(_ai_css_scene) >= 120 or _ai_rich)
-                and not _ai_bundles_repeat
+                and _ai_bundle_sig_counts.get(hashlib.sha1(_ai_html_scene.encode("utf-8")).hexdigest(), 0) <= 1
             )
             if _ai_bundle_ready:
                 _exec_html = _ai_html_scene
@@ -2898,7 +2996,7 @@ def generate_new_timeline(
     # This runs after both plan and fallback paths so it always works
     _html25d_mode_active = str((viral_context or {}).get("html25d_mode") or "").strip()
     if _html25d_mode_active:
-        for _h25d_sc in scenes:
+        for _h25d_i, _h25d_sc in enumerate(scenes):
             _h25d_vd = _h25d_sc.setdefault("visual_data", {})
             # Only generate if not already done by _apply_plan_to_scenes
             if not str(_h25d_vd.get("html") or "").strip():
@@ -2920,7 +3018,12 @@ def generate_new_timeline(
                 _h25d_bullets   = _h25d_blocks or [w for w in _h25d_narr.split() if len(w) > 4][:3]
                 _h25d_narr_sh   = (_h25d_narr[:60] + "...") if len(_h25d_narr) > 60 else _h25d_narr
                 _h25d_html, _h25d_css, _h25d_svg = _build_html25d_card(
-                    _h25d_title, _h25d_role, _h25d_bullets, _h25d_accent, _h25d_narr_sh
+                    _h25d_title, _h25d_role, _h25d_bullets, _h25d_accent, _h25d_narr_sh,
+                    layout=_html25d_layout(
+                        str(_h25d_vd.get("scene_intent") or ""),
+                        str(_h25d_vd.get("visual_grammar") or ""),
+                        _h25d_i,
+                    ),
                 )
                 _h25d_vd["html"]  = _h25d_html
                 _h25d_vd["css"]   = _h25d_css
@@ -2941,7 +3044,7 @@ def generate_new_timeline(
     # The dedicated HTML25D action is authoritative: retain the mode on every
     # scene after all semantic post-processing, with complete code payloads.
     if _html25d_mode_active:
-        for _h25d_sc in scenes:
+        for _h25d_i, _h25d_sc in enumerate(scenes):
             _h25d_vd = _h25d_sc.setdefault("visual_data", {})
             _h25d_vd["visual_mode"] = "html25d"
             _h25d_vd["renderer_mode"] = "html25d"
@@ -2961,6 +3064,11 @@ def generate_new_timeline(
                 _h25d_gen_html, _h25d_gen_css, _h25d_gen_svg = _build_html25d_card(
                     _h25d_title, _h25d_role, _h25d_blocks or _h25d_narr.split()[:3],
                     _h25d_accent, _h25d_narr[:60],
+                    layout=_html25d_layout(
+                        str(_h25d_vd.get("scene_intent") or ""),
+                        str(_h25d_vd.get("visual_grammar") or ""),
+                        _h25d_i,
+                    ),
                 )
                 _h25d_vd["html"] = _h25d_html or _h25d_gen_html
                 _h25d_vd["css"] = _h25d_css or _h25d_gen_css
