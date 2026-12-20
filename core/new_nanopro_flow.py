@@ -1504,6 +1504,10 @@ def _build_html25d_card(title, role, bullets, accent, narr_short):
     safe_title = _html_escape(title_text)
     safe_role = _html_escape(role_text)
     safe_narr = _html_escape(narr_text)
+    code_title = _html_escape(title_text[:30])
+    code_label_a = _html_escape(labels[0][:22])
+    code_label_b = _html_escape(labels[1][:22])
+    code_label_c = _html_escape(labels[2][:22])
 
     node_html = "".join(
         "<div class='flow-node' data-stage='%d'><span class='node-index'>%02d</span>"
@@ -1547,12 +1551,22 @@ html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8
  .metric{{padding:10px 12px;border-radius:14px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.16);color:#cbd5e1;font-size:10px;letter-spacing:1.4px;text-transform:uppercase}}
 .metric strong{{display:block;color:#f8fafc;font-size:17px;letter-spacing:0;text-transform:none;margin-top:5px}}
  .caption{{position:relative;z-index:2;margin-top:14px;padding:12px 16px;border-left:4px solid {accent};border-radius:12px;background:rgba(2,6,23,.62);color:#e2e8f0;font-size:15px;line-height:1.3}}
+ .code-panel{{position:relative;z-index:2;margin-top:14px;border:1px solid rgba(148,163,184,.18);border-radius:14px;background:#050b17;overflow:hidden;font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace}}
+ .code-tabs{{display:flex;gap:8px;padding:9px 12px;border-bottom:1px solid rgba(148,163,184,.15);color:#94a3b8;font-size:10px;letter-spacing:1.5px}}
+ .code-tabs span{{padding:4px 7px;border-radius:5px;background:rgba(56,189,248,.12);color:{accent}}}
+ .code-lines{{padding:9px 13px;color:#a7f3d0;font-size:10px;line-height:1.55;white-space:pre;overflow:hidden}}
+ .code-lines .tag{{color:#7dd3fc}} .code-lines .attr{{color:#fbbf24}} .code-lines .value{{color:#c4b5fd}}
 </style></head><body>
 <div class='card'><div class='top-bar'></div><div class='glow'></div>
 <div class='header'><div class='badge'>{safe_role} · HTML 2.5D</div><div class='wm'>@MangeshDataAI</div></div>
 <div class='eyebrow'>AI-GENERATED SCENE VISUAL</div><div class='title'>{safe_title}</div>
 <div class='narration'>{safe_narr}</div>
 <div class='visual-stage'><div class='stage-label'>TOPIC FLOW · LIVE FOCUS</div><div class='flow-line'></div><div class='packet'></div><div class='flow-nodes'>{node_html}</div></div>
+<div class='code-panel' data-stage='4'><div class='code-tabs'><span>HTML</span><span>CSS</span><span>SVG</span><span>JS</span></div><div class='code-lines'><span class='tag'>&lt;section</span> <span class='attr'>data-topic</span>=<span class='value'>&quot;{code_title}&quot;</span><span class='tag'>&gt;</span>
+  <span class='tag'>&lt;flow-node&gt;</span>{code_label_a} → {code_label_b} → {code_label_c}<span class='tag'>&lt;/flow-node&gt;</span>
+  <span class='value'>.flow-node {{ color: {accent}; }}</span>  <span class='tag'>&lt;svg&gt;</span> <span class='attr'>data-flow</span>=<span class='value'>&quot;live&quot;</span> <span class='tag'>/&gt;</span>
+  <span class='value'>window.__setStudioProgress(p)</span>;
+<span class='tag'>&lt;/section&gt;</span></div></div>
 <div class='metrics'><div class='metric'>RENDER<strong>LIVE</strong></div><div class='metric'>NODES<strong>03</strong></div><div class='metric'>MODE<strong>FOCUS</strong></div></div>
 <div class='caption' data-caption>{safe_narr}</div></div>
 <script>
