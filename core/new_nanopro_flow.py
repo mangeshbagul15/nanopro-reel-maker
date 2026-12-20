@@ -1521,32 +1521,32 @@ def _build_html25d_card(title, role, bullets, accent, narr_short):
 <head><meta charset='utf-8'/><style>
 *{{box-sizing:border-box;margin:0;padding:0}}
 html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8fafc;font-family:'Noto Sans Devanagari',Inter,system-ui,sans-serif}}
-.card{{position:absolute;top:39%;left:50%;transform:translate(-50%,-50%);width:min(88vw,920px);height:min(880px,48vh);min-height:720px;padding:54px 58px 48px;border:1px solid {accent}55;border-radius:30px;background:linear-gradient(145deg,rgba(12,22,40,.98),rgba(24,38,62,.98));box-shadow:0 32px 100px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden}}
+ .card{{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(88vw,920px);height:auto;min-height:0;max-height:calc(100vh - 190px);padding:34px 38px 30px;border:1px solid {accent}55;border-radius:30px;background:linear-gradient(145deg,rgba(12,22,40,.98),rgba(24,38,62,.98));box-shadow:0 32px 100px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden}}
 .card::after{{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent 18%,rgba(255,255,255,.055) 48%,transparent 70%);transform:translateX(-120%);animation:sweep 5s ease-in-out infinite;pointer-events:none}}
 @keyframes sweep{{0%,35%{{transform:translateX(-120%)}}70%,100%{{transform:translateX(120%)}}}}
 .top-bar{{position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,{accent},#e0f2fe,{accent}88)}}
 .glow{{position:absolute;top:-24%;left:-12%;width:72%;height:62%;background:radial-gradient(circle,{accent}2b 0%,transparent 68%);pointer-events:none}}
-.header{{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:18px;margin-bottom:30px}}
-.badge,.wm{{border:1px solid {accent}66;border-radius:999px;padding:9px 16px;font-size:14px;letter-spacing:2px;text-transform:uppercase;white-space:nowrap}}
+ .header{{position:relative;z-index:2;display:flex;justify-content:flex-start;align-items:center;gap:18px;margin-bottom:20px}}
+ .badge,.wm{{border:1px solid {accent}66;border-radius:999px;padding:8px 14px;font-size:12px;letter-spacing:2px;text-transform:uppercase;white-space:nowrap}}
 .badge{{color:{accent};background:{accent}14}}
-.wm{{font-size:13px;letter-spacing:.5px;text-transform:none;color:#dbeafe;background:rgba(15,23,42,.7)}}
-.eyebrow{{position:relative;z-index:2;color:#94a3b8;font-size:15px;letter-spacing:3px;text-transform:uppercase;margin-bottom:16px}}
-.title{{position:relative;z-index:2;font-size:clamp(34px,5.8vw,62px);font-weight:900;line-height:1.08;max-width:100%;overflow-wrap:anywhere;background:linear-gradient(135deg,{accent},#e0f2fe);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:12px}}
-.narration{{position:relative;z-index:2;color:#cbd5e1;font-size:22px;line-height:1.35;max-width:90%;min-height:62px;margin-bottom:28px}}
-.visual-stage{{position:relative;z-index:2;padding:34px 24px 30px;border:1px solid rgba(148,163,184,.2);border-radius:24px;background:linear-gradient(145deg,rgba(8,15,30,.86),rgba(15,31,53,.72));overflow:hidden}}
-.stage-label{{color:#94a3b8;font-size:12px;letter-spacing:3px;text-transform:uppercase;margin-bottom:28px}}
+ .wm{{display:none;font-size:13px;letter-spacing:.5px;text-transform:none;color:#dbeafe;background:rgba(15,23,42,.7)}}
+ .eyebrow{{position:relative;z-index:2;color:#94a3b8;font-size:12px;letter-spacing:3px;text-transform:uppercase;margin-bottom:10px}}
+ .title{{position:relative;z-index:2;font-size:clamp(30px,5.2vw,58px);font-weight:900;line-height:1.08;max-width:100%;overflow-wrap:anywhere;background:linear-gradient(135deg,{accent},#e0f2fe);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px}}
+ .narration{{position:relative;z-index:2;color:#cbd5e1;font-size:18px;line-height:1.3;max-width:94%;min-height:0;margin-bottom:16px}}
+ .visual-stage{{position:relative;z-index:2;padding:22px 18px 20px;border:1px solid rgba(148,163,184,.2);border-radius:24px;background:linear-gradient(145deg,rgba(8,15,30,.86),rgba(15,31,53,.72));overflow:hidden}}
+ .stage-label{{color:#94a3b8;font-size:11px;letter-spacing:3px;text-transform:uppercase;margin-bottom:22px}}
 .flow-line{{position:absolute;left:15%;right:15%;top:132px;height:3px;background:linear-gradient(90deg,{accent}33,{accent},#e0f2fe,{accent}33);box-shadow:0 0 18px {accent}99}}
 .packet{{position:absolute;top:124px;left:15%;width:16px;height:16px;border-radius:50%;background:#f8fafc;box-shadow:0 0 0 6px {accent}33,0 0 24px #fff;animation:packet 3.2s ease-in-out infinite}}
 @keyframes packet{{0%{{left:15%;opacity:.2}}12%{{opacity:1}}88%{{opacity:1}}100%{{left:85%;opacity:.2}}}}
 .flow-nodes{{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:20px}}
-.flow-node{{min-height:132px;padding:20px 16px;border:1px solid {accent}66;border-radius:18px;background:linear-gradient(160deg,{accent}20,rgba(15,23,42,.88));display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;opacity:.32;transform:translateY(18px) scale(.96);transition:all .5s ease;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}}
+ .flow-node{{min-height:104px;padding:16px 13px;border:1px solid {accent}66;border-radius:18px;background:linear-gradient(160deg,{accent}20,rgba(15,23,42,.88));display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;opacity:.32;transform:translateY(18px) scale(.96);transition:all .5s ease;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}}
 .flow-node.active{{opacity:1;transform:translateY(0) scale(1);box-shadow:0 0 30px {accent}22,inset 0 1px 0 rgba(255,255,255,.12)}}
 .node-index{{color:{accent};font-size:13px;letter-spacing:2px}}
-.node-label{{font-weight:800;font-size:20px;line-height:1.15;overflow-wrap:anywhere}}
-.metrics{{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}}
-.metric{{padding:13px 14px;border-radius:14px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.16);color:#cbd5e1;font-size:12px;letter-spacing:1.4px;text-transform:uppercase}}
+ .node-label{{font-weight:800;font-size:16px;line-height:1.15;overflow-wrap:anywhere}}
+ .metrics{{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}}
+ .metric{{padding:10px 12px;border-radius:14px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.16);color:#cbd5e1;font-size:10px;letter-spacing:1.4px;text-transform:uppercase}}
 .metric strong{{display:block;color:#f8fafc;font-size:17px;letter-spacing:0;text-transform:none;margin-top:5px}}
-.caption{{position:relative;z-index:2;margin-top:24px;padding:15px 20px;border-left:4px solid {accent};border-radius:12px;background:rgba(2,6,23,.62);color:#e2e8f0;font-size:17px;line-height:1.35}}
+ .caption{{position:relative;z-index:2;margin-top:14px;padding:12px 16px;border-left:4px solid {accent};border-radius:12px;background:rgba(2,6,23,.62);color:#e2e8f0;font-size:15px;line-height:1.3}}
 </style></head><body>
 <div class='card'><div class='top-bar'></div><div class='glow'></div>
 <div class='header'><div class='badge'>{safe_role} · HTML 2.5D</div><div class='wm'>@MangeshDataAI</div></div>
