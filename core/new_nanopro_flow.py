@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import inspect
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -45,6 +46,30 @@ def get_ai_director_status() -> str:
 def _set_ai_director_status(value: str) -> None:
     global AI_DIRECTOR_LAST_STATUS
     AI_DIRECTOR_LAST_STATUS = str(value or "unknown")[:240]
+
+
+def _plan_token_budget(provider: str, model: str = "") -> int:
+    """Output-token budget for one AI plan response, per provider/model.
+
+    8192 is only the *default* output ceiling of the Gemini/Claude APIs, not a
+    hard limit: Gemini 2.5/3 Flash and Claude Sonnet accept far larger
+    completions, so a single plan can request more and fit richer per-scene
+    html/css/svg/js. Groq's free plan is throttled at ~8k tokens/minute, so its
+    request stays at 8192; OpenRouter free models and Mistral stay conservative
+    too. Override for all providers with NANOPRO_PLAN_MAX_TOKENS.
+    """
+    override = str(os.environ.get("NANOPRO_PLAN_MAX_TOKENS") or "").strip()
+    if override.isdigit():
+        return max(1024, int(override))
+    if provider == "gemini":
+        return 32768
+    if provider == "claude":
+        if "haiku" in model:
+            return 8192
+        if any(tag in model for tag in ("sonnet-4", "sonnet-5", "opus", "sonnet")):
+            return 32768
+        return 16384
+    return 8192
 
 
 def new_export_quality_options(options: Iterable[Tuple[str, str]], profiles: Mapping[str, Mapping[str, Any]]) -> List[Tuple[str, str]]:
@@ -536,7 +561,7 @@ _PACE_CEILING: Dict[str, float] = {
 }
 _SCENE_BOUNDS: Dict[str, Tuple[int, int]] = {
     # HTML 2.5D needs a full AI code bundle per scene, and one plan response
-    # shares a single 8192-token budget. Fewer scenes therefore leave enough
+    # shares one plan-response token budget. Fewer scenes therefore leave enough
     # room for genuinely rich html/css/svg/js per scene instead of thin echoes.
     "ai": (6, 14),
     "short": (6, 9), "smooth": (6, 9), "standard": (7, 11), "deep_dive": (9, 13), "auto": (6, 10),
@@ -589,7 +614,7 @@ def _plan_scene_count(text: str, notes: str, duration_mode: str, terms: Sequence
     """Choose a dynamic scene count from topic depth, director notes and pacing mode.
 
     Fewer, denser scenes keep short-form pacing while leaving each scene enough
-    of the shared 8192-token plan budget to carry a full AI html/css/svg/js card.
+    of the shared plan-response token budget to carry a full AI html/css/svg/js card.
     Simple focused topics stay compact (5-8 rapid scenes), while multi-concept
     architecture topics expand cleanly (9-13 rapid scenes).
     """
@@ -805,7 +830,7 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                     res = client.models.generate_content(
                         model=model,
                         contents=prompt,
-                        config={"response_mime_type": "application/json", "max_output_tokens": 8192},
+                        config={"response_mime_type": "application/json", "max_output_tokens": _plan_token_budget("gemini", model)},
                     )
                     text = (getattr(res, "text", "") or "").strip()
                     if text and _valid_scene_plan_response(text, expected_count):
@@ -830,7 +855,7 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                         "model": model,
                         "messages": [{"role": "user", "content": prompt}],
                         "temperature": float(temperature),
-                        "max_completion_tokens": 8192,
+                        "max_completion_tokens": _plan_token_budget("groq", model),
                         "timeout": 30,
                         "response_format": {"type": "json_object"},
                     }
@@ -863,7 +888,7 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                             },
                             json={
                                 "model": cmodel,
-                                "max_tokens": 8192,
+                                "max_tokens": _plan_token_budget("claude", cmodel),
                                 "temperature": float(temperature),
                                 "messages": [{"role": "user", "content": prompt + "\n\nReturn ONLY raw JSON."}],
                             },
@@ -900,7 +925,7 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                             "model": om,
                             "messages": [{"role": "user", "content": prompt}],
                             "temperature": float(temperature),
-                            "max_tokens": 8192,
+                            "max_tokens": _plan_token_budget("openrouter", om),
                         },
                         timeout=30,
                     )
@@ -933,7 +958,7 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                             "model": mm,
                             "messages": [{"role": "user", "content": prompt}],
                             "temperature": float(temperature),
-                            "max_tokens": 8192,
+                            "max_tokens": _plan_token_budget("mistral", mm),
                             "response_format": {"type": "json_object"},
                         },
                         timeout=30,
@@ -1127,8 +1152,8 @@ def _llm_plan_scenes(
     # The same authoritative model list, routing policy and JSON contract are
     # prepended once here and passed unchanged to Gemini/Groq/Claude/etc.
     prompt = provider_neutral_director_prompt(prompt)
-    # Full per-scene HTML documents are a poor fit for the single 8192-token
-    # plan response. Use a small JSON contract in HTML25D mode, then build each
+    # Full per-scene HTML documents are a poor fit for a single plan response.
+    # Use a small JSON contract in HTML25D mode, then build each
     # complete card locally from the returned topic-specific title/blocks/voice.
     if str((viral_context or {}).get("html25d_mode") or "").strip():
         prompt = provider_neutral_director_prompt(
