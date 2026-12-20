@@ -1391,7 +1391,9 @@ def render_web_generative_frames(
     world = resolve_studio_world(art_style=art_style, tone=effective_tone, visual_data=visual_data, topic=topic_seed)
     web_rev_pow = float(t_prof.get("reveal_power", 0.96))
 
-    raw_html = str(visual_data.get("html") or visual_data.get("web_code") or "").strip()
+    # The five-tab editor writes html_card_data first; keep visual_data only as
+    # the compatibility fallback for older blueprints.
+    raw_html = str(card_data.get("html") or visual_data.get("html") or visual_data.get("web_code") or "").strip()
     fallback_html = _build_default_webgl_html(
         scene, world, canvas_w, canvas_h, watermark, scene_idx=scene_idx, total_scenes=total_scenes
     )

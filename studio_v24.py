@@ -2659,14 +2659,14 @@ with center:
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
 html,body{{width:100vw;height:100vh;overflow:hidden;
-  font-family:'Inter',system-ui,sans-serif;background:#0f172a}}
+  font-family:'Noto Sans Devanagari','Inter',system-ui,sans-serif;background:#0f172a;line-height:1.42}}
 .card{{
   position:absolute;top:50%;left:50%;
   transform:translate(-50%,-50%);
-  width:min(85vw,920px);max-width:calc(100vw - 32px);min-height:min(600px,50vh);
+  width:min(85vw,920px);max-width:calc(100vw - 2 * clamp(24px,5vw,64px));min-width:0;min-height:min(600px,50vh);
   background:linear-gradient(145deg,rgba(15,23,42,0.95),rgba(30,41,59,0.95));
   border:1px solid rgba(99,179,237,0.3);border-radius:clamp(16px,3vw,32px);
-  padding:clamp(28px,6vw,64px);overflow:hidden;color:#eaf2ff;
+  padding:clamp(28px,6vw,64px);overflow:hidden;color:#eaf2ff;line-height:1.42;
 }}
 .glow{{position:absolute;top:-30%;left:-10%;width:60%;height:60%;
   background:radial-gradient(circle,rgba(96,165,250,0.15) 0%,transparent 70%);
@@ -2676,7 +2676,7 @@ html,body{{width:100vw;height:100vh;overflow:hidden;
   background:linear-gradient(90deg,#38bdf8,#818cf8,#a855f7);border-radius:32px 32px 0 0}}
 .eyebrow{{font-size:clamp(12px,1.7vw,18px);font-weight:600;letter-spacing:clamp(1px,.4vw,4px);text-transform:uppercase;
   color:rgba(148,163,184,0.7);margin-bottom:28px}}
-.title{{font-size:clamp(32px,6vw,64px);font-weight:900;line-height:1.1;max-width:100%;overflow-wrap:anywhere;
+.title{{font-size:clamp(32px,6vw,64px);font-weight:900;line-height:1.1;max-width:100%;overflow-wrap:anywhere;word-break:break-word;hyphens:auto;
   background:linear-gradient(135deg,#93c5fd,#e0f2fe);
   -webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:24px}}
 .subtitle{{font-size:clamp(18px,2.8vw,30px);max-width:100%;overflow-wrap:anywhere;color:rgba(203,213,225,0.7);margin-bottom:clamp(24px,4.5vw,48px)}}
@@ -2787,13 +2787,28 @@ window.__setStudioProgress = function(p, curTime, energy) {{
                     st.success(f"✅ AI-generated HTML for Scene {_ctr_sel_idx+1}: **{_ctr_scene_title}**")
                 else:
                     st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी HTML 2.5D card बनवेल आणि इथे दिसेल.")
-                # Render the HTML card in an iframe
-                _preview_doc = _ctr_scene_html if len(_ctr_scene_html) > 200 else f"""<!DOCTYPE html>
+                # Render the live per-scene source in an iframe. Separate
+                # artifact tabs must affect this preview exactly as they affect
+                # the Playwright source used for the final MP4.
+                _preview_source = _ctr_scene_html
+                if _ctr_scene_css:
+                    _preview_style = f"<style data-nanopro-card-css>{_ctr_scene_css}</style>"
+                    _preview_source = (_preview_source.replace("</head>", _preview_style + "</head>", 1)
+                                       if "</head>" in _preview_source.lower()
+                                       else _preview_style + _preview_source)
+                if _ctr_scene_svg and "<svg" not in _preview_source.lower():
+                    _preview_source += f'<div data-nanopro-svg="1">{_ctr_scene_svg}</div>'
+                if _ctr_scene_lottie:
+                    _preview_source += f'<script type="application/json" data-nanopro-lottie>{json.dumps(_ctr_scene_lottie, ensure_ascii=False)}</script>'
+                _preview_doc = _preview_source if len(_preview_source) > 200 else f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
 <style>*{{box-sizing:border-box;margin:0;padding:0}}
 body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
-  min-height:100vh;font-family:Inter,system-ui,sans-serif}}</style></head>
-<body>{_ctr_scene_html}</body></html>"""
+  min-height:100vh;font-family:'Noto Sans Devanagari',Inter,system-ui,sans-serif;line-height:1.42}}
+*,*::before,*::after{{box-sizing:border-box;max-width:100%}}
+h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:auto}}
+</style></head>
+<body>{_preview_source}</body></html>"""
                 st.components.v1.html(_preview_doc, height=500, scrolling=True)
                 st.caption(f"Live preview · Scene {_ctr_sel_idx+1} · 1080×1920 → scaled")
 
