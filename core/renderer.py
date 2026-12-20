@@ -240,17 +240,18 @@ def render_final_reel(
     # Filter Complex Construction
     filter_parts = []
     # Apply branding at the final video layer so it survives every renderer,
-    # including Pillow/WebGL fallback scenes.  The y-position is below the
-    # top safe zone and the compact box keeps it readable over dark/bright art.
+    # including Pillow/WebGL fallback scenes.  It is pinned to the right edge of
+    # the top safe zone with a compact box so it stays readable over any art.
     brand = str("Projects / @MangeshDataAI" if watermark is None else watermark).strip()
     if brand:
         wm_text = (brand.replace("\\", "\\\\").replace(":", "\\:")
                    .replace("'", "\\'").replace("%", "\\%"))
         font_opt = f"fontfile='{safe_font_ttf}'" if safe_font_ttf else "font='DejaVu Sans'"
+        # Brand watermark pinned to the RIGHT side of the top safe zone.
         filter_parts.append(
             "[0:v]drawtext="
-            f"{font_opt}:text='{wm_text}':fontcolor=white@0.78:"
-            "fontsize=26:x=38:y=232:box=1:boxcolor=black@0.34:boxborderw=8"
+            f"{font_opt}:text='{wm_text}':fontcolor=white@0.86:"
+            "fontsize=30:x=w-tw-40:y=88:box=1:boxcolor=black@0.34:boxborderw=10"
             "[v_brand]"
         )
         branded_video = "[v_brand]"

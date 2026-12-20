@@ -1566,7 +1566,7 @@ def _build_html25d_card(title, role, bullets, accent, narr_short, code_lines=Non
     css = f"""
 *{{box-sizing:border-box;margin:0;padding:0}}
 html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8fafc;font-family:'Noto Sans Devanagari',Inter,system-ui,sans-serif}}
- .card{{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(85vw,920px);height:auto;min-height:0;max-height:calc(100vh - 190px);padding:34px 38px 30px;border:1px solid {accent}55;border-radius:30px;background:linear-gradient(145deg,rgba(12,22,40,.98),rgba(24,38,62,.98));box-shadow:0 32px 100px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden}}
+ .card{{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(85vw,920px);height:auto;min-height:calc(100vh - 320px);max-height:calc(100vh - 120px);display:flex;flex-direction:column;justify-content:center;gap:2px;padding:34px 38px 30px;border:1px solid {accent}55;border-radius:30px;background:linear-gradient(145deg,rgba(12,22,40,.98),rgba(24,38,62,.98));box-shadow:0 32px 100px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden}}
 .card::after{{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent 18%,rgba(255,255,255,.055) 48%,transparent 70%);transform:translateX(-120%);animation:sweep 5s ease-in-out infinite;pointer-events:none}}
 @keyframes sweep{{0%,35%{{transform:translateX(-120%)}}70%,100%{{transform:translateX(120%)}}}}
 .top-bar{{position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,{accent},#e0f2fe,{accent}88)}}

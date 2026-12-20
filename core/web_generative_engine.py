@@ -1444,9 +1444,17 @@ def render_web_generative_frames(
     _visual_html = str(visual_data.get("html") or visual_data.get("web_code") or "").strip()
     raw_html = _card_html or _visual_html
     if _is_html25d:
-        _rich_markers = ("visual-stage", "flow-node", "metrics", "data-caption")
-        _rich_candidates = [_visual_html, _card_html]
-        _rich_html = next((candidate for candidate in _rich_candidates if all(marker in candidate for marker in _rich_markers)), "")
+        # Prefer an AI bundle that carries real full-bleed 2.5D markers
+        # (stage + flow/panel).  Older cached blueprints with a title-only card
+        # fail this test and are rebuilt from the scene's current AI content.
+        _rich_html = ""
+        for candidate in (_visual_html, _card_html):
+            _c = str(candidate or "")
+            _has_stage = ("visual-stage" in _c) or ("np-stage" in _c) or ("np-scene" in _c)
+            _has_flow = ("flow-node" in _c) or ("data-flow" in _c) or ("code-panel" in _c)
+            if _has_stage and _has_flow:
+                _rich_html = _c
+                break
         if _rich_html:
             raw_html = _rich_html
         else:
