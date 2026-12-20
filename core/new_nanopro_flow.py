@@ -1050,11 +1050,12 @@ def _llm_plan_scenes(
         if str(viral_context.get("html25d_mode") or "").strip():
             intent_lines += (
                 "===CRITICAL HTML25D OVERRIDE===\n"
-                "This mode is locked to html25d for every scene. Return concise "
-                "topic-specific scene content plus a bounded technical code_lines "
-                "array; do not emit full HTML documents or CSS/SVG blobs. The app "
-                "generates the complete animated card locally, while code_lines "
-                "show the relevant implementation logic on screen.\n===END OVERRIDE===\n"
+                "This mode is locked to html25d for every scene. Return a compact, "
+                "topic-specific executable visual_code bundle for each scene: HTML "
+                "fragment, CSS, SVG markup, and JavaScript animation hook. Keep each "
+                "bundle self-contained and short; do not return a huge full document. "
+                "NanoPro validates and executes the AI-authored bundle, then captures "
+                "it into the final video.\n===END OVERRIDE===\n"
             )
     if int(variation_run or 0) >= 1:
         v_idx = int(variation_run) - 1
@@ -1140,11 +1141,11 @@ def _llm_plan_scenes(
             + "Return STRICT JSON only with this compact schema: "
             '{"scenes":[{"title":"specific short English title","subtitle":"short gist",'
             '"blocks":["specific label","specific label","specific label"],'
-            '"code_lines":["<section data-topic=...>",".flow-node { ... }","<svg data-flow=live />","window.__setStudioProgress(p);"],'
+            '"visual_code":{"html":"<section data-topic=...>...</section>","css":".flow-node{...}","svg":"<svg>...</svg>","js":"window.__setStudioProgress=function(p){...}"},'
             '"narration":"spoken line","narration_hinglish":"caption line"}]}\n'
-            + "Keep titles, subtitles, blocks and code_lines specific to the topic; keep narration natural, concise, and accurate. "
-            + "code_lines must contain 4 to 8 short implementation lines (HTML/CSS/SVG/JS or the relevant technical syntax), each <= 72 characters. "
-            + "Do not include full documents, markdown fences, extra fields, or commentary."
+            + "Keep titles, subtitles, blocks and visual_code specific to the topic; keep narration natural, concise, and accurate. "
+            + "visual_code must contain compact executable html, css, svg and js strings; HTML must include a window.__setStudioProgress(p) hook, and the bundle must fit within a few hundred characters per field. "
+            + "Do not include markdown fences, full external documents, extra fields, or commentary."
         )
     llm_temp = 0.2 if int(variation_run or 0) <= 0 else min(0.75, 0.45 + 0.08 * ((int(variation_run) - 1) % 4))
     raw_llm = _llm_complete(prompt, temperature=llm_temp) if len(inspect.signature(_llm_complete).parameters) >= 2 else _llm_complete(prompt)
@@ -1265,9 +1266,11 @@ def _llm_plan_scenes(
             semantic_brief = "Show the scene's exact concept and relationships: " + "; ".join(part for part in fallback_parts if part)[:250]
         # Extract html/css/svg from AI response (html25d mode)
         _item_vd = item.get("visual_data") if isinstance(item.get("visual_data"), dict) else {}
-        _ai_html = str(_item_vd.get("html") or item.get("html") or "").strip()
-        _ai_css  = str(_item_vd.get("css")  or item.get("css")  or "").strip()
-        _ai_svg  = str(_item_vd.get("svg")  or item.get("svg")  or "").strip()
+        _visual_code = item.get("visual_code") if isinstance(item.get("visual_code"), Mapping) else {}
+        _ai_html = str(_item_vd.get("html") or _visual_code.get("html") or item.get("html") or "").strip()
+        _ai_css  = str(_item_vd.get("css")  or _visual_code.get("css")  or item.get("css")  or "").strip()
+        _ai_svg  = str(_item_vd.get("svg")  or _visual_code.get("svg")  or item.get("svg")  or "").strip()
+        _ai_js   = str(_item_vd.get("js")   or _visual_code.get("js")   or item.get("js")   or "").strip()
         # If AI returned html, force visual_mode to html25d
         if _ai_html:
             v_mode = "html25d"
@@ -1297,6 +1300,8 @@ def _llm_plan_scenes(
             planned_item["css"] = _ai_css
         if _ai_svg:
             planned_item["svg"] = _ai_svg
+        if _ai_js:
+            planned_item["js"] = _ai_js
         planned.append(planned_item)
     planned = [p for p in planned if p["title"] or p["narration"]]
     mode_low = str(duration_mode).lower()
@@ -1765,18 +1770,37 @@ def _apply_plan_to_scenes(
             _gen_html, _gen_css, _gen_svg = _build_html25d_card(
                 _sc_title, _sc_role, _bullets, _accent, _narr_short, _sc_code_lines
             )
-            # Auto-generated scenes use the reference-style balanced shell for
-            # consistent 9:16 composition.  The AI still controls all semantic
-            # content (title, bullets, narration, role and accent); the editor
-            # can later override this scene's HTML explicitly.
-            data["html"]  = _gen_html
-            data["css"]   = _gen_css
-            data["svg"]   = _gen_svg
+            _ai_css_scene = str(entry.get("css") or "").strip()
+            _ai_svg_scene = str(entry.get("svg") or "").strip()
+            _ai_js_scene = str(entry.get("js") or "").strip()
+            _ai_html_scene = str(entry.get("html") or "").strip()
+            _ai_bundle_ready = bool(
+                _ai_html_scene
+                and "__setStudioProgress" in (_ai_html_scene + _ai_js_scene)
+                and ("<section" in _ai_html_scene.lower() or "<div" in _ai_html_scene.lower())
+            )
+            if _ai_bundle_ready:
+                _exec_html = _ai_html_scene
+                if _ai_css_scene:
+                    _exec_html = f"<style>{_ai_css_scene}</style>" + _exec_html
+                if _ai_js_scene and "__setStudioProgress" not in _ai_html_scene:
+                    _exec_html += f"<script>{_ai_js_scene}</script>"
+                data["html"] = _exec_html
+                data["css"] = ""
+                data["svg"] = _ai_svg_scene
+                data["ai_authored_code"] = True
+            else:
+                # Incomplete provider bundles use the safe local shell; AI
+                # semantic fields still drive every label and code fallback.
+                data["html"] = _gen_html
+                data["css"] = _gen_css
+                data["svg"] = _gen_svg
+                data["ai_authored_code"] = False
             data["visual_mode"] = "html25d"
             scene["html_card_data"] = {
                 "html":  data["html"],
-                "css":   _gen_css,
-                "svg":   _gen_svg,
+                "css":   data.get("css") or "",
+                "svg":   data.get("svg") or "",
                 "title": _sc_title,
                 "badge": _sc_role,
             }
