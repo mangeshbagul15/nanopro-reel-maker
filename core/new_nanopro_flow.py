@@ -1536,10 +1536,10 @@ html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8
  .visual-stage{{position:relative;z-index:2;padding:22px 18px 20px;border:1px solid rgba(148,163,184,.2);border-radius:24px;background:linear-gradient(145deg,rgba(8,15,30,.86),rgba(15,31,53,.72));overflow:hidden}}
  .stage-label{{color:#94a3b8;font-size:11px;letter-spacing:3px;text-transform:uppercase;margin-bottom:22px}}
 .flow-line{{position:absolute;left:15%;right:15%;top:132px;height:3px;background:linear-gradient(90deg,{accent}33,{accent},#e0f2fe,{accent}33);box-shadow:0 0 18px {accent}99}}
-.packet{{position:absolute;top:124px;left:15%;width:16px;height:16px;border-radius:50%;background:#f8fafc;box-shadow:0 0 0 6px {accent}33,0 0 24px #fff;animation:packet 3.2s ease-in-out infinite}}
+ .packet{{position:absolute;top:124px;left:15%;width:16px;height:16px;border-radius:50%;background:#f8fafc;box-shadow:0 0 0 6px {accent}33,0 0 24px #fff}}
 @keyframes packet{{0%{{left:15%;opacity:.2}}12%{{opacity:1}}88%{{opacity:1}}100%{{left:85%;opacity:.2}}}}
 .flow-nodes{{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:20px}}
- .flow-node{{min-height:104px;padding:16px 13px;border:1px solid {accent}66;border-radius:18px;background:linear-gradient(160deg,{accent}20,rgba(15,23,42,.88));display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;opacity:.32;transform:translateY(18px) scale(.96);transition:all .5s ease;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}}
+ .flow-node{{min-height:104px;padding:16px 13px;border:1px solid {accent}66;border-radius:18px;background:linear-gradient(160deg,{accent}20,rgba(15,23,42,.88));display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;opacity:.32;transform:translateY(18px) scale(.96);transition:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}}
 .flow-node.active{{opacity:1;transform:translateY(0) scale(1);box-shadow:0 0 30px {accent}22,inset 0 1px 0 rgba(255,255,255,.12)}}
 .node-index{{color:{accent};font-size:13px;letter-spacing:2px}}
  .node-label{{font-weight:800;font-size:16px;line-height:1.15;overflow-wrap:anywhere}}
@@ -1557,8 +1557,21 @@ html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8
 <div class='caption' data-caption>{safe_narr}</div></div>
 <script>
 window.__setStudioProgress=function(p){{
+  p=Math.max(0,Math.min(1,Number(p)||0));
+  document.documentElement.style.setProperty('--flow-p',String(p));
+  var packet=document.querySelector('.packet');
+  if(packet){{
+    var energy=Math.max(.2,Math.min(1,Number(arguments[2])||.55));
+    packet.style.left=(15 + (70*p)).toFixed(3)+'%';
+    packet.style.opacity=String(.35 + (p*.65));
+    packet.style.transform='scale('+(.72 + (energy*.55)).toFixed(3)+')';
+  }}
   var nodes=[].slice.call(document.querySelectorAll('.flow-node'));
-  nodes.forEach(function(el,i){{el.classList.toggle('active',p >= (i+1)/(nodes.length+1));}});
+  nodes.forEach(function(el,i){{
+    var threshold=(i+1)/(nodes.length+1);
+    el.classList.toggle('active',p >= threshold);
+    el.style.setProperty('--node-p',String(Math.max(0,Math.min(1,(p-threshold+.18)/.18))));
+  }});
   var c=document.querySelector('[data-caption]'); if(c) c.style.opacity=String(.7+.3*Math.min(1,p));
 }};
 </script></body></html>"""
