@@ -1744,6 +1744,16 @@ def _apply_plan_to_scenes(
     context = dict(viral_context) if isinstance(viral_context, Mapping) else {}
     prev_vmode = ""
     used_plugin_renderers: set[str] = set()
+    # A provider can echo one visual bundle for every scene (its JSON example is
+    # easier to copy than to invent per scene). Detect that up front: when the
+    # AI html repeats, every scene renders from its own topic-specific local
+    # shell instead, so no two scenes show the same card.
+    _ai_bundle_sigs = [
+        hashlib.sha1(str(entry.get("html") or "").encode("utf-8")).hexdigest()
+        for entry in plan
+        if isinstance(entry, Mapping) and str(entry.get("html") or "").strip()
+    ]
+    _ai_bundles_repeat = len(_ai_bundle_sigs) != len(set(_ai_bundle_sigs))
     for idx, scene in enumerate(scenes):
         entry = plan[idx % len(plan)]
         data = scene.setdefault("visual_data", {})
@@ -1900,6 +1910,7 @@ def _apply_plan_to_scenes(
                 and ("<section" in _ai_html_scene.lower() or "<div" in _ai_html_scene.lower())
                 and (len(_ai_html_scene) >= 200 or _ai_rich)
                 and (len(_ai_css_scene) >= 120 or _ai_rich)
+                and not _ai_bundles_repeat
             )
             if _ai_bundle_ready:
                 _exec_html = _ai_html_scene
