@@ -1146,6 +1146,51 @@ img,svg,canvas,video{{max-width:100%!important;height:auto;}}
     # Runtime safe-zone rules must come last so AI-authored CSS cannot restore
     # fixed-width overflow on a smaller cloud viewport.
     safe_css += responsive_css
+    # Mount an AI/HTML scene inside a full-frame stage so a short authored card
+    # stretches to fill the 9:16 canvas instead of floating at the top with a
+    # large empty area beneath it.
+    pad = max(24, int(width * .055))
+    fit_css = (
+        f"html,body{{margin:0;padding:0;width:{width}px;height:{height}px;overflow:hidden;"
+        f"background:#070B16;color:#F8FAFC;font-family:'Noto Sans Devanagari',Inter,'Segoe UI',system-ui,sans-serif;line-height:1.42;box-sizing:border-box;}}"
+        f"[data-nanopro-fit]{{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:stretch;"
+        f"padding:{pad}px {pad}px {sub_safe}px;box-sizing:border-box;overflow:hidden;}}"
+        f"[data-nanopro-fit]>*{{width:100%;max-width:100%;min-height:100%;box-sizing:border-box;}}"
+    )
+    fit_script = """<script data-nanopro-fit>
+(function(){
+  var stage=document.querySelector('[data-nanopro-fit]'); if(!stage) return;
+  function fit(){
+    var child=stage.firstElementChild; if(!child) return;
+    var cs=getComputedStyle(child);
+    if(cs.display==='block'){
+      child.style.display='flex'; child.style.flexDirection='column';
+      child.style.justifyContent='center'; child.style.alignItems='stretch';
+    } else if(cs.display==='grid'){
+      child.style.alignContent='center';
+    } else if(cs.justifyContent==='normal'||cs.justifyContent==='flex-start'){
+      child.style.justifyContent='center';
+    }
+  }
+  fit(); window.addEventListener('resize',fit); setTimeout(fit,150); setTimeout(fit,500);
+})();
+</script>"""
+    doc_fit_script = """<script data-nanopro-fit-doc>
+(function(){
+  function fit(){
+    var body=document.body; if(!body) return;
+    var child=body.firstElementChild; if(!child) return;
+    var ccs=getComputedStyle(child);
+    if(ccs.position==='absolute'||ccs.position==='fixed') return;
+    if(child.getBoundingClientRect().height >= window.innerHeight - 40) return;
+    var bcs=getComputedStyle(body);
+    body.style.display='flex'; body.style.flexDirection='column';
+    body.style.justifyContent='center'; body.style.minHeight='100vh';
+    child.style.minHeight=(window.innerHeight - (parseFloat(bcs.paddingTop)||0) - (parseFloat(bcs.paddingBottom)||0))+'px';
+  }
+  fit(); window.addEventListener('resize',fit); setTimeout(fit,150); setTimeout(fit,500);
+})();
+</script>"""
     if "<html" in txt.lower():
         out = txt.replace("</head>", _STUDIO_HELPER_SCRIPT + safe_css + "</head>", 1) if "</head>" in txt else (_STUDIO_HELPER_SCRIPT + safe_css + txt)
         if artifact_markup and "</body>" in out:
@@ -1162,7 +1207,7 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
     el.style.transform=`translateY(${(1-vis)*22}px) scale(${0.95+0.05*vis})`;
   });
 };</script></body>"""
-            out = out.replace("</body>", hud + hook)
+            out = out.replace("</body>", hud + doc_fit_script + hook)
         else:
             wrap_fn = """<script>
 (function(){
@@ -1173,14 +1218,17 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
   };
 })();
 </script>"""
-            out = out.replace("</body>", hud + wrap_fn + "</body>") if "</body>" in out else (out + hud + wrap_fn)
+            out = out.replace("</body>", hud + doc_fit_script + wrap_fn + "</body>") if "</body>" in out else (out + hud + doc_fit_script + wrap_fn)
         return out
 
+    # Mount an AI/HTML fragment inside a full-frame stage so a short authored
+    # card stretches to fill the 9:16 canvas instead of floating at the top with
+    # a large empty area beneath it.
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
 {_STUDIO_HELPER_SCRIPT}{safe_css}
-<style>html,body{{margin:0;padding:106px 56px {sub_safe}px;width:{width}px;height:{height}px;overflow:hidden;background:#070B16;color:#F8FAFC;font-family:'Noto Sans Devanagari',Inter,'Segoe UI',sans-serif;line-height:1.42;box-sizing:border-box;}}</style>
-</head><body>{hud}{txt}{artifact_markup}{lottie_runtime}
+<style>{fit_css}</style>
+</head><body>{hud}<div data-nanopro-fit>{txt}</div>{artifact_markup}{lottie_runtime}
 <script>
 window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy){{
   if(window.__npUpdateHud) window.__npUpdateHud(p,curTime,energy);
@@ -1190,7 +1238,7 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
     el.style.opacity=p>=th?1:Math.max(0,(p-th+0.18)/0.18);
   }});
 }};
-</script></body></html>"""
+</script>{fit_script}</body></html>"""
 
 
 def capture_studio_playwright_frames(
