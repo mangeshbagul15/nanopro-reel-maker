@@ -5881,28 +5881,28 @@ def _render_banking_three_frames(
         universal_canvas = vd.get("layout") in TOPIC_CANVAS_LAYOUTS
         generic_blocks = [str((b.get("label") if isinstance(b, dict) else b) or "") for b in (vd.get("blocks") or [])]
         generic_blocks = [x for x in generic_blocks if x]
-        generic_title = str(vd.get("title") or "DATA FLOW")
+        generic_title = str(vd.get("title") or "")
         topic_text = " ".join(str(vd.get("topic") or "").split())
         title_words = [w for w in re.split(r"\s+", generic_title.strip()) if w]
         split_at = max(1, len(title_words) // 2)
-        title_white = " ".join(title_words[:split_at])[:22] or "DATA"
-        title_accent = " ".join(title_words[split_at:])[:22] or "FLOW"
+        title_white = " ".join(title_words[:split_at])[:22]
+        title_accent = " ".join(title_words[split_at:])[:22]
         topic_kicker = f"TOPIC · {topic_text[:42]}" if topic_text and scene_idx == 1 else None
         state_vd.update({
             "style_key": "banking_reference_world",
             "stage_kind": stage_kind,
             "accent_color": ["cyan", "purple", "mint", "amber"][max(0, scene_idx - 1) % 4],
-            "kicker": topic_kicker or ("UNIVERSAL DATA ENGINEER · LIVE FLOW" if universal_canvas else "BANKING DATA ENGINEERING · LIVE ETL"),
+            "kicker": topic_kicker or str(vd.get("kicker") or ""),
             "headline_white": title_white,
             "headline_accent": title_accent,
-            "left_label": (generic_blocks[0][:22] if universal_canvas and len(generic_blocks) > 0 else left_label),
-            "mid_label": (generic_blocks[1][:22] if universal_canvas and len(generic_blocks) > 1 else mid_label),
-            "right_label": (generic_blocks[2][:22] if universal_canvas and len(generic_blocks) > 2 else right_label),
-            "fault_label": str(vd.get("motion_profile") or "VALIDATION GATE").replace("_", " ").upper(),
+            "left_label": (generic_blocks[0][:22] if universal_canvas and len(generic_blocks) > 0 else str(vd.get("left_label") or "")),
+            "mid_label": (generic_blocks[1][:22] if universal_canvas and len(generic_blocks) > 1 else str(vd.get("mid_label") or "")),
+            "right_label": (generic_blocks[2][:22] if universal_canvas and len(generic_blocks) > 2 else str(vd.get("right_label") or "")),
+            "fault_label": str(vd.get("fault_label") or "").replace("_", " ").upper(),
             "asset_kind": asset_map.get(profile, "pipeline"),
             "asset_label": asset_map.get(profile, "pipeline").upper(),
             "badge": f"SCENE {scene_idx}/{total_scenes}",
-            "watermark": "NANOPRO · BANKING",
+            "watermark": str(vd.get("watermark") or ""),
             "_scene_idx": scene_idx - 1,
             "_total_scenes": total_scenes,
         })

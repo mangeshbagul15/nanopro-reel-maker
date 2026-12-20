@@ -49,25 +49,10 @@ _THREE_TEMPLATE = """<!DOCTYPE html>
 html,body{width:__W__px;height:__H__px;overflow:hidden;background:__BODY_BG__;color:#F8FAFC;font-family:'Segoe UI',Inter,-apple-system,sans-serif;position:relative}
 #glCv,#hudCv{position:absolute;inset:0;width:100%;height:100%;display:block}
 #hudCv{z-index:3;pointer-events:none}
-.top-hud{position:absolute;top:__TOP_PAD__px;left:__SIDE_PAD__px;right:__SIDE_PAD__px;z-index:10;pointer-events:none;display:flex;flex-direction:column;gap:__GAP__px}
-.segbar{display:grid;grid-template-columns:repeat(__TOT__,1fr);gap:6px;opacity:.88}
-.seg{height:4px;border-radius:99px;background:rgba(255,255,255,.14)}
-.seg.done{background:#10B981}
-.seg.act{background:linear-gradient(90deg,__ACC%,#FFFFFF);box-shadow:0 0 10px __ACC%}
-.wm-row{display:flex;justify-content:space-between;align-items:center}
-.step-pill{padding:5px 14px;border-radius:999px;background:rgba(8,14,28,.76);border:1.3px solid __ACC__88;font:800 __STEP_FS__px Consolas,monospace;letter-spacing:.7px;color:__ACC__;opacity:.94}
-.wmpill{padding:6px 16px;border-radius:999px;background:rgba(8,14,28,.78);border:1.4px solid rgba(255,255,255,.24);font:800 __WM_FS__px 'Segoe UI',sans-serif;letter-spacing:.3px;color:rgba(248,250,252,.94)}
-.kara-wrap{position:absolute;left:__SIDE_PAD__px;right:__SIDE_PAD__px;bottom:__KARA_BOT__px;z-index:12;text-align:center;pointer-events:none}
-.kara{display:inline-block;max-width:92%;padding:10px 22px;border-radius:16px;background:rgba(4,8,18,.72);border:1px solid rgba(255,255,255,.14);font:800 __KARA_FS__px/1.35 'Segoe UI',sans-serif;color:#E2E8F0;text-shadow:0 2px 10px rgba(0,0,0,.9)}
 </style></head>
 <body>
 <canvas id="glCv" width="__W__" height="__H__"></canvas>
 <canvas id="hudCv" width="__W__" height="__H__"></canvas>
-<div class="top-hud">
-  <div class="segbar">__SEGS__</div>
-  <div class="wm-row"><span class="step-pill" id="stepPill">MICROSTEP</span><span class="wmpill">__WM__</span></div>
-</div>
-__KARA_BLOCK__
 <script>__THREE_JS__</script>
 <script>
 (function(){
@@ -76,8 +61,8 @@ const W = __W__, H = __H__;
 const glCv = document.getElementById('glCv');
 const hudCv = document.getElementById('hudCv');
 const hctx = hudCv.getContext('2d');
-const stepPill = document.getElementById('stepPill');
-const kar = document.getElementById('kara');
+const stepPill = null;
+const kar = null;
 
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const lerp = (a,b,t) => a + (b-a)*t;
@@ -573,10 +558,10 @@ if(S.style === 'v33_spline_3d_world' || S.style === 'banking_pastel_etl' || S.st
       const aP = proj(aws.position.clone().add(new THREE.Vector3(0, 0.9, 0)));
       const shP = proj(shield.position);
       labelSpecs = [
-        { x: oP.x, y: oP.y, txt: S.left || 'ORACLE', bg:'rgba(10,25,60,0.92)', bd:'#38BDF8', fg:'#FFFFFF', sc: 1 },
-        { x: shP.x, y: shP.y, txt: S.fault || 'FILE MISSING!', bg:'rgba(127,29,29,0.95)', bd:'#FCA5A5', fg:'#FFFFFF', sc: shPop },
-        { x: sP.x, y: sP.y, txt: '🔒 ' + (S.right || 'SNOWFLAKE'), bg:'rgba(15,23,42,0.92)', bd:'#F59E0B', fg:'#FFFFFF', sc: 1 },
-        { x: aP.x, y: aP.y, txt: '🔒 ' + (S.mid || 'AWS GLUE'), bg:'rgba(15,23,42,0.92)', bd:'#F59E0B', fg:'#FDE68A', sc: 1 },
+        { x: oP.x, y: oP.y, txt: S.left || '', bg:'rgba(10,25,60,0.92)', bd:'#38BDF8', fg:'#FFFFFF', sc: 1 },
+        { x: shP.x, y: shP.y, txt: S.fault || '', bg:'rgba(127,29,29,0.95)', bd:'#FCA5A5', fg:'#FFFFFF', sc: shPop },
+        { x: sP.x, y: sP.y, txt: S.right ? ('🔒 ' + S.right) : '', bg:'rgba(15,23,42,0.92)', bd:'#F59E0B', fg:'#FFFFFF', sc: 1 },
+        { x: aP.x, y: aP.y, txt: S.mid ? ('🔒 ' + S.mid) : '', bg:'rgba(15,23,42,0.92)', bd:'#F59E0B', fg:'#FDE68A', sc: 1 },
       ];
     });
   }
@@ -929,43 +914,6 @@ function drawHud(P, Wp){
 
   if(S.style === 'banking_reference_world') drawBankingAsset(P);
 
-  // Lower component board keeps the vertical reel visually dense and makes the
-  // topic flow readable instead of leaving a large empty lower half.
-  if(S.style === 'banking_reference_world'){
-    const by = H*0.705, bh = H*0.145, bw = W*0.86, bx = (W-bw)*0.5;
-    hctx.save();
-    hctx.globalAlpha = 0.96;
-    hctx.beginPath(); hctx.roundRect(bx, by, bw, bh, 22);
-    hctx.fillStyle = 'rgba(235,246,252,0.92)'; hctx.fill();
-    hctx.strokeStyle = S.acc + 'AA'; hctx.lineWidth = 3; hctx.stroke();
-    hctx.fillStyle = '#12304D'; hctx.font = '900 '+Math.round(W*0.019)+'px Segoe UI';
-    hctx.textAlign = 'left'; hctx.fillText((S.asset_label || 'DATA FLOW').slice(0,24), bx+24, by+34);
-    const labs = [String(S.left||'SOURCE'), String(S.mid||'TRANSFORM'), String(S.right||'TARGET')];
-    const cols = ['#28BEDC','#8A5DE5','#36C39D'];
-    const cy = by + bh*0.62, gap = bw/3;
-    for(let i=0;i<3;i++){
-      const cx = bx + gap*(i+0.5), lift = Math.sin((P*6.283)+i*1.7)*7;
-      const cw = gap*0.72, ch = bh*0.42;
-      hctx.save(); hctx.translate(cx, cy+lift);
-      hctx.beginPath(); hctx.roundRect(-cw/2,-ch/2,cw,ch,14);
-      hctx.fillStyle = '#FFFFFF'; hctx.fill(); hctx.strokeStyle = cols[i]; hctx.lineWidth = 3; hctx.stroke();
-      hctx.fillStyle = cols[i] + '33'; hctx.fillRect(-cw/2+10,-ch/2+10,cw-20,8);
-      hctx.fillStyle = '#183650'; hctx.font = '900 '+Math.round(W*0.017)+'px Segoe UI'; hctx.textAlign='center';
-      hctx.fillText(labs[i].slice(0,18),0,7);
-      hctx.fillStyle = '#6C8298'; hctx.font = '700 '+Math.round(W*0.012)+'px Consolas';
-      hctx.fillText(i===0?'INGEST':(i===1?'VALIDATE':'DELIVER'),0,ch/2-10);
-      hctx.restore();
-      if(i<2){
-        const x0=bx+gap*(i+0.86), x1=bx+gap*(i+1.14), ay=cy;
-        hctx.strokeStyle=cols[i]+'CC'; hctx.lineWidth=5; hctx.beginPath(); hctx.moveTo(x0,ay); hctx.lineTo(x1,ay); hctx.stroke();
-        const q=(P*1.3+i*.31)%1, px=x0+(x1-x0)*q;
-        hctx.fillStyle='#FFFFFF'; hctx.strokeStyle=cols[i]; hctx.lineWidth=3; hctx.beginPath(); hctx.arc(px,ay,8,0,Math.PI*2); hctx.fill(); hctx.stroke();
-        hctx.fillStyle=cols[i]; hctx.beginPath(); hctx.moveTo(x1,ay); hctx.lineTo(x1-14,ay-8); hctx.lineTo(x1-14,ay+8); hctx.closePath(); hctx.fill();
-      }
-    }
-    hctx.restore();
-  }
-
   // V38 Radiating 45-Degree Bundled Gold & Cyan PCB Traces Under 3D Cube
   if(S.style === 'v38_xray_circuit'){
     const cx = W*0.5, cy = H*0.50;
@@ -991,7 +939,8 @@ function drawHud(P, Wp){
     hctx.restore();
   }
 
-  // Clean Top Cinematic Title Header
+  // AI artifact HTML owns the title when present; avoid a duplicate HUD title.
+  if(S.show_hud_title && (S.kicker || S.hw || S.ha)){
   hctx.save();
   hctx.textAlign = 'center';
   const topY = H * 0.088;
@@ -1002,6 +951,7 @@ function drawHud(P, Wp){
   hctx.font = '900 ' + Math.round(W*0.058) + 'px Segoe UI';
   hctx.fillText((S.hw + ' ' + S.ha).toUpperCase(), W*0.5, topY + 68, W*0.90);
   hctx.restore();
+  }
 
   // Draw projected callouts with a deterministic mobile-safe layout pass.
   const occupied = [];
@@ -1051,12 +1001,6 @@ function drawHud(P, Wp){
     }
   }
 
-  // Update Microstep Indicator Badge
-  if(stepPill){
-    const stepIdx = P < 0.34 ? 1 : (P < 0.68 ? 2 : 3);
-    const ms = (S.steps && S.steps[stepIdx-1]) ? S.steps[stepIdx-1] : ('MICROSTEP ' + stepIdx + '/3');
-    stepPill.textContent = stepIdx + '/3 · ' + ms.toUpperCase();
-  }
   if(kar && S.nar){
     const words = S.nar.split(/\\s+/);
     const hi = Math.min(words.length-1, Math.floor(Wp * words.length));
@@ -1123,16 +1067,9 @@ def build_three_cinema_html(
     hide_subs = bool(vd.get("_hide_internal_subs", False))
     sc_ratio = min(w, h) / 1080.0
 
-    # 3 microstep labels synced inside top-left pill
+    # Microsteps are optional AI-authored content; no template labels are injected.
     kind = str(vd.get("stage_kind") or "pipeline_trap")
-    microsteps = {
-        "breach_clock": ["SCAN BATCH RACKS", "CLOCK BREACH +42m", "P1 ESCALATION"],
-        "pipeline_trap": ["ORACLE CUBE STREAM", "MISSING FILE SHIELD", "SNOWFLAKE LOCKED"],
-        "decision_matrix": ["RESTART (~3m)", "CHECKPOINT RESUME", "ATOMIC ROLLBACK"],
-        "checkpoint_lab": ["OFFSET CKPT READ", "BYPASS & MERGE", "ZERO DUPES 100%"],
-        "snapshot_rollback": ["ISOLATE v419 BAD", "REWIND LASER -> v418", "BOD HOLD SAFE"],
-        "parallel_victory": ["SHARD 4x LANES", "SPEED BEAM RECON", "05:54 SLA SAVED"],
-    }.get(kind, ["INGEST FLOW", "FAULT ISOLATION", "RECOVERY VERIFIED"])
+    microsteps = vd.get("microsteps") if isinstance(vd.get("microsteps"), list) else []
 
     segs = "".join(
         f'<div class="seg {"done" if i < idx else ("act" if i == idx else "")}"></div>'
@@ -1140,20 +1077,22 @@ def build_three_cinema_html(
     )
     kara_block = "" if hide_subs else '<div class="kara-wrap"><div class="kara" id="kara"></div></div>'
 
+    artifact_html_source = str(vd.get("html") or vd.get("web_code") or "").strip()
     state_json = json.dumps({
         "style": style_key,
         "kind": kind,
         "acc": acc,
         "badge": str(vd.get("badge") or ""),
-        "kicker": str(vd.get("kicker") or "2026 3D STUDIO"),
-        "hw": str(vd.get("headline_white") or "System"),
-        "ha": str(vd.get("headline_accent") or "Engine"),
-        "left": str(vd.get("left_label") or "ORACLE"),
-        "mid": str(vd.get("mid_label") or "AWS GLUE"),
-        "right": str(vd.get("right_label") or "SNOWFLAKE"),
-        "fault": str(vd.get("fault_label") or "MISSING FILE"),
-        "asset_kind": str(vd.get("asset_kind") or "pipeline"),
-        "asset_label": str(vd.get("asset_label") or "DATA ENGINEERING"),
+        "kicker": str(vd.get("kicker") or ""),
+        "hw": str(vd.get("headline_white") or ""),
+        "ha": str(vd.get("headline_accent") or ""),
+        "left": str(vd.get("left_label") or ""),
+        "mid": str(vd.get("mid_label") or ""),
+        "right": str(vd.get("right_label") or ""),
+        "fault": str(vd.get("fault_label") or ""),
+        "asset_kind": str(vd.get("asset_kind") or ""),
+        "asset_label": str(vd.get("asset_label") or ""),
+        "show_hud_title": not bool(artifact_html_source),
         "p_from": float(vd.get("progress_from", 60)),
         "p_to": float(vd.get("progress_to", 100)),
         "action": str(vd.get("action_label") or "MERGE"),

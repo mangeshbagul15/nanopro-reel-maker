@@ -498,7 +498,13 @@ def _hud_overlay_snippet(
     world: Dict[str, Any],
     watermark: str,
 ) -> str:
-    """Injects unified NanoPro Studio HUD (progress bar, reactive AUDIO waveform, watermark pill)."""
+    """Return the minimal non-visual hook for artifact animation.
+
+    The old fixed AUDIO waveform, progress bar, and watermark HUD made every
+    reel look like the same template. Scene content now owns its visual chrome.
+    """
+    return ""
+    # Kept below for reference while older callers are migrated.
     cyan = _rgb_css(world["cyan"])
     emerald = _rgb_css(world["emerald"])
     text_col = _rgb_css(world["text"])
