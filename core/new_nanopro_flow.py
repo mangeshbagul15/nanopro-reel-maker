@@ -1129,7 +1129,9 @@ def _llm_plan_scenes(
     # complete card locally from the returned topic-specific title/blocks/voice.
     if str((viral_context or {}).get("html25d_mode") or "").strip():
         prompt = provider_neutral_director_prompt(
-            "You are NanoPro, a concise scriptwriter for 9:16 vertical reels.\n"
+            "You are NanoPro, a senior motion designer AND front-end engineer. "
+            "For every scene you author a COMPLETE animated 9:16 HTML5 visual "
+            "(the real code that will be rendered to video), then write the voiceover.\n"
             f"TOPIC: {topic}\n"
             + (f"DIRECTOR NOTES: {str(notes).strip()}\n" if str(notes).strip() else "")
             + (f"STRUCTURE INTENT: {str(intent.get('lead') or '').strip()}\n" if intent and intent.get("lead") else "")
@@ -1138,14 +1140,29 @@ def _llm_plan_scenes(
             + f"Write EXACTLY {scene_count} scenes in order: hook, useful explanation, takeaway.\n"
             + (pacing + "\n" if pacing else "")
             + narration_rule + "\n"
-            + "Return STRICT JSON only with this compact schema: "
+            + "Decide the visual scenario yourself from TOPIC + the scene narration, then return STRICT JSON in this schema:\n"
             '{"scenes":[{"title":"specific short English title","subtitle":"short gist",'
             '"blocks":["specific label","specific label","specific label"],'
-            '"visual_code":{"html":"<section data-topic=...>...</section>","css":".flow-node{...}","svg":"<svg>...</svg>","js":"window.__setStudioProgress=function(p){...}"},'
+            '"visual_code":{'
+            '"html":"<section class=\\"np-scene np-stage\\"><header class=\\"np-head\\"><h2>..</h2><p>..</p></header>'
+            '<div class=\\"visual-stage\\"><div class=\\"flow-node is-active\\" data-node=\\"n1\\">..</div>'
+            '<div class=\\"flow-node\\" data-node=\\"n2\\">..</div><svg class=\\"stage-wire\\">..</svg></div>'
+            '<div class=\\"code-panel\\"><pre>..</pre></div></section>",'
+            '"css":"/* complete stylesheet, 400+ chars */ .np-scene{..} .np-stage{..} .np-head{..} '
+            '.visual-stage{..} .flow-node{..} .flow-node.is-active{..} .code-panel{..} @keyframes npReveal{..}",'
+            '"svg":"<svg viewBox=\\"0 0 1080 600\\"><g>..paths/circles/arrows for THIS scene..</g></svg>",'
+            '"js":"window.__setStudioProgress=function(p){/* p=0..1; reveal + highlight flow-node/code-panel */};",'
+            '"lottie":{"v":"5.7.4","fr":30,"ip":0,"op":90,"w":1080,"h":1920,"layers":[/* optional small Lottie */]}},'
             '"narration":"spoken line","narration_hinglish":"caption line"}]}\n'
-            + "Keep titles, subtitles, blocks and visual_code specific to the topic; keep narration natural, concise, and accurate. "
-            + "visual_code must contain compact executable html, css, svg and js strings; HTML must include a window.__setStudioProgress(p) hook, and the bundle must fit within a few hundred characters per field. "
-            + "Do not include markdown fences, full external documents, extra fields, or commentary."
+            + "HARD RULES for visual_code:\n"
+            "- Every scene MUST return all four non-empty fields: html, css, svg, js.\n"
+            "- html must be rich semantic markup that contains a visual-stage (or np-stage) container plus several flow-node / data-flow elements and a code-panel; use the scene's real labels and numbers, never lorem.\n"
+            "- css must fully style that markup (dark cinematic 9:16 canvas, accent glow, depth/shadow) and define at least one @keyframes animation.\n"
+            "- svg must be a real inline vector diagram whose geometry and labels match this scene.\n"
+            "- js must define window.__setStudioProgress(p) where p is scene progress 0..1 and progressively reveals/highlights nodes, wires and the code panel — this drives the 2.5D/3D motion.\n"
+            "- lottie is OPTIONAL: include a small valid Lottie JSON (layers[]) only when a vector motion accent genuinely helps; otherwise omit the key.\n"
+            "- Keep every field specific to the topic so the auto-renderer can mount it full-bleed on a 2.5D/3D stage.\n"
+            + "Do not include markdown fences, external URLs, extra fields, or commentary. Return JSON only."
         )
     llm_temp = 0.2 if int(variation_run or 0) <= 0 else min(0.75, 0.45 + 0.08 * ((int(variation_run) - 1) % 4))
     raw_llm = _llm_complete(prompt, temperature=llm_temp) if len(inspect.signature(_llm_complete).parameters) >= 2 else _llm_complete(prompt)
@@ -1271,6 +1288,8 @@ def _llm_plan_scenes(
         _ai_css  = str(_item_vd.get("css")  or _visual_code.get("css")  or item.get("css")  or "").strip()
         _ai_svg  = str(_item_vd.get("svg")  or _visual_code.get("svg")  or item.get("svg")  or "").strip()
         _ai_js   = str(_item_vd.get("js")   or _visual_code.get("js")   or item.get("js")   or "").strip()
+        _ai_lottie_raw = _visual_code.get("lottie") or _item_vd.get("lottie") or item.get("lottie")
+        _ai_lottie = _ai_lottie_raw if isinstance(_ai_lottie_raw, Mapping) and _ai_lottie_raw.get("layers") else None
         # If AI returned html, force visual_mode to html25d
         if _ai_html:
             v_mode = "html25d"
@@ -1302,6 +1321,8 @@ def _llm_plan_scenes(
             planned_item["svg"] = _ai_svg
         if _ai_js:
             planned_item["js"] = _ai_js
+        if _ai_lottie:
+            planned_item["lottie"] = _ai_lottie
         planned.append(planned_item)
     planned = [p for p in planned if p["title"] or p["narration"]]
     mode_low = str(duration_mode).lower()
@@ -1621,6 +1642,98 @@ window.__setStudioProgress=function(p){{
     return html_doc, css, svg
 
 
+def _hex_to_rgb01(value: str) -> List[float]:
+    raw = str(value or "").strip().lstrip("#")
+    if len(raw) == 3:
+        raw = "".join(ch * 2 for ch in raw)
+    if len(raw) != 6:
+        raw = "38bdf8"
+    try:
+        r, g, b = (int(raw[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        r, g, b = 56, 189, 248
+    return [round(r / 255, 4), round(g / 255, 4), round(b / 255, 4), 1]
+
+
+def _build_html25d_lottie(title, role, accent, bullets=None):
+    """Build a compact, valid Lottie JSON mirroring the HTML 2.5D flow motion.
+
+    A packet sweeps across three node cards, matching the on-card
+    ``__setStudioProgress`` animation so the Lottie tab is a real artifact
+    rather than a placeholder skeleton.
+    """
+    labels: List[str] = []
+    for value in list(bullets or [])[:3]:
+        label = " ".join(str(value or "").split()).strip()
+        if label:
+            labels.append(label[:20])
+    labels += ["Input", "Process", "Outcome"]
+    labels = labels[:3]
+    col = _hex_to_rgb01(accent)
+    node_x = [220, 540, 860]
+    layers: List[Dict[str, Any]] = []
+    for i, x in enumerate(node_x):
+        layers.append({
+            "ddd": 0, "ind": i + 1, "ty": 4, "nm": f"node-{i + 1}", "sr": 1,
+            "ks": {
+                "o": {"a": 1, "k": [
+                    {"t": i * 15, "s": [0], "e": [100]},
+                    {"t": i * 15 + 15, "s": [100]},
+                ]},
+                "r": {"a": 0, "k": 0},
+                "p": {"a": 0, "k": [x, 210, 0]},
+                "a": {"a": 0, "k": [0, 0, 0]},
+                "s": {"a": 0, "k": [100, 100, 100]},
+            },
+            "ao": 0,
+            "shapes": [{
+                "ty": "gr", "it": [
+                    {"ty": "rc", "d": 1, "s": {"a": 0, "k": [150, 120]}, "p": {"a": 0, "k": [0, 0]}, "r": {"a": 0, "k": 18}},
+                    {"ty": "fl", "c": {"a": 0, "k": col}, "o": {"a": 0, "k": 18}},
+                    {"ty": "st", "c": {"a": 0, "k": col}, "o": {"a": 0, "k": 100}, "w": {"a": 0, "k": 3}},
+                    {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}},
+                ],
+            }],
+            "ip": 0, "op": 90, "st": 0, "bm": 0,
+        })
+    layers.append({
+        "ddd": 0, "ind": 4, "ty": 4, "nm": "packet", "sr": 1,
+        "ks": {
+            "o": {"a": 1, "k": [
+                {"t": 0, "s": [20], "e": [100]},
+                {"t": 12, "s": [100]},
+                {"t": 78, "s": [100], "e": [20]},
+                {"t": 90, "s": [20]},
+            ]},
+            "r": {"a": 0, "k": 0},
+            "p": {"a": 1, "k": [
+                {"t": 0, "s": [150, 210, 0], "e": [930, 210, 0], "i": {"x": [0.42], "y": [1]}, "o": {"x": [0.58], "y": [0]}},
+                {"t": 90, "s": [930, 210, 0]},
+            ]},
+            "a": {"a": 0, "k": [0, 0, 0]},
+            "s": {"a": 0, "k": [100, 100, 100]},
+        },
+        "ao": 0,
+        "shapes": [{
+            "ty": "gr", "it": [
+                {"ty": "rc", "d": 1, "s": {"a": 0, "k": [34, 34]}, "p": {"a": 0, "k": [0, 0]}, "r": {"a": 0, "k": 17}},
+                {"ty": "fl", "c": {"a": 0, "k": [0.97, 0.98, 0.99, 1]}, "o": {"a": 0, "k": 100}},
+                {"ty": "tr", "p": {"a": 0, "k": [0, 0]}, "a": {"a": 0, "k": [0, 0]}, "s": {"a": 0, "k": [100, 100]}, "r": {"a": 0, "k": 0}, "o": {"a": 0, "k": 100}},
+            ],
+        }],
+        "ip": 0, "op": 90, "st": 0, "bm": 0,
+    })
+    return {
+        "v": "5.9.0", "fr": 30, "ip": 0, "op": 90, "w": 1080, "h": 1920,
+        "nm": f"NanoPro HTML 2.5D · {str(title or 'Scene')[:40]}",
+        "ddd": 0, "assets": [], "layers": layers,
+        "_nanopro": {
+            "mode": "html25d", "role": str(role or "CONTENT"), "labels": labels,
+            "note": "Packet sweeps the three node cards, matching the on-card __setStudioProgress motion.",
+        },
+    }
+
+
 def _apply_plan_to_scenes(
     scenes: List[Dict[str, Any]],
     plan: Sequence[Mapping[str, Any]],
@@ -1776,20 +1889,27 @@ def _apply_plan_to_scenes(
             _ai_svg_scene = str(entry.get("svg") or "").strip()
             _ai_js_scene = str(entry.get("js") or "").strip()
             _ai_html_scene = str(entry.get("html") or "").strip()
+            # Hybrid gate: only trust an AI bundle that is genuinely rich
+            # (real markup + motion hook + enough CSS or cinematic markers).
+            # Thin or half-formed bundles fall back to the rich local 2.5D/3D
+            # shell instead of rendering a sparse title card.
+            _ai_rich = any(m in _ai_html_scene for m in ("visual-stage", "flow-node", "data-flow", "np-scene", "np-stage"))
             _ai_bundle_ready = bool(
                 _ai_html_scene
                 and "__setStudioProgress" in (_ai_html_scene + _ai_js_scene)
                 and ("<section" in _ai_html_scene.lower() or "<div" in _ai_html_scene.lower())
+                and (len(_ai_html_scene) >= 200 or _ai_rich)
+                and (len(_ai_css_scene) >= 120 or _ai_rich)
             )
             if _ai_bundle_ready:
                 _exec_html = _ai_html_scene
-                if _ai_css_scene:
-                    _exec_html = f"<style>{_ai_css_scene}</style>" + _exec_html
                 if _ai_js_scene and "__setStudioProgress" not in _ai_html_scene:
                     _exec_html += f"<script>{_ai_js_scene}</script>"
                 data["html"] = _exec_html
-                data["css"] = ""
-                data["svg"] = _ai_svg_scene
+                # Keep CSS as its own artifact so the wrapper injects it and the
+                # editor's CSS tab shows the AI stylesheet.
+                data["css"] = _ai_css_scene or _gen_css
+                data["svg"] = _ai_svg_scene or _gen_svg
                 data["ai_authored_code"] = True
             else:
                 # Incomplete provider bundles use the safe local shell; AI
@@ -1798,11 +1918,14 @@ def _apply_plan_to_scenes(
                 data["css"] = _gen_css
                 data["svg"] = _gen_svg
                 data["ai_authored_code"] = False
+            _ai_lottie = entry.get("lottie") if isinstance(entry.get("lottie"), Mapping) else None
+            data["lottie"] = _ai_lottie or _build_html25d_lottie(_sc_title, _sc_role, _accent, _bullets)
             data["visual_mode"] = "html25d"
             scene["html_card_data"] = {
                 "html":  data["html"],
                 "css":   data.get("css") or "",
                 "svg":   data.get("svg") or "",
+                "lottie": data.get("lottie") or {},
                 "title": _sc_title,
                 "badge": _sc_role,
             }
@@ -2792,8 +2915,14 @@ def generate_new_timeline(
                 _h25d_vd["css"]   = _h25d_css
                 _h25d_vd["svg"]   = _h25d_svg
                 _h25d_vd["visual_mode"] = "html25d"
+                _h25d_lottie = _h25d_vd.get("lottie") if isinstance(_h25d_vd.get("lottie"), Mapping) else None
+                _h25d_lottie = _h25d_lottie or _build_html25d_lottie(
+                    _h25d_title, _h25d_role, _h25d_accent, _h25d_bullets
+                )
+                _h25d_vd["lottie"] = _h25d_lottie
                 _h25d_sc["html_card_data"] = {
                     "html":  _h25d_html, "css": _h25d_css, "svg": _h25d_svg,
+                    "lottie": _h25d_lottie,
                     "title": _h25d_title, "badge": _h25d_role,
                 }
     _resolve_meaning_visuals(scenes, variation_run=eff_variation_run, avoid_modes=prev_modes)
@@ -2825,9 +2954,22 @@ def generate_new_timeline(
                 _h25d_vd["html"] = _h25d_html or _h25d_gen_html
                 _h25d_vd["css"] = _h25d_css or _h25d_gen_css
                 _h25d_vd["svg"] = _h25d_svg or _h25d_gen_svg
+            _h25d_lottie = _h25d_vd.get("lottie") if isinstance(_h25d_vd.get("lottie"), Mapping) else None
+            _h25d_blocks = [
+                str((b.get("label") if isinstance(b, Mapping) else b) or "").strip()
+                for b in (_h25d_vd.get("blocks") or [])
+                if str((b.get("label") if isinstance(b, Mapping) else b) or "").strip()
+            ][:3]
+            _h25d_lottie = _h25d_lottie or _build_html25d_lottie(
+                str(_h25d_vd.get("title") or _h25d_sc.get("title") or ""),
+                str(_h25d_sc.get("role") or "content").upper(),
+                str(_h25d_vd.get("accent") or "#60a5fa"),
+                _h25d_blocks,
+            )
+            _h25d_vd["lottie"] = _h25d_lottie
             _h25d_sc["html_card_data"] = {
                 "html": _h25d_vd["html"], "css": _h25d_vd["css"],
-                "svg": _h25d_vd["svg"],
+                "svg": _h25d_vd["svg"], "lottie": _h25d_lottie,
                 "title": str(_h25d_vd.get("title") or _h25d_sc.get("title") or ""),
                 "badge": str(_h25d_sc.get("role") or "content").upper(),
             }
