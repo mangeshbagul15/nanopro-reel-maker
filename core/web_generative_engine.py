@@ -1157,42 +1157,54 @@ img,svg,canvas,video{{max-width:100%!important;height:auto;}}
         f"padding:{pad}px {pad}px {sub_safe}px;box-sizing:border-box;overflow:hidden;}}"
         f"[data-nanopro-fit]>*{{width:100%;max-width:100%;min-height:100%;box-sizing:border-box;}}"
     )
-    fit_script = """<script data-nanopro-fit>
+    # The stage-fit routine and the progress-hook fallback are emitted in <head>
+    # (parsed *before* the untrusted scene markup) so a malformed AI fragment can
+    # neither swallow them nor paint their source as visible text inside the
+    # card. The fit routine waits for DOMContentLoaded; the hook is a plain
+    # `||`-guarded definition so the AI's own __setStudioProgress still wins.
+    fit_runtime = """<script data-nanopro-fit-runner>
 (function(){
-  var stage=document.querySelector('[data-nanopro-fit]'); if(!stage) return;
   function fit(){
-    var child=stage.firstElementChild; if(!child) return;
-    var cs=getComputedStyle(child);
-    if(cs.display==='block'){
-      child.style.display='flex'; child.style.flexDirection='column';
-      child.style.justifyContent='center'; child.style.alignItems='stretch';
-    } else if(cs.display==='grid'){
-      child.style.alignContent='center';
-    } else if(cs.justifyContent==='normal'||cs.justifyContent==='flex-start'){
-      child.style.justifyContent='center';
+    var stage=document.querySelector('[data-nanopro-fit]');
+    if(stage){
+      var child=stage.firstElementChild; if(!child) return;
+      var cs=getComputedStyle(child);
+      if(cs.display==='block'){
+        child.style.display='flex'; child.style.flexDirection='column';
+        child.style.justifyContent='center'; child.style.alignItems='stretch';
+      } else if(cs.display==='grid'){
+        child.style.alignContent='center';
+      } else if(cs.justifyContent==='normal'||cs.justifyContent==='flex-start'){
+        child.style.justifyContent='center';
+      }
+      return;
     }
-  }
-  fit(); window.addEventListener('resize',fit); setTimeout(fit,150); setTimeout(fit,500);
-})();
-</script>"""
-    doc_fit_script = """<script data-nanopro-fit-doc>
-(function(){
-  function fit(){
     var body=document.body; if(!body) return;
-    var child=body.firstElementChild; if(!child) return;
-    var ccs=getComputedStyle(child);
-    if(ccs.position==='absolute'||ccs.position==='fixed') return;
-    if(child.getBoundingClientRect().height >= window.innerHeight - 40) return;
+    var bchild=body.firstElementChild; if(!bchild) return;
+    var bccs=getComputedStyle(bchild);
+    if(bccs.position==='absolute'||bccs.position==='fixed') return;
+    if(bchild.getBoundingClientRect().height >= window.innerHeight - 40) return;
     var bcs=getComputedStyle(body);
     body.style.display='flex'; body.style.flexDirection='column';
     body.style.justifyContent='center'; body.style.minHeight='100vh';
-    child.style.minHeight=(window.innerHeight - (parseFloat(bcs.paddingTop)||0) - (parseFloat(bcs.paddingBottom)||0))+'px';
+    bchild.style.minHeight=(window.innerHeight - (parseFloat(bcs.paddingTop)||0) - (parseFloat(bcs.paddingBottom)||0))+'px';
   }
-  fit(); window.addEventListener('resize',fit); setTimeout(fit,150); setTimeout(fit,500);
+  function run(){ fit(); window.addEventListener('resize',fit); setTimeout(fit,150); setTimeout(fit,500); }
+  if(document.readyState==='loading'){ document.addEventListener('DOMContentLoaded',run); } else { run(); }
 })();
 </script>"""
+    fallback_hook = """<script data-nanopro-progress-hook>
+window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy){
+  if(window.__npUpdateHud) window.__npUpdateHud(p,curTime,energy);
+  document.documentElement.style.setProperty('--p', p);
+  document.querySelectorAll('[data-stage]').forEach((el,i)=>{
+    const th=Number(el.getAttribute('data-stage')||i+1)/6;
+    el.style.opacity=p>=th?1:Math.max(0,(p-th+0.18)/0.18);
+  });
+};
+</script>"""
     if "<html" in txt.lower():
-        out = txt.replace("</head>", _STUDIO_HELPER_SCRIPT + safe_css + "</head>", 1) if "</head>" in txt else (_STUDIO_HELPER_SCRIPT + safe_css + txt)
+        out = txt.replace("</head>", _STUDIO_HELPER_SCRIPT + safe_css + fit_runtime + "</head>", 1) if "</head>" in txt else (_STUDIO_HELPER_SCRIPT + safe_css + fit_runtime + txt)
         if artifact_markup and "</body>" in out:
             out = out.replace("</body>", artifact_markup + lottie_runtime + "</body>", 1)
         if "__setStudioProgress" not in out:
@@ -1207,7 +1219,7 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
     el.style.transform=`translateY(${(1-vis)*22}px) scale(${0.95+0.05*vis})`;
   });
 };</script></body>"""
-            out = out.replace("</body>", hud + doc_fit_script + hook)
+            out = out.replace("</body>", hud + hook)
         else:
             wrap_fn = """<script>
 (function(){
@@ -1218,7 +1230,7 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
   };
 })();
 </script>"""
-            out = out.replace("</body>", hud + doc_fit_script + wrap_fn + "</body>") if "</body>" in out else (out + hud + doc_fit_script + wrap_fn)
+            out = out.replace("</body>", hud + wrap_fn + "</body>") if "</body>" in out else (out + hud + wrap_fn)
         return out
 
     # Mount an AI/HTML fragment inside a full-frame stage so a short authored
@@ -1227,18 +1239,8 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
 {_STUDIO_HELPER_SCRIPT}{safe_css}
-<style>{fit_css}</style>
-</head><body>{hud}<div data-nanopro-fit>{txt}</div>{artifact_markup}{lottie_runtime}
-<script>
-window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy){{
-  if(window.__npUpdateHud) window.__npUpdateHud(p,curTime,energy);
-  document.documentElement.style.setProperty('--p', p);
-  document.querySelectorAll('[data-stage]').forEach((el,i)=>{{
-    const th=Number(el.getAttribute('data-stage')||i+1)/6;
-    el.style.opacity=p>=th?1:Math.max(0,(p-th+0.18)/0.18);
-  }});
-}};
-</script>{fit_script}</body></html>"""
+<style>{fit_css}</style>{fallback_hook}{fit_runtime}
+</head><body>{hud}<div data-nanopro-fit>{txt}</div>{artifact_markup}{lottie_runtime}</body></html>"""
 
 
 def capture_studio_playwright_frames(
