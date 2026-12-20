@@ -1495,12 +1495,13 @@ def _build_html25d_card(title, role, bullets, accent, narr_short):
     b_html = "".join(b_items)
     # Build CSS separately — no curly braces in string concat
     css_parts = [
-        ".card{background:linear-gradient(145deg,rgba(15,23,42,.97),rgba(30,41,59,.97));",
-        "border:1px solid %(a)s44;border-radius:28px}" % {"a": accent},
-        "\n.title{font-size:58px;font-weight:900;",
+        ".card{width:min(85vw,920px);max-width:calc(100vw - 32px);",
+        "background:linear-gradient(145deg,rgba(15,23,42,.97),rgba(30,41,59,.97));",
+        "border:1px solid %(a)s44;border-radius:28px;padding:clamp(28px,5.2vw,56px)}" % {"a": accent},
+        "\n.title{font-size:clamp(30px,5.4vw,58px);font-weight:900;max-width:100%;overflow-wrap:anywhere;",
         "background:linear-gradient(135deg,%(a)s,#e0f2fe);" % {"a": accent},
         "-webkit-background-clip:text;-webkit-text-fill-color:transparent}",
-        "\n.badge{color:%(a)s;font-size:15px;letter-spacing:4px;text-transform:uppercase}" % {"a": accent},
+        "\n.badge{color:%(a)s;font-size:clamp(11px,1.4vw,15px);letter-spacing:clamp(1px,.35vw,4px);text-transform:uppercase}" % {"a": accent},
     ]
     css = "".join(css_parts)
     # Build SVG
@@ -1528,21 +1529,21 @@ def _build_html25d_card(title, role, bullets, accent, narr_short):
         "<!DOCTYPE html><html style='width:1080px;height:1920px;overflow:hidden;margin:0'>"
         "<head><meta charset='utf-8'/>"
         "<style>*{box-sizing:border-box;margin:0;padding:0}"
-        "html,body{width:1080px;height:1920px;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#0f172a}"
+        "html,body{width:100vw;height:100vh;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#0f172a}"
         ".card{position:absolute;top:50%%;left:50%%;transform:translate(-50%%,-50%%);"
-        "width:920px;min-height:580px;"
+        "width:min(85vw,920px);max-width:calc(100vw - 32px);min-height:min(580px,50vh);"
         "background:linear-gradient(145deg,rgba(15,23,42,.97),rgba(30,41,59,.97));"
-        "border:1px solid %(a)s44;border-radius:28px;padding:64px 56px;overflow:hidden;color:#eaf2ff}"
+        "border:1px solid %(a)s44;border-radius:clamp(16px,2.6vw,28px);padding:clamp(28px,5.2vw,56px);overflow:hidden;color:#eaf2ff}"
         ".top-bar{position:absolute;top:0;left:0;right:0;height:5px;border-radius:28px 28px 0 0;"
         "background:linear-gradient(90deg,%(a)s,%(a)s88)}"
         ".glow{position:absolute;top:-25%%;left:-8%%;width:55%%;height:55%%;"
         "background:radial-gradient(circle,%(a)s22 0%%,transparent 70%%);pointer-events:none}"
-        ".badge{font-size:15px;font-weight:600;letter-spacing:4px;text-transform:uppercase;color:%(a)s;margin-bottom:20px}"
-        ".title{font-size:58px;font-weight:900;line-height:1.1;"
+        ".badge{font-size:clamp(11px,1.4vw,15px);font-weight:600;letter-spacing:clamp(1px,.35vw,4px);text-transform:uppercase;color:%(a)s;margin-bottom:clamp(12px,1.85vw,20px);overflow-wrap:anywhere}"
+        ".title{font-size:clamp(30px,5.4vw,58px);font-weight:900;line-height:1.1;max-width:100%%;overflow-wrap:anywhere;"
         "background:linear-gradient(135deg,%(a)s,#e0f2fe);"
         "-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:20px}"
-        ".bullets{list-style:none;margin-top:24px}"
-        ".wm{position:absolute;bottom:32px;right:44px;font-size:14px;color:rgba(148,163,184,.35)}"
+        ".bullets{list-style:none;margin-top:clamp(14px,2.2vw,24px);max-width:100%%;overflow-wrap:anywhere}"
+        ".wm{position:absolute;bottom:clamp(16px,3vw,32px);right:clamp(20px,4vw,44px);font-size:clamp(10px,1.3vw,14px);color:rgba(148,163,184,.35)}"
         "</style></head><body>"
         "<div class='card'><div class='top-bar'></div><div class='glow'></div>"
         "<div class='badge'>%(r)s</div>"

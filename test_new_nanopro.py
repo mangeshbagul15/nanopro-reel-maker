@@ -311,6 +311,14 @@ def test_html25d_plan_is_compact_and_all_scenes_keep_html_renderer(monkeypatch):
         assert visual["renderer_mode"] == "html25d"
         assert all(visual.get(key) for key in ("html", "css", "svg"))
         assert "AI-authored narration" in scene["narration"]
+    card_html, card_css, _ = flow._build_html25d_card(
+        "A long SQL heading that must wrap inside the vertical frame",
+        "content", ["Rows", "Groups", "Aggregates"], "#38bdf8", "Responsive test",
+    )
+    assert "width:min(85vw,920px)" in card_html
+    assert "width:920px" not in card_html
+    assert "overflow-wrap:anywhere" in card_html
+    assert "width:min(85vw,920px)" in card_css
 
 
 def test_smooth_clamps_overlong_llm_scene_plan_to_12(monkeypatch):
@@ -652,5 +660,4 @@ def test_twelve_new_modern_cards_render_cleanly():
         assert frames and frames[0].exists(), f"No frame rendered for {vm}"
         hashes.add(hashlib.md5(frames[0].read_bytes()).hexdigest())
     assert len(hashes) == len(modes), "Each new modern card must render a distinct image"
-
 

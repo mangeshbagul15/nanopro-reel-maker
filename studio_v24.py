@@ -83,7 +83,7 @@ MANIFEST_COMPACT_PATH = BASE_DIR / "assets" / "manifest_runtime.json"
 CONFIG_PATH = BASE_DIR / "config.json"
 CHECKPOINT_DIR = BASE_DIR / "cache" / "studio_checkpoints"
 DEFAULT_BRAND_WATERMARK = "@MangeshDataAI"
-APP_VERSION = "2.5.3"
+APP_VERSION = "2.5.4"
 APP_EDITION = "Enterprise"
 
 # Streamlit reruns the script only after a callback returns.  Final reel
@@ -2652,19 +2652,19 @@ with center:
             # ----------------------------------------------------------------
             if not _ctr_scene_html:
                 _ctr_scene_html = f"""<!DOCTYPE html>
-<html style="width:1080px;height:1920px;overflow:hidden;margin:0">
+<html style="width:100vw;height:100vh;overflow:hidden;margin:0">
 <head><meta charset="utf-8"/>
 <style>
 *{{box-sizing:border-box;margin:0;padding:0}}
-html,body{{width:1080px;height:1920px;overflow:hidden;
+html,body{{width:100vw;height:100vh;overflow:hidden;
   font-family:'Inter',system-ui,sans-serif;background:#0f172a}}
 .card{{
   position:absolute;top:50%;left:50%;
   transform:translate(-50%,-50%);
-  width:920px;min-height:600px;
+  width:min(85vw,920px);max-width:calc(100vw - 32px);min-height:min(600px,50vh);
   background:linear-gradient(145deg,rgba(15,23,42,0.95),rgba(30,41,59,0.95));
-  border:1px solid rgba(99,179,237,0.3);border-radius:32px;
-  padding:72px 64px;overflow:hidden;color:#eaf2ff;
+  border:1px solid rgba(99,179,237,0.3);border-radius:clamp(16px,3vw,32px);
+  padding:clamp(28px,6vw,64px);overflow:hidden;color:#eaf2ff;
 }}
 .glow{{position:absolute;top:-30%;left:-10%;width:60%;height:60%;
   background:radial-gradient(circle,rgba(96,165,250,0.15) 0%,transparent 70%);
@@ -2672,12 +2672,12 @@ html,body{{width:1080px;height:1920px;overflow:hidden;
 @keyframes pulse{{0%,100%{{opacity:.5}}50%{{opacity:1}}}}
 .top-bar{{position:absolute;top:0;left:0;right:0;height:4px;
   background:linear-gradient(90deg,#38bdf8,#818cf8,#a855f7);border-radius:32px 32px 0 0}}
-.eyebrow{{font-size:18px;font-weight:600;letter-spacing:4px;text-transform:uppercase;
+.eyebrow{{font-size:clamp(12px,1.7vw,18px);font-weight:600;letter-spacing:clamp(1px,.4vw,4px);text-transform:uppercase;
   color:rgba(148,163,184,0.7);margin-bottom:28px}}
-.title{{font-size:64px;font-weight:900;line-height:1.1;
+.title{{font-size:clamp(32px,6vw,64px);font-weight:900;line-height:1.1;max-width:100%;overflow-wrap:anywhere;
   background:linear-gradient(135deg,#93c5fd,#e0f2fe);
   -webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:24px}}
-.subtitle{{font-size:30px;color:rgba(203,213,225,0.7);margin-bottom:48px}}
+.subtitle{{font-size:clamp(18px,2.8vw,30px);max-width:100%;overflow-wrap:anywhere;color:rgba(203,213,225,0.7);margin-bottom:clamp(24px,4.5vw,48px)}}
 .badge{{display:inline-block;background:rgba(56,189,248,0.1);
   border:1px solid rgba(56,189,248,0.3);border-radius:50px;padding:8px 28px;
   font-size:18px;color:#38bdf8;letter-spacing:2px}}
