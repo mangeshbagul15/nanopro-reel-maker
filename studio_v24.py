@@ -83,7 +83,7 @@ MANIFEST_COMPACT_PATH = BASE_DIR / "assets" / "manifest_runtime.json"
 CONFIG_PATH = BASE_DIR / "config.json"
 CHECKPOINT_DIR = BASE_DIR / "cache" / "studio_checkpoints"
 DEFAULT_BRAND_WATERMARK = "@MangeshDataAI"
-APP_VERSION = "2.5.2"
+APP_VERSION = "2.5.3"
 APP_EDITION = "Enterprise"
 
 # Streamlit reruns the script only after a callback returns.  Final reel
@@ -1519,6 +1519,7 @@ with st.sidebar:
             "Fallback chain: **Gemini -> Groq -> Claude (#1/#2) -> OpenRouter -> Mistral**. "
             "Streamlit Secrets / local `.streamlit/secrets.toml` automatic load hotat; override karayche aslyas ithe paste kara."
         )
+        st.info("`Loaded from Secrets` mhanje key string sapadli aahe; provider API call successful zala yachi guarantee nahi. Blueprint nantar Monitor/JSON tab madhil actual provider status paha.")
         in_gemini = st.text_input("Gemini API Key", value="", type="password", key="np_gemini_key", placeholder="Loaded from Secrets ✓" if GEMINI_API_KEY else "AQ.Ab8… / AIza…")
         in_groq = st.text_input("Groq API Key", value="", type="password", key="np_groq_key", placeholder="Loaded from Secrets ✓" if GROQ_API_KEY else "gsk_…")
         in_claude = st.text_input("Claude API Key (Primary)", value="", type="password", key="np_claude_key", placeholder="Loaded from Secrets ✓" if CLAUDE_API_KEY else "sk-ant-…")
@@ -1685,6 +1686,7 @@ with st.sidebar:
         viral_episodes = st.slider("Series episodes", 3, 12, 5, key="np_viral_episodes")
 
     voice_engine = st.radio("Voice Engine", ["Edge-TTS (Free)", "ElevenLabs AI"], key="np_voice_engine")
+    st.caption("AI Director Gemini/itar provider script ani scene plan sathi aahe. Voiceover veglya engine ne tayar hoto: Edge-TTS kiwa ElevenLabs; Gemini TTS ya app madhye vaparla jat nahi.")
     voice_mode = st.selectbox("Voice Mode", ["👨 Male", "🗣️ Dual Pair", "👩 Female", "All"], key="np_voice_mode")
 
     elevenlabs_model_id = "eleven_flash_v2_5"
@@ -3008,6 +3010,11 @@ body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
     with tab_monitor:
         st.markdown("### Live production monitor")
         st.caption("Observability for density, beat pacing, semantic coverage, word-sync readiness and render state.")
+        _live_ai_status = str((timeline or {}).get("meta_director", {}).get("ai_content_status") or "not_run")
+        if _live_ai_status.startswith(("gemini:", "groq:", "claude:", "openrouter:", "mistral:")):
+            st.success(f"AI Director actual content provider: `{_live_ai_status}`. He scene script/plan tayar karto; voice engine vegla aahe.")
+        else:
+            st.warning(f"AI Director fallback/status: `{_live_ai_status}`. Ha blueprint deterministic planner ne tayar zala asu shakto; API key loaded asne mhanje API success nahi.")
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Scenes", monitor["scenes"], help="Current blueprint scene count")
         m2.metric("Duration", f'{monitor["duration"]:.1f}s', help="Voice-aligned timeline duration")
@@ -3044,7 +3051,7 @@ body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
         if _mon_scenes and str(st.session_state.get("np_ctr_vm_sel") or "") == "HTML 2.5D Card":
             st.markdown("---")
             st.markdown("### 🌐 HTML 2.5D Card — Scene-wise Status")
-            st.caption("Each scene: AI HTML / CSS / SVG ready check + Playwright render status")
+            st.caption("Each scene: generated HTML / CSS / SVG ready check + Playwright render status. Scene content comes from the AI Director when its provider call succeeds.")
             try:
                 from core.web_generative_engine import detect_web_engine as _det_we
                 _pw_ok, _pw_path = _det_we()
@@ -3099,7 +3106,7 @@ body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
         st.caption("Advanced Production Contract v4.0 + live runtime config + current blueprint")
         ai_status = str((timeline or {}).get("meta_director", {}).get("ai_content_status") or "not_run")
         if ai_status.startswith(("gemini:", "groq:", "claude:", "openrouter:", "mistral:")):
-            st.success(f"AI Director content source: `{ai_status}`")
+            st.success(f"AI Director actual content source: `{ai_status}`. TTS/voiceover is generated separately by Edge-TTS or ElevenLabs.")
         else:
             st.warning(f"AI Director fallback/status: `{ai_status}`. The blueprint remains renderable, but its copy came from the deterministic planner.")
         st.code(json.dumps(payload, indent=2, ensure_ascii=False), language="json")

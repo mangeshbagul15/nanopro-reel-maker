@@ -1043,29 +1043,17 @@ def _llm_plan_scenes(
             intent_lines += f"VIEWER COMMENT REPLY: Directly address and answer this viewer question right in Scene 1: '{v_cmt[:160]}'.\n"
         if v_plat:
             intent_lines += f"TARGET PLATFORM: Optimize pacing and closing takeaway for {v_plat}.\n"
-        # HTML 2.5D Card mode — AI generates HTML+CSS+SVG per scene
+        # HTML 2.5D mode: keep the director response focused on scene content.
+        # The local card builder turns that AI-authored content into complete
+        # per-scene HTML/CSS/SVG; asking for 16 full documents here routinely
+        # exceeded provider output limits and caused deterministic fallback.
         if str(viral_context.get("html25d_mode") or "").strip():
             intent_lines += (
                 "===CRITICAL HTML25D OVERRIDE===\n"
-                "IGNORE all visual_mode suggestions above.\n"
-                "For EVERY scene you MUST set visual_mode to exactly: html25d\n"
-                "And you MUST include visual_data with these fields:\n"
-                "  html: a full standalone HTML document (1080x1920px) with glassmorphism card\n"
-                "  css: the CSS styles extracted from the html\n"
-                "  svg: a 1080x400 SVG backdrop with gradient + topic text\n"
-                "The html MUST include window.__setStudioProgress in a requestAnimationFrame loop.\n"
-                "===END OVERRIDE===\n"
-            )
-            intent_lines += (
-                "HTML 2.5D CARD ENGINE ACTIVE: For EVERY scene set `visual_mode: 'html25d'` and populate "
-                "`visual_data.html` with a complete standalone HTML5+CSS3 document that renders a beautiful "
-                "2.5D glassmorphism card at exactly 1080×1920px. The document MUST call "
-                "`window.__setStudioProgress(p, curTime, energy)` in a requestAnimationFrame loop where "
-                "`p` (0.0→1.0) drives animations. Also set `visual_data.css` (extracted card styles) and "
-                "`visual_data.svg` (1080×400 SVG backdrop with gradients + topic label). "
-                "Card MUST show: role badge, scene title, 2-3 animated bullet points from narration, "
-                "accent color matching domain (data eng=cyan, AI=violet, security=emerald, cloud=blue). "
-                "ZERO generic placeholders — every visible text MUST come from that scene's narration.\n"
+                "This mode is locked to html25d for every scene. Return only concise "
+                "topic-specific scene content; do NOT emit HTML/CSS/SVG or code. "
+                "The app generates complete animated HTML/CSS/SVG cards from each "
+                "AI-authored scene after planning.\n===END OVERRIDE===\n"
             )
     if int(variation_run or 0) >= 1:
         v_idx = int(variation_run) - 1
@@ -1134,17 +1122,26 @@ def _llm_plan_scenes(
     # The same authoritative model list, routing policy and JSON contract are
     # prepended once here and passed unchanged to Gemini/Groq/Claude/etc.
     prompt = provider_neutral_director_prompt(prompt)
-    # HTML 2.5D override: append strict schema instruction at end of prompt
+    # Full per-scene HTML documents are a poor fit for the single 8192-token
+    # plan response. Use a small JSON contract in HTML25D mode, then build each
+    # complete card locally from the returned topic-specific title/blocks/voice.
     if str((viral_context or {}).get("html25d_mode") or "").strip():
-        prompt += (
-            "\n\n===FINAL MANDATORY OVERRIDE FOR HTML 2.5D MODE===\n"
-            "Return JSON where EVERY scene has:\n"
-            "  visual_mode: \"html25d\"\n"
-            "  visual_data.html: complete HTML5 doc 1080x1920px with glassmorphism card\n"
-            "  visual_data.css: card CSS\n"
-            "  visual_data.svg: 1080x400 SVG backdrop\n"
-            "No other visual_mode allowed. This overrides all previous instructions.\n"
-            "=================================================\n"
+        prompt = provider_neutral_director_prompt(
+            "You are NanoPro, a concise scriptwriter for 9:16 vertical reels.\n"
+            f"TOPIC: {topic}\n"
+            + (f"DIRECTOR NOTES: {str(notes).strip()}\n" if str(notes).strip() else "")
+            + (f"STRUCTURE INTENT: {str(intent.get('lead') or '').strip()}\n" if intent and intent.get("lead") else "")
+            + (f"HOOK FORMAT: {str((viral_context or {}).get('mode') or '').strip()}\n" if (viral_context or {}).get("mode") else "")
+            + (f"TARGET PLATFORM: {str((viral_context or {}).get('platform') or '').strip()}\n" if (viral_context or {}).get("platform") else "")
+            + f"Write EXACTLY {scene_count} scenes in order: hook, useful explanation, takeaway.\n"
+            + (pacing + "\n" if pacing else "")
+            + narration_rule + "\n"
+            + "Return STRICT JSON only with this compact schema: "
+            '{"scenes":[{"title":"specific short English title","subtitle":"short gist",'
+            '"blocks":["specific label","specific label","specific label"],'
+            '"narration":"spoken line","narration_hinglish":"caption line"}]}\n'
+            + "Keep titles, subtitles and blocks specific to the topic; keep narration natural, concise, and accurate. "
+            + "Do not include HTML, CSS, SVG, markdown, extra fields, or commentary."
         )
     llm_temp = 0.2 if int(variation_run or 0) <= 0 else min(0.75, 0.45 + 0.08 * ((int(variation_run) - 1) % 4))
     raw_llm = _llm_complete(prompt, temperature=llm_temp) if len(inspect.signature(_llm_complete).parameters) >= 2 else _llm_complete(prompt)
@@ -2712,6 +2709,40 @@ def generate_new_timeline(
                     "title": _h25d_title, "badge": _h25d_role,
                 }
     _resolve_meaning_visuals(scenes, variation_run=eff_variation_run, avoid_modes=prev_modes)
+    # The semantic resolver may infer Legacy modes from narration keywords.
+    # The dedicated HTML25D action is authoritative: retain the mode on every
+    # scene after all semantic post-processing, with complete code payloads.
+    if _html25d_mode_active:
+        for _h25d_sc in scenes:
+            _h25d_vd = _h25d_sc.setdefault("visual_data", {})
+            _h25d_vd["visual_mode"] = "html25d"
+            _h25d_vd["renderer_mode"] = "html25d"
+            _h25d_html = str(_h25d_vd.get("html") or "").strip()
+            _h25d_css = str(_h25d_vd.get("css") or "").strip()
+            _h25d_svg = str(_h25d_vd.get("svg") or "").strip()
+            if not (_h25d_html and _h25d_css and _h25d_svg):
+                _h25d_title = str(_h25d_vd.get("title") or _h25d_sc.get("title") or "").strip()
+                _h25d_narr = str(_h25d_sc.get("narration") or "").strip()
+                _h25d_role = str(_h25d_sc.get("role") or "content").upper()
+                _h25d_blocks = [
+                    str((b.get("label") if isinstance(b, Mapping) else b) or "").strip()
+                    for b in (_h25d_vd.get("blocks") or [])
+                    if str((b.get("label") if isinstance(b, Mapping) else b) or "").strip()
+                ][:3]
+                _h25d_accent = str(_h25d_vd.get("accent") or "#60a5fa")
+                _h25d_gen_html, _h25d_gen_css, _h25d_gen_svg = _build_html25d_card(
+                    _h25d_title, _h25d_role, _h25d_blocks or _h25d_narr.split()[:3],
+                    _h25d_accent, _h25d_narr[:60],
+                )
+                _h25d_vd["html"] = _h25d_html or _h25d_gen_html
+                _h25d_vd["css"] = _h25d_css or _h25d_gen_css
+                _h25d_vd["svg"] = _h25d_svg or _h25d_gen_svg
+            _h25d_sc["html_card_data"] = {
+                "html": _h25d_vd["html"], "css": _h25d_vd["css"],
+                "svg": _h25d_vd["svg"],
+                "title": str(_h25d_vd.get("title") or _h25d_sc.get("title") or ""),
+                "badge": str(_h25d_sc.get("role") or "content").upper(),
+            }
     # Additive public repository art. With a selected repository, all scenes
     # keep their Director-chosen visual modes and receive a matching asset layer.
     repository_sources = normalize_github_repos((viral_context or {}).get("repository_sources") or (viral_context or {}).get("repository_source"))

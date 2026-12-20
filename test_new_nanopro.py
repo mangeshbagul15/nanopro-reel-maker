@@ -271,6 +271,48 @@ def test_smooth_preset_updated_duration_bounds_and_multi_field_beats():
     assert len(beats_4) >= 4
 
 
+def test_html25d_plan_is_compact_and_all_scenes_keep_html_renderer(monkeypatch):
+    import re
+    import core.new_nanopro_flow as flow
+
+    captured = {}
+
+    def fake_complete(prompt, temperature=0.2):
+        captured["prompt"] = prompt
+        match = re.search(r"Write EXACTLY\s+(\d+)\s+scenes", prompt, re.IGNORECASE)
+        assert match
+        count = int(match.group(1))
+        response = {"scenes": [
+            {
+                "title": f"AI Scene {i + 1}",
+                "subtitle": "Topic-specific scene",
+                "blocks": [f"Point {i + 1}", "Mechanism", "Outcome"],
+                "narration": f"AI-authored narration for scene {i + 1}.",
+                "narration_hinglish": f"AI-authored narration for scene {i + 1}.",
+            }
+            for i in range(count)
+        ]}
+        flow._set_ai_director_status("gemini:test-model")
+        return json.dumps(response)
+
+    monkeypatch.setattr(flow, "_llm_complete", fake_complete)
+    timeline = flow.generate_new_timeline(
+        "SQL query planning",
+        duration_mode="standard",
+        viral_context={"html25d_mode": "html25d"},
+    )
+
+    assert timeline["scenes"]
+    assert "visual_data.html" not in captured["prompt"]
+    assert "complete standalone HTML" not in captured["prompt"]
+    for scene in timeline["scenes"]:
+        visual = scene["visual_data"]
+        assert visual["visual_mode"] == "html25d"
+        assert visual["renderer_mode"] == "html25d"
+        assert all(visual.get(key) for key in ("html", "css", "svg"))
+        assert "AI-authored narration" in scene["narration"]
+
+
 def test_smooth_clamps_overlong_llm_scene_plan_to_12(monkeypatch):
     import core.new_nanopro_flow as flow
 
@@ -610,8 +652,5 @@ def test_twelve_new_modern_cards_render_cleanly():
         assert frames and frames[0].exists(), f"No frame rendered for {vm}"
         hashes.add(hashlib.md5(frames[0].read_bytes()).hexdigest())
     assert len(hashes) == len(modes), "Each new modern card must render a distinct image"
-
-
-
 
 
