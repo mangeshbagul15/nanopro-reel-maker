@@ -14,12 +14,12 @@ from core.new_nanopro_flow import (
 def test_short_form_scene_count_uses_more_visual_beats():
     simple = "One simple topic"
     rich = "Distributed Lakehouse architecture, CDC ingestion, schema evolution, partitioning, latency optimization and compliance audit"
-    assert 8 <= _plan_scene_count(simple, "", "auto") <= 10
-    assert 13 <= _plan_scene_count(rich, "", "auto") <= 18
+    assert 6 <= _plan_scene_count(simple, "", "auto") <= 10
+    assert 8 <= _plan_scene_count(rich, "", "auto") <= 10
     assert _plan_scene_count(simple, "", "auto") < _plan_scene_count(rich, "", "auto")
-    assert 8 <= _plan_scene_count(simple, "", "short") <= 14
-    assert 10 <= _plan_scene_count(simple, "", "standard") <= 16
-    assert 12 <= _plan_scene_count(simple, "", "deep_dive") <= 18
+    assert 6 <= _plan_scene_count(simple, "", "short") <= 9
+    assert 7 <= _plan_scene_count(simple, "", "standard") <= 11
+    assert 9 <= _plan_scene_count(simple, "", "deep_dive") <= 13
 
 
 def test_ai_scene_response_requires_valid_json_and_exact_scene_count():
@@ -170,7 +170,7 @@ def test_new_timeline_is_strictly_topic_matched_and_legacy_free():
     assert any("Data" in str(scene["visual_data"]) or "SQL" in str(scene["visual_data"]) for scene in timeline["scenes"])
     layouts = [scene["visual_data"]["layout"] for scene in timeline["scenes"]]
     assert len(layouts) == len(set(layouts))
-    assert 8 <= len(timeline["scenes"]) <= 18
+    assert 6 <= len(timeline["scenes"]) <= 10
     for key in ("background", "motion", "caption_ui", "scene_visual"):
         paths = [scene["visual_data"].get(key) for scene in timeline["scenes"]]
         assert None not in paths
@@ -238,14 +238,14 @@ def test_smooth_preset_updated_duration_bounds_and_multi_field_beats():
     import core.new_nanopro_flow as flow
 
     rich = "Distributed Lakehouse architecture, CDC ingestion, schema evolution, partitioning, latency optimization and compliance audit"
-    assert 8 <= flow._plan_scene_count("SQL index lookup", "", "smooth") <= 12
-    assert 14 <= flow._plan_scene_count(rich, "", "standard") <= 20
-    assert 18 <= flow._plan_scene_count(rich, "", "deep_dive") <= 26
+    assert 6 <= flow._plan_scene_count("SQL index lookup", "", "smooth") <= 9
+    assert 7 <= flow._plan_scene_count(rich, "", "standard") <= 11
+    assert 9 <= flow._plan_scene_count(rich, "", "deep_dive") <= 13
 
     smooth_tl = flow.generate_new_timeline(
         "SQL index lookup", duration_mode="smooth", voice="hi-IN-MadhurNeural", format_ratio="9:16"
     )
-    assert 8 <= len(smooth_tl["scenes"]) <= 12
+    assert 6 <= len(smooth_tl["scenes"]) <= 9
     assert 25.0 <= smooth_tl["total_duration_sec"] <= 44.5
     assert smooth_tl["meta_director"]["duration_mode"] == "smooth"
 
@@ -321,7 +321,7 @@ def test_html25d_plan_is_compact_and_all_scenes_keep_html_renderer(monkeypatch):
     assert "width:min(85vw,920px)" in card_css
 
 
-def test_smooth_clamps_overlong_llm_scene_plan_to_12(monkeypatch):
+def test_smooth_clamps_overlong_llm_scene_plan_to_9(monkeypatch):
     import core.new_nanopro_flow as flow
 
     fake_18 = {
@@ -343,7 +343,7 @@ def test_smooth_clamps_overlong_llm_scene_plan_to_12(monkeypatch):
         voice="hi-IN-MadhurNeural",
         format_ratio="9:16",
     )
-    assert 8 <= len(tl["scenes"]) <= 12
+    assert 6 <= len(tl["scenes"]) <= 9
     assert 25.0 <= tl["total_duration_sec"] <= 44.5
     assert all(len(sc["beats"]) >= 3 for sc in tl["scenes"])
 

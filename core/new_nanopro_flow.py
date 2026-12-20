@@ -535,10 +535,11 @@ _PACE_CEILING: Dict[str, float] = {
     "short": 28.0, "smooth": 44.0, "standard": 58.0, "deep_dive": 105.0, "auto": 42.0,
 }
 _SCENE_BOUNDS: Dict[str, Tuple[int, int]] = {
-    # AI mode has no creator-selected duration preset. The broad guard only
-    # prevents an invalid/unbounded provider response from exhausting a render.
-    "ai": (6, 36),
-    "short": (8, 12), "smooth": (8, 12), "standard": (14, 20), "deep_dive": (18, 26), "auto": (9, 16),
+    # HTML 2.5D needs a full AI code bundle per scene, and one plan response
+    # shares a single 8192-token budget. Fewer scenes therefore leave enough
+    # room for genuinely rich html/css/svg/js per scene instead of thin echoes.
+    "ai": (6, 14),
+    "short": (6, 9), "smooth": (6, 9), "standard": (7, 11), "deep_dive": (9, 13), "auto": (6, 10),
 }
 _PACE_WINDOWS: Dict[str, Tuple[float, float, float]] = {
     "short": (18.0, 28.0, 23.0),
@@ -587,8 +588,10 @@ def _topic_depth(text: str, notes: str = "") -> int:
 def _plan_scene_count(text: str, notes: str, duration_mode: str, terms: Sequence[str] | None = None) -> int:
     """Choose a dynamic scene count from topic depth, director notes and pacing mode.
 
-    Simple focused topics stay compact (8-12 rapid scenes), while multi-concept
-    architecture topics expand cleanly (13-18 rapid scenes).
+    Fewer, denser scenes keep short-form pacing while leaving each scene enough
+    of the shared 8192-token plan budget to carry a full AI html/css/svg/js card.
+    Simple focused topics stay compact (5-8 rapid scenes), while multi-concept
+    architecture topics expand cleanly (9-13 rapid scenes).
     """
     lo, hi = _SCENE_BOUNDS.get(str(duration_mode or "auto").lower(), _SCENE_BOUNDS["auto"])
     depth = _topic_depth(text, notes)
@@ -1156,11 +1159,12 @@ def _llm_plan_scenes(
             '"narration":"spoken line","narration_hinglish":"caption line"}]}\n'
             + "HARD RULES for visual_code:\n"
             "- Every scene MUST return all four non-empty fields: html, css, svg, js.\n"
-            "- html must be rich semantic markup that contains a visual-stage (or np-stage) container plus several flow-node / data-flow elements and a code-panel; use the scene's real labels and numbers, never lorem.\n"
-            "- css must fully style that markup (dark cinematic 9:16 canvas, accent glow, depth/shadow) and define at least one @keyframes animation.\n"
-            "- svg must be a real inline vector diagram whose geometry and labels match this scene.\n"
+            "- The scene count is small on purpose: spend the whole budget per scene. html must be 420+ characters of rich semantic markup containing a visual-stage (or np-stage) container plus several flow-node / data-flow elements and a code-panel; use the scene's real labels and numbers, never lorem.\n"
+            "- css must be 400+ characters that fully style that markup (dark cinematic 9:16 canvas, accent glow, depth/shadow) and define at least one @keyframes animation.\n"
+            "- svg must be a real inline vector diagram (120+ characters) whose geometry and labels match this scene.\n"
             "- js must define window.__setStudioProgress(p) where p is scene progress 0..1 and progressively reveals/highlights nodes, wires and the code panel — this drives the 2.5D/3D motion.\n"
             "- lottie is OPTIONAL: include a small valid Lottie JSON (layers[]) only when a vector motion accent genuinely helps; otherwise omit the key.\n"
+            "- Write fewer, denser scenes: make each returned bundle self-contained and different from the others.\n"
             "- Keep every field specific to the topic so the auto-renderer can mount it full-bleed on a 2.5D/3D stage.\n"
             + "Do not include markdown fences, external URLs, extra fields, or commentary. Return JSON only."
         )
@@ -1997,17 +2001,20 @@ def _apply_plan_to_scenes(
             _ai_svg_scene = str(entry.get("svg") or "").strip()
             _ai_js_scene = str(entry.get("js") or "").strip()
             _ai_html_scene = str(entry.get("html") or "").strip()
-            # Hybrid gate: only trust an AI bundle that is genuinely rich
-            # (real markup + motion hook + enough CSS or cinematic markers).
-            # Thin, half-formed or duplicated bundles fall back to the rich
-            # local 2.5D shell instead of rendering a sparse/repeated card.
+            # Strict hybrid gate: with fewer scenes each scene can afford a full
+            # bundle, so only accept real AI markup + a substantial stylesheet
+            # (with real keyframes) + a real vector + a motion hook. Thin,
+            # half-formed or duplicated bundles fall back to the rich local 2.5D
+            # shell instead of rendering a sparse/repeated card.
             _ai_rich = any(m in _ai_html_scene for m in ("visual-stage", "flow-node", "data-flow", "np-scene", "np-stage"))
             _ai_bundle_ready = bool(
                 _ai_html_scene
                 and "__setStudioProgress" in (_ai_html_scene + _ai_js_scene)
                 and ("<section" in _ai_html_scene.lower() or "<div" in _ai_html_scene.lower())
-                and (len(_ai_html_scene) >= 200 or _ai_rich)
-                and (len(_ai_css_scene) >= 120 or _ai_rich)
+                and (len(_ai_html_scene) >= 420 or (_ai_rich and len(_ai_html_scene) >= 260))
+                and len(_ai_css_scene) >= 400
+                and ("@keyframes" in _ai_css_scene or "@-webkit-keyframes" in _ai_css_scene)
+                and len(_ai_svg_scene) >= 120
                 and _ai_bundle_sig_counts.get(hashlib.sha1(_ai_html_scene.encode("utf-8")).hexdigest(), 0) <= 1
             )
             if _ai_bundle_ready:
