@@ -5883,14 +5883,18 @@ def _render_banking_three_frames(
         generic_blocks = [x for x in generic_blocks if x]
         generic_title = str(vd.get("title") or "DATA FLOW")
         topic_text = " ".join(str(vd.get("topic") or "").split())
+        title_words = [w for w in re.split(r"\s+", generic_title.strip()) if w]
+        split_at = max(1, len(title_words) // 2)
+        title_white = " ".join(title_words[:split_at])[:22] or "DATA"
+        title_accent = " ".join(title_words[split_at:])[:22] or "FLOW"
         topic_kicker = f"TOPIC · {topic_text[:42]}" if topic_text and scene_idx == 1 else None
         state_vd.update({
             "style_key": "banking_reference_world",
             "stage_kind": stage_kind,
             "accent_color": ["cyan", "purple", "mint", "amber"][max(0, scene_idx - 1) % 4],
             "kicker": topic_kicker or ("UNIVERSAL DATA ENGINEER · LIVE FLOW" if universal_canvas else "BANKING DATA ENGINEERING · LIVE ETL"),
-            "headline_white": generic_title[:22] if universal_canvas else "DATA",
-            "headline_accent": "FLOW" if universal_canvas else "FLOW",
+            "headline_white": title_white,
+            "headline_accent": title_accent,
             "left_label": (generic_blocks[0][:22] if universal_canvas and len(generic_blocks) > 0 else left_label),
             "mid_label": (generic_blocks[1][:22] if universal_canvas and len(generic_blocks) > 1 else mid_label),
             "right_label": (generic_blocks[2][:22] if universal_canvas and len(generic_blocks) > 2 else right_label),
@@ -5934,6 +5938,17 @@ def render_new_scene_frames(
     if format_ratio != "9:16":
         raise ValueError("New NanoPro renderer only supports its continuous 9:16 canvas")
     data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    # Enterprise scenes must use the cinematic stage first. Previously the
+    # html25d switch below short-circuited into the document-style Playwright
+    # card renderer, leaving the bundled WebGL scene, spatial depth, lighting,
+    # and animated asset choreography unused in the final MP4. Keep the HTML
+    # route as a compatibility fallback, but make the real 3D stage canonical.
+    three_frames = _render_banking_three_frames(
+        scene, scene_idx, total_scenes, format_ratio, fps, res_scale, frame_ext, scene_words,
+        progress_callback=progress_callback,
+    )
+    if three_frames:
+        return three_frames
     # -----------------------------------------------------------------------
     # HTML 2.5D Card mode — Playwright renders AI-generated HTML per scene
     # -----------------------------------------------------------------------
@@ -5977,12 +5992,6 @@ def render_new_scene_frames(
             scene, scene_idx, total_scenes, fps, res_scale, frame_ext, scene_words,
             progress_callback=progress_callback,
         )
-    three_frames = _render_banking_three_frames(
-        scene, scene_idx, total_scenes, format_ratio, fps, res_scale, frame_ext, scene_words,
-        progress_callback=progress_callback,
-    )
-    if three_frames:
-        return three_frames
     spec = FORMAT_SPECS["9:16"]
     width = int(round(spec["width"] * max(0.5, float(res_scale or 1.0))))
     height = int(round(spec["height"] * max(0.5, float(res_scale or 1.0))))
