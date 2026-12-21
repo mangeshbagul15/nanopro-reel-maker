@@ -1649,12 +1649,14 @@ def _html25d_layout(scene_intent: str, visual_grammar: str, index: int = 0) -> s
 
 
 def _build_html25d_card(title, role, bullets, accent, narr_short, code_lines=None, layout="pipeline"):
-    """Build a scene-specific HTML 2.5D card from AI content.
+    """Build a topic-driven HTML 2.5D scene on a pure-black stage.
 
-    The AI supplies the semantic title, bullets and narration; this shell turns
-    them into one of several distinct compositions (pipeline / timeline /
-    compare / metrics) so neighbouring scenes and different topics never render
-    the exact same template.
+    The AI-supplied title, bullet labels and accent colour drive one of several
+    distinct compositions (pipeline / timeline / compare / metrics) so each
+    scene reads as topic content rather than a shared template. There is no card
+    panel and no fixed chrome (badge / eyebrow / code panel / metrics row / on-card
+    narration box). ``role``, ``narr_short`` and ``code_lines`` stay in the scene
+    contract for callers but are no longer painted on the stage.
     """
     from html import escape as _html_escape
 
@@ -1670,26 +1672,7 @@ def _build_html25d_card(title, role, bullets, accent, narr_short, code_lines=Non
     labels += ["Input", "Process", "Outcome"]
     labels = labels[:3]
     title_text = " ".join(str(title or "Topic").split()).strip()[:56] or "Topic"
-    role_text = " ".join(str(role or "CONTENT").split()).strip()[:18] or "CONTENT"
-    narr_text = " ".join(str(narr_short or "Topic-driven visual explanation").split()).strip()[:96]
     safe_title = _html_escape(title_text)
-    safe_role = _html_escape(role_text)
-    safe_narr = _html_escape(narr_text)
-    code_title = _html_escape(title_text[:30])
-    code_label_a = _html_escape(labels[0][:22])
-    code_label_b = _html_escape(labels[1][:22])
-    code_label_c = _html_escape(labels[2][:22])
-    _provided_code = [" ".join(str(line or "").split()).strip()[:72] for line in (code_lines or []) if str(line or "").strip()][:8]
-    if not _provided_code:
-        _provided_code = [
-            f'<section data-topic="{title_text[:24]}">',
-            f"  <flow-node>{labels[0]} -> {labels[1]} -> {labels[2]}</flow-node>",
-            f"  .flow-node {{ color: {accent}; }}",
-            '  <svg data-flow="live" />',
-            "  window.__setStudioProgress(p);",
-            "</section>",
-        ]
-    code_markup = "\n".join(_provided_code)
 
     node_html = "".join(
         "<div class='flow-node' data-stage='%d'><span class='node-index'>%02d</span>"
@@ -1702,15 +1685,8 @@ def _build_html25d_card(title, role, bullets, accent, narr_short, code_lines=Non
         for i, label in enumerate(labels)
     )
 
-    layout_label = {
-        "pipeline": "TOPIC FLOW · LIVE FOCUS",
-        "timeline": "SEQUENCE · STEP BY STEP",
-        "compare": "SIDE BY SIDE",
-        "metrics": "KEY METRICS · LIVE",
-    }.get(layout, "TOPIC FLOW · LIVE FOCUS")
     if layout == "timeline":
         stage_inner = (
-            "<div class='stage-label'>" + layout_label + "</div>"
             "<div class='tl-rail'></div><div class='tl-steps'>"
             + "".join(
                 "<div class='tl-step' data-stage='%d'><span class='tl-dot'>%d</span>"
@@ -1720,16 +1696,15 @@ def _build_html25d_card(title, role, bullets, accent, narr_short, code_lines=Non
             + "</div>"
         )
         layout_css = (
-            ".stage-timeline .tl-steps{position:relative;display:flex;flex-direction:column;gap:14px;padding-left:8px}"
-            ".stage-timeline .tl-rail{position:absolute;left:34px;top:58px;bottom:16px;width:3px;background:linear-gradient(180deg,ACCENT33,ACCENT,#e0f2fe)}"
-            ".stage-timeline .tl-step{position:relative;display:flex;align-items:center;gap:16px;padding:14px 16px;border:1px solid ACCENT66;border-radius:16px;background:linear-gradient(160deg,ACCENT20,rgba(15,23,42,.88));opacity:.34;transform:translateX(16px)}"
-            ".stage-timeline .tl-step.active{opacity:1;transform:translateX(0)}"
-            ".stage-timeline .tl-dot{width:30px;height:30px;flex:0 0 30px;border-radius:50%;display:grid;place-items:center;background:ACCENT22;border:1px solid ACCENT;color:#f8fafc;font-size:12px;font-weight:800}"
-            ".stage-timeline .tl-label{font-weight:800;font-size:17px;line-height:1.15}"
+            f".stage-timeline .tl-steps{{position:relative;display:flex;flex-direction:column;gap:22px;padding-left:18px}}"
+            f".stage-timeline .tl-rail{{position:absolute;left:46px;top:26px;bottom:26px;width:4px;background:linear-gradient(180deg,{accent},rgba(0,0,0,0))}}"
+            f".stage-timeline .tl-step{{position:relative;display:flex;align-items:center;gap:24px;padding:24px 28px;border:1.5px solid {accent}88;border-radius:22px;background:linear-gradient(160deg,{accent}26,rgba(0,0,0,.42));opacity:.34;transform:translateX(22px)}}"
+            f".stage-timeline .tl-step.active{{opacity:1;transform:translateX(0)}}"
+            f".stage-timeline .tl-dot{{width:58px;height:58px;flex:0 0 58px;border-radius:50%;display:grid;place-items:center;background:{accent}26;border:1.5px solid {accent};color:#ffffff;font-size:25px;font-weight:900}}"
+            f".stage-timeline .tl-label{{font-weight:800;font-size:33px;line-height:1.15;color:#ffffff}}"
         )
     elif layout == "compare":
         stage_inner = (
-            "<div class='stage-label'>" + layout_label + "</div>"
             "<div class='cmp-grid'>"
             "<div class='cmp-col' data-stage='1'><span class='cmp-tag'>A</span><span class='cmp-label'>"
             + _html_escape(labels[0]) + "</span></div>"
@@ -1739,16 +1714,15 @@ def _build_html25d_card(title, role, bullets, accent, narr_short, code_lines=Non
             "</div>"
         )
         layout_css = (
-            ".stage-compare .cmp-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center}"
-            ".stage-compare .cmp-col{min-height:150px;padding:18px;border:1px solid ACCENT66;border-radius:18px;background:linear-gradient(160deg,ACCENT20,rgba(15,23,42,.88));display:flex;flex-direction:column;gap:8px;justify-content:center;opacity:.34;transform:translateY(16px)}"
-            ".stage-compare .cmp-col.active{opacity:1;transform:translateY(0)}"
-            ".stage-compare .cmp-tag{color:ACCENT;font-size:12px;letter-spacing:2px}"
-            ".stage-compare .cmp-label{font-weight:800;font-size:19px;line-height:1.15;overflow-wrap:anywhere}"
-            ".stage-compare .cmp-vs{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;border:1px solid ACCENT;color:#e0f2fe;font-weight:900;background:ACCENT18}"
+            f".stage-compare .cmp-grid{{display:grid;grid-template-columns:1fr auto 1fr;gap:24px;align-items:center}}"
+            f".stage-compare .cmp-col{{min-height:330px;padding:32px;border:1.5px solid {accent}88;border-radius:26px;background:linear-gradient(160deg,{accent}26,rgba(0,0,0,.42));display:flex;flex-direction:column;gap:14px;justify-content:center;opacity:.34;transform:translateY(22px)}}"
+            f".stage-compare .cmp-col.active{{opacity:1;transform:translateY(0)}}"
+            f".stage-compare .cmp-tag{{color:{accent};font-size:26px;font-weight:900;letter-spacing:3px}}"
+            f".stage-compare .cmp-label{{font-weight:800;font-size:38px;line-height:1.15;overflow-wrap:anywhere;color:#ffffff}}"
+            f".stage-compare .cmp-vs{{width:98px;height:98px;border-radius:50%;display:grid;place-items:center;border:1.5px solid {accent};color:#ffffff;font-weight:900;font-size:28px;background:{accent}22}}"
         )
     elif layout == "metrics":
         stage_inner = (
-            "<div class='stage-label'>" + layout_label + "</div>"
             "<div class='mt-grid'>"
             + "".join(
                 "<div class='mt-tile' data-stage='%d'><span class='mt-label'>%s</span>"
@@ -1758,70 +1732,49 @@ def _build_html25d_card(title, role, bullets, accent, narr_short, code_lines=Non
             + "</div>"
         )
         layout_css = (
-            ".stage-metrics .mt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}"
-            ".stage-metrics .mt-tile{padding:18px 16px;border:1px solid ACCENT66;border-radius:16px;background:linear-gradient(160deg,ACCENT20,rgba(15,23,42,.88));display:flex;flex-direction:column;gap:14px;opacity:.34;transform:translateY(14px)}"
-            ".stage-metrics .mt-tile.active{opacity:1;transform:translateY(0)}"
-            ".stage-metrics .mt-label{font-weight:800;font-size:16px;line-height:1.15;overflow-wrap:anywhere}"
-            ".stage-metrics .mt-bar{height:8px;border-radius:999px;background:rgba(148,163,184,.2);overflow:hidden}"
-            ".stage-metrics .mt-bar i{display:block;height:100%;width:calc(30% + (var(--stage-p,0) * 70%));background:linear-gradient(90deg,ACCENT,#e0f2fe)}"
+            f".stage-metrics .mt-grid{{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:24px}}"
+            f".stage-metrics .mt-tile{{padding:32px 28px;border:1.5px solid {accent}88;border-radius:22px;background:linear-gradient(160deg,{accent}26,rgba(0,0,0,.42));display:flex;flex-direction:column;gap:24px;opacity:.34;transform:translateY(20px)}}"
+            f".stage-metrics .mt-tile.active{{opacity:1;transform:translateY(0)}}"
+            f".stage-metrics .mt-label{{font-weight:800;font-size:32px;line-height:1.15;overflow-wrap:anywhere;color:#ffffff}}"
+            f".stage-metrics .mt-bar{{height:14px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden}}"
+            f".stage-metrics .mt-bar i{{display:block;height:100%;width:calc(30% + (var(--stage-p,0) * 70%));background:linear-gradient(90deg,{accent},#ffffff)}}"
         )
     else:
         stage_inner = (
-            "<div class='stage-label'>" + layout_label + "</div>"
             "<div class='flow-line'></div><div class='packet'></div>"
             "<div class='flow-nodes'>" + node_html + "</div>"
         )
         layout_css = ""
-    layout_css = layout_css.replace("ACCENT", accent)
 
+    # Pure-black stage: no card panel, no fixed template chrome. Only the
+    # AI-supplied topic, labels and accent colour drive the colourful content.
     css = f"""
 *{{box-sizing:border-box;margin:0;padding:0}}
-html,body{{width:100vw;height:100vh;overflow:hidden;background:#070b16;color:#f8fafc;font-family:'Noto Sans Devanagari',Inter,system-ui,sans-serif}}
- .card{{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(85vw,920px);height:auto;min-height:calc(100vh - 320px);max-height:calc(100vh - 120px);display:flex;flex-direction:column;justify-content:center;gap:2px;padding:34px 38px 30px;border:1px solid {accent}55;border-radius:30px;background:linear-gradient(145deg,rgba(12,22,40,.98),rgba(24,38,62,.98));box-shadow:0 32px 100px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.06);overflow:hidden}}
-.card::after{{content:'';position:absolute;inset:0;background:linear-gradient(120deg,transparent 18%,rgba(255,255,255,.055) 48%,transparent 70%);transform:translateX(-120%);animation:sweep 5s ease-in-out infinite;pointer-events:none}}
-@keyframes sweep{{0%,35%{{transform:translateX(-120%)}}70%,100%{{transform:translateX(120%)}}}}
-.top-bar{{position:absolute;top:0;left:0;right:0;height:6px;background:linear-gradient(90deg,{accent},#e0f2fe,{accent}88)}}
-.glow{{position:absolute;top:-24%;left:-12%;width:72%;height:62%;background:radial-gradient(circle,{accent}2b 0%,transparent 68%);pointer-events:none}}
- .header{{position:relative;z-index:2;display:flex;justify-content:flex-start;align-items:center;gap:18px;margin-bottom:20px}}
- .badge,.wm{{border:1px solid {accent}66;border-radius:999px;padding:8px 14px;font-size:12px;letter-spacing:2px;text-transform:uppercase;white-space:nowrap}}
-.badge{{color:{accent};background:{accent}14}}
- .wm{{display:none;font-size:13px;letter-spacing:.5px;text-transform:none;color:#dbeafe;background:rgba(15,23,42,.7)}}
- .eyebrow{{position:relative;z-index:2;color:#94a3b8;font-size:12px;letter-spacing:3px;text-transform:uppercase;margin-bottom:10px}}
- .title{{position:relative;z-index:2;font-size:clamp(30px,5.2vw,58px);font-weight:900;line-height:1.08;max-width:100%;overflow-wrap:anywhere;background:linear-gradient(135deg,{accent},#e0f2fe);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px}}
- .narration{{position:relative;z-index:2;color:#cbd5e1;font-size:18px;line-height:1.3;max-width:94%;min-height:0;margin-bottom:16px}}
- .visual-stage{{position:relative;z-index:2;padding:22px 18px 20px;border:1px solid rgba(148,163,184,.2);border-radius:24px;background:linear-gradient(145deg,rgba(8,15,30,.86),rgba(15,31,53,.72));overflow:hidden}}
- .stage-label{{color:#94a3b8;font-size:11px;letter-spacing:3px;text-transform:uppercase;margin-bottom:22px}}
-.flow-line{{position:absolute;left:15%;right:15%;top:132px;height:3px;background:linear-gradient(90deg,{accent}33,{accent},#e0f2fe,{accent}33);box-shadow:0 0 18px {accent}99}}
- .packet{{position:absolute;top:124px;left:15%;width:16px;height:16px;border-radius:50%;background:#f8fafc;box-shadow:0 0 0 6px {accent}33,0 0 24px #fff}}
-@keyframes packet{{0%{{left:15%;opacity:.2}}12%{{opacity:1}}88%{{opacity:1}}100%{{left:85%;opacity:.2}}}}
-.flow-nodes{{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:20px}}
- .flow-node{{min-height:104px;padding:16px 13px;border:1px solid {accent}66;border-radius:18px;background:linear-gradient(160deg,{accent}20,rgba(15,23,42,.88));display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;opacity:.32;transform:translateY(18px) scale(.96);transition:none;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}}
-.flow-node.active{{opacity:1;transform:translateY(0) scale(1);box-shadow:0 0 30px {accent}22,inset 0 1px 0 rgba(255,255,255,.12)}}
-.node-index{{color:{accent};font-size:13px;letter-spacing:2px}}
- .node-label{{font-weight:800;font-size:16px;line-height:1.15;overflow-wrap:anywhere}}
- .metrics{{position:relative;z-index:2;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}}
- .metric{{padding:10px 12px;border-radius:14px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.16);color:#cbd5e1;font-size:10px;letter-spacing:1.4px;text-transform:uppercase}}
-.metric strong{{display:block;color:#f8fafc;font-size:17px;letter-spacing:0;text-transform:none;margin-top:5px}}
- .caption{{position:relative;z-index:2;margin-top:14px;padding:12px 16px;border-left:4px solid {accent};border-radius:12px;background:rgba(2,6,23,.62);color:#e2e8f0;font-size:15px;line-height:1.3}}
- .code-panel{{position:relative;z-index:2;margin-top:14px;border:1px solid rgba(148,163,184,.18);border-radius:14px;background:#050b17;overflow:hidden;font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace}}
- .code-tabs{{display:flex;gap:8px;padding:9px 12px;border-bottom:1px solid rgba(148,163,184,.15);color:#94a3b8;font-size:10px;letter-spacing:1.5px}}
- .code-tabs span{{padding:4px 7px;border-radius:5px;background:rgba(56,189,248,.12);color:{accent}}}
- .code-lines{{padding:9px 13px;color:#a7f3d0;font-size:10px;line-height:1.55;white-space:pre-wrap;overflow:hidden}}
- .code-lines .tag{{color:#7dd3fc}} .code-lines .attr{{color:#fbbf24}} .code-lines .value{{color:#c4b5fd}}
+html,body{{width:1080px;height:1920px;overflow:hidden;background:#000000;color:#f8fafc;font-family:'Noto Sans Devanagari',Inter,system-ui,sans-serif}}
+.glow{{position:absolute;border-radius:50%;filter:blur(80px);pointer-events:none}}
+.glow-a{{top:-8%;left:-18%;width:74%;height:42%;background:radial-gradient(circle,{accent}55,transparent 70%)}}
+.glow-b{{bottom:2%;right:-20%;width:78%;height:48%;background:radial-gradient(circle,{accent}3a,transparent 72%)}}
+.scene{{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:54px;padding:150px 88px 340px;box-sizing:border-box}}
+.title{{position:relative;z-index:2;font-size:clamp(42px,6.6vw,80px);font-weight:900;line-height:1.06;max-width:100%;overflow-wrap:anywhere;background:linear-gradient(135deg,{accent},#ffffff);-webkit-background-clip:text;-webkit-text-fill-color:transparent}}
+.visual-stage{{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:center}}
+.flow-line{{position:absolute;left:6%;right:6%;top:50%;height:3px;background:linear-gradient(90deg,{accent}00,{accent},{accent}00);box-shadow:0 0 22px {accent}99}}
+.packet{{position:absolute;top:calc(50% - 10px);left:6%;width:20px;height:20px;border-radius:50%;background:#ffffff;box-shadow:0 0 0 8px {accent}33,0 0 28px #ffffff}}
+.flow-nodes{{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:26px}}
+.flow-node{{min-height:210px;padding:30px 24px;border:1.5px solid {accent}88;border-radius:28px;background:linear-gradient(160deg,{accent}26,rgba(0,0,0,.42));display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;opacity:.32;transform:translateY(24px) scale(.96);box-shadow:0 0 44px {accent}1f,inset 0 1px 0 rgba(255,255,255,.08)}}
+.flow-node.active{{opacity:1;transform:translateY(0) scale(1)}}
+.node-index{{color:{accent};font-size:30px;font-weight:900;letter-spacing:3px}}
+.node-label{{font-weight:800;font-size:34px;line-height:1.14;overflow-wrap:anywhere;color:#ffffff}}
 {layout_css}
 """
 
     html_doc = f"""<!DOCTYPE html>
 <html style='width:1080px;height:1920px;overflow:hidden;margin:0'>
 <head><meta charset='utf-8'/><style>{css}</style></head><body>
-<div class='card'><div class='top-bar'></div><div class='glow'></div>
-<div class='header'><div class='badge'>{safe_role} · HTML 2.5D</div><div class='wm'>@MangeshDataAI</div></div>
-<div class='eyebrow'>AI-GENERATED SCENE VISUAL · {layout.upper()}</div><div class='title'>{safe_title}</div>
-<div class='narration'>{safe_narr}</div>
+<div class='glow glow-a'></div><div class='glow glow-b'></div>
+<div class='scene'>
+<div class='title'>{safe_title}</div>
 <div class='visual-stage stage-{layout}'>{stage_inner}</div>
-<div class='code-panel' data-stage='4'><div class='code-tabs'><span>HTML</span><span>CSS</span><span>SVG</span><span>JS</span></div><div class='code-lines'>{_html_escape(code_markup)}</div></div>
-<div class='metrics'><div class='metric'>RENDER<strong>LIVE</strong></div><div class='metric'>LAYOUT<strong>{layout.upper()}</strong></div><div class='metric'>MODE<strong>FOCUS</strong></div></div>
-<div class='caption' data-caption>{safe_narr}</div></div>
+</div>
 <script>
 window.__setStudioProgress=function(p){{
   p=Math.max(0,Math.min(1,Number(p)||0));
@@ -1829,7 +1782,7 @@ window.__setStudioProgress=function(p){{
   var energy=Math.max(.2,Math.min(1,Number(arguments[2])||.55));
   var packet=document.querySelector('.packet');
   if(packet){{
-    packet.style.left=(15 + (70*p)).toFixed(3)+'%';
+    packet.style.left=(6 + (76*p)).toFixed(3)+'%';
     packet.style.opacity=String(.35 + (p*.65));
     packet.style.transform='scale('+(.72 + (energy*.55)).toFixed(3)+')';
   }}
@@ -1840,7 +1793,6 @@ window.__setStudioProgress=function(p){{
     el.style.setProperty('--node-p',String(Math.max(0,Math.min(1,(p-threshold+.18)/.18))));
     el.style.setProperty('--stage-p',String(Math.max(0,Math.min(1,(p-threshold+.18)/.18))));
   }});
-  var c=document.querySelector('[data-caption]'); if(c) c.style.opacity=String(.7+.3*Math.min(1,p));
 }};
 </script></body></html>"""
 
@@ -1848,8 +1800,8 @@ window.__setStudioProgress=function(p){{
         "<svg xmlns='http://www.w3.org/2000/svg' width='1080' height='420' viewBox='0 0 1080 420'>"
         "<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='0'>"
         f"<stop offset='0%' stop-color='{accent}'/><stop offset='100%' stop-color='#e0f2fe'/></linearGradient></defs>"
-        "<rect width='1080' height='420' rx='24' fill='#0b1629'/><rect y='0' width='1080' height='6' fill='url(#g)'/>"
-        "<path d='M140 210 H940' stroke='url(#g)' stroke-width='4' opacity='.8'/><circle cx='220' cy='210' r='62' fill='#10243b' stroke='{0}' stroke-width='3'/><circle cx='540' cy='210' r='62' fill='#10243b' stroke='{0}' stroke-width='3'/><circle cx='860' cy='210' r='62' fill='#10243b' stroke='{0}' stroke-width='3'/>"
+        "<rect width='1080' height='420' rx='24' fill='#050505'/><rect y='0' width='1080' height='6' fill='url(#g)'/>"
+        "<path d='M140 210 H940' stroke='url(#g)' stroke-width='4' opacity='.8'/><circle cx='220' cy='210' r='62' fill='#0c0c0c' stroke='{0}' stroke-width='3'/><circle cx='540' cy='210' r='62' fill='#0c0c0c' stroke='{0}' stroke-width='3'/><circle cx='860' cy='210' r='62' fill='#0c0c0c' stroke='{0}' stroke-width='3'/>"
         "{1}</svg>"
     ).format(accent, svg_labels)
     return html_doc, css, svg

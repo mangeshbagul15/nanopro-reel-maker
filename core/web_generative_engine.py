@@ -1090,42 +1090,12 @@ def _wrap_custom_html(
     sub_safe = 470 if height >= 1600 else (180 if height >= 1000 else 130)
     hud = _hud_overlay_snippet(width, height, scene_idx, total_scenes, world or resolve_studio_world(), watermark)
     artifact_css = str(css_text or "").strip()
-    artifact_svg = str(svg_text or "").strip()
-    artifact_lottie = json.dumps(lottie_data, ensure_ascii=False) if isinstance(lottie_data, (dict, list)) else ""
+    # The decorative SVG / Lottie artifacts used to be injected as faint
+    # bottom-right overlays. They sat on top of the karaoke subtitle zone and
+    # gave every scene the same shared-template look, so the topic-driven scene
+    # markup now owns the whole frame and these overlays are no longer painted.
     artifact_markup = ""
-    if artifact_svg and "<svg" not in txt.lower():
-        artifact_markup += f'<div data-nanopro-svg="1" aria-hidden="true">{artifact_svg}</div>'
-    if artifact_lottie:
-        artifact_markup += f'<div data-nanopro-lottie-host aria-hidden="true"></div><script type="application/json" data-nanopro-lottie>{artifact_lottie}</script>'
     lottie_runtime = ""
-    if artifact_lottie:
-        lottie_runtime = f"""
-<script data-nanopro-lottie-runtime>
-(function(){{
-  const raw=document.querySelector('[data-nanopro-lottie]');
-  const host=document.querySelector('[data-nanopro-lottie-host]');
-  if(!raw||!host) return;
-  let data=null; try{{ data=JSON.parse(raw.textContent||'null'); }}catch(e){{ return; }}
-  const activate=()=>{{
-    if(!window.lottie||!data||!Array.isArray(data.layers)) return;
-    try{{
-      host.style.display='block';
-      window.__nanoproLottie=window.lottie.loadAnimation({{container:host,renderer:'svg',loop:false,autoplay:false,animationData:data,rendererSettings:{{progressiveLoad:false,preserveAspectRatio:'xMidYMid meet'}}}});
-      window.__npSeekLottie=(frame)=>{{ if(window.__nanoproLottie) window.__nanoproLottie.goToAndStop(Math.max(0,Number(frame)||0),true); }};
-      window.seekToFrame=window.__npSeekLottie;
-      window.__npSeekLottieProgress=(p)=>{{
-        const ip=Number(data.ip||0), op=Number(data.op||data.fr||1);
-        window.__npSeekLottie(ip+(op-ip)*Math.max(0,Math.min(1,Number(p)||0)));
-      }};
-      document.querySelectorAll('[data-nanopro-lottie-fallback]').forEach((el)=>{{ el.style.visibility='hidden'; }});
-    }}catch(e){{ host.style.display='none'; }}
-  }};
-  const script=document.createElement('script');
-  script.src='https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js';
-  script.onload=activate; script.onerror=()=>{{ host.style.display='none'; }};
-  document.head.appendChild(script);
-}})();
-</script>"""
     responsive_css = f"""
 <style data-nanopro-safe-zone>
 html,body{{width:{width}px!important;height:{height}px!important;max-width:100vw!important;max-height:100vh!important;overflow:hidden!important;}}
@@ -1152,7 +1122,7 @@ img,svg,canvas,video{{max-width:100%!important;height:auto;}}
     pad = max(24, int(width * .055))
     fit_css = (
         f"html,body{{margin:0;padding:0;width:{width}px;height:{height}px;overflow:hidden;"
-        f"background:#070B16;color:#F8FAFC;font-family:'Noto Sans Devanagari',Inter,'Segoe UI',system-ui,sans-serif;line-height:1.42;box-sizing:border-box;}}"
+        f"background:#000000;color:#F8FAFC;font-family:'Noto Sans Devanagari',Inter,'Segoe UI',system-ui,sans-serif;line-height:1.42;box-sizing:border-box;}}"
         f"[data-nanopro-fit]{{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:stretch;"
         f"padding:{pad}px {pad}px {sub_safe}px;box-sizing:border-box;overflow:hidden;}}"
         f"[data-nanopro-fit]>*{{width:100%;max-width:100%;min-height:100%;box-sizing:border-box;}}"
