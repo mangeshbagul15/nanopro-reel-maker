@@ -2645,6 +2645,11 @@ with center:
             _ctr_scene_css: str = ""
             _ctr_scene_svg: str = ""
             _ctr_scene_lottie: Dict[str, Any] = {}
+            _ctr_scene_canvas: str = ""
+            _ctr_scene_three: str = ""
+            _ctr_scene_gsap: str = ""
+            _ctr_scene_rive: str = ""
+            _ctr_scene_rive_url: str = ""
             _ctr_scene_badge: str = "CONTENT"
             _ctr_sel_idx = 0
 
@@ -2669,6 +2674,11 @@ with center:
                 _ctr_scene_css  = str(_ctr_hcd.get("css")  or _ctr_vd.get("css") or "").strip()
                 _ctr_scene_svg  = str(_ctr_hcd.get("svg")  or _ctr_vd.get("svg") or "").strip()
                 _ctr_scene_lottie = _ctr_hcd.get("lottie") or _ctr_vd.get("lottie") or {}
+                _ctr_scene_canvas = str(_ctr_hcd.get("canvas") or _ctr_vd.get("canvas") or "").strip()
+                _ctr_scene_three  = str(_ctr_hcd.get("three")  or _ctr_vd.get("three")  or "").strip()
+                _ctr_scene_gsap   = str(_ctr_hcd.get("gsap")   or _ctr_vd.get("gsap")   or "").strip()
+                _ctr_scene_rive   = str(_ctr_hcd.get("rive")   or _ctr_vd.get("rive")   or "").strip()
+                _ctr_scene_rive_url = str(_ctr_hcd.get("rive_url") or _ctr_vd.get("rive_url") or "").strip()
                 _ctr_scene_badge  = str(_ctr_hcd.get("badge") or _ctr_sc.get("role") or "content").upper()
 
             _has_ai_html = bool(_ctr_scene_html)
@@ -2769,41 +2779,76 @@ window.__setStudioProgress = function(p, curTime, energy) {{
                 "css": f"np_html25d_css_{_ctr_sel_idx}",
                 "svg": f"np_html25d_svg_{_ctr_sel_idx}",
                 "lottie": f"np_html25d_lottie_{_ctr_sel_idx}",
+                "canvas": f"np_html25d_canvas_{_ctr_sel_idx}",
+                "three": f"np_html25d_three_{_ctr_sel_idx}",
+                "gsap": f"np_html25d_gsap_{_ctr_sel_idx}",
+                "rive": f"np_html25d_rive_{_ctr_sel_idx}",
+                "rive_url": f"np_html25d_rive_url_{_ctr_sel_idx}",
             }
             _lottie_editor_default = json.dumps(_ctr_scene_lottie or {}, ensure_ascii=False, indent=2)
+            _editor_defaults = {
+                "html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg,
+                "lottie": _lottie_editor_default, "canvas": _ctr_scene_canvas,
+                "three": _ctr_scene_three, "gsap": _ctr_scene_gsap,
+                "rive": _ctr_scene_rive, "rive_url": _ctr_scene_rive_url,
+            }
             for _editor_name, _editor_key in _html_editor_keys.items():
-                _editor_default = _lottie_editor_default if _editor_name == "lottie" else {
-                    "html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg,
-                }.get(_editor_name, "")
-                st.session_state.setdefault(_editor_key, str(_editor_default or ""))
+                st.session_state.setdefault(_editor_key, str(_editor_defaults.get(_editor_name, "") or ""))
             _ctr_scene_html = str(st.session_state.get(_html_editor_keys["html"], _ctr_scene_html) or "")
             _ctr_scene_css = str(st.session_state.get(_html_editor_keys["css"], _ctr_scene_css) or "")
             _ctr_scene_svg = str(st.session_state.get(_html_editor_keys["svg"], _ctr_scene_svg) or "")
             _ctr_scene_lottie_text = str(st.session_state.get(_html_editor_keys["lottie"], _lottie_editor_default) or "")
+            _ctr_scene_canvas = str(st.session_state.get(_html_editor_keys["canvas"], _ctr_scene_canvas) or "")
+            _ctr_scene_three = str(st.session_state.get(_html_editor_keys["three"], _ctr_scene_three) or "")
+            _ctr_scene_gsap = str(st.session_state.get(_html_editor_keys["gsap"], _ctr_scene_gsap) or "")
+            _ctr_scene_rive = str(st.session_state.get(_html_editor_keys["rive"], _ctr_scene_rive) or "")
+            _ctr_scene_rive_url = str(st.session_state.get(_html_editor_keys["rive_url"], _ctr_scene_rive_url) or "")
             if _ctr_tl_scenes and 0 <= _ctr_sel_idx < len(_ctr_tl_scenes):
                 _live_scene = _ctr_tl_scenes[_ctr_sel_idx]
                 _live_hcd = _live_scene.setdefault("html_card_data", {})
                 _live_vd = _live_scene.setdefault("visual_data", {})
-                _live_hcd.update({"html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg, "title": _ctr_scene_title, "badge": _ctr_scene_badge})
+                # A non-empty editor value is treated as authored so a hand-edit
+                # (or a freshly generated engine) is mounted on the next render.
+                _engine_prov = {
+                    "ai_authored_canvas": bool(_ctr_scene_canvas.strip()),
+                    "ai_authored_three": bool(_ctr_scene_three.strip()),
+                    "ai_authored_gsap": bool(_ctr_scene_gsap.strip()),
+                    "ai_authored_rive": bool(_ctr_scene_rive.strip()),
+                }
+                _live_hcd.update({
+                    "html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg,
+                    "canvas": _ctr_scene_canvas, "three": _ctr_scene_three,
+                    "gsap": _ctr_scene_gsap, "rive": _ctr_scene_rive, "rive_url": _ctr_scene_rive_url,
+                    "title": _ctr_scene_title, "badge": _ctr_scene_badge, **_engine_prov,
+                })
                 try:
                     _live_hcd["lottie"] = json.loads(_ctr_scene_lottie_text) if _ctr_scene_lottie_text.strip() else {}
                 except json.JSONDecodeError:
                     _live_hcd["lottie"] = _ctr_scene_lottie or {}
-                _live_vd.update({"html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg, "visual_mode": "html25d", "renderer_mode": "html25d"})
+                _live_vd.update({
+                    "html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg,
+                    "canvas": _ctr_scene_canvas, "three": _ctr_scene_three,
+                    "gsap": _ctr_scene_gsap, "rive": _ctr_scene_rive, "rive_url": _ctr_scene_rive_url,
+                    "visual_mode": "html25d", "renderer_mode": "html25d", **_engine_prov,
+                })
                 if isinstance(timeline, dict):
                     timeline["scenes"] = _ctr_tl_scenes
                     st.session_state.timeline = timeline
                     st.session_state["_user_edited_timeline"] = True
 
             # ----------------------------------------------------------------
-            # 5-tab sub-panel
+            # 9-tab sub-panel
             # ----------------------------------------------------------------
-            _ct1, _ct2, _ct3, _ct4, _ct5 = st.tabs([
+            _ct1, _ct2, _ct3, _ct4, _ct5, _ct6, _ct7, _ct8, _ct9 = st.tabs([
                 "🔍 HTML Live Preview",
                 "📄 HTML Code",
                 "🧩 CSS-3D",
                 "⚡ SVG Vectors",
                 "📦 Lottie Asset",
+                "🎬 Remotion / Canvas",
+                "🧊 Three.js / WebGL",
+                "✨ GSAP / Pixi",
+                "🕹️ Rive Interactive",
             ])
 
             with _ct1:
@@ -2833,6 +2878,38 @@ body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
 h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:auto}}
 </style></head>
 <body>{_preview_source}</body></html>"""
+                # Mount the AI-authored advanced engines (Canvas / Three.js /
+                # GSAP+Pixi / Rive) into the live preview too, so this editor
+                # shows the very layers Playwright captures for the final MP4.
+                _preview_engine_markup = ""
+                try:
+                    from core.web_generative_engine import _engine_layers_markup as _np_engine_markup
+                    _preview_engine_markup = _np_engine_markup(
+                        _ctr_scene_canvas, _ctr_scene_three, _ctr_scene_gsap,
+                        _ctr_scene_rive, _ctr_scene_rive_url, 540, 960,
+                    )
+                except Exception:
+                    _preview_engine_markup = ""
+                if _preview_engine_markup:
+                    # Preview-only wall clock: the captured render stays
+                    # progress-driven, but here we loop the seek hooks so the
+                    # engines read as "live" inside the Streamlit iframe.
+                    _preview_engine_markup += (
+                        "<script data-nanopro-preview-clock>(function(){"
+                        "var s=performance.now();"
+                        "function f(){var p=((performance.now()-s)%4000)/4000;"
+                        "['__npSeekCanvasProgress','__npSeekThreeProgress',"
+                        "'__npSeekMotionProgress','__npSeekRiveProgress'].forEach(function(n){"
+                        "if(typeof window[n]==='function'){try{window[n](p);}catch(e){}}});"
+                        "requestAnimationFrame(f);}requestAnimationFrame(f);})();</script>"
+                    )
+                    if "</body>" in _preview_doc.lower():
+                        _preview_doc = re.sub(
+                            "</body>", _preview_engine_markup + "</body>",
+                            _preview_doc, count=1, flags=re.IGNORECASE,
+                        )
+                    else:
+                        _preview_doc += _preview_engine_markup
                 st.components.v1.html(_preview_doc, height=500, scrolling=True)
                 st.caption(f"Live preview · Scene {_ctr_sel_idx+1} · 1080×1920 → scaled")
 
@@ -2900,6 +2977,43 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
                     st.session_state[_html_editor_keys["lottie"]] = json.dumps(_lottie_data, indent=2, ensure_ascii=False)
                 st.text_area("Live Lottie JSON", key=_html_editor_keys["lottie"], height=320, label_visibility="collapsed")
                 st.caption("Valid JSON is persisted into html_card_data['lottie']; invalid edits retain the last valid artifact.")
+
+            with _ct6:
+                # 🎬 Remotion / Canvas — frame-accurate <canvas> layer authored by AI.
+                if _ctr_scene_canvas:
+                    st.success(f"✅ AI-generated Canvas (Remotion-style) — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी frame-accurate Canvas JS बनवेल आणि इथे दिसेल.")
+                st.text_area("Live Canvas JS", key=_html_editor_keys["canvas"], height=320, label_visibility="collapsed")
+                st.caption("Deterministic Canvas layer. Define __npCanvas(ctx, w, h, p) — Playwright drives it per frame.")
+
+            with _ct7:
+                # 🧊 Three.js / WebGL — real 3D scenes authored by AI.
+                if _ctr_scene_three:
+                    st.success(f"✅ AI-generated Three.js / WebGL — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Three.js scene (camera/lighting/mesh) बनवेल.")
+                st.text_area("Live Three.js code", key=_html_editor_keys["three"], height=320, label_visibility="collapsed")
+                st.caption("Configure via __npThreeSetup(THREE, scene, camera, renderer, w, h); animate via __npThree(THREE, scene, camera, p).")
+
+            with _ct8:
+                # ✨ GSAP / Pixi — smooth path + particle motion authored by AI.
+                if _ctr_scene_gsap:
+                    st.success(f"✅ AI-generated GSAP / Pixi — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी GSAP/Pixi motion code बनवेल.")
+                st.text_area("Live GSAP / Pixi code", key=_html_editor_keys["gsap"], height=320, label_visibility="collapsed")
+                st.caption("Container via document.querySelector('[data-nanopro-motion-host]'); expose __npMotionSetup(host, w, h) and __npMotion(p).")
+
+            with _ct9:
+                # 🕹️ Rive Interactive — state-machine assets authored by AI.
+                if _ctr_scene_rive:
+                    st.success(f"✅ AI-generated Rive asset — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Rive state-machine code / .riv URL देईल.")
+                st.text_input("Rive .riv asset URL (optional)", key=_html_editor_keys["rive_url"])
+                st.text_area("Live Rive code", key=_html_editor_keys["rive"], height=280, label_visibility="collapsed")
+                st.caption("Expose __npRiveSetup(host, w, h, url) and __npRive(p); the vendored Rive runtime mounts it per frame.")
 
             # ----------------------------------------------------------------
             # Generate AI Blueprint with HTML 2.5D mode

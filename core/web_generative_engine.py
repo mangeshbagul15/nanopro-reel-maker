@@ -1133,6 +1133,139 @@ def _lottie_mount_markup(lottie_data: Any) -> str:
     )
 
 
+_ENGINE_RUNTIME_CACHE: Dict[str, str] = {}
+_ENGINE_RUNTIME_FILES = {
+    "three": "three.min.js",
+    "gsap": "gsap.min.js",
+    "pixi": "pixi.min.js",
+    "rive": "rive.min.js",
+}
+
+
+def _engine_runtime_js(engine: str) -> str:
+    """Return a vendored browser runtime string, cached after the first read.
+
+    The advanced engines (Three.js / GSAP / PixiJS / Rive) ship next to
+    lottie.min.js so a captured frame never depends on a CDN round-trip and the
+    render stays deterministic offline.
+    """
+    filename = _ENGINE_RUNTIME_FILES.get(str(engine or "").lower())
+    if not filename:
+        return ""
+    cached = _ENGINE_RUNTIME_CACHE.get(filename)
+    if cached is not None:
+        return cached
+    try:
+        runtime_path = Path(__file__).resolve().parent / "assets" / filename
+        text = runtime_path.read_text(encoding="utf-8") if runtime_path.is_file() else ""
+    except Exception:
+        text = ""
+    _ENGINE_RUNTIME_CACHE[filename] = text
+    return text
+
+
+def _safe_js_block(code: Any) -> str:
+    """Escape a literal ``</script>`` so authored code cannot end its host tag."""
+    return str(code or "").replace("</script>", "<\\/script>")
+
+
+def _engine_layers_markup(
+    canvas_code: Any,
+    three_code: Any,
+    motion_code: Any,
+    rive_code: Any,
+    rive_url: Any,
+    width: int,
+    height: int,
+) -> str:
+    """Mount the four advanced engines as progress-driven, full-frame layers.
+
+    Each engine stays dark until Python pushes its per-frame progress hook
+    (``__npSeekCanvasProgress`` / ``__npSeekThreeProgress`` /
+    ``__npSeekMotionProgress`` / ``__npSeekRiveProgress``), so motion is captured
+    deterministically instead of racing a wall clock.
+    """
+    markup = ""
+    canvas_src = str(canvas_code or "").strip()
+    if canvas_src:
+        markup += (
+            '<canvas data-nanopro-canvas-frame aria-hidden="true"></canvas>'
+            f'<script data-nanopro-canvas-code>{_safe_js_block(canvas_src)}</script>'
+            "<script data-nanopro-canvas-driver>"
+            "(function(){"
+            'var cv=document.querySelector("[data-nanopro-canvas-frame]");if(!cv)return;'
+            "function size(){var W=Math.max(1,window.innerWidth||cv.clientWidth||1),"
+            "H=Math.max(1,window.innerHeight||cv.clientHeight||1),"
+            "d=Math.max(1,Math.min(2,window.devicePixelRatio||1));"
+            "cv.width=W*d;cv.height=H*d;var c=cv.getContext('2d');"
+            "if(c&&c.setTransform)c.setTransform(d,0,0,d,0,0);return {c:c,W:W,H:H};}"
+            "var s=size();"
+            "window.__npSeekCanvasProgress=function(p){"
+            "if(typeof window.__npCanvas!=='function')return;"
+            "try{s.c.clearRect(0,0,s.W,s.H);"
+            "window.__npCanvas(Math.max(0,Math.min(1,Number(p)||0)),s.c,s.W,s.H);}catch(e){}};"
+            "window.addEventListener('resize',function(){s=size();"
+            "if(window.__npSeekCanvasProgress)window.__npSeekCanvasProgress(0);});"
+            "})();</script>"
+        )
+    three_src = str(three_code or "").strip()
+    three_runtime = _engine_runtime_js("three")
+    if three_src and three_runtime:
+        markup += (
+            '<div data-nanopro-three-host aria-hidden="true"></div>'
+            f"<script data-nanopro-three-runtime>{three_runtime}</script>"
+            f'<script data-nanopro-three-code>{_safe_js_block(three_src)}</script>'
+            "<script data-nanopro-three-driver>"
+            "(function(){"
+            'var host=document.querySelector("[data-nanopro-three-host]");'
+            "window.__npSeekThreeProgress=function(p){"
+            "if(typeof window.__npThree==='function'){"
+            "try{window.__npThree(Math.max(0,Math.min(1,Number(p)||0)));}catch(e){}}};"
+            f"if(typeof window.__npThreeSetup==='function'){{try{{window.__npThreeSetup(host,{int(width)},{int(height)});}}catch(e){{}}}}"
+            "if(window.__npSeekThreeProgress)window.__npSeekThreeProgress(0);"
+            "})();</script>"
+        )
+    motion_src = str(motion_code or "").strip()
+    gsap_runtime = _engine_runtime_js("gsap")
+    pixi_runtime = _engine_runtime_js("pixi")
+    if motion_src and (gsap_runtime or pixi_runtime):
+        markup += (
+            '<div data-nanopro-motion-host aria-hidden="true"></div>'
+            f"<script data-nanopro-gsap-runtime>{gsap_runtime}</script>"
+            f"<script data-nanopro-pixi-runtime>{pixi_runtime}</script>"
+            f'<script data-nanopro-motion-code>{_safe_js_block(motion_src)}</script>'
+            "<script data-nanopro-motion-driver>"
+            "(function(){"
+            'var host=document.querySelector("[data-nanopro-motion-host]");'
+            "window.__npSeekMotionProgress=function(p){"
+            "if(typeof window.__npMotion==='function'){"
+            "try{window.__npMotion(Math.max(0,Math.min(1,Number(p)||0)));}catch(e){}}};"
+            f"if(typeof window.__npMotionSetup==='function'){{try{{window.__npMotionSetup(host,{int(width)},{int(height)});}}catch(e){{}}}}"
+            "if(window.__npSeekMotionProgress)window.__npSeekMotionProgress(0);"
+            "})();</script>"
+        )
+    rive_src = str(rive_code or "").strip()
+    rive_runtime = _engine_runtime_js("rive")
+    if rive_src and rive_runtime:
+        rive_url_js = _safe_js_block(json.dumps(str(rive_url or "").strip(), ensure_ascii=False))
+        markup += (
+            '<div data-nanopro-rive-host aria-hidden="true"></div>'
+            f"<script data-nanopro-rive-runtime>{rive_runtime}</script>"
+            f'<script data-nanopro-rive-code>{_safe_js_block(rive_src)}</script>'
+            "<script data-nanopro-rive-driver>"
+            "(function(){"
+            'var host=document.querySelector("[data-nanopro-rive-host]");'
+            f"var url={rive_url_js};"
+            "window.__npSeekRiveProgress=function(p){"
+            "if(typeof window.__npRive==='function'){"
+            "try{window.__npRive(Math.max(0,Math.min(1,Number(p)||0)));}catch(e){}}};"
+            f"if(typeof window.__npRiveSetup==='function'){{try{{window.__npRiveSetup(host,{int(width)},{int(height)},url);}}catch(e){{}}}}"
+            "if(window.__npSeekRiveProgress)window.__npSeekRiveProgress(0);"
+            "})();</script>"
+        )
+    return markup
+
+
 def _wrap_custom_html(
     raw_html: str,
     width: int,
@@ -1144,6 +1277,11 @@ def _wrap_custom_html(
     css_text: str = "",
     svg_text: str = "",
     lottie_data: Any = None,
+    canvas_code: Any = "",
+    three_code: Any = "",
+    motion_code: Any = "",
+    rive_code: Any = "",
+    rive_url: Any = "",
 ) -> str:
     txt = str(raw_html or "").strip()
     sub_safe = 470 if height >= 1600 else (180 if height >= 1000 else 130)
@@ -1155,6 +1293,12 @@ def _wrap_custom_html(
     artifact_svg = str(svg_text or "").strip()
     artifact_markup = f'<div data-nanopro-svg aria-hidden="true">{artifact_svg}</div>' if artifact_svg else ""
     lottie_runtime = _lottie_mount_markup(lottie_data)
+    # The four advanced engines (Canvas frame module / Three.js / GSAP+Pixi /
+    # Rive) are mounted as additional progress-driven layers so the AI authored
+    # code drives real captured motion, not just the editor preview.
+    engine_markup = _engine_layers_markup(
+        canvas_code, three_code, motion_code, rive_code, rive_url, width, height
+    )
     responsive_css = f"""
 <style data-nanopro-safe-zone>
 html,body{{width:{width}px!important;height:{height}px!important;max-width:100vw!important;max-height:100vh!important;overflow:hidden!important;}}
@@ -1166,6 +1310,10 @@ img,svg,canvas,video{{max-width:100%!important;height:auto;}}
 [data-nanopro-svg] svg{{width:100%!important;height:100%!important;max-width:100%!important;}}
 [data-nanopro-lottie-host]{{position:absolute!important;inset:0!important;z-index:0!important;opacity:.95!important;pointer-events:none!important;overflow:hidden!important;}}
 [data-nanopro-lottie-host] svg{{width:100%!important;height:100%!important;overflow:hidden!important;}}
+[data-nanopro-canvas-frame]{{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:0!important;pointer-events:none!important;}}
+[data-nanopro-three-host],[data-nanopro-motion-host]{{position:absolute!important;inset:0!important;z-index:0!important;pointer-events:none!important;overflow:hidden!important;}}
+[data-nanopro-three-host] canvas,[data-nanopro-motion-host] canvas,[data-nanopro-rive-host] canvas{{width:100%!important;height:100%!important;display:block!important;}}
+[data-nanopro-rive-host]{{position:absolute!important;inset:0!important;z-index:2!important;pointer-events:none!important;overflow:hidden!important;}}
 *{{transition:none!important;animation-duration:.001s!important;animation-delay:0s!important;}}
 @media(max-width:900px){{.card,.panel,.gcard,.container,.stage{{width:100%!important;min-width:0!important;max-width:100%!important;padding:clamp(20px,5vw,48px)!important;}}}}
 </style>
@@ -1251,8 +1399,8 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
             out = out.replace("</html>", raw_text_fence + "</html>", 1)
         else:
             out = out + raw_text_fence
-        if (artifact_markup or lottie_runtime) and "</body>" in out:
-            out = out.replace("</body>", artifact_markup + lottie_runtime + "</body>", 1)
+        if (artifact_markup or engine_markup or lottie_runtime) and "</body>" in out:
+            out = out.replace("</body>", artifact_markup + engine_markup + lottie_runtime + "</body>", 1)
         if "__setStudioProgress" not in out:
             hook = """<script>
 window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy){
@@ -1286,7 +1434,7 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
 <html><head><meta charset="utf-8"/>
 {_STUDIO_HELPER_SCRIPT}{safe_css}
 <style>{fit_css}</style>{fallback_hook}{fit_runtime}
-</head><body>{hud}{artifact_markup}<div data-nanopro-fit>{txt}{raw_text_fence}</div>{lottie_runtime}</body></html>"""
+</head><body>{hud}{artifact_markup}<div data-nanopro-fit>{txt}{raw_text_fence}</div>{engine_markup}{lottie_runtime}</body></html>"""
 
 
 def capture_studio_playwright_frames(
@@ -1400,6 +1548,10 @@ def capture_studio_playwright_frames(
             "(args) => {"
                     "  if (window.__setStudioProgress) window.__setStudioProgress(args.a, args.b);"
                     "  if (window.__npSeekLottieProgress) window.__npSeekLottieProgress(args.a);"
+                    "  if (window.__npSeekCanvasProgress) window.__npSeekCanvasProgress(args.a);"
+                    "  if (window.__npSeekThreeProgress) window.__npSeekThreeProgress(args.a);"
+                    "  if (window.__npSeekMotionProgress) window.__npSeekMotionProgress(args.a);"
+                    "  if (window.__npSeekRiveProgress) window.__npSeekRiveProgress(args.a);"
             "  try {"
             "    for (const an of document.getAnimations()) {"
             "      if (an.playState !== 'paused') an.pause();"
@@ -1529,6 +1681,24 @@ def render_web_generative_frames(
         card_svg = ""
     if not bool(card_data.get("ai_authored_lottie") or visual_data.get("ai_authored_lottie")):
         card_lottie = None
+    # Advanced engines (Canvas frame module / Three.js / GSAP+Pixi / Rive) are
+    # only mounted when the AI authored them; the same provenance flags keep
+    # hand-written local fallbacks out of the frame.
+    card_canvas = str(card_data.get("canvas") or visual_data.get("canvas") or "").strip()
+    card_three = str(card_data.get("three") or visual_data.get("three") or "").strip()
+    card_motion = str(card_data.get("gsap") or visual_data.get("gsap") or "").strip()
+    card_rive = str(card_data.get("rive") or visual_data.get("rive") or "").strip()
+    card_rive_url = str(card_data.get("rive_url") or visual_data.get("rive_url") or "").strip()
+    if not bool(card_data.get("ai_authored_canvas") or visual_data.get("ai_authored_canvas")):
+        card_canvas = ""
+    if not bool(card_data.get("ai_authored_three") or visual_data.get("ai_authored_three")):
+        card_three = ""
+    if not bool(card_data.get("ai_authored_gsap") or visual_data.get("ai_authored_gsap")):
+        card_motion = ""
+    if not bool(card_data.get("ai_authored_rive") or visual_data.get("ai_authored_rive")):
+        card_rive = ""
+        card_rive_url = ""
+    needs_webgl = bool(card_three or card_motion or card_rive)
     from core.tone_engine import get_tone_profile
     t_prof = get_tone_profile(tone, scene_tone=scene.get("scene_tone"), role=scene.get("role"), idx=scene_idx - 1)
     effective_tone = t_prof["key"]
@@ -1572,7 +1742,8 @@ def render_web_generative_frames(
         _wrap_custom_html(
             raw_html, canvas_w, canvas_h, scene_idx=scene_idx, total_scenes=total_scenes,
             world=world, watermark=watermark, css_text=card_css, svg_text=card_svg,
-            lottie_data=card_lottie,
+            lottie_data=card_lottie, canvas_code=card_canvas, three_code=card_three,
+            motion_code=card_motion, rive_code=card_rive, rive_url=card_rive_url,
         )
         if raw_html
         else fallback_html
@@ -1586,7 +1757,16 @@ def render_web_generative_frames(
     try:
         from playwright.sync_api import sync_playwright
         playwright = sync_playwright().start()
-        kwargs: Dict[str, Any] = {"headless": True, "args": ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync"]}
+        _launch_args = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu-vsync"]
+        if needs_webgl:
+            # Three.js / PixiJS / Rive need a WebGL context; force the
+            # deterministic SwiftShader software renderer so headless clouds
+            # without a GPU still paint identical frames.
+            _launch_args.extend([
+                "--use-gl=angle", "--use-angle=swiftshader",
+                "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist",
+            ])
+        kwargs: Dict[str, Any] = {"headless": True, "args": _launch_args}
         if exe_path:
             kwargs["executable_path"] = exe_path
         browser = playwright.chromium.launch(**kwargs)
@@ -1635,7 +1815,7 @@ def render_web_generative_frames(
             eff_p = 1.0 if lin_p >= 0.94 else min(1.0, (raw_p ** web_rev_pow) * (1.05 if web_rev_pow < 0.95 else 1.02))
             fx_st = eval_voice_gates(voice_tl, lin_p)
             page.evaluate(
-                    "(args) => { if (window.__setStudioProgress) window.__setStudioProgress(args.p, args.t, args.e, args.g, args.w, args.fxl, args.act); if (window.__npSeekLottieProgress) window.__npSeekLottieProgress(args.p); }",
+                    "(args) => { if (window.__setStudioProgress) window.__setStudioProgress(args.p, args.t, args.e, args.g, args.w, args.fxl, args.act); if (window.__npSeekLottieProgress) window.__npSeekLottieProgress(args.p); if (window.__npSeekCanvasProgress) window.__npSeekCanvasProgress(args.p); if (window.__npSeekThreeProgress) window.__npSeekThreeProgress(args.p); if (window.__npSeekMotionProgress) window.__npSeekMotionProgress(args.p); if (window.__npSeekRiveProgress) window.__npSeekRiveProgress(args.p); }",
                 {
                     "p": round(eff_p, 5),
                     "t": round(cur_t, 4),

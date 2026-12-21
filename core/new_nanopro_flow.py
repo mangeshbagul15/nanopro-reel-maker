@@ -1269,7 +1269,12 @@ def _llm_plan_scenes(
             '.visual-stage{..} .flow-node{..} .flow-node.is-active{..} .code-panel{..} @keyframes npReveal{..}",'
             '"svg":"<svg viewBox=\\"0 0 1080 600\\"><g>..paths/circles/arrows for THIS scene..</g></svg>",'
             '"js":"window.__setStudioProgress=function(p){/* p=0..1; reveal + highlight flow-node/code-panel */};",'
-            '"lottie":{"v":"5.7.4","fr":30,"ip":0,"op":90,"w":1080,"h":1920,"layers":[/* optional small Lottie */]}},'
+            '"lottie":{"v":"5.7.4","fr":30,"ip":0,"op":90,"w":1080,"h":1920,"layers":[/* optional small Lottie */]},'
+            '"canvas":"window.__npCanvas=function(p,ctx,w,h){/* OPTIONAL: draw the whole frame for progress p (0..1) on a 2D context sized w x h */};",'
+            '"three":"window.__npThreeSetup=function(host,w,h){/* OPTIONAL: build a THREE.js scene into host */};window.__npThree=function(p){/* render frame at progress p */};",'
+            '"gsap":"window.__npMotionSetup=function(host,w,h){/* OPTIONAL: build a paused GSAP timeline / PIXI app into host */};window.__npMotion=function(p){/* seek to progress p */};",'
+            '"rive":"window.__npRiveSetup=function(host,w,h,url){/* OPTIONAL Rive: load the .riv at url into host */};window.__npRive=function(p){/* scrub to progress p */};",'
+            '"rive_url":"https://host/asset.riv (only when rive is used)",'
             '"narration":"spoken line","narration_hinglish":"caption line"}]}\n'
             + "HARD RULES for visual_code:\n"
             "- Every scene MUST return all four non-empty fields: html, css, svg, js.\n"
@@ -1278,9 +1283,11 @@ def _llm_plan_scenes(
             "- svg must be a real inline vector diagram (120+ characters) whose geometry and labels match this scene.\n"
             "- js must define window.__setStudioProgress(p) where p is scene progress 0..1 and progressively reveals/highlights nodes, wires and the code panel — this drives the 2.5D/3D motion.\n"
             "- lottie is OPTIONAL: include a small valid Lottie JSON (layers[]) only when a vector motion accent genuinely helps; otherwise omit the key.\n"
+            "- canvas / three / gsap / rive are OPTIONAL advanced-engine layers: include an engine ONLY when it clearly raises the visual bar for THIS specific scene, otherwise omit those keys entirely. When you do include one it must be fully self-contained deterministic JS that paints purely as a function of the p argument (p is scene progress 0..1): NO requestAnimationFrame loops, NO Date.now/performance.now, NO setTimeout/setInterval, NO autoplay — the renderer pushes p on every captured frame.\n"
+            "- Engine contracts (global THREE / gsap / PIXI / rive are already loaded — never add a <script src>): canvas defines window.__npCanvas(p,ctx,w,h); three defines window.__npThreeSetup(host,w,h) then window.__npThree(p); gsap defines window.__npMotionSetup(host,w,h) then window.__npMotion(p); rive defines window.__npRiveSetup(host,w,h,url) then window.__npRive(p) and also returns a real rive_url.\n"
             "- Write fewer, denser scenes: make each returned bundle self-contained and different from the others.\n"
             "- Keep every field specific to the topic so the auto-renderer can mount it full-bleed on a 2.5D/3D stage.\n"
-            + "Do not include markdown fences, external URLs, extra fields, or commentary. Return JSON only."
+            + "Do not include markdown fences, extra fields, or commentary. Return JSON only. The only external URL you may include is an optional rive_url when the rive engine is used."
         )
     llm_temp = 0.2 if int(variation_run or 0) <= 0 else min(0.75, 0.45 + 0.08 * ((int(variation_run) - 1) % 4))
     raw_llm = _llm_complete(prompt, temperature=llm_temp) if len(inspect.signature(_llm_complete).parameters) >= 2 else _llm_complete(prompt)
@@ -1406,6 +1413,11 @@ def _llm_plan_scenes(
         _ai_css  = str(_item_vd.get("css")  or _visual_code.get("css")  or item.get("css")  or "").strip()
         _ai_svg  = str(_item_vd.get("svg")  or _visual_code.get("svg")  or item.get("svg")  or "").strip()
         _ai_js   = str(_item_vd.get("js")   or _visual_code.get("js")   or item.get("js")   or "").strip()
+        _ai_canvas = str(_item_vd.get("canvas") or _visual_code.get("canvas") or item.get("canvas") or "").strip()
+        _ai_three  = str(_item_vd.get("three")  or _visual_code.get("three")  or item.get("three")  or "").strip()
+        _ai_gsap   = str(_item_vd.get("gsap")   or _visual_code.get("gsap")   or item.get("gsap")   or "").strip()
+        _ai_rive   = str(_item_vd.get("rive")   or _visual_code.get("rive")   or item.get("rive")   or "").strip()
+        _ai_rive_url = str(_item_vd.get("rive_url") or _visual_code.get("rive_url") or item.get("rive_url") or "").strip()
         _ai_lottie_raw = _visual_code.get("lottie") or _item_vd.get("lottie") or item.get("lottie")
         _ai_lottie = _ai_lottie_raw if isinstance(_ai_lottie_raw, Mapping) and _ai_lottie_raw.get("layers") else None
         # If AI returned html, force visual_mode to html25d
@@ -1439,6 +1451,16 @@ def _llm_plan_scenes(
             planned_item["svg"] = _ai_svg
         if _ai_js:
             planned_item["js"] = _ai_js
+        if _ai_canvas:
+            planned_item["canvas"] = _ai_canvas
+        if _ai_three:
+            planned_item["three"] = _ai_three
+        if _ai_gsap:
+            planned_item["gsap"] = _ai_gsap
+        if _ai_rive:
+            planned_item["rive"] = _ai_rive
+            if _ai_rive_url:
+                planned_item["rive_url"] = _ai_rive_url
         if _ai_lottie:
             planned_item["lottie"] = _ai_lottie
         planned.append(planned_item)
@@ -2079,20 +2101,46 @@ def _apply_plan_to_scenes(
                 data["ai_authored_code"] = False
             _ai_lottie = entry.get("lottie") if isinstance(entry.get("lottie"), Mapping) else None
             data["lottie"] = _ai_lottie or _build_html25d_lottie(_sc_title, _sc_role, _accent, _bullets)
+            # Optional advanced-engine layers (Canvas frame module / Three.js /
+            # GSAP+Pixi / Rive). Only AI-authored code is kept; an empty value
+            # keeps the layer unmounted so nothing is fabricated locally.
+            _ai_canvas_scene = str(entry.get("canvas") or "").strip()
+            _ai_three_scene  = str(entry.get("three") or "").strip()
+            _ai_gsap_scene   = str(entry.get("gsap") or "").strip()
+            _ai_rive_scene   = str(entry.get("rive") or "").strip()
+            _ai_rive_url_scene = str(entry.get("rive_url") or "").strip()
+            data["canvas"] = _ai_canvas_scene
+            data["three"] = _ai_three_scene
+            data["gsap"] = _ai_gsap_scene
+            data["rive"] = _ai_rive_scene
+            data["rive_url"] = _ai_rive_url_scene if _ai_rive_scene else ""
             # Provenance flags let the renderer mount only the AI-authored
             # artifacts as live layers; the locally generated SVG/Lottie
             # fallbacks stay editor-only because mounting them would duplicate
             # the card's own diagram behind the scene.
             data["ai_authored_svg"] = bool(_ai_svg_scene)
             data["ai_authored_lottie"] = bool(_ai_lottie)
+            data["ai_authored_canvas"] = bool(_ai_canvas_scene)
+            data["ai_authored_three"] = bool(_ai_three_scene)
+            data["ai_authored_gsap"] = bool(_ai_gsap_scene)
+            data["ai_authored_rive"] = bool(_ai_rive_scene)
             data["visual_mode"] = "html25d"
             scene["html_card_data"] = {
                 "html":  data["html"],
                 "css":   data.get("css") or "",
                 "svg":   data.get("svg") or "",
                 "lottie": data.get("lottie") or {},
+                "canvas": data["canvas"],
+                "three": data["three"],
+                "gsap": data["gsap"],
+                "rive": data["rive"],
+                "rive_url": data["rive_url"],
                 "ai_authored_svg": data["ai_authored_svg"],
                 "ai_authored_lottie": data["ai_authored_lottie"],
+                "ai_authored_canvas": data["ai_authored_canvas"],
+                "ai_authored_three": data["ai_authored_three"],
+                "ai_authored_gsap": data["ai_authored_gsap"],
+                "ai_authored_rive": data["ai_authored_rive"],
                 "title": _sc_title,
                 "badge": _sc_role,
             }
