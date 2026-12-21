@@ -1909,18 +1909,6 @@ def _apply_plan_to_scenes(
     context = dict(viral_context) if isinstance(viral_context, Mapping) else {}
     prev_vmode = ""
     used_plugin_renderers: set[str] = set()
-    # A provider can echo one visual bundle for every scene (its JSON example is
-    # easier to copy than to invent per scene). Count the signatures up front so
-    # only the duplicated scenes fall back to a local shell; every genuinely
-    # unique AI bundle still renders as authored, and the local fallback picks a
-    # distinct composition per scene.
-    from collections import Counter
-
-    _ai_bundle_sig_counts = Counter(
-        hashlib.sha1(str(entry.get("html") or "").encode("utf-8")).hexdigest()
-        for entry in plan
-        if isinstance(entry, Mapping) and str(entry.get("html") or "").strip()
-    )
     for idx, scene in enumerate(scenes):
         entry = plan[idx % len(plan)]
         data = scene.setdefault("visual_data", {})
@@ -2067,23 +2055,12 @@ def _apply_plan_to_scenes(
             _ai_svg_scene = str(entry.get("svg") or "").strip()
             _ai_js_scene = str(entry.get("js") or "").strip()
             _ai_html_scene = str(entry.get("html") or "").strip()
-            # Strict hybrid gate: with fewer scenes each scene can afford a full
-            # bundle, so only accept real AI markup + a substantial stylesheet
-            # (with real keyframes) + a real vector + a motion hook. Thin,
-            # half-formed or duplicated bundles fall back to the rich local 2.5D
-            # shell instead of rendering a sparse/repeated card.
-            _ai_rich = any(m in _ai_html_scene for m in ("visual-stage", "flow-node", "data-flow", "np-scene", "np-stage"))
-            _ai_bundle_ready = bool(
-                _ai_html_scene
-                and "__setStudioProgress" in (_ai_html_scene + _ai_js_scene)
-                and ("<section" in _ai_html_scene.lower() or "<div" in _ai_html_scene.lower())
-                and (len(_ai_html_scene) >= 420 or (_ai_rich and len(_ai_html_scene) >= 260))
-                and len(_ai_css_scene) >= 400
-                and ("@keyframes" in _ai_css_scene or "@-webkit-keyframes" in _ai_css_scene)
-                and len(_ai_svg_scene) >= 120
-                and _ai_bundle_sig_counts.get(hashlib.sha1(_ai_html_scene.encode("utf-8")).hexdigest(), 0) <= 1
-            )
-            if _ai_bundle_ready:
+            # No gate: the AI-authored bundle is authoritative. Whenever the
+            # provider returned scene markup we render it verbatim, with no
+            # length / keyframe / svg thresholds and no duplicate-bundle
+            # substitution. The local 2.5D shell is only a last resort for a
+            # genuinely empty response (provider timeout / no bundle at all).
+            if _ai_html_scene and "<" in _ai_html_scene:
                 _exec_html = _ai_html_scene
                 if _ai_js_scene and "__setStudioProgress" not in _ai_html_scene:
                     _exec_html += f"<script>{_ai_js_scene}</script>"
@@ -2094,7 +2071,7 @@ def _apply_plan_to_scenes(
                 data["svg"] = _ai_svg_scene or _gen_svg
                 data["ai_authored_code"] = True
             else:
-                # Incomplete provider bundles use the safe local shell; AI
+                # Empty provider bundle only: use the safe local shell; AI
                 # semantic fields still drive every label and code fallback.
                 data["html"] = _gen_html
                 data["css"] = _gen_css

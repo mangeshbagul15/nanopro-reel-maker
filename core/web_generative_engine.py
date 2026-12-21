@@ -1479,35 +1479,25 @@ def render_web_generative_frames(
     _card_html = str(card_data.get("html") or "").strip()
     _visual_html = str(visual_data.get("html") or visual_data.get("web_code") or "").strip()
     raw_html = _card_html or _visual_html
-    if _is_html25d:
-        # Prefer an AI bundle that carries real full-bleed 2.5D markers
-        # (stage + flow/panel).  Older cached blueprints with a title-only card
-        # fail this test and are rebuilt from the scene's current AI content.
-        _rich_html = ""
-        for candidate in (_visual_html, _card_html):
-            _c = str(candidate or "")
-            _has_stage = ("visual-stage" in _c) or ("np-stage" in _c) or ("np-scene" in _c)
-            _has_flow = ("flow-node" in _c) or ("data-flow" in _c) or ("code-panel" in _c)
-            if _has_stage and _has_flow:
-                _rich_html = _c
-                break
-        if _rich_html:
-            raw_html = _rich_html
-        else:
-            try:
-                from core.new_nanopro_flow import _build_html25d_card
-                _title = str(visual_data.get("title") or scene.get("title") or "Topic").strip()
-                _blocks = visual_data.get("blocks") or visual_data.get("nodes") or []
-                _labels = [
-                    str(item.get("label") if isinstance(item, dict) else item).strip()
-                    for item in _blocks if str(item.get("label") if isinstance(item, dict) else item).strip()
-                ][:3]
-                _role = str(scene.get("role") or visual_data.get("badge") or "CONTENT").strip().upper()
-                _narr = " ".join(str(scene.get("narration") or visual_data.get("subtitle") or "Topic-driven visual explanation").split())
-                _accent = str(visual_data.get("accent") or "#38bdf8")
-                raw_html, card_css, card_svg = _build_html25d_card(_title, _role, _labels, _accent, _narr[:96])
-            except Exception:
-                pass
+    if _is_html25d and not raw_html:
+        # Gate removed: an AI-authored bundle is always rendered as-is. The
+        # local shell is only synthesized when the scene carries no markup at
+        # all (e.g. an old cached title-only card), never to replace real AI
+        # code just because it lacks specific 2.5D markers.
+        try:
+            from core.new_nanopro_flow import _build_html25d_card
+            _title = str(visual_data.get("title") or scene.get("title") or "Topic").strip()
+            _blocks = visual_data.get("blocks") or visual_data.get("nodes") or []
+            _labels = [
+                str(item.get("label") if isinstance(item, dict) else item).strip()
+                for item in _blocks if str(item.get("label") if isinstance(item, dict) else item).strip()
+            ][:3]
+            _role = str(scene.get("role") or visual_data.get("badge") or "CONTENT").strip().upper()
+            _narr = " ".join(str(scene.get("narration") or visual_data.get("subtitle") or "Topic-driven visual explanation").split())
+            _accent = str(visual_data.get("accent") or "#38bdf8")
+            raw_html, card_css, card_svg = _build_html25d_card(_title, _role, _labels, _accent, _narr[:96])
+        except Exception:
+            pass
     fallback_html = _build_default_webgl_html(
         scene, world, canvas_w, canvas_h, watermark, scene_idx=scene_idx, total_scenes=total_scenes
     )
