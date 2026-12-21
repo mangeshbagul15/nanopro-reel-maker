@@ -1169,6 +1169,9 @@ _ENGINE_RUNTIME_FILES = {
     # React bundle family (pre-bundled with esbuild, exposes window globals).
     "r3f": "np_r3f.min.js",
     "flow": "np_flow.min.js",
+    # Tremor + MagicUI share one Tailwind-prebundled React bundle.
+    "tremor": "np_ui.min.js",
+    "magicui": "np_ui.min.js",
 }
 
 # The extended engine family all share one simple, deterministic contract the
@@ -1205,6 +1208,9 @@ _EXTRA_ENGINE_SPECS: Dict[str, Dict[str, Any]] = {
     # React bundle family. R3F renders through three (WebGL); Flow is DOM-based.
     "r3f":  {"name": "R3f",  "webgl": True},
     "flow": {"name": "Flow", "webgl": False},
+    # Tremor (dashboard/chart primitives) + MagicUI (motion primitives), pure DOM.
+    "tremor":  {"name": "Tremor",  "webgl": False},
+    "magicui": {"name": "Magicui", "webgl": False},
 }
 
 
