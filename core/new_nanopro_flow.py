@@ -38,6 +38,14 @@ from core.repository_assets import (
 
 AI_DIRECTOR_LAST_STATUS = "not_run"
 
+# Extended engine family keys shared with the render layer (see
+# core.web_generative_engine._EXTRA_ENGINE_SPECS). Kept as a plain tuple so this
+# flow module never has to import the Playwright engine at blueprint time.
+_EXTRA_ENGINE_KEYS: Tuple[str, ...] = (
+    "babylon", "anime", "typed", "particles", "d3", "echarts", "chartjs",
+    "mermaid", "cytoscape", "rough", "two", "matter",
+)
+
 
 def get_ai_director_status() -> str:
     """Return a safe provider status string for the UI and production contract."""
@@ -1275,6 +1283,18 @@ def _llm_plan_scenes(
             '"gsap":"window.__npMotionSetup=function(host,w,h){/* OPTIONAL: build a paused GSAP timeline / PIXI app into host */};window.__npMotion=function(p){/* seek to progress p */};",'
             '"rive":"window.__npRiveSetup=function(host,w,h,url){/* OPTIONAL Rive: load the .riv at url into host */};window.__npRive=function(p){/* scrub to progress p */};",'
             '"rive_url":"https://host/asset.riv (only when rive is used)",'
+            '"babylon":"window.__npBabylonSetup=function(host,w,h){/* OPTIONAL: build a BABYLON scene into host */};window.__npBabylon=function(p){/* render frame at p */};",'
+            '"anime":"window.__npAnimeSetup=function(host,w,h){/* OPTIONAL anime.js timeline */};window.__npAnime=function(p){/* seek to p */};",'
+            '"typed":"window.__npTypedSetup=function(host,w,h){/* OPTIONAL Typed.js typewriter */};window.__npTyped=function(p){/* reveal up to p */};",'
+            '"particles":"window.__npParticlesSetup=function(host,w,h){/* OPTIONAL particles.js canvas */};window.__npParticles=function(p){/* drive to p */};",'
+            '"d3":"window.__npD3Setup=function(host,w,h){/* OPTIONAL D3 SVG chart */};window.__npD3=function(p){/* draw at p */};",'
+            '"echarts":"window.__npEchartsSetup=function(host,w,h){/* OPTIONAL ECharts chart */};window.__npEcharts=function(p){/* update at p */};",'
+            '"chartjs":"window.__npChartjsSetup=function(host,w,h){/* OPTIONAL Chart.js chart */};window.__npChartjs=function(p){/* update at p */};",'
+            '"mermaid":"window.__npMermaidSetup=function(host,w,h){/* OPTIONAL Mermaid flowchart */};window.__npMermaid=function(p){/* highlight at p */};",'
+            '"cytoscape":"window.__npCytoscapeSetup=function(host,w,h){/* OPTIONAL Cytoscape graph */};window.__npCytoscape=function(p){/* highlight at p */};",'
+            '"rough":"window.__npRoughSetup=function(host,w,h){/* OPTIONAL Rough.js hand-drawn shapes */};window.__npRough=function(p){/* draw at p */};",'
+            '"two":"window.__npTwoSetup=function(host,w,h){/* OPTIONAL Two.js vectors */};window.__npTwo=function(p){/* draw at p */};",'
+            '"matter":"window.__npMatterSetup=function(host,w,h){/* OPTIONAL Matter.js physics */};window.__npMatter=function(p){/* step to p */};",'
             '"narration":"spoken line","narration_hinglish":"caption line"}]}\n'
             + "HARD RULES for visual_code:\n"
             "- Every scene MUST return all four non-empty fields: html, css, svg, js.\n"
@@ -1283,8 +1303,8 @@ def _llm_plan_scenes(
             "- svg must be a real inline vector diagram (120+ characters) whose geometry and labels match this scene.\n"
             "- js must define window.__setStudioProgress(p) where p is scene progress 0..1 and progressively reveals/highlights nodes, wires and the code panel — this drives the 2.5D/3D motion.\n"
             "- lottie is OPTIONAL: include a small valid Lottie JSON (layers[]) only when a vector motion accent genuinely helps; otherwise omit the key.\n"
-            "- canvas / three / gsap / rive are OPTIONAL advanced-engine layers: include an engine ONLY when it clearly raises the visual bar for THIS specific scene, otherwise omit those keys entirely. When you do include one it must be fully self-contained deterministic JS that paints purely as a function of the p argument (p is scene progress 0..1): NO requestAnimationFrame loops, NO Date.now/performance.now, NO setTimeout/setInterval, NO autoplay — the renderer pushes p on every captured frame.\n"
-            "- Engine contracts (global THREE / gsap / PIXI / rive are already loaded — never add a <script src>): canvas defines window.__npCanvas(p,ctx,w,h); three defines window.__npThreeSetup(host,w,h) then window.__npThree(p); gsap defines window.__npMotionSetup(host,w,h) then window.__npMotion(p); rive defines window.__npRiveSetup(host,w,h,url) then window.__npRive(p) and also returns a real rive_url.\n"
+            "- canvas / three / gsap / rive / babylon / anime / typed / particles / d3 / echarts / chartjs / mermaid / cytoscape / rough / two / matter are OPTIONAL advanced-engine layers: include an engine ONLY when it clearly raises the visual bar for THIS specific scene, otherwise omit those keys entirely. Pick the 1-2 engines that best fit the scene (e.g. babylon for real 3D, d3/echarts/chartjs for data charts, mermaid for a flowchart, cytoscape for a network graph, matter for physics, rough/two for hand-drawn vectors, anime/typed/particles for motion accents). When you do include one it must be fully self-contained deterministic JS that paints purely as a function of the p argument (p is scene progress 0..1): NO requestAnimationFrame loops, NO Date.now/performance.now, NO setTimeout/setInterval, NO autoplay — the renderer pushes p on every captured frame.\n"
+            "- Engine contracts (the vendor bundles are already loaded as globals — never add a <script src>): canvas defines window.__npCanvas(p,ctx,w,h); three defines window.__npThreeSetup(host,w,h) then window.__npThree(p); gsap defines window.__npMotionSetup(host,w,h) then window.__npMotion(p); rive defines window.__npRiveSetup(host,w,h,url) then window.__npRive(p) and also returns a real rive_url. The extended engines all follow one pattern: define window.__np<Name>Setup(host,w,h) to build the scene into host, then window.__np<Name>(p) to paint progress p, where <Name> is Babylon, Anime, Typed, Particles, D3, Echarts, Chartjs, Mermaid, Cytoscape, Rough, Two or Matter. Their globals are BABYLON, anime, Typed, particlesJS, d3, echarts, Chart, mermaid, cytoscape, rough, Two and Matter respectively.\n"
             "- Write fewer, denser scenes: make each returned bundle self-contained and different from the others.\n"
             "- Keep every field specific to the topic so the auto-renderer can mount it full-bleed on a 2.5D/3D stage.\n"
             + "Do not include markdown fences, extra fields, or commentary. Return JSON only. The only external URL you may include is an optional rive_url when the rive engine is used."
@@ -1418,6 +1438,12 @@ def _llm_plan_scenes(
         _ai_gsap   = str(_item_vd.get("gsap")   or _visual_code.get("gsap")   or item.get("gsap")   or "").strip()
         _ai_rive   = str(_item_vd.get("rive")   or _visual_code.get("rive")   or item.get("rive")   or "").strip()
         _ai_rive_url = str(_item_vd.get("rive_url") or _visual_code.get("rive_url") or item.get("rive_url") or "").strip()
+        # Extended engine family — same triple-source lookup as html/css/svg.
+        _ai_extra: Dict[str, str] = {}
+        for _key in _EXTRA_ENGINE_KEYS:
+            _ai_extra[_key] = str(
+                _item_vd.get(_key) or _visual_code.get(_key) or item.get(_key) or ""
+            ).strip()
         _ai_lottie_raw = _visual_code.get("lottie") or _item_vd.get("lottie") or item.get("lottie")
         _ai_lottie = _ai_lottie_raw if isinstance(_ai_lottie_raw, Mapping) and _ai_lottie_raw.get("layers") else None
         # If AI returned html, force visual_mode to html25d
@@ -1461,6 +1487,9 @@ def _llm_plan_scenes(
             planned_item["rive"] = _ai_rive
             if _ai_rive_url:
                 planned_item["rive_url"] = _ai_rive_url
+        for _key, _val in _ai_extra.items():
+            if _val:
+                planned_item[_key] = _val
         if _ai_lottie:
             planned_item["lottie"] = _ai_lottie
         planned.append(planned_item)
@@ -2114,6 +2143,9 @@ def _apply_plan_to_scenes(
             data["gsap"] = _ai_gsap_scene
             data["rive"] = _ai_rive_scene
             data["rive_url"] = _ai_rive_url_scene if _ai_rive_scene else ""
+            # Extended engine family — store each AI-authored code (or "").
+            for _key in _EXTRA_ENGINE_KEYS:
+                data[_key] = str(entry.get(_key) or "").strip()
             # Provenance flags let the renderer mount only the AI-authored
             # artifacts as live layers; the locally generated SVG/Lottie
             # fallbacks stay editor-only because mounting them would duplicate
@@ -2124,6 +2156,8 @@ def _apply_plan_to_scenes(
             data["ai_authored_three"] = bool(_ai_three_scene)
             data["ai_authored_gsap"] = bool(_ai_gsap_scene)
             data["ai_authored_rive"] = bool(_ai_rive_scene)
+            for _key in _EXTRA_ENGINE_KEYS:
+                data[f"ai_authored_{_key}"] = bool(data[_key])
             data["visual_mode"] = "html25d"
             scene["html_card_data"] = {
                 "html":  data["html"],
@@ -2144,6 +2178,9 @@ def _apply_plan_to_scenes(
                 "title": _sc_title,
                 "badge": _sc_role,
             }
+            for _key in _EXTRA_ENGINE_KEYS:
+                scene["html_card_data"][_key] = data[_key]
+                scene["html_card_data"][f"ai_authored_{_key}"] = data[f"ai_authored_{_key}"]
 _CREATIVE_CARD_POOL: Tuple[str, ...] = (
     "mobile_app_mockup",
     "kpi_glass_card",

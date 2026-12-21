@@ -2650,6 +2650,12 @@ with center:
             _ctr_scene_gsap: str = ""
             _ctr_scene_rive: str = ""
             _ctr_scene_rive_url: str = ""
+            # Extended engine family (see core.web_generative_engine._EXTRA_ENGINE_SPECS).
+            _np_extra_keys = (
+                "babylon", "anime", "typed", "particles", "d3", "echarts",
+                "chartjs", "mermaid", "cytoscape", "rough", "two", "matter",
+            )
+            _ctr_scene_extra: Dict[str, str] = {_k: "" for _k in _np_extra_keys}
             _ctr_scene_badge: str = "CONTENT"
             _ctr_sel_idx = 0
 
@@ -2679,6 +2685,8 @@ with center:
                 _ctr_scene_gsap   = str(_ctr_hcd.get("gsap")   or _ctr_vd.get("gsap")   or "").strip()
                 _ctr_scene_rive   = str(_ctr_hcd.get("rive")   or _ctr_vd.get("rive")   or "").strip()
                 _ctr_scene_rive_url = str(_ctr_hcd.get("rive_url") or _ctr_vd.get("rive_url") or "").strip()
+                for _k in _np_extra_keys:
+                    _ctr_scene_extra[_k] = str(_ctr_hcd.get(_k) or _ctr_vd.get(_k) or "").strip()
                 _ctr_scene_badge  = str(_ctr_hcd.get("badge") or _ctr_sc.get("role") or "content").upper()
 
             _has_ai_html = bool(_ctr_scene_html)
@@ -2785,6 +2793,8 @@ window.__setStudioProgress = function(p, curTime, energy) {{
                 "rive": f"np_html25d_rive_{_ctr_sel_idx}",
                 "rive_url": f"np_html25d_rive_url_{_ctr_sel_idx}",
             }
+            for _k in _np_extra_keys:
+                _html_editor_keys[_k] = f"np_html25d_{_k}_{_ctr_sel_idx}"
             _lottie_editor_default = json.dumps(_ctr_scene_lottie or {}, ensure_ascii=False, indent=2)
             _editor_defaults = {
                 "html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg,
@@ -2792,6 +2802,8 @@ window.__setStudioProgress = function(p, curTime, energy) {{
                 "three": _ctr_scene_three, "gsap": _ctr_scene_gsap,
                 "rive": _ctr_scene_rive, "rive_url": _ctr_scene_rive_url,
             }
+            for _k in _np_extra_keys:
+                _editor_defaults[_k] = _ctr_scene_extra.get(_k, "")
             for _editor_name, _editor_key in _html_editor_keys.items():
                 st.session_state.setdefault(_editor_key, str(_editor_defaults.get(_editor_name, "") or ""))
             _ctr_scene_html = str(st.session_state.get(_html_editor_keys["html"], _ctr_scene_html) or "")
@@ -2803,6 +2815,8 @@ window.__setStudioProgress = function(p, curTime, energy) {{
             _ctr_scene_gsap = str(st.session_state.get(_html_editor_keys["gsap"], _ctr_scene_gsap) or "")
             _ctr_scene_rive = str(st.session_state.get(_html_editor_keys["rive"], _ctr_scene_rive) or "")
             _ctr_scene_rive_url = str(st.session_state.get(_html_editor_keys["rive_url"], _ctr_scene_rive_url) or "")
+            for _k in _np_extra_keys:
+                _ctr_scene_extra[_k] = str(st.session_state.get(_html_editor_keys[_k], _ctr_scene_extra.get(_k, "")) or "")
             if _ctr_tl_scenes and 0 <= _ctr_sel_idx < len(_ctr_tl_scenes):
                 _live_scene = _ctr_tl_scenes[_ctr_sel_idx]
                 _live_hcd = _live_scene.setdefault("html_card_data", {})
@@ -2815,11 +2829,15 @@ window.__setStudioProgress = function(p, curTime, energy) {{
                     "ai_authored_gsap": bool(_ctr_scene_gsap.strip()),
                     "ai_authored_rive": bool(_ctr_scene_rive.strip()),
                 }
+                for _k in _np_extra_keys:
+                    _engine_prov[f"ai_authored_{_k}"] = bool(_ctr_scene_extra.get(_k, "").strip())
+                _extra_hcd_values = {_k: _ctr_scene_extra.get(_k, "") for _k in _np_extra_keys}
                 _live_hcd.update({
                     "html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg,
                     "canvas": _ctr_scene_canvas, "three": _ctr_scene_three,
                     "gsap": _ctr_scene_gsap, "rive": _ctr_scene_rive, "rive_url": _ctr_scene_rive_url,
-                    "title": _ctr_scene_title, "badge": _ctr_scene_badge, **_engine_prov,
+                    "title": _ctr_scene_title, "badge": _ctr_scene_badge,
+                    **_extra_hcd_values, **_engine_prov,
                 })
                 try:
                     _live_hcd["lottie"] = json.loads(_ctr_scene_lottie_text) if _ctr_scene_lottie_text.strip() else {}
@@ -2829,7 +2847,8 @@ window.__setStudioProgress = function(p, curTime, energy) {{
                     "html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg,
                     "canvas": _ctr_scene_canvas, "three": _ctr_scene_three,
                     "gsap": _ctr_scene_gsap, "rive": _ctr_scene_rive, "rive_url": _ctr_scene_rive_url,
-                    "visual_mode": "html25d", "renderer_mode": "html25d", **_engine_prov,
+                    "visual_mode": "html25d", "renderer_mode": "html25d",
+                    **_extra_hcd_values, **_engine_prov,
                 })
                 if isinstance(timeline, dict):
                     timeline["scenes"] = _ctr_tl_scenes
@@ -2837,9 +2856,13 @@ window.__setStudioProgress = function(p, curTime, energy) {{
                     st.session_state["_user_edited_timeline"] = True
 
             # ----------------------------------------------------------------
-            # 9-tab sub-panel
+            # 21-tab sub-panel (9 core + 12 extended AI engines)
             # ----------------------------------------------------------------
-            _ct1, _ct2, _ct3, _ct4, _ct5, _ct6, _ct7, _ct8, _ct9 = st.tabs([
+            (
+                _ct1, _ct2, _ct3, _ct4, _ct5, _ct6, _ct7, _ct8, _ct9,
+                _ct10, _ct11, _ct12, _ct13, _ct14, _ct15, _ct16, _ct17,
+                _ct18, _ct19, _ct20, _ct21,
+            ) = st.tabs([
                 "🔍 HTML Live Preview",
                 "📄 HTML Code",
                 "🧩 CSS-3D",
@@ -2849,6 +2872,18 @@ window.__setStudioProgress = function(p, curTime, energy) {{
                 "🧊 Three.js / WebGL",
                 "✨ GSAP / Pixi",
                 "🕹️ Rive Interactive",
+                "🏛️ Babylon.js 3D",
+                "🌀 Anime.js",
+                "⌨️ Typed.js",
+                "🌌 Particles.js",
+                "📊 D3.js",
+                "📈 ECharts",
+                "📉 Chart.js",
+                "🧭 Mermaid",
+                "🕸️ Cytoscape.js",
+                "✏️ Rough.js",
+                "➿ Two.js",
+                "⚙️ Matter.js",
             ])
 
             with _ct1:
@@ -2883,23 +2918,37 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
                 # shows the very layers Playwright captures for the final MP4.
                 _preview_engine_markup = ""
                 try:
-                    from core.web_generative_engine import _engine_layers_markup as _np_engine_markup
+                    from core.web_generative_engine import (
+                        _engine_layers_markup as _np_engine_markup,
+                        _EXTRA_ENGINE_SPECS as _np_extra_specs,
+                    )
+                    _preview_extra_codes = {
+                        _k: _ctr_scene_extra.get(_k, "") for _k in _np_extra_specs
+                        if str(_ctr_scene_extra.get(_k, "") or "").strip()
+                    }
                     _preview_engine_markup = _np_engine_markup(
                         _ctr_scene_canvas, _ctr_scene_three, _ctr_scene_gsap,
                         _ctr_scene_rive, _ctr_scene_rive_url, 540, 960,
+                        extra_codes=_preview_extra_codes,
+                    )
+                    _preview_seek_hooks = (
+                        ["__npSeekCanvasProgress", "__npSeekThreeProgress",
+                         "__npSeekMotionProgress", "__npSeekRiveProgress"]
+                        + [f"__npSeek{_spec['name']}Progress" for _spec in _np_extra_specs.values()]
                     )
                 except Exception:
                     _preview_engine_markup = ""
+                    _preview_seek_hooks = []
                 if _preview_engine_markup:
                     # Preview-only wall clock: the captured render stays
                     # progress-driven, but here we loop the seek hooks so the
                     # engines read as "live" inside the Streamlit iframe.
                     _preview_engine_markup += (
                         "<script data-nanopro-preview-clock>(function(){"
-                        "var s=performance.now();"
+                        "var s=performance.now();var hooks="
+                        + json.dumps(_preview_seek_hooks) + ";"
                         "function f(){var p=((performance.now()-s)%4000)/4000;"
-                        "['__npSeekCanvasProgress','__npSeekThreeProgress',"
-                        "'__npSeekMotionProgress','__npSeekRiveProgress'].forEach(function(n){"
+                        "hooks.forEach(function(n){"
                         "if(typeof window[n]==='function'){try{window[n](p);}catch(e){}}});"
                         "requestAnimationFrame(f);}requestAnimationFrame(f);})();</script>"
                     )
@@ -3014,6 +3063,114 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
                 st.text_input("Rive .riv asset URL (optional)", key=_html_editor_keys["rive_url"])
                 st.text_area("Live Rive code", key=_html_editor_keys["rive"], height=280, label_visibility="collapsed")
                 st.caption("Expose __npRiveSetup(host, w, h, url) and __npRive(p); the vendored Rive runtime mounts it per frame.")
+
+            with _ct10:
+                # 🏛️ Babylon.js 3D — real WebGL 3D scenes authored by AI.
+                if _ctr_scene_extra["babylon"]:
+                    st.success(f"✅ AI-generated Babylon.js 3D — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Babylon.js 3D scene बनवेल.")
+                st.text_area("Live Babylon.js code", key=_html_editor_keys["babylon"], height=320, label_visibility="collapsed")
+                st.caption("Expose __npBabylonSetup(host, w, h) and __npBabylon(p); the vendored Babylon runtime renders each capture frame.")
+
+            with _ct11:
+                # 🌀 Anime.js — timeline / morph motion authored by AI.
+                if _ctr_scene_extra["anime"]:
+                    st.success(f"✅ AI-generated Anime.js motion — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Anime.js timeline बनवेल.")
+                st.text_area("Live Anime.js code", key=_html_editor_keys["anime"], height=320, label_visibility="collapsed")
+                st.caption("Expose __npAnimeSetup(host, w, h) and __npAnime(p); the timeline is seeked to progress p per frame.")
+
+            with _ct12:
+                # ⌨️ Typed.js — typewriter / text reveal authored by AI.
+                if _ctr_scene_extra["typed"]:
+                    st.success(f"✅ AI-generated Typed.js reveal — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Typed.js text reveal बनवेल.")
+                st.text_area("Live Typed.js code", key=_html_editor_keys["typed"], height=320, label_visibility="collapsed")
+                st.caption("Expose __npTypedSetup(host, w, h) and __npTyped(p); the typewriter state advances to progress p.")
+
+            with _ct13:
+                # 🌌 Particles.js — particle field motion authored by AI.
+                if _ctr_scene_extra["particles"]:
+                    st.success(f"✅ AI-generated Particles.js field — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Particles.js field बनवेल.")
+                st.text_area("Live Particles.js code", key=_html_editor_keys["particles"], height=320, label_visibility="collapsed")
+                st.caption("Expose __npParticlesSetup(host, w, h) and __npParticles(p); the particle canvas is driven to progress p.")
+
+            with _ct14:
+                # 📊 D3.js — data-driven SVG charts authored by AI.
+                if _ctr_scene_extra["d3"]:
+                    st.success(f"✅ AI-generated D3.js chart — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी D3.js chart बनवेल.")
+                st.text_area("Live D3.js code", key=_html_editor_keys["d3"], height=320, label_visibility="collapsed")
+                st.caption("Expose __npD3Setup(host, w, h) and __npD3(p); the chart redraws at progress p.")
+
+            with _ct15:
+                # 📈 ECharts — declarative charts authored by AI.
+                if _ctr_scene_extra["echarts"]:
+                    st.success(f"✅ AI-generated ECharts — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी ECharts chart बनवेल.")
+                st.text_area("Live ECharts code", key=_html_editor_keys["echarts"], height=320, label_visibility="collapsed")
+                st.caption("Expose __npEchartsSetup(host, w, h) and __npEcharts(p); the chart series update at progress p.")
+
+            with _ct16:
+                # 📉 Chart.js — canvas charts authored by AI.
+                if _ctr_scene_extra["chartjs"]:
+                    st.success(f"✅ AI-generated Chart.js — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Chart.js chart बनवेल.")
+                st.text_area("Live Chart.js code", key=_html_editor_keys["chartjs"], height=320, label_visibility="collapsed")
+                st.caption("Expose __npChartjsSetup(host, w, h) and __npChartjs(p); the dataset animates to progress p.")
+
+            with _ct17:
+                # 🧭 Mermaid — flowcharts / sequence diagrams authored by AI.
+                if _ctr_scene_extra["mermaid"]:
+                    st.success(f"✅ AI-generated Mermaid diagram — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Mermaid diagram बनवेल.")
+                st.text_area("Live Mermaid code", key=_html_editor_keys["mermaid"], height=320, label_visibility="collapsed")
+                st.caption("Expose __npMermaidSetup(host, w, h) and __npMermaid(p); the diagram renders once, then highlights at p.")
+
+            with _ct18:
+                # 🕸️ Cytoscape.js — network / graph visuals authored by AI.
+                if _ctr_scene_extra["cytoscape"]:
+                    st.success(f"✅ AI-generated Cytoscape graph — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Cytoscape graph बनवेल.")
+                st.text_area("Live Cytoscape.js code", key=_html_editor_keys["cytoscape"], height=320, label_visibility="collapsed")
+                st.caption("Expose __npCytoscapeSetup(host, w, h) and __npCytoscape(p); graph elements highlight at progress p.")
+
+            with _ct19:
+                # ✏️ Rough.js — hand-drawn sketch shapes authored by AI.
+                if _ctr_scene_extra["rough"]:
+                    st.success(f"✅ AI-generated Rough.js sketch — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Rough.js sketch बनवेल.")
+                st.text_area("Live Rough.js code", key=_html_editor_keys["rough"], height=320, label_visibility="collapsed")
+                st.caption("Expose __npRoughSetup(host, w, h) and __npRough(p); the sketch redraws at progress p.")
+
+            with _ct20:
+                # ➿ Two.js — 2D vector scenes authored by AI.
+                if _ctr_scene_extra["two"]:
+                    st.success(f"✅ AI-generated Two.js vectors — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Two.js vector scene बनवेल.")
+                st.text_area("Live Two.js code", key=_html_editor_keys["two"], height=320, label_visibility="collapsed")
+                st.caption("Expose __npTwoSetup(host, w, h) and __npTwo(p); the vector scene updates at progress p.")
+
+            with _ct21:
+                # ⚙️ Matter.js — client-side physics authored by AI.
+                if _ctr_scene_extra["matter"]:
+                    st.success(f"✅ AI-generated Matter.js physics — Scene {_ctr_sel_idx+1}")
+                else:
+                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Matter.js physics बनवेल.")
+                st.text_area("Live Matter.js code", key=_html_editor_keys["matter"], height=320, label_visibility="collapsed")
+                st.caption("Expose __npMatterSetup(host, w, h) and __npMatter(p); the physics world is stepped deterministically to progress p.")
 
             # ----------------------------------------------------------------
             # Generate AI Blueprint with HTML 2.5D mode

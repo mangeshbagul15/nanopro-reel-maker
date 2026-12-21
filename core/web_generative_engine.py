@@ -1139,7 +1139,66 @@ _ENGINE_RUNTIME_FILES = {
     "gsap": "gsap.min.js",
     "pixi": "pixi.min.js",
     "rive": "rive.min.js",
+    # Extended engine family (see _EXTRA_ENGINE_SPECS).
+    "babylon": "babylon.js",
+    "anime": "anime.min.js",
+    "typed": "typed.min.js",
+    "particles": "particles.min.js",
+    "d3": "d3.min.js",
+    "echarts": "echarts.min.js",
+    "chartjs": "chart.min.js",
+    "mermaid": "mermaid.min.js",
+    "cytoscape": "cytoscape.min.js",
+    "rough": "rough.min.js",
+    "two": "two.min.js",
+    "matter": "matter.min.js",
 }
+
+# The extended engine family all share one simple, deterministic contract the
+# AI authors per scene: window.__np<Name>Setup(host, w, h, url) builds the
+# static scene once, and window.__np<Name>(p) paints the frame at progress p
+# (p = scene progress 0..1). WebGL engines flip the browser launch flags.
+_EXTRA_ENGINE_SPECS: Dict[str, Dict[str, Any]] = {
+    "babylon":   {"name": "Babylon",   "webgl": True},
+    "anime":     {"name": "Anime",     "webgl": False},
+    "typed":     {"name": "Typed",     "webgl": False},
+    "particles": {"name": "Particles", "webgl": False},
+    "d3":        {"name": "D3",        "webgl": False},
+    "echarts":   {"name": "Echarts",   "webgl": False},
+    "chartjs":   {"name": "Chartjs",   "webgl": False},
+    "mermaid":   {"name": "Mermaid",   "webgl": False},
+    "cytoscape": {"name": "Cytoscape", "webgl": False},
+    "rough":     {"name": "Rough",     "webgl": False},
+    "two":       {"name": "Two",       "webgl": False},
+    "matter":    {"name": "Matter",    "webgl": False},
+}
+
+
+def _extra_engine_markup(key: str, code: Any, width: int, height: int) -> str:
+    """Mount one extended engine as a progress-driven full-frame layer."""
+    spec = _EXTRA_ENGINE_SPECS.get(key)
+    src = str(code or "").strip()
+    if not spec or not src:
+        return ""
+    runtime = _engine_runtime_js(key)
+    if not runtime:
+        return ""
+    name = spec["name"]
+    host_attr = f"data-nanopro-{key}-host"
+    return (
+        f'<div {host_attr} aria-hidden="true"></div>'
+        f"<script data-nanopro-{key}-runtime>{runtime}</script>"
+        f'<script data-nanopro-{key}-code>{_safe_js_block(src)}</script>'
+        f"<script data-nanopro-{key}-driver>"
+        "(function(){"
+        f'var host=document.querySelector("[{host_attr}]");'
+        f"window.__npSeek{name}Progress=function(p){{"
+        f"if(typeof window.__np{name}==='function'){{"
+        "try{window.__np" + name + "(Math.max(0,Math.min(1,Number(p)||0)));}catch(e){}}};"
+        f"if(typeof window.__np{name}Setup==='function'){{try{{window.__np{name}Setup(host,{int(width)},{int(height)},'');}}catch(e){{}}}}"
+        f"if(window.__npSeek{name}Progress)window.__npSeek{name}Progress(0);"
+        "})();</script>"
+    )
 
 
 def _engine_runtime_js(engine: str) -> str:
@@ -1177,13 +1236,15 @@ def _engine_layers_markup(
     rive_url: Any,
     width: int,
     height: int,
+    extra_codes: Optional[Dict[str, Any]] = None,
 ) -> str:
-    """Mount the four advanced engines as progress-driven, full-frame layers.
+    """Mount the advanced engines as progress-driven, full-frame layers.
 
     Each engine stays dark until Python pushes its per-frame progress hook
     (``__npSeekCanvasProgress`` / ``__npSeekThreeProgress`` /
-    ``__npSeekMotionProgress`` / ``__npSeekRiveProgress``), so motion is captured
-    deterministically instead of racing a wall clock.
+    ``__npSeekMotionProgress`` / ``__npSeekRiveProgress`` and the extended
+    ``__npSeek<Name>Progress`` family), so motion is captured deterministically
+    instead of racing a wall clock.
     """
     markup = ""
     canvas_src = str(canvas_code or "").strip()
@@ -1263,6 +1324,11 @@ def _engine_layers_markup(
             "if(window.__npSeekRiveProgress)window.__npSeekRiveProgress(0);"
             "})();</script>"
         )
+    if extra_codes:
+        for _key in _EXTRA_ENGINE_SPECS:
+            _code = extra_codes.get(_key)
+            if _code:
+                markup += _extra_engine_markup(_key, _code, width, height)
     return markup
 
 
@@ -1282,6 +1348,7 @@ def _wrap_custom_html(
     motion_code: Any = "",
     rive_code: Any = "",
     rive_url: Any = "",
+    extra_codes: Optional[Dict[str, Any]] = None,
 ) -> str:
     txt = str(raw_html or "").strip()
     sub_safe = 470 if height >= 1600 else (180 if height >= 1000 else 130)
@@ -1297,7 +1364,15 @@ def _wrap_custom_html(
     # Rive) are mounted as additional progress-driven layers so the AI authored
     # code drives real captured motion, not just the editor preview.
     engine_markup = _engine_layers_markup(
-        canvas_code, three_code, motion_code, rive_code, rive_url, width, height
+        canvas_code, three_code, motion_code, rive_code, rive_url, width, height, extra_codes
+    )
+    _extra_hosts = ",".join(f"[data-nanopro-{_k}-host]" for _k in _EXTRA_ENGINE_SPECS)
+    _extra_canvas = ",".join(f"[data-nanopro-{_k}-host] canvas" for _k in _EXTRA_ENGINE_SPECS)
+    _extra_svg = ",".join(f"[data-nanopro-{_k}-host] svg" for _k in _EXTRA_ENGINE_SPECS)
+    extra_host_css = (
+        f"{_extra_hosts}{{position:absolute!important;inset:0!important;z-index:0!important;pointer-events:none!important;overflow:hidden!important;}}"
+        f"{_extra_canvas}{{width:100%!important;height:100%!important;display:block!important;}}"
+        f"{_extra_svg}{{width:100%!important;height:100%!important;}}"
     )
     responsive_css = f"""
 <style data-nanopro-safe-zone>
@@ -1314,6 +1389,7 @@ img,svg,canvas,video{{max-width:100%!important;height:auto;}}
 [data-nanopro-three-host],[data-nanopro-motion-host]{{position:absolute!important;inset:0!important;z-index:0!important;pointer-events:none!important;overflow:hidden!important;}}
 [data-nanopro-three-host] canvas,[data-nanopro-motion-host] canvas,[data-nanopro-rive-host] canvas{{width:100%!important;height:100%!important;display:block!important;}}
 [data-nanopro-rive-host]{{position:absolute!important;inset:0!important;z-index:2!important;pointer-events:none!important;overflow:hidden!important;}}
+{extra_host_css}
 *{{transition:none!important;animation-duration:.001s!important;animation-delay:0s!important;}}
 @media(max-width:900px){{.card,.panel,.gcard,.container,.stage{{width:100%!important;min-width:0!important;max-width:100%!important;padding:clamp(20px,5vw,48px)!important;}}}}
 </style>
@@ -1552,7 +1628,11 @@ def capture_studio_playwright_frames(
                     "  if (window.__npSeekThreeProgress) window.__npSeekThreeProgress(args.a);"
                     "  if (window.__npSeekMotionProgress) window.__npSeekMotionProgress(args.a);"
                     "  if (window.__npSeekRiveProgress) window.__npSeekRiveProgress(args.a);"
-            "  try {"
+                    + "".join(
+                        f"  if (window.__npSeek{_spec['name']}Progress) window.__npSeek{_spec['name']}Progress(args.a);"
+                        for _spec in _EXTRA_ENGINE_SPECS.values()
+                    )
+            + "  try {"
             "    for (const an of document.getAnimations()) {"
             "      if (an.playState !== 'paused') an.pause();"
             "      an.currentTime = args.ms;"
@@ -1698,7 +1778,19 @@ def render_web_generative_frames(
     if not bool(card_data.get("ai_authored_rive") or visual_data.get("ai_authored_rive")):
         card_rive = ""
         card_rive_url = ""
-    needs_webgl = bool(card_three or card_motion or card_rive)
+    # Extended engine family (Babylon / Anime / Typed / Particles / D3 /
+    # ECharts / Chart.js / Mermaid / Cytoscape / Rough / Two / Matter) shares
+    # the same provenance rule: mount only AI-authored code, never a local
+    # fallback.
+    extra_codes: Dict[str, str] = {}
+    for _key in _EXTRA_ENGINE_SPECS:
+        _val = str(card_data.get(_key) or visual_data.get(_key) or "").strip()
+        if _val and not bool(card_data.get(f"ai_authored_{_key}") or visual_data.get(f"ai_authored_{_key}")):
+            _val = ""
+        extra_codes[_key] = _val
+    needs_webgl = bool(card_three or card_motion or card_rive) or any(
+        extra_codes[_k] for _k in _EXTRA_ENGINE_SPECS if _EXTRA_ENGINE_SPECS[_k].get("webgl")
+    )
     from core.tone_engine import get_tone_profile
     t_prof = get_tone_profile(tone, scene_tone=scene.get("scene_tone"), role=scene.get("role"), idx=scene_idx - 1)
     effective_tone = t_prof["key"]
@@ -1744,6 +1836,7 @@ def render_web_generative_frames(
             world=world, watermark=watermark, css_text=card_css, svg_text=card_svg,
             lottie_data=card_lottie, canvas_code=card_canvas, three_code=card_three,
             motion_code=card_motion, rive_code=card_rive, rive_url=card_rive_url,
+            extra_codes=extra_codes,
         )
         if raw_html
         else fallback_html
@@ -1795,6 +1888,10 @@ def render_web_generative_frames(
         voice_tl = scene.get("_voice_tl") or compute_voice_stage_timeline(scene, duration, scene_words)
         wps = (len(scene_words) / max(0.5, duration)) if scene_words else 2.5
         pace_boost = max(0.96, min(1.06, wps / 2.95))
+        _extra_seek_js = "".join(
+            f" if (window.__npSeek{_spec['name']}Progress) window.__npSeek{_spec['name']}Progress(args.p);"
+            for _spec in _EXTRA_ENGINE_SPECS.values()
+        )
 
         for f in range(total_frames):
             lin_p = 0.5 if preview_only else f / max(1, total_frames - 1)
@@ -1815,7 +1912,7 @@ def render_web_generative_frames(
             eff_p = 1.0 if lin_p >= 0.94 else min(1.0, (raw_p ** web_rev_pow) * (1.05 if web_rev_pow < 0.95 else 1.02))
             fx_st = eval_voice_gates(voice_tl, lin_p)
             page.evaluate(
-                    "(args) => { if (window.__setStudioProgress) window.__setStudioProgress(args.p, args.t, args.e, args.g, args.w, args.fxl, args.act); if (window.__npSeekLottieProgress) window.__npSeekLottieProgress(args.p); if (window.__npSeekCanvasProgress) window.__npSeekCanvasProgress(args.p); if (window.__npSeekThreeProgress) window.__npSeekThreeProgress(args.p); if (window.__npSeekMotionProgress) window.__npSeekMotionProgress(args.p); if (window.__npSeekRiveProgress) window.__npSeekRiveProgress(args.p); }",
+                    "(args) => { if (window.__setStudioProgress) window.__setStudioProgress(args.p, args.t, args.e, args.g, args.w, args.fxl, args.act); if (window.__npSeekLottieProgress) window.__npSeekLottieProgress(args.p); if (window.__npSeekCanvasProgress) window.__npSeekCanvasProgress(args.p); if (window.__npSeekThreeProgress) window.__npSeekThreeProgress(args.p); if (window.__npSeekMotionProgress) window.__npSeekMotionProgress(args.p); if (window.__npSeekRiveProgress) window.__npSeekRiveProgress(args.p);" + _extra_seek_js + " }",
                 {
                     "p": round(eff_p, 5),
                     "t": round(cur_t, 4),
