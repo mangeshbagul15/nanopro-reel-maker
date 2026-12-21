@@ -256,7 +256,7 @@ st.markdown("""
 
 st.markdown(
     '<div class="np-hero">'
-    '<div class="main-title">🎬 NanoPro Studio</div>'
+    '<div class="main-title" title="Click to reset to home" style="cursor:pointer" onclick="window.location.href=window.location.pathname">🎬 NanoPro Studio</div>'
     '<div class="np-brand-pill">MangeshDataAI</div>'
     '</div>',
     unsafe_allow_html=True,
@@ -1158,6 +1158,12 @@ with tab_create:
             )
 
         do_full_generate = st.button("🎬 Generate Full Video Reel", type="primary", width='stretch')
+        if st.session_state.get("_generation_running"):
+            if st.button("⛔ Stop Generation", type="secondary", width='stretch', key="stop_gen_btn"):
+                st.session_state["_stop_generation"] = True
+                st.session_state["_generation_running"] = False
+                st.warning("⛔ Stop requested — generation will halt after current step.")
+                st.rerun()
         col_act2, col_act3, col_act4, col_act5 = st.columns(4)
         do_titles = col_act2.button("🏷️ Titles", width='stretch')
         do_thumbnail = col_act3.button("🖼️ Thumb", width='stretch')
@@ -1375,6 +1381,10 @@ with tab_create:
             st.error("Please enter a technical topic prompt.")
             st.stop()
 
+        # Clear any previous stop flag, mark as running
+        st.session_state["_stop_generation"] = False
+        st.session_state["_generation_running"] = True
+
         progress_bar = st.progress(0)
         status_box = st.empty()
         gen_start_dt = datetime.now()
@@ -1491,6 +1501,10 @@ with tab_create:
                 st.json(timeline)
 
             # STEP 2: Voiceover & Whisper Alignment
+            if st.session_state.get("_stop_generation"):
+                st.session_state["_generation_running"] = False
+                st.warning("⛔ Generation stopped by user.")
+                st.stop()
             status_box.info("🎙️ Synthesizing conversational voiceover & microsecond word timestamps...")
             progress_bar.progress(35)
             _paint_eta(render_eta_box, "Voiceover & Whisper Sync", 35, gen_start_dt, _base_est_secs * 0.72, time.perf_counter() - gen_start_perf, running=True)
@@ -1510,6 +1524,10 @@ with tab_create:
                 st.write(f"Total Spoken Words: {len(word_timestamps)}")
 
             # STEP 3: 2D Generative Visual Rendering
+            if st.session_state.get("_stop_generation"):
+                st.session_state["_generation_running"] = False
+                st.warning("⛔ Generation stopped by user.")
+                st.stop()
             total_sc = len(aligned_scenes)
             all_scene_frame_dirs = []
 
@@ -1960,6 +1978,8 @@ with tab_create:
                 r2_url = upload_to_r2(final_video_path)
 
             progress_bar.progress(100)
+            st.session_state["_generation_running"] = False
+            st.session_state["_stop_generation"] = False
             _paint_eta(render_eta_box, "Video Ready!", 100, gen_start_dt, 0.0, time.perf_counter() - gen_start_perf, running=False, finished=True)
             if is_local_machine:
                 status_box.success("🎉 Full Reel generated and saved locally on your laptop!")
@@ -2398,6 +2418,8 @@ with tab_create:
                     ])
 
         except Exception as e:
+            st.session_state["_generation_running"] = False
+            st.session_state["_stop_generation"] = False
             status_box.error(f"❌ Error during generation: {e}")
             st.exception(e)
 
