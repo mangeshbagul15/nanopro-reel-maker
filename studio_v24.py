@@ -80,6 +80,7 @@ from core.clay_sprite_gen import sync_clay_from_r2  # noqa: E402
 from core.repository_assets import normalize_github_repo, normalize_github_repos  # noqa: E402
 from webstudio.pipeline import active_encoder_label, build_blueprint, render_reel, scene_storyboard  # noqa: E402
 from core.viral_features import HOOK_STYLES, build_viral_pack  # noqa: E402
+from core.cloud_export import PROVIDERS as CLOUD_PROVIDERS, CloudExportError, export_to_cloud  # noqa: E402
 
 IS_LOCAL = sys.platform == "win32"
 MANIFEST_PATH = BASE_DIR / "assets" / "manifest.json"
@@ -3733,6 +3734,65 @@ with right:
             f'{result.get("scenes")} scenes · {result.get("words")} words · '
             f'Render: {_render_engine_used} · audio: {result.get("audio_status", "ready")} · encoded in {result.get("elapsed_sec")}s'
         )
+        with st.expander("☁️ Cloud Export (Shotstack / Creatomate)"):
+            st.caption(
+                "Online-only: uploads this finished MP4 to a hosted video API and returns a permanent CDN URL. "
+                "The API key is kept in this session only — it is never written to disk or committed."
+            )
+            _ce_col_a, _ce_col_b = st.columns([1, 1])
+            with _ce_col_a:
+                _ce_provider = st.selectbox(
+                    "Provider",
+                    list(CLOUD_PROVIDERS.keys()),
+                    format_func=lambda _k: CLOUD_PROVIDERS[_k]["label"],
+                    key="np_cloud_provider",
+                )
+            _ce_meta = CLOUD_PROVIDERS[_ce_provider]
+            _ce_envs = list(_ce_meta["environments"])
+            with _ce_col_b:
+                if len(_ce_envs) > 1:
+                    _ce_env = st.selectbox(
+                        "Environment",
+                        _ce_envs,
+                        index=_ce_envs.index(_ce_meta["default_env"]),
+                        key=f"np_cloud_env_{_ce_provider}",
+                    )
+                else:
+                    _ce_env = _ce_meta["default_env"]
+            _ce_key = st.text_input(
+                "API key",
+                type="password",
+                key="np_cloud_key",
+                placeholder=_ce_meta["key_hint"],
+                help=_ce_meta["note"],
+            )
+            _ce_source_url = ""
+            if _ce_meta["upload"] == "url":
+                _ce_source_url = st.text_input(
+                    "Public MP4 URL",
+                    key="np_cloud_src",
+                    placeholder="https://your-bucket/reel.mp4",
+                ).strip()
+            if st.button("🚀 Export to cloud", type="primary", use_container_width=True, key="np_cloud_go"):
+                _ce_log = st.empty()
+                try:
+                    _ce_res = export_to_cloud(
+                        _ce_provider,
+                        _ce_key,
+                        file_path=None if _ce_meta["upload"] == "url" else result["video_path"],
+                        source_url=_ce_source_url,
+                        env=_ce_env,
+                        width=int(out_w),
+                        height=int(out_h),
+                        on_progress=lambda _m: _ce_log.info(_m),
+                    )
+                    _ce_log.success("Cloud render ready")
+                    st.video(_ce_res["url"])
+                    st.markdown(f"[⬇ Open / download MP4]({_ce_res['url']})")
+                except CloudExportError as _ce_exc:
+                    st.error(f"Cloud export failed: {_ce_exc}")
+                except Exception as _ce_exc:  # noqa: BLE001
+                    st.error(f"Cloud export error: {_ce_exc}")
         st.markdown("</div>", unsafe_allow_html=True)
 
     live_encoder = str((result or {}).get("encoder") or active_encoder_label(export_spec))
