@@ -2079,12 +2079,20 @@ def _apply_plan_to_scenes(
                 data["ai_authored_code"] = False
             _ai_lottie = entry.get("lottie") if isinstance(entry.get("lottie"), Mapping) else None
             data["lottie"] = _ai_lottie or _build_html25d_lottie(_sc_title, _sc_role, _accent, _bullets)
+            # Provenance flags let the renderer mount only the AI-authored
+            # artifacts as live layers; the locally generated SVG/Lottie
+            # fallbacks stay editor-only because mounting them would duplicate
+            # the card's own diagram behind the scene.
+            data["ai_authored_svg"] = bool(_ai_svg_scene)
+            data["ai_authored_lottie"] = bool(_ai_lottie)
             data["visual_mode"] = "html25d"
             scene["html_card_data"] = {
                 "html":  data["html"],
                 "css":   data.get("css") or "",
                 "svg":   data.get("svg") or "",
                 "lottie": data.get("lottie") or {},
+                "ai_authored_svg": data["ai_authored_svg"],
+                "ai_authored_lottie": data["ai_authored_lottie"],
                 "title": _sc_title,
                 "badge": _sc_role,
             }

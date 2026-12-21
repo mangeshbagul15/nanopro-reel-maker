@@ -1074,6 +1074,65 @@ window.STUDIO_FX = {
 </script>"""
 
 
+_LOTTIE_RUNTIME_CACHE: Optional[str] = None
+
+
+def _lottie_runtime_js() -> str:
+    """Return the repository-local lottie-web runtime, cached after first read.
+
+    The mount used to be dropped entirely, so nothing could drive the AI Lottie
+    artifact.  The runtime ships at ``core/assets/lottie.min.js`` (the same build
+    the offline frame bridge uses) so the composition stays network-free.
+    """
+    global _LOTTIE_RUNTIME_CACHE
+    if _LOTTIE_RUNTIME_CACHE is None:
+        try:
+            runtime_path = Path(__file__).resolve().parent / "assets" / "lottie.min.js"
+            _LOTTIE_RUNTIME_CACHE = runtime_path.read_text(encoding="utf-8") if runtime_path.is_file() else ""
+        except Exception:
+            _LOTTIE_RUNTIME_CACHE = ""
+    return _LOTTIE_RUNTIME_CACHE
+
+
+def _lottie_mount_markup(lottie_data: Any) -> str:
+    """Return a full-frame Lottie host plus a progress-driven player.
+
+    Progress is pushed from Python through ``window.__npSeekLottieProgress(p)``
+    (evaluated on every captured frame), so playback is deterministic and never
+    tied to wall-clock time.
+    """
+    runtime = _lottie_runtime_js()
+    if not runtime or not isinstance(lottie_data, dict) or not lottie_data:
+        return ""
+    try:
+        payload = json.dumps(lottie_data, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+    except Exception:
+        return ""
+    mount = (
+        "<script data-nanopro-lottie-mount>"
+        "(function(){"
+        "var host=document.querySelector('[data-nanopro-lottie-host]');"
+        "var seed=document.querySelector('script[data-nanopro-lottie]');"
+        "if(!host||!seed||!window.bodymovin)return;"
+        "var data;try{data=JSON.parse(seed.textContent);}catch(e){return;}"
+        "var ip=Number(data.ip)||0,op=Number(data.op)||(ip+1),anim=null;"
+        "try{anim=window.bodymovin.loadAnimation({container:host,renderer:'svg',"
+        "loop:false,autoplay:false,animationData:data,"
+        "rendererSettings:{preserveAspectRatio:'xMidYMid meet',progressiveLoad:false}});}catch(e){return;}"
+        "function seek(p){if(!anim)return;var f=ip+Math.max(0,Math.min(1,Number(p)||0))*(op-1-ip);"
+        "try{anim.goToAndStop(f,true);}catch(e){}}"
+        "window.__npSeekLottieProgress=seek;"
+        "try{anim.addEventListener('DOMLoaded',function(){seek(0);});}catch(e){seek(0);}"
+        "})();"
+        "</script>"
+    )
+    return (
+        '<div data-nanopro-lottie-host aria-hidden="true"></div>'
+        f'<script type="application/json" data-nanopro-lottie>{payload}</script>'
+        f"{runtime}{mount}"
+    )
+
+
 def _wrap_custom_html(
     raw_html: str,
     width: int,
@@ -1090,12 +1149,12 @@ def _wrap_custom_html(
     sub_safe = 470 if height >= 1600 else (180 if height >= 1000 else 130)
     hud = _hud_overlay_snippet(width, height, scene_idx, total_scenes, world or resolve_studio_world(), watermark)
     artifact_css = str(css_text or "").strip()
-    # The decorative SVG / Lottie artifacts used to be injected as faint
-    # bottom-right overlays. They sat on top of the karaoke subtitle zone and
-    # gave every scene the same shared-template look, so the topic-driven scene
-    # markup now owns the whole frame and these overlays are no longer painted.
-    artifact_markup = ""
-    lottie_runtime = ""
+    # Mount the AI SVG as a full-frame background layer and the AI Lottie as a
+    # progress-driven foreground accent. Both are authored per scene, so they
+    # add topic-specific depth instead of the old shared faint-corner overlay.
+    artifact_svg = str(svg_text or "").strip()
+    artifact_markup = f'<div data-nanopro-svg aria-hidden="true">{artifact_svg}</div>' if artifact_svg else ""
+    lottie_runtime = _lottie_mount_markup(lottie_data)
     responsive_css = f"""
 <style data-nanopro-safe-zone>
 html,body{{width:{width}px!important;height:{height}px!important;max-width:100vw!important;max-height:100vh!important;overflow:hidden!important;}}
@@ -1103,10 +1162,11 @@ html,body{{width:{width}px!important;height:{height}px!important;max-width:100vw
 body{{padding:{max(24, int(width * .055))}px {max(24, int(width * .055))}px {sub_safe}px!important;font-family:'Noto Sans Devanagari',Inter,'Segoe UI',system-ui,sans-serif!important;line-height:1.42!important;}}
 h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere!important;word-break:break-word!important;hyphens:auto!important;}}
 img,svg,canvas,video{{max-width:100%!important;height:auto;}}
-[data-nanopro-svg]{{position:absolute!important;inset:auto {max(24, int(width * .055))}px {sub_safe + 24}px auto!important;opacity:.16!important;pointer-events:none!important;overflow:hidden!important;}}
-[data-nanopro-svg] svg{{width:100%!important;height:auto!important;}}
-[data-nanopro-lottie-host]{{display:none;position:absolute;inset:auto {max(24, int(width * .055))}px {sub_safe + 18}px auto!important;width:{max(180, int(width * .72))}px;height:{max(120, int(height * .16))}px;overflow:hidden!important;opacity:.9!important;pointer-events:none!important;z-index:1;}}
+[data-nanopro-svg]{{position:absolute!important;inset:0!important;z-index:-1!important;display:flex!important;align-items:center!important;justify-content:center!important;opacity:.5!important;pointer-events:none!important;overflow:hidden!important;}}
+[data-nanopro-svg] svg{{width:100%!important;height:100%!important;max-width:100%!important;}}
+[data-nanopro-lottie-host]{{position:absolute!important;inset:0!important;z-index:0!important;opacity:.95!important;pointer-events:none!important;overflow:hidden!important;}}
 [data-nanopro-lottie-host] svg{{width:100%!important;height:100%!important;overflow:hidden!important;}}
+*{{transition:none!important;animation-duration:.001s!important;animation-delay:0s!important;}}
 @media(max-width:900px){{.card,.panel,.gcard,.container,.stage{{width:100%!important;min-width:0!important;max-width:100%!important;padding:clamp(20px,5vw,48px)!important;}}}}
 </style>
 """
@@ -1123,7 +1183,7 @@ img,svg,canvas,video{{max-width:100%!important;height:auto;}}
     fit_css = (
         f"html,body{{margin:0;padding:0;width:{width}px;height:{height}px;overflow:hidden;"
         f"background:#000000;color:#F8FAFC;font-family:'Noto Sans Devanagari',Inter,'Segoe UI',system-ui,sans-serif;line-height:1.42;box-sizing:border-box;}}"
-        f"[data-nanopro-fit]{{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:stretch;"
+        f"[data-nanopro-fit]{{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:center;align-items:stretch;"
         f"padding:{pad}px {pad}px {sub_safe}px;box-sizing:border-box;overflow:hidden;}}"
         f"[data-nanopro-fit]>*{{width:100%;max-width:100%;min-height:100%;box-sizing:border-box;}}"
     )
@@ -1191,7 +1251,7 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
             out = out.replace("</html>", raw_text_fence + "</html>", 1)
         else:
             out = out + raw_text_fence
-        if artifact_markup and "</body>" in out:
+        if (artifact_markup or lottie_runtime) and "</body>" in out:
             out = out.replace("</body>", artifact_markup + lottie_runtime + "</body>", 1)
         if "__setStudioProgress" not in out:
             hook = """<script>
@@ -1226,7 +1286,7 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
 <html><head><meta charset="utf-8"/>
 {_STUDIO_HELPER_SCRIPT}{safe_css}
 <style>{fit_css}</style>{fallback_hook}{fit_runtime}
-</head><body>{hud}<div data-nanopro-fit>{txt}{raw_text_fence}</div>{artifact_markup}{lottie_runtime}</body></html>"""
+</head><body>{hud}{artifact_markup}<div data-nanopro-fit>{txt}{raw_text_fence}</div>{lottie_runtime}</body></html>"""
 
 
 def capture_studio_playwright_frames(
@@ -1462,6 +1522,13 @@ def render_web_generative_frames(
     card_css = str(card_data.get("css") or visual_data.get("css") or "").strip()
     card_svg = str(card_data.get("svg") or visual_data.get("svg") or "").strip()
     card_lottie = card_data.get("lottie") or visual_data.get("lottie")
+    # Only the AI-authored SVG / Lottie are mounted as live layers; the locally
+    # generated fallbacks stay editor-only so they cannot duplicate the card's
+    # own diagram behind the scene.
+    if not bool(card_data.get("ai_authored_svg") or visual_data.get("ai_authored_svg")):
+        card_svg = ""
+    if not bool(card_data.get("ai_authored_lottie") or visual_data.get("ai_authored_lottie")):
+        card_lottie = None
     from core.tone_engine import get_tone_profile
     t_prof = get_tone_profile(tone, scene_tone=scene.get("scene_tone"), role=scene.get("role"), idx=scene_idx - 1)
     effective_tone = t_prof["key"]
