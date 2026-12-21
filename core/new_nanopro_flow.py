@@ -37,6 +37,11 @@ from core.repository_assets import (
 
 
 AI_DIRECTOR_LAST_STATUS = "not_run"
+# Raw response text + per-scene field/engine presence map from the most recent
+# AI Director call. Surfaced only inside the studio debug panel so a blank tab
+# is traceable to a missing provider field instead of a render bug.
+AI_DIRECTOR_LAST_RAW = ""
+AI_DIRECTOR_DIAGNOSTICS: Dict[str, Any] = {}
 
 # Extended engine family keys shared with the render layer (see
 # core.web_generative_engine._EXTRA_ENGINE_SPECS). Kept as a plain tuple so this
@@ -57,6 +62,16 @@ _EXTRA_ENGINE_KEYS: Tuple[str, ...] = (
 def get_ai_director_status() -> str:
     """Return a safe provider status string for the UI and production contract."""
     return str(AI_DIRECTOR_LAST_STATUS or "not_run")
+
+
+def get_ai_director_raw() -> str:
+    """Return the last raw AI Director response text (for the debug panel)."""
+    return str(AI_DIRECTOR_LAST_RAW or "")
+
+
+def get_ai_director_diagnostics() -> Dict[str, Any]:
+    """Return the last per-scene field/engine presence summary (debug panel)."""
+    return dict(AI_DIRECTOR_DIAGNOSTICS)
 
 
 def _set_ai_director_status(value: str) -> None:
@@ -893,6 +908,50 @@ def _valid_scene_plan_response(text: str, expected_count: int | None = None) -> 
     )
 
 
+def _summarize_plan_diagnostics(raw_scenes: Any, raw_text: str) -> Dict[str, Any]:
+    """Build the per-scene presence map shown by the studio debug panel.
+
+    Reports exactly which visual_code keys the provider returned (core fields +
+    the extended engine family) so a blank engine tab is traceable to a missing
+    AI field instead of a render bug. Mirrors the triple-source lookup used when
+    the plan is applied to the scenes.
+    """
+    scenes = raw_scenes if isinstance(raw_scenes, list) else []
+    core_fields = ("html", "css", "svg", "js", "canvas", "three", "gsap", "rive", "lottie")
+    rows: List[Dict[str, Any]] = []
+    for idx, scene in enumerate(scenes):
+        if not isinstance(scene, Mapping):
+            continue
+        vc = scene.get("visual_code") if isinstance(scene.get("visual_code"), Mapping) else {}
+        vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+
+        def _value(key: str) -> Any:
+            return vc.get(key) or vd.get(key) or scene.get(key)
+
+        core: Dict[str, bool] = {}
+        for field in core_fields:
+            val = _value(field)
+            if field == "lottie":
+                core[field] = bool(isinstance(val, Mapping) and val.get("layers"))
+            else:
+                core[field] = bool(str(val or "").strip())
+        engines = [key for key in _EXTRA_ENGINE_KEYS if str(_value(key) or "").strip()]
+        rows.append({
+            "scene": idx + 1,
+            "title": str(scene.get("title") or "").strip()[:48],
+            "core": core,
+            "engines": engines,
+            "html_len": len(str(vc.get("html") or vd.get("html") or scene.get("html") or "")),
+            "css_len": len(str(vc.get("css") or vd.get("css") or scene.get("css") or "")),
+        })
+    return {
+        "raw_chars": len(str(raw_text or "")),
+        "scene_count": len(rows),
+        "total_engines": sum(len(row["engines"]) for row in rows),
+        "scenes": rows,
+    }
+
+
 def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
     """Return a validated scene-plan JSON response, trying Gemini -> Groq -> Claude -> OpenRouter -> Mistral."""
     _set_ai_director_status("starting")
@@ -1347,15 +1406,20 @@ def _llm_plan_scenes(
         )
     llm_temp = 0.2 if int(variation_run or 0) <= 0 else min(0.75, 0.45 + 0.08 * ((int(variation_run) - 1) % 4))
     raw_llm = _llm_complete(prompt, temperature=llm_temp) if len(inspect.signature(_llm_complete).parameters) >= 2 else _llm_complete(prompt)
+    global AI_DIRECTOR_LAST_RAW, AI_DIRECTOR_DIAGNOSTICS
+    AI_DIRECTOR_LAST_RAW = str(raw_llm or "")
     obj = _parse_json_object(raw_llm)
     if not obj:
         if get_ai_director_status().startswith(("gemini:", "groq:", "claude:", "openrouter:", "mistral:")):
             _set_ai_director_status("provider_returned_invalid_json")
+        AI_DIRECTOR_DIAGNOSTICS = {"raw_chars": len(AI_DIRECTOR_LAST_RAW), "scene_count": 0, "total_engines": 0, "scenes": [], "error": "provider_returned_invalid_json"}
         return None
     raw = obj.get("scenes")
     if not isinstance(raw, list) or not raw:
         _set_ai_director_status("provider_json_missing_scenes")
+        AI_DIRECTOR_DIAGNOSTICS = {"raw_chars": len(AI_DIRECTOR_LAST_RAW), "scene_count": 0, "total_engines": 0, "scenes": [], "error": "provider_json_missing_scenes", "keys": sorted(obj.keys())[:12]}
         return None
+    AI_DIRECTOR_DIAGNOSTICS = _summarize_plan_diagnostics(raw, AI_DIRECTOR_LAST_RAW)
 
     planned: List[Dict[str, Any]] = []
     for item in raw:

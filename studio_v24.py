@@ -65,6 +65,9 @@ from core.new_nanopro_flow import (  # noqa: E402
     auto_studio_picks,
     duration_mode_hint,
     duration_mode_options,
+    get_ai_director_diagnostics,
+    get_ai_director_raw,
+    get_ai_director_status,
     new_export_quality_options,
     preview_plan,
     preview_status,
@@ -3419,6 +3422,59 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
             st.success(f"AI Director actual content provider: `{_live_ai_status}`. He scene script/plan tayar karto; voice engine vegla aahe.")
         else:
             st.warning(f"AI Director fallback/status: `{_live_ai_status}`. Ha blueprint deterministic planner ne tayar zala asu shakto; API key loaded asne mhanje API success nahi.")
+
+        # -------------------------------------------------------------------
+        # 🐞 Debug — raw AI Director response + per-scene field/engine presence
+        # Shows exactly what the provider returned so a blank engine tab is
+        # traceable to a missing AI field instead of a render bug.
+        # -------------------------------------------------------------------
+        with st.expander("🐞 Debug — AI response & per-scene engine check", expanded=False):
+            _dbg_status = get_ai_director_status()
+            _dbg_diag = get_ai_director_diagnostics()
+            _dbg_raw = get_ai_director_raw()
+            st.markdown(f"**AI Director status code:** `{_dbg_status}`")
+            if _dbg_diag:
+                st.markdown(
+                    f"**Raw response:** {int(_dbg_diag.get('raw_chars') or len(_dbg_raw)):,} chars · "
+                    f"**Scenes parsed:** {int(_dbg_diag.get('scene_count') or 0)} · "
+                    f"**Engines returned:** {int(_dbg_diag.get('total_engines') or 0)}"
+                )
+                if _dbg_diag.get("error"):
+                    _dbg_keys = f" · top-level keys: `{_dbg_diag.get('keys')}`" if _dbg_diag.get("keys") else ""
+                    st.error(f"Plan rejected: `{_dbg_diag['error']}`{_dbg_keys}")
+                _dbg_rows = []
+                for _dbg_row in _dbg_diag.get("scenes", []):
+                    _dbg_core = _dbg_row.get("core", {})
+                    _dbg_rows.append({
+                        "Scene":  _dbg_row.get("scene"),
+                        "Title":  _dbg_row.get("title", ""),
+                        "HTML":   "✅" if _dbg_core.get("html") else "❌",
+                        "CSS":    "✅" if _dbg_core.get("css") else "❌",
+                        "SVG":    "✅" if _dbg_core.get("svg") else "❌",
+                        "JS":     "✅" if _dbg_core.get("js") else "❌",
+                        "HTML len": _dbg_row.get("html_len", 0),
+                        "CSS len":  _dbg_row.get("css_len", 0),
+                        "Engines":  ", ".join(_dbg_row.get("engines", [])) or "— none —",
+                    })
+                if _dbg_rows:
+                    st.dataframe(_dbg_rows, use_container_width=True, hide_index=True)
+                st.caption("If every Engines cell is '— none —' the provider skipped the code fields; the tabs then stay blank by design.")
+            else:
+                st.info("No AI Director call captured yet. Blueprint generate करा → मग इथे खरा provider response दिसेल.")
+            st.caption("Raw provider response (copy-paste this if tabs stay blank):")
+            _dbg_show = _dbg_raw[:20000]
+            if len(_dbg_raw) > 20000:
+                _dbg_show += f"\n... [truncated {len(_dbg_raw) - 20000:,} more chars — Download for the full text]"
+            st.code(_dbg_show or "(empty — no response captured)", language="json")
+            if _dbg_raw:
+                st.download_button(
+                    "⬇️ Download raw AI response",
+                    _dbg_raw,
+                    file_name="nanopro_ai_raw.json",
+                    mime="application/json",
+                    key="np_dbg_raw_dl",
+                )
+
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Scenes", monitor["scenes"], help="Current blueprint scene count")
         m2.metric("Duration", f'{monitor["duration"]:.1f}s', help="Voice-aligned timeline duration")
