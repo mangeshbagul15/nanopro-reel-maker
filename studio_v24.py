@@ -2658,6 +2658,10 @@ with center:
                 "glsl", "webgpu", "framermotion", "popmotion", "lucide",
                 "simpleicons", "skillicons", "paper", "theatre", "sigma",
                 "rapier", "graphviz", "r3f", "flow", "tremor", "magicui",
+                "p5", "fabric", "konva", "zdog", "pts",
+                "plotly", "vis", "oplot",
+                "hljs", "svgjs", "autoanimate",
+                "litegraph", "regl",
             )
             _ctr_scene_extra: Dict[str, str] = {_k: "" for _k in _np_extra_keys}
             _ctr_scene_badge: str = "CONTENT"
@@ -3196,6 +3200,19 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
                 ("flow", "🪢 React Flow", "React Flow", "💡 Blueprint generate करा → AI प्रत्येक scene साठी React Flow node graph बनवेल.", "Global NPFlow — build nodes/edges with NPFlow.h(NPFlow.ReactFlow,{nodes,edges,fitView:true}) and NPFlow.mount(host,w,h,el); re-render per progress p."),
                 ("tremor", "📊 Tremor", "Tremor dashboard", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Tremor KPI/dashboard cards बनवेल.", "Global NPTremor — build with NPTremor.h using Card/Metric/AreaChart/BarList/DonutChart/Tracker and NPTremor.mount(host,w,h,el); re-render with progress-driven props."),
                 ("magicui", "✨ MagicUI", "MagicUI motion", "💡 Blueprint generate करा → AI प्रत्येक scene साठी MagicUI motion accents बनवेल.", "Global NPMagicUI — build with NPMagicUI.h using Meteors/ShimmerButton/AnimatedGradientText/NumberTicker/Marquee/BorderBeam and NPMagicUI.mount(host,w,h,el); pass progress p to each component."),
+                ("p5", "🎨 p5.js", "p5.js sketch", "💡 Blueprint generate करा → AI प्रत्येक scene साठी p5.js creative-coding sketch बनवेल.", "Expose __npP5Setup(host, w, h) and __npP5(p); global p5 — instance mode with new p5(sketch, host), redraw for progress p."),
+                ("fabric", "🧵 Fabric.js", "Fabric.js canvas", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Fabric.js layered canvas बनवेल.", "Expose __npFabricSetup(host, w, h) and __npFabric(p); global fabric — new fabric.StaticCanvas(canvasEl), set object props for p."),
+                ("konva", "🎯 Konva.js", "Konva.js stage", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Konva.js layered stage बनवेल.", "Expose __npKonvaSetup(host, w, h) and __npKonva(p); global Konva — new Konva.Stage({container:host}), mutate node attrs for p and stage.draw()."),
+                ("zdog", "🧊 Zdog", "Zdog 3D-look", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Zdog pseudo-3D vectors बनवेल.", "Expose __npZdogSetup(host, w, h) and __npZdog(p); global Zdog — new Zdog.Illustration({element:canvas}), update shapes and updateRenderGraph()."),
+                ("pts", "🔷 Pts.js", "Pts.js motion", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Pts.js point/vector motion बनवेल.", "Expose __npPtsSetup(host, w, h) and __npPts(p); global Pts — CanvasSpace/CanvasForm (or Pts.quickStart) redrawn for progress p."),
+                ("plotly", "📈 Plotly", "Plotly chart", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Plotly interactive chart बनवेल.", "Expose __npPlotlySetup(host, w, h) and __npPlotly(p); global Plotly — Plotly.newPlot then Plotly.react with progress-driven data."),
+                ("vis", "🕸️ vis-network", "vis-network graph", "💡 Blueprint generate करा → AI प्रत्येक scene साठी vis-network node graph बनवेल.", "Expose __npVisSetup(host, w, h) and __npVis(p); global vis — new vis.Network(host,{nodes,edges},opts), highlight for p."),
+                ("oplot", "📊 Observable Plot", "Observable Plot", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Observable Plot data-viz बनवेल.", "Expose __npOplotSetup(host, w, h) and __npOplot(p); global Plot (+ d3) — host.appendChild(Plot.plot({...})), re-plot for p."),
+                ("hljs", "💡 highlight.js", "highlight.js code", "💡 Blueprint generate करा → AI प्रत्येक scene साठी syntax-highlighted code panel बनवेल.", "Expose __npHljsSetup(host, w, h) and __npHljs(p); global hljs — inject <pre><code>, call hljs.highlightElement(el); GitHub-dark theme preloaded."),
+                ("svgjs", "✒️ SVG.js", "SVG.js vectors", "💡 Blueprint generate करा → AI प्रत्येक scene साठी SVG.js vector timeline बनवेल.", "Expose __npSvgjsSetup(host, w, h) and __npSvgjs(p); global SVG — SVG().addTo(host).size(w,h), redraw vectors for p."),
+                ("autoanimate", "🌀 AutoAnimate", "AutoAnimate list", "💡 Blueprint generate करा → AI प्रत्येक scene साठी AutoAnimate list transitions बनवेल.", "Expose __npAutoanimateSetup(host, w, h) and __npAutoanimate(p); global autoAnimate — call once, then mutate children as p advances."),
+                ("litegraph", "🔗 LiteGraph", "LiteGraph node editor", "💡 Blueprint generate करा → AI प्रत्येक scene साठी LiteGraph node-editor canvas बनवेल.", "Expose __npLitegraphSetup(host, w, h) and __npLitegraph(p); global LiteGraph — new LiteGraph.LGraph + LGraphCanvas, redraw for p."),
+                ("regl", "🧪 regl", "regl WebGL", "💡 Blueprint generate करा → AI प्रत्येक scene साठी regl WebGL shader बनवेल.", "Expose __npReglSetup(host, w, h) and __npRegl(p); global createREGL — createREGL({container:host}), draw with a u_progress uniform = p."),
             ]
             _np_adv_refs = st.tabs([_t[1] for _t in _np_adv_tabs])
             for _ti, (_tkey, _tlabel, _ttitle, _thint, _tcap) in enumerate(_np_adv_tabs):

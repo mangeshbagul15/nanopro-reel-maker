@@ -1172,6 +1172,23 @@ _ENGINE_RUNTIME_FILES = {
     # Tremor + MagicUI share one Tailwind-prebundled React bundle.
     "tremor": "np_ui.min.js",
     "magicui": "np_ui.min.js",
+    # Interactive 2D / creative-coding family.
+    "p5": "p5.min.js",
+    "fabric": "fabric.min.js",
+    "konva": "konva.min.js",
+    "zdog": "zdog.min.js",
+    "pts": "pts.min.js",
+    # Data / graph / sci-viz family (Observable Plot ships beside d3 in one file).
+    "plotly": "plotly.min.js",
+    "vis": "vis.min.js",
+    "oplot": "np_plot.min.js",
+    # Text / code / motion micro-libs.
+    "hljs": "hljs.min.js",
+    "svgjs": "svgjs.min.js",
+    "autoanimate": "autoanimate.min.js",
+    # Web node / scene builders.
+    "litegraph": "litegraph.min.js",
+    "regl": "regl.min.js",
 }
 
 # The extended engine family all share one simple, deterministic contract the
@@ -1211,6 +1228,23 @@ _EXTRA_ENGINE_SPECS: Dict[str, Dict[str, Any]] = {
     # Tremor (dashboard/chart primitives) + MagicUI (motion primitives), pure DOM.
     "tremor":  {"name": "Tremor",  "webgl": False},
     "magicui": {"name": "Magicui", "webgl": False},
+    # Interactive 2D / creative-coding family (pure canvas/DOM).
+    "p5":     {"name": "P5",     "webgl": False},
+    "fabric": {"name": "Fabric", "webgl": False},
+    "konva":  {"name": "Konva",  "webgl": False},
+    "zdog":   {"name": "Zdog",   "webgl": False},
+    "pts":    {"name": "Pts",    "webgl": False},
+    # Data / graph / sci-viz family (Observable Plot + d3 ship in one runtime).
+    "plotly": {"name": "Plotly", "webgl": False},
+    "vis":    {"name": "Vis",    "webgl": False},
+    "oplot":  {"name": "Oplot",  "webgl": False},
+    # Text / code / motion micro-libs. hljs pulls its own dark theme stylesheet.
+    "hljs":        {"name": "Hljs",        "webgl": False, "css": "hljs.theme.css"},
+    "svgjs":       {"name": "Svgjs",       "webgl": False},
+    "autoanimate": {"name": "Autoanimate", "webgl": False},
+    # Web node / scene builders (LiteGraph is DOM/canvas; regl is WebGL).
+    "litegraph": {"name": "Litegraph", "webgl": False},
+    "regl":      {"name": "Regl",      "webgl": True},
 }
 
 
@@ -1225,8 +1259,11 @@ def _extra_engine_markup(key: str, code: Any, width: int, height: int) -> str:
         return ""
     name = spec["name"]
     host_attr = f"data-nanopro-{key}-host"
+    style_css = _engine_style_css(key)
+    style_tag = f"<style data-nanopro-{key}-css>{style_css}</style>" if style_css else ""
     return (
-        f'<div {host_attr} aria-hidden="true"></div>'
+        style_tag
+        + f'<div {host_attr} aria-hidden="true"></div>'
         f"<script data-nanopro-{key}-runtime>{runtime}</script>"
         f'<script data-nanopro-{key}-code>{_safe_js_block(src)}</script>'
         f"<script data-nanopro-{key}-driver>"
@@ -1259,13 +1296,47 @@ def _engine_runtime_js(engine: str) -> str:
         text = runtime_path.read_text(encoding="utf-8") if runtime_path.is_file() else ""
     except Exception:
         text = ""
+    # Neutralise any ``</script`` / ``<!--`` inside the vendor bundle so an
+    # inline <script> host tag can never be terminated early (hljs in particular
+    # ships an HTML-comment regex literal). The escapes are identity escapes in
+    # JS strings and non-unicode regexes, so the runtime keeps its exact source.
+    text = _safe_js_block(text)
     _ENGINE_RUNTIME_CACHE[filename] = text
     return text
 
 
+def _engine_style_css(engine: str) -> str:
+    """Return an optional companion stylesheet vendored beside an engine."""
+    spec = _EXTRA_ENGINE_SPECS.get(str(engine or "").lower()) or {}
+    filename = str(spec.get("css") or "")
+    if not filename:
+        return ""
+    cache_key = "css:" + filename
+    cached = _ENGINE_RUNTIME_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    try:
+        css_path = Path(__file__).resolve().parent / "assets" / filename
+        text = css_path.read_text(encoding="utf-8") if css_path.is_file() else ""
+    except Exception:
+        text = ""
+    _ENGINE_RUNTIME_CACHE[cache_key] = text
+    return text
+
+
 def _safe_js_block(code: Any) -> str:
-    """Escape a literal ``</script>`` so authored code cannot end its host tag."""
-    return str(code or "").replace("</script>", "<\\/script>")
+    """Neutralise sequences that would let authored code close its own tag.
+
+    A literal ``</script`` would end the host element; a ``<!--`` would flip the
+    HTML parser into the script-data escaped state where a later ``<script``
+    swallows the real closing tag. Both ``<\\/script`` and ``<\\!--`` are
+    identity escapes inside JS string literals and non-unicode regexes, so the
+    authored/runtime value survives byte-for-byte while the tag stays intact.
+    """
+    text = str(code or "")
+    text = text.replace("</script", "<\\/script")
+    text = text.replace("<!--", "<\\!--")
+    return text
 
 
 def _engine_layers_markup(
