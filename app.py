@@ -156,6 +156,24 @@ st.set_page_config(
 # 🔒 Google login gate — enforced on the Render deployment only
 enforce_login()
 
+# ── Fresh-load auto-reset ────────────────────────────────────────────────────
+# Every time the URL is opened fresh (new tab, page reload, browser restart),
+# clear the previous topic / generated output so the user always sees a blank
+# default page — not the previous session's topic or video.
+_FRESH_RESET_KEYS = [
+    "user_prompt_input", "visual_gen_history", "v31_preview_scenes",
+    "studio_v2_arch_select", "visual_engine_select", "visual_engine_mode_radio",
+    "omni_color_flow_radio", "_generation_running", "_stop_generation",
+    "v39_portrait_thumb_path", "v39_portrait_thumb_style",
+    "v40_latest_poster", "v41_latest_poster", "v39_latest_poster",
+]
+# Use a per-session marker — if it doesn't exist, this is a fresh page load
+if "_session_initialized" not in st.session_state:
+    for _k in _FRESH_RESET_KEYS:
+        if _k in st.session_state:
+            del st.session_state[_k]
+    st.session_state["_session_initialized"] = True
+
 # Custom CSS — Calm Soft Dark Studio (Zero Harsh Neon / Zero Eye Strain)
 st.markdown("""
 <style>
