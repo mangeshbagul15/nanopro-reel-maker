@@ -269,6 +269,25 @@ tab_create, tab_storage = st.tabs(["Create Video", "Cloud Storage"])
 with st.sidebar:
     st.markdown("### ⚙️ Studio Setup")
 
+    # ── New Reel / Reset button ──────────────────────────────────────────
+    _RESET_KEYS = [
+        "user_prompt_input", "visual_gen_history", "v31_preview_scenes",
+        "studio_v2_arch_select", "visual_engine_select", "visual_engine_mode_radio",
+        "omni_color_flow_radio",
+    ]
+    if st.button("🔄 New Reel (Clear & Reset)", use_container_width=True, help="Clears topic, generated scenes and previous video — starts fresh."):
+        for _k in _RESET_KEYS:
+            if _k in st.session_state:
+                del st.session_state[_k]
+        # Clear R2 gallery cache so fresh list loads
+        try:
+            _cached_r2_videos.clear()
+            _cached_r2_stats.clear()
+        except Exception:
+            pass
+        st.rerun()
+    st.markdown("---")
+
     # Initialize clean conflict-free defaults before preset/widget rendering
     _pend_preset = st.session_state.pop("_pending_creator_preset", None)
     if _pend_preset:
@@ -1028,7 +1047,7 @@ with st.sidebar:
 with tab_create:
     from datetime import datetime, timedelta
     if "user_prompt_input" not in st.session_state:
-        st.session_state.user_prompt_input = "Explain AWS Database Migration Service (DMS) architecture with zero downtime"
+        st.session_state.user_prompt_input = ""
 
     _dur_mult = {"short": 0.72, "auto": 1.0, "standard": 1.15, "deep_dive": 1.65}.get(duration_option[0], 1.0)
     _res_mult = (2.15 if export_scale >= 1.8 else 1.0) * (1.25 if export_fps >= 50 else 0.85)
