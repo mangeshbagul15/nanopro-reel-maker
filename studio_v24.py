@@ -2656,7 +2656,7 @@ with center:
                 "chartjs", "mermaid", "cytoscape", "rough", "two", "matter",
                 "glsl", "webgpu", "framermotion", "popmotion", "lucide",
                 "simpleicons", "skillicons", "paper", "theatre", "sigma",
-                "rapier", "graphviz",
+                "rapier", "graphviz", "r3f", "flow",
             )
             _ctr_scene_extra: Dict[str, str] = {_k: "" for _k in _np_extra_keys}
             _ctr_scene_badge: str = "CONTENT"
@@ -3191,6 +3191,8 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
                 ("sigma", "🕹️ Sigma.js", "Sigma.js graph", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Sigma.js WebGL graph बनवेल.", "Expose __npSigmaSetup(host, w, h) and __npSigma(p); the WebGL graph highlights at progress p."),
                 ("rapier", "🧮 Rapier Physics", "Rapier physics", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Rapier2D physics बनवेल.", "Expose __npRapierSetup(host, w, h) and __npRapier(p); await RAPIER.init() in setup, then step the world to p."),
                 ("graphviz", "🗺️ Graphviz", "Graphviz DOT", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Graphviz diagram बनवेल.", "Expose __npGraphvizSetup(host, w, h) and __npGraphviz(p); render DOT with the global Viz, then highlight at p."),
+                ("r3f", "⚛️ React Three Fiber", "React Three Fiber", "💡 Blueprint generate करा → AI प्रत्येक scene साठी React Three Fiber scene बनवेल.", "Global NPR3F — build the scene with NPR3F.h + NPR3F.THREE, mount with NPR3F.mount(host,w,h,el) and drive capture with handle.advance(p)."),
+                ("flow", "🪢 React Flow", "React Flow", "💡 Blueprint generate करा → AI प्रत्येक scene साठी React Flow node graph बनवेल.", "Global NPFlow — build nodes/edges with NPFlow.h(NPFlow.ReactFlow,{nodes,edges,fitView:true}) and NPFlow.mount(host,w,h,el); re-render per progress p."),
             ]
             _np_adv_refs = st.tabs([_t[1] for _t in _np_adv_tabs])
             for _ti, (_tkey, _tlabel, _ttitle, _thint, _tcap) in enumerate(_np_adv_tabs):

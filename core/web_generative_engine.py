@@ -1166,6 +1166,9 @@ _ENGINE_RUNTIME_FILES = {
     "sigma": "sigma.min.js",
     "rapier": "rapier.min.js",
     "graphviz": "graphviz.min.js",
+    # React bundle family (pre-bundled with esbuild, exposes window globals).
+    "r3f": "np_r3f.min.js",
+    "flow": "np_flow.min.js",
 }
 
 # The extended engine family all share one simple, deterministic contract the
@@ -1199,6 +1202,9 @@ _EXTRA_ENGINE_SPECS: Dict[str, Dict[str, Any]] = {
     "sigma":    {"name": "Sigma",    "webgl": False},
     "rapier":   {"name": "Rapier",   "webgl": False},
     "graphviz": {"name": "Graphviz", "webgl": False},
+    # React bundle family. R3F renders through three (WebGL); Flow is DOM-based.
+    "r3f":  {"name": "R3f",  "webgl": True},
+    "flow": {"name": "Flow", "webgl": False},
 }
 
 
