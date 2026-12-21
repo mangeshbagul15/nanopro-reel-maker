@@ -1152,6 +1152,20 @@ _ENGINE_RUNTIME_FILES = {
     "rough": "rough.min.js",
     "two": "two.min.js",
     "matter": "matter.min.js",
+    # Shaders + icons + motion family.
+    "glsl": "np_glsl.min.js",
+    "webgpu": "np_webgpu.min.js",
+    "framermotion": "motion.min.js",
+    "popmotion": "popmotion.min.js",
+    "lucide": "lucide.min.js",
+    "simpleicons": "simple_icons.min.js",
+    "skillicons": "skill_icons.min.js",
+    # Vector / graph / physics family.
+    "paper": "paper.min.js",
+    "theatre": "theatre.min.js",
+    "sigma": "sigma.min.js",
+    "rapier": "rapier.min.js",
+    "graphviz": "graphviz.min.js",
 }
 
 # The extended engine family all share one simple, deterministic contract the
@@ -1171,6 +1185,20 @@ _EXTRA_ENGINE_SPECS: Dict[str, Dict[str, Any]] = {
     "rough":     {"name": "Rough",     "webgl": False},
     "two":       {"name": "Two",       "webgl": False},
     "matter":    {"name": "Matter",    "webgl": False},
+    # Shaders + icons + motion family.
+    "glsl":         {"name": "Glsl",         "webgl": True},
+    "webgpu":       {"name": "Webgpu",       "webgl": False, "webgpu": True},
+    "framermotion": {"name": "Framermotion", "webgl": False},
+    "popmotion":    {"name": "Popmotion",    "webgl": False},
+    "lucide":       {"name": "Lucide",       "webgl": False},
+    "simpleicons":  {"name": "Simpleicons",  "webgl": False},
+    "skillicons":   {"name": "Skillicons",   "webgl": False},
+    # Vector / graph / physics family.
+    "paper":    {"name": "Paper",    "webgl": False},
+    "theatre":  {"name": "Theatre",  "webgl": False},
+    "sigma":    {"name": "Sigma",    "webgl": False},
+    "rapier":   {"name": "Rapier",   "webgl": False},
+    "graphviz": {"name": "Graphviz", "webgl": False},
 }
 
 
@@ -1791,6 +1819,9 @@ def render_web_generative_frames(
     needs_webgl = bool(card_three or card_motion or card_rive) or any(
         extra_codes[_k] for _k in _EXTRA_ENGINE_SPECS if _EXTRA_ENGINE_SPECS[_k].get("webgl")
     )
+    needs_webgpu = any(
+        extra_codes[_k] for _k in _EXTRA_ENGINE_SPECS if _EXTRA_ENGINE_SPECS[_k].get("webgpu")
+    )
     from core.tone_engine import get_tone_profile
     t_prof = get_tone_profile(tone, scene_tone=scene.get("scene_tone"), role=scene.get("role"), idx=scene_idx - 1)
     effective_tone = t_prof["key"]
@@ -1858,6 +1889,14 @@ def render_web_generative_frames(
             _launch_args.extend([
                 "--use-gl=angle", "--use-angle=swiftshader",
                 "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist",
+            ])
+        if needs_webgpu:
+            # WebGPU/WGSL scenes need the Dawn backend enabled; SwiftShader
+            # provides a CPU adapter so GPU-less capture hosts still paint.
+            _launch_args.extend([
+                "--enable-unsafe-webgpu", "--enable-features=Vulkan",
+                "--use-webgpu-adapter=swiftshader", "--ignore-gpu-blocklist",
+                "--enable-unsafe-swiftshader",
             ])
         kwargs: Dict[str, Any] = {"headless": True, "args": _launch_args}
         if exe_path:

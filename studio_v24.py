@@ -2654,6 +2654,9 @@ with center:
             _np_extra_keys = (
                 "babylon", "anime", "typed", "particles", "d3", "echarts",
                 "chartjs", "mermaid", "cytoscape", "rough", "two", "matter",
+                "glsl", "webgpu", "framermotion", "popmotion", "lucide",
+                "simpleicons", "skillicons", "paper", "theatre", "sigma",
+                "rapier", "graphviz",
             )
             _ctr_scene_extra: Dict[str, str] = {_k: "" for _k in _np_extra_keys}
             _ctr_scene_badge: str = "CONTENT"
@@ -3171,6 +3174,33 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
                     st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Matter.js physics बनवेल.")
                 st.text_area("Live Matter.js code", key=_html_editor_keys["matter"], height=320, label_visibility="collapsed")
                 st.caption("Expose __npMatterSetup(host, w, h) and __npMatter(p); the physics world is stepped deterministically to progress p.")
+
+            # ------- Advanced engines: shaders · icons · motion · vector/graph/physics -------
+            st.markdown("**🧩 Advanced engines (shaders · icons · motion · vector · graph · physics)**")
+            # (key, tab label, title, empty hint, contract caption)
+            _np_adv_tabs = [
+                ("glsl", "🌈 GLSL Shader", "GLSL shader", "💡 Blueprint generate करा → AI प्रत्येक scene साठी raw GLSL shader बनवेल.", "Use the NPShader helper: NPShader.create(host, w, h, fragSource) then set('u_progress', p) and draw()."),
+                ("webgpu", "🧬 WebGPU / WGSL", "WebGPU shader", "💡 Blueprint generate करा → AI प्रत्येक scene साठी WGSL shader बनवेल.", "Use the NPWebGPU helper: NPWebGPU.create(host, w, h, wgslSource) then set .progress = p and .render()."),
+                ("framermotion", "🎞️ Framer Motion", "Framer Motion", "💡 Blueprint generate करा → AI प्रत्येक scene साठी motion.dev animation बनवेल.", "Vanilla motion.dev API via global Motion — set styles/attributes as a function of progress p."),
+                ("popmotion", "🎛️ Popmotion", "Popmotion", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Popmotion values बनवेल.", "Popmotion via global popmotion — drive values as a function of progress p."),
+                ("lucide", "🔆 Lucide Icons", "Lucide icons", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Lucide icon grid बनवेल.", "Global lucide — inject <i data-lucide=\"name\"> then call lucide.createIcons(); reveal at progress p."),
+                ("simpleicons", "🏷️ Simple Icons", "Simple Icons", "💡 Blueprint generate करा → AI प्रत्येक scene साठी brand-logo grid बनवेल.", "window.SIMPLE_ICONS[slug] = {t, d, h}; draw brand logos as <svg viewBox=\"0 0 24 24\"><path d=... /></svg>."),
+                ("skillicons", "🧰 Skill Icons", "Skill Icons", "💡 Blueprint generate करा → AI प्रत्येक scene साठी tech-stack icons बनवेल.", "window.SKILL_ICONS[key] = a complete inline <svg>; inject tech-stack icons directly."),
+                ("paper", "📐 Paper.js", "Paper.js", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Paper.js vector scene बनवेल.", "Expose __npPaperSetup(host, w, h) and __npPaper(p); the Paper.js vector scene redraws at progress p."),
+                ("theatre", "🎭 Theatre.js", "Theatre.js", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Theatre.js sequence बनवेल.", "Expose __npTheatreSetup(host, w, h) and __npTheatre(p); scrub the Theatre.js sequence to progress p."),
+                ("sigma", "🕹️ Sigma.js", "Sigma.js graph", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Sigma.js WebGL graph बनवेल.", "Expose __npSigmaSetup(host, w, h) and __npSigma(p); the WebGL graph highlights at progress p."),
+                ("rapier", "🧮 Rapier Physics", "Rapier physics", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Rapier2D physics बनवेल.", "Expose __npRapierSetup(host, w, h) and __npRapier(p); await RAPIER.init() in setup, then step the world to p."),
+                ("graphviz", "🗺️ Graphviz", "Graphviz DOT", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Graphviz diagram बनवेल.", "Expose __npGraphvizSetup(host, w, h) and __npGraphviz(p); render DOT with the global Viz, then highlight at p."),
+            ]
+            _np_adv_refs = st.tabs([_t[1] for _t in _np_adv_tabs])
+            for _ti, (_tkey, _tlabel, _ttitle, _thint, _tcap) in enumerate(_np_adv_tabs):
+                with _np_adv_refs[_ti]:
+                    if _ctr_scene_extra.get(_tkey):
+                        st.success(f"✅ AI-generated {_ttitle} — Scene {_ctr_sel_idx+1}")
+                    else:
+                        st.info(_thint)
+                    st.text_area(f"Live {_ttitle} code", key=_html_editor_keys[_tkey], height=320, label_visibility="collapsed")
+                    st.caption(_tcap)
 
             # ----------------------------------------------------------------
             # Generate AI Blueprint with HTML 2.5D mode
