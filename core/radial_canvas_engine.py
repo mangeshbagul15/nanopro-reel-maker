@@ -100,8 +100,8 @@ def build_radial_universe_html(
         is_outro = False
 
     CX, CY = 1200.0, 1200.0
-    SPOKE_R = 470.0
-    SUB_R = 235.0
+    SPOKE_R = 490.0
+    SUB_R = 290.0
 
     branches: List[Dict[str, Any]] = []
     for bi, sc in enumerate(branch_sources):
@@ -117,7 +117,7 @@ def build_radial_universe_html(
             if _clean(b.get("label") if isinstance(b, Mapping) else b, 20)
         ]
         subs: List[Dict[str, Any]] = []
-        spread = 0.56
+        spread = 0.72
         for si, slbl in enumerate(sub_raw):
             sa = ang + (si - (len(sub_raw) - 1) / 2.0) * spread
             sx = bx + math.cos(sa) * SUB_R
