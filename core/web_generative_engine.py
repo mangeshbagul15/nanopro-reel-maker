@@ -1248,6 +1248,21 @@ _EXTRA_ENGINE_SPECS: Dict[str, Dict[str, Any]] = {
 }
 
 
+_THEATRE_SHIM_JS = (
+    ";(function(){if(window.Theatre&&typeof window.Theatre.getProject==='function')return;"
+    "function makeObj(name,props){var cur={};Object.keys(props||{}).forEach(function(k){cur[k]=props[k];});"
+    "var cbs=[];return{address:{objectKey:name},value:cur,"
+    "onValuesChange:function(fn){if(typeof fn==='function'){cbs.push(fn);fn(Object.assign({},cur));}"
+    "return function(){cbs=cbs.filter(function(x){return x!==fn;});};},"
+    "setValues:function(next){Object.assign(cur,next||{});cbs.forEach(function(fn){try{fn(Object.assign({},cur));}catch(e){}});}};}"
+    "window.Theatre={__shim:true,getProject:function(id){var sheets={};return{projectId:id||'nanopro',"
+    "sheet:function(sname){if(sheets[sname])return sheets[sname];var objs={};var pos=0;"
+    "var seq={get position(){return pos;},set position(v){pos=Number(v)||0;},play:function(){return Promise.resolve();},pause:function(){}};"
+    "var sh={sheetId:sname,sequence:seq,object:function(oname,props){objs[oname]=makeObj(oname,props);return objs[oname];}};"
+    "sheets[sname]=sh;return sh;}};}};})();"
+)
+
+
 def _extra_engine_markup(key: str, code: Any, width: int, height: int) -> str:
     """Mount one extended engine as a progress-driven full-frame layer."""
     spec = _EXTRA_ENGINE_SPECS.get(key)
@@ -1263,16 +1278,29 @@ def _extra_engine_markup(key: str, code: Any, width: int, height: int) -> str:
     style_tag = f"<style data-nanopro-{key}-css>{style_css}</style>" if style_css else ""
     return (
         style_tag
-        + f'<div {host_attr} aria-hidden="true"></div>'
+        + f'<div {host_attr} class="np-engine-layer" data-engine-key="{key}" aria-hidden="true"></div>'
         f"<script data-nanopro-{key}-runtime>{runtime}</script>"
         f'<script data-nanopro-{key}-code>{_safe_js_block(src)}</script>'
         f"<script data-nanopro-{key}-driver>"
         "(function(){"
+        "window.__npEngineErrors=window.__npEngineErrors||{};"
+        "window.__npEngineReady=window.__npEngineReady||{};"
+        "window.__npEngineLastP=window.__npEngineLastP||{};"
         f'var host=document.querySelector("[{host_attr}]");'
+        f"var key={json.dumps(key)};"
         f"window.__npSeek{name}Progress=function(p){{"
+        "var pv=Math.max(0,Math.min(1,Number(p)||0));"
+        "window.__npEngineLastP[key]=pv;"
         f"if(typeof window.__np{name}==='function'){{"
-        "try{window.__np" + name + "(Math.max(0,Math.min(1,Number(p)||0)));}catch(e){}}};"
-        f"if(typeof window.__np{name}Setup==='function'){{try{{window.__np{name}Setup(host,{int(width)},{int(height)},'');}}catch(e){{}}}}"
+        f"try{{var r=window.__np{name}(pv);if(r&&typeof r.catch==='function'){{r.catch(function(err){{window.__npEngineErrors[key]=String(err&&err.message||err);}});}}}}"
+        "catch(e){window.__npEngineErrors[key]=String(e&&e.message||e);}}};"
+        f"if(typeof window.__np{name}Setup==='function'){{"
+        f"try{{var sr=window.__np{name}Setup(host,{int(width)},{int(height)},'');"
+        "if(sr&&typeof sr.then==='function'){"
+        f"window.__npEngineReady[key]=sr.then(function(){{window.__npSeek{name}Progress(window.__npEngineLastP[key]||0);}})"
+        ".catch(function(err){window.__npEngineErrors[key]=String(err&&err.message||err);});"
+        "}else{window.__npEngineReady[key]=Promise.resolve();}"
+        "}catch(e){window.__npEngineErrors[key]=String(e&&e.message||e);}}"
         f"if(window.__npSeek{name}Progress)window.__npSeek{name}Progress(0);"
         "})();</script>"
     )
@@ -1301,6 +1329,8 @@ def _engine_runtime_js(engine: str) -> str:
     # ships an HTML-comment regex literal). The escapes are identity escapes in
     # JS strings and non-unicode regexes, so the runtime keeps its exact source.
     text = _safe_js_block(text)
+    if str(engine or "").lower() == "theatre":
+        text = text + _THEATRE_SHIM_JS
     _ENGINE_RUNTIME_CACHE[filename] = text
     return text
 
@@ -1479,11 +1509,24 @@ def _wrap_custom_html(
     )
     _extra_hosts = ",".join(f"[data-nanopro-{_k}-host]" for _k in _EXTRA_ENGINE_SPECS)
     _extra_canvas = ",".join(f"[data-nanopro-{_k}-host] canvas" for _k in _EXTRA_ENGINE_SPECS)
-    _extra_svg = ",".join(f"[data-nanopro-{_k}-host] svg" for _k in _EXTRA_ENGINE_SPECS)
+    _extra_svg = ",".join(
+        f"[data-nanopro-{_k}-host] svg"
+        for _k in _EXTRA_ENGINE_SPECS
+        if _k not in ("lucide", "simpleicons", "skillicons", "tremor", "magicui", "flow", "hljs", "mermaid", "graphviz")
+    )
     extra_host_css = (
-        f"{_extra_hosts}{{position:absolute!important;inset:0!important;z-index:0!important;pointer-events:none!important;overflow:hidden!important;}}"
+        f"{_extra_hosts}{{position:absolute!important;inset:0!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;}}"
         f"{_extra_canvas}{{width:100%!important;height:100%!important;display:block!important;}}"
         f"{_extra_svg}{{width:100%!important;height:100%!important;}}"
+    )
+    _engine_reveal_css = (
+        "html,body{background:#050811!important;}"
+        "[data-nanopro-fit]{z-index:2!important;background:transparent!important;pointer-events:none!important;}"
+        "[data-nanopro-fit]>*{background:transparent!important;}"
+        "[data-nanopro-fit] .scene{justify-content:flex-start!important;padding-top:110px!important;gap:22px!important;}"
+        "[data-nanopro-fit] .visual-stage{opacity:.88!important;margin-top:auto!important;margin-bottom:30px!important;}"
+        "[data-nanopro-fit] .glow{opacity:.22!important;}"
+        if engine_markup else ""
     )
     responsive_css = f"""
 <style data-nanopro-safe-zone>
@@ -1492,15 +1535,16 @@ html,body{{width:{width}px!important;height:{height}px!important;max-width:100vw
 body{{padding:{max(24, int(width * .055))}px {max(24, int(width * .055))}px {sub_safe}px!important;font-family:'Noto Sans Devanagari',Inter,'Segoe UI',system-ui,sans-serif!important;line-height:1.42!important;}}
 h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere!important;word-break:break-word!important;hyphens:auto!important;}}
 img,svg,canvas,video{{max-width:100%!important;height:auto;}}
-[data-nanopro-svg]{{position:absolute!important;inset:0!important;z-index:-1!important;display:flex!important;align-items:center!important;justify-content:center!important;opacity:.5!important;pointer-events:none!important;overflow:hidden!important;}}
+[data-nanopro-svg]{{position:absolute!important;inset:0!important;z-index:-1!important;display:flex!important;align-items:center!important;justify-content:center!important;opacity:.4!important;pointer-events:none!important;overflow:hidden!important;}}
 [data-nanopro-svg] svg{{width:100%!important;height:100%!important;max-width:100%!important;}}
-[data-nanopro-lottie-host]{{position:absolute!important;inset:0!important;z-index:0!important;opacity:.95!important;pointer-events:none!important;overflow:hidden!important;}}
+[data-nanopro-lottie-host]{{position:absolute!important;inset:0!important;z-index:0!important;opacity:.88!important;pointer-events:none!important;overflow:hidden!important;}}
 [data-nanopro-lottie-host] svg{{width:100%!important;height:100%!important;overflow:hidden!important;}}
-[data-nanopro-canvas-frame]{{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:0!important;pointer-events:none!important;}}
-[data-nanopro-three-host],[data-nanopro-motion-host]{{position:absolute!important;inset:0!important;z-index:0!important;pointer-events:none!important;overflow:hidden!important;}}
+[data-nanopro-canvas-frame]{{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:1!important;pointer-events:none!important;}}
+[data-nanopro-three-host],[data-nanopro-motion-host]{{position:absolute!important;inset:0!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;}}
 [data-nanopro-three-host] canvas,[data-nanopro-motion-host] canvas,[data-nanopro-rive-host] canvas{{width:100%!important;height:100%!important;display:block!important;}}
 [data-nanopro-rive-host]{{position:absolute!important;inset:0!important;z-index:2!important;pointer-events:none!important;overflow:hidden!important;}}
 {extra_host_css}
+{_engine_reveal_css}
 *{{transition:none!important;animation-duration:.001s!important;animation-delay:0s!important;}}
 @media(max-width:900px){{.card,.panel,.gcard,.container,.stage{{width:100%!important;min-width:0!important;max-width:100%!important;padding:clamp(20px,5vw,48px)!important;}}}}
 </style>
@@ -1890,13 +1934,34 @@ def render_web_generative_frames(
         card_rive = ""
         card_rive_url = ""
     # Extended engine family (Babylon / Anime / Typed / Particles / D3 /
-    # ECharts / Chart.js / Mermaid / Cytoscape / Rough / Two / Matter) shares
-    # the same provenance rule: mount only AI-authored code, never a local
-    # fallback.
+    # ECharts / Chart.js / Mermaid / Cytoscape / Rough / Two / Matter / ...).
+    # When active_engines is declared on the scene, mount ONLY that curated
+    # subset (1-3 layers) into the MP4 frame so all 45 tabs can hold code
+    # without piling 45 canvases on top of each other.
+    _active_raw = card_data.get("active_engines")
+    if _active_raw is None:
+        _active_raw = visual_data.get("active_engines")
+    _active_set = (
+        {str(x).strip().lower() for x in _active_raw if str(x).strip()}
+        if isinstance(_active_raw, (list, tuple, set)) and len(_active_raw) > 0
+        else None
+    )
+    if _active_set is not None:
+        if "canvas" not in _active_set:
+            card_canvas = ""
+        if "three" not in _active_set:
+            card_three = ""
+        if "gsap" not in _active_set:
+            card_motion = ""
+        if "rive" not in _active_set:
+            card_rive = ""
+            card_rive_url = ""
     extra_codes: Dict[str, str] = {}
     for _key in _EXTRA_ENGINE_SPECS:
         _val = str(card_data.get(_key) or visual_data.get(_key) or "").strip()
         if _val and not bool(card_data.get(f"ai_authored_{_key}") or visual_data.get(f"ai_authored_{_key}")):
+            _val = ""
+        if _active_set is not None and _key not in _active_set:
             _val = ""
         extra_codes[_key] = _val
     needs_webgl = bool(card_three or card_motion or card_rive) or any(
@@ -1994,6 +2059,16 @@ def render_web_generative_frames(
         page_errors: List[str] = []
         page.on("pageerror", lambda exc: page_errors.append(str(exc)))
         page.set_content(html_doc, wait_until="domcontentloaded", timeout=10000)
+        # Let async engines (Rapier WASM init, Mermaid render, WebGPU adapter) settle cleanly.
+        try:
+            page.evaluate(
+                "() => Promise.race(["
+                "Promise.allSettled(Object.values(window.__npEngineReady || {})),"
+                "new Promise(r => setTimeout(r, 1500))"
+                "])"
+            )
+        except Exception:
+            pass
 
         # Smoke test progress callback on custom AI HTML; swap cleanly to rich multi-archetype HTML if AI code threw errors
         if raw_html:

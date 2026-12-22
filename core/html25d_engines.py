@@ -1,0 +1,1747 @@
+"""Unified registry, AI multi-engine authoring pass, and topic-driven adapters
+for all 45 browser render engines in NanoPro HTML 2.5D mode.
+
+Every engine obeys the deterministic progress contract used by
+``core.web_generative_engine``:
+- ``canvas``: ``window.__npCanvas(p, ctx, w, h)``
+- ``three``: ``window.__npThreeSetup(host, w, h)`` + ``window.__npThree(p)``
+- ``gsap``: ``window.__npMotionSetup(host, w, h)`` + ``window.__npMotion(p)``
+- ``rive``: ``window.__npRiveSetup(host, w, h, url)`` + ``window.__npRive(p)``
+- Extended 41 engines: ``window.__np<Name>Setup(host, w, h)`` + ``window.__np<Name>(p)``
+
+Provenance is tracked honestly per engine key:
+- ``engine_source_<k> == "ai"``: returned directly by an LLM provider.
+- ``engine_source_<k> == "user"``: edited manually in the studio tab.
+- ``engine_source_<k> == "local_adapter"``: generated deterministically from the
+  scene's real title/blocks/narration/metrics when an AI call skipped or failed
+  that engine (or when populating all 45 tabs offline).
+"""
+from __future__ import annotations
+
+import json
+import re
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+
+CORE_ENGINE_KEYS: Tuple[str, ...] = ("canvas", "three", "gsap", "rive")
+EXTRA_ENGINE_KEYS: Tuple[str, ...] = (
+    "babylon", "anime", "typed", "particles", "d3", "echarts", "chartjs",
+    "mermaid", "cytoscape", "rough", "two", "matter",
+    "glsl", "webgpu", "framermotion", "popmotion", "lucide", "simpleicons",
+    "skillicons", "paper", "theatre", "sigma", "rapier", "graphviz",
+    "r3f", "flow", "tremor", "magicui",
+    "p5", "fabric", "konva", "zdog", "pts",
+    "plotly", "vis", "oplot",
+    "hljs", "svgjs", "autoanimate",
+    "litegraph", "regl",
+)
+ALL_ENGINE_KEYS: Tuple[str, ...] = CORE_ENGINE_KEYS + EXTRA_ENGINE_KEYS
+
+# key -> (Display Label, Setup/Hook Name, Group, Short API Contract Hint)
+ENGINE_SPECS: Dict[str, Dict[str, str]] = {
+    "canvas": {"label": "Remotion / Canvas", "name": "Canvas", "group": "2D Canvas", "contract": "window.__npCanvas=function(p,ctx,w,h){}"},
+    "three": {"label": "Three.js / WebGL", "name": "Three", "group": "3D & Shaders", "contract": "THREE global; window.__npThreeSetup(host,w,h) + window.__npThree(p)"},
+    "gsap": {"label": "GSAP / Pixi", "name": "Motion", "group": "Motion", "contract": "gsap + PIXI globals; window.__npMotionSetup(host,w,h) + window.__npMotion(p)"},
+    "rive": {"label": "Rive Interactive", "name": "Rive", "group": "Motion", "contract": "rive global; window.__npRiveSetup(host,w,h,url) + window.__npRive(p)"},
+    "babylon": {"label": "Babylon.js 3D", "name": "Babylon", "group": "3D & Shaders", "contract": "BABYLON global; __npBabylonSetup/__npBabylon"},
+    "anime": {"label": "Anime.js", "name": "Anime", "group": "Motion", "contract": "anime global; __npAnimeSetup/__npAnime"},
+    "typed": {"label": "Typed.js", "name": "Typed", "group": "UI & Code", "contract": "Typed global; __npTypedSetup/__npTyped"},
+    "particles": {"label": "Particles.js", "name": "Particles", "group": "Creative 2D", "contract": "particlesJS global; __npParticlesSetup/__npParticles"},
+    "d3": {"label": "D3.js", "name": "D3", "group": "Data & Charts", "contract": "d3 global; __npD3Setup/__npD3"},
+    "echarts": {"label": "ECharts", "name": "Echarts", "group": "Data & Charts", "contract": "echarts global; __npEchartsSetup/__npEcharts"},
+    "chartjs": {"label": "Chart.js", "name": "Chartjs", "group": "Data & Charts", "contract": "Chart global; __npChartjsSetup/__npChartjs"},
+    "mermaid": {"label": "Mermaid", "name": "Mermaid", "group": "Graphs & Diagrams", "contract": "mermaid global; __npMermaidSetup/__npMermaid"},
+    "cytoscape": {"label": "Cytoscape.js", "name": "Cytoscape", "group": "Graphs & Diagrams", "contract": "cytoscape global; __npCytoscapeSetup/__npCytoscape"},
+    "rough": {"label": "Rough.js", "name": "Rough", "group": "Creative 2D", "contract": "rough global; __npRoughSetup/__npRough"},
+    "two": {"label": "Two.js", "name": "Two", "group": "Creative 2D", "contract": "Two global; __npTwoSetup/__npTwo"},
+    "matter": {"label": "Matter.js", "name": "Matter", "group": "Physics", "contract": "Matter global; __npMatterSetup/__npMatter"},
+    "glsl": {"label": "GLSL Shader", "name": "Glsl", "group": "3D & Shaders", "contract": "NPShader.create(host,w,h,fragSrc); __npGlslSetup/__npGlsl"},
+    "webgpu": {"label": "WebGPU / WGSL", "name": "Webgpu", "group": "3D & Shaders", "contract": "NPWebGPU.create(host,w,h,wgslSrc); __npWebgpuSetup/__npWebgpu"},
+    "framermotion": {"label": "Framer Motion", "name": "Framermotion", "group": "Motion", "contract": "Motion global; __npFramermotionSetup/__npFramermotion"},
+    "popmotion": {"label": "Popmotion", "name": "Popmotion", "group": "Motion", "contract": "popmotion global; __npPopmotionSetup/__npPopmotion"},
+    "lucide": {"label": "Lucide Icons", "name": "Lucide", "group": "UI & Code", "contract": "lucide global; __npLucideSetup/__npLucide"},
+    "simpleicons": {"label": "Simple Icons", "name": "Simpleicons", "group": "UI & Code", "contract": "window.SIMPLE_ICONS[slug]={t,d,h}; __npSimpleiconsSetup/__npSimpleicons"},
+    "skillicons": {"label": "Skill Icons", "name": "Skillicons", "group": "UI & Code", "contract": "window.SKILL_ICONS[key]=svgString; __npSkilliconsSetup/__npSkillicons"},
+    "paper": {"label": "Paper.js", "name": "Paper", "group": "Creative 2D", "contract": "paper global; __npPaperSetup/__npPaper"},
+    "theatre": {"label": "Theatre.js", "name": "Theatre", "group": "Motion", "contract": "Theatre.getProject global; __npTheatreSetup/__npTheatre"},
+    "sigma": {"label": "Sigma.js", "name": "Sigma", "group": "Graphs & Diagrams", "contract": "sigma global; __npSigmaSetup/__npSigma"},
+    "rapier": {"label": "Rapier Physics", "name": "Rapier", "group": "Physics", "contract": "RAPIER global (async init); __npRapierSetup/__npRapier"},
+    "graphviz": {"label": "Graphviz", "name": "Graphviz", "group": "Graphs & Diagrams", "contract": "Viz global; __npGraphvizSetup/__npGraphviz"},
+    "r3f": {"label": "React Three Fiber", "name": "R3f", "group": "3D & Shaders", "contract": "NPR3F.h / NPR3F.THREE / NPR3F.mount; __npR3fSetup/__npR3f"},
+    "flow": {"label": "React Flow", "name": "Flow", "group": "Graphs & Diagrams", "contract": "NPFlow.h / NPFlow.ReactFlow / NPFlow.mount; __npFlowSetup/__npFlow"},
+    "tremor": {"label": "Tremor", "name": "Tremor", "group": "UI & Code", "contract": "NPTremor.h / Card / Metric / AreaChart / BarList / Tracker; __npTremorSetup/__npTremor"},
+    "magicui": {"label": "MagicUI", "name": "Magicui", "group": "UI & Code", "contract": "NPMagicUI.h / Meteors / ShimmerButton / NumberTicker / BorderBeam; __npMagicuiSetup/__npMagicui"},
+    "p5": {"label": "p5.js", "name": "P5", "group": "Creative 2D", "contract": "p5 instance mode; __npP5Setup/__npP5"},
+    "fabric": {"label": "Fabric.js", "name": "Fabric", "group": "Creative 2D", "contract": "fabric.StaticCanvas; __npFabricSetup/__npFabric"},
+    "konva": {"label": "Konva.js", "name": "Konva", "group": "Creative 2D", "contract": "Konva.Stage; __npKonvaSetup/__npKonva"},
+    "zdog": {"label": "Zdog", "name": "Zdog", "group": "3D & Shaders", "contract": "Zdog.Illustration; __npZdogSetup/__npZdog"},
+    "pts": {"label": "Pts.js", "name": "Pts", "group": "Creative 2D", "contract": "Pts.CanvasSpace / Pts.CanvasForm; __npPtsSetup/__npPts"},
+    "plotly": {"label": "Plotly", "name": "Plotly", "group": "Data & Charts", "contract": "Plotly.newPlot / Plotly.react; __npPlotlySetup/__npPlotly"},
+    "vis": {"label": "vis-network", "name": "Vis", "group": "Graphs & Diagrams", "contract": "vis.Network; __npVisSetup/__npVis"},
+    "oplot": {"label": "Observable Plot", "name": "Oplot", "group": "Data & Charts", "contract": "Plot.plot (+ d3); __npOplotSetup/__npOplot"},
+    "hljs": {"label": "highlight.js", "name": "Hljs", "group": "UI & Code", "contract": "hljs.highlightElement; __npHljsSetup/__npHljs"},
+    "svgjs": {"label": "SVG.js", "name": "Svgjs", "group": "Creative 2D", "contract": "SVG().addTo(host).size(w,h); __npSvgjsSetup/__npSvgjs"},
+    "autoanimate": {"label": "AutoAnimate", "name": "Autoanimate", "group": "Motion", "contract": "autoAnimate(el); __npAutoanimateSetup/__npAutoanimate"},
+    "litegraph": {"label": "LiteGraph", "name": "Litegraph", "group": "Graphs & Diagrams", "contract": "LiteGraph.LGraph + LGraphCanvas; __npLitegraphSetup/__npLitegraph"},
+    "regl": {"label": "regl", "name": "Regl", "group": "3D & Shaders", "contract": "createREGL({container:host}); __npReglSetup/__npRegl"},
+}
+
+# Tech keyword -> (SimpleIcons slug, SkillIcons key)
+_TECH_ICON_MAP: Tuple[Tuple[str, str, str], ...] = (
+    ("kafka", "apachekafka", "Kafka"),
+    ("airflow", "apacheairflow", "Python-Dark"),
+    ("snowflake", "snowflake", "PostgreSQL-Dark"),
+    ("spark", "apachespark", "Python-Light"),
+    ("python", "python", "Python-Dark"),
+    ("sql", "postgresql", "PostgreSQL-Dark"),
+    ("postgres", "postgresql", "PostgreSQL-Dark"),
+    ("mysql", "mysql", "MySQL-Dark"),
+    ("docker", "docker", "Docker"),
+    ("kubernetes", "kubernetes", "Kubernetes"),
+    ("k8s", "kubernetes", "Kubernetes"),
+    ("aws", "amazonwebservices", "AWS-Dark"),
+    ("git", "git", "Git"),
+    ("github", "github", "Github-Dark"),
+    ("react", "react", "React-Dark"),
+    ("node", "nodedotjs", "NodeJS-Dark"),
+    ("redis", "redis", "Redis-Dark"),
+    ("mongo", "mongodb", "MongoDB"),
+    ("api", "fastapi", "FastAPI"),
+    ("fastapi", "fastapi", "FastAPI"),
+    ("linux", "linux", "Linux-Dark"),
+)
+
+
+def _scene_ctx(scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> Dict[str, Any]:
+    vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    hcd = scene.get("html_card_data") if isinstance(scene.get("html_card_data"), Mapping) else {}
+    title = " ".join(str(hcd.get("title") or vd.get("title") or scene.get("title") or topic or f"Scene {idx+1}").split())[:46]
+    subtitle = " ".join(str(vd.get("subtitle") or scene.get("subtitle") or "").split())[:64]
+    narr = " ".join(str(scene.get("narration") or subtitle or title).split())[:180]
+    role = str(hcd.get("badge") or scene.get("role") or "content").upper()[:16]
+    blocks_raw = vd.get("blocks") or []
+    blocks: List[str] = []
+    for b in blocks_raw:
+        lbl = " ".join(str((b.get("label") if isinstance(b, Mapping) else b) or "").split())
+        if lbl and lbl.lower() not in {x.lower() for x in blocks}:
+            blocks.append(lbl[:26])
+    if not blocks:
+        words = [w.strip(".,:;()[]{}") for w in (title + " " + topic).split() if len(w.strip(".,:;()[]{}")) > 2]
+        blocks = list(dict.fromkeys(words))[:4] or ["Ingest", "Process", "Validate", "Deliver"]
+    while len(blocks) < 4:
+        blocks.append(["Input", "Transform", "Verify", "Output"][len(blocks)])
+    blocks = blocks[:5]
+    domain = str(vd.get("domain") or topic).lower()
+    accent = str(vd.get("accent") or "").strip()
+    if not re.match(r"^#[0-9a-fA-F]{6}$", accent):
+        accent = (
+            "#38bdf8" if any(k in domain for k in ("data", "sql", "kafka", "spark", "snowflake", "etl", "warehouse"))
+            else "#a855f7" if any(k in domain for k in ("ai", "ml", "llm", "rag", "vector", "agent"))
+            else "#34d399" if any(k in domain for k in ("security", "auth", "pii", "encrypt", "audit", "govern"))
+            else "#60a5fa"
+        )
+    secondary = "#a855f7" if accent == "#38bdf8" else ("#38bdf8" if accent in ("#a855f7", "#34d399") else "#22d3ee")
+    accent3 = "#34d399" if accent != "#34d399" else "#f59e0b"
+    raw_metrics = vd.get("metrics") or []
+    metrics: List[Dict[str, Any]] = []
+    for m in raw_metrics[:5]:
+        if isinstance(m, Mapping):
+            try:
+                val = float(m.get("value") or 0)
+            except (TypeError, ValueError):
+                val = 0.0
+            lbl = str(m.get("label") or "").strip()[:18]
+            if lbl and val > 0:
+                metrics.append({"label": lbl, "value": val, "unit": str(m.get("unit") or "")[:6]})
+    if len(metrics) < 4:
+        defaults = [
+            {"label": blocks[0][:14], "value": 82, "unit": "%"},
+            {"label": blocks[1][:14], "value": 64, "unit": "%"},
+            {"label": blocks[2][:14], "value": 91, "unit": "%"},
+            {"label": blocks[3][:14], "value": 73, "unit": "%"},
+        ]
+        metrics = (metrics + defaults)[:4]
+    code_lines = [str(x).strip()[:64] for x in (vd.get("code_lines") or []) if str(x).strip()][:8]
+    if not code_lines:
+        code_line = str(vd.get("code_line") or "").strip()
+        if code_line:
+            code_lines = [code_line[:64]]
+    if not code_lines:
+        slug = re.sub(r"[^a-z0-9]+", "_", title.lower()).strip("_") or "pipeline"
+        code_lines = [
+            f"// {title}",
+            f"const stages = {json.dumps(blocks[:4])};",
+            f"export function run_{slug[:18]}(input) {{",
+            "  return stages.reduce((acc, step) => {",
+            "    return { ...acc, step, status: 'OK' };",
+            "  }, { data: input, verified: true });",
+            "}",
+        ]
+    probe = f"{topic} {title} {subtitle} {narr} {' '.join(blocks)}".lower()
+    si_slugs: List[str] = []
+    sk_keys: List[str] = []
+    _sk_bases = set()
+    for kw, si, sk in _TECH_ICON_MAP:
+        if kw in probe:
+            if si not in si_slugs:
+                si_slugs.append(si)
+            _sb = sk.split("-")[0].lower()
+            if _sb not in _sk_bases:
+                _sk_bases.add(_sb)
+                sk_keys.append(sk)
+    for _, si, sk in _TECH_ICON_MAP:
+        if len(si_slugs) < 6 and si not in si_slugs:
+            si_slugs.append(si)
+        _sb = sk.split("-")[0].lower()
+        if len(sk_keys) < 6 and _sb not in _sk_bases:
+            _sk_bases.add(_sb)
+            sk_keys.append(sk)
+    return {
+        "title": title,
+        "subtitle": subtitle or narr[:56],
+        "narr": narr,
+        "role": role,
+        "blocks": blocks,
+        "metrics": metrics,
+        "code_lines": code_lines,
+        "accent": accent,
+        "secondary": secondary,
+        "accent3": accent3,
+        "si_slugs": si_slugs[:6],
+        "sk_keys": sk_keys[:6],
+        "idx": idx,
+    }
+
+
+def select_recommended_engines(scene: Mapping[str, Any], topic: str = "", idx: int = 0, count: int = 3) -> List[str]:
+    """Choose the best-matched engines for one scene based on topic & role."""
+    ctx = _scene_ctx(scene, topic, idx)
+    probe = f"{topic} {ctx['title']} {ctx['subtitle']} {ctx['narr']} {' '.join(ctx['blocks'])}".lower()
+    candidates: List[str] = []
+
+    def add(*keys: str) -> None:
+        for k in keys:
+            if k in ENGINE_SPECS and k not in candidates:
+                candidates.append(k)
+
+    role = ctx["role"].lower()
+    if role == "hook" or idx == 0:
+        add("glsl", "magicui", "particles", "typed")
+    if any(k in probe for k in ("kafka", "airflow", "pipeline", "etl", "cdc", "stream", "dag", "workflow", "orchestrat")):
+        add("mermaid", "flow", "litegraph", "canvas", "gsap")
+    if any(k in probe for k in ("sql", "query", "python", "code", "script", "schema", "api", "json", "func", "git", "pr")):
+        add("hljs", "typed", "autoanimate")
+    if any(k in probe for k in ("metric", "latency", "throughput", "speed", "cost", "benchmark", "percent", "ratio", "kpi", "compare", "vs")):
+        add("echarts", "tremor", "chartjs", "d3", "plotly", "oplot")
+    if any(k in probe for k in ("graph", "network", "mesh", "cluster", "service", "node", "lineage", "dependency", "star", "snowflake")):
+        add("cytoscape", "vis", "graphviz", "sigma", "flow")
+    if any(k in probe for k in ("3d", "layer", "stack", "warehouse", "architecture", "cloud", "server", "kubernetes", "docker")):
+        add("three", "babylon", "r3f", "zdog", "regl")
+    if any(k in probe for k in ("security", "pii", "encrypt", "auth", "rbac", "lock", "shield", "compliance", "audit", "governance")):
+        add("simpleicons", "skillicons", "lucide", "magicui", "glsl")
+    if any(k in probe for k in ("sketch", "diagram", "concept", "draw", "model", "table", "partition", "skew")):
+        add("rough", "two", "paper", "svgjs", "p5")
+    if any(k in probe for k in ("physics", "collision", "queue", "backpressure", "retry", "drop", "scale", "load")):
+        add("matter", "rapier", "pts", "particles")
+    if any(k in probe for k in ("step", "timeline", "phase", "release", "rollout", "summary", "takeaway", "recap")):
+        add("anime", "framermotion", "popmotion", "theatre", "autoanimate")
+
+    # Rotate across remaining engines so different scenes stay visually fresh.
+    pool = list(ALL_ENGINE_KEYS)
+    offset = (idx * 5) % len(pool)
+    rotated = pool[offset:] + pool[:offset]
+    for k in rotated:
+        if len(candidates) >= max(count, 6):
+            break
+        add(k)
+    return candidates[: max(1, count)]
+
+
+def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> str:
+    """Return clean, deterministic, topic-driven JS for any of the 45 engines."""
+    c = _scene_ctx(scene, topic, idx)
+    j = json.dumps
+    title_j = j(c["title"])
+    sub_j = j(c["subtitle"])
+    blocks_j = j(c["blocks"][:4])
+    metrics_j = j(c["metrics"][:4])
+    code_j = j("\n".join(c["code_lines"]))
+    acc = c["accent"]
+    sec = c["secondary"]
+    ac3 = c["accent3"]
+    acc_j, sec_j, ac3_j = j(acc), j(sec), j(ac3)
+    si_j = j(c["si_slugs"])
+    sk_j = j(c["sk_keys"])
+
+    if key == "canvas":
+        return f"""window.__npCanvas = function(p, ctx, w, h) {{
+  var nodes = {blocks_j};
+  var acc = {acc_j}, sec = {sec_j}, ac3 = {ac3_j};
+  var cy = h * 0.48, pad = w * 0.11, span = w - pad * 2;
+  var bg = ctx.createRadialGradient(w * 0.5, cy, w * 0.05, w * 0.5, cy, w * 0.72);
+  bg.addColorStop(0, acc + '24'); bg.addColorStop(1, 'rgba(5,8,17,0)');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = acc + '44'; ctx.lineWidth = Math.max(2, w * 0.004);
+  ctx.beginPath(); ctx.moveTo(pad, cy); ctx.lineTo(pad + span * Math.min(1, p * 1.15), cy); ctx.stroke();
+  var count = nodes.length;
+  for (var i = 0; i < count; i++) {{
+    var nx = pad + (count === 1 ? span * 0.5 : (span * i) / (count - 1));
+    var thresh = (i + 0.3) / (count + 0.4);
+    var active = p >= thresh;
+    var bob = Math.sin(p * Math.PI * 2 + i * 1.1) * (h * 0.008);
+    var r = Math.max(24, w * 0.055) * (active ? 1.12 : 0.92);
+    ctx.save(); ctx.translate(nx, cy + bob);
+    if (active) {{ ctx.shadowColor = acc; ctx.shadowBlur = 24; }}
+    ctx.fillStyle = active ? acc + '33' : 'rgba(15,23,42,0.88)';
+    ctx.strokeStyle = active ? acc : 'rgba(148,163,184,0.35)';
+    ctx.lineWidth = active ? 3 : 1.5;
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#ffffff'; ctx.font = '700 ' + Math.round(r * 0.45) + 'px Inter, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('0' + (i + 1), 0, 0);
+    ctx.fillStyle = active ? '#e2e8f0' : '#94a3b8';
+    ctx.font = '600 ' + Math.max(13, Math.round(w * 0.026)) + 'px Inter, sans-serif';
+    ctx.fillText(String(nodes[i]).slice(0, 14), 0, r + 24);
+    ctx.restore();
+  }}
+  var px = pad + span * p;
+  ctx.save(); ctx.fillStyle = '#ffffff'; ctx.shadowColor = sec; ctx.shadowBlur = 26;
+  ctx.beginPath(); ctx.arc(px, cy, Math.max(8, w * 0.015), 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = ac3; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(px, cy, Math.max(14, w * 0.028) + Math.sin(p * Math.PI * 6) * 4, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}};"""
+
+    if key == "three":
+        return f"""(function(){{
+  var renderer, scene, camera, group, ring;
+  window.__npThreeSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    renderer = new THREE.WebGLRenderer({{ antialias: true, alpha: true }});
+    renderer.setSize(w, h); renderer.setPixelRatio(1);
+    host.appendChild(renderer.domElement);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
+    camera.position.set(0, 0.4, 7.2);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+    var dir = new THREE.DirectionalLight({acc_j}, 2.0); dir.position.set(4, 6, 5); scene.add(dir);
+    var p2 = new THREE.PointLight({sec_j}, 2.2, 20); p2.position.set(-4, -2, 4); scene.add(p2);
+    group = new THREE.Group(); scene.add(group);
+    var cols = [{acc_j}, {sec_j}, {ac3_j}, '#60a5fa'];
+    var labels = {blocks_j};
+    for (var i = 0; i < Math.min(4, labels.length); i++) {{
+      var ang = (i / Math.min(4, labels.length)) * Math.PI * 2;
+      var mat = new THREE.MeshStandardMaterial({{ color: cols[i % 4], emissive: cols[i % 4], emissiveIntensity: 0.25, metalness: 0.45, roughness: 0.25 }});
+      var m = new THREE.Mesh(i === 0 ? new THREE.OctahedronGeometry(0.62) : new THREE.BoxGeometry(0.75, 0.75, 0.75), mat);
+      m.position.set(Math.cos(ang) * 1.9, Math.sin(ang) * 1.1, Math.sin(ang) * 0.6);
+      group.add(m);
+    }}
+    ring = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.035, 16, 80), new THREE.MeshBasicMaterial({{ color: {acc_j}, transparent: true, opacity: 0.7 }}));
+    ring.rotation.x = 1.15; scene.add(ring);
+  }};
+  window.__npThree = function(p) {{
+    if (!renderer || !scene) return;
+    group.rotation.y = p * Math.PI * 2;
+    group.rotation.x = Math.sin(p * Math.PI * 2) * 0.28;
+    group.children.forEach(function(ch, i) {{ ch.rotation.x = p * 4 + i; ch.rotation.y = p * 3 + i; }});
+    ring.rotation.z = p * Math.PI * 2;
+    camera.position.z = 7.4 - Math.sin(p * Math.PI) * 1.1;
+    renderer.render(scene, camera);
+  }};
+}})();"""
+
+    if key == "gsap":
+        return f"""(function(){{
+  var tl, items = [];
+  window.__npMotionSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:12% 9%;';
+    host.appendChild(wrap);
+    items = [];
+    {blocks_j}.forEach(function(lbl, i) {{
+      var el = document.createElement('div');
+      el.style.cssText = 'width:100%;max-width:780px;padding:18px 24px;border-radius:18px;background:linear-gradient(135deg,' + {acc_j} + '28,rgba(15,23,42,.88));border:1.5px solid ' + {acc_j} + '88;color:#f8fafc;font:700 22px/1.2 Inter,sans-serif;display:flex;align-items:center;justify-content:space-between;box-shadow:0 12px 34px rgba(0,0,0,.45);opacity:0;';
+      el.innerHTML = '<span><strong style="color:' + {acc_j} + ';margin-right:12px;">0' + (i+1) + '</strong>' + lbl + '</span><span style="width:12px;height:12px;border-radius:50%;background:' + {ac3_j} + ';box-shadow:0 0 12px ' + {ac3_j} + ';"></span>';
+      wrap.appendChild(el); items.push(el);
+    }});
+    if (window.gsap) {{
+      tl = gsap.timeline({{ paused: true }});
+      items.forEach(function(el, i) {{
+        tl.fromTo(el, {{ opacity: 0.15, x: i % 2 === 0 ? -48 : 48, scale: 0.92 }}, {{ opacity: 1, x: 0, scale: 1, duration: 0.35, ease: 'power3.out' }}, i * 0.22);
+      }});
+    }}
+  }};
+  window.__npMotion = function(p) {{
+    if (tl) {{ tl.progress(p); return; }}
+    items.forEach(function(el, i) {{
+      var v = Math.max(0, Math.min(1, (p - i * 0.18) / 0.28));
+      el.style.opacity = String(0.15 + v * 0.85);
+      el.style.transform = 'translateX(' + ((1 - v) * (i % 2 === 0 ? -36 : 36)) + 'px) scale(' + (0.94 + v * 0.06) + ')';
+    }});
+  }};
+}})();"""
+
+    if key == "rive":
+        return f"""(function(){{
+  var cv, ctx;
+  window.__npRiveSetup = function(host, w, h, url) {{
+    host.innerHTML = '';
+    cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    host.appendChild(cv); ctx = cv.getContext('2d');
+  }};
+  window.__npRive = function(p) {{
+    if (!ctx) return;
+    var w = cv.width, h = cv.height, cx = w * 0.5, cy = h * 0.49;
+    ctx.clearRect(0, 0, w, h);
+    var r = Math.min(w, h) * 0.20;
+    for (var i = 0; i < 3; i++) {{
+      var rr = r + i * (w * 0.055) + Math.sin(p * Math.PI * 2 + i) * 14;
+      ctx.strokeStyle = i === 0 ? {acc_j} : (i === 1 ? {sec_j} + '99' : {ac3_j} + '66');
+      ctx.lineWidth = Math.max(3, w * 0.006);
+      ctx.beginPath(); ctx.arc(cx, cy, rr, p * Math.PI * 2 + i, p * Math.PI * 2 + i + Math.PI * 1.4); ctx.stroke();
+    }}
+    ctx.fillStyle = {acc_j} + '22'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2); ctx.fill();
+    var states = {blocks_j};
+    var idx = Math.min(states.length - 1, Math.floor(p * states.length));
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = '800 ' + Math.round(w * 0.048) + 'px Inter,sans-serif';
+    ctx.fillText(Math.round(p * 100) + '%', cx, cy - 10);
+    ctx.fillStyle = {acc_j}; ctx.font = '700 ' + Math.round(w * 0.028) + 'px Inter,sans-serif';
+    ctx.fillText(String(states[idx]).slice(0, 18), cx, cy + 28);
+  }};
+}})();"""
+
+    if key == "babylon":
+        return f"""(function(){{
+  var engine, scene, boxes = [], torus;
+  window.__npBabylonSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    host.appendChild(cv);
+    engine = new BABYLON.Engine(cv, true, {{ preserveDrawingBuffer: true, alpha: true }});
+    scene = new BABYLON.Scene(engine);
+    scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
+    var cam = new BABYLON.ArcRotateCamera('cam', -Math.PI / 2, 1.25, 7.6, BABYLON.Vector3.Zero(), scene);
+    new BABYLON.HemisphericLight('h', new BABYLON.Vector3(0, 1, 0), scene).intensity = 0.8;
+    var pt = new BABYLON.PointLight('p', new BABYLON.Vector3(3, 4, -4), scene);
+    pt.diffuse = BABYLON.Color3.FromHexString({acc_j});
+    boxes = [];
+    for (var i = 0; i < 4; i++) {{
+      var b = BABYLON.MeshBuilder.CreateBox('b' + i, {{ size: 0.9 }}, scene);
+      var m = new BABYLON.StandardMaterial('m' + i, scene);
+      var hx = [ {acc_j}, {sec_j}, {ac3_j}, '#60a5fa' ][i];
+      m.diffuseColor = BABYLON.Color3.FromHexString(hx);
+      m.emissiveColor = BABYLON.Color3.FromHexString(hx).scale(0.35);
+      b.material = m;
+      var a = i * Math.PI * 0.5;
+      b.position.set(Math.cos(a) * 1.9, Math.sin(a) * 0.9, Math.sin(a) * 0.6);
+      boxes.push(b);
+    }}
+    torus = BABYLON.MeshBuilder.CreateTorus('t', {{ diameter: 4.1, thickness: 0.08, tessellation: 48 }}, scene);
+    var tm = new BABYLON.StandardMaterial('tm', scene);
+    tm.emissiveColor = BABYLON.Color3.FromHexString({acc_j});
+    torus.material = tm; torus.rotation.x = 1.1;
+  }};
+  window.__npBabylon = function(p) {{
+    if (!scene || !engine) return;
+    boxes.forEach(function(b, i) {{ b.rotation.y = p * Math.PI * 2 + i; b.rotation.x = p * Math.PI + i * 0.5; b.position.y = Math.sin(p * Math.PI * 2 + i * 1.4) * 1.0; }});
+    torus.rotation.z = p * Math.PI * 2;
+    scene.render();
+  }};
+}})();"""
+
+    if key == "anime":
+        return f"""(function(){{
+  var anim, nodes = [];
+  window.__npAnimeSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var box = document.createElement('div');
+    box.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:20px;padding:12% 10%';
+    host.appendChild(box); nodes = [];
+    {blocks_j}.forEach(function(lbl, i) {{
+      var d = document.createElement('div');
+      d.style.cssText = 'width:90%;padding:18px 22px;border-radius:16px;background:rgba(15,23,42,.85);border:1.5px solid ' + {acc_j} + '88;color:#f8fafc;font:700 22px Inter,sans-serif;display:flex;justify-content:space-between;align-items:center;';
+      d.innerHTML = '<span>' + lbl + '</span><span style="color:' + {ac3_j} + ';">●</span>';
+      box.appendChild(d); nodes.push(d);
+    }});
+    if (window.anime) {{
+      anim = anime({{ targets: nodes, translateX: [-60, 0], scale: [0.85, 1], opacity: [0.1, 1], delay: anime.stagger(180), duration: 700, easing: 'easeOutElastic(1,.7)', autoplay: false }});
+    }}
+  }};
+  window.__npAnime = function(p) {{
+    if (anim) anim.seek(p * anim.duration);
+  }};
+}})();"""
+
+    if key == "typed":
+        return f"""(function(){{
+  var lines, el;
+  window.__npTypedSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    lines = [{title_j}].concat({blocks_j});
+    var card = document.createElement('div');
+    card.style.cssText = 'position:absolute;left:8%;right:8%;top:36%;padding:28px 30px;border-radius:20px;background:rgba(7,11,20,.9);border:1.5px solid ' + {acc_j} + '77;font-family:monospace;box-shadow:0 18px 50px rgba(0,0,0,.5)';
+    card.innerHTML = '<div style="color:' + {acc_j} + ';font-size:16px;margin-bottom:14px;">$ nanopro explain</div><div id="np-typed-out" style="color:#f8fafc;font-size:26px;line-height:1.45;white-space:pre-wrap;min-height:180px;"></div>';
+    host.appendChild(card); el = card.querySelector('#np-typed-out');
+  }};
+  window.__npTyped = function(p) {{
+    if (!el) return;
+    var full = lines.map(function(l, i) {{ return (i === 0 ? '> ' : '• ') + l; }}).join('\\n');
+    var n = Math.floor(full.length * p);
+    var cur = Math.floor(p * 12) % 2 === 0 ? '▌' : '';
+    el.textContent = full.slice(0, n) + cur;
+  }};
+}})();"""
+
+    if key == "particles":
+        return f"""(function(){{
+  var cv, ctx, pts = [];
+  window.__npParticlesSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    host.appendChild(cv); ctx = cv.getContext('2d'); pts = [];
+    for (var i = 0; i < 52; i++) {{
+      pts.push({{ x: 0.08 + ((i * 73) % 84) / 100, y: 0.22 + ((i * 41) % 52) / 100, vx: Math.sin(i * 1.7) * 0.14, vy: Math.cos(i * 2.3) * 0.12, r: 4.5 + (i % 4) * 2.6 }});
+    }}
+  }};
+  window.__npParticles = function(p) {{
+    if (!ctx) return;
+    var w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    var coords = pts.map(function(pt) {{
+      return {{ x: ((pt.x + pt.vx * p + 1) % 1) * w, y: ((pt.y + pt.vy * p + 1) % 1) * h, r: pt.r }};
+    }});
+    for (var i = 0; i < coords.length; i++) {{
+      for (var k = i + 1; k < coords.length; k++) {{
+        var dx = coords[i].x - coords[k].x, dy = coords[i].y - coords[k].y;
+        var d = Math.sqrt(dx * dx + dy * dy);
+        if (d < w * 0.29) {{
+          ctx.strokeStyle = {acc_j}; ctx.globalAlpha = (1 - d / (w * 0.29)) * 0.78;
+          ctx.lineWidth = 2.6; ctx.beginPath(); ctx.moveTo(coords[i].x, coords[i].y); ctx.lineTo(coords[k].x, coords[k].y); ctx.stroke();
+        }}
+      }}
+      ctx.globalAlpha = 0.9; ctx.fillStyle = i % 3 === 0 ? {sec_j} : {acc_j};
+      ctx.beginPath(); ctx.arc(coords[i].x, coords[i].y, coords[i].r, 0, Math.PI * 2); ctx.fill();
+    }}
+    ctx.globalAlpha = 1;
+  }};
+}})();"""
+
+    if key == "d3":
+        return f"""(function(){{
+  var svg, bars, labels, data, W, H;
+  window.__npD3Setup = function(host, w, h) {{
+    host.innerHTML = ''; W = w; H = h;
+    data = {metrics_j};
+    svg = d3.select(host).append('svg').attr('viewBox', '0 0 ' + w + ' ' + h).style('width', '100%').style('height', '100%');
+    var mx = d3.max(data, function(d){{ return d.value; }}) || 100;
+    var padX = w * 0.12, y0 = h * 0.34, rowH = Math.min(92, h * 0.085);
+    bars = svg.selectAll('rect.bar').data(data).enter().append('rect').attr('class', 'bar')
+      .attr('x', padX).attr('y', function(d, i){{ return y0 + i * rowH + 26; }}).attr('height', 24).attr('rx', 12)
+      .attr('fill', function(d, i){{ return [{acc_j},{sec_j},{ac3_j},'#f59e0b'][i % 4]; }}).attr('width', 0);
+    svg.selectAll('text.lbl').data(data).enter().append('text').attr('class', 'lbl')
+      .attr('x', padX).attr('y', function(d, i){{ return y0 + i * rowH + 16; }})
+      .attr('fill', '#e2e8f0').attr('font-size', Math.max(14, Math.round(w * 0.032))).attr('font-weight', '700')
+      .text(function(d){{ return d.label; }});
+    labels = svg.selectAll('text.val').data(data).enter().append('text').attr('class', 'val')
+      .attr('x', w - padX).attr('y', function(d, i){{ return y0 + i * rowH + 16; }})
+      .attr('text-anchor', 'end').attr('fill', {acc_j}).attr('font-size', Math.max(14, Math.round(w * 0.03))).attr('font-weight', '800');
+    window.__npD3Max = mx; window.__npD3Span = w - padX * 2;
+  }};
+  window.__npD3 = function(p) {{
+    if (!bars) return;
+    bars.attr('width', function(d){{ return Math.max(8, (d.value / (window.__npD3Max || 100)) * (window.__npD3Span || 300) * p); }});
+    labels.text(function(d){{ return Math.round(d.value * p) + (d.unit || ''); }});
+  }};
+}})();"""
+
+    if key == "echarts":
+        return f"""(function(){{
+  var chart, base = {metrics_j};
+  window.__npEchartsSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:6%;right:6%;top:28%;height:44%;';
+    host.appendChild(box);
+    chart = echarts.init(box);
+    chart.setOption({{
+      backgroundColor: 'transparent',
+      grid: {{ left: 60, right: 24, top: 28, bottom: 48 }},
+      xAxis: {{ type: 'category', data: base.map(function(d){{return d.label;}}), axisLabel: {{ color: '#cbd5e1', fontSize: 13 }} }},
+      yAxis: {{ type: 'value', max: 110, axisLabel: {{ color: '#94a3b8' }}, splitLine: {{ lineStyle: {{ color: 'rgba(148,163,184,0.16)' }} }} }},
+      series: [{{ type: 'bar', data: base.map(function(){{return 0;}}), itemStyle: {{ color: {acc_j}, borderRadius: [10,10,0,0] }}, animation: false }}]
+    }});
+  }};
+  window.__npEcharts = function(p) {{
+    if (!chart) return;
+    chart.setOption({{ series: [{{ data: base.map(function(d, i){{ var v = Math.max(0, Math.min(1, p * 1.25 - i * 0.1)); return Math.round(d.value * v); }}), animation: false }}] }});
+  }};
+}})();"""
+
+    if key == "chartjs":
+        return f"""(function(){{
+  var chart, base = {metrics_j};
+  window.__npChartjsSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:absolute;left:7%;right:7%;top:30%;height:40%;';
+    var cv = document.createElement('canvas'); wrap.appendChild(cv); host.appendChild(wrap);
+    chart = new Chart(cv.getContext('2d'), {{
+      type: 'line',
+      data: {{ labels: base.map(function(d){{return d.label;}}), datasets: [{{ label: {title_j}, data: base.map(function(){{return 0;}}), borderColor: {acc_j}, backgroundColor: {acc_j} + '33', borderWidth: 4, tension: 0.4, fill: true, pointRadius: 6, pointBackgroundColor: {sec_j} }}] }},
+      options: {{ responsive: true, maintainAspectRatio: false, animation: false, plugins: {{ legend: {{ labels: {{ color: '#e2e8f0' }} }} }}, scales: {{ x: {{ ticks: {{ color: '#cbd5e1' }}, grid: {{ color: 'rgba(148,163,184,0.14)' }} }}, y: {{ min: 0, max: 110, ticks: {{ color: '#94a3b8' }}, grid: {{ color: 'rgba(148,163,184,0.14)' }} }} }} }}
+    }});
+  }};
+  window.__npChartjs = function(p) {{
+    if (!chart) return;
+    chart.data.datasets[0].data = base.map(function(d, i){{ return Math.round(d.value * Math.max(0.05, Math.min(1, p * 1.2 - i * 0.08))); }});
+    chart.update('none');
+  }};
+}})();"""
+
+    if key == "mermaid":
+        clean_nodes = [re.sub(r"[^A-Za-z0-9 _-]", "", b)[:18] or f"Step {i+1}" for i, b in enumerate(c["blocks"][:4])]
+        lines = ["flowchart TD"]
+        for i, lbl in enumerate(clean_nodes):
+            lines.append(f'  N{i}["{lbl}"]')
+            if i > 0:
+                lines.append(f"  N{i-1} --> N{i}")
+        def_str = "\n".join(lines)
+        return f"""(function(){{
+  var nodes = [];
+  window.__npMermaidSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:7%;right:7%;top:26%;bottom:24%;display:flex;align-items:center;justify-content:center;';
+    host.appendChild(box);
+    try {{
+      mermaid.initialize({{ startOnLoad: false, theme: 'dark', securityLevel: 'loose' }});
+      return mermaid.render('np_mmd_' + Math.floor(Math.random()*99999), {j(def_str)}).then(function(res){{
+        box.innerHTML = res.svg || '';
+        var msvg = box.querySelector('svg');
+        if (msvg) {{ msvg.removeAttribute('width'); msvg.style.width = 'auto'; msvg.style.maxWidth = '92%'; msvg.style.height = '440px'; msvg.style.maxHeight = '100%'; }}
+        nodes = [].slice.call(box.querySelectorAll('.node'));
+      }}).catch(function(){{ box.innerHTML = '<pre style="color:#e2e8f0;font-size:18px">' + {j(def_str)} + '</pre>'; }});
+    }} catch(e) {{
+      box.innerHTML = '<pre style="color:#e2e8f0;font-size:18px">' + {j(def_str)} + '</pre>';
+    }}
+  }};
+  window.__npMermaid = function(p) {{
+    nodes.forEach(function(n, i){{
+      var active = p >= i / Math.max(1, nodes.length);
+      n.style.opacity = active ? '1' : '0.35';
+      n.style.filter = active ? 'drop-shadow(0 0 12px ' + {acc_j} + ')' : 'none';
+    }});
+  }};
+}})();"""
+
+    if key == "cytoscape":
+        return f"""(function(){{
+  var cy, els = [];
+  window.__npCytoscapeSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:5%;right:5%;top:24%;bottom:24%;';
+    host.appendChild(box);
+    var labels = {blocks_j};
+    var data = [];
+    labels.forEach(function(l, i){{
+      data.push({{ data: {{ id: 'n' + i, label: l }} }});
+      if (i > 0) data.push({{ data: {{ source: 'n' + (i - 1), target: 'n' + i }} }});
+    }});
+    if (labels.length > 2) data.push({{ data: {{ source: 'n0', target: 'n' + (labels.length - 1) }} }});
+    cy = cytoscape({{
+      container: box, elements: data, userZoomingEnabled: false, userPanningEnabled: false,
+      style: [
+        {{ selector: 'node', style: {{ 'label': 'data(label)', 'color': '#fff', 'background-color': {acc_j}, 'width': 68, 'height': 68, 'font-size': 15, 'font-weight': 700, 'text-valign': 'bottom', 'text-margin-y': 8 }} }},
+        {{ selector: 'edge', style: {{ 'width': 4, 'line-color': {sec_j}, 'target-arrow-color': {sec_j}, 'target-arrow-shape': 'triangle', 'curve-style': 'bezier' }} }}
+      ],
+      layout: {{ name: 'circle', padding: 48 }}
+    }});
+    els = cy.nodes().toArray();
+  }};
+  window.__npCytoscape = function(p) {{
+    if (!cy) return;
+    els.forEach(function(n, i){{ n.style('opacity', p >= i / Math.max(1, els.length) ? 1 : 0.3); }});
+  }};
+}})();"""
+
+    if key == "rough":
+        return f"""(function(){{
+  var rc, cv, ctx, W, H;
+  window.__npRoughSetup = function(host, w, h) {{
+    host.innerHTML = ''; W = w; H = h;
+    cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    host.appendChild(cv); ctx = cv.getContext('2d'); rc = rough.canvas(cv);
+  }};
+  window.__npRough = function(p) {{
+    if (!rc || !ctx) return;
+    ctx.clearRect(0, 0, W, H);
+    var labels = {blocks_j};
+    var n = Math.min(4, labels.length), bw = W * 0.62, bh = 74, x = (W - bw) * 0.5, startY = H * 0.30, gap = 104;
+    for (var i = 0; i < n; i++) {{
+      if (p < i / n) continue;
+      var y = startY + i * gap;
+      rc.rectangle(x, y, bw, bh, {{ stroke: i % 2 === 0 ? {acc_j} : {sec_j}, strokeWidth: 3, fill: {acc_j} + '22', fillStyle: 'hachure', roughness: 2.2, seed: i + 7 }});
+      ctx.fillStyle = '#f8fafc'; ctx.font = '700 ' + Math.round(W * 0.036) + 'px Inter,sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(labels[i], W * 0.5, y + bh * 0.5);
+      if (i < n - 1 && p >= (i + 0.6) / n) {{
+        rc.line(W * 0.5, y + bh, W * 0.5, y + gap, {{ stroke: {ac3_j}, strokeWidth: 3, seed: i + 21 }});
+      }}
+    }}
+  }};
+}})();"""
+
+    if key == "two":
+        return f"""(function(){{
+  var two, shapes = [], W, H;
+  window.__npTwoSetup = function(host, w, h) {{
+    host.innerHTML = ''; W = w; H = h;
+    two = new Two({{ width: w, height: h, type: Two.Types.svg }}).appendTo(host);
+    shapes = [];
+    for (var i = 0; i < 4; i++) {{
+      var c = two.makeCircle(w * 0.5, h * 0.48, 66 + i * 44);
+      c.fill = i === 0 ? {acc_j} + '22' : 'transparent';
+      c.stroke = [ {acc_j}, {sec_j}, {ac3_j}, '#f59e0b' ][i]; c.linewidth = 9 - i;
+      c.dashes = i % 2 === 0 ? [34, 16] : [22, 14]; shapes.push(c);
+    }}
+    var core = two.makeCircle(w * 0.5, h * 0.48, 34);
+    core.fill = {acc_j}; core.noStroke(); shapes.push(core);
+    two.update();
+  }};
+  window.__npTwo = function(p) {{
+    if (!two) return;
+    shapes.forEach(function(s, i){{
+      s.rotation = (i % 2 === 0 ? 1 : -1) * p * Math.PI * 2;
+      s.scale = 0.72 + 0.35 * Math.sin(p * Math.PI + i * 0.5);
+    }});
+    two.update();
+  }};
+}})();"""
+
+    if key == "matter":
+        return f"""(function(){{
+  var engine, cv, ctx, bodies = [], W, H;
+  window.__npMatterSetup = function(host, w, h) {{
+    host.innerHTML = ''; W = w; H = h;
+    cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    host.appendChild(cv); ctx = cv.getContext('2d');
+    engine = Matter.Engine.create();
+    var floor = Matter.Bodies.rectangle(w * 0.5, h * 0.72, w * 0.85, 22, {{ isStatic: true }});
+    bodies = {blocks_j}.map(function(lbl, i){{
+      var b = Matter.Bodies.rectangle(w * (0.28 + i * 0.14), h * 0.22 - i * 35, 92, 54, {{ restitution: 0.55, label: lbl }});
+      return b;
+    }});
+    Matter.Composite.add(engine.world, [floor].concat(bodies));
+    window.__npMatterSteps = 0;
+  }};
+  window.__npMatter = function(p) {{
+    if (!engine || !ctx) return;
+    var target = Math.floor(p * 65);
+    if (target < window.__npMatterSteps) {{ window.__npMatterSetup(cv.parentNode, W, H); }}
+    while (window.__npMatterSteps < target) {{ Matter.Engine.update(engine, 16.6); window.__npMatterSteps++; }}
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = {acc_j} + '44'; ctx.fillRect(W * 0.075, H * 0.72 - 11, W * 0.85, 22);
+    bodies.forEach(function(b, i){{
+      ctx.save(); ctx.translate(b.position.x, b.position.y); ctx.rotate(b.angle);
+      ctx.fillStyle = [ {acc_j}, {sec_j}, {ac3_j}, '#f59e0b' ][i % 4];
+      ctx.fillRect(-46, -27, 92, 54);
+      ctx.fillStyle = '#050811'; ctx.font = '700 13px Inter,sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(b.label).slice(0, 10), 0, 0);
+      ctx.restore();
+    }});
+  }};
+}})();"""
+
+    if key == "glsl":
+        frag = (
+            "precision mediump float;uniform float u_progress;uniform vec2 u_res;"
+            "void main(){vec2 uv=gl_FragCoord.xy/vec2(540.0,960.0);"
+            "float d=length(uv-vec2(0.5,0.52));"
+            "float w=0.5+0.5*sin(d*24.0-u_progress*12.566);"
+            "float ring=smoothstep(0.08,0.0,abs(d-(0.12+0.32*u_progress)));"
+            "vec3 c=mix(vec3(0.02,0.04,0.09),vec3(0.22,0.74,0.97),w*0.35+ring*0.85);"
+            "c+=vec3(0.66,0.33,0.97)*(1.0-smoothstep(0.0,0.45,d))*0.35;"
+            "gl_FragColor=vec4(c,0.78);}"
+        )
+        return f"""(function(){{
+  var sh;
+  window.__npGlslSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    sh = NPShader.create(host, w, h, {j(frag)});
+  }};
+  window.__npGlsl = function(p) {{
+    if (!sh) return;
+    sh.set('u_progress', p); sh.draw(p * 6.283);
+  }};
+}})();"""
+
+    if key == "webgpu":
+        wgsl = (
+            "struct U{progress:f32;};@group(0) @binding(0) var<uniform> u:U;"
+            "@vertex fn vs(@builtin(vertex_index) i:u32)->@builtin(position) vec4f{"
+            "var pos=array<vec2f,3>(vec2f(-1,-1),vec2f(3,-1),vec2f(-1,3));return vec4f(pos[i],0,1);}"
+            "@fragment fn fs(@builtin(position) p:vec4f)->@location(0) vec4f{"
+            "let t=u.progress;return vec4f(0.1+0.4*t,0.55,0.95-0.3*t,0.55);}"
+        )
+        return f"""(function(){{
+  var gpu, fb, fbCtx, W, H;
+  window.__npWebgpuSetup = function(host, w, h) {{
+    host.innerHTML = ''; W = w; H = h;
+    if (navigator.gpu && window.NPWebGPU) {{
+      gpu = NPWebGPU.create(host, w, h, {j(wgsl)});
+    }} else {{
+      fb = document.createElement('canvas'); fb.width = w; fb.height = h;
+      fb.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+      host.appendChild(fb); fbCtx = fb.getContext('2d');
+    }}
+  }};
+  window.__npWebgpu = function(p) {{
+    if (gpu && gpu.ready) {{ gpu.progress = p; gpu.render(); return; }}
+    if (!fbCtx) return;
+    fbCtx.clearRect(0, 0, W, H);
+    var g = fbCtx.createRadialGradient(W * (0.3 + 0.4 * p), H * 0.48, 20, W * 0.5, H * 0.5, W * 0.65);
+    g.addColorStop(0, {acc_j} + 'cc'); g.addColorStop(0.5, {sec_j} + '44'); g.addColorStop(1, 'rgba(5,8,17,0)');
+    fbCtx.fillStyle = g; fbCtx.fillRect(0, 0, W, H);
+  }};
+}})();"""
+
+    if key == "framermotion":
+        return f"""(function(){{
+  var cards = [];
+  window.__npFramermotionSetup = function(host, w, h) {{
+    host.innerHTML = ''; cards = [];
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;padding:10%';
+    host.appendChild(wrap);
+    {blocks_j}.forEach(function(lbl, i){{
+      var el = document.createElement('div');
+      el.style.cssText = 'width:88%;padding:20px 24px;border-radius:18px;background:rgba(15,23,42,.88);border:1.5px solid ' + {sec_j} + 'aa;color:#fff;font:700 22px Inter,sans-serif;';
+      el.textContent = (i + 1) + '. ' + lbl;
+      wrap.appendChild(el); cards.push(el);
+    }});
+  }};
+  window.__npFramermotion = function(p) {{
+    cards.forEach(function(el, i){{
+      var t = Math.max(0, Math.min(1, (p - i * 0.16) / 0.3));
+      var e = window.Motion && Motion.easeOut ? Motion.easeOut(t) : t;
+      el.style.opacity = String(0.18 + 0.82 * e);
+      el.style.transform = 'translateY(' + ((1 - e) * 34) + 'px) scale(' + (0.9 + 0.1 * e) + ')';
+    }});
+  }};
+}})();"""
+
+    if key == "popmotion":
+        return f"""(function(){{
+  var ring, label;
+  window.__npPopmotionSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;';
+    ring = document.createElement('div');
+    ring.style.cssText = 'width:180px;height:180px;border-radius:50%;border:10px solid ' + {acc_j} + ';box-shadow:0 0 40px ' + {acc_j} + '66;display:grid;place-items:center;color:#fff;font:900 38px Inter,sans-serif;';
+    label = document.createElement('div');
+    label.style.cssText = 'color:#e2e8f0;font:700 24px Inter,sans-serif;';
+    label.textContent = {title_j};
+    wrap.appendChild(ring); wrap.appendChild(label); host.appendChild(wrap);
+  }};
+  window.__npPopmotion = function(p) {{
+    if (!ring) return;
+    var val = window.popmotion && popmotion.interpolate ? popmotion.interpolate([0, 1], [0, 100])(p) : p * 100;
+    ring.textContent = Math.round(val) + '%';
+    ring.style.transform = 'scale(' + (0.78 + 0.28 * Math.sin(p * Math.PI * 0.5)) + ') rotate(' + (p * 18) + 'deg)';
+  }};
+}})();"""
+
+    if key == "lucide":
+        return f"""(function(){{
+  var items = [];
+  window.__npLucideSetup = function(host, w, h) {{
+    host.innerHTML = ''; items = [];
+    var names = ['database','workflow','shield-check','cpu','zap','layers'];
+    var labels = {blocks_j}.concat(['Verified','Live']);
+    var grid = document.createElement('div');
+    grid.style.cssText = 'position:absolute;left:8%;right:8%;top:30%;display:grid;grid-template-columns:1fr 1fr;gap:16px;';
+    names.slice(0, 4).forEach(function(nm, i){{
+      var card = document.createElement('div');
+      card.style.cssText = 'padding:22px 16px;border-radius:20px;background:rgba(15,23,42,.92);border:1.5px solid ' + {acc_j} + '88;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;color:#f8fafc;font:700 19px/1.2 Inter,sans-serif;';
+      card.innerHTML = '<div style="width:56px;height:56px;display:flex;align-items:center;justify-content:center;flex-shrink:0"><i data-lucide="' + nm + '" style="width:48px;height:48px;color:' + {acc_j} + '"></i></div><span style="word-break:normal">' + labels[i] + '</span>';
+      grid.appendChild(card); items.push(card);
+    }});
+    host.appendChild(grid);
+    if (window.lucide && lucide.createIcons) lucide.createIcons({{ attrs: {{ 'stroke-width': 2.2 }} }});
+  }};
+  window.__npLucide = function(p) {{
+    items.forEach(function(el, i){{
+      var on = p >= i / Math.max(1, items.length);
+      el.style.opacity = on ? '1' : '0.28';
+      el.style.transform = 'scale(' + (on ? 1.02 : 0.94) + ')';
+    }});
+  }};
+}})();"""
+
+    if key == "simpleicons":
+        return f"""(function(){{
+  var tiles = [];
+  window.__npSimpleiconsSetup = function(host, w, h) {{
+    host.innerHTML = ''; tiles = [];
+    var slugs = {si_j};
+    var grid = document.createElement('div');
+    grid.style.cssText = 'position:absolute;left:8%;right:8%;top:29%;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;';
+    slugs.forEach(function(sl){{
+      var ico = (window.SIMPLE_ICONS || {{}})[sl];
+      var d = ico ? ico.d : '';
+      var col = ico && ico.h ? '#' + ico.h : {acc_j};
+      var nm = ico ? ico.t : sl;
+      var tile = document.createElement('div');
+      tile.style.cssText = 'padding:20px 10px;border-radius:18px;background:rgba(15,23,42,.9);border:1.5px solid ' + col + '66;display:flex;flex-direction:column;align-items:center;gap:10px;color:#e2e8f0;font:700 14px Inter,sans-serif;';
+      tile.innerHTML = '<svg viewBox="0 0 24 24" style="width:44px;height:44px;fill:' + col + '"><path d="' + d + '"/></svg><span>' + nm + '</span>';
+      grid.appendChild(tile); tiles.push(tile);
+    }});
+    host.appendChild(grid);
+  }};
+  window.__npSimpleicons = function(p) {{
+    tiles.forEach(function(t, i){{
+      var on = p >= i / Math.max(1, tiles.length);
+      t.style.opacity = on ? '1' : '0.22';
+      t.style.transform = 'translateY(' + (on ? 0 : 18) + 'px)';
+    }});
+  }};
+}})();"""
+
+    if key == "skillicons":
+        return f"""(function(){{
+  var tiles = [];
+  window.__npSkilliconsSetup = function(host, w, h) {{
+    host.innerHTML = ''; tiles = [];
+    var keys = {sk_j};
+    var grid = document.createElement('div');
+    grid.style.cssText = 'position:absolute;left:8%;right:8%;top:29%;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;';
+    keys.forEach(function(k){{
+      var svg = (window.SKILL_ICONS || {{}})[k] || '';
+      var tile = document.createElement('div');
+      tile.style.cssText = 'padding:16px 8px;border-radius:18px;background:rgba(15,23,42,.88);border:1.5px solid ' + {acc_j} + '55;display:flex;flex-direction:column;align-items:center;gap:8px;color:#e2e8f0;font:700 13px Inter,sans-serif;';
+      tile.innerHTML = '<div style="width:54px;height:54px;display:flex;align-items:center;justify-content:center">' + svg + '</div><span>' + k.replace(/-Dark|-Light/g,'') + '</span>';
+      var innerSvg = tile.querySelector('svg'); if (innerSvg) {{ innerSvg.style.width = '54px'; innerSvg.style.height = '54px'; }}
+      grid.appendChild(tile); tiles.push(tile);
+    }});
+    host.appendChild(grid);
+  }};
+  window.__npSkillicons = function(p) {{
+    tiles.forEach(function(t, i){{
+      var on = p >= i / Math.max(1, tiles.length);
+      t.style.opacity = on ? '1' : '0.22';
+      t.style.transform = 'scale(' + (on ? 1 : 0.85) + ')';
+    }});
+  }};
+}})();"""
+
+    if key == "paper":
+        return f"""(function(){{
+  var scope, wave, dot, W, H;
+  window.__npPaperSetup = function(host, w, h) {{
+    host.innerHTML = ''; W = w; H = h;
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    host.appendChild(cv);
+    scope = new paper.PaperScope(); scope.setup(cv);
+    wave = new scope.Path({{ strokeColor: {acc_j}, strokeWidth: 5 }});
+    dot = new scope.Path.Circle({{ center: [w * 0.5, h * 0.5], radius: 14, fillColor: {sec_j} }});
+  }};
+  window.__npPaper = function(p) {{
+    if (!scope || !wave) return;
+    scope.activate(); wave.removeSegments();
+    for (var i = 0; i <= 24; i++) {{
+      var u = i / 24, x = W * 0.08 + u * W * 0.84;
+      var y = H * 0.5 + Math.sin(u * Math.PI * 3 + p * Math.PI * 4) * (H * 0.08);
+      wave.add(new scope.Point(x, y));
+    }}
+    wave.smooth();
+    var dx = W * 0.08 + p * W * 0.84;
+    var dy = H * 0.5 + Math.sin(p * Math.PI * 3 + p * Math.PI * 4) * (H * 0.08);
+    dot.position = new scope.Point(dx, dy);
+    scope.view.draw();
+  }};
+}})();"""
+
+    if key == "theatre":
+        return f"""(function(){{
+  var sheet, obj, box, bar;
+  window.__npTheatreSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var proj = Theatre.getProject('NanoPro');
+    sheet = proj.sheet('Scene');
+    obj = sheet.object('Hero', {{ progress: 0, glow: 0.4 }});
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:absolute;left:10%;right:10%;top:36%;padding:28px;border-radius:22px;background:rgba(15,23,42,.9);border:1.5px solid ' + {acc_j} + '88;';
+    box = document.createElement('div');
+    box.style.cssText = 'color:#fff;font:800 28px Inter,sans-serif;margin-bottom:18px;';
+    box.textContent = {title_j};
+    var track = document.createElement('div');
+    track.style.cssText = 'height:16px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;';
+    bar = document.createElement('div');
+    bar.style.cssText = 'height:100%;width:0%;background:linear-gradient(90deg,' + {acc_j} + ',' + {sec_j} + ');';
+    track.appendChild(bar); wrap.appendChild(box); wrap.appendChild(track); host.appendChild(wrap);
+    obj.onValuesChange(function(v){{
+      if (bar) bar.style.width = Math.round((v.progress || 0) * 100) + '%';
+      if (box) box.style.transform = 'translateY(' + ((1 - (v.progress || 0)) * 20) + 'px)';
+    }});
+  }};
+  window.__npTheatre = function(p) {{
+    if (!sheet || !obj) return;
+    sheet.sequence.position = p * 4;
+    if (obj.setValues) obj.setValues({{ progress: p, glow: 0.3 + 0.7 * p }});
+  }};
+}})();"""
+
+    if key == "sigma":
+        return f"""(function(){{
+  var cv, ctx, nodes = [], edges = [], W, H;
+  window.__npSigmaSetup = function(host, w, h) {{
+    host.innerHTML = ''; W = w; H = h;
+    cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    host.appendChild(cv); ctx = cv.getContext('2d');
+    var labels = {blocks_j};
+    nodes = labels.map(function(l, i){{
+      var a = (i / labels.length) * Math.PI * 2 - Math.PI / 2;
+      return {{ id: i, label: l, x: w * 0.5 + Math.cos(a) * w * 0.28, y: h * 0.49 + Math.sin(a) * h * 0.14 }};
+    }});
+    edges = [];
+    for (var i = 0; i < nodes.length; i++) edges.push([i, (i + 1) % nodes.length]);
+    if (window.sigma) {{
+      try {{
+        var box = document.createElement('div');
+        box.style.cssText = 'position:absolute;left:0;top:0;width:1px;height:1px;opacity:0;';
+        host.appendChild(box);
+        new sigma({{ container: box, graph: {{ nodes: nodes.map(function(n){{return{{id:'n'+n.id,label:n.label,x:n.x,y:n.y,size:8,color:{acc_j}}};}}), edges: edges.map(function(e,i){{return{{id:'e'+i,source:'n'+e[0],target:'n'+e[1],color:{sec_j}}};}}) }} }});
+      }} catch(e) {{}}
+    }}
+  }};
+  window.__npSigma = function(p) {{
+    if (!ctx) return;
+    ctx.clearRect(0, 0, W, H);
+    edges.forEach(function(e, i){{
+      var a = nodes[e[0]], b = nodes[e[1]];
+      ctx.strokeStyle = p >= i / edges.length ? {sec_j} : 'rgba(148,163,184,0.28)';
+      ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }});
+    nodes.forEach(function(n, i){{
+      var on = p >= i / nodes.length;
+      ctx.fillStyle = on ? {acc_j} : '#334155';
+      ctx.beginPath(); ctx.arc(n.x, n.y, on ? 26 : 18, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = '700 16px Inter,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(n.label, n.x, n.y + 42);
+    }});
+  }};
+}})();"""
+
+    if key == "rapier":
+        return f"""(function(){{
+  var world, bodies = [], cv, ctx, W, H, ready = false, steps = 0;
+  window.__npRapierSetup = async function(host, w, h) {{
+    host.innerHTML = ''; W = w; H = h;
+    cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    host.appendChild(cv); ctx = cv.getContext('2d');
+    if (window.RAPIER && RAPIER.init) {{
+      try {{
+        await RAPIER.init();
+        world = new RAPIER.World({{ x: 0.0, y: 9.81 }});
+        var floor = world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0, 4.5));
+        world.createCollider(RAPIER.ColliderDesc.cuboid(8, 0.3), floor);
+        bodies = {blocks_j}.map(function(lbl, i){{
+          var rb = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(-1.8 + i * 1.2, -2.5 - i * 0.9));
+          world.createCollider(RAPIER.ColliderDesc.ball(0.45).setRestitution(0.6), rb);
+          return {{ rb: rb, lbl: lbl }};
+        }});
+        ready = true; steps = 0;
+      }} catch(e) {{ ready = false; }}
+    }}
+  }};
+  window.__npRapier = function(p) {{
+    if (!ctx) return;
+    ctx.clearRect(0, 0, W, H);
+    if (ready && world) {{
+      var target = Math.floor(p * 60);
+      while (steps < target) {{ world.step(); steps++; }}
+      bodies.forEach(function(b, i){{
+        var t = b.rb.translation();
+        var px = W * 0.5 + t.x * (W * 0.14), py = H * 0.45 + t.y * (H * 0.06);
+        ctx.fillStyle = [{acc_j},{sec_j},{ac3_j},'#f59e0b'][i % 4];
+        ctx.beginPath(); ctx.arc(px, py, 28, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = '700 13px Inter,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(String(b.lbl).slice(0, 10), px, py + 44);
+      }});
+    }} else {{
+      {blocks_j}.forEach(function(lbl, i){{
+        var y = H * 0.25 + Math.abs(Math.sin(p * Math.PI * 2 + i * 0.6)) * H * 0.35;
+        var x = W * (0.24 + i * 0.17);
+        ctx.fillStyle = [{acc_j},{sec_j},{ac3_j},'#f59e0b'][i % 4];
+        ctx.beginPath(); ctx.arc(x, y, 28, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = '700 13px Inter,sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText(lbl, x, y + 44);
+      }});
+    }}
+  }};
+}})();"""
+
+    if key == "graphviz":
+        dot_nodes = [re.sub(r"[^A-Za-z0-9 _-]", "", b)[:16] or f"N{i}" for i, b in enumerate(c["blocks"][:4])]
+        edges_dot = " -> ".join(f'"{n}"' for n in dot_nodes)
+        dot = f'digraph G {{ bgcolor="transparent"; node [shape=box style=filled fillcolor="#0f172a" fontcolor="#f8fafc" color="{acc}" penwidth=2]; edge [color="{sec}" penwidth=2]; {edges_dot}; }}'
+        return f"""(function(){{
+  var els = [];
+  window.__npGraphvizSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:6%;right:6%;top:28%;bottom:24%;display:flex;align-items:center;justify-content:center;';
+    host.appendChild(box);
+    try {{
+      var v = new Viz();
+      return v.renderSVGElement({j(dot)}).then(function(svg){{
+        svg.style.width = '100%'; svg.style.height = 'auto'; svg.style.maxHeight = '100%';
+        box.appendChild(svg); els = [].slice.call(svg.querySelectorAll('.node'));
+      }}).catch(function(){{ box.textContent = {j(dot)}; }});
+    }} catch(e) {{ box.textContent = {j(dot)}; }}
+  }};
+  window.__npGraphviz = function(p) {{
+    els.forEach(function(n, i){{ n.style.opacity = p >= i / Math.max(1, els.length) ? '1' : '0.32'; }});
+  }};
+}})();"""
+
+    if key == "r3f":
+        return f"""(function(){{
+  var r3f;
+  var fbRenderer, fbScene, fbCam, fbMesh, fbRing;
+  window.__npR3fSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    if (!window.NPR3F) return;
+    var T = NPR3F.THREE;
+    try {{
+      var box = document.createElement('div');
+      box.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
+      host.appendChild(box);
+      fbRenderer = new T.WebGLRenderer({{ antialias: true, alpha: true }});
+      fbRenderer.setSize(w, h); fbRenderer.setPixelRatio(1);
+      box.appendChild(fbRenderer.domElement);
+      fbScene = new T.Scene();
+      fbCam = new T.PerspectiveCamera(44, w / h, 0.1, 100);
+      fbCam.position.set(0, 0.3, 8.8);
+      fbScene.add(new T.AmbientLight(0xffffff, 0.75));
+      var l1 = new T.PointLight({acc_j}, 2.4, 24); l1.position.set(4, 5, 5); fbScene.add(l1);
+      var l2 = new T.PointLight({sec_j}, 2.2, 24); l2.position.set(-4, -3, 4); fbScene.add(l2);
+      fbMesh = new T.Mesh(
+        new T.TorusKnotGeometry(1.15, 0.32, 96, 16),
+        new T.MeshStandardMaterial({{ color: {acc_j}, metalness: 0.55, roughness: 0.25, emissive: {sec_j}, emissiveIntensity: 0.28 }})
+      );
+      fbScene.add(fbMesh);
+      fbRing = new T.Mesh(new T.TorusGeometry(2.1, 0.04, 16, 80), new T.MeshBasicMaterial({{ color: {ac3_j}, transparent: true, opacity: 0.75 }}));
+      fbRing.rotation.x = 1.15; fbScene.add(fbRing);
+      // Also exercise NPR3F.h element descriptor so R3F scene graph stays intact
+      r3f = {{ hEl: NPR3F.h('mesh', {{ name: 'np_r3f_knot' }}) }};
+    }} catch(e) {{}}
+  }};
+  window.__npR3f = function(p) {{
+    if (!fbRenderer || !fbScene || !fbMesh) return;
+    fbMesh.rotation.y = p * Math.PI * 2;
+    fbMesh.rotation.x = p * Math.PI * 1.2;
+    if (fbRing) fbRing.rotation.z = -p * Math.PI * 2;
+    fbRenderer.render(fbScene, fbCam);
+  }};
+}})();"""
+
+    if key == "flow":
+        return f"""(function(){{
+  var fl, labels = {blocks_j};
+  function makeEl(p){{
+    var nodes = labels.map(function(l, i){{
+      var on = p >= i / Math.max(1, labels.length);
+      return {{ id: 'n' + i, position: {{ x: 60 + (i % 2) * 180, y: 40 + i * 115 }}, data: {{ label: l }},
+        style: {{ background: on ? {acc_j} + '33' : '#0f172a', color: '#fff', border: '2px solid ' + (on ? {acc_j} : '#334155'), borderRadius: 12, padding: 12, fontWeight: 700, width: 170 }} }};
+    }});
+    var edges = labels.slice(1).map(function(_, i){{
+      return {{ id: 'e' + i, source: 'n' + i, target: 'n' + (i + 1), animated: true, style: {{ stroke: p >= (i + 1) / labels.length ? {sec_j} : '#475569', strokeWidth: 3 }} }};
+    }});
+    return NPFlow.h(NPFlow.ReactFlow, {{ nodes: nodes, edges: edges, fitView: true }});
+  }}
+  window.__npFlowSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:5%;right:5%;top:26%;bottom:24%;';
+    host.appendChild(box);
+    try {{ fl = NPFlow.mount(box, w, h, makeEl(0.5)); }} catch(e) {{}}
+  }};
+  window.__npFlow = function(p) {{
+    if (fl && fl.rerender) try {{ fl.rerender(makeEl(p)); }} catch(e) {{}}
+  }};
+}})();"""
+
+    if key == "tremor":
+        return f"""(function(){{
+  var tr, metrics = {metrics_j};
+  function makeEl(p){{
+    var hEl = NPTremor.h;
+    var items = metrics.map(function(m){{ return {{ name: m.label, value: Math.round(m.value * (0.2 + 0.8 * p)) }}; }});
+    return hEl('div', {{ style: {{ padding: 28, display: 'flex', flexDirection: 'column', gap: 16, width: '100%' }} }},
+      hEl(NPTremor.Card, {{}},
+        hEl(NPTremor.Title, {{}}, {title_j}),
+        hEl(NPTremor.Metric, {{}}, Math.round(p * 100) + '% Complete'),
+        hEl(NPTremor.ProgressBar, {{ value: Math.round(p * 100), color: 'cyan' }})
+      ),
+      hEl(NPTremor.Card, {{ style: {{ overflow: 'hidden', width: '100%' }} }},
+        hEl(NPTremor.BarList, {{ data: items, style: {{ width: '100%' }} }})
+      )
+    );
+  }}
+  window.__npTremorSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:6%;right:6%;top:26%;overflow:hidden;box-sizing:border-box;';
+    host.appendChild(box);
+    try {{ tr = NPTremor.mount(box, w, h, makeEl(0.5)); }} catch(e) {{}}
+  }};
+  window.__npTremor = function(p) {{
+    if (tr && tr.rerender) try {{ tr.rerender(makeEl(p)); }} catch(e) {{}}
+  }};
+}})();"""
+
+    if key == "magicui":
+        return f"""(function(){{
+  var mu;
+  function makeEl(p){{
+    var hEl = NPMagicUI.h;
+    return hEl('div', {{ style: {{ position: 'relative', width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 30, padding: 36 }} }},
+      hEl(NPMagicUI.Meteors, {{ number: 18, progress: p }}),
+      hEl('div', {{ style: {{ fontSize: 32, fontWeight: 900, textAlign: 'center', padding: '18px 26px', borderRadius: 20, border: '1.5px solid ' + {acc_j} + '88', background: 'rgba(15,23,42,0.88)', width: '90%' }} }},
+        hEl(NPMagicUI.AnimatedGradientText, {{ progress: p }}, {title_j})
+      ),
+      hEl('div', {{ style: {{ fontSize: 64, fontWeight: 900, color: '#f8fafc', textShadow: '0 0 28px ' + {acc_j} }} }},
+        hEl(NPMagicUI.NumberTicker, {{ value: 100, progress: p }}), '%'
+      ),
+      hEl('div', {{ style: {{ transform: 'scale(1.45)' }} }},
+        hEl(NPMagicUI.ShimmerButton, {{ progress: p }}, {blocks_j}[0])
+      )
+    );
+  }}
+  window.__npMagicuiSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    try {{ mu = NPMagicUI.mount(host, w, h, makeEl(0.5)); }} catch(e) {{}}
+  }};
+  window.__npMagicui = function(p) {{
+    if (mu && mu.rerender) try {{ mu.rerender(makeEl(p)); }} catch(e) {{}}
+  }};
+}})();"""
+
+    if key == "p5":
+        return f"""(function(){{
+  var sk, curP = 0;
+  window.__npP5Setup = function(host, w, h) {{
+    host.innerHTML = '';
+    sk = new p5(function(s){{
+      s.setup = function(){{ s.createCanvas(w, h); s.noLoop(); }};
+      s.draw = function(){{
+        s.clear();
+        s.translate(w * 0.5, h * 0.5);
+        for (var i = 0; i < 18; i++) {{
+          var a = (i / 18) * Math.PI * 2 + curP * Math.PI * 2;
+          var r = w * 0.14 + Math.sin(curP * Math.PI * 4 + i * 0.7) * w * 0.09;
+          s.noFill(); s.stroke(i % 2 === 0 ? {acc_j} : {sec_j}); s.strokeWeight(3);
+          s.circle(Math.cos(a) * r, Math.sin(a) * r, 38 + i * 2);
+        }}
+      }};
+    }}, host);
+  }};
+  window.__npP5 = function(p) {{ curP = p; if (sk && sk.redraw) sk.redraw(); }};
+}})();"""
+
+    if key == "fabric":
+        return f"""(function(){{
+  var fc, objs = [], W, H;
+  window.__npFabricSetup = function(host, w, h) {{
+    host.innerHTML = ''; W = w; H = h;
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h; host.appendChild(cv);
+    fc = new fabric.StaticCanvas(cv, {{ width: w, height: h, backgroundColor: 'transparent' }});
+    objs = {blocks_j}.map(function(lbl, i){{
+      var r = new fabric.Rect({{ left: w * 0.14, top: h * (0.28 + i * 0.1), width: w * 0.72, height: 58, rx: 14, ry: 14, fill: i % 2 === 0 ? {acc_j} + '33' : {sec_j} + '33', stroke: {acc_j}, strokeWidth: 2 }});
+      var t = new fabric.Text(lbl, {{ left: w * 0.2, top: h * (0.28 + i * 0.1) + 16, fontSize: 22, fill: '#f8fafc', fontWeight: 'bold' }});
+      fc.add(r); fc.add(t); return {{ r: r, t: t, baseX: w * 0.14 }};
+    }});
+  }};
+  window.__npFabric = function(p) {{
+    if (!fc) return;
+    objs.forEach(function(o, i){{
+      var v = Math.max(0, Math.min(1, p * 1.4 - i * 0.18));
+      o.r.set({{ opacity: 0.2 + 0.8 * v, left: o.baseX + (1 - v) * 40 }});
+      o.t.set({{ opacity: 0.2 + 0.8 * v, left: o.baseX + 26 + (1 - v) * 40 }});
+    }});
+    fc.requestRenderAll();
+  }};
+}})();"""
+
+    if key == "konva":
+        return f"""(function(){{
+  var stage, nodes = [];
+  window.__npKonvaSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    stage = new Konva.Stage({{ container: host, width: w, height: h }});
+    var layer = new Konva.Layer(); stage.add(layer); nodes = [];
+    {blocks_j}.forEach(function(lbl, i){{
+      var x = w * 0.5, y = h * (0.31 + i * 0.11);
+      var rect = new Konva.Rect({{ x: w * 0.14, y: y - 28, width: w * 0.72, height: 56, cornerRadius: 16, fill: 'rgba(15,23,42,0.9)', stroke: {acc_j}, strokeWidth: 2.5 }});
+      var txt = new Konva.Text({{ x: w * 0.18, y: y - 12, text: lbl, fontSize: 22, fontStyle: 'bold', fill: '#f8fafc' }});
+      layer.add(rect); layer.add(txt); nodes.push({{ rect: rect, txt: txt }});
+    }});
+    stage.draw();
+  }};
+  window.__npKonva = function(p) {{
+    if (!stage) return;
+    nodes.forEach(function(n, i){{
+      var on = p >= i / Math.max(1, nodes.length);
+      n.rect.opacity(on ? 1 : 0.3); n.rect.stroke(on ? {acc_j} : '#475569');
+      n.txt.opacity(on ? 1 : 0.4);
+    }});
+    stage.draw();
+  }};
+}})();"""
+
+    if key == "zdog":
+        return f"""(function(){{
+  var illo, grp;
+  window.__npZdogSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    host.appendChild(cv);
+    illo = new Zdog.Illustration({{ element: cv, zoom: Math.min(w, h) / 260 }});
+    grp = new Zdog.Group({{ addTo: illo }});
+    new Zdog.Box({{ addTo: grp, width: 64, height: 64, depth: 64, stroke: false, color: {acc_j}, leftFace: {sec_j}, rightFace: {ac3_j}, topFace: '#e0f2fe' }});
+    new Zdog.Ellipse({{ addTo: grp, diameter: 120, stroke: 8, color: {sec_j}, rotate: {{ x: Zdog.TAU / 4 }} }});
+  }};
+  window.__npZdog = function(p) {{
+    if (!illo || !grp) return;
+    grp.rotate.y = p * Zdog.TAU; grp.rotate.x = Math.sin(p * Zdog.TAU) * 0.45;
+    illo.updateRenderGraph();
+  }};
+}})();"""
+
+    if key == "pts":
+        return f"""(function(){{
+  var cv, ctx, W, H;
+  window.__npPtsSetup = function(host, w, h) {{
+    host.innerHTML = ''; W = w; H = h;
+    cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    host.appendChild(cv); ctx = cv.getContext('2d');
+  }};
+  window.__npPts = function(p) {{
+    if (!ctx) return;
+    ctx.clearRect(0, 0, W, H);
+    var n = 20, cx = W * 0.5, cy = H * 0.49;
+    var pts = [];
+    for (var i = 0; i < n; i++) {{
+      var a = (i / n) * Math.PI * 2 + p * Math.PI * 2;
+      var rad = W * (0.2 + 0.12 * Math.sin(i * 0.9 + p * Math.PI * 4));
+      var x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
+      pts.push([x, y]);
+    }}
+    ctx.strokeStyle = {acc_j}; ctx.lineWidth = 2.5;
+    ctx.beginPath(); pts.forEach(function(pt, i){{ if (i === 0) ctx.moveTo(pt[0], pt[1]); else ctx.lineTo(pt[0], pt[1]); }}); ctx.closePath(); ctx.stroke();
+    pts.forEach(function(pt, i){{ ctx.fillStyle = i % 2 === 0 ? {sec_j} : {ac3_j}; ctx.beginPath(); ctx.arc(pt[0], pt[1], 7, 0, Math.PI * 2); ctx.fill(); }});
+  }};
+}})();"""
+
+    if key == "plotly":
+        return f"""(function(){{
+  var box, base = {metrics_j};
+  window.__npPlotlySetup = function(host, w, h) {{
+    host.innerHTML = '';
+    box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:5%;right:5%;top:28%;height:42%;';
+    host.appendChild(box);
+    Plotly.newPlot(box, [{{ type: 'bar', x: base.map(function(d){{return d.label;}}), y: base.map(function(d){{return d.value * 0.2;}}), marker: {{ color: [{acc_j},{sec_j},{ac3_j},'#f59e0b'] }} }}],
+      {{ paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: {{ color: '#e2e8f0' }}, margin: {{ l: 42, r: 18, t: 24, b: 48 }}, yaxis: {{ range: [0, 110] }} }}, {{ displayModeBar: false, staticPlot: true }});
+  }};
+  window.__npPlotly = function(p) {{
+    if (!box) return;
+    Plotly.react(box, [{{ type: 'bar', x: base.map(function(d){{return d.label;}}), y: base.map(function(d){{return Math.round(d.value * (0.15 + 0.85 * p));}}), marker: {{ color: [{acc_j},{sec_j},{ac3_j},'#f59e0b'] }} }}],
+      {{ paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: {{ color: '#e2e8f0' }}, margin: {{ l: 42, r: 18, t: 24, b: 48 }}, yaxis: {{ range: [0, 110] }} }}, {{ displayModeBar: false, staticPlot: true }});
+  }};
+}})();"""
+
+    if key == "vis":
+        return f"""(function(){{
+  var net, nds, labels = {blocks_j};
+  window.__npVisSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:5%;right:5%;top:26%;bottom:24%;';
+    host.appendChild(box);
+    nds = new vis.DataSet(labels.map(function(l, i){{ return {{ id: i + 1, label: l, color: {{ background: '#0f172a', border: {acc_j} }}, font: {{ color: '#f8fafc', size: 18 }} }}; }}));
+    var eds = new vis.DataSet(labels.slice(1).map(function(_, i){{ return {{ from: i + 1, to: i + 2, arrows: 'to', color: {sec_j} }}; }}));
+    net = new vis.Network(box, {{ nodes: nds, edges: eds }}, {{ physics: false, layout: {{ hierarchical: {{ direction: 'UD', levelSeparation: 95 }} }} }});
+  }};
+  window.__npVis = function(p) {{
+    if (!nds) return;
+    labels.forEach(function(_, i){{
+      var on = p >= i / Math.max(1, labels.length);
+      nds.update({{ id: i + 1, color: {{ background: on ? {acc_j} + '44' : '#0f172a', border: on ? {acc_j} : '#475569' }} }});
+    }});
+  }};
+}})();"""
+
+    if key == "oplot":
+        return f"""(function(){{
+  var box, base = {metrics_j}, W;
+  window.__npOplotSetup = function(host, w, h) {{
+    host.innerHTML = ''; W = w;
+    box = document.createElement('div');
+    box.style.cssText = 'position:absolute;left:6%;right:6%;top:30%;display:flex;justify-content:center;color:#e2e8f0;';
+    host.appendChild(box);
+  }};
+  window.__npOplot = function(p) {{
+    if (!box || !window.Plot) return;
+    box.innerHTML = '';
+    var data = base.map(function(d){{ return {{ label: d.label, val: Math.round(d.value * (0.1 + 0.9 * p)) }}; }});
+    var el = Plot.plot({{ width: Math.min(480, Math.round(W * 0.88)), height: 320, style: {{ background: 'transparent', color: '#e2e8f0' }},
+      y: {{ domain: [0, 110], grid: true }}, marks: [Plot.barY(data, {{ x: 'label', y: 'val', fill: {acc_j}, rx: 6 }}), Plot.ruleY([0])] }});
+    box.appendChild(el);
+  }};
+}})();"""
+
+    if key == "hljs":
+        return f"""(function(){{
+  var pre, codeEl, lines = {j(c['code_lines'])};
+  window.__npHljsSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    pre = document.createElement('pre');
+    pre.style.cssText = 'position:absolute;left:6%;right:6%;top:29%;padding:22px;border-radius:18px;background:#0d1117;border:1.5px solid ' + {acc_j} + '88;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55)';
+    codeEl = document.createElement('code'); codeEl.className = 'language-javascript';
+    pre.appendChild(codeEl); host.appendChild(pre);
+  }};
+  window.__npHljs = function(p) {{
+    if (!codeEl) return;
+    var count = Math.max(1, Math.ceil(lines.length * p));
+    codeEl.textContent = lines.slice(0, count).join('\\n');
+    delete codeEl.dataset.highlighted;
+    if (window.hljs && hljs.highlightElement) hljs.highlightElement(codeEl);
+  }};
+}})();"""
+
+    if key == "svgjs":
+        return f"""(function(){{
+  var draw, rects = [], labels = {blocks_j}, W, H;
+  window.__npSvgjsSetup = function(host, w, h) {{
+    host.innerHTML = ''; W = w; H = h;
+    draw = SVG().addTo(host).size(w, h); rects = [];
+    labels.forEach(function(l, i){{
+      var y = h * (0.29 + i * 0.11);
+      var r = draw.rect(w * 0.72, 58).move(w * 0.14, y).radius(16).fill({acc_j} + '22').stroke({{ color: {acc_j}, width: 2.5 }});
+      draw.text(l).move(w * 0.19, y + 17).font({{ fill: '#f8fafc', size: 22, weight: 'bold', family: 'Inter,sans-serif' }});
+      rects.push(r);
+    }});
+  }};
+  window.__npSvgjs = function(p) {{
+    rects.forEach(function(r, i){{
+      var on = p >= i / Math.max(1, rects.length);
+      r.opacity(on ? 1 : 0.28).fill(on ? {acc_j} + '44' : '#0f172a');
+    }});
+  }};
+}})();"""
+
+    if key == "autoanimate":
+        return f"""(function(){{
+  var list, labels = {blocks_j}, shown = -1;
+  window.__npAutoanimateSetup = function(host, w, h) {{
+    host.innerHTML = ''; shown = -1;
+    list = document.createElement('div');
+    list.style.cssText = 'position:absolute;left:9%;right:9%;top:30%;display:flex;flex-direction:column;gap:14px;';
+    host.appendChild(list);
+    if (window.autoAnimate) autoAnimate(list, {{ duration: 1 }});
+  }};
+  window.__npAutoanimate = function(p) {{
+    if (!list) return;
+    var count = Math.max(1, Math.min(labels.length, Math.ceil(p * labels.length)));
+    if (count === shown) return; shown = count;
+    list.innerHTML = '';
+    labels.slice(0, count).forEach(function(l, i){{
+      var d = document.createElement('div');
+      d.style.cssText = 'padding:22px 24px;border-radius:18px;background:linear-gradient(135deg,' + {acc_j} + '36,rgba(15,23,42,.96));border:2px solid ' + {acc_j} + ';color:#ffffff;font:800 23px Inter,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.45);opacity:1;';
+      d.textContent = (i + 1) + '. ' + l;
+      list.appendChild(d);
+    }});
+  }};
+}})();"""
+
+    if key == "litegraph":
+        return f"""(function(){{
+  var graph, gcanvas, nodes = [];
+  window.__npLitegraphSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    host.appendChild(cv);
+    graph = new LiteGraph.LGraph();
+    gcanvas = new LiteGraph.LGraphCanvas(cv, graph);
+    gcanvas.clear_background = false;
+    nodes = [];
+    {blocks_j}.forEach(function(l, i){{
+      var n = LiteGraph.createNode('basic/const') || new LiteGraph.LGraphNode(l);
+      n.title = l; n.pos = [w * 0.14 + (i % 2) * w * 0.36, h * 0.30 + i * 95];
+      n.size = [170, 52]; n.color = '#0f172a'; n.bgcolor = '#1e293b';
+      graph.add(n); nodes.push(n);
+      if (i > 0) try {{ nodes[i - 1].connect(0, n, 0); }} catch(e) {{}}
+    }});
+    gcanvas.draw(true, true);
+  }};
+  window.__npLitegraph = function(p) {{
+    if (!gcanvas) return;
+    nodes.forEach(function(n, i){{ n.color = p >= i / Math.max(1, nodes.length) ? {acc_j} : '#334155'; }});
+    gcanvas.draw(true, true);
+  }};
+}})();"""
+
+    if key == "regl":
+        return f"""(function(){{
+  var regl, drawFn;
+  window.__npReglSetup = function(host, w, h) {{
+    host.innerHTML = '';
+    regl = createREGL({{ container: host, attributes: {{ alpha: true, antialias: true }} }});
+    drawFn = regl({{
+      frag: 'precision mediump float;varying vec2 vUv;uniform float u_progress;void main(){{float r=length(vUv-0.5);float ring=smoothstep(0.05,0.0,abs(r-(0.12+0.3*u_progress)));vec3 col=mix(vec3(0.02,0.04,0.09),vec3(0.22,0.74,0.97),ring+0.25*(1.0-r));col+=vec3(0.66,0.33,0.97)*0.4*smoothstep(0.45,0.0,r);gl_FragColor=vec4(col,0.72);}}',
+      vert: 'precision mediump float;attribute vec2 position;varying vec2 vUv;void main(){{vUv=0.5*position+0.5;gl_Position=vec4(position,0.0,1.0);}}',
+      attributes: {{ position: [[-1,-1],[3,-1],[-1,3]] }},
+      uniforms: {{ u_progress: regl.prop('p') }},
+      count: 3
+    }});
+  }};
+  window.__npRegl = function(p) {{
+    if (!regl || !drawFn) return;
+    regl.clear({{ color: [0, 0, 0, 0] }});
+    drawFn({{ p: p }});
+  }};
+}})();"""
+
+    return f"window.__np{ENGINE_SPECS.get(key, {}).get('name', key.title())}Setup=function(){{}};window.__np{ENGINE_SPECS.get(key, {}).get('name', key.title())}=function(){{}};"
+
+
+def _parse_json_dict(raw: str) -> Optional[Dict[str, Any]]:
+    txt = str(raw or "").strip()
+    if not txt:
+        return None
+    if txt.startswith("```"):
+        txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.IGNORECASE | re.DOTALL).strip()
+    start = txt.find("{")
+    end = txt.rfind("}")
+    if start == -1 or end <= start:
+        return None
+    try:
+        obj = json.loads(txt[start : end + 1])
+    except Exception:
+        return None
+    return obj if isinstance(obj, dict) else None
+
+
+def _looks_valid_engine_code(key: str, code: str) -> bool:
+    txt = str(code or "").strip()
+    if len(txt) < 40:
+        return False
+    spec = ENGINE_SPECS.get(key)
+    if not spec:
+        return False
+    if key == "canvas":
+        return "__npCanvas" in txt
+    name = spec["name"]
+    return (f"__np{name}Setup" in txt or f"__np{name}(" in txt or f"__np{name} =" in txt or f"__np{name}=" in txt)
+
+
+def _sync_engine_fields_into_scene(scene: Dict[str, Any], engine_key: str, code: str, source: str) -> None:
+    vd = scene.setdefault("visual_data", {})
+    hcd = scene.setdefault("html_card_data", {})
+    clean = str(code or "").strip()
+    vd[engine_key] = clean
+    hcd[engine_key] = clean
+    vd[f"ai_authored_{engine_key}"] = bool(clean)
+    hcd[f"ai_authored_{engine_key}"] = bool(clean)
+    vd[f"engine_source_{engine_key}"] = source if clean else ""
+    hcd[f"engine_source_{engine_key}"] = source if clean else ""
+
+
+def author_scene_engines_batch(
+    scene: Dict[str, Any],
+    topic: str,
+    engine_keys: Sequence[str],
+    llm_complete_fn: Callable[..., str],
+    idx: int = 0,
+    allow_local_fallback: bool = True,
+) -> Dict[str, str]:
+    """Ask the AI provider chain to write deterministic code for `engine_keys`
+    for ONE scene, returning {engine_key: source_tag}."""
+    ctx = _scene_ctx(scene, topic, idx)
+    keys = [k for k in engine_keys if k in ENGINE_SPECS]
+    if not keys:
+        return {}
+    specs_txt = "\n".join(f'- "{k}": {ENGINE_SPECS[k]["contract"]}' for k in keys)
+    prompt = (
+        "You are a senior motion graphics & frontend engineer for NanoPro 9:16 vertical videos.\n"
+        f"TOPIC: {topic}\n"
+        f"SCENE {idx+1}: {ctx['title']}\n"
+        f"SUBTITLE: {ctx['subtitle']}\n"
+        f"NARRATION: {ctx['narr']}\n"
+        f"KEY LABELS: {json.dumps(ctx['blocks'], ensure_ascii=False)}\n"
+        f"METRICS: {json.dumps(ctx['metrics'], ensure_ascii=False)}\n"
+        f"ACCENT COLOR: {ctx['accent']} (secondary {ctx['secondary']})\n"
+        "Return STRICT JSON ONLY: {\"engines\": {\"<key>\": \"<self-contained JS code>\", ...}}\n"
+        "Author REAL, rich, topic-specific, deterministic JS (NO requestAnimationFrame, NO Date.now, "
+        "NO setTimeout, NO external URLs, NO <script> tags). Use ONLY scene progress p (0..1).\n"
+        "Every requested key below MUST be included in \"engines\":\n"
+        f"{specs_txt}\n"
+        "JSON only."
+    )
+    outcomes: Dict[str, str] = {}
+    returned: Dict[str, str] = {}
+    try:
+        raw = llm_complete_fn(prompt, temperature=0.25)
+        obj = _parse_json_dict(raw)
+        eng_map = (obj.get("engines") if isinstance(obj, dict) and isinstance(obj.get("engines"), dict) else obj) or {}
+        for k in keys:
+            val = str(eng_map.get(k) or "").strip()
+            if _looks_valid_engine_code(k, val):
+                returned[k] = val
+    except Exception:
+        pass
+
+    for k in keys:
+        if k in returned:
+            _sync_engine_fields_into_scene(scene, k, returned[k], "ai")
+            outcomes[k] = "ai"
+        elif allow_local_fallback:
+            local_code = generate_local_engine_code(k, scene, topic, idx)
+            _sync_engine_fields_into_scene(scene, k, local_code, "local_adapter")
+            outcomes[k] = "local_adapter"
+    return outcomes
+
+
+def enrich_scene_engines(
+    scene: Dict[str, Any],
+    topic: str,
+    llm_complete_fn: Optional[Callable[..., str]] = None,
+    idx: int = 0,
+    target_keys: Optional[Sequence[str]] = None,
+    batch_size: int = 5,
+    allow_local_fallback: bool = True,
+    overwrite_existing: bool = False,
+) -> Dict[str, str]:
+    """Populate `target_keys` (defaults to scene's recommended 3 engines) using
+    AI batching first and topic-driven local adapters only for gaps."""
+    vd = scene.setdefault("visual_data", {})
+    hcd = scene.setdefault("html_card_data", {})
+    keys = list(dict.fromkeys(target_keys or select_recommended_engines(scene, topic, idx, count=3)))
+    missing: List[str] = []
+    outcomes: Dict[str, str] = {}
+    for k in keys:
+        existing = str(hcd.get(k) or vd.get(k) or "").strip()
+        if existing and not overwrite_existing:
+            src = str(hcd.get(f"engine_source_{k}") or vd.get(f"engine_source_{k}") or "ai")
+            _sync_engine_fields_into_scene(scene, k, existing, src)
+            outcomes[k] = src
+        else:
+            missing.append(k)
+
+    if missing:
+        for start in range(0, len(missing), max(1, batch_size)):
+            chunk = missing[start : start + max(1, batch_size)]
+            if llm_complete_fn is not None:
+                res = author_scene_engines_batch(
+                    scene, topic, chunk, llm_complete_fn, idx=idx,
+                    allow_local_fallback=allow_local_fallback,
+                )
+                outcomes.update(res)
+            elif allow_local_fallback:
+                for k in chunk:
+                    _sync_engine_fields_into_scene(scene, k, generate_local_engine_code(k, scene, topic, idx), "local_adapter")
+                    outcomes[k] = "local_adapter"
+
+    # Keep active_engines concise (1-3 layers) so MP4 video stays crisp & readable.
+    existing_active = hcd.get("active_engines") or vd.get("active_engines")
+    if not existing_active:
+        ai_keys = [k for k in ALL_ENGINE_KEYS if str(hcd.get(k) or vd.get(k) or "").strip()]
+        preferred = [k for k in select_recommended_engines(scene, topic, idx, count=6) if k in ai_keys]
+        chosen = (preferred or ai_keys)[:2]
+        vd["active_engines"] = list(chosen)
+        hcd["active_engines"] = list(chosen)
+    return outcomes
+
+
+def enrich_timeline_engines(
+    scenes: List[Dict[str, Any]],
+    topic: str,
+    llm_complete_fn: Optional[Callable[..., str]] = None,
+    mode: str = "required",
+    progress_cb: Optional[Callable[[int, int, str], None]] = None,
+) -> Dict[str, Any]:
+    """Enrich HTML 2.5D engines across a timeline.
+
+    - ``mode == "required"``: ensure each scene has 2-3 rich topic-matched
+      engines (AI-authored first; gap-filled cleanly with local adapters if AI
+      omits them), and distribute distinct engines across scenes so the reel
+      uses a wide variety of engines cleanly instead of repeating one trio.
+    - ``mode == "all"``: populate ALL 45 engine keys on every scene (AI writes
+      the scene's required batch; topic-adaptive local adapters fill the rest
+      so every single tab has runnable code with zero blanks!).
+    """
+    summary = {"ai_count": 0, "local_count": 0, "scenes": len(scenes)}
+    used_in_reel: List[str] = []
+    for idx, scene in enumerate(scenes):
+        vd = scene.setdefault("visual_data", {})
+        hcd = scene.setdefault("html_card_data", {})
+        already = [k for k in ALL_ENGINE_KEYS if str(hcd.get(k) or vd.get(k) or "").strip()]
+        # Prefer topic-matched engines not yet heavily used in earlier scenes.
+        pool = select_recommended_engines(scene, topic, idx, count=14)
+        fresh = [k for k in pool if k not in used_in_reel]
+        if len(fresh) < 3:
+            # Rotate across the full 45-engine catalog to keep every scene distinct.
+            offset = (idx * 4) % len(ALL_ENGINE_KEYS)
+            rot = list(ALL_ENGINE_KEYS[offset:]) + list(ALL_ENGINE_KEYS[:offset])
+            for k in rot:
+                if k not in fresh and k not in used_in_reel:
+                    fresh.append(k)
+                if len(fresh) >= 6:
+                    break
+        req = (fresh or pool)[:3]
+        used_in_reel.extend([k for k in req if k not in used_in_reel])
+        if mode == "all":
+            res = enrich_scene_engines(
+                scene, topic, llm_complete_fn=llm_complete_fn, idx=idx,
+                target_keys=[k for k in req if k not in already], batch_size=3,
+                allow_local_fallback=True,
+            )
+            rem = [k for k in ALL_ENGINE_KEYS if not str(hcd.get(k) or vd.get(k) or "").strip()]
+            res.update(enrich_scene_engines(
+                scene, topic, llm_complete_fn=None, idx=idx,
+                target_keys=rem, allow_local_fallback=True,
+            ))
+        else:
+            targets = list(dict.fromkeys(already + req))[:4]
+            res = enrich_scene_engines(
+                scene, topic, llm_complete_fn=llm_complete_fn, idx=idx,
+                target_keys=targets, batch_size=3, allow_local_fallback=True,
+            )
+            # Ensure active_engines matches the distinct scene trio (1-2 crisp layers).
+            chosen_active = [k for k in targets if str(hcd.get(k) or "").strip()][:2]
+            if chosen_active:
+                vd["active_engines"] = chosen_active
+                hcd["active_engines"] = chosen_active
+        for v in res.values():
+            if v == "ai":
+                summary["ai_count"] += 1
+            elif v == "local_adapter":
+                summary["local_count"] += 1
+        if progress_cb:
+            progress_cb(idx + 1, len(scenes), f"Scene {idx+1}: {len([k for k in ALL_ENGINE_KEYS if str((scene.get('html_card_data') or {}).get(k) or '').strip()])}/45 engines ready")
+    return summary

@@ -1497,21 +1497,63 @@ config = load_config()
 project = config.get("project", {})
 project_name = project.get("name", "NanoPro Reel")
 
+def _topic_key() -> str:
+    return f"np_topic_{int(st.session_state.get('_np_home_nonce') or 0)}"
+
+
+def _notes_key() -> str:
+    return f"np_notes_{int(st.session_state.get('_np_home_nonce') or 0)}"
+
+
+def _reset_studio_to_home() -> None:
+    """Reset session cleanly back to the blank Home page (no auto-run, no stale video/topic)."""
+    old_n = int(st.session_state.get("_np_home_nonce") or 0)
+    st.session_state["_np_home_nonce"] = old_n + 1
+    st.session_state.pop(f"np_topic_{old_n}", None)
+    st.session_state.pop(f"np_notes_{old_n}", None)
+    st.session_state["timeline"] = None
+    st.session_state["result"] = None
+    st.session_state["logs"] = []
+    st.session_state["np_topic"] = ""
+    st.session_state["np_notes"] = ""
+    st.session_state["np_hook_preset"] = "Custom Topic (Write Your Own)"
+    st.session_state["_user_edited_timeline"] = False
+    st.session_state["_checkpoint_restored"] = False
+    st.session_state["_last_rendered_seed"] = ""
+    st.session_state.pop("np_async_render_job", None)
+    st.session_state.pop("last_render_flash", None)
+    st.session_state.pop("np_html25d_pending", None)
+    st.session_state.pop("np_reroll_requested", None)
+    st.session_state.pop("_prev_dur_key", None)
+    for _old_k in [
+        k for k in list(st.session_state.keys())
+        if k.startswith(("np_html25d_", "np_active_eng_sel_", "np_ai_fill_sc_", "np_fill_all_"))
+    ]:
+        st.session_state.pop(_old_k, None)
+    try:
+        st.query_params.pop("topic", None)
+    except Exception:
+        pass
+
+
+# Standard web-app behavior: a fresh tab or browser refresh ALWAYS lands fast
+# on a clean, blank Home page. Nothing auto-loads and nothing auto-runs until
+# the user clicks Generate or Restore.
 st.session_state.setdefault("timeline", None)
 st.session_state.setdefault("result", None)
 st.session_state.setdefault("logs", [])
-_checkpoint = load_studio_checkpoint()
-if st.session_state.get("timeline") is None and isinstance(_checkpoint.get("timeline"), dict):
-    st.session_state.timeline = _checkpoint["timeline"]
-    st.session_state["_checkpoint_restored"] = True
-if st.session_state.get("result") is None and isinstance(_checkpoint.get("result"), dict):
-    _saved_video = str(_checkpoint["result"].get("video_path") or "")
-    if not _saved_video or Path(_saved_video).exists():
-        st.session_state.result = _checkpoint["result"]
-if not st.session_state.get("logs") and isinstance(_checkpoint.get("logs"), list):
-    st.session_state.logs = [str(x) for x in _checkpoint["logs"]][-80:]
-if not st.session_state.get("np_topic") and _checkpoint.get("topic"):
-    st.session_state["np_topic"] = str(_checkpoint["topic"])
+if not st.session_state.get("_np_fresh_boot_done"):
+    st.session_state["_np_fresh_boot_done"] = True
+    try:
+        st.query_params.pop("topic", None)
+    except Exception:
+        pass
+    st.session_state["timeline"] = None
+    st.session_state["result"] = None
+    st.session_state["logs"] = []
+    st.session_state.pop("np_async_render_job", None)
+    st.session_state.pop("np_html25d_pending", None)
+    st.session_state.pop("np_reroll_requested", None)
 
 st.markdown(
     f'<div class="np-titlebar"><div class="np-traffic"><span class="np-dot red"></span>'
@@ -1527,9 +1569,41 @@ st.markdown(
 # LEFT RAIL — configuration (sidebar)
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown(f'<div style="font-size:20px;font-weight:800;font-style:italic;color:#eaf2ff">🎬 NanoPro</div>'
-                f'<div style="font-size:13px;font-weight:700;color:#cdd9ee;margin-bottom:8px">Reel Maker · v{APP_VERSION} {APP_EDITION}</div>',
-                unsafe_allow_html=True)
+    st.markdown(
+        """<style>
+        div.st-key-np_brand_home_btn button {
+            background: transparent !important;
+            border: 1px solid rgba(148,163,184,0.18) !important;
+            border-radius: 12px !important;
+            text-align: left !important;
+            justify-content: flex-start !important;
+            padding: 10px 14px !important;
+            margin-bottom: 6px !important;
+            box-shadow: none !important;
+            transition: background .15s ease, border-color .15s ease !important;
+        }
+        div.st-key-np_brand_home_btn button:hover {
+            background: rgba(56,189,248,0.10) !important;
+            border-color: rgba(56,189,248,0.45) !important;
+        }
+        div.st-key-np_brand_home_btn button p {
+            font-size: 16px !important;
+            font-weight: 800 !important;
+            color: #eaf2ff !important;
+            line-height: 1.25 !important;
+            white-space: pre-line !important;
+            text-align: left !important;
+        }
+        </style>""",
+        unsafe_allow_html=True,
+    )
+    st.button(
+        f"🎬 NanoPro\nReel Maker · v{APP_VERSION} {APP_EDITION}",
+        key="np_brand_home_btn",
+        on_click=_reset_studio_to_home,
+        use_container_width=True,
+        help="Click to return to the blank Home page (clears current draft & video).",
+    )
 
     _any_secret_key = bool(
         GEMINI_API_KEY or GROQ_API_KEY or CLAUDE_API_KEY or CLAUDE_API_KEY_1 or OPENROUTER_API_KEY or MISTRAL_API_KEY
@@ -1599,6 +1673,8 @@ with st.sidebar:
         sel = str(st.session_state.get("np_hook_preset") or "")
         preset_vals = CREATOR_HOOK_PRESETS.get(sel)
         if preset_vals and preset_vals[0]:
+            st.session_state[_topic_key()] = preset_vals[0]
+            st.session_state[_notes_key()] = preset_vals[1]
             st.session_state["np_topic"] = preset_vals[0]
             st.session_state["np_notes"] = preset_vals[1]
 
@@ -1613,16 +1689,18 @@ with st.sidebar:
 
     topic = st.text_area(
         "Enter Topic / Scenario",
-        value="Apache Kafka Real-Time Streaming Pipeline for E-commerce Orders",
+        value="",
         height=90,
-        key="np_topic",
+        key=_topic_key(),
+        placeholder="Type your topic or scenario here — e.g. Apache Kafka Real-Time Streaming Pipeline...",
     )
+    st.session_state["np_topic"] = topic
 
     director_notes = st.text_area(
         "📝 Director Notes (optional)",
         value="",
         height=90,
-        key="np_notes",
+        key=_notes_key(),
         placeholder=(
             "Tumchya bhashet sūchana liha — e.g. 'juda animation pahije', "
             "'ha effect nako, dusra vapar', 'green + minimal theme', "
@@ -2401,12 +2479,8 @@ if _dur_dropdown_changed:
     st.session_state["_prev_dur_key"] = str(dur_key)
     st.session_state.result = None
 
-_need_auto_refresh = bool(
-    not generate_clicked
-    and topic.strip()
-    and _dur_dropdown_changed
-    and st.session_state.get("timeline")
-)
+# Never auto-generate or auto-refresh blueprints without an explicit button click.
+_need_auto_refresh = False
 
 reroll_requested = bool(st.session_state.pop("np_reroll_requested", False))
 html25d_pending = bool(st.session_state.pop("np_html25d_pending", False))
@@ -2489,12 +2563,18 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
             st.session_state.result = None
             # Store html_card_data per scene so 5-tab sub-panel reflects AI output immediately
             if _html25d_requested:
+                # Clear stale per-scene editor cache so fresh AI code displays immediately.
+                for _old_k in [k for k in list(st.session_state.keys()) if k.startswith("np_html25d_") and k not in ("np_html25d_scene_sel", "np_html25d_pending", "np_html25d_preview_layer")]:
+                    st.session_state.pop(_old_k, None)
+                from core.html25d_engines import ALL_ENGINE_KEYS as _SYNC_EK
                 _hcd_count = 0
+                _eng_total = 0
                 for _hcd_i, _hcd_sc in enumerate(tl.get("scenes") or []):
                     _hcd_vd = _hcd_sc.get("visual_data") or {}
+                    _hcd_dst = _hcd_sc.setdefault("html_card_data", {})
                     _html_raw = str(_hcd_vd.get("html") or _hcd_vd.get("web_code") or "").strip()
                     if _html_raw:
-                        _hcd_sc.setdefault("html_card_data", {}).update({
+                        _hcd_dst.update({
                             "html":   _html_raw,
                             "css":    str(_hcd_vd.get("css") or "").strip(),
                             "svg":    str(_hcd_vd.get("svg") or "").strip(),
@@ -2503,15 +2583,24 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
                             "badge":  str(_hcd_sc.get("role") or "content").upper(),
                         })
                         _hcd_count += 1
-                if _hcd_count:
+                    for _ek in _SYNC_EK:
+                        _ev = str(_hcd_vd.get(_ek) or _hcd_dst.get(_ek) or "").strip()
+                        if _ev:
+                            _hcd_dst[_ek] = _ev
+                            _hcd_dst[f"ai_authored_{_ek}"] = True
+                            _hcd_dst[f"engine_source_{_ek}"] = str(_hcd_vd.get(f"engine_source_{_ek}") or _hcd_dst.get(f"engine_source_{_ek}") or "ai")
+                            _eng_total += 1
+                    _rv_url = str(_hcd_vd.get("rive_url") or _hcd_dst.get("rive_url") or "").strip()
+                    if _rv_url:
+                        _hcd_dst["rive_url"] = _rv_url
+                    if _hcd_vd.get("active_engines") and not _hcd_dst.get("active_engines"):
+                        _hcd_dst["active_engines"] = list(_hcd_vd.get("active_engines"))
+                if _hcd_count or _eng_total:
                     st.session_state.timeline = tl
                     _ts = __import__("time").strftime("%H:%M:%S")
-                    st.session_state.logs.append(f"[{_ts}] html25d: {_hcd_count}/{len(tl.get('scenes', []))} scenes have AI HTML cards")
+                    st.session_state.logs.append(f"[{_ts}] html25d: {_hcd_count}/{len(tl.get('scenes', []))} HTML cards · {_eng_total} engine layers synced")
             save_studio_checkpoint(topic.strip(), tl, None, st.session_state.logs)
-            try:
-                st.query_params["topic"] = topic.strip()
-            except Exception:  # pragma: no cover - compatibility with older Streamlit
-                pass
+            # Do not pin the topic into the URL so refreshing returns cleanly to Home.
             bar.progress(100)
             _v_no = int((tl.get("meta_director") or {}).get("variation_run") or 1)
             status.success(f"Blueprint ready (Variation #{_v_no}) · {len(tl.get('scenes', []))} scenes · {tl.get('total_duration_sec')}s")
@@ -2634,7 +2723,50 @@ with center:
         )
         # Save index so selection persists across reruns
 
-        if _ctr_vm_sel == "HTML 2.5D Card":
+        if _ctr_vm_sel == "HTML 2.5D Card" and not timeline:
+            st.markdown(
+                """<div style="padding:28px 26px;border-radius:18px;border:1px solid rgba(56,189,248,0.28);
+                background:linear-gradient(145deg,rgba(15,23,42,0.92),rgba(8,12,24,0.96));margin:8px 0 14px;">
+                <div style="font-size:20px;font-weight:800;color:#eaf2ff;margin-bottom:8px;">
+                🎬 Welcome to NanoPro Studio</div>
+                <div style="font-size:13.5px;color:#9fb2cc;line-height:1.6;">
+                1️⃣ डाव्या बाजूला <b>Enter Topic / Scenario</b> टाका (किंवा <b>1-Click Creator Hook Starter</b> निवडा).<br/>
+                2️⃣ खालील <b>Generate / Repair HTML 2.5D Blueprint</b> (किंवा डाव्या बाजूचे <b>Generate AI Video Blueprint</b>) क्लिक करा.<br/>
+                3️⃣ सर्व 45 engine tabs व preview पाहून <b>RENDER FINAL 9:16 REEL (.MP4)</b> वर क्लिक करा.
+                </div></div>""",
+                unsafe_allow_html=True,
+            )
+            _hc1, _hc2 = st.columns([2.2, 1.0])
+            with _hc1:
+                if st.button(
+                    "⚡ Generate / Repair HTML 2.5D Blueprint",
+                    type="primary",
+                    use_container_width=True,
+                    key="np_gen_html25d_bp_home",
+                ):
+                    if not topic.strip():
+                        st.warning("आधी डाव्या बाजूला Topic / Scenario टाका.")
+                    else:
+                        st.session_state["np_html25d_pending"] = True
+                        st.rerun()
+            with _hc2:
+                if CHECKPOINT_DIR.exists() and any(CHECKPOINT_DIR.glob("*.json")):
+                    if st.button("↺ Restore Last Draft", use_container_width=True, key="np_restore_last_draft"):
+                        _cp = load_studio_checkpoint()
+                        if isinstance(_cp.get("timeline"), dict):
+                            st.session_state["timeline"] = _cp["timeline"]
+                            st.session_state["_checkpoint_restored"] = True
+                        if isinstance(_cp.get("result"), dict):
+                            _sv = str(_cp["result"].get("video_path") or "")
+                            if not _sv or Path(_sv).exists():
+                                st.session_state["result"] = _cp["result"]
+                        if isinstance(_cp.get("logs"), list):
+                            st.session_state["logs"] = [str(x) for x in _cp["logs"]][-80:]
+                        if _cp.get("topic"):
+                            st.session_state[_topic_key()] = str(_cp["topic"])
+                            st.session_state["np_topic"] = str(_cp["topic"])
+                        st.rerun()
+        elif _ctr_vm_sel == "HTML 2.5D Card":
             st.caption("🟢 Active: **HTML 2.5D Card Mode** — AI-Generated Scene-Wise Render")
 
             # ---- Build scene-aware content ----------------------------------
@@ -2867,6 +2999,102 @@ window.__setStudioProgress = function(p, curTime, energy) {{
                     st.session_state["_user_edited_timeline"] = True
 
             # ----------------------------------------------------------------
+            # Engine coverage summary + on-demand AI authoring for all 45 tabs
+            # ----------------------------------------------------------------
+            from core.html25d_engines import (
+                ALL_ENGINE_KEYS as _np_all_ek,
+                ENGINE_SPECS as _np_eng_specs,
+                enrich_scene_engines as _np_enrich_scene,
+                enrich_timeline_engines as _np_enrich_tl,
+            )
+            from core.new_nanopro_flow import _llm_complete_raw_json as _np_raw_llm
+            _cur_all_vals = {
+                "canvas": _ctr_scene_canvas, "three": _ctr_scene_three,
+                "gsap": _ctr_scene_gsap, "rive": _ctr_scene_rive,
+                **{k: _ctr_scene_extra.get(k, "") for k in _np_extra_keys},
+            }
+            _populated_keys = [k for k in _np_all_ek if str(_cur_all_vals.get(k) or "").strip()]
+            _live_src_map = (
+                (_ctr_tl_scenes[_ctr_sel_idx].get("html_card_data") or {})
+                if (_ctr_tl_scenes and 0 <= _ctr_sel_idx < len(_ctr_tl_scenes)) else {}
+            )
+            _ai_cnt = sum(1 for k in _populated_keys if str(_live_src_map.get(f"engine_source_{k}") or "ai") == "ai")
+            _starter_cnt = sum(1 for k in _populated_keys if str(_live_src_map.get(f"engine_source_{k}") or "") == "local_adapter")
+            _reel_unique_ek = set()
+            if isinstance(_ctr_tl_scenes, list):
+                for _rsc in _ctr_tl_scenes:
+                    _rhcd = _rsc.get("html_card_data") or {}
+                    _rvd = _rsc.get("visual_data") or {}
+                    for _k in _np_all_ek:
+                        if str(_rhcd.get(_k) or _rvd.get(_k) or "").strip():
+                            _reel_unique_ek.add(_k)
+            _active_eng_list = list(_live_src_map.get("active_engines") or [])
+            st.caption(
+                f"🧩 Scene {_ctr_sel_idx+1}: **{len(_populated_keys)}/45** engines ready "
+                f"(AI: {_ai_cnt} · Starter: {_starter_cnt}) · "
+                f"Reel coverage: **{len(_reel_unique_ek)}/45** unique · "
+                f"Active in MP4: `{', '.join(_active_eng_list) if _active_eng_list else 'all AI layers'}`"
+            )
+            if _ctr_tl_scenes and 0 <= _ctr_sel_idx < len(_ctr_tl_scenes):
+                _eb1, _eb2, _eb3 = st.columns([1.2, 1.3, 1.2])
+                with _eb1:
+                    if st.button("✨ AI Fill Required (This Scene)", key=f"np_ai_fill_sc_{_ctr_sel_idx}", use_container_width=True):
+                        with st.spinner("Generating scene engine code via AI..."):
+                            _np_enrich_scene(
+                                _ctr_tl_scenes[_ctr_sel_idx],
+                                _ctr_topic,
+                                llm_complete_fn=_np_raw_llm,
+                                idx=_ctr_sel_idx,
+                                allow_local_fallback=True,
+                            )
+                            for _k in _np_all_ek:
+                                st.session_state.pop(f"np_html25d_{_k}_{_ctr_sel_idx}", None)
+                            st.session_state.timeline = timeline
+                            st.rerun()
+                with _eb2:
+                    if st.button("🚀 Populate All 45 Engines (This Scene)", key=f"np_fill_all_sc_{_ctr_sel_idx}", use_container_width=True):
+                        with st.spinner("Populating all 45 engine tabs (AI required + topic-adaptive starter)..."):
+                            _np_enrich_scene(
+                                _ctr_tl_scenes[_ctr_sel_idx],
+                                _ctr_topic,
+                                llm_complete_fn=_np_raw_llm,
+                                idx=_ctr_sel_idx,
+                                target_keys=list(_np_all_ek[:3]),
+                                allow_local_fallback=True,
+                            )
+                            _np_enrich_scene(
+                                _ctr_tl_scenes[_ctr_sel_idx],
+                                _ctr_topic,
+                                llm_complete_fn=None,
+                                idx=_ctr_sel_idx,
+                                target_keys=list(_np_all_ek),
+                                allow_local_fallback=True,
+                            )
+                            for _k in _np_all_ek:
+                                st.session_state.pop(f"np_html25d_{_k}_{_ctr_sel_idx}", None)
+                            st.session_state.timeline = timeline
+                            st.rerun()
+                with _eb3:
+                    if st.button("🌐 Populate All Scenes (Reel)", key="np_fill_all_reel", use_container_width=True):
+                        with st.spinner("Populating engines across all scenes..."):
+                            _np_enrich_tl(_ctr_tl_scenes, _ctr_topic, llm_complete_fn=_np_raw_llm, mode="all")
+                            for _old_k in [k for k in list(st.session_state.keys()) if k.startswith("np_html25d_") and k not in ("np_html25d_scene_sel", "np_html25d_pending", "np_html25d_preview_layer")]:
+                                st.session_state.pop(_old_k, None)
+                            st.session_state.timeline = timeline
+                            st.rerun()
+                if _populated_keys:
+                    _sel_active = st.multiselect(
+                        "Active engines mounted in this scene's MP4 video (pick 1-3 for crisp visuals)",
+                        options=_populated_keys,
+                        default=[k for k in (_active_eng_list or _populated_keys[:2]) if k in _populated_keys],
+                        format_func=lambda k: _np_eng_specs.get(k, {}).get("label", k),
+                        key=f"np_active_eng_sel_{_ctr_sel_idx}",
+                    )
+                    _ctr_tl_scenes[_ctr_sel_idx].setdefault("html_card_data", {})["active_engines"] = list(_sel_active)
+                    _ctr_tl_scenes[_ctr_sel_idx].setdefault("visual_data", {})["active_engines"] = list(_sel_active)
+                    _active_eng_list = list(_sel_active)
+
+            # ----------------------------------------------------------------
             # 21-tab sub-panel (9 core + 12 extended AI engines)
             # ----------------------------------------------------------------
             (
@@ -2933,13 +3161,28 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
                         _engine_layers_markup as _np_engine_markup,
                         _EXTRA_ENGINE_SPECS as _np_extra_specs,
                     )
+                    _preview_opts = ["__active__"] + list(_populated_keys)
+                    _pv_choice = st.selectbox(
+                        "Preview engine layer",
+                        options=_preview_opts,
+                        format_func=lambda x: "🎬 Active Scene Video Layers (MP4)" if x == "__active__" else f"🧪 {_np_eng_specs.get(x, {}).get('label', x)}",
+                        key=f"np_html25d_preview_layer_{_ctr_sel_idx}",
+                    )
+                    _pv_set = (
+                        {_pv_choice} if _pv_choice != "__active__"
+                        else (set(_active_eng_list) if _active_eng_list else set(_populated_keys[:2]))
+                    )
                     _preview_extra_codes = {
                         _k: _ctr_scene_extra.get(_k, "") for _k in _np_extra_specs
-                        if str(_ctr_scene_extra.get(_k, "") or "").strip()
+                        if _k in _pv_set and str(_ctr_scene_extra.get(_k, "") or "").strip()
                     }
                     _preview_engine_markup = _np_engine_markup(
-                        _ctr_scene_canvas, _ctr_scene_three, _ctr_scene_gsap,
-                        _ctr_scene_rive, _ctr_scene_rive_url, 540, 960,
+                        _ctr_scene_canvas if "canvas" in _pv_set else "",
+                        _ctr_scene_three if "three" in _pv_set else "",
+                        _ctr_scene_gsap if "gsap" in _pv_set else "",
+                        _ctr_scene_rive if "rive" in _pv_set else "",
+                        _ctr_scene_rive_url if "rive" in _pv_set else "",
+                        540, 960,
                         extra_codes=_preview_extra_codes,
                     )
                     _preview_seek_hooks = (
@@ -3221,7 +3464,11 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
             for _ti, (_tkey, _tlabel, _ttitle, _thint, _tcap) in enumerate(_np_adv_tabs):
                 with _np_adv_refs[_ti]:
                     if _ctr_scene_extra.get(_tkey):
-                        st.success(f"✅ AI-generated {_ttitle} — Scene {_ctr_sel_idx+1}")
+                        _src_tag = str(_live_src_map.get(f"engine_source_{_tkey}") or "ai")
+                        if _src_tag == "local_adapter":
+                            st.info(f"⚙️ Topic-Adaptive Starter {_ttitle} — Scene {_ctr_sel_idx+1} (click 'AI Fill Required' to upgrade with AI)")
+                        else:
+                            st.success(f"✅ AI-generated {_ttitle} — Scene {_ctr_sel_idx+1}")
                     else:
                         st.info(_thint)
                     st.text_area(f"Live {_ttitle} code", key=_html_editor_keys[_tkey], height=320, label_visibility="collapsed")

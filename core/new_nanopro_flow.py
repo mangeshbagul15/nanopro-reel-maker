@@ -952,6 +952,136 @@ def _summarize_plan_diagnostics(raw_scenes: Any, raw_text: str) -> Dict[str, Any
     }
 
 
+def _llm_complete_raw_json(prompt: str, temperature: float = 0.25) -> str:
+    """Return any valid JSON object from Gemini -> Groq -> Claude -> OpenRouter -> Mistral.
+
+    Used by secondary authoring passes (such as per-scene HTML 2.5D engine code)
+    whose schema is ``{"engines": {...}}`` rather than a full ``{"scenes": [...]}`` plan.
+    """
+    try:
+        import core.config as _cfg
+    except Exception:
+        return ""
+
+    gemini_key = str(getattr(_cfg, "GEMINI_API_KEY", "") or "").strip()
+    groq_key = str(getattr(_cfg, "GROQ_API_KEY", "") or "").strip()
+    claude_keys = [
+        k for k in dict.fromkeys([
+            str(getattr(_cfg, "CLAUDE_API_KEY", "") or "").strip(),
+            str(getattr(_cfg, "CLAUDE_API_KEY_1", "") or "").strip(),
+        ]) if k
+    ]
+    openrouter_key = str(getattr(_cfg, "OPENROUTER_API_KEY", "") or "").strip()
+    mistral_key = str(getattr(_cfg, "MISTRAL_API_KEY", "") or "").strip()
+
+    if gemini_key:
+        try:
+            from google import genai
+            try:
+                client = genai.Client(api_key=gemini_key, http_options={"api_version": "v1beta", "timeout": 30000})
+            except Exception:
+                client = genai.Client(api_key=gemini_key)
+            for model in ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview"):
+                try:
+                    res = client.models.generate_content(
+                        model=model,
+                        contents=prompt,
+                        config={"response_mime_type": "application/json", "max_output_tokens": 16384},
+                    )
+                    out = (getattr(res, "text", "") or "").strip()
+                    if out and isinstance(_parse_json_object(out), dict):
+                        return out
+                except Exception:
+                    continue
+        except Exception:
+            pass
+    if groq_key:
+        try:
+            from groq import Groq
+            client = Groq(api_key=groq_key)
+            for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
+                try:
+                    res = client.chat.completions.create(
+                        model=model,
+                        messages=[{"role": "user", "content": prompt}],
+                        temperature=float(temperature),
+                        max_completion_tokens=8192,
+                        timeout=30,
+                        response_format={"type": "json_object"},
+                    )
+                    out = (res.choices[0].message.content or "").strip() if res.choices else ""
+                    if out and isinstance(_parse_json_object(out), dict):
+                        return out
+                except Exception:
+                    continue
+        except Exception:
+            pass
+    if claude_keys:
+        try:
+            import requests
+            for ckey in claude_keys:
+                for cmodel in ("claude-3-5-haiku-latest", "claude-3-7-sonnet-latest"):
+                    try:
+                        resp = requests.post(
+                            "https://api.anthropic.com/v1/messages",
+                            headers={"x-api-key": ckey, "anthropic-version": "2023-06-01", "content-type": "application/json"},
+                            json={"model": cmodel, "max_tokens": 8192, "temperature": float(temperature), "messages": [{"role": "user", "content": prompt + "\n\nReturn ONLY raw JSON."}]},
+                            timeout=30,
+                        )
+                        if resp.status_code == 200:
+                            blocks = resp.json().get("content") or []
+                            out = "".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict)).strip()
+                            if out and isinstance(_parse_json_object(out), dict):
+                                return out
+                        elif resp.status_code in (400, 401, 403):
+                            break
+                    except Exception:
+                        continue
+        except Exception:
+            pass
+    if openrouter_key:
+        try:
+            import requests
+            for om in ("google/gemma-4-31b-it:free", "meta-llama/llama-3.3-70b-instruct:free"):
+                try:
+                    resp = requests.post(
+                        "https://openrouter.ai/api/v1/chat/completions",
+                        headers={"Authorization": f"Bearer {openrouter_key}", "Content-Type": "application/json"},
+                        json={"model": om, "messages": [{"role": "user", "content": prompt}], "temperature": float(temperature), "max_tokens": 8192},
+                        timeout=30,
+                    )
+                    if resp.status_code == 200:
+                        msg = (resp.json().get("choices") or [{}])[0].get("message") or {}
+                        out = str(msg.get("content") or "").strip()
+                        if out and isinstance(_parse_json_object(out), dict):
+                            return out
+                except Exception:
+                    continue
+        except Exception:
+            pass
+    if mistral_key:
+        try:
+            import requests
+            for mm in ("mistral-small-latest", "open-mistral-nemo"):
+                try:
+                    resp = requests.post(
+                        "https://api.mistral.ai/v1/chat/completions",
+                        headers={"Authorization": f"Bearer {mistral_key}", "Content-Type": "application/json"},
+                        json={"model": mm, "messages": [{"role": "user", "content": prompt}], "temperature": float(temperature), "max_tokens": 8192, "response_format": {"type": "json_object"}},
+                        timeout=30,
+                    )
+                    if resp.status_code == 200:
+                        msg = (resp.json().get("choices") or [{}])[0].get("message") or {}
+                        out = str(msg.get("content") or "").strip()
+                        if out and isinstance(_parse_json_object(out), dict):
+                            return out
+                except Exception:
+                    continue
+        except Exception:
+            pass
+    return ""
+
+
 def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
     """Return a validated scene-plan JSON response, trying Gemini -> Groq -> Claude -> OpenRouter -> Mistral."""
     _set_ai_director_status("starting")
@@ -2050,6 +2180,42 @@ def _build_html25d_lottie(title, role, accent, bullets=None):
     }
 
 
+def _sync_html_card_data(scene: Dict[str, Any], vd: Dict[str, Any], lottie_data: Any = None) -> Dict[str, Any]:
+    """Build or refresh scene['html_card_data'] WITHOUT ever dropping engine code or provenance flags."""
+    prev = scene.get("html_card_data") if isinstance(scene.get("html_card_data"), dict) else {}
+    hcd: Dict[str, Any] = dict(prev)
+    title = str(vd.get("title") or scene.get("title") or prev.get("title") or "").strip()
+    badge = str(scene.get("role") or prev.get("badge") or "content").upper()
+    hcd["html"] = str(vd.get("html") or prev.get("html") or "")
+    hcd["css"] = str(vd.get("css") or prev.get("css") or "")
+    hcd["svg"] = str(vd.get("svg") or prev.get("svg") or "")
+    hcd["lottie"] = lottie_data if isinstance(lottie_data, Mapping) else (vd.get("lottie") if isinstance(vd.get("lottie"), Mapping) else (prev.get("lottie") or {}))
+    hcd["title"] = title
+    hcd["badge"] = badge
+    for _ek in ("canvas", "three", "gsap", "rive", "rive_url") + _EXTRA_ENGINE_KEYS:
+        val = str(vd.get(_ek) if vd.get(_ek) not in (None, "") else prev.get(_ek) or "").strip()
+        vd[_ek] = val
+        hcd[_ek] = val
+        if _ek != "rive_url":
+            auth = bool(vd.get(f"ai_authored_{_ek}") or prev.get(f"ai_authored_{_ek}") or val)
+            vd[f"ai_authored_{_ek}"] = auth
+            hcd[f"ai_authored_{_ek}"] = auth
+            src = str(vd.get(f"engine_source_{_ek}") or prev.get(f"engine_source_{_ek}") or ("ai" if val else "")).strip()
+            if val and not src:
+                src = "ai"
+            vd[f"engine_source_{_ek}"] = src
+            hcd[f"engine_source_{_ek}"] = src
+    hcd["ai_authored_svg"] = bool(vd.get("ai_authored_svg") or prev.get("ai_authored_svg"))
+    hcd["ai_authored_lottie"] = bool(vd.get("ai_authored_lottie") or prev.get("ai_authored_lottie"))
+    active_eng = vd.get("active_engines") if vd.get("active_engines") is not None else prev.get("active_engines")
+    if isinstance(active_eng, (list, tuple)):
+        cleaned_active = [str(x).strip().lower() for x in active_eng if str(x).strip()]
+        vd["active_engines"] = cleaned_active
+        hcd["active_engines"] = cleaned_active
+    scene["html_card_data"] = hcd
+    return hcd
+
+
 def _apply_plan_to_scenes(
     scenes: List[Dict[str, Any]],
     plan: Sequence[Mapping[str, Any]],
@@ -2259,28 +2425,7 @@ def _apply_plan_to_scenes(
             for _key in _EXTRA_ENGINE_KEYS:
                 data[f"ai_authored_{_key}"] = bool(data[_key])
             data["visual_mode"] = "html25d"
-            scene["html_card_data"] = {
-                "html":  data["html"],
-                "css":   data.get("css") or "",
-                "svg":   data.get("svg") or "",
-                "lottie": data.get("lottie") or {},
-                "canvas": data["canvas"],
-                "three": data["three"],
-                "gsap": data["gsap"],
-                "rive": data["rive"],
-                "rive_url": data["rive_url"],
-                "ai_authored_svg": data["ai_authored_svg"],
-                "ai_authored_lottie": data["ai_authored_lottie"],
-                "ai_authored_canvas": data["ai_authored_canvas"],
-                "ai_authored_three": data["ai_authored_three"],
-                "ai_authored_gsap": data["ai_authored_gsap"],
-                "ai_authored_rive": data["ai_authored_rive"],
-                "title": _sc_title,
-                "badge": _sc_role,
-            }
-            for _key in _EXTRA_ENGINE_KEYS:
-                scene["html_card_data"][_key] = data[_key]
-                scene["html_card_data"][f"ai_authored_{_key}"] = data[f"ai_authored_{_key}"]
+            _sync_html_card_data(scene, data, lottie_data=data.get("lottie") or {})
 _CREATIVE_CARD_POOL: Tuple[str, ...] = (
     "mobile_app_mockup",
     "kpi_glass_card",
@@ -3277,11 +3422,7 @@ def generate_new_timeline(
                     _h25d_title, _h25d_role, _h25d_accent, _h25d_bullets
                 )
                 _h25d_vd["lottie"] = _h25d_lottie
-                _h25d_sc["html_card_data"] = {
-                    "html":  _h25d_html, "css": _h25d_css, "svg": _h25d_svg,
-                    "lottie": _h25d_lottie,
-                    "title": _h25d_title, "badge": _h25d_role,
-                }
+                _sync_html_card_data(_h25d_sc, _h25d_vd, lottie_data=_h25d_lottie)
     _resolve_meaning_visuals(scenes, variation_run=eff_variation_run, avoid_modes=prev_modes)
     # The semantic resolver may infer Legacy modes from narration keywords.
     # The dedicated HTML25D action is authoritative: retain the mode on every
@@ -3329,12 +3470,30 @@ def generate_new_timeline(
                 _h25d_blocks,
             )
             _h25d_vd["lottie"] = _h25d_lottie
-            _h25d_sc["html_card_data"] = {
-                "html": _h25d_vd["html"], "css": _h25d_vd["css"],
-                "svg": _h25d_vd["svg"], "lottie": _h25d_lottie,
-                "title": str(_h25d_vd.get("title") or _h25d_sc.get("title") or ""),
-                "badge": str(_h25d_sc.get("role") or "content").upper(),
-            }
+            _sync_html_card_data(_h25d_sc, _h25d_vd, lottie_data=_h25d_lottie)
+        # Ensure every HTML 2.5D scene carries runnable engine code (never silently
+        # dropped). Trigger live AI enrichment when a real provider ran OR when
+        # the caller explicitly requests html25d_engine_mode.
+        try:
+            from core.html25d_engines import enrich_timeline_engines, ALL_ENGINE_KEYS as _ALL_EK
+            _st_code = get_ai_director_status()
+            _real_provider_ok = _st_code.startswith(
+                ("gemini:", "groq:", "claude:", "openrouter:", "mistral:")
+            ) and "test-model" not in _st_code
+            _enrich_mode = str((viral_context or {}).get("html25d_engine_mode") or "required").strip().lower()
+            _llm_fn = _llm_complete_raw_json if _real_provider_ok else None
+            if _real_provider_ok or (viral_context or {}).get("html25d_engine_mode"):
+                enrich_timeline_engines(scenes, text, llm_complete_fn=_llm_fn, mode=_enrich_mode)
+            else:
+                for _sc_e in scenes:
+                    _vd_e = _sc_e.setdefault("visual_data", {})
+                    _hcd_e = _sc_e.setdefault("html_card_data", {})
+                    _have = [k for k in _ALL_EK if str(_hcd_e.get(k) or _vd_e.get(k) or "").strip()]
+                    if _have and not _hcd_e.get("active_engines"):
+                        _vd_e["active_engines"] = _have[:2]
+                        _hcd_e["active_engines"] = _have[:2]
+        except Exception:
+            pass
     # Additive public repository art. With a selected repository, all scenes
     # keep their Director-chosen visual modes and receive a matching asset layer.
     repository_sources = normalize_github_repos((viral_context or {}).get("repository_sources") or (viral_context or {}).get("repository_source"))
