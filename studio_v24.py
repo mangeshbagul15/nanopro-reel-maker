@@ -2120,7 +2120,7 @@ def _timeline_renderer_mode(tl: Optional[Dict[str, Any]]) -> str:
         return "legacy_static"
     meta = tl.get("meta_director") if isinstance(tl.get("meta_director"), dict) else {}
     recorded = str(meta.get("studio_renderer_mode") or tl.get("studio_renderer_mode") or "").strip().lower()
-    if recorded in {"html25d", "legacy_static"}:
+    if recorded in {"html25d", "studio_template", "legacy_static"}:
         return recorded
     for scene in tl.get("scenes") or []:
         if not isinstance(scene, dict):

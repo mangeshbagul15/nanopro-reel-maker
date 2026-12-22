@@ -5994,8 +5994,8 @@ def render_new_scene_frames(
     # -----------------------------------------------------------------------
     _visual_mode = str(data.get("visual_mode") or scene.get("visual_mode") or "")
     _renderer_mode = str(scene.get("studio_renderer_mode") or data.get("studio_renderer_mode") or "").strip().lower()
-    if _renderer_mode in {"html25d", "legacy_static"}:
-        _is_html25d = _renderer_mode == "html25d"
+    if _renderer_mode in {"html25d", "studio_template", "legacy_static"}:
+        _is_html25d = _renderer_mode in {"html25d", "studio_template"}
     else:
         _is_html25d = (
             _visual_mode.startswith("html25d")
