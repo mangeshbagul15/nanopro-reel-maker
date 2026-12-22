@@ -499,7 +499,47 @@ def render_reel(
     voice_rate_pct: Optional[int] = None,
     voice_pitch_hz: Optional[int] = None,
     vocal_eq: Optional[bool] = None,
+    cancel_event: Optional[threading.Event] = None,
 ) -> Dict[str, Any]:
+    from core.render_control import RenderCancelled, raise_if_cancelled, set_current_cancel
+    set_current_cancel(cancel_event)
+    try:
+        return _render_reel_impl(
+            emit, timeline,
+            voice=voice, elevenlabs_model=elevenlabs_model, format_ratio=format_ratio,
+            export_key=export_key, is_local=is_local, caption_style=caption_style,
+            platform_safe_zone=platform_safe_zone, bgm_style=bgm_style,
+            bgm_volume=bgm_volume, watermark=watermark,
+            voice_delivery=voice_delivery, voice_rate_pct=voice_rate_pct,
+            voice_pitch_hz=voice_pitch_hz, vocal_eq=vocal_eq,
+            cancel_event=cancel_event,
+        )
+    finally:
+        set_current_cancel(None)
+
+
+def _render_reel_impl(
+    emit: Emit,
+    timeline: Dict[str, Any],
+    *,
+    voice: str = "hi-IN-MadhurNeural",
+    elevenlabs_model: str = "eleven_flash_v2_5",
+    format_ratio: str = "9:16",
+    export_key: str = "auto_hardware",
+    is_local: Optional[bool] = None,
+    caption_style: str = "clean_minimal",
+    platform_safe_zone: str = "instagram_reels",
+    bgm_style: str = "none",
+    bgm_volume: float = 0.0,
+    watermark: str = DEFAULT_BRAND_WATERMARK,
+    voice_delivery: str = "punchy_creator",
+    voice_rate_pct: Optional[int] = None,
+    voice_pitch_hz: Optional[int] = None,
+    vocal_eq: Optional[bool] = None,
+    cancel_event: Optional[threading.Event] = None,
+) -> Dict[str, Any]:
+    from core.render_control import RenderCancelled, raise_if_cancelled
+    raise_if_cancelled(cancel_event)
     t0 = time.perf_counter()
     stage_timings: Dict[str, float] = {}
     scenes = [dict(sc) for sc in timeline.get("scenes", [])]
@@ -793,6 +833,7 @@ def render_reel(
 
     def _render_one(item):
         idx, sc_item, sc_words = item
+        raise_if_cancelled(cancel_event)
         scene_started = time.perf_counter()
         try:
             render_new_scene_frames(
@@ -807,6 +848,8 @@ def render_reel(
                 progress_callback=lambda current, total: _report_scene_frame_progress(idx, current, total),
             )
             used_fb = False
+        except RenderCancelled:
+            raise
         except Exception as exc:  # noqa: BLE001 - preserve legacy recovery only
             if renderer_mode == "html25d":
                 raise RuntimeError(
@@ -830,6 +873,7 @@ def render_reel(
         return idx, used_fb, elapsed, frame_count
 
     def _report_scene_frame_progress(scene_index: int, current: int, total: int) -> None:
+        raise_if_cancelled(cancel_event)
         if total <= 0:
             return
         with scene_progress_lock:
@@ -858,6 +902,7 @@ def render_reel(
         with ThreadPoolExecutor(max_workers=workers) as pool:
             futs = [pool.submit(_render_one, item) for item in scene_inputs]
             for fut in as_completed(futs):
+                raise_if_cancelled(cancel_event)
                 idx, used_fb, scene_elapsed, frame_count = fut.result()
                 scene_render_times[idx + 1] = round(scene_elapsed, 2)
                 if used_fb:
@@ -873,6 +918,7 @@ def render_reel(
         scene_fallbacks.sort()
     else:
         for item in scene_inputs:
+            raise_if_cancelled(cancel_event)
             idx, used_fb, scene_elapsed, frame_count = _render_one(item)
             scene_render_times[idx + 1] = round(scene_elapsed, 2)
             if used_fb:
@@ -894,6 +940,7 @@ def render_reel(
         )
 
     # --- 5. Captions + SFX + MP4 encode -------------------------------------
+    raise_if_cancelled(cancel_event)
     encode_started = time.perf_counter()
     enc_label = active_encoder_label(spec)
     emit(

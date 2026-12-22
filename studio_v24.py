@@ -1520,7 +1520,20 @@ def _reset_studio_to_home() -> None:
     st.session_state["_user_edited_timeline"] = False
     st.session_state["_checkpoint_restored"] = False
     st.session_state["_last_rendered_seed"] = ""
-    st.session_state.pop("np_async_render_job", None)
+    _active_jid = st.session_state.pop("np_async_render_job", None)
+    if _active_jid:
+        try:
+            from core.render_control import cancel_job
+            cancel_job(str(_active_jid))
+            with _ASYNC_RENDER_LOCK:
+                _j = _ASYNC_RENDER_JOBS.get(str(_active_jid))
+                if _j and _j.get("status") in ("running", "stopping"):
+                    _j["status"] = "stopping"
+                    _j["message"] = "Stopping render…"
+                    _j["stopping_at"] = time.time()
+                    _persist_render_job(str(_active_jid), _j)
+        except Exception:
+            pass
     st.session_state.pop("last_render_flash", None)
     st.session_state.pop("np_html25d_pending", None)
     st.session_state.pop("np_reroll_requested", None)
@@ -2265,7 +2278,9 @@ def _start_async_render(
     a small shared job record; the fragment below reads that record and
     refreshes the gallery while scene frame directories are being written.
     """
+    from core.render_control import RenderCancelled, clear_job_cancel, register_job_cancel
     job_id = uuid.uuid4().hex[:12]
+    cancel_ev = register_job_cancel(job_id)
     with _ASYNC_RENDER_LOCK:
         _ASYNC_RENDER_JOBS[job_id] = {
             "status": "running", "progress": 0, "stage": "starting",
@@ -2278,9 +2293,13 @@ def _start_async_render(
         _persist_render_job(job_id, _ASYNC_RENDER_JOBS[job_id])
 
     def update(stage: str = "", progress: Optional[int] = None, message: str = "", **_kw: Any) -> None:
+        if cancel_ev.is_set():
+            raise RenderCancelled("Render stopped by user.")
         with _ASYNC_RENDER_LOCK:
             job = _ASYNC_RENDER_JOBS.get(job_id)
-            if not job:
+            if not job or job.get("status") == "stopping":
+                if cancel_ev.is_set():
+                    raise RenderCancelled("Render stopped by user.")
                 return
             job["last_update_at"] = time.time()
             if progress is not None:
@@ -2343,19 +2362,33 @@ def _start_async_render(
                 bgm_style=bgm_value, bgm_volume=bgm_volume_value, watermark=DEFAULT_BRAND_WATERMARK,
                 voice_delivery=voice_delivery_value, voice_rate_pct=voice_rate_value,
                 voice_pitch_hz=voice_pitch_value, vocal_eq=vocal_eq_value,
+                cancel_event=cancel_ev,
             )
             with _ASYNC_RENDER_LOCK:
                 job = _ASYNC_RENDER_JOBS[job_id]
                 job.update(status="done", progress=100, stage="done", message="Reel ready", result=result, timeline=timeline)
                 job["last_update_at"] = time.time()
                 _persist_render_job(job_id, job)
+        except RenderCancelled:
+            with _ASYNC_RENDER_LOCK:
+                job = _ASYNC_RENDER_JOBS.get(job_id)
+                if job:
+                    job.update(status="cancelled", stage="cancelled", message="Render stopped by user.", error="")
+                    job["last_update_at"] = time.time()
+                    job["logs"].append(f"[{time.strftime('%H:%M:%S')}] stopped: Render stopped cleanly by user.")
+                    _persist_render_job(job_id, job)
         except Exception as exc:  # noqa: BLE001
             with _ASYNC_RENDER_LOCK:
                 job = _ASYNC_RENDER_JOBS.get(job_id)
                 if job:
-                    job.update(status="error", stage="error", error=f"{type(exc).__name__}: {exc}", message="Render failed")
+                    if cancel_ev.is_set():
+                        job.update(status="cancelled", stage="cancelled", message="Render stopped by user.", error="")
+                    else:
+                        job.update(status="error", stage="error", error=f"{type(exc).__name__}: {exc}", message="Render failed")
                     job["last_update_at"] = time.time()
                     _persist_render_job(job_id, job)
+        finally:
+            clear_job_cancel(job_id)
 
     threading.Thread(target=worker, name=f"nanopro-render-{job_id}", daemon=True).start()
     return job_id
@@ -2378,6 +2411,29 @@ def _render_live_preview() -> None:
     if not job:
         return
     status = str(job.get("status") or "running")
+    if status == "stopping":
+        now = time.time()
+        stop_elapsed = max(0.0, now - float(job.get("stopping_at") or now))
+        worker_name = f"nanopro-render-{job_id}"
+        worker_alive = any(thread.name == worker_name and thread.is_alive() for thread in threading.enumerate())
+        st.markdown(
+            '<div class="np-render" style="border-color:rgba(251,191,36,0.55);background:linear-gradient(145deg,rgba(46,32,8,0.92),rgba(18,14,8,0.95));">'
+            '<div class="np-render-top"><span class="np-render-live-dot" style="background:#fbbf24;box-shadow:0 0 12px #fbbf24;"></span>'
+            '<span class="np-render-stage" style="color:#fde68a;">⏳ Stopping render…</span>'
+            f'<span class="np-render-pct" style="color:#fbbf24;">{_fmt_clock(stop_elapsed)}</span></div>'
+            '<div class="np-render-msg" style="color:#fef3c7;">Closing Chrome / FFmpeg workers cleanly. Please wait a moment…</div>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        if not worker_alive or stop_elapsed >= 8.0:
+            st.session_state["last_render_flash_warn"] = "🛑 Render stopped cleanly."
+            st.session_state.pop("np_async_render_job", None)
+            st.rerun()
+        return
+    if status == "cancelled":
+        st.warning("🛑 Render stopped by user. Your blueprint is preserved — edit or click Render again anytime.")
+        st.session_state.pop("np_async_render_job", None)
+        return
     if status == "running":
         live_timeline = job.get("timeline") or st.session_state.get("timeline")
         live_rows = rows_from_timeline(live_timeline)
@@ -2448,6 +2504,20 @@ def _render_live_preview() -> None:
                 f"Live image previews are disabled for faster rendering · "
                 f"{rendered}/{len(live_rows)} scenes complete. The scene gallery appears when the reel is ready."
             )
+        if st.button("🛑 Stop Render", key=f"np_stop_render_{job_id}", use_container_width=True, help="Immediately signals the background worker, Playwright Chrome, and FFmpeg to stop cleanly."):
+            from core.render_control import cancel_job
+            cancel_job(str(job_id))
+            with _ASYNC_RENDER_LOCK:
+                _live_j = _ASYNC_RENDER_JOBS.get(str(job_id))
+                if _live_j:
+                    _live_j["status"] = "stopping"
+                    _live_j["stopping_at"] = time.time()
+                    _live_j["message"] = "Stopping render… closing Chrome / FFmpeg workers."
+                    _live_j["last_update_at"] = time.time()
+                    _live_j["logs"].append(f"[{time.strftime('%H:%M:%S')}] stop_requested: Stop button clicked by user.")
+                    _persist_render_job(str(job_id), _live_j)
+            st.rerun()
+        st.caption("Use **🛑 Stop Render** above to halt Chrome/FFmpeg cleanly (Streamlit's top-right Stop only pauses the UI refresh).")
         recent_logs = list(job.get("logs") or [])[-6:]
         if recent_logs:
             with st.expander("Recent render events", expanded=False):
@@ -3922,6 +3992,9 @@ with right:
     flash_msg = st.session_state.pop("last_render_flash", None)
     if flash_msg:
         rstatus.success(flash_msg)
+    flash_warn = st.session_state.pop("last_render_flash_warn", None)
+    if flash_warn:
+        rstatus.warning(flash_warn)
 
 
     _active_stale = _blueprint_stale_reason(timeline, topic.strip(), dur_key, effective_notes, repository_source, bool(public_hero_cards), html25d_val="html25d" if _timeline_renderer_mode(timeline) == "html25d" else "")

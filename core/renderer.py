@@ -440,16 +440,25 @@ def _run_ffmpeg(
         reader = Thread(target=_read_progress, name="nanopro-ffmpeg-progress", daemon=True)
         reader.start()
         inactivity_limit = max(1.0, float(stall_timeout_sec or 120.0))
+        last_activity = time.monotonic()
+        from core.render_control import RenderCancelled, is_cancelled
         while True:
-            try:
-                output_line = lines.get(timeout=inactivity_limit)
-            except Empty:
+            if is_cancelled():
                 proc.kill()
                 proc.wait()
-                raise TimeoutError(
-                    f"FFmpeg made no progress output for {inactivity_limit:.0f}s; process terminated.\n"
-                    + "\n".join(tail[-8:])
-                )
+                raise RenderCancelled("Render stopped by user during video encoding.")
+            try:
+                output_line = lines.get(timeout=0.5)
+                last_activity = time.monotonic()
+            except Empty:
+                if (time.monotonic() - last_activity) >= inactivity_limit:
+                    proc.kill()
+                    proc.wait()
+                    raise TimeoutError(
+                        f"FFmpeg made no progress output for {inactivity_limit:.0f}s; process terminated.\n"
+                        + "\n".join(tail[-8:])
+                    )
+                continue
             if output_line is None:
                 break
             line = output_line.rstrip()
@@ -472,6 +481,10 @@ def _run_ffmpeg(
             total = max(0.0, float(duration_sec or 0.0))
             try:
                 progress_callback(min(encoded_sec, total) if total else encoded_sec, total)
+            except RenderCancelled:
+                proc.kill()
+                proc.wait()
+                raise
             except Exception as exc:  # Progress UI must never interrupt encoding.
                 print(f"[Renderer] Progress callback failed: {exc}")
         try:

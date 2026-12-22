@@ -2090,7 +2090,9 @@ def render_web_generative_frames(
             for _spec in _EXTRA_ENGINE_SPECS.values()
         )
 
+        from core.render_control import raise_if_cancelled
         for f in range(total_frames):
+            raise_if_cancelled(msg="Render stopped by user during frame capture.")
             lin_p = 0.5 if preview_only else f / max(1, total_frames - 1)
             cur_t = sc_start + lin_p * duration
             energy = 0.55

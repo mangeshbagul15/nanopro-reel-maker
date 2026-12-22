@@ -5988,6 +5988,9 @@ def render_new_scene_frames(
                 raise RuntimeError("Playwright returned no frames")
             return _web_frames
         except Exception as exc:
+            from core.render_control import RenderCancelled
+            if isinstance(exc, RenderCancelled):
+                raise
             raise RuntimeError(
                 f"HTML 2.5D Playwright render failed for scene {scene_idx}; refusing mixed Pillow fallback: {exc}"
             ) from exc
