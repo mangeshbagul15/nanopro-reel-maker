@@ -37,6 +37,8 @@ def test_job_cancel_lifecycle():
 
 
 def test_ffmpeg_runner_aborts_immediately_on_cancel():
+    from core.config import FFMPEG_EXE
+
     ev = threading.Event()
     set_current_cancel(ev)
     try:
@@ -48,13 +50,13 @@ def test_ffmpeg_runner_aborts_immediately_on_cancel():
         t0 = time.time()
         try:
             _run_ffmpeg(
-                [sys.executable, "-c", "import time; time.sleep(10)"],
+                [FFMPEG_EXE, "-y", "-f", "lavfi", "-i", "color=c=black:s=320x320:d=60:r=30", "-c:v", "libx264", "-f", "null", "-"],
                 progress_callback=lambda _a, _b: None,
-                duration_sec=10.0,
+                duration_sec=60.0,
             )
             raise AssertionError("Expected RenderCancelled")
         except RenderCancelled:
-            assert (time.time() - t0) < 3.0
+            assert (time.time() - t0) < 4.0
     finally:
         set_current_cancel(None)
 

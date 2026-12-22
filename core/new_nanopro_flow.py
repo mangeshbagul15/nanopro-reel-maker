@@ -2192,7 +2192,7 @@ def _sync_html_card_data(scene: Dict[str, Any], vd: Dict[str, Any], lottie_data:
     hcd["lottie"] = lottie_data if isinstance(lottie_data, Mapping) else (vd.get("lottie") if isinstance(vd.get("lottie"), Mapping) else (prev.get("lottie") or {}))
     hcd["title"] = title
     hcd["badge"] = badge
-    for _ek in ("canvas", "three", "gsap", "rive", "rive_url") + _EXTRA_ENGINE_KEYS:
+    for _ek in ("canvas", "three", "gsap", "rive", "rive_url", "blender_py") + _EXTRA_ENGINE_KEYS:
         val = str(vd.get(_ek) if vd.get(_ek) not in (None, "") else prev.get(_ek) or "").strip()
         vd[_ek] = val
         hcd[_ek] = val
@@ -3492,6 +3492,44 @@ def generate_new_timeline(
                     if _have and not _hcd_e.get("active_engines"):
                         _vd_e["active_engines"] = _have[:2]
                         _hcd_e["active_engines"] = _have[:2]
+            # Author Blender 5.3 (bpy) script per scene synced with all left-panel settings.
+            from core.blender_engine import author_blender_script as _author_bpy, detect_blender as _detect_blender
+            _vc = viral_context or {}
+            _bl_settings = {
+                "topic": text,
+                "duration_mode": duration_mode,
+                "language": str(_content_language(voice)),
+                "voice": voice,
+                "format_ratio": format_ratio,
+                "visual_emphasis": str(_vc.get("visual_emphasis") or "auto"),
+                "hook_mode": str(_vc.get("mode") or ""),
+                "platform": str(_vc.get("platform") or ""),
+                "use_blender_3d": bool(_vc.get("use_blender_3d", False)),
+            }
+            _bl_avail = bool(_detect_blender().get("available"))
+            _want_bl_mp4 = bool(_vc.get("use_blender_3d", False)) and _bl_avail
+            for _bi, _bsc in enumerate(scenes):
+                _bvd = _bsc.setdefault("visual_data", {})
+                _bhcd = _bsc.setdefault("html_card_data", {})
+                _existing_bpy = str(_bhcd.get("blender_py") or _bvd.get("blender_py") or "").strip()
+                if not _existing_bpy:
+                    _author_bpy(
+                        _bsc,
+                        text,
+                        notes=notes,
+                        settings_ctx=_bl_settings,
+                        llm_complete_fn=_llm_fn if _bi < 2 else None,
+                        idx=_bi,
+                        allow_local_fallback=True,
+                    )
+                if _want_bl_mp4:
+                    _act = list(_bhcd.get("active_engines") or _bvd.get("active_engines") or [])
+                    if "blender_py" not in _act:
+                        _act.append("blender_py")
+                    _bvd["active_engines"] = _act
+                    _bhcd["active_engines"] = _act
+                    _bvd["use_blender_3d"] = True
+                    _bhcd["use_blender_3d"] = True
         except Exception:
             pass
     # Additive public repository art. With a selected repository, all scenes

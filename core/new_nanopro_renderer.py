@@ -5954,6 +5954,37 @@ def render_new_scene_frames(
     if format_ratio != "9:16":
         raise ValueError("New NanoPro renderer only supports its continuous 9:16 canvas")
     data = scene.get("visual_data") if isinstance(scene.get("visual_data"), dict) else {}
+    _hcd_bl = scene.get("html_card_data") if isinstance(scene.get("html_card_data"), dict) else {}
+    # -----------------------------------------------------------------------
+    # Blender 3D (bpy) route — when enabled for this scene AND local Blender
+    # is dynamically detected, render real EEVEE 3D frames into scene_XX_frames.
+    # -----------------------------------------------------------------------
+    _bl_active_list = list(_hcd_bl.get("active_engines") or data.get("active_engines") or [])
+    _wants_blender = bool(
+        _hcd_bl.get("use_blender_3d")
+        or data.get("use_blender_3d")
+        or "blender_py" in _bl_active_list
+    )
+    if _wants_blender:
+        from core.blender_engine import detect_blender as _det_bl, render_blender_scene_frames as _rnd_bl
+        from core.render_control import RenderCancelled, get_current_cancel
+        if _det_bl().get("available"):
+            _bl_spec = FORMAT_SPECS["9:16"]
+            _bl_w = int(round(_bl_spec["width"] * max(0.5, float(res_scale or 1.0))))
+            _bl_h = int(round(_bl_spec["height"] * max(0.5, float(res_scale or 1.0))))
+            try:
+                _bl_frames = _rnd_bl(
+                    scene, scene_idx, total_scenes=total_scenes,
+                    width=_bl_w, height=_bl_h, fps=fps, frame_ext=frame_ext,
+                    cancel_event=get_current_cancel(),
+                    progress_callback=progress_callback,
+                )
+                if _bl_frames:
+                    return _bl_frames
+            except RenderCancelled:
+                raise
+            except Exception as _bl_exc:
+                print(f"[Blender] Scene {scene_idx} failed ({_bl_exc}); falling back to HTML 2.5D/canvas.")
     # -----------------------------------------------------------------------
     # HTML 2.5D Card mode — Playwright renders the AI-authored HTML/CSS/SVG/
     # Lottie bundle as one full-bleed document per scene. Resolve this route

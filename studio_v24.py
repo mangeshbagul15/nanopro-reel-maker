@@ -1540,7 +1540,7 @@ def _reset_studio_to_home() -> None:
     st.session_state.pop("_prev_dur_key", None)
     for _old_k in [
         k for k in list(st.session_state.keys())
-        if k.startswith(("np_html25d_", "np_active_eng_sel_", "np_ai_fill_sc_", "np_fill_all_"))
+        if k.startswith(("np_html25d_", "np_active_eng_sel_", "np_ai_fill_sc_", "np_fill_all_", "np_blender_py_", "np_bpy_"))
     ]:
         st.session_state.pop(_old_k, None)
     try:
@@ -1681,6 +1681,35 @@ with st.sidebar:
     )
     if _infra_tags:
         st.caption("Secrets Active: " + " · ".join(_infra_tags))
+
+    # Dynamic live Blender 3D connection check (probes blender.exe --version, never hardcoded)
+    from core.blender_engine import detect_blender as _np_detect_blender
+    _bl_info = _np_detect_blender(force_refresh=bool(st.session_state.pop("_np_recheck_blender", False)))
+    _bl_connected = bool(_bl_info.get("available"))
+    _bl_c1, _bl_c2 = st.columns([3.2, 1.0])
+    with _bl_c1:
+        st.markdown(
+            '<div style="display:inline-block;font-size:11.5px;font-weight:700;padding:3px 10px;'
+            'border-radius:20px;margin:2px 0 4px;'
+            f'background:{"#0e3b2e" if _bl_connected else "#3a1518"};'
+            f'color:{"#34D399" if _bl_connected else "#F87171"};'
+            f'border:1px solid {"#1f6b52" if _bl_connected else "#7a2b2f"}">'
+            f'🧊 Blender: {"Connected · v" + str(_bl_info.get("version")) if _bl_connected else "Not Detected"}</div>',
+            unsafe_allow_html=True,
+        )
+    with _bl_c2:
+        if st.button("🔄", key="np_blender_recheck_btn", help="Re-check local Blender executable live"):
+            st.session_state["_np_recheck_blender"] = True
+            st.rerun()
+    if _bl_connected:
+        st.caption(f"Engine: `{_bl_info.get('engine')}` · `{Path(str(_bl_info.get('path'))).name}`")
+    use_blender_3d = st.toggle(
+        "🧊 Use Blender 3D Engine (Local)",
+        value=_bl_connected,
+        disabled=not _bl_connected,
+        key="np_use_blender_3d",
+        help="When ON & Blender is connected locally, scenes render real 3D EEVEE frames using each scene's AI-authored bpy code.",
+    )
 
     def _apply_hook_preset() -> None:
         sel = str(st.session_state.get("np_hook_preset") or "")
@@ -2348,6 +2377,7 @@ def _start_async_render(
                         "public_hero_cards": bool(public_sources),
                         "repository_source": repository_value,
                         "html25d_mode": "html25d" if renderer_mode_value == "html25d" else "",
+                        "use_blender_3d": bool(st.session_state.get("np_use_blender_3d", False)),
                     },
                     variation_run=None if auto_vary else 0,
                     speech_rate_pct=int(voice_rate_value or 0),
@@ -2615,6 +2645,7 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
                     "repository_source": repository_source,
                     "repository_sources": repository_sources,
                     "html25d_mode": "html25d" if _html25d_requested else "",
+                    "use_blender_3d": bool(use_blender_3d and _bl_connected),
                 },
                 variation_run=None if (auto_vary_cards or reroll_requested or html25d_pending) else 0,
                 speech_rate_pct=int(voice_rate_pct or 0),
@@ -2663,6 +2694,13 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
                     _rv_url = str(_hcd_vd.get("rive_url") or _hcd_dst.get("rive_url") or "").strip()
                     if _rv_url:
                         _hcd_dst["rive_url"] = _rv_url
+                    _bpy_raw = str(_hcd_vd.get("blender_py") or _hcd_dst.get("blender_py") or "").strip()
+                    if _bpy_raw:
+                        _hcd_dst["blender_py"] = _bpy_raw
+                        _hcd_dst["ai_authored_blender_py"] = True
+                        _hcd_dst["engine_source_blender_py"] = str(_hcd_vd.get("engine_source_blender_py") or _hcd_dst.get("engine_source_blender_py") or "ai")
+                    if _hcd_vd.get("use_blender_3d"):
+                        _hcd_dst["use_blender_3d"] = True
                     if _hcd_vd.get("active_engines") and not _hcd_dst.get("active_engines"):
                         _hcd_dst["active_engines"] = list(_hcd_vd.get("active_engines"))
                 if _hcd_count or _eng_total:
@@ -3160,9 +3198,10 @@ window.__setStudioProgress = function(p, curTime, energy) {{
                         format_func=lambda k: _np_eng_specs.get(k, {}).get("label", k),
                         key=f"np_active_eng_sel_{_ctr_sel_idx}",
                     )
-                    _ctr_tl_scenes[_ctr_sel_idx].setdefault("html_card_data", {})["active_engines"] = list(_sel_active)
-                    _ctr_tl_scenes[_ctr_sel_idx].setdefault("visual_data", {})["active_engines"] = list(_sel_active)
-                    _active_eng_list = list(_sel_active)
+                    _keep_bl = ["blender_py"] if ("blender_py" in _active_eng_list) else []
+                    _ctr_tl_scenes[_ctr_sel_idx].setdefault("html_card_data", {})["active_engines"] = list(_sel_active) + [x for x in _keep_bl if x not in _sel_active]
+                    _ctr_tl_scenes[_ctr_sel_idx].setdefault("visual_data", {})["active_engines"] = list(_sel_active) + [x for x in _keep_bl if x not in _sel_active]
+                    _active_eng_list = list(_sel_active) + [x for x in _keep_bl if x not in _sel_active]
 
             # ----------------------------------------------------------------
             # 21-tab sub-panel (9 core + 12 extended AI engines)
@@ -3543,6 +3582,98 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
                         st.info(_thint)
                     st.text_area(f"Live {_ttitle} code", key=_html_editor_keys[_tkey], height=320, label_visibility="collapsed")
                     st.caption(_tcap)
+
+            # ----------------------------------------------------------------
+            # 🧊 Local Blender 3D (bpy) Engine Tab — live status, AI code, preview
+            # ----------------------------------------------------------------
+            st.markdown("---")
+            with st.expander(
+                f"🧊 Blender 3D (bpy) — {'Connected v' + str(_bl_info.get('version')) if _bl_connected else 'Not Connected'}",
+                expanded=True,
+            ):
+                if _bl_connected:
+                    st.success(f"🟢 **Live Connected:** Blender **{ _bl_info.get('version') }** · `{_bl_info.get('engine')}` · `{_bl_info.get('path')}`")
+                else:
+                    st.warning(f"🔴 **Not Connected:** {_bl_info.get('detail')} (bpy code stays editable & ready for local rendering)")
+                if _ctr_tl_scenes and 0 <= _ctr_sel_idx < len(_ctr_tl_scenes):
+                    from core.blender_engine import (
+                        author_blender_script as _np_author_bpy,
+                        generate_local_blender_script as _np_gen_bpy,
+                        render_blender_preview_frame as _np_render_bpy_prev,
+                    )
+                    _bl_sc = _ctr_tl_scenes[_ctr_sel_idx]
+                    _bl_hcd = _bl_sc.setdefault("html_card_data", {})
+                    _bl_vd = _bl_sc.setdefault("visual_data", {})
+                    _bpy_key = f"np_blender_py_{_ctr_sel_idx}"
+                    _bpy_existing = str(_bl_hcd.get("blender_py") or _bl_vd.get("blender_py") or "").strip()
+                    if not _bpy_existing:
+                        _bpy_existing = _np_gen_bpy(_bl_sc, _ctr_topic, _ctr_sel_idx)
+                        _bl_hcd["blender_py"] = _bpy_existing
+                        _bl_vd["blender_py"] = _bpy_existing
+                        _bl_hcd["engine_source_blender_py"] = "local_adapter"
+                        _bl_vd["engine_source_blender_py"] = "local_adapter"
+                    st.session_state.setdefault(_bpy_key, _bpy_existing)
+                    _bpy_src_tag = str(_bl_hcd.get("engine_source_blender_py") or _bl_vd.get("engine_source_blender_py") or "local_adapter")
+                    if _bpy_src_tag == "ai":
+                        st.success(f"✅ AI-generated Blender 5.3 (bpy) script — Scene {_ctr_sel_idx+1}")
+                    else:
+                        st.info(f"⚙️ Topic-Adaptive Blender 5.3 (bpy) starter — Scene {_ctr_sel_idx+1} (click AI Generate below to customize)")
+                    _bc1, _bc2, _bc3 = st.columns([1.3, 1.4, 1.1])
+                    with _bc1:
+                        if st.button("✨ AI Generate Blender Code", key=f"np_bpy_ai_btn_{_ctr_sel_idx}", use_container_width=True):
+                            with st.spinner("Generating scene Blender 5.3 (bpy) code via AI..."):
+                                _new_code, _new_src = _np_author_bpy(
+                                    _bl_sc,
+                                    _ctr_topic,
+                                    notes=effective_notes,
+                                    settings_ctx={
+                                        "topic": _ctr_topic, "duration_mode": dur_key,
+                                        "language": language, "voice": chosen_voice,
+                                        "format": chosen_format, "visual_emphasis": visual_emphasis,
+                                        "viral_mode": viral_mode, "platform": viral_platform,
+                                    },
+                                    llm_complete_fn=_np_raw_llm,
+                                    idx=_ctr_sel_idx,
+                                    allow_local_fallback=True,
+                                )
+                                st.session_state[_bpy_key] = _new_code
+                                st.session_state.timeline = timeline
+                                st.rerun()
+                    with _bc2:
+                        if st.button("🎬 Render Blender Preview Frame", key=f"np_bpy_prev_btn_{_ctr_sel_idx}", disabled=not _bl_connected, use_container_width=True):
+                            with st.spinner("Rendering live Blender 5.3 EEVEE 3D frame…"):
+                                _bp_res = _np_render_bpy_prev(str(st.session_state.get(_bpy_key) or _bpy_existing), width=540, height=960, progress_p=0.55)
+                            if _bp_res.get("ok"):
+                                st.session_state[f"np_bpy_prev_path_{_ctr_sel_idx}"] = _bp_res["path"]
+                                st.success(f"Blender {_bp_res.get('version')} frame rendered!")
+                            else:
+                                st.error(f"Blender preview failed: {_bp_res.get('error')}")
+                                if _bp_res.get("log"):
+                                    st.code(_bp_res["log"][-1200:], language="text")
+                    with _bc3:
+                        _sc_bl_on = st.checkbox(
+                            "Mount in MP4",
+                            value=bool(_bl_hcd.get("use_blender_3d") or _bl_vd.get("use_blender_3d") or "blender_py" in (_bl_hcd.get("active_engines") or [])),
+                            key=f"np_bpy_mount_{_ctr_sel_idx}",
+                            help="Use local Blender 5.3 EEVEE to render this scene's frames in the final 9:16 MP4.",
+                        )
+                        _bl_hcd["use_blender_3d"] = bool(_sc_bl_on)
+                        _bl_vd["use_blender_3d"] = bool(_sc_bl_on)
+                        _act_l = list(_bl_hcd.get("active_engines") or _bl_vd.get("active_engines") or [])
+                        if _sc_bl_on and "blender_py" not in _act_l:
+                            _act_l.append("blender_py")
+                        elif not _sc_bl_on and "blender_py" in _act_l:
+                            _act_l = [x for x in _act_l if x != "blender_py"]
+                        _bl_hcd["active_engines"] = _act_l
+                        _bl_vd["active_engines"] = _act_l
+                    _edited_bpy = st.text_area("Live Blender Python (bpy) code", key=_bpy_key, height=300, label_visibility="collapsed")
+                    _bl_hcd["blender_py"] = _edited_bpy
+                    _bl_vd["blender_py"] = _edited_bpy
+                    _bl_hcd["ai_authored_blender_py"] = bool(str(_edited_bpy or "").strip())
+                    _bl_vd["ai_authored_blender_py"] = bool(str(_edited_bpy or "").strip())
+                    _prev_p = st.session_state.get(f"np_bpy_prev_path_{_ctr_sel_idx}")
+                    if _prev_p and Path(str(_prev_p)).is_file():
+                        st.image(str(_prev_p), caption=f"Live Blender {_bl_info.get('version')} EEVEE Preview · Scene {_ctr_sel_idx+1}", width=300)
 
             # ----------------------------------------------------------------
             # Generate AI Blueprint with HTML 2.5D mode
