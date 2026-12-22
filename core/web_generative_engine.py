@@ -2038,7 +2038,19 @@ def render_web_generative_frames(
         scene, world, canvas_w, canvas_h, watermark, scene_idx=scene_idx, total_scenes=total_scenes
     )
     _srm = str(scene.get("studio_renderer_mode") or visual_data.get("studio_renderer_mode") or "").strip().lower()
-    if _srm == "ai_direct_code":
+    if _srm == "radial_universe":
+        try:
+            from core.radial_canvas_engine import build_radial_universe_html
+            _ru_scenes = list(scene.get("_all_scenes") or visual_data.get("_all_scenes") or [scene])
+            _ru_topic = str(scene.get("topic") or visual_data.get("topic") or topic_seed)
+            fallback_html = build_radial_universe_html(
+                topic=_ru_topic, scenes=_ru_scenes, active_scene_idx=scene_idx,
+                width=canvas_w, height=canvas_h,
+            )
+            raw_html = ""
+        except Exception as _ru_exc:
+            print(f"[RadialUniverse] skipped ({_ru_exc})")
+    elif _srm == "ai_direct_code":
         try:
             from core.ai_direct_code_engine import generate_ai_direct_scene_html
             _ai_topic = str(scene.get("topic") or visual_data.get("topic") or topic_seed)
@@ -2073,7 +2085,7 @@ def render_web_generative_frames(
             print(f"[LivingDiagram] skipped ({_ld_exc})")
     _use_studio_tpl = (
         _srm == "studio_template"
-        or (_srm not in {"living_diagram", "ai_direct_code"} and (_is_sparse_ai_html or (_is_html25d and not raw_html) or (not raw_html)))
+        or (_srm not in {"living_diagram", "ai_direct_code", "radial_universe"} and (_is_sparse_ai_html or (_is_html25d and not raw_html) or (not raw_html)))
     )
     if _use_studio_tpl:
         try:
