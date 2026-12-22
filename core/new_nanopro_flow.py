@@ -113,8 +113,18 @@ def new_export_quality_options(options: Iterable[Tuple[str, str]], profiles: Map
         if key == "auto_hardware":
             label = "Auto (RTX 1080p 60fps / Cloud 30fps) [Recommended]"
         else:
-            resolution = "4K" if pair[0] >= 2 else "1080p"
-            label = f"{resolution} · {pair[1]} FPS"
+            if pair[0] >= 2:
+                resolution = "4K"
+                label = f"{resolution} · {pair[1]} FPS"
+            elif pair[0] >= 0.9:
+                resolution = "1080p"
+                label = f"{resolution} · {pair[1]} FPS"
+            elif pair[0] >= 0.55:
+                resolution = "720p"
+                label = f"{resolution} · {pair[1]} FPS (fast cloud render)"
+            else:
+                resolution = "480p"
+                label = f"{resolution} · {pair[1]} FPS (fast cloud render)"
         if pair in seen:
             continue
         seen.add(pair)
