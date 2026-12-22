@@ -88,7 +88,12 @@ DESIGN & ENGINEERING REQUIREMENTS (CRITICAL):
 4. STEP-BY-STEP STORYTELLING: Define a global deterministic function:
    `window.__setStudioProgress = function(p) {{ ... }}`
    where `p` goes from `0.0` to `1.0`. Every visual element MUST react strictly to `p` (NO `requestAnimationFrame` loops, NO CSS keyframes that ignore `p`, NO `setTimeout`!). Elements should start hidden (`opacity: 0`) and animate in sequentially step-by-step (spring pop, self-drawing SVG `stroke-dashoffset` paths, live number count-ups, typewriter code reveal, smooth camera zoom/pan, active-element glow/spotlight).
-5. SAFE ZONES: Keep main headline crisp near top (`top: 90px`–`240px`), main visual art large and bold in the middle (`280px`–`1440px`), and keep the bottom `22%` (`1500px`–`1920px`) visually calm & uncluttered for subtitles.
+5. SAFE ZONES & ANTI-OVERLAP (STRICT):
+   - Center the headline cleanly (`left: 64px; right: 64px; text-align: center; top: 100px; font-size: 64px–76px; font-weight: 900`).
+   - Spread the main visual art generously across the center (`y: 300px` to `1420px`, `width: 84%–94%`, centered horizontally).
+   - Maintain AT LEAST `220px` vertical or horizontal separation between separate shapes/layers/labels so NO two layers or words EVER overlap!
+   - Keep the bottom `22%` (`1500px`–`1920px`) clean & uncluttered for subtitles.
+   - Use crisp bright contrast on dark backgrounds (never dim unreadable gray text).
 6. ZERO external URLs / CDNs / Google Fonts / images (100% offline-safe self-contained HTML+CSS+SVG+JS).
 7. Do NOT draw any watermark handle.
 8. Call `window.__setStudioProgress(0.75);` once at the end of `<script>` so preview loads richly populated.
