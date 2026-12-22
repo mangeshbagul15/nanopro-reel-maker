@@ -179,42 +179,50 @@ def build_radial_universe_html(
   * {{ box-sizing:border-box; margin:0; padding:0; }}
   html, body {{
     width:{width}px; height:{height}px; overflow:hidden;
-    background:#05070e; color:#f8fafc;
+    background:#06080d; color:#f1f5f9;
     font-family:'Inter','Segoe UI','Noto Sans Devanagari',system-ui,sans-serif;
+    font-variant-numeric:tabular-nums lining-nums;
   }}
-  /* Infinite subtle dot-grid universe background */
+  /* Calm obsidian precision dot-matrix canvas (70%+ quiet negative space) */
   .dots {{
     position:fixed; inset:0; z-index:0;
-    background-image:radial-gradient(rgba(148,163,184,0.22) 1.5px, transparent 1.5px);
-    background-size:44px 44px;
-    mask-image:radial-gradient(ellipse 92% 84% at 50% 50%, #000 35%, transparent 98%);
-    -webkit-mask-image:radial-gradient(ellipse 92% 84% at 50% 50%, #000 35%, transparent 98%);
+    background-image:radial-gradient(rgba(226,232,240,0.11) 1px, transparent 1px);
+    background-size:48px 48px;
+    mask-image:radial-gradient(ellipse 84% 78% at 50% 50%, #000 28%, transparent 94%);
+    -webkit-mask-image:radial-gradient(ellipse 84% 78% at 50% 50%, #000 28%, transparent 94%);
   }}
+  /* Restrained single-accent optical spotlight (zero halation blowout) */
   .aura {{
     position:fixed; inset:0; z-index:1; pointer-events:none;
-    background:radial-gradient(circle at 50% 52%, {badge_col}38 0%, {badge_col}14 34%, transparent 66%);
+    background:radial-gradient(circle at 50% 52%, {badge_col}1e 0%, {badge_col}09 32%, transparent 62%);
   }}
-  /* Locked top headline + glowing step pill (exact ref5 framing) */
+  /* Precision corner registration ticks */
+  .reg-tick {{ position:fixed; width:14px; height:14px; z-index:18; pointer-events:none; border-color:rgba(226,232,240,0.20); border-style:solid; border-width:0; }}
+  .reg-tl {{ top:36px; left:36px; border-top-width:1px; border-left-width:1px; }}
+  .reg-tr {{ top:36px; right:36px; border-top-width:1px; border-right-width:1px; }}
+  .reg-bl {{ bottom:36px; left:36px; border-bottom-width:1px; border-left-width:1px; }}
+  .reg-br {{ bottom:36px; right:36px; border-bottom-width:1px; border-right-width:1px; }}
+  /* Locked top headline + hairline smoked-glass step pill */
   .top-hdr {{
-    position:fixed; top:66px; left:48px; right:48px; z-index:20;
-    display:flex; flex-direction:column; align-items:center; gap:18px; text-align:center;
-    background:linear-gradient(180deg, rgba(5,7,14,0.92) 0%, rgba(5,7,14,0.65) 75%, transparent 100%);
-    padding-bottom:28px;
+    position:fixed; top:76px; left:64px; right:64px; z-index:20;
+    display:flex; flex-direction:column; align-items:center; gap:16px; text-align:center;
+    background:linear-gradient(180deg, rgba(6,8,13,0.94) 0%, rgba(6,8,13,0.58) 76%, transparent 100%);
+    padding-bottom:26px;
   }}
   .top-title {{
-    font-size:60px; font-weight:900; line-height:1.05; letter-spacing:-0.025em;
-    color:#ffffff; text-transform:uppercase;
-    text-shadow:0 8px 30px rgba(0,0,0,0.6);
+    font-size:56px; font-weight:800; line-height:1.06; letter-spacing:-0.03em;
+    color:#f8fafc; text-transform:uppercase;
   }}
   .top-pill {{
-    display:inline-flex; align-items:center; gap:12px;
-    padding:10px 26px; border-radius:999px;
-    background:rgba(15,23,42,0.88);
-    border:2px solid {badge_col};
-    color:{badge_col}; font-size:21px; font-weight:900; letter-spacing:0.10em;
-    box-shadow:0 0 28px {badge_col}44;
+    display:inline-flex; align-items:center; gap:10px;
+    padding:9px 22px; border-radius:999px;
+    background:rgba(12,17,25,0.86);
+    border:1px solid rgba(226,232,240,0.16);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.10), 0 10px 28px rgba(0,0,0,0.48);
+    color:#e2e8f0; font-size:19px; font-weight:700; letter-spacing:0.10em;
+    backdrop-filter:blur(16px);
   }}
-  .pill-dot {{ width:10px; height:10px; border-radius:50%; background:{badge_col}; box-shadow:0 0 12px {badge_col}; }}
+  .pill-dot {{ width:8px; height:8px; border-radius:50%; background:{badge_col}; }}
 
   /* Giant 2400x2400 camera-tracked infinite canvas */
   .cam-wrap {{ position:fixed; inset:0; z-index:5; overflow:hidden; }}
@@ -224,49 +232,54 @@ def build_radial_universe_html(
   }}
   svg#edgesSvg {{ position:absolute; inset:0; width:2400px; height:2400px; overflow:visible; pointer-events:none; }}
 
-  /* Central Hub Core */
+  /* Machined obsidian-ceramic central hub core */
   .hub {{
     position:absolute; left:{CX - 118}px; top:{CY - 118}px;
     width:236px; height:236px; border-radius:50%;
-    background:radial-gradient(circle at 32% 28%, #fb923c, #ea580c 58%, #9a3412 100%);
-    border:4px solid rgba(255,255,255,0.45);
+    background:radial-gradient(circle at 32% 28%, #1f2937 0%, #0d121c 62%, #070a10 100%);
+    border:1.5px solid rgba(226,232,240,0.22);
     display:flex; flex-direction:column; align-items:center; justify-content:center;
-    text-align:center; padding:18px;
-    box-shadow:0 0 90px rgba(249,115,22,0.65), 0 0 180px rgba(249,115,22,0.28), inset 0 6px 18px rgba(255,255,255,0.35);
+    text-align:center; padding:20px;
+    box-shadow:0 28px 70px rgba(0,0,0,0.72), inset 0 1px 0 rgba(255,255,255,0.18), 0 0 0 10px rgba(255,255,255,0.025);
     z-index:8;
   }}
-  .hub-title {{ font-size:28px; font-weight:900; color:#fff; line-height:1.12; text-shadow:0 2px 10px rgba(0,0,0,0.35); }}
+  .hub-title {{ font-size:26px; font-weight:800; color:#f8fafc; line-height:1.15; letter-spacing:-0.015em; }}
 
-  /* Glowing Rounded Square Branch Nodes */
+  /* Smoked-glass chamfered branch slabs with 1px hairline bezels */
   .bnode {{
     position:absolute; width:146px; height:146px; margin-left:-73px; margin-top:-73px;
-    border-radius:32px; background:rgba(11,16,30,0.92);
+    border-radius:30px;
+    background:linear-gradient(180deg, rgba(20,27,39,0.92) 0%, rgba(10,14,22,0.95) 100%);
     display:flex; align-items:center; justify-content:center;
-    backdrop-filter:blur(12px); z-index:9;
+    backdrop-filter:blur(18px); z-index:9;
   }}
   .blabel {{
     position:absolute; top:160px; left:50%; transform:translateX(-50%);
-    width:250px; text-align:center; font-size:28px; font-weight:800; line-height:1.16;
-    color:#f8fafc; text-shadow:0 4px 16px rgba(0,0,0,0.85);
+    width:250px; text-align:center; font-size:26px; font-weight:700; line-height:1.18;
+    color:#f1f5f9; letter-spacing:-0.01em;
   }}
   .spoke-num {{
-    position:absolute; width:44px; height:44px; margin-left:-22px; margin-top:-22px;
-    border-radius:50%; background:#0b101e; border:3px solid #fff;
-    display:grid; place-items:center; font-size:21px; font-weight:900; color:#fff; z-index:10;
+    position:absolute; width:40px; height:40px; margin-left:-20px; margin-top:-20px;
+    border-radius:50%; background:#0a0e16; border:1.5px solid rgba(226,232,240,0.22);
+    display:grid; place-items:center; font-size:18px; font-weight:700; color:#cbd5e1; z-index:10;
+    font-variant-numeric:tabular-nums;
   }}
 
-  /* Sub-nodes branching cleanly off each main node */
+  /* Smoked-glass sub-nodes branching cleanly off each main node */
   .snode {{
-    position:absolute; min-width:190px; max-width:230px; margin-left:-100px; margin-top:-36px;
-    padding:16px 22px; border-radius:20px; background:rgba(15,23,42,0.88);
-    text-align:center; font-size:23px; font-weight:700; color:#f1f5f9;
-    box-shadow:0 12px 30px rgba(0,0,0,0.55); z-index:7;
+    position:absolute; min-width:190px; max-width:236px; margin-left:-102px; margin-top:-36px;
+    padding:14px 20px; border-radius:16px;
+    background:linear-gradient(180deg, rgba(19,27,39,0.90) 0%, rgba(11,15,23,0.94) 100%);
+    text-align:center; font-size:22px; font-weight:600; color:#e2e8f0;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.10), 0 16px 36px rgba(0,0,0,0.58); z-index:7;
   }}
 </style>
 </head>
 <body>
   <div class="dots"></div>
   <div class="aura" id="aura"></div>
+  <div class="reg-tick reg-tl"></div><div class="reg-tick reg-tr"></div>
+  <div class="reg-tick reg-bl"></div><div class="reg-tick reg-br"></div>
   <div class="top-hdr">
     <div class="top-title" id="topTitle"></div>
     <div class="top-pill"><span class="pill-dot"></span><span id="topPill"></span></div>
@@ -301,16 +314,16 @@ P.branches.forEach((b, bi) => {{
   const isFocused = (P.focus === bi);
   const isDim = (P.focus !== null && !isFocused);
 
-  // Ambient glow pool behind branch node
-  const halo = mk('circle', {{ cx: b.x, cy: b.y, r: isFocused ? 310 : 190, fill: b.color, opacity: isFocused ? 0.22 : (isDim ? 0.04 : 0.14) }}, svg);
+  // Subtle restrained spotlight pool (no neon washout)
+  const halo = mk('circle', {{ cx: b.x, cy: b.y, r: isFocused ? 290 : 160, fill: b.color, opacity: isFocused ? 0.11 : (isDim ? 0.01 : 0.05) }}, svg);
 
-  // Main spoke from center hub -> branch node
+  // Precision hairline conduit from center hub -> branch node
   const spoke = mk('line', {{
     x1: P.cx, y1: P.cy, x2: b.x, y2: b.y,
-    stroke: b.color, 'stroke-width': isFocused ? 9 : 6,
-    opacity: isDim ? 0.25 : 0.92,
+    stroke: isFocused ? b.color : 'rgba(226,232,240,0.22)', 'stroke-width': isFocused ? 3.5 : 2,
+    opacity: isDim ? 0.18 : 0.90,
   }}, svg);
-  const pkt = mk('circle', {{ r: 11, fill: '#fff', stroke: b.color, 'stroke-width': 4, opacity: isDim ? 0 : 1 }}, svg);
+  const pkt = mk('circle', {{ r: 6, fill: '#f8fafc', stroke: b.color, 'stroke-width': 2.5, opacity: isDim ? 0 : 1 }}, svg);
 
   // Number badge midway on spoke
   const mx = (P.cx + b.x) / 2, my = (P.cy + b.y) / 2;
@@ -322,29 +335,32 @@ P.branches.forEach((b, bi) => {{
   numEl.textContent = String(b.idx);
   world.appendChild(numEl);
 
-  // Branch rounded glass icon-square
+  // Branch smoked-glass chamfered slab (depth-of-field blur on unfocused nodes!)
   const bn = document.createElement('div');
   bn.className = 'bnode';
   bn.style.left = b.x + 'px'; bn.style.top = b.y + 'px';
-  bn.style.border = `4px solid ${{b.color}}`;
-  bn.style.boxShadow = `0 0 ${{isFocused ? 68 : 34}}px ${{b.color}}77, inset 0 0 22px ${{b.color}}33`;
-  bn.style.opacity = isDim ? '0.22' : '1';
-  bn.innerHTML = `<svg width="74" height="74" viewBox="0 0 48 48">${{b.icon}}</svg><div class="blabel">${{b.title}}</div>`;
+  bn.style.border = isFocused ? `1.5px solid ${{b.color}}` : '1px solid rgba(226,232,240,0.14)';
+  bn.style.boxShadow = isFocused
+    ? `inset 0 1px 0 rgba(255,255,255,0.16), 0 24px 54px rgba(0,0,0,0.68), 0 0 36px ${{b.color}}2a`
+    : 'inset 0 1px 0 rgba(255,255,255,0.08), 0 14px 32px rgba(0,0,0,0.52)';
+  bn.style.opacity = isDim ? '0.28' : '1';
+  if (isDim) bn.style.filter = 'blur(1.2px)';
+  bn.innerHTML = `<svg width="64" height="64" viewBox="0 0 48 48">${{b.icon}}</svg><div class="blabel">${{b.title}}</div>`;
   world.appendChild(bn);
 
-  // Sub-nodes + curved thin connector lines (revealed when focused or in outro!)
+  // Sub-nodes + precision hairline Bezier connectors
   const subEls = [];
   const subLines = [];
   b.subs.forEach((s) => {{
     const sl = mk('path', {{
       d: `M ${{b.x}} ${{b.y}} Q ${{(b.x + s.x)/2}} ${{b.y}} ${{s.x}} ${{s.y}}`,
-      fill: 'none', stroke: b.color, 'stroke-width': 3.5, opacity: (isFocused || P.isOutro) ? 0.78 : 0.0,
+      fill: 'none', stroke: b.color, 'stroke-width': 2, opacity: (isFocused || P.isOutro) ? 0.65 : 0.0,
     }}, svg);
     const sn = document.createElement('div');
     sn.className = 'snode';
     sn.style.left = s.x + 'px'; sn.style.top = s.y + 'px';
-    sn.style.border = `2.5px solid ${{b.color}}aa`;
-    sn.style.boxShadow = `0 0 24px ${{b.color}}33`;
+    sn.style.border = `1px solid rgba(226,232,240,0.16)`;
+    sn.style.borderTop = `2px solid ${{b.color}}aa`;
     sn.textContent = s.label;
     sn.style.opacity = (isFocused || P.isOutro) ? '1' : '0';
     world.appendChild(sn);
@@ -355,26 +371,26 @@ P.branches.forEach((b, bi) => {{
 }});
 
 function clamp(v, lo, hi) {{ return Math.max(lo, Math.min(hi, v)); }}
-function easeInOutCubic(t) {{ t = clamp(t, 0, 1); return t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3)/2; }}
-function easeOutBack(t) {{ t = clamp(t, 0, 1); const c1 = 1.4, c3 = c1 + 1; return 1 + c3*Math.pow(t-1,3) + c1*Math.pow(t-1,2); }}
+function springSettle(t, stiff = 7.0, damp = 5.4) {{ const x = clamp(t, 0, 1); if (x === 0 || x === 1) return x; return 1 - Math.exp(-damp * x) * Math.cos(stiff * x); }}
+function easeInOutQuart(t) {{ t = clamp(t, 0, 1); return t < 0.5 ? 8*t*t*t*t : 1 - Math.pow(-2*t + 2, 4)/2; }}
 
 window.__setStudioProgress = function(p) {{
   p = clamp(Number(p) || 0, 0, 1);
 
-  // Smooth camera flight from previous branch/overview -> current target!
-  const ct = easeInOutCubic(p / 0.42);
+  // Optical camera flight with overdamped spring inertia settle
+  const ct = easeInOutQuart(p / 0.44);
   const [fx, fy, fs] = P.camFrom;
   const [tx, ty, ts] = P.camTo;
   const camX = fx + (tx - fx) * ct;
   const camY = fy + (ty - fy) * ct;
-  const camS = fs + (ts - fs) * ct + Math.sin(p * Math.PI) * 0.025;
+  const camS = fs + (ts - fs) * ct + Math.sin(p * Math.PI) * 0.014;
   const screenCx = P.w / 2;
   const screenCy = P.h * 0.53;
   world.style.transform = `translate(${{(screenCx - camX * camS).toFixed(1)}}px, ${{(screenCy - camY * camS).toFixed(1)}}px) scale(${{camS.toFixed(4)}})`;
 
-  // Animate glowing packets + pop sub-nodes sequentially!
+  // Animate crisp optical packets + damped spring sub-node detent!
   branchItems.forEach((it, bi) => {{
-    const q = ((p * 1.8) + bi * 0.17) % 1;
+    const q = ((p * 1.45) + bi * 0.17) % 1;
     const px = P.cx + (it.b.x - P.cx) * q;
     const py = P.cy + (it.b.y - P.cy) * q;
     it.pkt.setAttribute('cx', px.toFixed(1));
@@ -382,17 +398,18 @@ window.__setStudioProgress = function(p) {{
 
     if (it.isFocused) {{
       it.subEls.forEach((sn, si) => {{
-        const st = easeOutBack((p - (0.34 + si * 0.14)) / 0.22);
-        const vis = clamp((p - (0.34 + si * 0.14)) / 0.08, 0, 1);
-        sn.style.opacity = String(vis);
-        sn.style.transform = `scale(${{(0.7 + 0.3 * st).toFixed(3)}})`;
-        it.subLines[si].setAttribute('opacity', String(vis * 0.85));
+        const raw = (p - (0.30 + si * 0.13)) / 0.28;
+        const st = springSettle(raw);
+        const vis = clamp(raw / 0.18, 0, 1);
+        sn.style.opacity = String(vis.toFixed(3));
+        sn.style.transform = `scale(${{(0.84 + 0.16 * st).toFixed(3)}})`;
+        it.subLines[si].setAttribute('opacity', String((vis * 0.72).toFixed(3)));
       }});
     }} else if (P.isOutro) {{
       it.subEls.forEach((sn, si) => {{
         sn.style.opacity = '0.92';
         sn.style.transform = 'scale(1)';
-        it.subLines[si].setAttribute('opacity', '0.68');
+        it.subLines[si].setAttribute('opacity', '0.52');
       }});
     }}
   }});

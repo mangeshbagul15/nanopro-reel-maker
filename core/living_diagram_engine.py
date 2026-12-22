@@ -215,48 +215,41 @@ def build_living_diagram_html(
   * {{ box-sizing:border-box; margin:0; padding:0; }}
   html, body {{
     width:{width}px; height:{height}px; overflow:hidden;
-    background:var(--bg); color:var(--txt);
+    background:#06080d; color:#f1f5f9;
     font-family:'Inter','Segoe UI','Noto Sans Devanagari',system-ui,sans-serif;
+    font-variant-numeric:tabular-nums lining-nums;
   }}
-  canvas#ambientBg {{ position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; }}
+  canvas#ambientBg {{ position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; opacity:0.32; }}
+  /* Calm 1px architectural hairline grid (70%+ quiet negative space) */
   .grid {{
     position:fixed; inset:0; z-index:1; pointer-events:none;
     background-image:
-      linear-gradient({th['grid']} 1.5px, transparent 1.5px),
-      linear-gradient(90deg, {th['grid']} 1.5px, transparent 1.5px);
-    background-size:68px 68px;
-    mask-image:radial-gradient(ellipse 88% 76% at 50% 45%, #000 32%, transparent 95%);
-    -webkit-mask-image:radial-gradient(ellipse 88% 76% at 50% 45%, #000 32%, transparent 95%);
+      linear-gradient(rgba(226,232,240,0.045) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(226,232,240,0.045) 1px, transparent 1px);
+    background-size:72px 72px;
+    mask-image:radial-gradient(ellipse 82% 72% at 50% 45%, #000 22%, transparent 92%);
+    -webkit-mask-image:radial-gradient(ellipse 82% 72% at 50% 45%, #000 22%, transparent 92%);
   }}
-  .floor-glow {{
-    position:fixed; left:-18%; right:-18%; bottom:-4%; height:30%; z-index:1; pointer-events:none;
-    opacity:0.26;
-    background-image:
-      linear-gradient(color-mix(in srgb, var(--p) 55%, transparent) 1.5px, transparent 1.5px),
-      linear-gradient(90deg, color-mix(in srgb, var(--s) 45%, transparent) 1.5px, transparent 1.5px);
-    background-size:64px 64px;
-    transform:perspective(560px) rotateX(68deg); transform-origin:bottom center;
-    mask-image:linear-gradient(to top, rgba(0,0,0,0.9), transparent 82%);
-    -webkit-mask-image:linear-gradient(to top, rgba(0,0,0,0.9), transparent 82%);
-  }}
+  /* Suppress loud neon perspective floor grid for industrial calm */
+  .floor-glow {{ display:none; }}
   .grain {{
-    position:fixed; inset:0; z-index:2; pointer-events:none; opacity:0.045;
-    background-image:radial-gradient(rgba(255,255,255,0.6) 1px, transparent 0);
+    position:fixed; inset:0; z-index:2; pointer-events:none; opacity:0.032;
+    background-image:radial-gradient(rgba(255,255,255,0.5) 0.8px, transparent 0);
     background-size:4px 4px;
   }}
   .top-rail {{
     position:fixed; top:56px; left:64px; right:64px; z-index:20;
     display:flex; align-items:center; gap:18px;
   }}
-  .rail-track {{ flex:1; height:6px; border-radius:999px; background:rgba(148,163,184,0.22); overflow:hidden; }}
-  .rail-fill {{ height:100%; width:100%; transform-origin:left center; transform:scaleX(0.05); background:linear-gradient(90deg, var(--p), var(--s)); box-shadow:0 0 18px var(--p); }}
-  .rail-txt {{ font-size:20px; font-weight:800; letter-spacing:0.12em; color:var(--mut); white-space:nowrap; }}
+  .rail-track {{ flex:1; height:3px; border-radius:999px; background:rgba(226,232,240,0.12); overflow:hidden; }}
+  .rail-fill {{ height:100%; width:100%; transform-origin:left center; transform:scaleX(0.05); background:var(--p); }}
+  .rail-txt {{ font-size:18px; font-weight:700; letter-spacing:0.14em; color:#64748b; white-space:nowrap; font-variant-numeric:tabular-nums; }}
 
-  .hdr {{ position:fixed; top:108px; left:64px; right:64px; z-index:15; display:flex; flex-direction:column; gap:12px; }}
-  .eyebrow {{ font-size:21px; font-weight:900; letter-spacing:0.16em; color:var(--p); display:flex; align-items:center; gap:12px; }}
-  .eyebrow::before {{ content:''; width:28px; height:5px; border-radius:4px; background:linear-gradient(90deg, var(--p), var(--s)); box-shadow:0 0 14px var(--p); }}
-  .title {{ font-size:66px; line-height:1.06; font-weight:900; letter-spacing:-0.03em; color:var(--txt); text-shadow:0 8px 34px color-mix(in srgb, var(--p) 18%, transparent); }}
-  .sub {{ font-size:26px; color:var(--mut); font-weight:500; }}
+  .hdr {{ position:fixed; top:104px; left:64px; right:64px; z-index:15; display:flex; flex-direction:column; gap:12px; }}
+  .eyebrow {{ font-size:18px; font-weight:700; letter-spacing:0.18em; color:var(--p); display:flex; align-items:center; gap:10px; }}
+  .eyebrow::before {{ content:''; width:18px; height:2px; border-radius:2px; background:var(--p); }}
+  .title {{ font-size:62px; line-height:1.06; font-weight:800; letter-spacing:-0.03em; color:#f8fafc; }}
+  .sub {{ font-size:24px; color:#94a3b8; font-weight:500; }}
 
   .cam-view {{
     position:fixed; left:0; right:0; top:310px; bottom:{sub_safe}px; z-index:6;
@@ -276,12 +269,12 @@ def build_living_diagram_html(
   }}
   .callout {{ position:fixed; left:64px; right:64px; bottom:{sub_safe - 8}px; z-index:16; display:flex; justify-content:center; }}
   .callout-pill {{
-    padding:15px 34px; border-radius:999px;
-    background:color-mix(in srgb, var(--surf) 92%, transparent);
-    backdrop-filter:blur(16px);
-    border:2px solid var(--p); color:var(--p);
-    font-size:24px; font-weight:800; letter-spacing:0.03em; opacity:0; transform:translateY(14px);
-    box-shadow:0 12px 34px rgba(0,0,0,0.28), 0 0 28px color-mix(in srgb, var(--p) 25%, transparent);
+    padding:13px 28px; border-radius:999px;
+    background:linear-gradient(180deg, rgba(19,27,39,0.92), rgba(11,15,23,0.95));
+    backdrop-filter:blur(18px);
+    border:1px solid rgba(226,232,240,0.16); color:#f1f5f9;
+    font-size:22px; font-weight:700; letter-spacing:0.02em; opacity:0; transform:translateY(14px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.12), 0 16px 38px rgba(0,0,0,0.52);
   }}
   /* 2.5D tilted syntax-highlighted code editor */
   .editor {{

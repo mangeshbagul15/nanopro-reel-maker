@@ -298,21 +298,21 @@ if hasattr(scene.eevee, "use_raytracing"):
         pass
 try:
     scene.view_settings.view_transform = "AgX"
-    scene.view_settings.look = "AgX - High Contrast"
-    scene.view_settings.exposure = 0.25
+    scene.view_settings.look = "AgX - Medium High Contrast"
+    scene.view_settings.exposure = 0.14
 except Exception:
     pass
 scene.frame_start = 1
 scene.frame_end = TOTAL
 
-# Rich deep obsidian-indigo atmospheric world
+# Calm deep graphite-obsidian studio world (70% quiet negative space)
 world = bpy.data.worlds.new("NPStudioWorld")
 scene.world = world
 if getattr(world, "node_tree", None):
     bg = world.node_tree.nodes.get("Background")
     if bg:
-        bg.inputs[0].default_value = (0.005, 0.009, 0.024, 1.0)
-        bg.inputs[1].default_value = 0.9
+        bg.inputs[0].default_value = (0.004, 0.006, 0.012, 1.0)
+        bg.inputs[1].default_value = 0.72
 
 def make_mat(name, rgb, emit_strength=0.0, metallic=0.18, roughness=0.42, coat=0.25, alpha=1.0):
     mat = bpy.data.materials.new(name)
@@ -365,42 +365,42 @@ BLOCKS = {blocks_lit}
 PALETTE = [{c1}, {c2}, {c3}, {c4}]
 
 # ---------------------------------------------------------------------------
-# 1. Studio Stage: Clean Dark Reflective Obsidian Floor (No Grid Lines) + Backdrop
+# 1. Precision Industrial Studio Stage: Clean Brushed Obsidian Floor (No Grid)
 # ---------------------------------------------------------------------------
-bpy.ops.mesh.primitive_plane_add(size=32.0, location=(0.0, 2.0, -2.55))
+bpy.ops.mesh.primitive_plane_add(size=36.0, location=(0.0, 2.0, -2.55))
 floor = bpy.context.active_object
-floor.data.materials.append(make_mat("FloorMat", (0.008, 0.012, 0.026), emit_strength=0.0, metallic=0.35, roughness=0.30, coat=0.55))
+floor.data.materials.append(make_mat("FloorMat", (0.009, 0.012, 0.020), emit_strength=0.0, metallic=0.62, roughness=0.30, coat=0.50))
 
-# Soft dark obsidian cyclorama backdrop disc behind the 3D stage (subtle glow, never washed out)
-bpy.ops.mesh.primitive_circle_add(vertices=64, radius=6.4, fill_type="NGON", location=(0.0, 4.2, 0.35))
+# Soft matte obsidian cyclorama backdrop disc for clean shadow falloff
+bpy.ops.mesh.primitive_circle_add(vertices=72, radius=7.0, fill_type="NGON", location=(0.0, 4.4, 0.35))
 halo = bpy.context.active_object
 halo.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
-halo.data.materials.append(make_mat("HaloMat", (0.008, 0.016, 0.042), emit_strength=0.02, metallic=0.0, roughness=0.95, coat=0.0))
+halo.data.materials.append(make_mat("HaloMat", (0.007, 0.010, 0.018), emit_strength=0.0, metallic=0.0, roughness=0.96, coat=0.0))
 
 LAYOUT = {layout_lit}
-# Subtle architectural depth rings ONLY on radial/ring layouts (never cutting across split/bar/stack cards)
+# Machined brushed anodized aluminum rings ONLY on radial/ring layouts (70% calm space elsewhere)
 bg_ring_1 = None
 bg_ring_2 = None
 if LAYOUT in ("radial_3d_flythrough", "pipeline_ring_3d"):
-    bpy.ops.mesh.primitive_torus_add(major_radius=2.48, minor_radius=0.016, location=(0.0, 3.35, 0.15))
+    bpy.ops.mesh.primitive_torus_add(major_radius=2.25, minor_radius=0.018, location=(0.0, 3.25, 0.15))
     bg_ring_1 = bpy.context.active_object
     bg_ring_1.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
-    bg_ring_1.data.materials.append(make_mat("BgRing1", PALETTE[0], emit_strength=0.85, metallic=0.5, roughness=0.25))
+    bg_ring_1.data.materials.append(make_mat("BgRing1", (0.30, 0.34, 0.42), emit_strength=0.22, metallic=0.90, roughness=0.24, coat=0.4))
 
-    bpy.ops.mesh.primitive_torus_add(major_radius=1.96, minor_radius=0.012, location=(0.0, 3.75, 0.15))
+    bpy.ops.mesh.primitive_torus_add(major_radius=1.78, minor_radius=0.013, location=(0.0, 3.65, 0.15))
     bg_ring_2 = bpy.context.active_object
     bg_ring_2.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
-    bg_ring_2.data.materials.append(make_mat("BgRing2", PALETTE[1], emit_strength=0.65, metallic=0.5, roughness=0.25))
+    bg_ring_2.data.materials.append(make_mat("BgRing2", PALETTE[0], emit_strength=0.45, metallic=0.82, roughness=0.22, coat=0.5))
 
 # ---------------------------------------------------------------------------
-# 2. Floating Top Title Plaque & Role Eyebrow
+# 2. Floating Top Title Plaque & Role Eyebrow (Optical Studio Balance)
 # ---------------------------------------------------------------------------
-add_text(ROLE, (0.0, -0.1, 3.24), size=0.135, color=PALETTE[0], emit=3.8, extrude=0.01)
-add_text(TITLE, (0.0, -0.1, 2.86), size=0.235, color=(0.96, 0.98, 1.0), emit=2.8, extrude=0.03)
-bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.05, 2.66))
+add_text(ROLE, (0.0, -0.1, 3.24), size=0.125, color=PALETTE[0], emit=1.9, extrude=0.008)
+add_text(TITLE, (0.0, -0.1, 2.86), size=0.232, color=(0.94, 0.96, 0.99), emit=1.35, extrude=0.024)
+bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.05, 2.64))
 tbar = bpy.context.active_object
-tbar.scale = (2.15, 0.04, 0.035)
-tbar.data.materials.append(make_mat("TBar", PALETTE[0], emit_strength=4.5))
+tbar.scale = (1.65, 0.025, 0.016)
+tbar.data.materials.append(make_mat("TBar", PALETTE[0], emit_strength=1.45, metallic=0.7, roughness=0.2))
 
 # ---------------------------------------------------------------------------
 # 3. Sculpted 3D Matte-Clay + Glowing Hardware Assets per Semantic Node
@@ -410,23 +410,23 @@ def build_clay_prop(kind, loc, col_rgb, idx_i):
     scene.collection.objects.link(root)
     root.location = loc
 
-    clay_body = make_mat(f"ClayBody_{{idx_i}}", col_rgb, emit_strength=0.18, metallic=0.08, roughness=0.46, coat=0.38)
-    clay_dark = make_mat(f"ClayDark_{{idx_i}}", (0.045, 0.062, 0.11), emit_strength=0.0, metallic=0.25, roughness=0.36, coat=0.45)
-    glow_trim = make_mat(f"GlowTrim_{{idx_i}}", col_rgb, emit_strength=4.2, metallic=0.1, roughness=0.18)
+    clay_body = make_mat(f"ClayBody_{{idx_i}}", col_rgb, emit_strength=0.10, metallic=0.42, roughness=0.30, coat=0.68)
+    clay_dark = make_mat(f"ClayDark_{{idx_i}}", (0.028, 0.036, 0.054), emit_strength=0.0, metallic=0.70, roughness=0.26, coat=0.75)
+    glow_trim = make_mat(f"GlowTrim_{{idx_i}}", col_rgb, emit_strength=1.45, metallic=0.82, roughness=0.18)
 
-    # Matte-clay sculpted pedestal card base behind every 3D icon + label
+    # Machined anodized-aluminum & dark smoked-glass pedestal slab
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(loc[0], loc[1] + 0.14, loc[2]))
     card = bpy.context.active_object
-    card.scale = (2.15, 0.24, 0.78)
-    add_bevel(card, width=0.09, segs=4)
+    card.scale = (2.15, 0.20, 0.78)
+    add_bevel(card, width=0.09, segs=5)
     card.data.materials.append(clay_dark)
     parent_to(card, root)
 
-    # Glowing thin front accent frame strip along top edge of pedestal card
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(loc[0], loc[1] + 0.01, loc[2] + 0.37))
+    # Precision 1px chamfered rim-light edge hairline along top bevel
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(loc[0], loc[1] + 0.03, loc[2] + 0.375))
     strip = bpy.context.active_object
-    strip.scale = (1.78, 0.05, 0.032)
-    add_bevel(strip, width=0.01, segs=2)
+    strip.scale = (1.76, 0.028, 0.018)
+    add_bevel(strip, width=0.008, segs=2)
     strip.data.materials.append(glow_trim)
     parent_to(strip, root)
 
@@ -502,22 +502,22 @@ def detect_kind(lbl):
 n = len(BLOCKS)
 nodes = []
 if LAYOUT == "radial_3d_flythrough":
-    # True 3D Ref5-style radial hub & spoke universe with camera dolly-in flythrough
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, radius=0.58, location=(0.0, 0.0, 0.15))
+    # Industrial dark-ceramic central hub + machined metallic rim ring + crisp smoked plaque
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=28, radius=0.58, location=(0.0, 0.0, 0.15))
     core_hub = bpy.context.active_object
-    core_hub.data.materials.append(make_mat("CoreHub", PALETTE[3], emit_strength=3.8, metallic=0.25, roughness=0.22, coat=0.6))
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.86, minor_radius=0.036, location=(0.0, 0.0, 0.15))
+    core_hub.data.materials.append(make_mat("CoreHub", (0.06, 0.075, 0.105), emit_strength=0.08, metallic=0.72, roughness=0.24, coat=0.85))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.82, minor_radius=0.024, location=(0.0, 0.0, 0.15))
     hub_eq = bpy.context.active_object
     hub_eq.rotation_euler = (1.18, 0.25, 0.0)
-    hub_eq.data.materials.append(make_mat("HubEq", (1.0, 0.92, 0.78), emit_strength=5.2))
+    hub_eq.data.materials.append(make_mat("HubEq", PALETTE[0], emit_strength=1.65, metallic=0.85, roughness=0.18, coat=0.6))
     short_hub = TITLE[:18]
-    # Dark obsidian plaque behind hub text so white text stays crisp over glowing sphere
+    # Machined smoked-glass bezel plaque behind hub text
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.58, 0.15))
     hub_plaque = bpy.context.active_object
-    hub_plaque.scale = (1.76, 0.06, 0.36)
-    add_bevel(hub_plaque, width=0.05, segs=3)
-    hub_plaque.data.materials.append(make_mat("HubPlaque", (0.02, 0.03, 0.07), emit_strength=0.08, metallic=0.3, roughness=0.28, coat=0.6))
-    add_text(short_hub, (0.0, -0.64, 0.15), size=0.132, color=(1.0, 1.0, 1.0), emit=5.2, extrude=0.015)
+    hub_plaque.scale = (1.76, 0.055, 0.36)
+    add_bevel(hub_plaque, width=0.06, segs=4)
+    hub_plaque.data.materials.append(make_mat("HubPlaque", (0.015, 0.022, 0.035), emit_strength=0.02, metallic=0.55, roughness=0.22, coat=0.8))
+    add_text(short_hub, (0.0, -0.64, 0.15), size=0.132, color=(0.96, 0.98, 1.0), emit=2.4, extrude=0.012)
 
     cnt = max(4, min(6, len(BLOCKS) if len(BLOCKS) >= 4 else 4))
     rad_x, rad_z = 1.62, 1.72
@@ -527,42 +527,42 @@ if LAYOUT == "radial_3d_flythrough":
         ang = math.pi * 0.5 - (i / cnt) * math.pi * 2.0
         nx = math.cos(ang) * rad_x
         nz = 0.15 + math.sin(ang) * rad_z
-        col = PALETTE[i % len(PALETTE)]
-        # Glowing 3D spoke cylinder from central core -> node
+        col = PALETTE[0] if i % 2 == 0 else (0.58, 0.64, 0.74)
+        # Machined brushed aluminum conduit spoke
         vec = Vector((nx, 0.0, nz - 0.15))
-        bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.042, depth=vec.length, location=(nx * 0.5, 0.14, 0.15 + (nz - 0.15) * 0.5))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=0.022, depth=vec.length, location=(nx * 0.5, 0.14, 0.15 + (nz - 0.15) * 0.5))
         sp = bpy.context.active_object
         sp.rotation_euler = vec.to_track_quat("Z", "Y").to_euler()
-        sp.data.materials.append(make_mat(f"RadSpoke_{{i}}", col, emit_strength=4.2))
+        sp.data.materials.append(make_mat(f"RadSpoke_{{i}}", col, emit_strength=0.55, metallic=0.86, roughness=0.22))
 
-        # Sculpted 3D rounded glass icon-box
+        # Sculpted chamfered smoked-glass + anodized aluminum bezel node
         root = bpy.data.objects.new(f"NodeRoot_{{i}}", None)
         scene.collection.objects.link(root)
         root.location = (nx, 0.0, nz)
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=(nx, 0.05, nz))
         box = bpy.context.active_object
-        box.scale = (0.78, 0.26, 0.72)
-        add_bevel(box, width=0.10, segs=4)
-        box.data.materials.append(make_mat(f"RadBox_{{i}}", (0.04, 0.06, 0.12), emit_strength=0.10, metallic=0.28, roughness=0.32, coat=0.55))
+        box.scale = (0.78, 0.22, 0.72)
+        add_bevel(box, width=0.11, segs=5)
+        box.data.materials.append(make_mat(f"RadBox_{{i}}", (0.032, 0.042, 0.062), emit_strength=0.02, metallic=0.62, roughness=0.24, coat=0.78))
         parent_to(box, root)
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(nx, -0.09, nz + 0.34))
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(nx, -0.075, nz + 0.34))
         rim = bpy.context.active_object
-        rim.scale = (0.66, 0.05, 0.045)
-        rim.data.materials.append(make_mat(f"RadRim_{{i}}", col, emit_strength=5.8))
+        rim.scale = (0.62, 0.028, 0.022)
+        rim.data.materials.append(make_mat(f"RadRim_{{i}}", PALETTE[0], emit_strength=2.2, metallic=0.8, roughness=0.16))
         parent_to(rim, root)
-        # Sculpted 3D geometric badge inside node
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.18, location=(nx, -0.14, nz + 0.06))
+        # Tactile matte-ceramic core prism inside smoked bezel
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.16, location=(nx, -0.12, nz + 0.06))
         ico = bpy.context.active_object
-        ico.data.materials.append(make_mat(f"RadIco_{{i}}", col, emit_strength=2.6, metallic=0.25, roughness=0.2))
+        ico.data.materials.append(make_mat(f"RadIco_{{i}}", PALETTE[0] if i % 2 == 0 else PALETTE[1], emit_strength=0.65, metallic=0.42, roughness=0.28, coat=0.65))
         parent_to(ico, root)
-        # Dark backing pill behind label so text stays razor-sharp even over bright spokes
+        # Smoked-glass backing pill behind label so text stays razor-sharp over aluminum spokes
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=(nx, -0.14, nz - 0.50))
         lbl_bg = bpy.context.active_object
-        lbl_bg.scale = (1.16, 0.04, 0.24)
-        add_bevel(lbl_bg, width=0.04, segs=2)
-        lbl_bg.data.materials.append(make_mat(f"RadLblBg_{{i}}", (0.02, 0.03, 0.07), emit_strength=0.06, metallic=0.25, roughness=0.35, coat=0.4))
+        lbl_bg.scale = (1.18, 0.04, 0.24)
+        add_bevel(lbl_bg, width=0.04, segs=3)
+        lbl_bg.data.materials.append(make_mat(f"RadLblBg_{{i}}", (0.015, 0.022, 0.035), emit_strength=0.02, metallic=0.55, roughness=0.24, coat=0.75))
         parent_to(lbl_bg, root)
-        t_lbl = add_text(lbl[:14], (nx, -0.22, nz - 0.50), size=0.145, color=(0.98, 0.99, 1.0), emit=4.2, extrude=0.015)
+        t_lbl = add_text(lbl[:14], (nx, -0.22, nz - 0.50), size=0.145, color=(0.94, 0.96, 0.99), emit=2.0, extrude=0.012)
         parent_to(t_lbl, root)
         nodes.append((root, (nx, 0.0, nz)))
         spoke_targets.append((nx, 0.0, nz))
@@ -596,14 +596,14 @@ elif LAYOUT == "vs_split_3d":
         nodes.append((root, (x_pos, 0.0, 0.15)))
     bpy.ops.mesh.primitive_uv_sphere_add(radius=0.26, location=(0.0, -0.25, 0.15))
     vs_orb = bpy.context.active_object
-    vs_orb.data.materials.append(make_mat("VSOrb", (0.04, 0.03, 0.02), emit_strength=0.15, metallic=0.4, roughness=0.25, coat=0.7))
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.275, minor_radius=0.024, location=(0.0, -0.25, 0.15))
+    vs_orb.data.materials.append(make_mat("VSOrb", (0.035, 0.045, 0.065), emit_strength=0.05, metallic=0.78, roughness=0.22, coat=0.82))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.275, minor_radius=0.018, location=(0.0, -0.25, 0.15))
     vs_ring = bpy.context.active_object
     vs_ring.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
-    vs_ring.data.materials.append(make_mat("VSRing", PALETTE[3], emit_strength=5.2))
-    add_text("VS", (0.0, -0.54, 0.15), size=0.22, color=(1.0, 0.96, 0.85), emit=4.8, extrude=0.02)
+    vs_ring.data.materials.append(make_mat("VSRing", PALETTE[0], emit_strength=1.45, metallic=0.86, roughness=0.18))
+    add_text("VS", (0.0, -0.54, 0.15), size=0.22, color=(0.95, 0.97, 1.0), emit=2.2, extrude=0.016)
 elif LAYOUT == "bar_chart_3d":
-    # Real sculpted 3D rising chart pillars strictly from AI-supplied metrics
+    # Machined anodized-aluminum & matte-ceramic 3D pillars (strictly AI metrics)
     METRICS = {metrics_lit}
     max_m = max([m["value"] for m in METRICS] + [0.001])
     cnt = max(2, min(4, len(METRICS) if METRICS else n))
@@ -611,7 +611,8 @@ elif LAYOUT == "bar_chart_3d":
     for i in range(cnt):
         m_item = METRICS[i] if i < len(METRICS) else None
         lbl = (m_item["label"] if m_item and m_item["label"] else BLOCKS[i % len(BLOCKS)])[:11]
-        col = PALETTE[i % len(PALETTE)]
+        is_hero_bar = (i == cnt - 1 or (m_item and m_item["value"] == max_m))
+        col = PALETTE[0] if is_hero_bar else (0.30, 0.36, 0.45)
         x_pos = -span * 0.5 + (i / max(1, cnt - 1)) * span
         ratio = max(0.18, (m_item["value"] / max_m)) if m_item else ((i + 1) / (cnt + 0.5))
         h_val = 0.85 + ratio * 2.10
@@ -621,31 +622,31 @@ elif LAYOUT == "bar_chart_3d":
         root.location = (x_pos, 0.0, z_center)
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x_pos, 0.0, z_center))
         pillar = bpy.context.active_object
-        pillar.scale = (0.62, 0.55, h_val)
-        add_bevel(pillar, width=0.06, segs=3)
-        pillar.data.materials.append(make_mat(f"BarMat_{{i}}", col, emit_strength=0.45, metallic=0.18, roughness=0.32, coat=0.55))
+        pillar.scale = (0.60, 0.52, h_val)
+        add_bevel(pillar, width=0.06, segs=4)
+        pillar.data.materials.append(make_mat(f"BarMat_{{i}}", (0.045, 0.058, 0.082) if not is_hero_bar else col, emit_strength=0.14 if is_hero_bar else 0.03, metallic=0.68, roughness=0.26, coat=0.72))
         parent_to(pillar, root)
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x_pos, -0.02, -1.25 + h_val + 0.06))
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x_pos, -0.02, -1.25 + h_val + 0.04))
         cap = bpy.context.active_object
-        cap.scale = (0.66, 0.60, 0.09)
-        cap.data.materials.append(make_mat(f"BarCap_{{i}}", col, emit_strength=4.8))
+        cap.scale = (0.62, 0.54, 0.05)
+        cap.data.materials.append(make_mat(f"BarCap_{{i}}", PALETTE[0] if is_hero_bar else (0.52, 0.58, 0.68), emit_strength=1.4 if is_hero_bar else 0.18, metallic=0.88, roughness=0.18))
         parent_to(cap, root)
         if m_item:
             v_str = f"{{int(m_item['value']) if m_item['value'].is_integer() else round(m_item['value'], 1)}}{{m_item['unit']}}"
-            pct = add_text(v_str, (x_pos, -0.32, -1.25 + h_val + 0.36), size=0.19, color=col, emit=4.4, extrude=0.015)
+            pct = add_text(v_str, (x_pos, -0.32, -1.25 + h_val + 0.34), size=0.185, color=(0.95, 0.97, 1.0) if not is_hero_bar else PALETTE[0], emit=2.2, extrude=0.012)
             parent_to(pct, root)
-        nm = add_text(lbl, (x_pos, -0.36, -1.52), size=0.145, color=(0.98, 0.99, 1.0), emit=3.2, extrude=0.015)
+        nm = add_text(lbl, (x_pos, -0.36, -1.54), size=0.14, color=(0.86, 0.90, 0.96), emit=1.6, extrude=0.010)
         parent_to(nm, root)
         nodes.append((root, (x_pos, 0.0, z_center)))
 elif LAYOUT == "pipeline_ring_3d":
-    # Central glowing 3D reactor hub surrounded by radial 3D node cards
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.46, location=(0.0, 0.0, 0.15))
+    # Smoked-glass machined core hub + anodized aluminum orbital ring
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=0.46, location=(0.0, 0.0, 0.15))
     hub = bpy.context.active_object
-    hub.data.materials.append(make_mat("HubCore", PALETTE[0], emit_strength=3.6, metallic=0.3, roughness=0.18))
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.72, minor_radius=0.032, location=(0.0, 0.0, 0.15))
+    hub.data.materials.append(make_mat("HubCore", (0.05, 0.065, 0.095), emit_strength=0.10, metallic=0.76, roughness=0.22, coat=0.85))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.72, minor_radius=0.020, location=(0.0, 0.0, 0.15))
     h_ring = bpy.context.active_object
     h_ring.rotation_euler = (1.15, 0.35, 0.0)
-    h_ring.data.materials.append(make_mat("HubRing", PALETTE[1], emit_strength=4.5))
+    h_ring.data.materials.append(make_mat("HubRing", PALETTE[0], emit_strength=1.25, metallic=0.86, roughness=0.18))
     cnt = max(3, min(4, n))
     rad = 1.62
     for i in range(cnt):
@@ -653,36 +654,36 @@ elif LAYOUT == "pipeline_ring_3d":
         ang = math.pi * 0.5 + (i / cnt) * math.pi * 2.0 + (math.pi / 4.0)
         x_pos = math.cos(ang) * rad * 0.92
         z_pos = 0.15 + math.sin(ang) * rad * 0.88
-        col = PALETTE[i % len(PALETTE)]
+        col = PALETTE[0] if i % 2 == 0 else (0.52, 0.58, 0.68)
         root = build_clay_prop(detect_kind(lbl), (x_pos, 0.0, z_pos), col, i)
         root.scale = (0.76, 0.76, 0.76)
-        idx_txt = add_text(f"0{{i+1}}", (x_pos + 0.16, -0.14, z_pos + 0.14), size=0.11, color=col, emit=4.2, extrude=0.01)
-        lbl_txt = add_text(lbl[:13], (x_pos + 0.22, -0.14, z_pos - 0.05), size=0.15, color=(0.98, 0.99, 1.0), emit=2.8, extrude=0.018)
+        idx_txt = add_text(f"0{{i+1}}", (x_pos + 0.16, -0.14, z_pos + 0.14), size=0.105, color=PALETTE[0], emit=2.0, extrude=0.008)
+        lbl_txt = add_text(lbl[:13], (x_pos + 0.22, -0.14, z_pos - 0.05), size=0.148, color=(0.94, 0.96, 0.99), emit=1.6, extrude=0.012)
         parent_to(idx_txt, root); parent_to(lbl_txt, root)
         nodes.append((root, (x_pos, 0.0, z_pos)))
         vec = Vector((x_pos, 0.0, z_pos - 0.15))
-        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.036, depth=vec.length, location=(x_pos * 0.5, 0.22, 0.15 + (z_pos - 0.15) * 0.5))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.018, depth=vec.length, location=(x_pos * 0.5, 0.22, 0.15 + (z_pos - 0.15) * 0.5))
         sp_c = bpy.context.active_object
         sp_c.rotation_euler = vec.to_track_quat("Z", "Y").to_euler()
-        sp_c.data.materials.append(make_mat(f"Spoke_{{i}}", col, emit_strength=3.8))
+        sp_c.data.materials.append(make_mat(f"Spoke_{{i}}", (0.42, 0.48, 0.58), emit_strength=0.35, metallic=0.88, roughness=0.22))
 else:
     z_positions = [1.72 - i * (3.15 / max(1, n - 1)) for i in range(n)] if n > 1 else [0.15]
     for i, label in enumerate(BLOCKS):
         x = (-0.62 if i % 2 == 0 else 0.62) if n >= 3 else 0.0
         z = z_positions[i]
         y = -0.15 if i % 2 == 0 else 0.15
-        col = PALETTE[i % len(PALETTE)]
+        col = PALETTE[0] if i == 0 else (0.42, 0.48, 0.58)
         root = build_clay_prop(detect_kind(label), (x, y, z), col, i)
-        idx_txt = add_text(f"0{{i+1}}", (x + 0.16, y - 0.12, z + 0.16), size=0.12, color=col, emit=4.2, extrude=0.01)
-        lbl_txt = add_text(label[:14], (x + 0.24, y - 0.12, z - 0.06), size=0.155, color=(0.98, 0.99, 1.0), emit=2.8, extrude=0.018)
+        idx_txt = add_text(f"0{{i+1}}", (x + 0.16, y - 0.12, z + 0.16), size=0.115, color=PALETTE[0], emit=2.0, extrude=0.008)
+        lbl_txt = add_text(label[:14], (x + 0.24, y - 0.12, z - 0.06), size=0.155, color=(0.94, 0.96, 0.99), emit=1.8, extrude=0.014)
         parent_to(idx_txt, root)
         parent_to(lbl_txt, root)
         nodes.append((root, (x, y, z)))
 
 # ---------------------------------------------------------------------------
-# 4. Glowing 3D Energy Conduits + Multi-Packet Stream
+# 4. Brushed Aluminum Busbars + Restrained Specular Signal Packets
 # ---------------------------------------------------------------------------
-pipe_mat = make_mat("PipeMat", PALETTE[0], emit_strength=3.6, metallic=0.2, roughness=0.18)
+pipe_mat = make_mat("PipeMat", (0.42, 0.48, 0.58), emit_strength=0.28, metallic=0.90, roughness=0.22)
 waypoints = []
 if LAYOUT == "stack_hero":
     for i in range(n):
