@@ -1557,7 +1557,7 @@ h1{{font-size:clamp(40px,5.2vw,68px);line-height:1.14;font-weight:800;margin:0 0
 h2{{font-size:clamp(30px,4.0vw,52px);line-height:1.18;font-weight:800;margin:0 0 10px;}}
 h3{{font-size:clamp(24px,3.0vw,38px);line-height:1.25;font-weight:700;margin:0 0 8px;}}
 p,li{{font-size:clamp(20px,2.5vw,32px);line-height:1.45;}}
-pre,code{{font-size:clamp(18px,2.1vw,26px);line-height:1.45;}}
+pre,code,.code-block,.term-code{{font-size:clamp(18px,2.1vw,25px);line-height:1.45;white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:break-word!important;max-width:100%!important;}}
 h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere!important;word-break:break-word!important;hyphens:auto!important;}}
 img,svg,canvas,video{{max-width:100%!important;height:auto;}}
 [data-nanopro-svg]{{position:absolute!important;inset:0!important;z-index:-1!important;display:flex!important;align-items:center!important;justify-content:center!important;opacity:.4!important;pointer-events:none!important;overflow:hidden!important;}}

@@ -1124,10 +1124,11 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
             except Exception:
                 client = genai.Client(api_key=gemini_key)
             for model in (
+                "gemini-3-flash-preview",
+                "gemini-2.5-flash",
                 "gemini-3.5-flash-lite",
                 "gemini-3.1-flash-lite",
                 "gemini-flash-lite-latest",
-                "gemini-3-flash-preview",
             ):
                 try:
                     res = client.models.generate_content(
@@ -1180,7 +1181,7 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
             import requests
 
             for k_idx, ckey in enumerate(claude_keys, 1):
-                for cmodel in ("claude-3-5-haiku-latest", "claude-3-7-sonnet-latest", "claude-sonnet-4-20250514"):
+                for cmodel in ("claude-sonnet-4-20250514", "claude-3-7-sonnet-latest", "claude-3-5-haiku-latest"):
                     try:
                         resp = requests.post(
                             "https://api.anthropic.com/v1/messages",

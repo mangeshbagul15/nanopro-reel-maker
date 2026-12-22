@@ -321,22 +321,22 @@ halo = bpy.context.active_object
 halo.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
 halo.data.materials.append(make_mat("HaloMat", (0.008, 0.016, 0.042), emit_strength=0.02, metallic=0.0, roughness=0.95, coat=0.0))
 
-# Giant sculpted background architectural rings for depth parallax
-bpy.ops.mesh.primitive_torus_add(major_radius=3.15, minor_radius=0.036, location=(0.0, 1.35, 0.25))
+# Giant sculpted background architectural rings kept strictly behind the cards for depth parallax
+bpy.ops.mesh.primitive_torus_add(major_radius=2.85, minor_radius=0.034, location=(0.0, 2.65, 0.30))
 bg_ring_1 = bpy.context.active_object
-bg_ring_1.rotation_euler = (1.35, 0.15, 0.0)
-bg_ring_1.data.materials.append(make_mat("BgRing1", PALETTE[0], emit_strength=3.2, metallic=0.5, roughness=0.2))
+bg_ring_1.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
+bg_ring_1.data.materials.append(make_mat("BgRing1", PALETTE[0], emit_strength=3.0, metallic=0.5, roughness=0.2))
 
-bpy.ops.mesh.primitive_torus_add(major_radius=2.55, minor_radius=0.024, location=(0.0, 1.65, 0.25))
+bpy.ops.mesh.primitive_torus_add(major_radius=2.25, minor_radius=0.022, location=(0.0, 3.05, 0.30))
 bg_ring_2 = bpy.context.active_object
-bg_ring_2.rotation_euler = (1.15, -0.35, 0.0)
-bg_ring_2.data.materials.append(make_mat("BgRing2", PALETTE[1], emit_strength=2.8, metallic=0.5, roughness=0.2))
+bg_ring_2.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
+bg_ring_2.data.materials.append(make_mat("BgRing2", PALETTE[1], emit_strength=2.6, metallic=0.5, roughness=0.2))
 
 # ---------------------------------------------------------------------------
 # 2. Floating Top Title Plaque & Role Eyebrow
 # ---------------------------------------------------------------------------
 add_text(ROLE, (0.0, -0.1, 3.42), size=0.14, color=PALETTE[0], emit=3.8, extrude=0.01)
-add_text(TITLE, (0.0, -0.1, 2.98), size=0.30, color=(0.96, 0.98, 1.0), emit=2.8, extrude=0.03)
+add_text(TITLE, (0.0, -0.1, 2.98), size=0.255, color=(0.96, 0.98, 1.0), emit=2.8, extrude=0.03)
 bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.05, 2.66))
 tbar = bpy.context.active_object
 tbar.scale = (2.15, 0.04, 0.035)
@@ -530,8 +530,8 @@ def set_pose(p):
     look = Vector((0.0, 0.0, 0.22)) - cam.location
     cam.rotation_euler = look.to_track_quat("-Z", "Y").to_euler()
 
-    bg_ring_1.rotation_euler = (1.35, 0.15, p * math.pi * 1.5)
-    bg_ring_2.rotation_euler = (1.15, -0.35, -p * math.pi * 2.0)
+    bg_ring_1.rotation_euler = (math.pi / 2.0 + math.sin(p * math.pi * 2.0) * 0.08, p * 0.18, 0.0)
+    bg_ring_2.rotation_euler = (math.pi / 2.0 - math.sin(p * math.pi * 2.0) * 0.10, -p * 0.22, 0.0)
 
     for i, (root, base) in enumerate(nodes):
         dz = math.sin(p * math.pi * 2.0 + i * 1.1) * 0.08
