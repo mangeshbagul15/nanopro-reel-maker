@@ -1,4 +1,4 @@
-"""
+﻿"""
 Studio SQL Interview Pack — Theory + Live Query Editor engine (V29).
 
 One dropdown entry (`v29_sql_interview_pack`) that auto-detects which of 15
@@ -375,7 +375,7 @@ Return STRICT JSON ONLY:
         try:
             from google import genai
             client = genai.Client(api_key=GEMINI_API_KEY)
-            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite"):
                 try:
                     res = client.models.generate_content(model=m, contents=prompt)
                     cand = str(getattr(res, "text", "") or "").strip()

@@ -177,7 +177,7 @@ def _scene_spec(scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> Dict
     for m in (vd.get("metrics") or vd.get("bars") or [])[:4]:
         if isinstance(m, Mapping) and m.get("value") is not None:
             try:
-                raw_metrics.append({"label": str(m.get("label") or "")[:12], "value": max(1.0, float(m.get("value"))), "unit": str(m.get("unit") or "")[:4]})
+                raw_metrics.append({"label": str(m.get("label") or "")[:12], "value": max(0.0, float(m.get("value"))), "unit": str(m.get("unit") or "")[:4]})
             except (TypeError, ValueError):
                 pass
     return {"title": title, "role": role, "blocks": blocks, "accent": accent, "secondary": sec, "metrics": raw_metrics, "idx": idx}
@@ -391,12 +391,12 @@ halo.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
 halo.data.materials.append(make_mat("HaloMat", (0.008, 0.016, 0.042), emit_strength=0.02, metallic=0.0, roughness=0.95, coat=0.0))
 
 # Giant sculpted background architectural rings kept strictly behind the cards for depth parallax
-bpy.ops.mesh.primitive_torus_add(major_radius=2.85, minor_radius=0.034, location=(0.0, 2.65, 0.30))
+bpy.ops.mesh.primitive_torus_add(major_radius=2.15, minor_radius=0.032, location=(0.0, 2.65, 0.15))
 bg_ring_1 = bpy.context.active_object
 bg_ring_1.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
 bg_ring_1.data.materials.append(make_mat("BgRing1", PALETTE[0], emit_strength=3.0, metallic=0.5, roughness=0.2))
 
-bpy.ops.mesh.primitive_torus_add(major_radius=2.25, minor_radius=0.022, location=(0.0, 3.05, 0.30))
+bpy.ops.mesh.primitive_torus_add(major_radius=1.72, minor_radius=0.022, location=(0.0, 3.05, 0.15))
 bg_ring_2 = bpy.context.active_object
 bg_ring_2.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
 bg_ring_2.data.materials.append(make_mat("BgRing2", PALETTE[1], emit_strength=2.6, metallic=0.5, roughness=0.2))
@@ -404,8 +404,8 @@ bg_ring_2.data.materials.append(make_mat("BgRing2", PALETTE[1], emit_strength=2.
 # ---------------------------------------------------------------------------
 # 2. Floating Top Title Plaque & Role Eyebrow
 # ---------------------------------------------------------------------------
-add_text(ROLE, (0.0, -0.1, 3.42), size=0.14, color=PALETTE[0], emit=3.8, extrude=0.01)
-add_text(TITLE, (0.0, -0.1, 2.98), size=0.255, color=(0.96, 0.98, 1.0), emit=2.8, extrude=0.03)
+add_text(ROLE, (0.0, -0.1, 3.24), size=0.135, color=PALETTE[0], emit=3.8, extrude=0.01)
+add_text(TITLE, (0.0, -0.1, 2.86), size=0.235, color=(0.96, 0.98, 1.0), emit=2.8, extrude=0.03)
 bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.05, 2.66))
 tbar = bpy.context.active_object
 tbar.scale = (2.15, 0.04, 0.035)
@@ -520,14 +520,14 @@ if LAYOUT == "radial_3d_flythrough":
     hub_eq = bpy.context.active_object
     hub_eq.rotation_euler = (1.18, 0.25, 0.0)
     hub_eq.data.materials.append(make_mat("HubEq", (1.0, 0.92, 0.78), emit_strength=5.2))
-    short_hub = TITLE[:14]
+    short_hub = TITLE[:18]
     # Dark obsidian plaque behind hub text so white text stays crisp over glowing sphere
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.58, 0.15))
     hub_plaque = bpy.context.active_object
-    hub_plaque.scale = (1.18, 0.06, 0.34)
+    hub_plaque.scale = (1.76, 0.06, 0.36)
     add_bevel(hub_plaque, width=0.05, segs=3)
     hub_plaque.data.materials.append(make_mat("HubPlaque", (0.02, 0.03, 0.07), emit_strength=0.08, metallic=0.3, roughness=0.28, coat=0.6))
-    add_text(short_hub, (0.0, -0.64, 0.15), size=0.175, color=(1.0, 1.0, 1.0), emit=5.2, extrude=0.015)
+    add_text(short_hub, (0.0, -0.64, 0.15), size=0.132, color=(1.0, 1.0, 1.0), emit=5.2, extrude=0.015)
 
     cnt = max(4, min(6, len(BLOCKS) if len(BLOCKS) >= 4 else 4))
     rad_x, rad_z = 1.62, 1.72
@@ -604,7 +604,7 @@ elif LAYOUT == "vs_split_3d":
 elif LAYOUT == "bar_chart_3d":
     # Real sculpted 3D rising chart pillars strictly from AI-supplied metrics
     METRICS = {metrics_lit}
-    max_m = max([m["value"] for m in METRICS] or [1.0])
+    max_m = max([m["value"] for m in METRICS] + [0.001])
     cnt = max(2, min(4, len(METRICS) if METRICS else n))
     span = 2.85
     for i in range(cnt):
@@ -612,7 +612,7 @@ elif LAYOUT == "bar_chart_3d":
         lbl = (m_item["label"] if m_item and m_item["label"] else BLOCKS[i % len(BLOCKS)])[:11]
         col = PALETTE[i % len(PALETTE)]
         x_pos = -span * 0.5 + (i / max(1, cnt - 1)) * span
-        ratio = (m_item["value"] / max_m) if m_item else ((i + 1) / (cnt + 0.5))
+        ratio = max(0.18, (m_item["value"] / max_m)) if m_item else ((i + 1) / (cnt + 0.5))
         h_val = 0.85 + ratio * 2.10
         z_center = -1.25 + h_val * 0.5
         root = bpy.data.objects.new(f"NodeRoot_{{i}}", None)

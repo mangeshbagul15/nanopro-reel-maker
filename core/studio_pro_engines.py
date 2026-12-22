@@ -1,4 +1,4 @@
-"""
+﻿"""
 Specialized 2026 Studio Visual Engines (V17, V18, V19, V21, V23, V24, V25, V26, V27, V28).
 
 All 10 Studios render crisp 2026 dark-navy animated HTML5/SVG scenes via the shared
@@ -636,7 +636,7 @@ Return STRICT JSON ONLY:
         try:
             from google import genai
             client = genai.Client(api_key=GEMINI_API_KEY)
-            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite"):
                 try:
                     res = client.models.generate_content(model=m, contents=prompt)
                     cand = str(getattr(res, "text", "") or "").strip()

@@ -1,4 +1,4 @@
-"""
+﻿"""
 Studio V33-V38 — Six 2026 Trending 3D/Isometric Tech Reel Engines
 ================================================================
 1. v33_spline_3d_world   : Pixar / Spline 3D Isometric World (3D Towers, Highway Cubes, Mascot, Sparks)
@@ -373,7 +373,7 @@ Return ONLY valid JSON:
         try:
             from google import genai
             cl = genai.Client(api_key=GEMINI_API_KEY)
-            for m in ("gemini-2.5-flash", "gemini-2.0-flash"):
+            for m in ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite"):
                 try:
                     resp = cl.models.generate_content(model=m, contents=prompt)
                     if resp and getattr(resp, "text", None):

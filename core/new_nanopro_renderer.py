@@ -6023,8 +6023,8 @@ def render_new_scene_frames(
                 print(f"[AI Cinema] Scene {scene_idx} unavailable ({_kf_src}); falling back to Studio Templates.")
         except Exception as _ac_exc:
             print(f"[AI Cinema] Scene {scene_idx} failed ({_ac_exc}); falling back to Studio Templates.")
-    if _renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema", "legacy_static"}:
-        _is_html25d = _renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema"}
+    if _renderer_mode in {"hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema", "legacy_static"}:
+        _is_html25d = _renderer_mode in {"hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema"}
     else:
         _is_html25d = (
             _visual_mode.startswith("html25d")

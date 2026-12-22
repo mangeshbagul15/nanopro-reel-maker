@@ -158,12 +158,12 @@ def _candidate(scene: Mapping[str, Any]) -> Tuple[Optional[str], str]:
     graph_kind = _relationship_graph_kind(scene)
     if graph_kind in {"star_schema", "snowflake_schema", "scd_type_1", "scd_type_2"}:
         return "dynamic_architecture_diagram", "architecture_flow"
+    if any(k in text for k in ("lineage", "trace origin", "trace every record", "origin", "tracing")):
+        return "animated_beam_flow", "lineage_flow"
     if any(k in text for k in ("cloudwatch", "monitoring", "alarm", "error rate", "latency", "throughput", "sla", "kpi")):
         return "animated_sla_gauge", "metric_bars"
     if any(k in text for k in ("governance", "security", "kms", "iam", "encryption", "bucket policy", "rbac", "compliance", "audit")):
         return "dynamic_architecture_diagram", "security_matrix"
-    if any(k in text for k in ("lineage", "trace origin", "origin", "tracing")):
-        return "animated_beam_flow", "lineage_flow"
     if any(k in text for k in ("replication", "multi-region", "failover", "disaster recovery")):
         return "dynamic_architecture_diagram", "replication_topology"
     if any(k in text for k in ("trigger", "lambda", "event stream", "file upload", "ingest", "raw data landing")):

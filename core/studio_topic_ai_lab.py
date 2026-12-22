@@ -1,4 +1,4 @@
-"""
+﻿"""
 Studio V30 — AI Topic Lab (Zero-Hardcode Full-FX Topic Engine).
 
 One dropdown entry (`v30_topic_ai_lab`) that takes WHATEVER topic/scenario the
@@ -137,7 +137,7 @@ Return STRICT JSON ONLY:
         try:
             from google import genai
             client = genai.Client(api_key=GEMINI_API_KEY)
-            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite"):
                 try:
                     res = client.models.generate_content(model=m, contents=prompt)
                     cand = str(getattr(res, "text", "") or "").strip()

@@ -780,7 +780,7 @@ def _stem(path: Any) -> str:
 
 def _normalize_ui_renderer_mode(raw: str) -> str:
     val = str(raw or "").strip().lower()
-    if val in {"radial_universe", "ai_direct_code", "living_diagram", "studio_template", "html25d", "legacy_static"}:
+    if val in {"hybrid_auto", "radial_universe", "ai_direct_code", "living_diagram", "studio_template", "html25d", "legacy_static"}:
         return val
     if val in {"html 2.5d card", "html_25d", "web_scene"}:
         return "html25d"
@@ -789,9 +789,88 @@ def _normalize_ui_renderer_mode(raw: str) -> str:
     return val
 
 
+def _wireframe_thumb_svg(layout_key: str, role: str = "content", is_blender: bool = False) -> str:
+    """Return a crisp 56x40 inline SVG mini-wireframe representing the scene's actual layout."""
+    lk = str(layout_key or "").lower()
+    accent = "#34d399" if is_blender else ("#fcd34d" if role == "hook" else ("#86efac" if role == "summary" else "#38bdf8"))
+    dim = "rgba(148,163,184,0.45)"
+    if "radial" in lk or "hub" in lk:
+        body = (
+            f'<line x1="28" y1="20" x2="12" y2="9" stroke="{accent}" stroke-width="1.3" opacity=".7"/>'
+            f'<line x1="28" y1="20" x2="44" y2="9" stroke="{accent}" stroke-width="1.3" opacity=".7"/>'
+            f'<line x1="28" y1="20" x2="12" y2="31" stroke="{accent}" stroke-width="1.3" opacity=".7"/>'
+            f'<line x1="28" y1="20" x2="44" y2="31" stroke="{accent}" stroke-width="1.3" opacity=".7"/>'
+            f'<circle cx="28" cy="20" r="6" fill="{accent}" opacity=".9"/>'
+            f'<circle cx="12" cy="9" r="3" fill="#0f172a" stroke="{accent}" stroke-width="1.2"/>'
+            f'<circle cx="44" cy="9" r="3" fill="#0f172a" stroke="{accent}" stroke-width="1.2"/>'
+            f'<circle cx="12" cy="31" r="3" fill="#0f172a" stroke="{accent}" stroke-width="1.2"/>'
+            f'<circle cx="44" cy="31" r="3" fill="#0f172a" stroke="{accent}" stroke-width="1.2"/>'
+        )
+    elif "bar" in lk or "metric" in lk or "prob" in lk or "perf" in lk:
+        body = (
+            f'<rect x="9" y="21" width="7" height="12" rx="1.5" fill="{dim}"/>'
+            f'<rect x="20" y="13" width="7" height="20" rx="1.5" fill="{accent}" opacity=".75"/>'
+            f'<rect x="31" y="7" width="7" height="26" rx="1.5" fill="{accent}"/>'
+            f'<rect x="42" y="17" width="7" height="16" rx="1.5" fill="#a78bfa" opacity=".85"/>'
+            f'<line x1="6" y1="33" x2="51" y2="33" stroke="{dim}" stroke-width="1"/>'
+        )
+    elif "vs" in lk or "compare" in lk or "lifecycle" in lk:
+        body = (
+            f'<rect x="6" y="7" width="19" height="26" rx="3" fill="#0f172a" stroke="{accent}" stroke-width="1.3"/>'
+            f'<rect x="31" y="7" width="19" height="26" rx="3" fill="#0f172a" stroke="#a78bfa" stroke-width="1.3"/>'
+            f'<circle cx="28" cy="20" r="4.5" fill="#f59e0b"/>'
+            f'<line x1="10" y1="14" x2="21" y2="14" stroke="{dim}" stroke-width="1.6"/>'
+            f'<line x1="35" y1="14" x2="46" y2="14" stroke="{dim}" stroke-width="1.6"/>'
+        )
+    elif "code" in lk or "sql" in lk or "terminal" in lk:
+        body = (
+            f'<rect x="6" y="6" width="44" height="28" rx="3" fill="#020617" stroke="{accent}" stroke-width="1.2"/>'
+            f'<circle cx="11" cy="11" r="1.4" fill="#f87171"/>'
+            f'<circle cx="16" cy="11" r="1.4" fill="#fbbf24"/>'
+            f'<circle cx="21" cy="11" r="1.4" fill="#34d399"/>'
+            f'<line x1="11" y1="18" x2="31" y2="18" stroke="{accent}" stroke-width="2" stroke-linecap="round"/>'
+            f'<line x1="11" y1="23" x2="43" y2="23" stroke="#a78bfa" stroke-width="2" stroke-linecap="round"/>'
+            f'<line x1="11" y1="28" x2="26" y2="28" stroke="{dim}" stroke-width="2" stroke-linecap="round"/>'
+        )
+    elif "stack" in lk or "security" in lk or "matrix" in lk:
+        body = (
+            f'<polygon points="28,5 48,13 28,20 8,13" fill="{accent}" opacity=".85"/>'
+            f'<polygon points="28,13 48,20 28,27 8,20" fill="#818cf8" opacity=".68"/>'
+            f'<polygon points="28,21 48,28 28,35 8,28" fill="{dim}" opacity=".65"/>'
+        )
+    elif "summary" in lk or "check" in lk or "cta" in lk:
+        body = (
+            f'<circle cx="13" cy="11" r="3" fill="{accent}"/><line x1="20" y1="11" x2="46" y2="11" stroke="{dim}" stroke-width="2.2" stroke-linecap="round"/>'
+            f'<circle cx="13" cy="20" r="3" fill="{accent}"/><line x1="20" y1="20" x2="42" y2="20" stroke="{dim}" stroke-width="2.2" stroke-linecap="round"/>'
+            f'<circle cx="13" cy="29" r="3" fill="{accent}"/><line x1="20" y1="29" x2="38" y2="29" stroke="{dim}" stroke-width="2.2" stroke-linecap="round"/>'
+        )
+    else:
+        body = (
+            f'<rect x="5" y="13" width="12" height="14" rx="2.5" fill="#0f172a" stroke="{accent}" stroke-width="1.3"/>'
+            f'<rect x="22" y="13" width="12" height="14" rx="2.5" fill="#0f172a" stroke="#a78bfa" stroke-width="1.3"/>'
+            f'<rect x="39" y="13" width="12" height="14" rx="2.5" fill="#0f172a" stroke="{accent}" stroke-width="1.3"/>'
+            f'<line x1="17" y1="20" x2="22" y2="20" stroke="{accent}" stroke-width="1.6"/>'
+            f'<line x1="34" y1="20" x2="39" y2="20" stroke="{accent}" stroke-width="1.6"/>'
+        )
+    tag = '<text x="51" y="37" text-anchor="end" font-size="6.5" fill="#34d399" font-weight="800">3D</text>' if is_blender else ""
+    return f'<svg width="56" height="40" viewBox="0 0 56 40" xmlns="http://www.w3.org/2000/svg">{body}{tag}</svg>'
+
+
 def _renderer_mode_meta(mode_key: str, use_blender: bool = False) -> Tuple[str, str, str]:
     """Return (label, subtitle, camera_system) matching the exact real renderer."""
     mk = _normalize_ui_renderer_mode(mode_key)
+    if mk == "hybrid_auto":
+        if use_blender:
+            return (
+                "🔥 Hybrid Auto-Director (Best Engine Per Scene)",
+                "Blender 5.3.1 EEVEE (Hook/Outro/Metrics/VS/Security) + Radial Universe + Living Vector Diagrams",
+                "Auto-Routed: 8 Blender 3D Moves + Ref5 Flythrough + 2.5D Focus",
+            )
+        return (
+            "🔥 Hybrid Auto-Director (Best Engine Per Scene)",
+            "Radial Universe (Hook/Lineage/Summary) + Living Vector Diagrams + Studio Templates",
+            "Auto-Routed: Ref5 Dolly/Zoom/Pan + 2.5D Focus",
+        )
     if use_blender:
         return (
             "🧊 Blender 5.3.1 EEVEE (3D Local)",
@@ -953,10 +1032,37 @@ def storyboard_html(
         _narr = esc(trunc(r.get("narration"), 160)).replace("\n", " ")
 
         # Resolve the REAL engine, layout & camera move that will execute for this scene
-        _sc_mode = _normalize_ui_renderer_mode(active_mode or str(r.get("studio_renderer_mode") or ""))
-        _sc_bl = bool(use_blender_3d) or bool(r.get("use_blender_3d"))
-        _bl_layout = str(r.get("blender_layout") or "").strip()
-        _bl_cam = str(r.get("blender_camera") or "").strip()
+        _raw_req_mode = _normalize_ui_renderer_mode(active_mode or str(r.get("studio_renderer_mode") or ""))
+        _hybrid_reason = str(r.get("hybrid_route_reason") or "").strip()
+        if _raw_req_mode == "hybrid_auto":
+            try:
+                from core.hybrid_director import choose_hybrid_scene_route
+
+                _hr_ui = choose_hybrid_scene_route(
+                    {"title": r.get("title"), "role": role, "visual_data": r},
+                    idx_0, max(1, total_rows), blender_connected=bool(use_blender_3d),
+                )
+                _sc_mode = _hr_ui["mode"]
+                _sc_bl = bool(_hr_ui["use_blender_3d"])
+                _bl_layout = _hr_ui["blender_layout"] or str(r.get("blender_layout") or "").strip()
+                _bl_cam = _hr_ui["blender_camera"] or str(r.get("blender_camera") or "").strip()
+                _diag_mode = _hr_ui["diagram_mode"] or str(r.get("diagram_mode") or "").strip()
+                _tpl_name = _hr_ui["template_name"] or str(r.get("template_name") or "").strip()
+                _hybrid_reason = _hr_ui["reason"]
+            except Exception:
+                _sc_mode = str(r.get("studio_renderer_mode") or "radial_universe")
+                _sc_bl = bool(use_blender_3d) or bool(r.get("use_blender_3d"))
+                _bl_layout = str(r.get("blender_layout") or "").strip()
+                _bl_cam = str(r.get("blender_camera") or "").strip()
+                _diag_mode = str(r.get("diagram_mode") or "").strip()
+                _tpl_name = str(r.get("template_name") or "").strip()
+        else:
+            _sc_mode = _raw_req_mode
+            _sc_bl = bool(use_blender_3d) or bool(r.get("use_blender_3d"))
+            _bl_layout = str(r.get("blender_layout") or "").strip()
+            _bl_cam = str(r.get("blender_camera") or "").strip()
+            _diag_mode = str(r.get("diagram_mode") or "").strip()
+            _tpl_name = str(r.get("template_name") or "").strip()
         if _sc_bl and (not _bl_layout or not _bl_cam):
             try:
                 from core.blender_engine import choose_blender_camera_move, choose_blender_layout
@@ -968,7 +1074,6 @@ def storyboard_html(
                 _bl_layout = _bl_layout or "radial_3d_flythrough"
                 _bl_cam = _bl_cam or "fly_through_tunnel"
 
-        _tpl_name = str(r.get("template_name") or "").strip()
         if _sc_mode == "studio_template" and not _tpl_name:
             try:
                 from core.studio_templates import choose_studio_template
@@ -977,7 +1082,6 @@ def storyboard_html(
             except Exception:
                 _tpl_name = "pipeline_flow"
 
-        _diag_mode = str(r.get("diagram_mode") or "").strip()
         if _sc_mode == "living_diagram" and not _diag_mode:
             try:
                 from core.living_diagram_engine import _extract_actors_and_edges, _extract_code, _extract_metrics, _pick_mode
@@ -1077,6 +1181,7 @@ def storyboard_html(
             + _pill(f"INTENT: {_intent}", "rgba(59,130,246,0.16)", "#93c5fd", "rgba(59,130,246,0.35)")
             + (_pill(f"GRAMMAR: {_grammar}", "rgba(139,92,246,0.16)", "#c4b5fd", "rgba(139,92,246,0.35)") if _grammar else "")
             + _pill(f"LAYOUT: {_active_layout_txt}", "rgba(14,165,233,0.14)", "#7dd3fc", "rgba(14,165,233,0.32)")
+            + (_pill(f"🔥 {_hybrid_reason}", "rgba(251,146,60,0.16)", "#fdba74", "rgba(251,146,60,0.38)") if _hybrid_reason else "")
             + _pill(f"CAM: {_active_cam_txt}", "rgba(16,185,129,0.14)", "#6ee7b7", "rgba(16,185,129,0.32)")
             + "</div>"
         )
@@ -1165,9 +1270,10 @@ def storyboard_html(
             + '</div>'
         )
 
+        _thumb_svg = _wireframe_thumb_svg(_active_layout_txt + " " + _grammar, role=role, is_blender=_sc_bl)
         out.append(
             f'<div class="np-scene">\n'
-            f'<div class="np-thumb">{ico}</div>\n'
+            f'<div class="np-thumb" style="padding:2px">{_thumb_svg}</div>\n'
             f'<div class="np-scene-info">\n'
             f'<div class="np-scene-title">SCENE {esc(r.get("scene_id"))} ({fmt(r.get("start_time"))}-{fmt(end)}s): {_title} '
             f'<span class="np-role np-role-{esc(role)}">{esc(role)}</span></div>\n'
@@ -1176,10 +1282,6 @@ def storyboard_html(
             f'{_card_model_line}'
             f'{visual_plan_line}'
             f'{repo_line}'
-            f'<div class="np-scene-meta"><span class="np-k">⚙ {esc(r.get("engine"))}</span> '
-            f'<span class="np-k">▦ {esc(r.get("visual_type"))}</span> '
-            f'<span class="np-k">♪ {esc(r.get("sfx_cue"))}</span> '
-            f'<span class="np-k">◈ {len(r.get("icons") or [])} icons</span></div>\n'
             f'</div>\n</div>'
         )
     out.append("</div>")
@@ -2375,7 +2477,7 @@ def _timeline_renderer_mode(tl: Optional[Dict[str, Any]]) -> str:
         return "legacy_static"
     meta = tl.get("meta_director") if isinstance(tl.get("meta_director"), dict) else {}
     recorded = str(meta.get("studio_renderer_mode") or tl.get("studio_renderer_mode") or "").strip().lower()
-    if recorded in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema", "legacy_static"}:
+    if recorded in {"hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema", "legacy_static"}:
         return recorded
     for scene in tl.get("scenes") or []:
         if not isinstance(scene, dict):
@@ -2840,16 +2942,17 @@ _need_auto_refresh = False
 reroll_requested = bool(st.session_state.pop("np_reroll_requested", False))
 html25d_pending = bool(st.session_state.pop("np_html25d_pending", False))
 _saved_renderer_mode = _timeline_renderer_mode(st.session_state.get("timeline"))
-_selected_vm = str(st.session_state.get("np_ctr_vm_sel") or "radial_universe")
+_selected_vm = str(st.session_state.get("np_ctr_vm_sel") or "hybrid_auto")
+_use_hybrid_auto = _selected_vm == "hybrid_auto"
 _use_radial_universe = _selected_vm == "radial_universe"
 _use_ai_direct_code = _selected_vm == "ai_direct_code"
 _use_living_diagram = _selected_vm == "living_diagram"
-_use_studio_templates = _selected_vm in {"studio_template", "living_diagram", "ai_direct_code", "radial_universe"}
+_use_studio_templates = _selected_vm in {"hybrid_auto", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"}
 _use_ai_cinema = False
 _html25d_requested = bool(
     html25d_pending
-    or _selected_vm in {"HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"}
-    or (not generate_clicked and not html25d_pending and _saved_renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"})
+    or _selected_vm in {"hybrid_auto", "HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"}
+    or (not generate_clicked and not html25d_pending and _saved_renderer_mode in {"hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"})
 )
 _is_html25d_active = _html25d_requested
 
@@ -2910,14 +3013,21 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
                 speech_rate_pct=int(voice_rate_pct or 0),
             )
             _target_mode = (
-                "radial_universe" if _use_radial_universe
+                "hybrid_auto" if _use_hybrid_auto
+                else ("radial_universe" if _use_radial_universe
                 else ("ai_direct_code" if _use_ai_direct_code
                 else ("living_diagram" if _use_living_diagram
-                else ("studio_template" if _use_studio_templates else ("html25d" if _html25d_requested else "legacy_static"))))
+                else ("studio_template" if _use_studio_templates else ("html25d" if _html25d_requested else "legacy_static")))))
             )
             tl.setdefault("meta_director", {})["studio_renderer_mode"] = _target_mode
             tl["studio_renderer_mode"] = _target_mode
-            if _use_studio_templates or _use_ai_cinema:
+            if _use_hybrid_auto:
+                from core.hybrid_director import apply_hybrid_routes
+                apply_hybrid_routes(tl, blender_connected=bool(use_blender_3d and _bl_connected))
+                for _tsc in tl.get("scenes") or []:
+                    _tsc["topic"] = topic.strip()
+                tl["storyboard"] = scene_storyboard(tl)
+            elif _use_studio_templates or _use_ai_cinema:
                 for _tsc in tl.get("scenes") or []:
                     _tsc["studio_renderer_mode"] = _target_mode
                     _tsc.setdefault("visual_data", {})["studio_renderer_mode"] = _target_mode
@@ -3085,41 +3195,45 @@ with center:
         # -----------------------------------------------------------------------
         # ▦ Visual Model for Hero Card  — inside AI Storyboard tab
         # -----------------------------------------------------------------------
-        _ctr_vm_options = ["hero_card", "HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"]
+        _ctr_vm_options = ["hero_card", "HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "hybrid_auto"]
         _ctr_vm_labels  = {
             "hero_card":       "hero_card (Legacy Static)",
             "HTML 2.5D Card":  "HTML 2.5D Card (Legacy 45 Engines)",
             "studio_template": "Studio Templates (Kinetic Cards)",
             "living_diagram":  "Living Vector Diagrams (Studio 2.5D)",
             "ai_direct_code":  "AI Direct Code (Groq 120B Custom Code)",
-            "radial_universe": "Radial Camera Universe (Ref5 Mind-Map Flythrough) [DEFAULT]",
+            "radial_universe": "Radial Camera Universe (Ref5 Mind-Map Flythrough)",
+            "hybrid_auto":     "🔥 Hybrid Auto-Director (Best Engine Per Scene) [DEFAULT]",
         }
         _ctr_vm_sel = st.selectbox(
             "▦ Visual Model for Hero Card",
             _ctr_vm_options,
             format_func=lambda k: _ctr_vm_labels.get(k, k),
-            index=5,
+            index=6,
             key="np_ctr_vm_sel",
         )
         # Save index so selection persists across reruns
 
-        if _ctr_vm_sel in {"HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"} and not timeline:
+        if _ctr_vm_sel in {"hybrid_auto", "HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"} and not timeline:
+            _w_lbl, _w_desc, _w_cam = _renderer_mode_meta(_ctr_vm_sel, use_blender=bool(use_blender_3d and _bl_connected))
             st.markdown(
-                """<div style="padding:28px 26px;border-radius:18px;border:1px solid rgba(56,189,248,0.28);
+                f"""<div style="padding:26px 26px;border-radius:18px;border:1px solid rgba(56,189,248,0.28);
                 background:linear-gradient(145deg,rgba(15,23,42,0.92),rgba(8,12,24,0.96));margin:8px 0 14px;">
-                <div style="font-size:20px;font-weight:800;color:#eaf2ff;margin-bottom:8px;">
+                <div style="font-size:20px;font-weight:800;color:#eaf2ff;margin-bottom:6px;">
                 🎬 Welcome to NanoPro Studio</div>
+                <div style="font-size:12px;color:#7dd3fc;margin-bottom:10px;">
+                <b>{esc(_w_lbl)}</b> · {esc(_w_desc)} · 🎥 {esc(_w_cam)}</div>
                 <div style="font-size:13.5px;color:#9fb2cc;line-height:1.6;">
                 1️⃣ डाव्या बाजूला <b>Enter Topic / Scenario</b> टाका (किंवा <b>1-Click Creator Hook Starter</b> निवडा).<br/>
-                2️⃣ खालील <b>Generate / Repair HTML 2.5D Blueprint</b> (किंवा डाव्या बाजूचे <b>Generate AI Video Blueprint</b>) क्लिक करा.<br/>
-                3️⃣ सर्व 45 engine tabs व preview पाहून <b>RENDER FINAL 9:16 REEL (.MP4)</b> वर क्लिक करा.
+                2️⃣ खालील <b>Generate Blueprint ({esc(_w_lbl)})</b> क्लिक करा.<br/>
+                3️⃣ Storyboard व 1-Click Scene Preview पाहून <b>RENDER FINAL 9:16 REEL (.MP4)</b> वर क्लिक करा.
                 </div></div>""",
                 unsafe_allow_html=True,
             )
             _hc1, _hc2 = st.columns([2.2, 1.0])
             with _hc1:
                 if st.button(
-                    "⚡ Generate / Repair HTML 2.5D Blueprint",
+                    f"⚡ Generate Blueprint ({_ctr_vm_sel.replace('_', ' ').title()})",
                     type="primary",
                     use_container_width=True,
                     key="np_gen_html25d_bp_home",
@@ -3146,7 +3260,7 @@ with center:
                             st.session_state[_topic_key()] = str(_cp["topic"])
                             st.session_state["np_topic"] = str(_cp["topic"])
                         st.rerun()
-        elif _ctr_vm_sel in {"HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"}:
+        elif _ctr_vm_sel in {"hybrid_auto", "HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"}:
             _act_lbl, _act_desc, _act_cam = _renderer_mode_meta(_ctr_vm_sel, use_blender=bool(use_blender_3d and _bl_connected))
             st.caption(f"🟢 Active: **{_act_lbl}** — {_act_desc} · 🎥 {_act_cam}")
 
@@ -3976,7 +4090,7 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
                     "Missing scenes साठी blueprint regenerate करा; प्रत्येक scene ला HTML + CSS + SVG लागेल:"
                 )
                 if st.button(
-                    "⚡ Generate / Repair HTML 2.5D Blueprint",
+                    f"⚡ Generate / Repair Blueprint ({_ctr_vm_sel.replace('_', ' ').title()})",
                     type="primary",
                     use_container_width=True,
                     key="np_gen_html25d_bp",
@@ -3992,7 +4106,7 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
                     "**Render Final 9:16 Reel** button दाबा → Playwright ने frames render होतील."
                 )
                 if st.button(
-                    "🔄 Re-Generate HTML 2.5D Blueprint (New AI Cards)",
+                    f"🔄 Re-Generate Blueprint ({_ctr_vm_sel.replace('_', ' ').title()})",
                     use_container_width=True,
                     key="np_regen_html25d_bp",
                 ):
@@ -4008,6 +4122,77 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
         _active_bl_flag = bool(use_blender_3d and _bl_connected)
         st.markdown(selected_assets_html(timeline, active_mode=_ctr_vm_sel, use_blender_3d=_active_bl_flag), unsafe_allow_html=True)
         st.markdown(storyboard_html(rows, active_mode=_ctr_vm_sel, use_blender_3d=_active_bl_flag, topic=str(topic or "")), unsafe_allow_html=True)
+        if isinstance(timeline, dict) and (timeline.get("scenes") or []):
+            with st.expander("🎬 1-Click Single Scene Frame Preview (Test Before Full Render)", expanded=False):
+                _pv_scenes = list(timeline.get("scenes") or [])
+                _pc1, _pc2 = st.columns([2.4, 1.0])
+                with _pc1:
+                    _pv_idx = st.selectbox(
+                        "Choose Scene to Preview",
+                        list(range(len(_pv_scenes))),
+                        format_func=lambda i: f"Scene {i + 1}: {(_pv_scenes[i].get('visual_data') or {}).get('title') or _pv_scenes[i].get('title') or 'Untitled'}",
+                        key="np_single_pv_idx",
+                    )
+                with _pc2:
+                    st.write("")
+                    _do_pv = st.button("📸 Preview Frame", use_container_width=True, key="np_single_pv_btn")
+                if _do_pv:
+                    with st.spinner(f"Rendering real Scene {_pv_idx + 1} preview frame..."):
+                        try:
+                            _pv_sc = dict(_pv_scenes[_pv_idx])
+                            _pv_sc["topic"] = str(topic or timeline.get("topic") or "")
+                            _pv_sc["_all_scenes"] = _pv_scenes
+                            _pv_bl = False
+                            if _ctr_vm_sel == "hybrid_auto":
+                                from core.hybrid_director import choose_hybrid_scene_route
+                                _hr_pv = choose_hybrid_scene_route(_pv_sc, _pv_idx, len(_pv_scenes), blender_connected=_active_bl_flag)
+                                _pv_mode = _hr_pv["mode"]
+                                _pv_bl = bool(_hr_pv["use_blender_3d"])
+                                _pv_sc["studio_renderer_mode"] = _pv_mode
+                                if _hr_pv["blender_layout"]:
+                                    _pv_sc["blender_layout"] = _hr_pv["blender_layout"]
+                                if _hr_pv["blender_camera"]:
+                                    _pv_sc["blender_camera"] = _hr_pv["blender_camera"]
+                            else:
+                                _pv_mode = _normalize_ui_renderer_mode(_ctr_vm_sel)
+                                _pv_bl = _active_bl_flag
+                                _pv_sc["studio_renderer_mode"] = _pv_mode
+                            _pv_out = OUTPUT_DIR / f"single_preview_s{_pv_idx + 1}.jpg"
+                            if _pv_bl and _bl_connected:
+                                from core.blender_engine import generate_local_blender_script, render_blender_preview_frame
+                                _bl_script = generate_local_blender_script(_pv_sc, topic=_pv_sc["topic"], idx=_pv_idx)
+                                _pv_res = render_blender_preview_frame(_bl_script, width=480, height=854, progress_p=0.72)
+                                if not _pv_res.get("ok"):
+                                    raise RuntimeError(_pv_res.get("error") or "Blender preview failed")
+                                st.session_state["np_single_pv_path"] = str(_pv_res["path"])
+                                st.session_state["np_single_pv_lbl"] = f"Scene {_pv_idx + 1} · Blender 5.3.1 EEVEE ({_pv_sc.get('blender_layout') or 'auto'} / {_pv_sc.get('blender_camera') or 'auto'})"
+                            else:
+                                from core.radial_canvas_engine import build_radial_universe_html
+                                from core.living_diagram_engine import build_living_diagram_html
+                                from core.studio_templates import build_studio_template_html
+                                from playwright.sync_api import sync_playwright
+                                if _pv_mode == "radial_universe":
+                                    _pv_html = build_radial_universe_html(topic=_pv_sc["topic"], scenes=_pv_scenes, active_scene_idx=_pv_idx + 1, width=540, height=960)
+                                elif _pv_mode == "living_diagram":
+                                    _pv_html = build_living_diagram_html(_pv_sc, scene_idx=_pv_idx + 1, total_scenes=len(_pv_scenes), width=540, height=960, topic=_pv_sc["topic"])
+                                else:
+                                    _pv_html = build_studio_template_html(_pv_sc, scene_idx=_pv_idx + 1, total_scenes=len(_pv_scenes), width=540, height=960, topic=_pv_sc["topic"])
+                                with sync_playwright() as _pw:
+                                    _br = _pw.chromium.launch()
+                                    _pg = _br.new_page(viewport={"width": 540, "height": 960})
+                                    _pg.set_content(_pv_html)
+                                    _pg.wait_for_timeout(350)
+                                    _pg.evaluate("() => { if (window.__setStudioProgress) window.__setStudioProgress(0.72); if (window.__setRadialProgress) window.__setRadialProgress(0.72); }")
+                                    _pg.wait_for_timeout(120)
+                                    _pg.screenshot(path=str(_pv_out), type="jpeg", quality=88)
+                                    _br.close()
+                                st.session_state["np_single_pv_path"] = str(_pv_out)
+                                st.session_state["np_single_pv_lbl"] = f"Scene {_pv_idx + 1} · {_pv_mode} (Playwright Frame)"
+                        except Exception as _pv_exc:
+                            st.error(f"Preview failed: {_pv_exc}")
+                _pv_saved = str(st.session_state.get("np_single_pv_path") or "")
+                if _pv_saved and Path(_pv_saved).exists():
+                    st.image(_pv_saved, caption=str(st.session_state.get("np_single_pv_lbl") or ""), width=300)
         st.markdown(timeline_html(rows), unsafe_allow_html=True)
         _tl_scenes = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
         if isinstance(_tl_scenes, list) and _tl_scenes:

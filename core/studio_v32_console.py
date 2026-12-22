@@ -1,4 +1,4 @@
-"""
+﻿"""
 Studio V32 — Official Console & Product Walkthrough Simulator (Platform-Native Fidelity).
 
 Unlike generic dark wireframe boxes, Studio V32 renders EACH official cloud/data portal
@@ -1033,7 +1033,7 @@ Return STRICT JSON:
         try:
             from google import genai
             client = genai.Client(api_key=GEMINI_API_KEY)
-            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+            for m in ("gemini-3-flash-preview", "gemini-3.5-flash-lite"):
                 try:
                     res = client.models.generate_content(model=m, contents=prompt)
                     cand = str(getattr(res, "text", "") or "").strip()

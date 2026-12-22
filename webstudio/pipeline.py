@@ -390,7 +390,7 @@ def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
         sc_mode = str(
             sc.get("studio_renderer_mode")
             or vd.get("studio_renderer_mode")
-            or global_mode
+            or ("" if global_mode == "hybrid_auto" else global_mode)
             or ""
         ).strip().lower()
         use_bl = bool(
@@ -399,18 +399,38 @@ def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
             or hcd.get("use_blender_3d")
             or "blender_py" in (hcd.get("active_engines") or [])
         )
+        hybrid_reason = str(sc.get("hybrid_route_reason") or vd.get("hybrid_route_reason") or "")
+        bl_layout = str(sc.get("blender_layout") or vd.get("blender_layout") or "")
+        bl_camera = str(sc.get("blender_camera") or vd.get("blender_camera") or "")
+        if global_mode == "hybrid_auto" and (not sc_mode or not hybrid_reason):
+            try:
+                from core.blender_engine import detect_blender as _det_bl_sb
+                from core.hybrid_director import choose_hybrid_scene_route
+
+                _bl_avail_sb = bool(
+                    meta_dir.get("hybrid_blender_connected")
+                    if "hybrid_blender_connected" in meta_dir
+                    else _det_bl_sb().get("available")
+                )
+                _hr = choose_hybrid_scene_route(sc, idx - 1, max(1, total), blender_connected=_bl_avail_sb)
+                sc_mode = _hr["mode"]
+                use_bl = bool(_hr["use_blender_3d"])
+                bl_layout = _hr["blender_layout"] or bl_layout
+                bl_camera = _hr["blender_camera"] or bl_camera
+                hybrid_reason = _hr["reason"]
+            except Exception:
+                pass
         has_ai_html = bool(
             str(vd.get("html") or vd.get("web_code") or hcd.get("html") or "").strip()
         )
-        bl_layout = ""
-        bl_camera = ""
-        try:
-            from core.blender_engine import choose_blender_camera_move, choose_blender_layout
+        if not bl_layout or not bl_camera:
+            try:
+                from core.blender_engine import choose_blender_camera_move, choose_blender_layout
 
-            bl_layout = choose_blender_layout(sc, idx - 1)
-            bl_camera = choose_blender_camera_move(sc, idx - 1)
-        except Exception:
-            pass
+                bl_layout = bl_layout or choose_blender_layout(sc, idx - 1)
+                bl_camera = bl_camera or choose_blender_camera_move(sc, idx - 1)
+            except Exception:
+                pass
         tpl_name = ""
         try:
             from core.studio_templates import choose_studio_template
@@ -455,6 +475,7 @@ def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "narration": str(sc.get("narration") or ""),
                 "engine": str(sc.get("routed_engine") or timeline.get("engine") or "Auto (Topic-Matched)"),
                 "studio_renderer_mode": sc_mode,
+                "hybrid_route_reason": hybrid_reason,
                 "use_blender_3d": use_bl,
                 "blender_layout": bl_layout,
                 "blender_camera": bl_camera,
@@ -637,7 +658,24 @@ def _render_reel_impl(
         raise ValueError("No scenes found in the blueprint. Generate a blueprint first.")
     meta_director = timeline.get("meta_director") if isinstance(timeline.get("meta_director"), dict) else {}
     renderer_mode = str(timeline.get("studio_renderer_mode") or meta_director.get("studio_renderer_mode") or "").strip().lower()
-    if renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema", "legacy_static"}:
+    if renderer_mode == "hybrid_auto":
+        try:
+            from core.blender_engine import detect_blender as _det_bl_pipe
+            from core.hybrid_director import apply_hybrid_routes
+
+            _bl_live_ok = bool(_det_bl_pipe().get("available"))
+            _tl_hybrid = {"scenes": scenes, "meta_director": dict(meta_director), "topic": str(timeline.get("topic") or "")}
+            apply_hybrid_routes(_tl_hybrid, blender_connected=_bl_live_ok)
+            scenes = _tl_hybrid["scenes"]
+        except Exception as _hy_exc:
+            print(f"[HybridDirector] routing warning ({_hy_exc}); falling back to radial_universe")
+            for scene in scenes:
+                scene.setdefault("studio_renderer_mode", "radial_universe")
+        for scene in scenes:
+            if str(scene.get("studio_renderer_mode") or "") == "radial_universe":
+                scene["_all_scenes"] = scenes
+                scene["topic"] = str(timeline.get("topic") or "")
+    elif renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema", "legacy_static"}:
         for scene in scenes:
             scene["studio_renderer_mode"] = renderer_mode
             if renderer_mode == "radial_universe":
@@ -944,7 +982,7 @@ def _render_reel_impl(
         except RenderCancelled:
             raise
         except Exception as exc:  # noqa: BLE001 - preserve legacy recovery only
-            if renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema"}:
+            if renderer_mode in {"hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema"}:
                 raise RuntimeError(
                     f"HTML 2.5D scene {idx + 1} failed; no legacy fallback was used: {exc}"
                 ) from exc
@@ -989,7 +1027,7 @@ def _render_reel_impl(
     # HTML 2.5D scenes share a deterministic Playwright timeline; preserve
     # storyboard order and avoid concurrent browser captures. Legacy rendering
     # keeps its existing bounded parallelism.
-    workers = 1 if renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema"} else _scene_render_worker_count(total_scenes)
+    workers = 1 if renderer_mode in {"hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema"} else _scene_render_worker_count(total_scenes)
     if workers > 1:
         done_count = 0
         with ThreadPoolExecutor(max_workers=workers) as pool:
