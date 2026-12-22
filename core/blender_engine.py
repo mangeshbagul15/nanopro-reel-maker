@@ -157,16 +157,23 @@ def _scene_spec(scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> Dict
     blocks = blocks[:4]
     while len(blocks) < 3:
         blocks.append(["Input", "Core", "Output"][len(blocks)])
-    domain = str(vd.get("domain") or topic).lower()
+    domain = (str(vd.get("domain") or "") + " " + str(topic or "") + " " + title).lower()
     accent = str(vd.get("accent") or "").strip()
     if not re.match(r"^#[0-9a-fA-F]{6}$", accent):
-        accent = (
-            "#38bdf8" if any(k in domain for k in ("data", "sql", "kafka", "spark", "snowflake", "etl", "warehouse"))
-            else "#a855f7" if any(k in domain for k in ("ai", "ml", "llm", "rag", "vector", "agent"))
-            else "#34d399" if any(k in domain for k in ("security", "auth", "pii", "encrypt", "audit"))
-            else "#60a5fa"
-        )
-    sec = "#a855f7" if accent == "#38bdf8" else "#38bdf8"
+        if any(k in domain for k in ("bank", "rbi", "pii", "audit", "compliance", "encrypt", "finance", "fintech")):
+            accent, sec = "#10b981", "#fbbf24"
+        elif any(k in domain for k in ("docker", "kubernetes", "k8s", "linux", "ci/cd", "cicd", "github", "devops", "bash")):
+            accent, sec = "#22c55e", "#a3e635"
+        elif any(k in domain for k in ("s3", "iceberg", "parquet", "bronze", "silver", "gold", "lakehouse", "aws")):
+            accent, sec = "#f97316", "#0ea5e9"
+        elif any(k in domain for k in ("sql", "postgres", "snowflake", "query", "schema", "database", "dbt", "airflow")):
+            accent, sec = "#38bdf8", "#facc15"
+        elif any(k in domain for k in ("ai", "ml", "llm", "rag", "agent", "claude", "gpt", "prompt")):
+            accent, sec = "#fb7185", "#fbbf24"
+        else:
+            accent, sec = "#60a5fa", "#a78bfa"
+    else:
+        sec = "#a855f7" if accent.lower() == "#38bdf8" else "#facc15" if accent.lower() == "#10b981" else "#38bdf8"
     return {"title": title, "role": role, "blocks": blocks, "accent": accent, "secondary": sec, "idx": idx}
 
 

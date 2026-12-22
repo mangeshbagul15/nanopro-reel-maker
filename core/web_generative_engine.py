@@ -2037,8 +2037,9 @@ def render_web_generative_frames(
     fallback_html = _build_default_webgl_html(
         scene, world, canvas_w, canvas_h, watermark, scene_idx=scene_idx, total_scenes=total_scenes
     )
+    _srm = str(scene.get("studio_renderer_mode") or visual_data.get("studio_renderer_mode") or "").strip().lower()
     _use_studio_tpl = (
-        str(scene.get("studio_renderer_mode") or "").strip().lower() == "studio_template"
+        _srm == "studio_template"
         or _is_sparse_ai_html
         or (_is_html25d and not raw_html)
         or (not raw_html)
@@ -2049,7 +2050,7 @@ def render_web_generative_frames(
             fallback_html = build_studio_template_html(
                 scene, scene_idx=scene_idx, total_scenes=total_scenes,
                 width=canvas_w, height=canvas_h, watermark=watermark,
-                topic=topic_seed,
+                topic=str(scene.get("topic") or visual_data.get("topic") or topic_seed),
             )
             raw_html = ""
         except Exception as _tpl_exc:
