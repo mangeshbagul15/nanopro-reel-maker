@@ -2038,11 +2038,20 @@ def render_web_generative_frames(
         scene, world, canvas_w, canvas_h, watermark, scene_idx=scene_idx, total_scenes=total_scenes
     )
     _srm = str(scene.get("studio_renderer_mode") or visual_data.get("studio_renderer_mode") or "").strip().lower()
+    if _srm == "living_diagram":
+        try:
+            from core.living_diagram_engine import build_living_diagram_html
+            fallback_html = build_living_diagram_html(
+                scene, scene_idx=scene_idx, total_scenes=total_scenes,
+                width=canvas_w, height=canvas_h, watermark=watermark,
+                topic=str(scene.get("topic") or visual_data.get("topic") or topic_seed),
+            )
+            raw_html = ""
+        except Exception as _ld_exc:
+            print(f"[LivingDiagram] skipped ({_ld_exc})")
     _use_studio_tpl = (
         _srm == "studio_template"
-        or _is_sparse_ai_html
-        or (_is_html25d and not raw_html)
-        or (not raw_html)
+        or (_srm != "living_diagram" and (_is_sparse_ai_html or (_is_html25d and not raw_html) or (not raw_html)))
     )
     if _use_studio_tpl:
         try:
