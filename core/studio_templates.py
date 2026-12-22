@@ -433,9 +433,19 @@ def build_studio_template_html(
   .bar-row {{ display:flex; flex-direction:column; gap:12px; }}
   .bar-meta {{ display:flex; justify-content:space-between; align-items:baseline; }}
   .bar-lbl {{ font-size:33px; font-weight:800; color:var(--text); }}
-  .bar-val {{ font-size:36px; font-weight:900; color:var(--p); }}
+  .bar-val {{ font-size:36px; font-weight:900; color:var(--p); font-variant-numeric:tabular-nums; }}
   .bar-track {{ width:100%; height:36px; border-radius:var(--r); background:rgba(128,128,128,0.20); overflow:hidden; }}
   .bar-fill {{ height:100%; width:0%; border-radius:var(--r); background:linear-gradient(90deg, var(--p), var(--s)); }}
+  .win-tag {{
+    display:inline-block; margin-left:12px; padding:3px 12px; border-radius:999px;
+    background:var(--p); color:#fff; font-size:18px; font-weight:900; vertical-align:middle;
+    opacity:0; transform:scale(0.5);
+  }}
+  .exec-toast {{
+    margin-top:20px; align-self:flex-start; padding:12px 24px; border-radius:var(--r);
+    background:#10b981; color:#042016; font-size:24px; font-weight:900;
+    opacity:0; transform:translateY(16px) scale(0.92);
+  }}
 
   .pipe-wrap {{ display:flex; flex-direction:column; align-items:stretch; }}
   .pipe-node {{ display:flex; align-items:center; gap:24px; padding:26px 32px; }}
@@ -445,8 +455,8 @@ def build_studio_template_html(
   }}
   .pipe-txt {{ font-size:36px; font-weight:800; color:var(--text); }}
   .pipe-conn {{ height:44px; display:flex; justify-content:center; align-items:center; }}
-  .pipe-line {{ width:6px; height:100%; background:linear-gradient(180deg, var(--p), var(--s)); position:relative; }}
-  .pipe-dot {{ position:absolute; left:50%; transform:translateX(-50%); width:18px; height:18px; border-radius:50%; background:var(--p); }}
+  .pipe-line {{ width:6px; height:100%; background:linear-gradient(180deg, var(--p), var(--s)); position:relative; transform-origin:top center; transform:scaleY(0); }}
+  .pipe-dot {{ position:absolute; left:50%; transform:translateX(-50%); width:18px; height:18px; border-radius:50%; background:var(--p); box-shadow:0 0 18px var(--p); opacity:0; }}
 
   .kpi-grid {{ display:grid; grid-template-columns:1fr 1fr; gap:22px; }}
   .kpi-tile {{ padding:34px 28px; min-height:240px; display:flex; flex-direction:column; justify-content:space-between; }}
@@ -498,8 +508,12 @@ const body = document.getElementById('body');
 const chipRow = document.getElementById('chipRow');
 const items = [];
 const bars = [];
+const lines = [];
 const dots = [];
 let termEl = null;
+let execToast = null;
+let vsBadge = null;
+let vsCards = [];
 let fullCode = '';
 
 function addChip(txt) {{
@@ -528,28 +542,36 @@ if (P.tpl === 'hook_hero') {{
     el.style.setProperty('--c', colors[i]);
     const sub = P.blocks[i + 2] || (i === 0 ? 'Fast & Managed' : 'Custom & Tuned');
     el.innerHTML = `<div class="vs-tag">PATH ${{i+1}}</div><div class="vs-name">${{b}}</div><div class="vs-pill">${{sub}}</div>`;
-    wrap.appendChild(el); items.push(el);
+    wrap.appendChild(el); items.push(el); vsCards.push(el);
   }});
   body.appendChild(wrap);
-  const vsb = document.createElement('div'); vsb.className = 'vs-badge'; vsb.textContent = 'COMPARE';
-  body.appendChild(vsb); items.push(vsb);
+  const vsb = document.createElement('div'); vsb.className = 'vs-badge'; vsb.textContent = 'VS';
+  body.appendChild(vsb); vsBadge = vsb;
 }} else if (P.tpl === 'code_terminal') {{
   const t = document.createElement('div'); t.className = 'term';
   t.innerHTML = `<div class="term-bar"><span class="tl" style="background:#fb7185"></span><span class="tl" style="background:#fbbf24"></span><span class="tl" style="background:#34d399"></span><span class="term-title">run_pipeline.py</span></div><div class="term-body" id="termBody"></div>`;
   body.appendChild(t); items.push(t);
   termEl = t.querySelector('#termBody');
   fullCode = P.code || P.blocks.map((b, i) => `# Step ${{i+1}}: ${{b}}`).join('\\n');
+  execToast = document.createElement('div'); execToast.className = 'exec-toast'; execToast.textContent = '✓ Executed cleanly · Zero errors';
+  body.appendChild(execToast);
   P.blocks.slice(0, 3).forEach(addChip);
 }} else if (P.tpl === 'metric_bars') {{
   const card = document.createElement('div'); card.className = 'card chart-card';
   const maxV = Math.max(100, ...P.metrics.map(m => m.value));
+  const topVal = Math.max(...P.metrics.slice(0, 4).map(m => m.value));
   P.metrics.slice(0, 4).forEach((m) => {{
+    const isWin = m.value === topVal;
     const row = document.createElement('div'); row.className = 'bar-row';
     const pct = Math.max(14, Math.min(100, (m.value / maxV) * 100));
-    const displayVal = Number.isInteger(m.value) ? m.value : m.value.toFixed(1);
-    row.innerHTML = `<div class="bar-meta"><span class="bar-lbl">${{m.label}}</span><span class="bar-val">${{displayVal}}${{m.unit}}</span></div><div class="bar-track"><div class="bar-fill"></div></div>`;
+    row.innerHTML = `<div class="bar-meta"><span class="bar-lbl">${{m.label}}${{isWin ? '<span class="win-tag">★ TOP</span>' : ''}}</span><span class="bar-val">0${{m.unit}}</span></div><div class="bar-track"><div class="bar-fill"></div></div>`;
     card.appendChild(row); items.push(row);
-    bars.push({{ el: row.querySelector('.bar-fill'), pct }});
+    bars.push({{
+      el: row.querySelector('.bar-fill'),
+      valEl: row.querySelector('.bar-val'),
+      winEl: row.querySelector('.win-tag'),
+      pct, target: m.value, unit: m.unit, isWin
+    }});
   }});
   body.appendChild(card);
   addChip('Benchmark Breakdown');
@@ -563,6 +585,7 @@ if (P.tpl === 'hook_hero') {{
       const conn = document.createElement('div'); conn.className = 'pipe-conn';
       conn.innerHTML = `<div class="pipe-line"><span class="pipe-dot"></span></div>`;
       wrap.appendChild(conn);
+      lines.push(conn.querySelector('.pipe-line'));
       dots.push(conn.querySelector('.pipe-dot'));
     }}
   }});
@@ -590,40 +613,112 @@ if (P.tpl === 'hook_hero') {{
 }}
 
 function clamp(v, lo, hi) {{ return Math.max(lo, Math.min(hi, v)); }}
-function easeOut(t) {{ return 1 - Math.pow(1 - clamp(t, 0, 1), 3); }}
+function easeOutBack(t) {{
+  t = clamp(t, 0, 1);
+  const c1 = 1.45, c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}}
+function easeOutCubic(t) {{ return 1 - Math.pow(1 - clamp(t, 0, 1), 3); }}
+
+const hdrEl = document.querySelector('.hdr');
+const chipEl = document.getElementById('chipRow');
 
 window.__setStudioProgress = function(p) {{
   p = clamp(Number(p) || 0, 0, 1);
   const pf = document.getElementById('pFill');
-  if (pf) pf.style.transform = `scaleX(${{Math.max(0.06, p)}})`;
+  if (pf) pf.style.transform = `scaleX(${{Math.max(0.02, p)}})`;
 
+  // 1. Headline slams in crisp & fast (0% -> 14%)
+  const ht = easeOutBack(p / 0.14);
+  if (hdrEl) {{
+    hdrEl.style.opacity = String(clamp(p / 0.10, 0, 1));
+    hdrEl.style.transform = `translateY(${{(1 - ht) * -28}}px)`;
+  }}
+
+  // 2. Sequential step-by-step item choreography (HIDDEN -> SPRING POP -> SPOTLIGHT)
   const n = Math.max(1, items.length);
-  items.forEach((el, i) => {{
-    const start = (i / n) * 0.55;
-    const t = easeOut((p - start) / 0.28);
-    el.style.opacity = String(0.18 + t * 0.82);
-    el.style.transform = `translateY(${{(1 - t) * 34}}px) scale(${{0.96 + t * 0.04}})`;
-  }});
+  const stepSpan = 0.68 / n;
+  const activeIdx = Math.min(n - 1, Math.max(0, Math.floor((p - 0.10) / Math.max(0.08, stepSpan))));
 
-  bars.forEach((b, i) => {{
-    const start = i * 0.08;
-    const t = easeOut((p - start) / 0.55);
-    b.el.style.width = `${{(b.pct * t).toFixed(1)}}%`;
-  }});
+  if (P.tpl === 'vs_split' && vsCards.length >= 2) {{
+    const tL = easeOutBack((p - 0.12) / 0.22);
+    vsCards[0].style.opacity = String(clamp((p - 0.12) / 0.10, 0, 1));
+    vsCards[0].style.transform = `translateX(${{(1 - tL) * -180}}px) scale(${{0.92 + 0.08 * tL}})`;
+    const tV = easeOutBack((p - 0.30) / 0.18);
+    if (vsBadge) {{
+      vsBadge.style.opacity = String(clamp((p - 0.30) / 0.08, 0, 1));
+      vsBadge.style.transform = `scale(${{2.1 - 1.1 * tV}})`;
+    }}
+    const tR = easeOutBack((p - 0.42) / 0.22);
+    vsCards[1].style.opacity = String(clamp((p - 0.42) / 0.10, 0, 1));
+    vsCards[1].style.transform = `translateX(${{(1 - tR) * 180}}px) scale(${{0.92 + 0.08 * tR}})`;
+  }} else {{
+    items.forEach((el, i) => {{
+      const start = 0.10 + i * stepSpan;
+      const enter = easeOutBack((p - start) / 0.20);
+      const vis = clamp((p - start) / 0.08, 0, 1);
+      const isActive = (p >= start && i === activeIdx && p < 0.88);
+      el.style.opacity = String(vis);
+      el.style.transform = `translateY(${{(1 - enter) * 48}}px) scale(${{isActive ? 1.03 : (0.94 + 0.06 * enter)}})`;
+      if (isActive) {{
+        el.style.filter = 'brightness(1.08)';
+      }} else {{
+        el.style.filter = vis > 0.9 ? 'brightness(0.95)' : 'none';
+      }}
+    }});
+  }}
 
+  // 3. Draw pipeline connectors ONLY after the parent node pops in
+  lines.forEach((ln, i) => {{
+    const lStart = 0.16 + i * stepSpan + stepSpan * 0.32;
+    const lt = easeOutCubic((p - lStart) / 0.16);
+    ln.style.transform = `scaleY(${{lt.toFixed(3)}})`;
+  }});
   dots.forEach((d, i) => {{
-    const dp = ((p * 2.1) - i * 0.25) % 1;
-    const y = dp < 0 ? dp + 1 : dp;
-    d.style.top = `${{(y * 80).toFixed(1)}}%`;
+    const lStart = 0.16 + i * stepSpan + stepSpan * 0.38;
+    const active = p >= lStart;
+    d.style.opacity = active ? '1' : '0';
+    if (active) {{
+      const dp = ((p - lStart) * 2.8) % 1;
+      d.style.top = `${{(dp * 80).toFixed(1)}}%`;
+    }}
   }});
 
+  // 4. Grow metric bars + LIVE NUMBER COUNT-UP (0 -> target) + TOP badge pop
+  bars.forEach((b, i) => {{
+    const start = 0.12 + i * stepSpan;
+    const t = easeOutCubic((p - start) / 0.36);
+    b.el.style.width = `${{(b.pct * t).toFixed(1)}}%`;
+    const curVal = b.target * t;
+    b.valEl.textContent = `${{Number.isInteger(b.target) ? Math.round(curVal) : curVal.toFixed(1)}}${{b.unit}}`;
+    if (b.winEl) {{
+      const wt = easeOutBack((p - (start + 0.30)) / 0.18);
+      b.winEl.style.opacity = String(clamp((p - (start + 0.30)) / 0.08, 0, 1));
+      b.winEl.style.transform = `scale(${{Math.max(0.5, wt)}})`;
+    }}
+  }});
+
+  // 5. Typewriter code reveal + execution toast pop
   if (termEl && fullCode) {{
-    const count = Math.max(1, Math.round(fullCode.length * easeOut(p / 0.72)));
+    const tCode = clamp((p - 0.14) / 0.58, 0, 1);
+    const count = Math.max(0, Math.round(fullCode.length * tCode));
     termEl.textContent = fullCode.slice(0, count);
     const cur = document.createElement('span');
     cur.className = 'cursor';
-    cur.style.opacity = (Math.floor(p * 12) % 2 === 0) ? '1' : '0.2';
+    cur.style.opacity = (Math.floor(p * 16) % 2 === 0) ? '1' : '0.15';
     termEl.appendChild(cur);
+    if (execToast) {{
+      const et = easeOutBack((p - 0.76) / 0.16);
+      execToast.style.opacity = String(clamp((p - 0.76) / 0.08, 0, 1));
+      execToast.style.transform = `translateY(${{(1 - et) * 20}}px) scale(${{0.92 + 0.08 * et}})`;
+    }}
+  }}
+
+  // 6. Bottom chips fade in cleanly at the end
+  if (chipEl) {{
+    const ct = easeOutCubic((p - 0.72) / 0.18);
+    chipEl.style.opacity = String(ct);
+    chipEl.style.transform = `translateY(${{(1 - ct) * 16}}px)`;
   }}
 }};
 
