@@ -197,7 +197,7 @@ def build_living_diagram_html(
         {
             "focus_id": str(b.get("focus_id") or ""),
             "action": str(b.get("action") or "highlight").lower(),
-            "callout": " ".join(str(b.get("callout_text") or "").split())[:26],
+            "callout": " ".join(str(b.get("callout_text") or "").split())[:52],
         }
         for b in beats_raw[:5]
     ]
