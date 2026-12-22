@@ -203,6 +203,38 @@ def choose_blender_layout(scene: Mapping[str, Any], idx: int = 0) -> str:
     return cycle[idx % len(cycle)]
 
 
+def choose_blender_camera_move(scene: Mapping[str, Any], idx: int = 0) -> str:
+    """Select one of 8 true 3D cinema camera moves strictly from scene role/grammar/state."""
+    vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    forced = str(vd.get("blender_camera") or scene.get("blender_camera") or "").strip().lower()
+    valid = {
+        "fly_through_tunnel", "rack_focus", "whip_pan", "crane_drop",
+        "layer_explode", "fpv_swoop", "turntable", "dutch_impact",
+    }
+    if forced in valid:
+        return forced
+    role = str(scene.get("role") or "").lower()
+    grammar = str(vd.get("visual_grammar") or scene.get("visual_grammar") or "").lower()
+    intent = str(vd.get("scene_intent") or scene.get("scene_intent") or "").lower()
+    has_alert = bool(str(vd.get("alert_badge") or scene.get("risk_alert") or "").strip())
+    if has_alert or intent in {"failure", "warning", "risk"}:
+        return "dutch_impact"
+    if idx == 0 or role == "hook":
+        return "fly_through_tunnel"
+    if role in {"summary", "cta"}:
+        return "turntable"
+    if grammar == "comparison":
+        return "whip_pan"
+    if grammar in {"flow", "pipeline"}:
+        return "fpv_swoop"
+    if grammar in {"architecture", "spatial"}:
+        return "crane_drop"
+    if grammar in {"table", "terminal"}:
+        return "rack_focus"
+    cycle = ["fly_through_tunnel", "crane_drop", "layer_explode", "fpv_swoop", "whip_pan", "rack_focus", "turntable", "dutch_impact"]
+    return cycle[idx % len(cycle)]
+
+
 def generate_local_blender_script(
     scene: Mapping[str, Any],
     topic: str = "",
@@ -210,11 +242,15 @@ def generate_local_blender_script(
 ) -> str:
     """Generate a cinematic Blender 5.3 EEVEE 3D Matte-Clay + Neon Studio script.
 
-    Automatically rotates across 4 sculpted 3D layouts: ``stack_hero``,
-    ``vs_split_3d``, ``bar_chart_3d``, and ``pipeline_ring_3d``.
+    Automatically combines 5 sculpted 3D layouts (``radial_3d_flythrough``,
+    ``stack_hero``, ``vs_split_3d``, ``bar_chart_3d``, ``pipeline_ring_3d``)
+    with 8 true 3D cinema camera moves (``fly_through_tunnel``, ``rack_focus``,
+    ``whip_pan``, ``crane_drop``, ``layer_explode``, ``fpv_swoop``,
+    ``turntable``, ``dutch_impact``).
     """
     sp = _scene_spec(scene, topic, idx)
     bl_layout = choose_blender_layout(scene, idx)
+    bl_cam = choose_blender_camera_move(scene, idx)
     c1 = _hex_to_linear_rgb(sp["accent"], (0.04, 0.49, 0.92))
     c2 = _hex_to_linear_rgb(sp["secondary"], (0.38, 0.08, 0.91))
     c3 = _hex_to_linear_rgb("#34d399", (0.03, 0.65, 0.25))
@@ -224,7 +260,8 @@ def generate_local_blender_script(
     blocks_lit = json.dumps(sp["blocks"])
     metrics_lit = json.dumps(sp.get("metrics") or [])
     layout_lit = json.dumps(bl_layout)
-    return f'''# NanoPro Blender 5.3 (BLENDER_EEVEE) Cinematic 3D Matte-Clay Studio [{bl_layout}]
+    cam_lit = json.dumps(bl_cam)
+    return f'''# NanoPro Blender 5.3 (BLENDER_EEVEE) Cinematic 3D Matte-Clay Studio [{bl_layout} | cam={bl_cam}]
 # Scene {idx + 1}: {sp["title"]}
 import math
 import os
@@ -700,17 +737,75 @@ add_area("FloorBounce", (0.0, -2.5, -2.0), (0.0, 0.0, 0.6), 340, PALETTE[2], 3.4
 # ---------------------------------------------------------------------------
 # 6. Camera Rig + Smooth Crane/Dolly Orbit Motion
 # ---------------------------------------------------------------------------
+CAM_MOVE = {cam_lit}
 cam_data = bpy.data.cameras.new("Cam")
-cam_data.lens = 40.0
+cam_data.lens = 38.0
+if CAM_MOVE == "rack_focus":
+    cam_data.dof.use_dof = True
+    cam_data.dof.aperture_fstop = 2.0
+    cam_data.dof.focus_distance = 9.0
 cam = bpy.data.objects.new("Cam", cam_data)
 scene.collection.objects.link(cam)
 scene.camera = cam
 
+# Extra tunnel portal rings only when flying through a tunnel
+tunnel_rings = []
+if CAM_MOVE == "fly_through_tunnel":
+    for ti in range(4):
+        bpy.ops.mesh.primitive_torus_add(major_radius=3.4 - ti * 0.18, minor_radius=0.042, location=(0.0, -5.8 + ti * 1.9, 0.15))
+        tr = bpy.context.active_object
+        tr.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
+        tr.data.materials.append(make_mat(f"TunRing_{{ti}}", PALETTE[ti % len(PALETTE)], emit_strength=4.6))
+        tunnel_rings.append(tr)
+
 def set_pose(p):
     p = max(0.0, min(1.0, float(p)))
-    # Dramatic crane arc from low left hero angle -> center showcase -> high right pull-back
-    if LAYOUT == "radial_3d_flythrough" and nodes:
-        # True 3D camera flythrough: overview -> dolly-in around hero nodes -> pull-back
+    ease = 0.5 - 0.5 * math.cos(p * math.pi)
+    roll = 0.0
+    tx, tz = 0.0, 0.22
+
+    if CAM_MOVE == "fly_through_tunnel":
+        dist = 14.2 - 5.4 * ease
+        ang = math.sin(p * math.pi * 2.0) * 0.12
+        cam.location = (math.sin(ang) * dist, -math.cos(ang) * dist, 0.15 + math.cos(p * math.pi) * 0.35)
+        for ti, tr in enumerate(tunnel_rings):
+            tr.rotation_euler = (math.pi / 2.0, p * (0.4 + ti * 0.15), 0.0)
+    elif CAM_MOVE == "crane_drop":
+        dist = 10.6 - 1.4 * ease
+        z_cam = 5.4 * (1.0 - ease) + 0.15 * ease
+        ang = (p - 0.5) * 0.34
+        cam.location = (math.sin(ang) * dist, -math.cos(ang) * dist, z_cam)
+    elif CAM_MOVE == "whip_pan":
+        sw = math.tanh((p - 0.5) * 5.2)
+        ang = sw * 0.62
+        dist = 9.0 - math.exp(-((p - 0.5) * 6.0) ** 2) * 1.1
+        cam.location = (math.sin(ang) * dist, -math.cos(ang) * dist, 0.22)
+        tx = sw * 0.55
+    elif CAM_MOVE == "fpv_swoop":
+        ang = -0.68 + 1.36 * ease
+        dist = 8.4 - math.sin(p * math.pi) * 1.45
+        cam.location = (math.sin(ang) * dist, -math.cos(ang) * dist, -0.55 + math.sin(p * math.pi) * 1.45)
+        roll = math.sin(p * math.pi * 2.0) * 0.14
+    elif CAM_MOVE == "turntable":
+        ang = -0.95 + 1.90 * ease
+        dist = 9.6
+        cam.location = (math.sin(ang) * dist, -math.cos(ang) * dist, 0.45)
+    elif CAM_MOVE == "dutch_impact":
+        punch = 1.6 * math.sin(min(1.0, p / 0.28) * math.pi * 0.5)
+        shake = math.sin(p * 42.0) * 0.12 * max(0.0, 1.0 - p * 2.2)
+        dist = 9.6 - punch
+        cam.location = (shake, -dist, 0.25 + shake * 0.6)
+        roll = 0.19 - 0.06 * ease
+    elif CAM_MOVE == "rack_focus":
+        ang = (p - 0.5) * 0.28
+        dist = 9.4 - 0.8 * ease
+        cam.location = (math.sin(ang) * dist, -math.cos(ang) * dist, 0.25)
+        cam_data.dof.focus_distance = 7.4 + 3.2 * ease
+    elif CAM_MOVE == "layer_explode":
+        ang = (p - 0.5) * 0.55
+        dist = 9.9 - 0.9 * math.sin(p * math.pi)
+        cam.location = (math.sin(ang) * dist, -math.cos(ang) * dist, 0.35)
+    elif LAYOUT == "radial_3d_flythrough" and nodes:
         if p < 0.28:
             t = p / 0.28
             dist = 10.6 - 2.3 * math.sin(t * math.pi * 0.5)
@@ -729,21 +824,24 @@ def set_pose(p):
             ang = 0.22 * (1.0 - t)
             tx, tz = 0.0, 0.15
         cam.location = (tx + math.sin(ang) * dist, -math.cos(ang) * dist, tz + math.sin(p * math.pi) * 0.55)
-        look = Vector((tx, 0.0, tz)) - cam.location
-        cam.rotation_euler = look.to_track_quat("-Z", "Y").to_euler()
     else:
         ang = (p - 0.5) * 0.58
         dist = 9.85 - math.sin(p * math.pi) * 1.25
         cam.location = (math.sin(ang) * dist, -math.cos(ang) * dist, -0.1 + math.sin(p * math.pi) * 0.65)
-        look = Vector((0.0, 0.0, 0.22)) - cam.location
-        cam.rotation_euler = look.to_track_quat("-Z", "Y").to_euler()
+
+    look = Vector((tx, 0.0, tz)) - cam.location
+    eul = look.to_track_quat("-Z", "Y").to_euler()
+    eul.rotate_axis("Z", roll)
+    cam.rotation_euler = eul
 
     bg_ring_1.rotation_euler = (math.pi / 2.0 + math.sin(p * math.pi * 2.0) * 0.08, p * 0.18, 0.0)
     bg_ring_2.rotation_euler = (math.pi / 2.0 - math.sin(p * math.pi * 2.0) * 0.10, -p * 0.22, 0.0)
 
+    explode_k = (0.45 * math.sin(p * math.pi)) if CAM_MOVE == "layer_explode" else 0.0
     for i, (root, base) in enumerate(nodes):
-        dz = math.sin(p * math.pi * 2.0 + i * 1.1) * 0.08
-        root.location = (base[0], base[1], base[2] + dz)
+        dz = math.sin(p * math.pi * 2.0 + i * 1.1) * 0.08 + (i - (len(nodes) - 1) * 0.5) * explode_k * 0.35
+        dy = -abs(i - (len(nodes) - 1) * 0.5) * explode_k * 0.45
+        root.location = (base[0], base[1] + dy, base[2] + dz)
         root.rotation_euler = (0.0, 0.0, math.sin(p * math.pi * 2.0 + i) * 0.04)
 
     if len(waypoints) > 1:
