@@ -187,19 +187,19 @@ def choose_blender_layout(scene: Mapping[str, Any], idx: int = 0) -> str:
     """Pick a distinct 3D EEVEE layout strictly from scene structure & role."""
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
     forced = str(vd.get("blender_layout") or scene.get("blender_layout") or "").strip().lower()
-    if forced in {"stack_hero", "vs_split_3d", "bar_chart_3d", "pipeline_ring_3d"}:
+    if forced in {"stack_hero", "vs_split_3d", "bar_chart_3d", "pipeline_ring_3d", "radial_3d_flythrough"}:
         return forced
     grammar = str(vd.get("visual_grammar") or scene.get("visual_grammar") or "").lower()
     role = str(scene.get("role") or "").lower()
     if idx == 0 or role == "hook":
-        return "stack_hero"
+        return "radial_3d_flythrough"
     if vd.get("metrics") or vd.get("bars"):
         return "bar_chart_3d"
     if grammar == "comparison":
         return "vs_split_3d"
     if grammar in {"architecture", "flow", "pipeline"} or role in {"summary", "cta"}:
-        return "pipeline_ring_3d"
-    cycle = ["stack_hero", "vs_split_3d", "pipeline_ring_3d"]
+        return "radial_3d_flythrough"
+    cycle = ["radial_3d_flythrough", "stack_hero", "vs_split_3d", "pipeline_ring_3d"]
     return cycle[idx % len(cycle)]
 
 
@@ -474,7 +474,59 @@ def detect_kind(lbl):
 LAYOUT = {layout_lit}
 n = len(BLOCKS)
 nodes = []
-if LAYOUT == "vs_split_3d":
+if LAYOUT == "radial_3d_flythrough":
+    # True 3D Ref5-style radial hub & spoke universe with camera dolly-in flythrough
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, radius=0.58, location=(0.0, 0.0, 0.15))
+    core_hub = bpy.context.active_object
+    core_hub.data.materials.append(make_mat("CoreHub", PALETTE[3], emit_strength=3.8, metallic=0.25, roughness=0.22, coat=0.6))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.86, minor_radius=0.036, location=(0.0, 0.0, 0.15))
+    hub_eq = bpy.context.active_object
+    hub_eq.rotation_euler = (1.18, 0.25, 0.0)
+    hub_eq.data.materials.append(make_mat("HubEq", (1.0, 0.92, 0.78), emit_strength=5.2))
+    short_hub = TITLE[:14]
+    add_text(short_hub, (0.0, -0.62, 0.15), size=0.17, color=(1.0, 1.0, 1.0), emit=4.8, extrude=0.015)
+
+    cnt = max(4, min(6, len(BLOCKS) if len(BLOCKS) >= 4 else 4))
+    rad_x, rad_z = 1.62, 1.72
+    spoke_targets = []
+    for i in range(cnt):
+        lbl = BLOCKS[i % len(BLOCKS)]
+        ang = math.pi * 0.5 - (i / cnt) * math.pi * 2.0
+        nx = math.cos(ang) * rad_x
+        nz = 0.15 + math.sin(ang) * rad_z
+        col = PALETTE[i % len(PALETTE)]
+        # Glowing 3D spoke cylinder from central core -> node
+        vec = Vector((nx, 0.0, nz - 0.15))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.042, depth=vec.length, location=(nx * 0.5, 0.14, 0.15 + (nz - 0.15) * 0.5))
+        sp = bpy.context.active_object
+        sp.rotation_euler = vec.to_track_quat("Z", "Y").to_euler()
+        sp.data.materials.append(make_mat(f"RadSpoke_{{i}}", col, emit_strength=4.2))
+
+        # Sculpted 3D rounded glass icon-box
+        root = bpy.data.objects.new(f"NodeRoot_{{i}}", None)
+        scene.collection.objects.link(root)
+        root.location = (nx, 0.0, nz)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(nx, 0.05, nz))
+        box = bpy.context.active_object
+        box.scale = (0.78, 0.26, 0.72)
+        add_bevel(box, width=0.10, segs=4)
+        box.data.materials.append(make_mat(f"RadBox_{{i}}", (0.04, 0.06, 0.12), emit_strength=0.10, metallic=0.28, roughness=0.32, coat=0.55))
+        parent_to(box, root)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(nx, -0.09, nz + 0.34))
+        rim = bpy.context.active_object
+        rim.scale = (0.66, 0.05, 0.045)
+        rim.data.materials.append(make_mat(f"RadRim_{{i}}", col, emit_strength=5.8))
+        parent_to(rim, root)
+        # Sculpted 3D geometric badge inside node
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.18, location=(nx, -0.14, nz + 0.06))
+        ico = bpy.context.active_object
+        ico.data.materials.append(make_mat(f"RadIco_{{i}}", col, emit_strength=2.6, metallic=0.25, roughness=0.2))
+        parent_to(ico, root)
+        t_lbl = add_text(lbl[:14], (nx, -0.18, nz - 0.50), size=0.155, color=(0.98, 0.99, 1.0), emit=3.6, extrude=0.015)
+        parent_to(t_lbl, root)
+        nodes.append((root, (nx, 0.0, nz)))
+        spoke_targets.append((nx, 0.0, nz))
+elif LAYOUT == "vs_split_3d":
     # Two sculpted 3D monolith towers side by side with a glowing VS crystal core
     left_lbl = BLOCKS[0] if n >= 1 else "Option A"
     right_lbl = BLOCKS[1] if n >= 2 else "Option B"
@@ -657,11 +709,34 @@ scene.camera = cam
 def set_pose(p):
     p = max(0.0, min(1.0, float(p)))
     # Dramatic crane arc from low left hero angle -> center showcase -> high right pull-back
-    ang = (p - 0.5) * 0.58
-    dist = 9.85 - math.sin(p * math.pi) * 1.25
-    cam.location = (math.sin(ang) * dist, -math.cos(ang) * dist, -0.1 + math.sin(p * math.pi) * 0.65)
-    look = Vector((0.0, 0.0, 0.22)) - cam.location
-    cam.rotation_euler = look.to_track_quat("-Z", "Y").to_euler()
+    if LAYOUT == "radial_3d_flythrough" and nodes:
+        # True 3D camera flythrough: overview -> dolly-in around hero nodes -> pull-back
+        if p < 0.28:
+            t = p / 0.28
+            dist = 10.6 - 2.3 * math.sin(t * math.pi * 0.5)
+            ang = (t - 0.5) * 0.32
+            tx, tz = 0.0, 0.15
+        elif p < 0.78:
+            t = (p - 0.28) / 0.50
+            bi = min(len(nodes) - 1, int(t * len(nodes)))
+            bx, _, bz = nodes[bi][1]
+            dist = 7.6
+            ang = math.sin(t * math.pi * 2.0) * 0.36
+            tx, tz = bx * 0.52, bz * 0.52 + 0.12
+        else:
+            t = (p - 0.78) / 0.22
+            dist = 7.6 + 3.1 * t
+            ang = 0.22 * (1.0 - t)
+            tx, tz = 0.0, 0.15
+        cam.location = (tx + math.sin(ang) * dist, -math.cos(ang) * dist, tz + math.sin(p * math.pi) * 0.55)
+        look = Vector((tx, 0.0, tz)) - cam.location
+        cam.rotation_euler = look.to_track_quat("-Z", "Y").to_euler()
+    else:
+        ang = (p - 0.5) * 0.58
+        dist = 9.85 - math.sin(p * math.pi) * 1.25
+        cam.location = (math.sin(ang) * dist, -math.cos(ang) * dist, -0.1 + math.sin(p * math.pi) * 0.65)
+        look = Vector((0.0, 0.0, 0.22)) - cam.location
+        cam.rotation_euler = look.to_track_quat("-Z", "Y").to_euler()
 
     bg_ring_1.rotation_euler = (math.pi / 2.0 + math.sin(p * math.pi * 2.0) * 0.08, p * 0.18, 0.0)
     bg_ring_2.rotation_euler = (math.pi / 2.0 - math.sin(p * math.pi * 2.0) * 0.10, -p * 0.22, 0.0)
