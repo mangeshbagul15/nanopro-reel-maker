@@ -887,29 +887,61 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
 
     if key == "simpleicons":
         return f"""(function(){{
-  var tiles = [];
+  var tiles = [], hub, checks = [], stage;
   window.__npSimpleiconsSetup = function(host, w, h) {{
-    host.innerHTML = ''; tiles = [];
+    host.innerHTML = ''; tiles = []; checks = [];
     var slugs = {si_j};
+    var labels = {blocks_j};
+    stage = document.createElement('div');
+    stage.style.cssText = 'position:absolute;left:5%;right:5%;top:19%;bottom:21%;display:flex;flex-direction:column;justify-content:center;gap:clamp(18px,3vh,32px);transform:perspective(1400px) rotateX(4deg);';
+    var badge = document.createElement('div');
+    badge.style.cssText = 'align-self:center;padding:clamp(7px,1.2vw,12px) clamp(16px,3vw,28px);border-radius:999px;background:rgba(56,189,248,0.14);border:1.5px solid rgba(56,189,248,0.55);color:#7dd3fc;font:800 clamp(11px,1.9vw,19px) Inter,sans-serif;letter-spacing:2.5px;text-transform:uppercase;box-shadow:0 0 28px rgba(56,189,248,0.28);';
+    badge.textContent = 'PRODUCTION TECH STACK · VERIFIED';
+    stage.appendChild(badge);
     var grid = document.createElement('div');
-    grid.style.cssText = 'position:absolute;left:8%;right:8%;top:29%;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;';
+    grid.style.cssText = 'position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,2vw,22px);padding:clamp(16px,2.5vw,28px);border-radius:28px;background:linear-gradient(155deg,rgba(15,23,42,0.88),rgba(7,11,22,0.92));border:1.5px solid rgba(148,163,184,0.28);box-shadow:0 28px 80px rgba(0,0,0,0.65),inset 0 1px 0 rgba(255,255,255,0.14),0 0 60px ' + {acc_j} + '22;backdrop-filter:blur(18px);';
     slugs.forEach(function(sl){{
       var ico = (window.SIMPLE_ICONS || {{}})[sl];
       var d = ico ? ico.d : '';
       var col = ico && ico.h ? '#' + ico.h : {acc_j};
       var nm = ico ? ico.t : sl;
       var tile = document.createElement('div');
-      tile.style.cssText = 'padding:clamp(16px,2.4vw,28px) 12px;border-radius:20px;background:rgba(15,23,42,.92);border:2px solid ' + col + '88;display:flex;flex-direction:column;align-items:center;gap:12px;color:#f8fafc;font:700 clamp(14px,2.1vw,22px) Inter,sans-serif;';
-      tile.innerHTML = '<svg viewBox="0 0 24 24" style="width:clamp(42px,7vw,78px);height:clamp(42px,7vw,78px);fill:' + col + '"><path d="' + d + '"/></svg><span>' + nm + '</span>';
+      tile.style.cssText = 'position:relative;overflow:hidden;padding:clamp(18px,2.8vw,36px) 10px;border-radius:22px;background:linear-gradient(160deg,rgba(30,41,59,0.78),rgba(10,16,30,0.95));border:1.5px solid ' + col + '88;display:flex;flex-direction:column;align-items:center;gap:clamp(10px,1.5vw,18px);color:#f8fafc;font:800 clamp(12px,2vw,22px) Inter,sans-serif;box-shadow:0 14px 32px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,255,255,0.15);';
+      tile.innerHTML = '<div style="position:absolute;top:0;left:0;right:0;height:4px;background:' + col + ';box-shadow:0 0 16px ' + col + '"></div>'
+        + '<div style="width:clamp(54px,9vw,100px);height:clamp(54px,9vw,100px);border-radius:20px;background:' + col + '1f;border:1px solid ' + col + '55;display:flex;align-items:center;justify-content:center;box-shadow:0 0 28px ' + col + '33">'
+        + '<svg viewBox="0 0 24 24" style="width:clamp(34px,6vw,64px);height:clamp(34px,6vw,64px);fill:' + col + '"><path d="' + d + '"/></svg></div>'
+        + '<span style="text-align:center;line-height:1.15">' + nm + '</span>';
       grid.appendChild(tile); tiles.push(tile);
     }});
-    host.appendChild(grid);
+    stage.appendChild(grid);
+    var row = document.createElement('div');
+    row.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(10px,1.8vw,18px);';
+    labels.slice(0, 3).forEach(function(lbl, i){{
+      var pill = document.createElement('div');
+      pill.style.cssText = 'padding:clamp(12px,2vw,22px) 12px;border-radius:18px;background:linear-gradient(145deg,rgba(16,185,129,0.18),rgba(15,23,42,0.92));border:1.5px solid rgba(52,211,153,0.65);color:#ecfdf5;font:800 clamp(12px,1.9vw,20px) Inter,sans-serif;text-align:center;box-shadow:0 12px 26px rgba(0,0,0,0.4);';
+      pill.textContent = '✓ ' + lbl;
+      row.appendChild(pill); checks.push(pill);
+    }});
+    stage.appendChild(row);
+    hub = document.createElement('div');
+    hub.style.cssText = 'align-self:center;padding:clamp(10px,1.7vw,18px) clamp(22px,4vw,44px);border-radius:999px;background:linear-gradient(90deg,' + {acc_j} + ',' + {sec_j} + ');color:#04070f;font:900 clamp(13px,2.2vw,24px) Inter,sans-serif;letter-spacing:1px;box-shadow:0 0 38px ' + {acc_j} + '66;';
+    hub.textContent = '⚡ SAVE FOR INTERVIEW PREP →';
+    stage.appendChild(hub);
+    host.appendChild(stage);
   }};
   window.__npSimpleicons = function(p) {{
+    if (stage) {{
+      stage.style.transform = 'perspective(1400px) rotateX(' + ((1 - p) * 5).toFixed(2) + 'deg) rotateY(' + ((p - 0.5) * 4).toFixed(2) + 'deg) scale(' + (0.96 + p * 0.04).toFixed(3) + ')';
+    }}
     tiles.forEach(function(t, i){{
-      var on = p >= i / Math.max(1, tiles.length);
-      t.style.opacity = on ? '1' : '0.22';
-      t.style.transform = 'translateY(' + (on ? 0 : 18) + 'px)';
+      var on = p >= i / (tiles.length + 1.2);
+      t.style.opacity = on ? '1' : '0.28';
+      t.style.transform = 'translateY(' + (on ? 0 : 20) + 'px) scale(' + (on ? 1 : 0.92) + ')';
+    }});
+    checks.forEach(function(c, i){{
+      var on = p >= 0.48 + i * 0.12;
+      c.style.opacity = on ? '1' : '0.24';
+      c.style.transform = 'scale(' + (on ? 1 : 0.92) + ')';
     }});
   }};
 }})();"""
@@ -1416,20 +1448,87 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
 
     if key == "hljs":
         return f"""(function(){{
-  var pre, codeEl, lines = {j(c['code_lines'])};
+  var stage, lineEls = [], pBar, statusTxt, lines = {j(c['code_lines'])}, chips = [];
   window.__npHljsSetup = function(host, w, h) {{
-    host.innerHTML = '';
-    pre = document.createElement('pre');
-    pre.style.cssText = 'position:absolute;left:6%;right:6%;top:28%;padding:clamp(20px,3vw,36px);border-radius:22px;background:#0d1117;border:2px solid ' + {acc_j} + '99;font-size:clamp(15px,2.4vw,27px);line-height:1.58;white-space:pre-wrap;word-break:break-word;overflow:hidden;box-shadow:0 22px 60px rgba(0,0,0,.6)';
-    codeEl = document.createElement('code'); codeEl.className = 'language-javascript';
-    pre.appendChild(codeEl); host.appendChild(pre);
+    host.innerHTML = ''; lineEls = []; chips = [];
+    stage = document.createElement('div');
+    stage.style.cssText = 'position:absolute;left:5%;right:5%;top:19%;bottom:21%;display:flex;flex-direction:column;justify-content:center;gap:clamp(16px,2.6vh,28px);transform:perspective(1400px) rotateX(4deg) rotateY(-2deg);';
+    var badge = document.createElement('div');
+    badge.style.cssText = 'align-self:center;padding:clamp(7px,1.2vw,12px) clamp(16px,3vw,28px);border-radius:999px;background:rgba(168,85,247,0.16);border:1.5px solid rgba(168,85,247,0.6);color:#d8b4fe;font:800 clamp(11px,1.9vw,19px) Inter,sans-serif;letter-spacing:2.4px;text-transform:uppercase;box-shadow:0 0 28px rgba(168,85,247,0.3);';
+    badge.textContent = 'LIVE CODE EXECUTION · 2.5D IDE';
+    stage.appendChild(badge);
+    var win = document.createElement('div');
+    win.style.cssText = 'border-radius:26px;background:linear-gradient(160deg,rgba(13,17,28,0.97),rgba(8,12,22,0.98));border:2px solid ' + {acc_j} + '88;box-shadow:0 32px 86px rgba(0,0,0,0.75),0 0 65px ' + {acc_j} + '26,inset 0 1px 0 rgba(255,255,255,0.14);overflow:hidden;';
+    var bar = document.createElement('div');
+    bar.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:clamp(12px,2vw,20px) clamp(16px,2.6vw,26px);background:rgba(30,41,59,0.72);border-bottom:1px solid rgba(148,163,184,0.22);';
+    bar.innerHTML = '<div style="display:flex;gap:10px;align-items:center">'
+      + '<span style="width:14px;height:14px;border-radius:50%;background:#ef4444;box-shadow:0 0 8px #ef4444"></span>'
+      + '<span style="width:14px;height:14px;border-radius:50%;background:#facc15;box-shadow:0 0 8px #facc15"></span>'
+      + '<span style="width:14px;height:14px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399"></span>'
+      + '<span style="margin-left:10px;color:#cbd5e1;font:700 clamp(12px,2vw,20px) monospace">pipeline_transform.py</span></div>'
+      + '<span style="padding:5px 14px;border-radius:999px;background:rgba(16,185,129,0.2);border:1px solid #34d399;color:#6ee7b7;font:800 clamp(10px,1.6vw,16px) Inter,sans-serif">● RUNNING</span>';
+    win.appendChild(bar);
+    var body = document.createElement('div');
+    body.style.cssText = 'padding:clamp(18px,3vw,34px) clamp(14px,2.4vw,26px);display:flex;flex-direction:column;gap:clamp(8px,1.4vw,14px);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:clamp(14px,2.45vw,27px);line-height:1.45;';
+    lines.forEach(function(ln, i){{
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:flex-start;gap:16px;padding:clamp(8px,1.3vw,14px) 14px;border-radius:12px;border-left:4px solid transparent;transition:none;';
+      var num = document.createElement('span');
+      num.style.cssText = 'color:#64748b;min-width:28px;text-align:right;user-select:none;font-weight:700;';
+      num.textContent = String(i + 1).padStart(2, '0');
+      var codeEl = document.createElement('code');
+      codeEl.className = 'language-python';
+      codeEl.style.cssText = 'background:transparent;padding:0;white-space:pre-wrap;word-break:break-word;flex:1;';
+      codeEl.textContent = ln;
+      if (window.hljs && hljs.highlightElement) hljs.highlightElement(codeEl);
+      row.appendChild(num); row.appendChild(codeEl);
+      body.appendChild(row); lineEls.push(row);
+    }});
+    win.appendChild(body);
+    var foot = document.createElement('div');
+    foot.style.cssText = 'padding:clamp(12px,2vw,20px) clamp(16px,2.6vw,26px);background:rgba(15,23,42,0.88);border-top:1px solid rgba(148,163,184,0.2);';
+    statusTxt = document.createElement('div');
+    statusTxt.style.cssText = 'color:#6ee7b7;font:700 clamp(11px,1.8vw,19px) monospace;margin-bottom:10px;';
+    statusTxt.textContent = '✓ Streaming healthy · 0 errors';
+    var track = document.createElement('div');
+    track.style.cssText = 'height:10px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;';
+    pBar = document.createElement('div');
+    pBar.style.cssText = 'height:100%;width:0%;background:linear-gradient(90deg,' + {acc_j} + ',' + {sec_j} + ',' + {ac3_j} + ');';
+    track.appendChild(pBar); foot.appendChild(statusTxt); foot.appendChild(track);
+    win.appendChild(foot);
+    stage.appendChild(win);
+    var kpiRow = document.createElement('div');
+    kpiRow.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(10px,2vw,20px);';
+    [{metrics_j}][0].slice(0, 3).forEach(function(m, i){{
+      var card = document.createElement('div');
+      card.style.cssText = 'padding:clamp(14px,2.2vw,24px) 12px;border-radius:20px;background:linear-gradient(155deg,rgba(15,23,42,0.92),rgba(7,11,22,0.96));border:1.5px solid ' + [{acc_j},{sec_j},{ac3_j}][i % 3] + '88;text-align:center;box-shadow:0 16px 36px rgba(0,0,0,0.48);';
+      card.innerHTML = '<div style="color:' + [{acc_j},{sec_j},{ac3_j}][i % 3] + ';font:900 clamp(18px,3.2vw,36px) Inter,sans-serif">' + m.value + (m.unit || '') + '</div>'
+        + '<div style="color:#cbd5e1;font:700 clamp(10px,1.7vw,18px) Inter,sans-serif;margin-top:4px;text-transform:uppercase;letter-spacing:1px">' + m.label + '</div>';
+      kpiRow.appendChild(card); chips.push(card);
+    }});
+    stage.appendChild(kpiRow);
+    host.appendChild(stage);
   }};
   window.__npHljs = function(p) {{
-    if (!codeEl) return;
-    var count = Math.max(1, Math.ceil(lines.length * p));
-    codeEl.textContent = lines.slice(0, count).join('\\n');
-    delete codeEl.dataset.highlighted;
-    if (window.hljs && hljs.highlightElement) hljs.highlightElement(codeEl);
+    if (stage) {{
+      stage.style.transform = 'perspective(1400px) rotateX(' + ((1 - p) * 5).toFixed(2) + 'deg) rotateY(' + ((p - 0.5) * 4).toFixed(2) + 'deg) scale(' + (0.96 + p * 0.04).toFixed(3) + ')';
+    }}
+    var active = Math.min(lineEls.length - 1, Math.floor(p * lineEls.length));
+    lineEls.forEach(function(row, i){{
+      var isCur = i === active;
+      var seen = i <= active;
+      row.style.opacity = seen ? '1' : '0.32';
+      row.style.background = isCur ? {acc_j} + '28' : 'transparent';
+      row.style.borderLeftColor = isCur ? {acc_j} : 'transparent';
+      row.style.boxShadow = isCur ? '0 0 22px ' + {acc_j} + '33' : 'none';
+    }});
+    if (pBar) pBar.style.width = Math.round(p * 100) + '%';
+    if (statusTxt) statusTxt.textContent = '✓ Executed ' + (active + 1) + '/' + lineEls.length + ' stages · ' + Math.round(28 + p * 18) + 'k evt/s · 0 errors';
+    chips.forEach(function(c, i){{
+      var on = p >= 0.15 + i * 0.2;
+      c.style.opacity = on ? '1' : '0.28';
+      c.style.transform = 'translateY(' + (on ? 0 : 14) + 'px)';
+    }});
   }};
 }})();"""
 

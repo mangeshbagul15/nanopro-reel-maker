@@ -133,15 +133,18 @@ def _hex_to_linear_rgb(hx: str, fallback: Tuple[float, float, float] = (0.22, 0.
         vals = [int(s[i : i + 2], 16) / 255.0 for i in (0, 2, 4)]
     except ValueError:
         return fallback
+
     def _lin(c: float) -> float:
         return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
     return (round(_lin(vals[0]), 4), round(_lin(vals[1]), 4), round(_lin(vals[2]), 4))
 
 
 def _scene_spec(scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> Dict[str, Any]:
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
     hcd = scene.get("html_card_data") if isinstance(scene.get("html_card_data"), Mapping) else {}
-    title = " ".join(str(hcd.get("title") or vd.get("title") or scene.get("title") or topic or f"Scene {idx+1}").split())[:36]
+    title = " ".join(str(hcd.get("title") or vd.get("title") or scene.get("title") or topic or f"Scene {idx+1}").split())[:34]
+    role = str(hcd.get("badge") or scene.get("role") or "CONTENT").upper()[:16]
     blocks_raw = vd.get("blocks") or []
     blocks: List[str] = []
     for b in blocks_raw:
@@ -164,7 +167,7 @@ def _scene_spec(scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> Dict
             else "#60a5fa"
         )
     sec = "#a855f7" if accent == "#38bdf8" else "#38bdf8"
-    return {"title": title, "blocks": blocks, "accent": accent, "secondary": sec, "idx": idx}
+    return {"title": title, "role": role, "blocks": blocks, "accent": accent, "secondary": sec, "idx": idx}
 
 
 def generate_local_blender_script(
@@ -172,20 +175,30 @@ def generate_local_blender_script(
     topic: str = "",
     idx: int = 0,
 ) -> str:
-    """Generate a clean, Blender 5.3-compatible, topic-driven 3D EEVEE script."""
+    """Generate a cinematic Blender 5.3 EEVEE 3D Matte-Clay + Neon Studio script.
+
+    Includes sculpted per-role 3D hardware/clay models (stacked DB cylinders,
+    server rack towers with LED strips, crystal security shields, processor
+    cores with orbital halos), reflective obsidian perspective grid floor,
+    3-point + neon rim studio lighting, AgX High Contrast look, curved energy
+    conduits, multi-packet glowing stream, ambient 3D bokeh dust, and smooth
+    crane/orbit camera motion.
+    """
     sp = _scene_spec(scene, topic, idx)
     c1 = _hex_to_linear_rgb(sp["accent"], (0.04, 0.49, 0.92))
     c2 = _hex_to_linear_rgb(sp["secondary"], (0.38, 0.08, 0.91))
     c3 = _hex_to_linear_rgb("#34d399", (0.03, 0.65, 0.25))
+    c4 = _hex_to_linear_rgb("#f59e0b", (0.91, 0.34, 0.01))
     title_lit = json.dumps(sp["title"])
+    role_lit = json.dumps(f"BLENDER 5.3 · 3D {sp['role']}")
     blocks_lit = json.dumps(sp["blocks"])
-    return f'''# NanoPro Blender 5.3 (BLENDER_EEVEE) 3D Scene Script
+    return f'''# NanoPro Blender 5.3 (BLENDER_EEVEE) Cinematic 3D Matte-Clay Studio
 # Scene {idx + 1}: {sp["title"]}
 import math
 import os
 import bpy
+from mathutils import Vector
 
-# Reset scene cleanly
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 
@@ -196,10 +209,10 @@ H = int(os.environ.get("NANOPRO_BLENDER_H", "960"))
 TOTAL = max(1, int(os.environ.get("NANOPRO_BLENDER_FRAMES", "12")))
 FPS = max(1, int(os.environ.get("NANOPRO_BLENDER_FPS", "24")))
 EXT = os.environ.get("NANOPRO_BLENDER_EXT", "JPG").upper()
-SAMPLES = max(4, int(os.environ.get("NANOPRO_BLENDER_SAMPLES", "8")))
+SAMPLES = max(4, int(os.environ.get("NANOPRO_BLENDER_SAMPLES", "12")))
 SINGLE_P = os.environ.get("NANOPRO_BLENDER_SINGLE_P", "")
 
-# Configure Blender 5.3 EEVEE
+# Blender 5.3 EEVEE + filmic AgX High Contrast color management
 engines = [i.identifier for i in scene.render.bl_rna.properties["engine"].enum_items]
 scene.render.engine = "BLENDER_EEVEE" if "BLENDER_EEVEE" in engines else engines[0]
 scene.render.resolution_x = W
@@ -209,19 +222,30 @@ scene.render.fps = FPS
 scene.render.image_settings.file_format = "PNG" if EXT == "PNG" else "JPEG"
 if hasattr(scene.eevee, "taa_render_samples"):
     scene.eevee.taa_render_samples = SAMPLES
+if hasattr(scene.eevee, "use_raytracing"):
+    try:
+        scene.eevee.use_raytracing = False
+    except Exception:
+        pass
+try:
+    scene.view_settings.view_transform = "AgX"
+    scene.view_settings.look = "AgX - High Contrast"
+    scene.view_settings.exposure = 0.25
+except Exception:
+    pass
 scene.frame_start = 1
 scene.frame_end = TOTAL
 
-# Dark Obsidian Studio World
-world = bpy.data.worlds.new("NPWorld")
+# Rich deep obsidian-indigo atmospheric world
+world = bpy.data.worlds.new("NPStudioWorld")
 scene.world = world
 if getattr(world, "node_tree", None):
     bg = world.node_tree.nodes.get("Background")
     if bg:
-        bg.inputs[0].default_value = (0.008, 0.014, 0.032, 1.0)
-        bg.inputs[1].default_value = 1.0
+        bg.inputs[0].default_value = (0.005, 0.009, 0.024, 1.0)
+        bg.inputs[1].default_value = 0.9
 
-def make_mat(name, rgb, emit_strength=0.0, metallic=0.35, roughness=0.28):
+def make_mat(name, rgb, emit_strength=0.0, metallic=0.18, roughness=0.42, coat=0.25, alpha=1.0):
     mat = bpy.data.materials.new(name)
     if getattr(mat, "node_tree", None) is None:
         mat.use_nodes = True
@@ -230,119 +254,308 @@ def make_mat(name, rgb, emit_strength=0.0, metallic=0.35, roughness=0.28):
         bsdf.inputs["Base Color"].default_value = (rgb[0], rgb[1], rgb[2], 1.0)
         bsdf.inputs["Metallic"].default_value = metallic
         bsdf.inputs["Roughness"].default_value = roughness
+        if "Coat Weight" in bsdf.inputs:
+            bsdf.inputs["Coat Weight"].default_value = coat
+        if "Coat Roughness" in bsdf.inputs:
+            bsdf.inputs["Coat Roughness"].default_value = 0.18
         if "Emission Color" in bsdf.inputs:
             bsdf.inputs["Emission Color"].default_value = (rgb[0], rgb[1], rgb[2], 1.0)
         if "Emission Strength" in bsdf.inputs:
             bsdf.inputs["Emission Strength"].default_value = emit_strength
+        if alpha < 1.0 and "Alpha" in bsdf.inputs:
+            bsdf.inputs["Alpha"].default_value = alpha
     return mat
 
-def add_label(text, loc, size=0.32, color=(0.95, 0.97, 1.0), emit=2.2):
+def add_bevel(obj, width=0.06, segs=4):
+    mod = obj.modifiers.new(name="Bevel", type="BEVEL")
+    mod.width = width
+    mod.segments = segs
+    mod.limit_method = "ANGLE"
+
+def add_text(text, loc, size=0.20, color=(0.98, 0.99, 1.0), emit=2.6, extrude=0.025):
     curve = bpy.data.curves.new(name="Txt", type="FONT")
     curve.body = str(text)
     curve.align_x = "CENTER"
     curve.align_y = "CENTER"
     curve.size = size
-    curve.extrude = 0.025
-    obj = bpy.data.objects.new("Label", curve)
+    curve.extrude = extrude
+    obj = bpy.data.objects.new("Text3D", curve)
     scene.collection.objects.link(obj)
     obj.location = loc
     obj.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
-    obj.data.materials.append(make_mat("TxtMat", color, emit_strength=emit, metallic=0.0, roughness=0.3))
+    obj.data.materials.append(make_mat("TxtMat", color, emit_strength=emit, metallic=0.0, roughness=0.25, coat=0.0))
     return obj
 
+def parent_to(child, parent):
+    child.parent = parent
+    child.matrix_parent_inverse = parent.matrix_world.inverted()
+
 TITLE = {title_lit}
+ROLE = {role_lit}
 BLOCKS = {blocks_lit}
-PALETTE = [{c1}, {c2}, {c3}, {c1}]
+PALETTE = [{c1}, {c2}, {c3}, {c4}]
 
-# Title heading floating in top safe zone
-add_label(TITLE, (0.0, -0.1, 3.05), size=0.34, color=(0.92, 0.96, 1.0), emit=2.6)
+# ---------------------------------------------------------------------------
+# 1. Studio Stage: Reflective Dark Obsidian Floor + Recessed Neon Grid + Backdrop
+# ---------------------------------------------------------------------------
+bpy.ops.mesh.primitive_plane_add(size=32.0, location=(0.0, 2.0, -2.55))
+floor = bpy.context.active_object
+floor.data.materials.append(make_mat("FloorMat", (0.012, 0.018, 0.038), emit_strength=0.0, metallic=0.45, roughness=0.24, coat=0.6))
 
-# Subtle glowing orbital ring framed behind the nodes
-bpy.ops.mesh.primitive_torus_add(major_radius=2.65, minor_radius=0.032, location=(0.0, 0.95, 0.15))
-ring = bpy.context.active_object
-ring.rotation_euler = (1.32, 0.0, 0.0)
-ring.data.materials.append(make_mat("RingMat", PALETTE[0], emit_strength=2.4, metallic=0.6, roughness=0.22))
+grid_mat_a = make_mat("GridA", PALETTE[0], emit_strength=1.9, metallic=0.0, roughness=0.2)
+grid_mat_b = make_mat("GridB", PALETTE[1], emit_strength=1.4, metallic=0.0, roughness=0.2)
+for gx in range(-6, 7):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(gx * 1.15, 2.0, -2.535))
+    ln = bpy.context.active_object
+    ln.scale = (0.016, 14.0, 0.01)
+    ln.data.materials.append(grid_mat_a if gx % 2 == 0 else grid_mat_b)
+for gy in range(-4, 9):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, gy * 1.15, -2.535))
+    ln = bpy.context.active_object
+    ln.scale = (14.0, 0.016, 0.01)
+    ln.data.materials.append(grid_mat_a if gy % 2 == 0 else grid_mat_b)
 
-# Build topic-driven 3D node blocks + connecting conduits
+# Soft dark obsidian cyclorama backdrop disc behind the 3D stage (subtle glow, never washed out)
+bpy.ops.mesh.primitive_circle_add(vertices=64, radius=6.4, fill_type="NGON", location=(0.0, 4.2, 0.35))
+halo = bpy.context.active_object
+halo.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
+halo.data.materials.append(make_mat("HaloMat", (0.008, 0.016, 0.042), emit_strength=0.02, metallic=0.0, roughness=0.95, coat=0.0))
+
+# Giant sculpted background architectural rings for depth parallax
+bpy.ops.mesh.primitive_torus_add(major_radius=3.15, minor_radius=0.036, location=(0.0, 1.35, 0.25))
+bg_ring_1 = bpy.context.active_object
+bg_ring_1.rotation_euler = (1.35, 0.15, 0.0)
+bg_ring_1.data.materials.append(make_mat("BgRing1", PALETTE[0], emit_strength=3.2, metallic=0.5, roughness=0.2))
+
+bpy.ops.mesh.primitive_torus_add(major_radius=2.55, minor_radius=0.024, location=(0.0, 1.65, 0.25))
+bg_ring_2 = bpy.context.active_object
+bg_ring_2.rotation_euler = (1.15, -0.35, 0.0)
+bg_ring_2.data.materials.append(make_mat("BgRing2", PALETTE[1], emit_strength=2.8, metallic=0.5, roughness=0.2))
+
+# ---------------------------------------------------------------------------
+# 2. Floating Top Title Plaque & Role Eyebrow
+# ---------------------------------------------------------------------------
+add_text(ROLE, (0.0, -0.1, 3.42), size=0.14, color=PALETTE[0], emit=3.8, extrude=0.01)
+add_text(TITLE, (0.0, -0.1, 2.98), size=0.30, color=(0.96, 0.98, 1.0), emit=2.8, extrude=0.03)
+bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.05, 2.66))
+tbar = bpy.context.active_object
+tbar.scale = (2.15, 0.04, 0.035)
+tbar.data.materials.append(make_mat("TBar", PALETTE[0], emit_strength=4.5))
+
+# ---------------------------------------------------------------------------
+# 3. Sculpted 3D Matte-Clay + Glowing Hardware Assets per Semantic Node
+# ---------------------------------------------------------------------------
+def build_clay_prop(kind, loc, col_rgb, idx_i):
+    root = bpy.data.objects.new(f"NodeRoot_{{idx_i}}", None)
+    scene.collection.objects.link(root)
+    root.location = loc
+
+    clay_body = make_mat(f"ClayBody_{{idx_i}}", col_rgb, emit_strength=0.18, metallic=0.08, roughness=0.46, coat=0.38)
+    clay_dark = make_mat(f"ClayDark_{{idx_i}}", (0.045, 0.062, 0.11), emit_strength=0.0, metallic=0.25, roughness=0.36, coat=0.45)
+    glow_trim = make_mat(f"GlowTrim_{{idx_i}}", col_rgb, emit_strength=4.2, metallic=0.1, roughness=0.18)
+
+    # Matte-clay sculpted pedestal card base behind every 3D icon + label
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(loc[0], loc[1] + 0.14, loc[2]))
+    card = bpy.context.active_object
+    card.scale = (2.15, 0.24, 0.78)
+    add_bevel(card, width=0.09, segs=4)
+    card.data.materials.append(clay_dark)
+    parent_to(card, root)
+
+    # Glowing thin front accent frame strip along top edge of pedestal card
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(loc[0], loc[1] + 0.01, loc[2] + 0.37))
+    strip = bpy.context.active_object
+    strip.scale = (1.78, 0.05, 0.032)
+    add_bevel(strip, width=0.01, segs=2)
+    strip.data.materials.append(glow_trim)
+    parent_to(strip, root)
+
+    # Sculpted 3D hardware icon anchored on the LEFT side of the matte-clay card
+    ix = loc[0] - 0.72
+    iy = loc[1] - 0.14
+    iz = loc[2]
+    if kind == "database":
+        # 3-tier matte-clay Database Cylinder stack with glowing separator rings
+        for tier in (-0.17, 0.0, 0.17):
+            bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=0.23, depth=0.13, location=(ix, iy, iz + tier))
+            cyl = bpy.context.active_object
+            add_bevel(cyl, width=0.028, segs=3)
+            cyl.data.materials.append(clay_body)
+            parent_to(cyl, root)
+        for ring_z in (-0.085, 0.085):
+            bpy.ops.mesh.primitive_torus_add(major_radius=0.225, minor_radius=0.018, location=(ix, iy, iz + ring_z))
+            rg = bpy.context.active_object
+            rg.data.materials.append(glow_trim)
+            parent_to(rg, root)
+    elif kind == "shield":
+        # Faceted 3D crystal security octahedron inside a glowing neon ring
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.23, location=(ix, iy, iz))
+        gem = bpy.context.active_object
+        gem.scale = (0.95, 0.75, 1.15)
+        gem.data.materials.append(clay_body)
+        parent_to(gem, root)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.29, minor_radius=0.022, location=(ix, iy, iz))
+        rg = bpy.context.active_object
+        rg.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
+        rg.data.materials.append(glow_trim)
+        parent_to(rg, root)
+    elif kind == "server":
+        # 3-blade matte-clay server rack tower with glowing LED indicator dots
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(ix, iy, iz))
+        rack = bpy.context.active_object
+        rack.scale = (0.42, 0.30, 0.50)
+        add_bevel(rack, width=0.045, segs=3)
+        rack.data.materials.append(clay_body)
+        parent_to(rack, root)
+        for lz in (-0.13, 0.0, 0.13):
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.032, location=(ix + 0.11, iy - 0.16, iz + lz))
+            led = bpy.context.active_object
+            led.data.materials.append(make_mat(f"Led_{{idx_i}}_{{lz}}", (1.0, 1.0, 1.0), emit_strength=9.0))
+            parent_to(led, root)
+    else:
+        # Rounded matte-clay compute/stream core with diagonal orbital ring
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(ix, iy, iz))
+        core = bpy.context.active_object
+        core.scale = (0.36, 0.36, 0.36)
+        core.rotation_euler = (0.45, 0.55, 0.3)
+        add_bevel(core, width=0.055, segs=4)
+        core.data.materials.append(clay_body)
+        parent_to(core, root)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.31, minor_radius=0.02, location=(ix, iy, iz))
+        rg = bpy.context.active_object
+        rg.rotation_euler = (1.1, 0.45, 0.0)
+        rg.data.materials.append(glow_trim)
+        parent_to(rg, root)
+
+    return root
+
+def detect_kind(lbl):
+    s = lbl.lower()
+    if any(k in s for k in ("db", "sql", "snowflake", "warehouse", "table", "postgres", "dw", "store", "lake")):
+        return "database"
+    if any(k in s for k in ("check", "schema", "security", "pii", "auth", "audit", "lock", "verify", "shield", "guard")):
+        return "shield"
+    if any(k in s for k in ("kafka", "broker", "server", "api", "cloud", "aws", "node", "host", "gateway")):
+        return "server"
+    return "core"
+
 n = len(BLOCKS)
 nodes = []
-y_positions = [1.65 - i * (3.1 / max(1, n - 1)) for i in range(n)] if n > 1 else [0.1]
+z_positions = [1.72 - i * (3.15 / max(1, n - 1)) for i in range(n)] if n > 1 else [0.15]
 for i, label in enumerate(BLOCKS):
-    x = (-0.72 if i % 2 == 0 else 0.72) if n >= 3 else 0.0
-    z = y_positions[i]
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x, 0.0, z))
-    cube = bpy.context.active_object
-    cube.scale = (1.58, 0.36, 0.54)
-    bpy.ops.object.modifier_add(type="BEVEL")
-    cube.modifiers["Bevel"].width = 0.075
-    cube.modifiers["Bevel"].segments = 4
-    cube.data.materials.append(make_mat(f"Node{{i}}", PALETTE[i % len(PALETTE)], emit_strength=0.65, metallic=0.35, roughness=0.28))
-    lbl_obj = add_label(label, (x, -0.45, z), size=0.19, color=(1.0, 1.0, 1.0), emit=2.6)
-    nodes.append((cube, lbl_obj, (x, 0.0, z)))
+    x = (-0.62 if i % 2 == 0 else 0.62) if n >= 3 else 0.0
+    z = z_positions[i]
+    y = -0.15 if i % 2 == 0 else 0.15
+    col = PALETTE[i % len(PALETTE)]
+    root = build_clay_prop(detect_kind(label), (x, y, z), col, i)
+    idx_txt = add_text(f"0{{i+1}}", (x + 0.16, y - 0.12, z + 0.16), size=0.12, color=col, emit=4.2, extrude=0.01)
+    lbl_txt = add_text(label, (x + 0.24, y - 0.12, z - 0.06), size=0.18, color=(0.98, 0.99, 1.0), emit=2.8, extrude=0.02)
+    parent_to(idx_txt, root)
+    parent_to(lbl_txt, root)
+    nodes.append((root, (x, y, z)))
+
+# ---------------------------------------------------------------------------
+# 4. Glowing 3D Energy Conduits + Multi-Packet Stream
+# ---------------------------------------------------------------------------
+pipe_mat = make_mat("PipeMat", PALETTE[0], emit_strength=3.6, metallic=0.2, roughness=0.18)
+waypoints = []
+for i in range(n):
+    waypoints.append(nodes[i][1])
     if i > 0:
-        px, py, pz = nodes[i - 1][2]
-        mid = ((px + x) * 0.5, 0.05, (pz + z) * 0.5)
-        vec = (x - px, 0.0, z - pz)
-        length = math.sqrt(vec[0]**2 + vec[2]**2)
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.04, depth=length, location=mid)
+        ax, ay, az = nodes[i - 1][1]
+        bx, by, bz = nodes[i][1]
+        # Route conduit cleanly BEHIND pedestal cards so text stays 100% readable
+        mid = ((ax + bx) * 0.5, (ay + by) * 0.5 + 0.42, (az + bz) * 0.5)
+        vec = Vector((bx - ax, by - ay, bz - az))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.052, depth=vec.length, location=mid)
         pipe = bpy.context.active_object
-        pipe.rotation_euler = (0.0, math.atan2(vec[0], vec[2]), 0.0)
-        pipe.data.materials.append(make_mat(f"Pipe{{i}}", PALETTE[1], emit_strength=2.2, metallic=0.2, roughness=0.2))
+        pipe.rotation_euler = vec.to_track_quat("Z", "Y").to_euler()
+        pipe.data.materials.append(pipe_mat)
 
-# Traveling glowing data packet sphere
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.19, location=(0.0, -0.22, 1.5))
-packet = bpy.context.active_object
-packet.data.materials.append(make_mat("PacketMat", (1.0, 1.0, 1.0), emit_strength=8.0, metallic=0.0, roughness=0.1))
+packets = []
+for pi in range(3):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.135 - pi * 0.022, location=(0.0, -0.35, 1.5))
+    pkt = bpy.context.active_object
+    pcol = (1.0, 1.0, 1.0) if pi == 0 else (PALETTE[0] if pi == 1 else PALETTE[1])
+    pkt.data.materials.append(make_mat(f"Pkt{{pi}}", pcol, emit_strength=11.0 - pi * 2.5))
+    packets.append(pkt)
 
-# Three-point cinematic studio lighting
-for lname, loc, energy, col, sz in [
-    ("Key", (4.5, -5.5, 5.2), 950, (0.85, 0.94, 1.0), 4.0),
-    ("Fill", (-4.8, -3.5, 1.2), 520, PALETTE[0], 3.5),
-    ("Rim", (0.2, 4.5, 4.0), 820, PALETTE[1], 4.5),
-]:
-    ld = bpy.data.lights.new(lname, type="AREA")
+# Ambient 3D floating bokeh orbs for genuine cinema depth
+dust_objs = []
+for di in range(18):
+    ang = di * 1.9
+    rad = 2.4 + (di % 4) * 0.65
+    dx = math.cos(ang) * rad
+    dy = 0.6 + math.sin(ang * 1.3) * 1.9
+    dz = -2.0 + (di / 17.0) * 5.2
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.045 + (di % 3) * 0.022, location=(dx, dy, dz))
+    orb = bpy.context.active_object
+    orb.data.materials.append(make_mat(f"Orb{{di}}", PALETTE[di % len(PALETTE)], emit_strength=5.5))
+    dust_objs.append((orb, (dx, dy, dz), di))
+
+# ---------------------------------------------------------------------------
+# 5. Dramatic 3-Point + Dual-Color Neon Rim Studio Lighting
+# ---------------------------------------------------------------------------
+def add_area(name, loc, target, energy, col, sz):
+    ld = bpy.data.lights.new(name, type="AREA")
     ld.energy = energy
     ld.color = col
     ld.size = sz
-    lo = bpy.data.objects.new(lname, ld)
+    lo = bpy.data.objects.new(name, ld)
     scene.collection.objects.link(lo)
     lo.location = loc
-    direction = (0.0 - loc[0], 0.0 - loc[1], 0.2 - loc[2])
-    # Point light toward origin
-    from mathutils import Vector
-    lo.rotation_euler = Vector(direction).to_track_quat("-Z", "Y").to_euler()
+    direction = Vector(target) - Vector(loc)
+    lo.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
 
-# Camera
+add_area("Key", (4.8, -6.2, 5.4), (0.0, 0.0, 0.2), 760, (0.94, 0.97, 1.0), 4.0)
+add_area("FillCyan", (-5.4, -4.0, 1.6), (0.0, 0.0, 0.2), 620, PALETTE[0], 3.8)
+add_area("RimViolet", (2.6, 4.6, 3.8), (0.0, 0.0, 0.1), 980, PALETTE[1], 4.6)
+add_area("FloorBounce", (0.0, -2.5, -2.0), (0.0, 0.0, 0.6), 340, PALETTE[2], 3.4)
+
+# ---------------------------------------------------------------------------
+# 6. Camera Rig + Smooth Crane/Dolly Orbit Motion
+# ---------------------------------------------------------------------------
 cam_data = bpy.data.cameras.new("Cam")
-cam_data.lens = 38.0
+cam_data.lens = 40.0
 cam = bpy.data.objects.new("Cam", cam_data)
 scene.collection.objects.link(cam)
 scene.camera = cam
 
-from mathutils import Vector
-
 def set_pose(p):
     p = max(0.0, min(1.0, float(p)))
-    ang = (p - 0.5) * 0.52
-    dist = 9.2 - math.sin(p * math.pi) * 1.15
-    cam.location = (math.sin(ang) * dist, -math.cos(ang) * dist, 0.35 + math.sin(p * math.pi) * 0.35)
-    look = Vector((0.0, 0.0, 0.25)) - cam.location
+    # Dramatic crane arc from low left hero angle -> center showcase -> high right pull-back
+    ang = (p - 0.5) * 0.58
+    dist = 9.85 - math.sin(p * math.pi) * 1.25
+    cam.location = (math.sin(ang) * dist, -math.cos(ang) * dist, -0.1 + math.sin(p * math.pi) * 0.65)
+    look = Vector((0.0, 0.0, 0.22)) - cam.location
     cam.rotation_euler = look.to_track_quat("-Z", "Y").to_euler()
-    ring.rotation_euler = (1.32, 0.0, p * math.pi * 2.0)
-    for i, (cube, lbl_obj, base) in enumerate(nodes):
-        dz = math.sin(p * math.pi * 2.0 + i * 1.1) * 0.09
-        cube.location = (base[0], base[1], base[2] + dz)
-        lbl_obj.location = (base[0], -0.45, base[2] + dz)
-    # Move packet along node chain
-    if len(nodes) > 1:
-        seg = p * (len(nodes) - 1)
-        si = min(len(nodes) - 2, int(seg))
-        frac = seg - si
-        a, b = nodes[si][2], nodes[si + 1][2]
-        packet.location = (
-            a[0] + (b[0] - a[0]) * frac,
-            -0.28,
-            a[2] + (b[2] - a[2]) * frac,
+
+    bg_ring_1.rotation_euler = (1.35, 0.15, p * math.pi * 1.5)
+    bg_ring_2.rotation_euler = (1.15, -0.35, -p * math.pi * 2.0)
+
+    for i, (root, base) in enumerate(nodes):
+        dz = math.sin(p * math.pi * 2.0 + i * 1.1) * 0.08
+        root.location = (base[0], base[1], base[2] + dz)
+        root.rotation_euler = (0.0, 0.0, math.sin(p * math.pi * 2.0 + i) * 0.04)
+
+    if len(waypoints) > 1:
+        for pi, pkt in enumerate(packets):
+            pp = (p * 1.35 - pi * 0.09) % 1.0
+            seg = pp * (len(waypoints) - 1)
+            si = min(len(waypoints) - 2, int(seg))
+            frac = seg - si
+            a, b = waypoints[si], waypoints[si + 1]
+            pkt.location = (
+                a[0] + (b[0] - a[0]) * frac,
+                a[1] + (b[1] - a[1]) * frac + 0.42,
+                a[2] + (b[2] - a[2]) * frac,
+            )
+
+    for orb, base, di in dust_objs:
+        orb.location = (
+            base[0] + math.sin(p * math.pi * 2.0 + di) * 0.18,
+            base[1],
+            base[2] + math.cos(p * math.pi * 2.0 + di * 0.7) * 0.26,
         )
 
 ext_l = "png" if EXT == "PNG" else "jpg"
@@ -382,7 +595,7 @@ def author_blender_script(
     idx: int = 0,
     allow_local_fallback: bool = True,
 ) -> Tuple[str, str]:
-    """Author a Blender 5.3 ``bpy`` script via AI (with local fallback)."""
+    """Author a Blender 5.3 ``bpy`` script via AI (with sculpted local fallback)."""
     sp = _scene_spec(scene, topic, idx)
     vd = scene.setdefault("visual_data", {})
     hcd = scene.setdefault("html_card_data", {})
@@ -391,7 +604,7 @@ def author_blender_script(
     if llm_complete_fn is not None:
         settings_str = json.dumps(dict(settings_ctx or {}), ensure_ascii=False)[:800]
         prompt = (
-            "You are a senior Blender 5.3 Technical Director & Python (bpy) artist.\n"
+            "You are a senior Blender 5.3 Technical Director & Claymorphism 3D Artist.\n"
             f"TOPIC: {topic}\n"
             + (f"DIRECTOR NOTES: {notes}\n" if notes else "")
             + (f"SYNCED STUDIO SETTINGS: {settings_str}\n" if settings_ctx else "")
@@ -399,9 +612,9 @@ def author_blender_script(
             "Write a COMPLETE self-contained Blender 5.3 Python script returning STRICT JSON ONLY: "
             '{"blender_py": "<python source>"}\n'
             "HARD RULES:\n"
-            "- Use Blender 5.3 API: engine 'BLENDER_EEVEE' (never BLENDER_EEVEE_NEXT), avoid deprecated Material.use_nodes=True when node_tree exists.\n"
+            "- Use Blender 5.3 API: engine 'BLENDER_EEVEE' (never BLENDER_EEVEE_NEXT), AgX High Contrast look, avoid deprecated Material.use_nodes=True when node_tree exists.\n"
+            "- Build a RICH cinematic 3D studio: reflective dark obsidian floor with glowing perspective grid, 3-point + neon rim area lights, sculpted matte-clay beveled 3D models (database cylinders, server towers, crystal shields, processor cores — NEVER flat rectangles!), curved glowing conduits, animated data packets, floating bokeh orbs, and smooth camera crane/orbit motion.\n"
             "- Read env vars: NANOPRO_BLENDER_OUT (dir), NANOPRO_BLENDER_W, NANOPRO_BLENDER_H, NANOPRO_BLENDER_FRAMES, NANOPRO_BLENDER_FPS, NANOPRO_BLENDER_EXT ('PNG'/'JPG'), NANOPRO_BLENDER_SINGLE_P (if non-empty render 1 frame preview.<ext>).\n"
-            "- Build crisp 3D meshes representing THIS scene's exact concept + glowing materials + camera + area lights + clean dark world.\n"
             "- Write frame_{f:04d}.<ext> and print(f'NP_FRAME_DONE {f+1} {TOTAL}', flush=True) after each frame.\n"
             "- No external files or network calls. Return JSON only."
         )
@@ -542,7 +755,7 @@ def render_blender_preview_frame(
             "NANOPRO_BLENDER_FRAMES": "1",
             "NANOPRO_BLENDER_FPS": "24",
             "NANOPRO_BLENDER_EXT": "JPG",
-            "NANOPRO_BLENDER_SAMPLES": "8",
+            "NANOPRO_BLENDER_SAMPLES": "12",
             "NANOPRO_BLENDER_SINGLE_P": f"{max(0.0, min(1.0, float(progress_p))):.3f}",
         },
         timeout_sec=timeout_sec,
@@ -571,9 +784,6 @@ def render_blender_scene_frames(
 
     duration = max(0.2, float(scene.get("audio_duration_sec") or scene.get("duration") or 2.5))
     target_frames = max(1, round(duration * max(1, int(fps))))
-    # Render a smooth 3D keyframe sequence (max 18 unique EEVEE frames per scene
-    # on laptop hardware) and expand cleanly to exact timeline frame count so
-    # Blender renders stay snappy while remaining motion-smooth & voice-synced.
     key_frames = max(4, min(target_frames, max(6, min(18, round(duration * 4)))))
     ext = "png" if str(frame_ext).lower() == "png" else "jpg"
     out_dir = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"
@@ -604,7 +814,7 @@ def render_blender_scene_frames(
         "NANOPRO_BLENDER_FRAMES": str(key_frames),
         "NANOPRO_BLENDER_FPS": str(max(1, int(fps))),
         "NANOPRO_BLENDER_EXT": "PNG" if ext == "png" else "JPG",
-        "NANOPRO_BLENDER_SAMPLES": "6",
+        "NANOPRO_BLENDER_SAMPLES": "8",
         "NANOPRO_BLENDER_SINGLE_P": "",
     }
     rc, log_tail = _run_blender_process(
@@ -612,8 +822,7 @@ def render_blender_scene_frames(
         cancel_event=cancel_event, progress_callback=_on_key, timeout_sec=240.0,
     )
     keys = sorted(render_dir.glob(f"frame_*.{ext}"))
-    if (rc != 0 or not keys):
-        # Retry once with verified local Blender 5.3 scene generator if AI code errored
+    if rc != 0 or not keys:
         safe_script = generate_local_blender_script(scene, str(vd.get("title") or ""), scene_idx - 1)
         if safe_script != script:
             for f in render_dir.glob("*"):
@@ -626,7 +835,6 @@ def render_blender_scene_frames(
     if not keys:
         raise RuntimeError(f"Blender 3D failed for scene {scene_idx} (rc={rc}):\n{log_tail}")
 
-    # Expand rendered keyframes cleanly to exact target_frames matching audio duration.
     from PIL import Image
     out_paths: List[Path] = []
     for f in range(target_frames):
