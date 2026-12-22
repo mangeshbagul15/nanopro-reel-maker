@@ -899,8 +899,8 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
       var col = ico && ico.h ? '#' + ico.h : {acc_j};
       var nm = ico ? ico.t : sl;
       var tile = document.createElement('div');
-      tile.style.cssText = 'padding:20px 10px;border-radius:18px;background:rgba(15,23,42,.9);border:1.5px solid ' + col + '66;display:flex;flex-direction:column;align-items:center;gap:10px;color:#e2e8f0;font:700 14px Inter,sans-serif;';
-      tile.innerHTML = '<svg viewBox="0 0 24 24" style="width:44px;height:44px;fill:' + col + '"><path d="' + d + '"/></svg><span>' + nm + '</span>';
+      tile.style.cssText = 'padding:clamp(16px,2.4vw,28px) 12px;border-radius:20px;background:rgba(15,23,42,.92);border:2px solid ' + col + '88;display:flex;flex-direction:column;align-items:center;gap:12px;color:#f8fafc;font:700 clamp(14px,2.1vw,22px) Inter,sans-serif;';
+      tile.innerHTML = '<svg viewBox="0 0 24 24" style="width:clamp(42px,7vw,78px);height:clamp(42px,7vw,78px);fill:' + col + '"><path d="' + d + '"/></svg><span>' + nm + '</span>';
       grid.appendChild(tile); tiles.push(tile);
     }});
     host.appendChild(grid);
@@ -1420,7 +1420,7 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
   window.__npHljsSetup = function(host, w, h) {{
     host.innerHTML = '';
     pre = document.createElement('pre');
-    pre.style.cssText = 'position:absolute;left:6%;right:6%;top:29%;padding:22px;border-radius:18px;background:#0d1117;border:1.5px solid ' + {acc_j} + '88;font-size:15px;line-height:1.55;white-space:pre-wrap;word-break:break-word;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.55)';
+    pre.style.cssText = 'position:absolute;left:6%;right:6%;top:28%;padding:clamp(20px,3vw,36px);border-radius:22px;background:#0d1117;border:2px solid ' + {acc_j} + '99;font-size:clamp(15px,2.4vw,27px);line-height:1.58;white-space:pre-wrap;word-break:break-word;overflow:hidden;box-shadow:0 22px 60px rgba(0,0,0,.6)';
     codeEl = document.createElement('code'); codeEl.className = 'language-javascript';
     pre.appendChild(codeEl); host.appendChild(pre);
   }};
@@ -1745,3 +1745,73 @@ def enrich_timeline_engines(
         if progress_cb:
             progress_cb(idx + 1, len(scenes), f"Scene {idx+1}: {len([k for k in ALL_ENGINE_KEYS if str((scene.get('html_card_data') or {}).get(k) or '').strip()])}/45 engines ready")
     return summary
+
+
+def apply_auto_mix_routing(
+    scenes: List[Dict[str, Any]],
+    topic: str = "",
+    *,
+    blender_available: bool = False,
+    max_blender_scenes: int = 2,
+) -> Dict[str, Any]:
+    """Assign each scene 1-2 best-matched engines following the Creator Mix formula:
+    - Hook (Scene 1): Blender 3D (if local) or GLSL/MagicUI
+    - Code / SQL / Config: hljs / typed
+    - Metrics / Compare / Cost / Speed: echarts / d3 / tremor
+    - Architecture / Pipeline (1 hero mid-scene): Blender 3D (if local) else mermaid/flow
+    - Recap / Summary / Stack: simpleicons / skillicons / autoanimate
+    Keeps max ``max_blender_scenes`` Blender scenes so local renders stay fast & crisp.
+    """
+    blender_used = 0
+    assignments: List[Dict[str, Any]] = []
+    n = len(scenes)
+    for idx, sc in enumerate(scenes):
+        vd = sc.setdefault("visual_data", {})
+        hcd = sc.setdefault("html_card_data", {})
+        role = str(sc.get("role") or hcd.get("badge") or "content").strip().lower()
+        title = str(hcd.get("title") or vd.get("title") or sc.get("title") or "").lower()
+        narr = str(sc.get("narration") or "").lower()
+        probe = f"{title} {narr}".strip().lower() or str(topic or "").lower()
+
+        chosen: List[str] = []
+        use_bl = False
+
+        if idx == 0 or role == "hook":
+            if blender_available and blender_used < max_blender_scenes:
+                chosen = ["blender_py"]
+                use_bl = True
+                blender_used += 1
+            else:
+                chosen = ["glsl", "magicui"]
+        elif idx == n - 1 or role == "summary":
+            chosen = ["simpleicons"]
+        elif any(k in probe for k in ("sql", "query", "python", "code", "script", "config", "api", "json", "func", "git", "pr")):
+            chosen = ["hljs"]
+        elif any(k in probe for k in ("speed", "latency", "cost", "benchmark", "percent", "compare", "vs", "metric", "throughput", "ratio", "kpi")):
+            chosen = ["echarts" if idx % 2 == 0 else "d3"]
+        elif any(k in probe for k in ("pipeline", "architecture", "warehouse", "layer", "kafka", "spark", "airflow", "etl", "cdc", "schema", "mesh")):
+            if blender_available and blender_used < max_blender_scenes:
+                chosen = ["blender_py"]
+                use_bl = True
+                blender_used += 1
+            else:
+                chosen = ["mermaid" if idx % 2 == 0 else "flow"]
+        else:
+            chosen = [select_recommended_engines(sc, topic, idx, count=1)[0]]
+
+        # Ensure starter code exists for every chosen browser JS engine so the MP4 & tab always have code.
+        for ek in chosen:
+            if ek == "blender_py":
+                continue
+            existing = str(hcd.get(ek) or vd.get(ek) or "").strip()
+            if not existing:
+                _sync_engine_fields_into_scene(sc, ek, generate_local_engine_code(ek, sc, topic, idx), "local_adapter")
+
+        vd["active_engines"] = list(chosen)
+        hcd["active_engines"] = list(chosen)
+        vd["use_blender_3d"] = bool(use_bl)
+        hcd["use_blender_3d"] = bool(use_bl)
+        assignments.append({"scene": idx + 1, "role": role, "active_engines": list(chosen), "blender": use_bl})
+
+    return {"blender_scenes": blender_used, "total_scenes": n, "assignments": assignments}
+

@@ -3144,7 +3144,7 @@ window.__setStudioProgress = function(p, curTime, energy) {{
                 f"Active in MP4: `{', '.join(_active_eng_list) if _active_eng_list else 'all AI layers'}`"
             )
             if _ctr_tl_scenes and 0 <= _ctr_sel_idx < len(_ctr_tl_scenes):
-                _eb1, _eb2, _eb3 = st.columns([1.2, 1.3, 1.2])
+                _eb1, _eb2, _eb3, _eb4 = st.columns([1.1, 1.2, 1.1, 1.2])
                 with _eb1:
                     if st.button("✨ AI Fill Required (This Scene)", key=f"np_ai_fill_sc_{_ctr_sel_idx}", use_container_width=True):
                         with st.spinner("Generating scene engine code via AI..."):
@@ -3190,6 +3190,15 @@ window.__setStudioProgress = function(p, curTime, energy) {{
                                 st.session_state.pop(_old_k, None)
                             st.session_state.timeline = timeline
                             st.rerun()
+                with _eb4:
+                    if st.button("🎯 Auto Mix Mode (Creator Formula)", key="np_auto_mix_btn", use_container_width=True, help="Hook=Blender 3D, Diagram=Mermaid/Flow, Code=hljs, Stats=ECharts/D3, Recap=SimpleIcons/AutoAnimate (max 2 Blender scenes for speed)."):
+                        from core.html25d_engines import apply_auto_mix_routing as _np_auto_mix
+                        _mx = _np_auto_mix(_ctr_tl_scenes, _ctr_topic, blender_available=_bl_connected, max_blender_scenes=2)
+                        for _old_k in [k for k in list(st.session_state.keys()) if k.startswith(("np_active_eng_sel_", "np_bpy_mount_"))]:
+                            st.session_state.pop(_old_k, None)
+                        st.session_state.timeline = timeline
+                        st.toast(f"Auto Mix applied · {_mx['blender_scenes']} Blender 3D + {_mx['total_scenes'] - _mx['blender_scenes']} HTML 2.5D scenes", icon="🎯")
+                        st.rerun()
                 if _populated_keys:
                     _sel_active = st.multiselect(
                         "Active engines mounted in this scene's MP4 video (pick 1-3 for crisp visuals)",

@@ -1523,9 +1523,10 @@ def _wrap_custom_html(
         "html,body{background:#050811!important;}"
         "[data-nanopro-fit]{z-index:2!important;background:transparent!important;pointer-events:none!important;}"
         "[data-nanopro-fit]>*{background:transparent!important;}"
-        "[data-nanopro-fit] .scene{justify-content:flex-start!important;padding-top:110px!important;gap:22px!important;}"
-        "[data-nanopro-fit] .visual-stage{opacity:.88!important;margin-top:auto!important;margin-bottom:30px!important;}"
-        "[data-nanopro-fit] .glow{opacity:.22!important;}"
+        "html body .scene{position:absolute!important;inset:0!important;z-index:3!important;justify-content:flex-start!important;align-items:center!important;text-align:center!important;padding:155px 72px 460px!important;gap:0!important;pointer-events:none!important;}"
+        "html body .title{font-size:clamp(40px,5.2vw,62px)!important;line-height:1.12!important;margin:0!important;}"
+        "html body .visual-stage{display:none!important;}"
+        "html body .glow{opacity:.20!important;}"
         if engine_markup else ""
     )
     responsive_css = f"""

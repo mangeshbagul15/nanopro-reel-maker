@@ -3522,14 +3522,9 @@ def generate_new_timeline(
                         idx=_bi,
                         allow_local_fallback=True,
                     )
-                if _want_bl_mp4:
-                    _act = list(_bhcd.get("active_engines") or _bvd.get("active_engines") or [])
-                    if "blender_py" not in _act:
-                        _act.append("blender_py")
-                    _bvd["active_engines"] = _act
-                    _bhcd["active_engines"] = _act
-                    _bvd["use_blender_3d"] = True
-                    _bhcd["use_blender_3d"] = True
+            if _want_bl_mp4:
+                from core.html25d_engines import apply_auto_mix_routing as _auto_mix
+                _auto_mix(scenes, text, blender_available=True, max_blender_scenes=2)
         except Exception:
             pass
     # Additive public repository art. With a selected repository, all scenes
