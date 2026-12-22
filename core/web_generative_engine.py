@@ -2038,7 +2038,29 @@ def render_web_generative_frames(
         scene, world, canvas_w, canvas_h, watermark, scene_idx=scene_idx, total_scenes=total_scenes
     )
     _srm = str(scene.get("studio_renderer_mode") or visual_data.get("studio_renderer_mode") or "").strip().lower()
-    if _srm == "living_diagram":
+    if _srm == "ai_direct_code":
+        try:
+            from core.ai_direct_code_engine import generate_ai_direct_scene_html
+            _ai_topic = str(scene.get("topic") or visual_data.get("topic") or topic_seed)
+            _ai_html, _ai_src = generate_ai_direct_scene_html(
+                scene, topic=_ai_topic, scene_idx=scene_idx, total_scenes=total_scenes,
+                width=canvas_w, height=canvas_h,
+            )
+            if _ai_html:
+                print(f"[AI Direct Code] Scene {scene_idx} authored via {_ai_src} ({len(_ai_html)} chars)")
+                fallback_html = _ai_html
+                raw_html = ""
+            else:
+                print(f"[AI Direct Code] Scene {scene_idx} failed ({_ai_src}); falling back to Living Diagram.")
+                from core.living_diagram_engine import build_living_diagram_html
+                fallback_html = build_living_diagram_html(
+                    scene, scene_idx=scene_idx, total_scenes=total_scenes,
+                    width=canvas_w, height=canvas_h, watermark=watermark, topic=_ai_topic,
+                )
+                raw_html = ""
+        except Exception as _adc_exc:
+            print(f"[AI Direct Code] Scene {scene_idx} error ({_adc_exc})")
+    elif _srm == "living_diagram":
         try:
             from core.living_diagram_engine import build_living_diagram_html
             fallback_html = build_living_diagram_html(
@@ -2051,7 +2073,7 @@ def render_web_generative_frames(
             print(f"[LivingDiagram] skipped ({_ld_exc})")
     _use_studio_tpl = (
         _srm == "studio_template"
-        or (_srm != "living_diagram" and (_is_sparse_ai_html or (_is_html25d and not raw_html) or (not raw_html)))
+        or (_srm not in {"living_diagram", "ai_direct_code"} and (_is_sparse_ai_html or (_is_html25d and not raw_html) or (not raw_html)))
     )
     if _use_studio_tpl:
         try:

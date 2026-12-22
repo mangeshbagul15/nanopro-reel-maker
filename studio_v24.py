@@ -2120,7 +2120,7 @@ def _timeline_renderer_mode(tl: Optional[Dict[str, Any]]) -> str:
         return "legacy_static"
     meta = tl.get("meta_director") if isinstance(tl.get("meta_director"), dict) else {}
     recorded = str(meta.get("studio_renderer_mode") or tl.get("studio_renderer_mode") or "").strip().lower()
-    if recorded in {"html25d", "studio_template", "living_diagram", "ai_cinema", "legacy_static"}:
+    if recorded in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "ai_cinema", "legacy_static"}:
         return recorded
     for scene in tl.get("scenes") or []:
         if not isinstance(scene, dict):
@@ -2585,14 +2585,15 @@ _need_auto_refresh = False
 reroll_requested = bool(st.session_state.pop("np_reroll_requested", False))
 html25d_pending = bool(st.session_state.pop("np_html25d_pending", False))
 _saved_renderer_mode = _timeline_renderer_mode(st.session_state.get("timeline"))
-_selected_vm = str(st.session_state.get("np_ctr_vm_sel") or "living_diagram")
+_selected_vm = str(st.session_state.get("np_ctr_vm_sel") or "ai_direct_code")
+_use_ai_direct_code = _selected_vm == "ai_direct_code"
 _use_living_diagram = _selected_vm == "living_diagram"
-_use_studio_templates = _selected_vm in {"studio_template", "living_diagram"}
+_use_studio_templates = _selected_vm in {"studio_template", "living_diagram", "ai_direct_code"}
 _use_ai_cinema = False
 _html25d_requested = bool(
     html25d_pending
-    or _selected_vm in {"HTML 2.5D Card", "studio_template", "living_diagram"}
-    or (not generate_clicked and not html25d_pending and _saved_renderer_mode in {"html25d", "studio_template", "living_diagram"})
+    or _selected_vm in {"HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code"}
+    or (not generate_clicked and not html25d_pending and _saved_renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_direct_code"})
 )
 _is_html25d_active = _html25d_requested
 
@@ -2653,8 +2654,9 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
                 speech_rate_pct=int(voice_rate_pct or 0),
             )
             _target_mode = (
-                "living_diagram" if _use_living_diagram
-                else ("studio_template" if _use_studio_templates else ("html25d" if _html25d_requested else "legacy_static"))
+                "ai_direct_code" if _use_ai_direct_code
+                else ("living_diagram" if _use_living_diagram
+                else ("studio_template" if _use_studio_templates else ("html25d" if _html25d_requested else "legacy_static")))
             )
             tl.setdefault("meta_director", {})["studio_renderer_mode"] = _target_mode
             tl["studio_renderer_mode"] = _target_mode
@@ -2826,23 +2828,24 @@ with center:
         # -----------------------------------------------------------------------
         # ▦ Visual Model for Hero Card  — inside AI Storyboard tab
         # -----------------------------------------------------------------------
-        _ctr_vm_options = ["hero_card", "HTML 2.5D Card", "studio_template", "living_diagram"]
+        _ctr_vm_options = ["hero_card", "HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code"]
         _ctr_vm_labels  = {
             "hero_card":       "hero_card (Legacy Static)",
-            "HTML 2.5D Card":  "HTML 2.5D Card (Raw AI HTML + 45 Engines)",
+            "HTML 2.5D Card":  "HTML 2.5D Card (Legacy 45 Engines)",
             "studio_template": "Studio Templates (Kinetic Cards)",
-            "living_diagram":  "Living Vector Diagrams (Ref-Grade Motion) [DEFAULT]",
+            "living_diagram":  "Living Vector Diagrams (Studio 2.5D)",
+            "ai_direct_code":  "AI Direct Code (100% Custom AI Animation per Scene) [DEFAULT]",
         }
         _ctr_vm_sel = st.selectbox(
             "▦ Visual Model for Hero Card",
             _ctr_vm_options,
             format_func=lambda k: _ctr_vm_labels.get(k, k),
-            index=3,
+            index=4,
             key="np_ctr_vm_sel",
         )
         # Save index so selection persists across reruns
 
-        if _ctr_vm_sel in {"HTML 2.5D Card", "studio_template", "living_diagram"} and not timeline:
+        if _ctr_vm_sel in {"HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code"} and not timeline:
             st.markdown(
                 """<div style="padding:28px 26px;border-radius:18px;border:1px solid rgba(56,189,248,0.28);
                 background:linear-gradient(145deg,rgba(15,23,42,0.92),rgba(8,12,24,0.96));margin:8px 0 14px;">
@@ -2885,7 +2888,7 @@ with center:
                             st.session_state[_topic_key()] = str(_cp["topic"])
                             st.session_state["np_topic"] = str(_cp["topic"])
                         st.rerun()
-        elif _ctr_vm_sel in {"HTML 2.5D Card", "studio_template", "living_diagram"}:
+        elif _ctr_vm_sel in {"HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code"}:
             st.caption("🟢 Active: **HTML 2.5D Card Mode** — AI-Generated Scene-Wise Render")
 
             # ---- Build scene-aware content ----------------------------------

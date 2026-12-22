@@ -547,7 +547,7 @@ def _render_reel_impl(
         raise ValueError("No scenes found in the blueprint. Generate a blueprint first.")
     meta_director = timeline.get("meta_director") if isinstance(timeline.get("meta_director"), dict) else {}
     renderer_mode = str(timeline.get("studio_renderer_mode") or meta_director.get("studio_renderer_mode") or "").strip().lower()
-    if renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_cinema", "legacy_static"}:
+    if renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "ai_cinema", "legacy_static"}:
         for scene in scenes:
             scene["studio_renderer_mode"] = renderer_mode
 
@@ -851,7 +851,7 @@ def _render_reel_impl(
         except RenderCancelled:
             raise
         except Exception as exc:  # noqa: BLE001 - preserve legacy recovery only
-            if renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_cinema"}:
+            if renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "ai_cinema"}:
                 raise RuntimeError(
                     f"HTML 2.5D scene {idx + 1} failed; no legacy fallback was used: {exc}"
                 ) from exc
@@ -896,7 +896,7 @@ def _render_reel_impl(
     # HTML 2.5D scenes share a deterministic Playwright timeline; preserve
     # storyboard order and avoid concurrent browser captures. Legacy rendering
     # keeps its existing bounded parallelism.
-    workers = 1 if renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_cinema"} else _scene_render_worker_count(total_scenes)
+    workers = 1 if renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "ai_cinema"} else _scene_render_worker_count(total_scenes)
     if workers > 1:
         done_count = 0
         with ThreadPoolExecutor(max_workers=workers) as pool:
