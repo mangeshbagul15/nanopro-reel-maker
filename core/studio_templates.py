@@ -1,36 +1,196 @@
-"""Studio-grade, pixel-perfect 9:16 HTML5 motion templates (Option A).
+"""Studio-grade, topic-distinct 9:16 HTML5 motion templates (Option A).
 
-Instead of asking small/fast LLMs to invent raw HTML/CSS/SVG/JS from scratch on
-every reel (which breaks layouts or falls back to one repetitive wireframe
-torus), these 7 cohesive, animated templates consume only structured scene JSON
-(title, subtitle, role, blocks, code_line, metrics, narration) and always render
-crisp, full-bleed, high-contrast 9:16 frames inside Playwright Chromium.
+Every topic is deterministically mapped to one of **6 completely distinct
+Visual Theme Worlds** (color polarity light vs dark, background geometry, card
+silhouette, border style, typography feel, and layout order) so two different
+topics NEVER look like the same template with swapped text.
 
-Each template exposes ``window.__setStudioProgress(p)`` (0.0 -> 1.0) so frame
-capture is 100% deterministic with smooth entrances, glowing active states,
-animated chart bars, and typewriter code reveals.
+Each template exposes ``window.__setStudioProgress(p)`` (0.0 -> 1.0) for
+deterministic Playwright frame capture with zero duplicate watermarks
+(FFmpeg applies the single ``@MangeshDataAI`` watermark at encode time).
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 
-_ACCENT_SCHEMES: List[Tuple[str, str, str]] = [
-    ("#38bdf8", "#818cf8", "#22d3ee"),  # electric cyan / indigo
-    ("#fb7185", "#f59e0b", "#fda4af"),  # coral / amber
-    ("#34d399", "#38bdf8", "#6ee7b7"),  # emerald / cyan
-    ("#a78bfa", "#38bdf8", "#c4b5fd"),  # violet / sky
-    ("#fbbf24", "#fb7185", "#fde68a"),  # amber / rose
-    ("#22d3ee", "#34d399", "#67e8f9"),  # teal / emerald
-    ("#60a5fa", "#a78bfa", "#93c5fd"),  # royal blue / violet
-]
+# ---------------------------------------------------------------------------
+# 6 Distinct Visual Theme Worlds (light + dark, distinct geometry & framing)
+# ---------------------------------------------------------------------------
+THEME_WORLDS: Dict[str, Dict[str, Any]] = {
+    "editorial_light": {
+        "name": "Editorial Light (AWS / Cloud)",
+        "bg0": "#f8fafc",
+        "bg_css": "radial-gradient(ellipse 80% 45% at 18% 8%, rgba(249,115,22,0.16), transparent 62%), radial-gradient(ellipse 75% 45% at 88% 80%, rgba(14,165,233,0.14), transparent 60%), linear-gradient(170deg, #ffffff 0%, #f1f5f9 100%)",
+        "overlay": "background-image:linear-gradient(rgba(15,23,42,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(15,23,42,0.05) 1px,transparent 1px);background-size:48px 48px;",
+        "show_floor": False,
+        "text": "#0f172a",
+        "muted": "#475569",
+        "card_bg": "#ffffff",
+        "card_border": "#0f172a",
+        "card_shadow": "10px 10px 0px #0f172a",
+        "radius": "14px",
+        "primary": "#ea580c",
+        "secondary": "#0284c7",
+        "glow": "#f97316",
+        "font": "'Inter','Segoe UI','Noto Sans Devanagari',system-ui,sans-serif",
+        "title_grad": "linear-gradient(110deg, #0f172a 15%, #ea580c 90%)",
+        "term_bg": "#0f172a",
+        "term_fg": "#fdba74",
+        "chip_bg": "#ffffff",
+        "chip_fg": "#0f172a",
+        "pill_bg": "#0f172a",
+        "pill_fg": "#ffffff",
+    },
+    "blueprint_architect": {
+        "name": "Engineering Blueprint (Architecture / SQL)",
+        "bg0": "#0b2545",
+        "bg_css": "radial-gradient(ellipse 75% 50% at 80% 15%, rgba(56,189,248,0.22), transparent 60%), linear-gradient(180deg, #0b2545 0%, #07192f 100%)",
+        "overlay": "background-image:linear-gradient(rgba(186,230,253,0.12) 1.5px,transparent 1.5px),linear-gradient(90deg,rgba(186,230,253,0.12) 1.5px,transparent 1.5px),linear-gradient(rgba(186,230,253,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(186,230,253,0.05) 1px,transparent 1px);background-size:96px 96px,96px 96px,24px 24px,24px 24px;",
+        "show_floor": False,
+        "text": "#f0f9ff",
+        "muted": "#bae6fd",
+        "card_bg": "rgba(7,25,47,0.82)",
+        "card_border": "rgba(125,211,252,0.72)",
+        "card_shadow": "0 0 0 4px rgba(56,189,248,0.12)",
+        "radius": "4px",
+        "primary": "#38bdf8",
+        "secondary": "#facc15",
+        "glow": "#7dd3fc",
+        "font": "'JetBrains Mono','Cascadia Code','Segoe UI','Noto Sans Devanagari',monospace",
+        "title_grad": "linear-gradient(90deg, #ffffff 10%, #7dd3fc 85%)",
+        "term_bg": "#04101f",
+        "term_fg": "#fde047",
+        "chip_bg": "rgba(14,116,144,0.35)",
+        "chip_fg": "#e0f2fe",
+        "pill_bg": "rgba(12,74,110,0.88)",
+        "pill_fg": "#7dd3fc",
+    },
+    "fintech_emerald": {
+        "name": "Luxury Vault (Banking / Security / Compliance)",
+        "bg0": "#051914",
+        "bg_css": "radial-gradient(ellipse 80% 50% at 50% 0%, rgba(245,158,11,0.22), transparent 60%), radial-gradient(ellipse 75% 45% at 10% 80%, rgba(16,185,129,0.24), transparent 62%), linear-gradient(175deg, #06211a 0%, #03110d 100%)",
+        "overlay": "background-image:repeating-linear-gradient(135deg,rgba(251,191,36,0.04) 0 2px,transparent 2px 34px);",
+        "show_floor": False,
+        "text": "#fefce8",
+        "muted": "#a7f3d0",
+        "card_bg": "rgba(6,33,26,0.88)",
+        "card_border": "rgba(251,191,36,0.68)",
+        "card_shadow": "inset 0 0 0 2px rgba(16,185,129,0.28), 0 22px 54px rgba(0,0,0,0.55)",
+        "radius": "20px",
+        "primary": "#10b981",
+        "secondary": "#fbbf24",
+        "glow": "#fcd34d",
+        "font": "'Georgia','Segoe UI','Noto Sans Devanagari',serif",
+        "title_grad": "linear-gradient(110deg, #fef3c7 10%, #fbbf24 55%, #34d399 100%)",
+        "term_bg": "#03110d",
+        "term_fg": "#6ee7b7",
+        "chip_bg": "rgba(6,78,59,0.62)",
+        "chip_fg": "#fef3c7",
+        "pill_bg": "rgba(6,78,59,0.92)",
+        "pill_fg": "#fcd34d",
+    },
+    "sunset_creator": {
+        "name": "Warm Creator Studio (AI / Career / Strategy)",
+        "bg0": "#1a0b24",
+        "bg_css": "radial-gradient(ellipse 75% 55% at 85% 15%, rgba(251,113,133,0.34), transparent 60%), radial-gradient(ellipse 70% 50% at 15% 75%, rgba(251,191,36,0.26), transparent 60%), linear-gradient(165deg, #210d2e 0%, #100718 100%)",
+        "overlay": "background-image:radial-gradient(circle at 22% 28%, rgba(251,113,133,0.16) 0 120px, transparent 122px), radial-gradient(circle at 82% 62%, rgba(251,191,36,0.14) 0 150px, transparent 152px);",
+        "show_floor": False,
+        "text": "#fff7ed",
+        "muted": "#fed7aa",
+        "card_bg": "rgba(42,16,56,0.72)",
+        "card_border": "rgba(251,113,133,0.58)",
+        "card_shadow": "0 24px 64px rgba(244,63,94,0.18), 0 18px 40px rgba(0,0,0,0.45)",
+        "radius": "38px",
+        "primary": "#fb7185",
+        "secondary": "#fbbf24",
+        "glow": "#fda4af",
+        "font": "'Inter','Segoe UI','Noto Sans Devanagari',system-ui,sans-serif",
+        "title_grad": "linear-gradient(100deg, #fff7ed 10%, #fb7185 55%, #fbbf24 100%)",
+        "term_bg": "#15091e",
+        "term_fg": "#fda4af",
+        "chip_bg": "rgba(251,113,133,0.18)",
+        "chip_fg": "#ffedd5",
+        "pill_bg": "rgba(190,18,60,0.78)",
+        "pill_fg": "#fff7ed",
+    },
+    "terminal_matrix": {
+        "name": "DevOps Carbon CLI (Docker / Linux / CI-CD / Kafka)",
+        "bg0": "#050705",
+        "bg_css": "radial-gradient(ellipse 75% 42% at 50% 0%, rgba(34,197,94,0.22), transparent 62%), linear-gradient(180deg, #060a06 0%, #020302 100%)",
+        "overlay": "background-image:repeating-linear-gradient(0deg,rgba(34,197,94,0.06) 0 1px,transparent 1px 6px);",
+        "show_floor": False,
+        "text": "#ecfdf5",
+        "muted": "#86efac",
+        "card_bg": "rgba(5,12,7,0.92)",
+        "card_border": "rgba(74,222,128,0.72)",
+        "card_shadow": "0 0 28px rgba(34,197,94,0.18)",
+        "radius": "8px",
+        "primary": "#22c55e",
+        "secondary": "#a3e635",
+        "glow": "#4ade80",
+        "font": "'JetBrains Mono','Cascadia Code',Consolas,'Noto Sans Devanagari',monospace",
+        "title_grad": "linear-gradient(90deg, #4ade80 0%, #bef264 100%)",
+        "term_bg": "#020502",
+        "term_fg": "#4ade80",
+        "chip_bg": "rgba(20,83,45,0.45)",
+        "chip_fg": "#bbf7d0",
+        "pill_bg": "rgba(20,83,45,0.92)",
+        "pill_fg": "#86efac",
+    },
+    "cyber_obsidian": {
+        "name": "Cyber Obsidian (Default Tech / Streaming)",
+        "bg0": "#050812",
+        "bg_css": "radial-gradient(ellipse 85% 48% at 22% 10%, rgba(56,189,248,0.28), transparent 62%), radial-gradient(ellipse 75% 44% at 86% 68%, rgba(167,139,250,0.24), transparent 65%), linear-gradient(172deg, #070d1e 0%, #040711 100%)",
+        "overlay": "background-image:radial-gradient(rgba(226,232,240,0.22) 1.5px,transparent 1.5px);background-size:42px 42px;",
+        "show_floor": True,
+        "text": "#f8fafc",
+        "muted": "#9fb2cc",
+        "card_bg": "rgba(15,23,42,0.80)",
+        "card_border": "rgba(56,189,248,0.55)",
+        "card_shadow": "0 24px 60px rgba(0,0,0,0.48), inset 0 1px 0 rgba(255,255,255,0.08)",
+        "radius": "28px",
+        "primary": "#38bdf8",
+        "secondary": "#a78bfa",
+        "glow": "#22d3ee",
+        "font": "'Inter','Segoe UI','Noto Sans Devanagari',system-ui,sans-serif",
+        "title_grad": "linear-gradient(110deg, #ffffff 10%, #22d3ee 75%, #a78bfa 100%)",
+        "term_bg": "#070c17",
+        "term_fg": "#7dd3fc",
+        "chip_bg": "rgba(15,23,42,0.82)",
+        "chip_fg": "#e2e8f0",
+        "pill_bg": "rgba(15,23,42,0.86)",
+        "pill_fg": "#22d3ee",
+    },
+}
+
+_WORLD_KEYS = list(THEME_WORLDS.keys())
+
+
+def pick_theme_world(topic: str, scene_title: str = "") -> Tuple[str, Dict[str, Any]]:
+    """Deterministically map each topic to a distinct Visual Theme World."""
+    hay = f"{topic} {scene_title}".lower()
+    if any(k in hay for k in ("bank", "rbi", "pii", "audit", "compliance", "finance", "fintech", "encrypt", "aes", "gdpr")):
+        key = "fintech_emerald"
+    elif any(k in hay for k in ("docker", "kubernetes", "k8s", "linux", "ci/cd", "cicd", "github actions", "devops", "bash", "cli", "git")):
+        key = "terminal_matrix"
+    elif any(k in hay for k in ("sql", "postgres", "snowflake", "window function", "query", "schema", "index", "database", "dbt", "airflow")):
+        key = "blueprint_architect"
+    elif any(k in hay for k in ("ai", "llm", "agent", "claude", "gpt", "rag", "prompt", "viral", "career", "secret", "skill")):
+        key = "sunset_creator"
+    elif any(k in hay for k in ("s3", "iceberg", "parquet", "bronze", "silver", "gold", "lakehouse", "aws", "glue", "emr")):
+        key = "editorial_light" if "s3" in hay or "bronze" in hay or "iceberg" in hay else "cyber_obsidian"
+    else:
+        digest = int(hashlib.sha1(hay.encode("utf-8")).hexdigest()[:8], 16)
+        key = _WORLD_KEYS[digest % len(_WORLD_KEYS)]
+    return key, THEME_WORLDS[key]
 
 
 def _clean_text(value: Any, limit: int = 80) -> str:
-    txt = " ".join(str(value or "").replace("\r", " ").replace("\n", " ").split())
-    return txt[:limit]
+    return " ".join(str(value or "").replace("\r", " ").replace("\n", " ").split())[:limit]
 
 
 def _extract_blocks(scene: Mapping[str, Any], vd: Mapping[str, Any], limit: int = 4) -> List[str]:
@@ -73,15 +233,14 @@ def _extract_metrics(vd: Mapping[str, Any], blocks: List[str]) -> List[Dict[str,
             if lbl:
                 out.append({"label": lbl, "value": max(1.0, val), "unit": unit})
     if not out:
-        # Derive clean visual comparison bars from the scene's own block labels.
         defaults = [88, 72, 95, 64]
         for i, b in enumerate(blocks[:4]):
             out.append({"label": b[:22], "value": float(defaults[i % len(defaults)]), "unit": "%"})
     return out
 
 
-def choose_studio_template(scene: Mapping[str, Any], scene_idx: int, total_scenes: int) -> str:
-    """Pick a diverse, content-accurate template for each scene (no repeats)."""
+def choose_studio_template(scene: Mapping[str, Any], scene_idx: int, total_scenes: int, topic: str = "") -> str:
+    """Pick a diverse template per scene AND shift cycle order per topic."""
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
     role = str(scene.get("role") or "").strip().lower()
     title = f"{vd.get('title') or scene.get('title') or ''}".lower()
@@ -93,17 +252,18 @@ def choose_studio_template(scene: Mapping[str, Any], scene_idx: int, total_scene
         return "hook_hero"
     if scene_idx == total_scenes or role in {"summary", "cta"} or any(k in title for k in ("summary", "takeaway", "wrap", "verdict", "final")):
         return "summary_checklist"
-    if code and not has_metrics and any(k in vmode + " " + title for k in ("code", "sql", "terminal", "cli", "glue", "emr", "spark", "script", "query")):
+    if code and not has_metrics:
         return "code_terminal"
-    if has_metrics or any(k in title + " " + vmode for k in ("cost", "price", "metric", "speed", "bench", "chart", "scale", "performance", "economy")):
+    if has_metrics or any(k in title + " " + vmode for k in ("cost", "price", "metric", "speed", "bench", "chart", "scale", "performance", "tuning")):
         return "metric_bars"
     if any(k in title + " " + vmode for k in (" vs ", "vs.", "compare", "comparison", "difference", "tradeoff", "choose", "which")):
         return "vs_split"
-    if any(k in title + " " + vmode for k in ("pipeline", "flow", "arch", "stream", "etl", "process", "step", "journey", "workflow")):
+    if any(k in title + " " + vmode for k in ("pipeline", "flow", "arch", "stream", "etl", "process", "step", "journey", "trigger")):
         return "pipeline_flow"
 
-    cycle = ["pipeline_flow", "vs_split", "kpi_grid", "metric_bars", "code_terminal"]
-    return cycle[(scene_idx - 2) % len(cycle)]
+    base_cycle = ["pipeline_flow", "vs_split", "kpi_grid", "metric_bars", "code_terminal"]
+    shift = int(hashlib.sha1(str(topic or title).encode("utf-8")).hexdigest()[:4], 16) % len(base_cycle)
+    return base_cycle[(scene_idx - 2 + shift) % len(base_cycle)]
 
 
 def build_studio_template_html(
@@ -114,12 +274,18 @@ def build_studio_template_html(
     height: int = 1920,
     watermark: str = "@MangeshDataAI",
     template_override: Optional[str] = None,
+    topic: str = "",
+    world_override: Optional[str] = None,
 ) -> str:
-    """Return a complete, self-contained 9:16 HTML5 document for the scene."""
+    """Return a complete, self-contained 9:16 HTML5 document styled by topic world."""
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
-    tpl = template_override or choose_studio_template(scene, scene_idx, total_scenes)
-    primary, secondary, glow = _ACCENT_SCHEMES[(scene_idx - 1) % len(_ACCENT_SCHEMES)]
+    eff_topic = str(topic or scene.get("topic") or vd.get("domain") or vd.get("title") or scene.get("title") or "").strip()
+    if world_override and world_override in THEME_WORLDS:
+        world_key, w = world_override, THEME_WORLDS[world_override]
+    else:
+        world_key, w = pick_theme_world(eff_topic, str(vd.get("title") or scene.get("title") or ""))
 
+    tpl = template_override or choose_studio_template(scene, scene_idx, total_scenes, topic=eff_topic)
     title = _clean_text(vd.get("title") or scene.get("title") or f"Scene {scene_idx}", 44)
     subtitle = _clean_text(vd.get("subtitle") or scene.get("narration") or "", 78)
     role = _clean_text(scene.get("role") or "KEY POINT", 16).upper()
@@ -128,10 +294,18 @@ def build_studio_template_html(
     metrics = _extract_metrics(vd, blocks)
     sub_safe = 400 if height >= 1600 else 190
     pad_x = max(36, int(width * 0.056))
-    wm = _clean_text(watermark or "@MangeshDataAI", 28)
+    floor_css = (
+        f".grid-floor{{position:fixed;left:-20%;right:-20%;bottom:-6%;height:34%;z-index:0;opacity:0.32;"
+        f"background-image:linear-gradient({w['primary']}66 1.5px,transparent 1.5px),linear-gradient(90deg,{w['secondary']}55 1.5px,transparent 1.5px);"
+        f"background-size:64px 64px;transform:perspective(560px) rotateX(68deg);transform-origin:bottom center;"
+        f"mask-image:linear-gradient(to top,rgba(0,0,0,0.9),transparent 88%);-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,0.9),transparent 88%);}}"
+        if w.get("show_floor")
+        else ".grid-floor{display:none;}"
+    )
 
     payload = {
         "tpl": tpl,
+        "world": world_key,
         "sceneIdx": scene_idx,
         "totalScenes": total_scenes,
         "title": title,
@@ -140,10 +314,11 @@ def build_studio_template_html(
         "blocks": blocks,
         "code": code_text,
         "metrics": metrics,
-        "primary": primary,
-        "secondary": secondary,
-        "glow": glow,
-        "wm": wm,
+        "primary": w["primary"],
+        "secondary": w["secondary"],
+        "glow": w["glow"],
+        "text": w["text"],
+        "muted": w["muted"],
     }
     payload_json = json.dumps(payload, ensure_ascii=False)
 
@@ -154,241 +329,154 @@ def build_studio_template_html(
 <meta name="viewport" content="width={width},initial-scale=1"/>
 <style>
   :root {{
-    --bg0:#050812; --bg1:#0b1224; --card:rgba(15,23,42,0.78);
-    --line:rgba(148,163,184,0.22); --text:#f8fafc; --muted:#9fb2cc;
-    --p:{primary}; --s:{secondary}; --g:{glow};
+    --p:{w['primary']}; --s:{w['secondary']}; --g:{w['glow']};
+    --text:{w['text']}; --muted:{w['muted']};
+    --card:{w['card_bg']}; --border:{w['card_border']};
+    --shadow:{w['card_shadow']}; --r:{w['radius']};
   }}
   * {{ box-sizing:border-box; margin:0; padding:0; }}
   html, body {{
     width:{width}px; height:{height}px; overflow:hidden;
-    background:var(--bg0); color:var(--text);
-    font-family:'Inter','Segoe UI','Noto Sans Devanagari',system-ui,sans-serif;
+    background:{w['bg0']}; color:var(--text);
+    font-family:{w['font']};
   }}
-  .bg {{
-    position:fixed; inset:0; z-index:0;
-    background:
-      radial-gradient(ellipse 85% 48% at 22% 10%, color-mix(in srgb, var(--p) 28%, transparent), transparent 62%),
-      radial-gradient(ellipse 75% 44% at 86% 68%, color-mix(in srgb, var(--s) 24%, transparent), transparent 65%),
-      linear-gradient(172deg, #070d1e 0%, #040711 58%, #070b18 100%);
-  }}
-  .grid-floor {{
-    position:fixed; left:-20%; right:-20%; bottom:-6%; height:36%; z-index:0; opacity:0.32;
-    background-image:
-      linear-gradient(color-mix(in srgb, var(--p) 45%, transparent) 1.5px, transparent 1.5px),
-      linear-gradient(90deg, color-mix(in srgb, var(--s) 38%, transparent) 1.5px, transparent 1.5px);
-    background-size:64px 64px;
-    transform:perspective(560px) rotateX(68deg); transform-origin:bottom center;
-    mask-image:linear-gradient(to top, rgba(0,0,0,0.9), transparent 88%);
-    -webkit-mask-image:linear-gradient(to top, rgba(0,0,0,0.9), transparent 88%);
-  }}
-  .dots {{
-    position:fixed; inset:0; z-index:0; opacity:0.28;
-    background-image:radial-gradient(rgba(226,232,240,0.22) 1.5px, transparent 1.5px);
-    background-size:42px 42px;
-    mask-image:radial-gradient(ellipse 90% 80% at 50% 42%, #000 30%, transparent 92%);
-  }}
-  .hud-top {{
-    position:fixed; top:56px; left:{pad_x}px; right:{pad_x}px; z-index:10;
-    display:flex; align-items:center; justify-content:space-between;
-  }}
-  .step-pill {{
-    display:inline-flex; align-items:center; gap:12px;
-    padding:10px 22px; border-radius:999px;
-    background:rgba(15,23,42,0.82); border:1.5px solid color-mix(in srgb, var(--p) 60%, transparent);
-    font-size:21px; font-weight:800; letter-spacing:0.08em; color:var(--g);
-    box-shadow:0 0 28px color-mix(in srgb, var(--p) 25%, transparent);
-  }}
-  .step-dot {{
-    width:11px; height:11px; border-radius:50%; background:var(--p);
-    box-shadow:0 0 14px var(--p);
-  }}
-  .wm {{
-    font-size:21px; font-weight:700; color:rgba(226,232,240,0.78);
-    padding:8px 18px; border-radius:999px; background:rgba(15,23,42,0.65);
-    border:1px solid rgba(148,163,184,0.25);
-  }}
+  .bg {{ position:fixed; inset:0; z-index:0; background:{w['bg_css']}; }}
+  .overlay {{ position:fixed; inset:0; z-index:0; {w['overlay']} }}
+  {floor_css}
   .progress-rail {{
-    position:fixed; top:0; left:0; right:0; height:8px; z-index:12;
-    background:rgba(255,255,255,0.08);
+    position:fixed; top:0; left:0; right:0; height:10px; z-index:12;
+    background:rgba(128,128,128,0.18);
   }}
   .progress-fill {{
     height:100%; width:100%; transform-origin:left center; transform:scaleX(0.15);
-    background:linear-gradient(90deg, var(--p), var(--s), var(--g));
-    box-shadow:0 0 20px var(--p);
+    background:linear-gradient(90deg, var(--p), var(--s));
   }}
+  .hud-top {{
+    position:fixed; top:56px; left:{pad_x}px; right:{pad_x}px; z-index:10;
+    display:flex; align-items:center; justify-content:flex-start;
+  }}
+  .step-pill {{
+    display:inline-flex; align-items:center; gap:12px;
+    padding:10px 24px; border-radius:var(--r);
+    background:{w['pill_bg']}; color:{w['pill_fg']};
+    border:2px solid var(--p);
+    font-size:21px; font-weight:800; letter-spacing:0.08em;
+    box-shadow:0 8px 24px rgba(0,0,0,0.18);
+  }}
+  .step-dot {{ width:11px; height:11px; border-radius:50%; background:var(--p); }}
   .stage {{
     position:relative; z-index:3; width:100%; height:100%;
-    padding:146px {pad_x}px {sub_safe}px;
-    display:flex; flex-direction:column; justify-content:space-between; gap:28px;
+    padding:152px {pad_x}px {sub_safe}px;
+    display:flex; flex-direction:column; justify-content:space-between; gap:26px;
   }}
   .hdr {{ display:flex; flex-direction:column; gap:16px; }}
-  .title {{
-    font-size:74px; line-height:1.06; font-weight:900; letter-spacing:-0.03em;
-    background:linear-gradient(110deg, #ffffff 10%, var(--g) 75%, var(--s) 100%);
-    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
-    filter:drop-shadow(0 8px 28px color-mix(in srgb, var(--p) 28%, transparent));
-  }}
-  .subtitle {{
-    font-size:31px; line-height:1.34; font-weight:500; color:var(--muted);
-    max-width:96%;
-  }}
   .accent-bar {{
-    width:150px; height:8px; border-radius:999px;
+    width:168px; height:10px; border-radius:var(--r);
     background:linear-gradient(90deg, var(--p), var(--s));
-    box-shadow:0 0 22px color-mix(in srgb, var(--p) 55%, transparent);
   }}
-  #body {{
-    flex:1; display:flex; flex-direction:column; justify-content:center; gap:24px; min-height:0;
+  .title {{
+    font-size:74px; line-height:1.06; font-weight:900; letter-spacing:-0.025em;
+    background:{w['title_grad']};
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
   }}
-  /* Shared rich cards */
-  .card {{
-    background:var(--card); backdrop-filter:blur(18px);
-    border:2px solid var(--line); border-radius:30px; padding:32px 36px;
-    box-shadow:0 24px 60px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08);
+  .subtitle {{ font-size:31px; line-height:1.34; font-weight:500; color:var(--muted); max-width:96%; }}
+  #body {{ flex:1; display:flex; flex-direction:column; justify-content:center; gap:24px; min-height:0; }}
+
+  .card, .hero-item, .pipe-node, .kpi-tile, .chk-row, .vs-card {{
+    background:var(--card); border:2.5px solid var(--border);
+    border-radius:var(--r); box-shadow:var(--shadow);
     will-change:transform, opacity;
   }}
-  .card.hot {{
-    border-color:color-mix(in srgb, var(--p) 80%, transparent);
-    box-shadow:0 0 42px color-mix(in srgb, var(--p) 28%, transparent), 0 24px 60px rgba(0,0,0,0.5);
-  }}
-  /* HOOK HERO */
-  .hero-stack {{ display:flex; flex-direction:column; gap:22px; }}
-  .hero-item {{
-    display:flex; align-items:center; gap:26px; padding:30px 34px;
-    border-radius:28px; background:linear-gradient(135deg, rgba(15,23,42,0.92), rgba(15,23,42,0.68));
-    border:2px solid color-mix(in srgb, var(--p) 45%, rgba(148,163,184,0.22));
-  }}
+  .hero-stack {{ display:flex; flex-direction:column; gap:24px; }}
+  .hero-item {{ display:flex; align-items:center; gap:26px; padding:30px 34px; }}
   .hero-num {{
-    min-width:78px; height:78px; border-radius:22px;
-    display:grid; place-items:center; font-size:34px; font-weight:900; color:#04111f;
-    background:linear-gradient(135deg, var(--p), var(--g));
-    box-shadow:0 0 28px color-mix(in srgb, var(--p) 45%, transparent);
+    min-width:80px; height:80px; border-radius:var(--r);
+    display:grid; place-items:center; font-size:34px; font-weight:900; color:#fff;
+    background:linear-gradient(135deg, var(--p), var(--s));
   }}
-  .hero-lbl {{ font-size:38px; font-weight:800; color:#f8fafc; line-height:1.18; }}
-  .hero-sub {{ font-size:24px; color:var(--muted); margin-top:4px; }}
-  /* VS SPLIT */
+  .hero-lbl {{ font-size:38px; font-weight:800; color:var(--text); line-height:1.18; }}
+  .hero-sub {{ font-size:23px; color:var(--muted); margin-top:4px; }}
+
   .vs-wrap {{ display:grid; grid-template-columns:1fr 1fr; gap:22px; }}
-  .vs-card {{
-    display:flex; flex-direction:column; gap:18px; padding:34px 28px; min-height:420px;
-    border-radius:30px; background:rgba(15,23,42,0.88);
-    border:2.5px solid var(--c, var(--p));
-    box-shadow:0 0 36px color-mix(in srgb, var(--c, var(--p)) 24%, transparent), 0 20px 50px rgba(0,0,0,0.45);
-  }}
-  .vs-tag {{
-    font-size:21px; font-weight:900; letter-spacing:0.1em; text-transform:uppercase;
-    color:var(--c, var(--p));
-  }}
-  .vs-name {{ font-size:40px; font-weight:900; line-height:1.12; color:#fff; }}
+  .vs-card {{ display:flex; flex-direction:column; gap:18px; padding:34px 28px; min-height:420px; border-color:var(--c, var(--p)); }}
+  .vs-tag {{ font-size:21px; font-weight:900; letter-spacing:0.1em; color:var(--c, var(--p)); }}
+  .vs-name {{ font-size:40px; font-weight:900; line-height:1.12; color:var(--text); }}
   .vs-pill {{
-    margin-top:auto; padding:14px 18px; border-radius:16px;
+    margin-top:auto; padding:14px 18px; border-radius:var(--r);
     background:color-mix(in srgb, var(--c, var(--p)) 16%, transparent);
-    border:1.5px solid color-mix(in srgb, var(--c, var(--p)) 45%, transparent);
-    font-size:24px; font-weight:700; color:#e2e8f0;
+    border:2px solid var(--c, var(--p));
+    font-size:24px; font-weight:700; color:var(--text);
   }}
   .vs-badge {{
-    align-self:center; margin-top:-6px; padding:12px 34px; border-radius:999px;
-    background:linear-gradient(90deg, var(--p), var(--s)); color:#04101f;
-    font-size:26px; font-weight:900; letter-spacing:0.12em;
+    align-self:center; padding:12px 36px; border-radius:var(--r);
+    background:var(--p); color:#fff; font-size:26px; font-weight:900; letter-spacing:0.12em;
   }}
-  /* CODE TERMINAL */
+
   .term {{
-    border-radius:28px; overflow:hidden; background:#070c17;
-    border:2px solid color-mix(in srgb, var(--p) 75%, transparent);
-    box-shadow:0 0 46px color-mix(in srgb, var(--p) 22%, transparent), 0 28px 66px rgba(0,0,0,0.62);
+    border-radius:var(--r); overflow:hidden; background:{w['term_bg']};
+    border:3px solid var(--p); box-shadow:var(--shadow);
   }}
   .term-bar {{
     display:flex; align-items:center; gap:12px; padding:22px 28px;
-    background:rgba(30,41,59,0.88); border-bottom:1px solid rgba(148,163,184,0.22);
+    background:rgba(255,255,255,0.06); border-bottom:1.5px solid rgba(255,255,255,0.14);
   }}
-  .tl {{ width:18px; height:18px; border-radius:50%; }}
-  .term-title {{ margin-left:12px; font-family:'JetBrains Mono',Consolas,monospace; font-size:23px; color:#cbd5e1; font-weight:700; }}
+  .tl {{ width:16px; height:16px; border-radius:50%; }}
+  .term-title {{ margin-left:12px; font-family:'JetBrains Mono',Consolas,monospace; font-size:23px; color:#e2e8f0; font-weight:700; }}
   .term-body {{
     padding:34px 32px; font-family:'JetBrains Mono','Cascadia Code',Consolas,monospace;
-    font-size:30px; line-height:1.55; color:#7dd3fc;
+    font-size:30px; line-height:1.55; color:{w['term_fg']};
     white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; min-height:240px;
   }}
-  .cursor {{ display:inline-block; width:14px; height:32px; background:var(--g); vertical-align:middle; margin-left:4px; }}
-  /* METRIC BARS */
+  .cursor {{ display:inline-block; width:14px; height:32px; background:var(--p); vertical-align:middle; margin-left:4px; }}
+
   .chart-card {{ display:flex; flex-direction:column; gap:26px; padding:38px 34px; }}
   .bar-row {{ display:flex; flex-direction:column; gap:12px; }}
   .bar-meta {{ display:flex; justify-content:space-between; align-items:baseline; }}
-  .bar-lbl {{ font-size:33px; font-weight:800; color:#f1f5f9; }}
-  .bar-val {{ font-size:36px; font-weight:900; color:var(--g); }}
-  .bar-track {{
-    width:100%; height:34px; border-radius:999px; background:rgba(148,163,184,0.16);
-    overflow:hidden; border:1px solid rgba(148,163,184,0.22);
-  }}
-  .bar-fill {{
-    height:100%; border-radius:999px; width:0%;
-    background:linear-gradient(90deg, var(--p), var(--s));
-    box-shadow:0 0 24px color-mix(in srgb, var(--p) 55%, transparent);
-  }}
-  /* PIPELINE FLOW */
-  .pipe-wrap {{ display:flex; flex-direction:column; align-items:stretch; gap:0; }}
-  .pipe-node {{
-    display:flex; align-items:center; gap:24px; padding:28px 32px;
-    border-radius:26px; background:rgba(15,23,42,0.9);
-    border:2px solid color-mix(in srgb, var(--p) 55%, transparent);
-  }}
+  .bar-lbl {{ font-size:33px; font-weight:800; color:var(--text); }}
+  .bar-val {{ font-size:36px; font-weight:900; color:var(--p); }}
+  .bar-track {{ width:100%; height:36px; border-radius:var(--r); background:rgba(128,128,128,0.20); overflow:hidden; }}
+  .bar-fill {{ height:100%; width:0%; border-radius:var(--r); background:linear-gradient(90deg, var(--p), var(--s)); }}
+
+  .pipe-wrap {{ display:flex; flex-direction:column; align-items:stretch; }}
+  .pipe-node {{ display:flex; align-items:center; gap:24px; padding:26px 32px; }}
   .pipe-badge {{
-    min-width:68px; height:68px; border-radius:20px; display:grid; place-items:center;
-    background:linear-gradient(135deg, var(--p), var(--s));
-    color:#04101f; font-size:28px; font-weight:900;
+    min-width:68px; height:68px; border-radius:var(--r); display:grid; place-items:center;
+    background:linear-gradient(135deg, var(--p), var(--s)); color:#fff; font-size:28px; font-weight:900;
   }}
-  .pipe-txt {{ font-size:36px; font-weight:800; color:#f8fafc; }}
-  .pipe-conn {{
-    height:48px; display:flex; justify-content:center; align-items:center;
-  }}
-  .pipe-line {{
-    width:6px; height:100%; border-radius:999px; position:relative;
-    background:linear-gradient(180deg, var(--p), var(--s));
-    box-shadow:0 0 18px var(--p);
-  }}
-  .pipe-dot {{
-    position:absolute; left:50%; transform:translateX(-50%); width:18px; height:18px;
-    border-radius:50%; background:#fff; box-shadow:0 0 22px var(--g);
-  }}
-  /* KPI GRID */
+  .pipe-txt {{ font-size:36px; font-weight:800; color:var(--text); }}
+  .pipe-conn {{ height:44px; display:flex; justify-content:center; align-items:center; }}
+  .pipe-line {{ width:6px; height:100%; background:linear-gradient(180deg, var(--p), var(--s)); position:relative; }}
+  .pipe-dot {{ position:absolute; left:50%; transform:translateX(-50%); width:18px; height:18px; border-radius:50%; background:var(--p); }}
+
   .kpi-grid {{ display:grid; grid-template-columns:1fr 1fr; gap:22px; }}
-  .kpi-tile {{
-    padding:34px 28px; border-radius:28px; min-height:240px;
-    display:flex; flex-direction:column; justify-content:space-between;
-    background:linear-gradient(155deg, rgba(15,23,42,0.92), rgba(15,23,42,0.68));
-    border:2px solid color-mix(in srgb, var(--p) 45%, rgba(148,163,184,0.22));
-  }}
-  .kpi-idx {{ font-size:22px; font-weight:900; color:var(--g); letter-spacing:0.08em; }}
-  .kpi-val {{ font-size:36px; font-weight:900; color:#fff; line-height:1.15; }}
-  /* SUMMARY CHECKLIST */
+  .kpi-tile {{ padding:34px 28px; min-height:240px; display:flex; flex-direction:column; justify-content:space-between; }}
+  .kpi-idx {{ font-size:22px; font-weight:900; color:var(--p); letter-spacing:0.08em; }}
+  .kpi-val {{ font-size:36px; font-weight:900; color:var(--text); line-height:1.15; }}
+
   .chk-list {{ display:flex; flex-direction:column; gap:22px; }}
-  .chk-row {{
-    display:flex; align-items:center; gap:24px; padding:30px 32px;
-    border-radius:26px; background:rgba(15,23,42,0.9);
-    border:2px solid color-mix(in srgb, #34d399 65%, transparent);
-    box-shadow:0 0 30px rgba(52,211,153,0.16);
-  }}
+  .chk-row {{ display:flex; align-items:center; gap:24px; padding:30px 32px; }}
   .chk-icon {{
-    min-width:64px; height:64px; border-radius:50%;
+    min-width:64px; height:64px; border-radius:var(--r);
     display:grid; place-items:center; font-size:32px; font-weight:900;
-    background:linear-gradient(135deg, #34d399, #22d3ee); color:#032016;
+    background:var(--p); color:#fff;
   }}
-  .chk-txt {{ font-size:36px; font-weight:800; color:#f8fafc; }}
-  /* Bottom info chips */
+  .chk-txt {{ font-size:36px; font-weight:800; color:var(--text); }}
+
   .chip-row {{ display:flex; flex-wrap:wrap; gap:14px; }}
   .chip {{
-    padding:12px 24px; border-radius:999px; font-size:24px; font-weight:700;
-    background:rgba(15,23,42,0.82); border:1.5px solid color-mix(in srgb, var(--p) 50%, transparent);
-    color:#e2e8f0;
+    padding:12px 24px; border-radius:var(--r); font-size:23px; font-weight:700;
+    background:{w['chip_bg']}; color:{w['chip_fg']};
+    border:2px solid var(--border);
   }}
 </style>
 </head>
 <body>
   <div class="bg"></div>
-  <div class="dots"></div>
+  <div class="overlay"></div>
   <div class="grid-floor"></div>
   <div class="progress-rail"><div class="progress-fill" id="pFill"></div></div>
   <div class="hud-top">
     <div class="step-pill"><span class="step-dot"></span><span id="roleTxt"></span></div>
-    <div class="wm" id="wmTxt"></div>
   </div>
   <div class="stage">
     <div class="hdr">
@@ -403,7 +491,6 @@ def build_studio_template_html(
 <script>
 const P = {payload_json};
 document.getElementById('roleTxt').textContent = `${{P.role}} · ${{P.sceneIdx}}/${{P.totalScenes}}`;
-document.getElementById('wmTxt').textContent = P.wm;
 document.getElementById('titleTxt').textContent = P.title;
 document.getElementById('subTxt').textContent = P.subtitle;
 
@@ -426,21 +513,20 @@ if (P.tpl === 'hook_hero') {{
   const wrap = document.createElement('div'); wrap.className = 'hero-stack';
   P.blocks.slice(0, 3).forEach((b, i) => {{
     const el = document.createElement('div'); el.className = 'hero-item';
-    el.innerHTML = `<div class="hero-num">0${{i+1}}</div><div><div class="hero-lbl">${{b}}</div><div class="hero-sub">Option ${{i+1}} · Key architecture path</div></div>`;
+    el.innerHTML = `<div class="hero-num">0${{i+1}}</div><div><div class="hero-lbl">${{b}}</div><div class="hero-sub">Core pillar #${{i+1}}</div></div>`;
     wrap.appendChild(el); items.push(el);
   }});
   body.appendChild(wrap);
-  addChip('⚡ Quick Decision Guide');
-  addChip('🎯 Real Tradeoffs');
+  addChip(P.world.replace('_', ' ').toUpperCase());
 }} else if (P.tpl === 'vs_split') {{
   const wrap = document.createElement('div'); wrap.className = 'vs-wrap';
-  const colors = ['#38bdf8', '#fb7185', '#34d399', '#a78bfa'];
+  const colors = [P.primary, P.secondary];
   const pair = P.blocks.slice(0, 2);
-  if (pair.length < 2) pair.push('Managed / Serverless');
+  if (pair.length < 2) pair.push('Alternative');
   pair.forEach((b, i) => {{
     const el = document.createElement('div'); el.className = 'vs-card';
     el.style.setProperty('--c', colors[i]);
-    const sub = P.blocks[i + 2] || (i === 0 ? 'Low Ops · Fast Start' : 'Deep Tuning · Full Control');
+    const sub = P.blocks[i + 2] || (i === 0 ? 'Fast & Managed' : 'Custom & Tuned');
     el.innerHTML = `<div class="vs-tag">PATH ${{i+1}}</div><div class="vs-name">${{b}}</div><div class="vs-pill">${{sub}}</div>`;
     wrap.appendChild(el); items.push(el);
   }});
@@ -449,15 +535,15 @@ if (P.tpl === 'hook_hero') {{
   body.appendChild(vsb); items.push(vsb);
 }} else if (P.tpl === 'code_terminal') {{
   const t = document.createElement('div'); t.className = 'term';
-  t.innerHTML = `<div class="term-bar"><span class="tl" style="background:#fb7185"></span><span class="tl" style="background:#fbbf24"></span><span class="tl" style="background:#34d399"></span><span class="term-title">production_job.py</span></div><div class="term-body" id="termBody"></div>`;
+  t.innerHTML = `<div class="term-bar"><span class="tl" style="background:#fb7185"></span><span class="tl" style="background:#fbbf24"></span><span class="tl" style="background:#34d399"></span><span class="term-title">run_pipeline.py</span></div><div class="term-body" id="termBody"></div>`;
   body.appendChild(t); items.push(t);
   termEl = t.querySelector('#termBody');
   fullCode = P.code || P.blocks.map((b, i) => `# Step ${{i+1}}: ${{b}}`).join('\\n');
   P.blocks.slice(0, 3).forEach(addChip);
 }} else if (P.tpl === 'metric_bars') {{
-  const card = document.createElement('div'); card.className = 'card hot chart-card';
+  const card = document.createElement('div'); card.className = 'card chart-card';
   const maxV = Math.max(100, ...P.metrics.map(m => m.value));
-  P.metrics.slice(0, 4).forEach((m, i) => {{
+  P.metrics.slice(0, 4).forEach((m) => {{
     const row = document.createElement('div'); row.className = 'bar-row';
     const pct = Math.max(14, Math.min(100, (m.value / maxV) * 100));
     const displayVal = Number.isInteger(m.value) ? m.value : m.value.toFixed(1);
@@ -466,7 +552,7 @@ if (P.tpl === 'hook_hero') {{
     bars.push({{ el: row.querySelector('.bar-fill'), pct }});
   }});
   body.appendChild(card);
-  addChip('📊 Relative Comparison');
+  addChip('Benchmark Breakdown');
 }} else if (P.tpl === 'pipeline_flow') {{
   const wrap = document.createElement('div'); wrap.className = 'pipe-wrap';
   P.blocks.slice(0, 4).forEach((b, i) => {{
@@ -481,16 +567,16 @@ if (P.tpl === 'hook_hero') {{
     }}
   }});
   body.appendChild(wrap);
-  addChip('🔄 End-to-End Flow');
+  addChip('Step-by-Step Flow');
 }} else if (P.tpl === 'kpi_grid') {{
   const grid = document.createElement('div'); grid.className = 'kpi-grid';
   P.blocks.slice(0, 4).forEach((b, i) => {{
     const tile = document.createElement('div'); tile.className = 'kpi-tile';
-    tile.innerHTML = `<div class="kpi-idx">NODE 0${{i+1}}</div><div class="kpi-val">${{b}}</div>`;
+    tile.innerHTML = `<div class="kpi-idx">0${{i+1}}</div><div class="kpi-val">${{b}}</div>`;
     grid.appendChild(tile); items.push(tile);
   }});
   body.appendChild(grid);
-  addChip('🧩 Architecture Breakdown');
+  addChip('Key Components');
 }} else {{
   const wrap = document.createElement('div'); wrap.className = 'chk-list';
   P.blocks.slice(0, 4).forEach((b) => {{
@@ -499,7 +585,7 @@ if (P.tpl === 'hook_hero') {{
     wrap.appendChild(row); items.push(row);
   }});
   body.appendChild(wrap);
-  addChip('✅ Final Takeaway');
+  addChip('Final Takeaway');
   addChip('Save for Reference');
 }}
 
@@ -517,11 +603,6 @@ window.__setStudioProgress = function(p) {{
     const t = easeOut((p - start) / 0.28);
     el.style.opacity = String(0.18 + t * 0.82);
     el.style.transform = `translateY(${{(1 - t) * 34}}px) scale(${{0.96 + t * 0.04}})`;
-    if (p >= start + 0.05 && p <= start + (0.95 / n)) {{
-      el.classList.add('hot');
-    }} else {{
-      el.classList.remove('hot');
-    }}
   }});
 
   bars.forEach((b, i) => {{
@@ -546,7 +627,7 @@ window.__setStudioProgress = function(p) {{
   }}
 }};
 
-window.__setStudioProgress(0.65);
+window.__setStudioProgress(0.8);
 </script>
 </body>
 </html>

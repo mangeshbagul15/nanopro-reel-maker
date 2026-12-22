@@ -2049,6 +2049,7 @@ def render_web_generative_frames(
             fallback_html = build_studio_template_html(
                 scene, scene_idx=scene_idx, total_scenes=total_scenes,
                 width=canvas_w, height=canvas_h, watermark=watermark,
+                topic=topic_seed,
             )
             raw_html = ""
         except Exception as _tpl_exc:
