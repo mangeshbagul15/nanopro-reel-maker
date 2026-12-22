@@ -363,8 +363,13 @@ def _extract_structured_scene_payload(scene: Dict[str, Any], scene_idx: int) -> 
             "items": [{"label": str(t.get("label") or ""), "val": str(t.get("val") or t.get("value") or "")} for t in telemetry[:4] if isinstance(t, dict)],
         }
 
-    # Code / SQL
-    code_snippet = str(vd.get("code_snippet") or vd.get("command") or vd.get("sql") or "").strip()
+    # Code / SQL — never treat an SVG/PNG asset path (e.g. code_snippets/*.svg)
+    # as executable source code; doing so forced every scene into terminal_sql
+    # and printed internal filenames inside the rendered video.
+    _raw_cs = str(vd.get("code_snippet") or "").strip()
+    if re.search(r"^(code_snippets|assets|charts_graphs|scene_visuals)/|\.(svg|png|jpe?g|webp|json)$", _raw_cs, re.I):
+        _raw_cs = ""
+    code_snippet = str(vd.get("code_line") or _raw_cs or vd.get("command") or vd.get("sql") or "").strip()
     table_data = vd.get("table_data") if isinstance(vd.get("table_data"), dict) else None
 
     # Extract sequential voice-synced highlight beats from narration clauses
@@ -1537,17 +1542,22 @@ def _wrap_custom_html(
         "-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,0.65),transparent 85%);}"
         "[data-nanopro-fit]{z-index:2!important;background:transparent!important;pointer-events:none!important;}"
         "[data-nanopro-fit]>*{background:transparent!important;}"
-        "html body .scene{position:absolute!important;inset:0!important;z-index:3!important;justify-content:flex-start!important;align-items:center!important;text-align:center!important;padding:128px 64px 460px!important;gap:0!important;pointer-events:none!important;}"
-        "html body .title{font-size:clamp(42px,5.6vw,68px)!important;line-height:1.10!important;margin:0!important;text-shadow:0 6px 32px rgba(56,189,248,0.35)!important;padding-bottom:18px!important;border-bottom:3px solid rgba(56,189,248,0.55)!important;}"
-        "html body .visual-stage{display:none!important;}"
-        "html body .glow{opacity:.38!important;}"
+        "html body .scene{position:relative!important;z-index:3!important;justify-content:center!important;align-items:center!important;text-align:center!important;padding:88px 48px 340px!important;gap:20px!important;pointer-events:none!important;}"
+        "html body .title{font-size:clamp(42px,5.6vw,68px)!important;line-height:1.12!important;margin:0!important;text-shadow:0 6px 32px rgba(56,189,248,0.35)!important;padding-bottom:14px!important;border-bottom:3px solid rgba(56,189,248,0.55)!important;}"
+        "html body .visual-stage{position:relative!important;z-index:3!important;display:flex!important;flex-direction:column!important;width:100%!important;}"
+        "html body .glow{opacity:.42!important;}"
         if engine_markup else ""
     )
     responsive_css = f"""
 <style data-nanopro-safe-zone>
 html,body{{width:{width}px!important;height:{height}px!important;max-width:100vw!important;max-height:100vh!important;overflow:hidden!important;}}
 *,*::before,*::after{{box-sizing:border-box!important;max-width:100%!important;}}
-body{{padding:{max(24, int(width * .055))}px {max(24, int(width * .055))}px {sub_safe}px!important;font-family:'Noto Sans Devanagari',Inter,'Segoe UI',system-ui,sans-serif!important;line-height:1.42!important;}}
+body{{padding:{max(24, int(width * .055))}px {max(24, int(width * .055))}px {sub_safe}px!important;font-family:'Noto Sans Devanagari',Inter,'Segoe UI',system-ui,sans-serif!important;font-size:{max(22, int(width * 0.026))}px!important;line-height:1.42!important;color:#F1F5F9;}}
+h1{{font-size:clamp(40px,5.2vw,68px);line-height:1.14;font-weight:800;margin:0 0 12px;}}
+h2{{font-size:clamp(30px,4.0vw,52px);line-height:1.18;font-weight:800;margin:0 0 10px;}}
+h3{{font-size:clamp(24px,3.0vw,38px);line-height:1.25;font-weight:700;margin:0 0 8px;}}
+p,li{{font-size:clamp(20px,2.5vw,32px);line-height:1.45;}}
+pre,code{{font-size:clamp(18px,2.1vw,26px);line-height:1.45;}}
 h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere!important;word-break:break-word!important;hyphens:auto!important;}}
 img,svg,canvas,video{{max-width:100%!important;height:auto;}}
 [data-nanopro-svg]{{position:absolute!important;inset:0!important;z-index:-1!important;display:flex!important;align-items:center!important;justify-content:center!important;opacity:.4!important;pointer-events:none!important;overflow:hidden!important;}}
@@ -2002,25 +2012,28 @@ def render_web_generative_frames(
     _card_html = str(card_data.get("html") or "").strip()
     _visual_html = str(visual_data.get("html") or visual_data.get("web_code") or "").strip()
     raw_html = _card_html or _visual_html
-    if _is_html25d and not raw_html:
-        # Gate removed: an AI-authored bundle is always rendered as-is. The
-        # local shell is only synthesized when the scene carries no markup at
-        # all (e.g. an old cached title-only card), never to replace real AI
-        # code just because it lacks specific 2.5D markers.
-        try:
-            from core.new_nanopro_flow import _build_html25d_card
-            _title = str(visual_data.get("title") or scene.get("title") or "Topic").strip()
-            _blocks = visual_data.get("blocks") or visual_data.get("nodes") or []
-            _labels = [
-                str(item.get("label") if isinstance(item, dict) else item).strip()
-                for item in _blocks if str(item.get("label") if isinstance(item, dict) else item).strip()
-            ][:3]
-            _role = str(scene.get("role") or visual_data.get("badge") or "CONTENT").strip().upper()
-            _narr = " ".join(str(scene.get("narration") or visual_data.get("subtitle") or "Topic-driven visual explanation").split())
-            _accent = str(visual_data.get("accent") or "#38bdf8")
-            raw_html, card_css, card_svg = _build_html25d_card(_title, _role, _labels, _accent, _narr[:96])
-        except Exception:
-            pass
+    # Quality gate: reject empty, ultra-sparse, or asset-path-leaking AI markup
+    # so broken tiny-text fragments never ship straight into the final MP4.
+    _has_path_leak = bool(re.search(r"code_snippets/[a-zA-Z0-9_\-/\.]+", raw_html + "\n" + card_css + "\n" + card_svg))
+    _visible_text = re.sub(r"<[^>]+>", " ", raw_html)
+    _visible_text = re.sub(r"\s+", " ", _visible_text).strip()
+    _has_rich_structure = bool(
+        re.search(r"(card|panel|gcard|grid|flex|chart|bar|node|metric|stat|glass|border-radius|box-shadow|linear-gradient)", raw_html + "\n" + card_css, re.I)
+    )
+    _is_sparse_ai_html = bool(
+        raw_html and (
+            _has_path_leak
+            or len(_visible_text) < 28
+            or (len(card_css) < 120 and not re.search(r"style\s*=", raw_html, re.I))
+            or (len(raw_html) < 420 and not _has_rich_structure and len(card_svg) < 350 and not card_three and not card_canvas)
+            or (bool(card_three or card_canvas or extra_codes) and re.search(r"background(?:-color)?\s*:\s*(#000|#050|#060|#0a0|black|rgb\(\s*0)", raw_html + "\n" + card_css, re.I))
+        )
+    )
+    if _is_sparse_ai_html:
+        print(
+            f"[HTML25D QA] Scene {scene_idx} AI HTML rejected (len={len(raw_html)}, text={len(_visible_text)}, path_leak={_has_path_leak}); using rich topic-adaptive 3D HTML5 synthesizer."
+        )
+        raw_html = ""
     fallback_html = _build_default_webgl_html(
         scene, world, canvas_w, canvas_h, watermark, scene_idx=scene_idx, total_scenes=total_scenes
     )

@@ -2585,11 +2585,10 @@ _need_auto_refresh = False
 reroll_requested = bool(st.session_state.pop("np_reroll_requested", False))
 html25d_pending = bool(st.session_state.pop("np_html25d_pending", False))
 _saved_renderer_mode = _timeline_renderer_mode(st.session_state.get("timeline"))
-# The main JSON button always uses the Legacy Static card renderer. Only the
-# dedicated HTML 2.5D button opts into HTML cards; automatic refresh/reroll keeps
-# the renderer mode of the blueprint being refreshed.
+_selected_vm = str(st.session_state.get("np_ctr_vm_sel") or "HTML 2.5D Card")
 _html25d_requested = bool(
     html25d_pending
+    or _selected_vm == "HTML 2.5D Card"
     or (not generate_clicked and not html25d_pending and _saved_renderer_mode == "html25d")
 )
 _is_html25d_active = _html25d_requested
