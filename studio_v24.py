@@ -2586,12 +2586,12 @@ reroll_requested = bool(st.session_state.pop("np_reroll_requested", False))
 html25d_pending = bool(st.session_state.pop("np_html25d_pending", False))
 _saved_renderer_mode = _timeline_renderer_mode(st.session_state.get("timeline"))
 _selected_vm = str(st.session_state.get("np_ctr_vm_sel") or "studio_template")
-_use_studio_templates = _selected_vm in {"studio_template", "ai_cinema"}
-_use_ai_cinema = _selected_vm == "ai_cinema"
+_use_studio_templates = _selected_vm == "studio_template"
+_use_ai_cinema = False
 _html25d_requested = bool(
     html25d_pending
-    or _selected_vm in {"HTML 2.5D Card", "studio_template", "ai_cinema"}
-    or (not generate_clicked and not html25d_pending and _saved_renderer_mode in {"html25d", "studio_template", "ai_cinema"})
+    or _selected_vm in {"HTML 2.5D Card", "studio_template"}
+    or (not generate_clicked and not html25d_pending and _saved_renderer_mode in {"html25d", "studio_template"})
 )
 _is_html25d_active = _html25d_requested
 
@@ -2825,12 +2825,11 @@ with center:
         # -----------------------------------------------------------------------
         # ▦ Visual Model for Hero Card  — inside AI Storyboard tab
         # -----------------------------------------------------------------------
-        _ctr_vm_options = ["hero_card", "HTML 2.5D Card", "studio_template", "ai_cinema"]
+        _ctr_vm_options = ["hero_card", "HTML 2.5D Card", "studio_template"]
         _ctr_vm_labels  = {
             "hero_card":       "hero_card (Legacy Static)",
             "HTML 2.5D Card":  "HTML 2.5D Card (Raw AI HTML + 45 Engines)",
-            "studio_template": "Studio Templates (6 Distinct Topic Worlds) [BEST FREE]",
-            "ai_cinema":       "AI Cinema 3D (Nano Banana Keyframes + Ken Burns) [ULTRA]",
+            "studio_template": "Studio Templates (Dynamic Kinetic Motion) [DEFAULT]",
         }
         _ctr_vm_sel = st.selectbox(
             "▦ Visual Model for Hero Card",

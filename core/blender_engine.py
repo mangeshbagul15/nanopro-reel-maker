@@ -157,43 +157,49 @@ def _scene_spec(scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> Dict
     blocks = blocks[:4]
     while len(blocks) < 3:
         blocks.append(["Input", "Core", "Output"][len(blocks)])
-    domain = (str(vd.get("domain") or "") + " " + str(topic or "") + " " + title).lower()
-    accent = str(vd.get("accent") or "").strip()
-    if not re.match(r"^#[0-9a-fA-F]{6}$", accent):
-        if any(k in domain for k in ("bank", "rbi", "pii", "audit", "compliance", "encrypt", "finance", "fintech")):
-            accent, sec = "#10b981", "#fbbf24"
-        elif any(k in domain for k in ("docker", "kubernetes", "k8s", "linux", "ci/cd", "cicd", "github", "devops", "bash")):
-            accent, sec = "#22c55e", "#a3e635"
-        elif any(k in domain for k in ("s3", "iceberg", "parquet", "bronze", "silver", "gold", "lakehouse", "aws")):
-            accent, sec = "#f97316", "#0ea5e9"
-        elif any(k in domain for k in ("sql", "postgres", "snowflake", "query", "schema", "database", "dbt", "airflow")):
-            accent, sec = "#38bdf8", "#facc15"
-        elif any(k in domain for k in ("ai", "ml", "llm", "rag", "agent", "claude", "gpt", "prompt")):
-            accent, sec = "#fb7185", "#fbbf24"
-        else:
-            accent, sec = "#60a5fa", "#a78bfa"
-    else:
-        sec = "#a855f7" if accent.lower() == "#38bdf8" else "#facc15" if accent.lower() == "#10b981" else "#38bdf8"
-    return {"title": title, "role": role, "blocks": blocks, "accent": accent, "secondary": sec, "idx": idx}
+    meta = vd.get("palette_meta") if isinstance(vd.get("palette_meta"), Mapping) else {}
+    pal = [str(c).strip() for c in (vd.get("palette") or []) if re.match(r"^#[0-9a-fA-F]{6}$", str(c or "").strip())]
+    accent = str(meta.get("primary") or vd.get("accent") or (pal[2] if len(pal) >= 3 else "")).strip()
+    sec = str(meta.get("secondary") or (pal[3] if len(pal) >= 4 else "")).strip()
+    if not re.match(r"^#[0-9a-fA-F]{6}$", accent) or not re.match(r"^#[0-9a-fA-F]{6}$", sec):
+        import colorsys
+        import hashlib
+        seed = int(hashlib.sha1(f"{topic} {title}".encode("utf-8")).hexdigest()[:8], 16)
+        hue = float(seed % 360)
+        def _h(hv: float) -> str:
+            r, g, b = colorsys.hls_to_rgb((hv % 360.0) / 360.0, 0.56, 0.78)
+            return f"#{int(r * 255):02x}{int(g * 255):02x}{int(b * 255):02x}"
+        if not re.match(r"^#[0-9a-fA-F]{6}$", accent):
+            accent = _h(hue)
+        if not re.match(r"^#[0-9a-fA-F]{6}$", sec):
+            sec = _h(hue + 137.5)
+    raw_metrics = []
+    for m in (vd.get("metrics") or vd.get("bars") or [])[:4]:
+        if isinstance(m, Mapping) and m.get("value") is not None:
+            try:
+                raw_metrics.append({"label": str(m.get("label") or "")[:12], "value": max(1.0, float(m.get("value"))), "unit": str(m.get("unit") or "")[:4]})
+            except (TypeError, ValueError):
+                pass
+    return {"title": title, "role": role, "blocks": blocks, "accent": accent, "secondary": sec, "metrics": raw_metrics, "idx": idx}
 
 
 def choose_blender_layout(scene: Mapping[str, Any], idx: int = 0) -> str:
-    """Pick a distinct 3D EEVEE layout per scene so consecutive scenes never look identical."""
+    """Pick a distinct 3D EEVEE layout strictly from scene structure & role."""
     vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
     forced = str(vd.get("blender_layout") or scene.get("blender_layout") or "").strip().lower()
     if forced in {"stack_hero", "vs_split_3d", "bar_chart_3d", "pipeline_ring_3d"}:
         return forced
-    title = f"{vd.get('title') or scene.get('title') or ''}".lower()
+    grammar = str(vd.get("visual_grammar") or scene.get("visual_grammar") or "").lower()
     role = str(scene.get("role") or "").lower()
     if idx == 0 or role == "hook":
         return "stack_hero"
-    if any(k in title for k in (" vs ", "vs.", "compare", "comparison", "tradeoff", "difference", "choose", "which")):
-        return "vs_split_3d"
-    if vd.get("metrics") or any(k in title for k in ("cost", "price", "metric", "speed", "bench", "scale", "performance", "economy")):
+    if vd.get("metrics") or vd.get("bars"):
         return "bar_chart_3d"
-    if any(k in title for k in ("pipeline", "flow", "arch", "hub", "summary", "takeaway", "wrap", "serverless", "stream")):
+    if grammar == "comparison":
+        return "vs_split_3d"
+    if grammar in {"architecture", "flow", "pipeline"} or role in {"summary", "cta"}:
         return "pipeline_ring_3d"
-    cycle = ["stack_hero", "vs_split_3d", "bar_chart_3d", "pipeline_ring_3d"]
+    cycle = ["stack_hero", "vs_split_3d", "pipeline_ring_3d"]
     return cycle[idx % len(cycle)]
 
 
@@ -216,6 +222,7 @@ def generate_local_blender_script(
     title_lit = json.dumps(sp["title"])
     role_lit = json.dumps(f"BLENDER 5.3 · 3D {sp['role']}")
     blocks_lit = json.dumps(sp["blocks"])
+    metrics_lit = json.dumps(sp.get("metrics") or [])
     layout_lit = json.dumps(bl_layout)
     return f'''# NanoPro Blender 5.3 (BLENDER_EEVEE) Cinematic 3D Matte-Clay Studio [{bl_layout}]
 # Scene {idx + 1}: {sp["title"]}
@@ -500,15 +507,18 @@ if LAYOUT == "vs_split_3d":
     vs_orb.data.materials.append(make_mat("VSOrb", PALETTE[3], emit_strength=6.5))
     add_text("VS", (0.0, -0.52, 0.15), size=0.24, color=(1.0, 1.0, 1.0), emit=5.0, extrude=0.02)
 elif LAYOUT == "bar_chart_3d":
-    # Real sculpted 3D rising chart pillars with glowing cap plates and labels
-    heights = [2.45, 1.80, 2.95, 1.45]
-    cnt = max(2, min(4, n))
+    # Real sculpted 3D rising chart pillars strictly from AI-supplied metrics
+    METRICS = {metrics_lit}
+    max_m = max([m["value"] for m in METRICS] or [1.0])
+    cnt = max(2, min(4, len(METRICS) if METRICS else n))
     span = 2.85
     for i in range(cnt):
-        lbl = BLOCKS[i]
+        m_item = METRICS[i] if i < len(METRICS) else None
+        lbl = (m_item["label"] if m_item and m_item["label"] else BLOCKS[i % len(BLOCKS)])[:11]
         col = PALETTE[i % len(PALETTE)]
         x_pos = -span * 0.5 + (i / max(1, cnt - 1)) * span
-        h_val = heights[i % len(heights)]
+        ratio = (m_item["value"] / max_m) if m_item else ((i + 1) / (cnt + 0.5))
+        h_val = 0.85 + ratio * 2.10
         z_center = -1.25 + h_val * 0.5
         root = bpy.data.objects.new(f"NodeRoot_{{i}}", None)
         scene.collection.objects.link(root)
@@ -524,9 +534,12 @@ elif LAYOUT == "bar_chart_3d":
         cap.scale = (0.66, 0.60, 0.09)
         cap.data.materials.append(make_mat(f"BarCap_{{i}}", col, emit_strength=4.8))
         parent_to(cap, root)
-        pct = add_text(f"{{int(round(h_val * 30))}}%", (x_pos, -0.32, -1.25 + h_val + 0.36), size=0.19, color=col, emit=4.4, extrude=0.015)
-        nm = add_text(lbl[:11], (x_pos, -0.36, -1.58), size=0.145, color=(0.98, 0.99, 1.0), emit=3.0, extrude=0.015)
-        parent_to(pct, root); parent_to(nm, root)
+        if m_item:
+            v_str = f"{{int(m_item['value']) if m_item['value'].is_integer() else round(m_item['value'], 1)}}{{m_item['unit']}}"
+            pct = add_text(v_str, (x_pos, -0.32, -1.25 + h_val + 0.36), size=0.19, color=col, emit=4.4, extrude=0.015)
+            parent_to(pct, root)
+        nm = add_text(lbl, (x_pos, -0.36, -1.58), size=0.145, color=(0.98, 0.99, 1.0), emit=3.0, extrude=0.015)
+        parent_to(nm, root)
         nodes.append((root, (x_pos, 0.0, z_center)))
 elif LAYOUT == "pipeline_ring_3d":
     # Central glowing 3D reactor hub surrounded by radial 3D node cards
