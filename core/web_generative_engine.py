@@ -2037,6 +2037,22 @@ def render_web_generative_frames(
     fallback_html = _build_default_webgl_html(
         scene, world, canvas_w, canvas_h, watermark, scene_idx=scene_idx, total_scenes=total_scenes
     )
+    _use_studio_tpl = (
+        str(scene.get("studio_renderer_mode") or "").strip().lower() == "studio_template"
+        or _is_sparse_ai_html
+        or (_is_html25d and not raw_html)
+        or (not raw_html)
+    )
+    if _use_studio_tpl:
+        try:
+            from core.studio_templates import build_studio_template_html
+            fallback_html = build_studio_template_html(
+                scene, scene_idx=scene_idx, total_scenes=total_scenes,
+                width=canvas_w, height=canvas_h, watermark=watermark,
+            )
+            raw_html = ""
+        except Exception as _tpl_exc:
+            print(f"[StudioTemplates] fallback skipped ({_tpl_exc})")
     html_doc = (
         _wrap_custom_html(
             raw_html, canvas_w, canvas_h, scene_idx=scene_idx, total_scenes=total_scenes,

@@ -170,6 +170,26 @@ def _scene_spec(scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> Dict
     return {"title": title, "role": role, "blocks": blocks, "accent": accent, "secondary": sec, "idx": idx}
 
 
+def choose_blender_layout(scene: Mapping[str, Any], idx: int = 0) -> str:
+    """Pick a distinct 3D EEVEE layout per scene so consecutive scenes never look identical."""
+    vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    forced = str(vd.get("blender_layout") or scene.get("blender_layout") or "").strip().lower()
+    if forced in {"stack_hero", "vs_split_3d", "bar_chart_3d", "pipeline_ring_3d"}:
+        return forced
+    title = f"{vd.get('title') or scene.get('title') or ''}".lower()
+    role = str(scene.get("role") or "").lower()
+    if idx == 0 or role == "hook":
+        return "stack_hero"
+    if any(k in title for k in (" vs ", "vs.", "compare", "comparison", "tradeoff", "difference", "choose", "which")):
+        return "vs_split_3d"
+    if vd.get("metrics") or any(k in title for k in ("cost", "price", "metric", "speed", "bench", "scale", "performance", "economy")):
+        return "bar_chart_3d"
+    if any(k in title for k in ("pipeline", "flow", "arch", "hub", "summary", "takeaway", "wrap", "serverless", "stream")):
+        return "pipeline_ring_3d"
+    cycle = ["stack_hero", "vs_split_3d", "bar_chart_3d", "pipeline_ring_3d"]
+    return cycle[idx % len(cycle)]
+
+
 def generate_local_blender_script(
     scene: Mapping[str, Any],
     topic: str = "",
@@ -177,14 +197,11 @@ def generate_local_blender_script(
 ) -> str:
     """Generate a cinematic Blender 5.3 EEVEE 3D Matte-Clay + Neon Studio script.
 
-    Includes sculpted per-role 3D hardware/clay models (stacked DB cylinders,
-    server rack towers with LED strips, crystal security shields, processor
-    cores with orbital halos), reflective obsidian perspective grid floor,
-    3-point + neon rim studio lighting, AgX High Contrast look, curved energy
-    conduits, multi-packet glowing stream, ambient 3D bokeh dust, and smooth
-    crane/orbit camera motion.
+    Automatically rotates across 4 sculpted 3D layouts: ``stack_hero``,
+    ``vs_split_3d``, ``bar_chart_3d``, and ``pipeline_ring_3d``.
     """
     sp = _scene_spec(scene, topic, idx)
+    bl_layout = choose_blender_layout(scene, idx)
     c1 = _hex_to_linear_rgb(sp["accent"], (0.04, 0.49, 0.92))
     c2 = _hex_to_linear_rgb(sp["secondary"], (0.38, 0.08, 0.91))
     c3 = _hex_to_linear_rgb("#34d399", (0.03, 0.65, 0.25))
@@ -192,7 +209,8 @@ def generate_local_blender_script(
     title_lit = json.dumps(sp["title"])
     role_lit = json.dumps(f"BLENDER 5.3 · 3D {sp['role']}")
     blocks_lit = json.dumps(sp["blocks"])
-    return f'''# NanoPro Blender 5.3 (BLENDER_EEVEE) Cinematic 3D Matte-Clay Studio
+    layout_lit = json.dumps(bl_layout)
+    return f'''# NanoPro Blender 5.3 (BLENDER_EEVEE) Cinematic 3D Matte-Clay Studio [{bl_layout}]
 # Scene {idx + 1}: {sp["title"]}
 import math
 import os
@@ -439,38 +457,133 @@ def detect_kind(lbl):
         return "server"
     return "core"
 
+LAYOUT = {layout_lit}
 n = len(BLOCKS)
 nodes = []
-z_positions = [1.72 - i * (3.15 / max(1, n - 1)) for i in range(n)] if n > 1 else [0.15]
-for i, label in enumerate(BLOCKS):
-    x = (-0.62 if i % 2 == 0 else 0.62) if n >= 3 else 0.0
-    z = z_positions[i]
-    y = -0.15 if i % 2 == 0 else 0.15
-    col = PALETTE[i % len(PALETTE)]
-    root = build_clay_prop(detect_kind(label), (x, y, z), col, i)
-    idx_txt = add_text(f"0{{i+1}}", (x + 0.16, y - 0.12, z + 0.16), size=0.12, color=col, emit=4.2, extrude=0.01)
-    lbl_txt = add_text(label, (x + 0.24, y - 0.12, z - 0.06), size=0.18, color=(0.98, 0.99, 1.0), emit=2.8, extrude=0.02)
-    parent_to(idx_txt, root)
-    parent_to(lbl_txt, root)
-    nodes.append((root, (x, y, z)))
+if LAYOUT == "vs_split_3d":
+    # Two sculpted 3D monolith towers side by side with a glowing VS crystal core
+    left_lbl = BLOCKS[0] if n >= 1 else "Option A"
+    right_lbl = BLOCKS[1] if n >= 2 else "Option B"
+    for side_i, (lbl, x_pos, col) in enumerate(((left_lbl, -1.08, PALETTE[0]), (right_lbl, 1.08, PALETTE[1]))):
+        root = bpy.data.objects.new(f"NodeRoot_{{side_i}}", None)
+        scene.collection.objects.link(root)
+        root.location = (x_pos, 0.0, 0.15)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x_pos, 0.15, 0.15))
+        tower = bpy.context.active_object
+        tower.scale = (1.58, 0.34, 2.55)
+        add_bevel(tower, width=0.10, segs=4)
+        tower.data.materials.append(make_mat(f"TowerDark_{{side_i}}", (0.045, 0.062, 0.12), emit_strength=0.05, metallic=0.25, roughness=0.35, coat=0.5))
+        parent_to(tower, root)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x_pos, -0.02, 1.38))
+        bar = bpy.context.active_object
+        bar.scale = (1.35, 0.06, 0.06)
+        bar.data.materials.append(make_mat(f"TowerTrim_{{side_i}}", col, emit_strength=5.0))
+        parent_to(bar, root)
+        tag = add_text(f"PATH 0{{side_i+1}}", (x_pos, -0.08, 1.02), size=0.14, color=col, emit=4.2, extrude=0.01)
+        nm = add_text(lbl, (x_pos, -0.08, 0.55), size=0.22, color=(0.98, 0.99, 1.0), emit=3.0, extrude=0.025)
+        sub_lbl = BLOCKS[side_i + 2] if n > side_i + 2 else ("Low Ops" if side_i == 0 else "Full Control")
+        sb = add_text(sub_lbl, (x_pos, -0.08, -0.45), size=0.16, color=(0.78, 0.86, 0.98), emit=2.0, extrude=0.01)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.28, location=(x_pos, -0.18, 0.05))
+        gem = bpy.context.active_object
+        gem.data.materials.append(make_mat(f"VSGem_{{side_i}}", col, emit_strength=1.4, metallic=0.3, roughness=0.22, coat=0.6))
+        parent_to(tag, root); parent_to(nm, root); parent_to(sb, root); parent_to(gem, root)
+        nodes.append((root, (x_pos, 0.0, 0.15)))
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.24, location=(0.0, -0.25, 0.15))
+    vs_orb = bpy.context.active_object
+    vs_orb.data.materials.append(make_mat("VSOrb", PALETTE[3], emit_strength=6.5))
+    add_text("VS", (0.0, -0.52, 0.15), size=0.24, color=(1.0, 1.0, 1.0), emit=5.0, extrude=0.02)
+elif LAYOUT == "bar_chart_3d":
+    # Real sculpted 3D rising chart pillars with glowing cap plates and labels
+    heights = [2.45, 1.80, 2.95, 1.45]
+    cnt = max(2, min(4, n))
+    span = 2.85
+    for i in range(cnt):
+        lbl = BLOCKS[i]
+        col = PALETTE[i % len(PALETTE)]
+        x_pos = -span * 0.5 + (i / max(1, cnt - 1)) * span
+        h_val = heights[i % len(heights)]
+        z_center = -1.25 + h_val * 0.5
+        root = bpy.data.objects.new(f"NodeRoot_{{i}}", None)
+        scene.collection.objects.link(root)
+        root.location = (x_pos, 0.0, z_center)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x_pos, 0.0, z_center))
+        pillar = bpy.context.active_object
+        pillar.scale = (0.62, 0.55, h_val)
+        add_bevel(pillar, width=0.06, segs=3)
+        pillar.data.materials.append(make_mat(f"BarMat_{{i}}", col, emit_strength=0.45, metallic=0.18, roughness=0.32, coat=0.55))
+        parent_to(pillar, root)
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(x_pos, -0.02, -1.25 + h_val + 0.06))
+        cap = bpy.context.active_object
+        cap.scale = (0.66, 0.60, 0.09)
+        cap.data.materials.append(make_mat(f"BarCap_{{i}}", col, emit_strength=4.8))
+        parent_to(cap, root)
+        pct = add_text(f"{{int(round(h_val * 30))}}%", (x_pos, -0.32, -1.25 + h_val + 0.36), size=0.19, color=col, emit=4.4, extrude=0.015)
+        nm = add_text(lbl[:11], (x_pos, -0.36, -1.58), size=0.145, color=(0.98, 0.99, 1.0), emit=3.0, extrude=0.015)
+        parent_to(pct, root); parent_to(nm, root)
+        nodes.append((root, (x_pos, 0.0, z_center)))
+elif LAYOUT == "pipeline_ring_3d":
+    # Central glowing 3D reactor hub surrounded by radial 3D node cards
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.46, location=(0.0, 0.0, 0.15))
+    hub = bpy.context.active_object
+    hub.data.materials.append(make_mat("HubCore", PALETTE[0], emit_strength=3.6, metallic=0.3, roughness=0.18))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.72, minor_radius=0.032, location=(0.0, 0.0, 0.15))
+    h_ring = bpy.context.active_object
+    h_ring.rotation_euler = (1.15, 0.35, 0.0)
+    h_ring.data.materials.append(make_mat("HubRing", PALETTE[1], emit_strength=4.5))
+    cnt = max(3, min(4, n))
+    rad = 1.62
+    for i in range(cnt):
+        lbl = BLOCKS[i]
+        ang = math.pi * 0.5 + (i / cnt) * math.pi * 2.0 + (math.pi / 4.0)
+        x_pos = math.cos(ang) * rad * 0.92
+        z_pos = 0.15 + math.sin(ang) * rad * 0.88
+        col = PALETTE[i % len(PALETTE)]
+        root = build_clay_prop(detect_kind(lbl), (x_pos, 0.0, z_pos), col, i)
+        root.scale = (0.76, 0.76, 0.76)
+        idx_txt = add_text(f"0{{i+1}}", (x_pos + 0.16, -0.14, z_pos + 0.14), size=0.11, color=col, emit=4.2, extrude=0.01)
+        lbl_txt = add_text(lbl[:13], (x_pos + 0.22, -0.14, z_pos - 0.05), size=0.15, color=(0.98, 0.99, 1.0), emit=2.8, extrude=0.018)
+        parent_to(idx_txt, root); parent_to(lbl_txt, root)
+        nodes.append((root, (x_pos, 0.0, z_pos)))
+        vec = Vector((x_pos, 0.0, z_pos - 0.15))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.036, depth=vec.length, location=(x_pos * 0.5, 0.22, 0.15 + (z_pos - 0.15) * 0.5))
+        sp_c = bpy.context.active_object
+        sp_c.rotation_euler = vec.to_track_quat("Z", "Y").to_euler()
+        sp_c.data.materials.append(make_mat(f"Spoke_{{i}}", col, emit_strength=3.8))
+else:
+    z_positions = [1.72 - i * (3.15 / max(1, n - 1)) for i in range(n)] if n > 1 else [0.15]
+    for i, label in enumerate(BLOCKS):
+        x = (-0.62 if i % 2 == 0 else 0.62) if n >= 3 else 0.0
+        z = z_positions[i]
+        y = -0.15 if i % 2 == 0 else 0.15
+        col = PALETTE[i % len(PALETTE)]
+        root = build_clay_prop(detect_kind(label), (x, y, z), col, i)
+        idx_txt = add_text(f"0{{i+1}}", (x + 0.16, y - 0.12, z + 0.16), size=0.12, color=col, emit=4.2, extrude=0.01)
+        lbl_txt = add_text(label, (x + 0.24, y - 0.12, z - 0.06), size=0.18, color=(0.98, 0.99, 1.0), emit=2.8, extrude=0.02)
+        parent_to(idx_txt, root)
+        parent_to(lbl_txt, root)
+        nodes.append((root, (x, y, z)))
 
 # ---------------------------------------------------------------------------
 # 4. Glowing 3D Energy Conduits + Multi-Packet Stream
 # ---------------------------------------------------------------------------
 pipe_mat = make_mat("PipeMat", PALETTE[0], emit_strength=3.6, metallic=0.2, roughness=0.18)
 waypoints = []
-for i in range(n):
-    waypoints.append(nodes[i][1])
-    if i > 0:
-        ax, ay, az = nodes[i - 1][1]
-        bx, by, bz = nodes[i][1]
-        # Route conduit cleanly BEHIND pedestal cards so text stays 100% readable
-        mid = ((ax + bx) * 0.5, (ay + by) * 0.5 + 0.42, (az + bz) * 0.5)
-        vec = Vector((bx - ax, by - ay, bz - az))
-        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.052, depth=vec.length, location=mid)
-        pipe = bpy.context.active_object
-        pipe.rotation_euler = vec.to_track_quat("Z", "Y").to_euler()
-        pipe.data.materials.append(pipe_mat)
+if LAYOUT == "stack_hero":
+    for i in range(n):
+        waypoints.append(nodes[i][1])
+        if i > 0:
+            ax, ay, az = nodes[i - 1][1]
+            bx, by, bz = nodes[i][1]
+            # Route conduit cleanly BEHIND pedestal cards so text stays 100% readable
+            mid = ((ax + bx) * 0.5, (ay + by) * 0.5 + 0.42, (az + bz) * 0.5)
+            vec = Vector((bx - ax, by - ay, bz - az))
+            bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.052, depth=vec.length, location=mid)
+            pipe = bpy.context.active_object
+            pipe.rotation_euler = vec.to_track_quat("Z", "Y").to_euler()
+            pipe.data.materials.append(pipe_mat)
+else:
+    for i in range(len(nodes)):
+        waypoints.append(nodes[i][1])
 
 packets = []
 for pi in range(3):
