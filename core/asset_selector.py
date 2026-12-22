@@ -1001,11 +1001,19 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
             icons.append(icon)
         icons_by_scene.append(scene_icons)
 
+    _ERROR_CAPTION_TOKENS = ("error", "warning", "trap", "alert", "fail", "crash", "danger", "incident")
+
+    def _is_error_caption(asset: Dict[str, Any]) -> bool:
+        blob = f"{asset.get('path', '')} {asset.get('asset_id', '')} {' '.join(str(t) for t in (asset.get('semantic_tags') or []))}".lower()
+        return any(tok in blob for tok in _ERROR_CAPTION_TOKENS)
+
     def _caption_for(index: int, role: str) -> Optional[Dict[str, Any]]:
         key = "trap" if role == "trap" else ("hook" if role == "hook" else ("summary" if role == "summary" else "content"))
         scene_query = _scene_query(index)
         q_toks = topic_tokens(scene_query)
         fam_pool = _filter("captions_ui", colors=colors, family=_ROLE_CAPTION[key])
+        if key != "trap":
+            fam_pool = [a for a in fam_pool if not _is_error_caption(a)] or fam_pool
         if key == "hook":
             fam_pool = [a for a in fam_pool if not _is_cta(a)] or fam_pool
         has_clean = any(_topic_bleed_penalty(a, scene_query, q_toks, "captions_ui") == 0.0 for a in fam_pool)
@@ -1013,8 +1021,14 @@ def select_reel_assets(topic: str, domain: str, scene_count: int, roles: Sequenc
             pool = fam_pool
         else:
             wide_pool = _filter("captions_ui", colors=colors) or _filter("captions_ui")
+            if key != "trap":
+                safe_wide = [a for a in wide_pool if not _is_error_caption(a)]
+                wide_pool = safe_wide or wide_pool
             if key == "hook":
                 wide_pool = [a for a in wide_pool if not _is_cta(a)] or wide_pool
+            if key == "summary":
+                summary_pref = [a for a in wide_pool if any(t in str(a.get("path", "")).lower() for t in ("checklist", "save", "summary", "takeaway", "rating", "subscribe", "caption"))]
+                wide_pool = summary_pref or wide_pool
             pool = [a for a in wide_pool if _topic_bleed_penalty(a, scene_query, q_toks, "captions_ui") == 0.0] or fam_pool or wide_pool
         return _pick(
             pool,

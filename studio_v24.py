@@ -778,8 +778,67 @@ def _stem(path: Any) -> str:
     return str(path or "").split("/")[-1]
 
 
-def selected_assets_html(timeline: Optional[Dict[str, Any]]) -> str:
-    """Show which manifest assets the current topic actually selected."""
+def _normalize_ui_renderer_mode(raw: str) -> str:
+    val = str(raw or "").strip().lower()
+    if val in {"radial_universe", "ai_direct_code", "living_diagram", "studio_template", "html25d", "legacy_static"}:
+        return val
+    if val in {"html 2.5d card", "html_25d", "web_scene"}:
+        return "html25d"
+    if val in {"hero_card", "legacy", "pillow"}:
+        return "legacy_static"
+    return val
+
+
+def _renderer_mode_meta(mode_key: str, use_blender: bool = False) -> Tuple[str, str, str]:
+    """Return (label, subtitle, camera_system) matching the exact real renderer."""
+    mk = _normalize_ui_renderer_mode(mode_key)
+    if use_blender:
+        return (
+            "🧊 Blender 5.3.1 EEVEE (3D Local)",
+            "5 sculpted 3D layouts · Matte-Clay + Neon AgX",
+            "8 True 3D Cinema Camera Moves (DoF / FPV / Crane / Whip-Pan)",
+        )
+    mapping = {
+        "radial_universe": (
+            "🌀 Radial Camera Universe (Ref5)",
+            "Infinite dot-grid hub & spoke mind-map flythrough",
+            "Smooth Camera Dolly / Zoom / Pan Hub → Spokes → Pull-Back",
+        ),
+        "ai_direct_code": (
+            "🤖 AI Direct Code (Custom HTML5)",
+            "Per-scene bespoke HTML5/CSS3/SVG/Canvas (Groq 120B → Claude → Gemini)",
+            "Dynamic CSS/Canvas Keyframe & Camera Transforms",
+        ),
+        "living_diagram": (
+            "🧬 Living Vector Diagrams (Studio 2.5D)",
+            "Shaded 2.5D actors, traveling packets, particles & cursor ripples",
+            "Focused Stage Zoom + Micro-Camera Shake",
+        ),
+        "studio_template": (
+            "⚡ Studio Templates (Kinetic 9:16)",
+            "Role-matched animated kinetic cards (spring pop, counters, typewriter)",
+            "Step-by-Step Beat Reveal + Subtle Dolly",
+        ),
+        "html25d": (
+            "🌐 HTML 2.5D Card (Playwright)",
+            "AI-generated HTML/CSS/SVG/Lottie card rendered via Chromium",
+            "Playwright Frame-Accurate Motion",
+        ),
+        "legacy_static": (
+            "🖌 Legacy Static (Pillow)",
+            "Classic Pillow/FFmpeg hero card + manifest overlays",
+            "Ken Burns Zoom-In / Zoom-Out",
+        ),
+    }
+    return mapping.get(mk, ("🌀 Radial Camera Universe (Ref5)", "Programmatic motion canvas", "Smooth Camera Flythrough"))
+
+
+def selected_assets_html(
+    timeline: Optional[Dict[str, Any]],
+    active_mode: str = "",
+    use_blender_3d: bool = False,
+) -> str:
+    """Show the real active render engine + manifest assets the current topic selected."""
     if not timeline:
         return ""
     assets = timeline.get("assets") if isinstance(timeline.get("assets"), dict) else {}
@@ -799,6 +858,15 @@ def selected_assets_html(timeline: Optional[Dict[str, Any]]) -> str:
     sv_cats = sorted({str((s.get("visual_data") or {}).get("scene_visual_category") or "") for s in scenes if (s.get("visual_data") or {}).get("scene_visual_category")})
     caption_name = _stem(vd0.get("caption_ui")) or "—"
     icons = [str(p) for p in (vd0.get("icons") or []) if p]
+    tl_mode = _normalize_ui_renderer_mode(
+        active_mode
+        or str(timeline.get("studio_renderer_mode") or (timeline.get("meta_director") or {}).get("studio_renderer_mode") or "radial_universe")
+    )
+    bl_active = bool(use_blender_3d) or any(
+        bool(s.get("use_blender_3d") or (s.get("visual_data") or {}).get("use_blender_3d"))
+        for s in scenes if isinstance(s, dict)
+    )
+    eng_label, eng_desc, cam_sys = _renderer_mode_meta(tl_mode, use_blender=bl_active)
     swatches = "".join(
         f'<span style="display:inline-block;width:14px;height:14px;border-radius:4px;'
         f'border:1px solid rgba(255,255,255,0.25);background:{esc(str(meta.get(k)))}"></span>'
@@ -810,16 +878,24 @@ def selected_assets_html(timeline: Optional[Dict[str, Any]]) -> str:
 
     def row(ico: str, label: str, value: str) -> str:
         return (f'<div style="{row_style}"><span style="{ico_k}">{ico} {esc(label)}</span>'
-                f'<span style="{val}">{esc(trunc(value, 64))}</span></div>')
+                f'<span style="{val}">{esc(trunc(value, 88))}</span></div>')
 
     box = ("background:rgba(10,20,36,0.62);border:1px solid rgba(120,160,220,0.22);"
            "border-radius:14px;padding:10px 12px;margin-bottom:10px")
     head = ("display:flex;justify-content:space-between;align-items:center;gap:10px;"
             "margin-bottom:6px;font-size:12.5px;font-weight:700;color:#cfe6ff")
+    manifest_note = (
+        " (used for theme/SFX/icons alongside live 3D/vector render)"
+        if (bl_active or tl_mode in {"radial_universe", "ai_direct_code", "living_diagram", "studio_template"})
+        else ""
+    )
     return (
-        f'<div style="{box}"><div style="{head}">◍ Selected Assets · manifest v3.0'
+        f'<div style="{box}"><div style="{head}">◍ Active Render Blueprint &amp; Selected Assets · manifest v3.0'
         f'<span style="display:inline-flex;gap:4px">{swatches}</span></div>'
-        + row("◐", "Theme palette", palette_name)
+        + f'<div style="background:rgba(56,189,248,0.09);border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:6px 9px;margin-bottom:6px;font-size:12px">'
+        + f'<b style="color:#eaf6ff">{esc(eng_label)}</b> <span style="color:#9fc1e8">· {esc(eng_desc)}</span><br>'
+        + f'<span style="color:#7fd4ff;font-size:11px">🎥 Camera System: {esc(cam_sys)}</span></div>'
+        + row("◐", "Theme palette", palette_name + manifest_note)
         + row("▦", "Background", bg_name)
         + row("T", "Font", font_name)
         + row("✧", "3D / Process Motion", f"{motion_name} · {im_name}")
@@ -830,17 +906,26 @@ def selected_assets_html(timeline: Optional[Dict[str, Any]]) -> str:
     )
 
 
-def storyboard_html(rows: List[Dict[str, Any]]) -> str:
+def storyboard_html(
+    rows: List[Dict[str, Any]],
+    active_mode: str = "",
+    use_blender_3d: bool = False,
+    topic: str = "",
+) -> str:
     if not rows:
         return '<div class="np-empty">No blueprint yet — enter a topic and click <b>Generate AI Video Blueprint</b>.</div>'
     icons = {
         "hook": "🪝", "content": "◆", "summary": "✅",
     }
+    total_rows = len(rows)
     out: List[str] = ['<div class="np-story">']
-    for r in rows:
+    for idx_0, r in enumerate(rows):
+        idx_1 = idx_0 + 1
         end = r.get("end_time") or (float(r.get("start_time", 0)) + float(r.get("duration", 0)))
-        role = r.get("role", "content")
+        role = str(r.get("role") or "content")
         ico = icons.get(role, "◆")
+        if "test" in (str(r.get("title", "")) + str(r.get("visual_type", ""))).lower():
+            ico = "🧪"
         repo_label = str(r.get("repository_source") or "").strip()
         repo_asset = str(r.get("repository_asset_path") or "").strip()
         repo_status = str(r.get("repository_asset_status") or "").strip()
@@ -852,62 +937,234 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
             )
         elif repo_label or repo_asset:
             repo_line = (
-            f'<div class="np-scene-repo">'
-            f'<span class="np-repo-badge">SOURCE REPO</span> '
-            f'<b>{esc(repo_label or "Repository asset not selected")}</b>'
-            f' <span class="np-repo-kind np-repo-kind-{repo_kind.lower()}">{repo_kind}</span>'
-            f' <span class="np-repo-kind">FIT {int(r.get("repository_asset_match_score") or 0)}</span>'
-            + (f' <span class="np-repo-asset">ASSET <code>{esc(repo_asset)}</code></span>' if repo_asset else "")
-            + "</div>"
+                f'<div class="np-scene-repo">'
+                f'<span class="np-repo-badge">SOURCE REPO</span> '
+                f'<b>{esc(repo_label or "Repository asset not selected")}</b>'
+                f' <span class="np-repo-kind np-repo-kind-{repo_kind.lower()}">{repo_kind}</span>'
+                f' <span class="np-repo-kind">FIT {int(r.get("repository_asset_match_score") or 0)}</span>'
+                + (f' <span class="np-repo-asset">ASSET <code>{esc(repo_asset)}</code></span>' if repo_asset else "")
+                + "</div>"
             )
         else:
             repo_line = ""
-        if "test" in (r.get("title", "") + r.get("visual_type", "")).lower():
-            ico = "🧪"
+
         _title = esc(str(r.get("title") or "").replace("\n", " "))
-        _narr = esc(trunc(r.get("narration"), 110)).replace("\n", " ")
-        visual_brief = str(r.get("semantic_visual_brief") or "").strip()
-        visual_grammar = " · ".join(
-            value for value in (str(r.get("scene_intent") or "").strip(), str(r.get("visual_grammar") or "").strip()) if value
+        _subtitle = str(r.get("subtitle") or "").strip()
+        _narr = esc(trunc(r.get("narration"), 160)).replace("\n", " ")
+
+        # Resolve the REAL engine, layout & camera move that will execute for this scene
+        _sc_mode = _normalize_ui_renderer_mode(active_mode or str(r.get("studio_renderer_mode") or ""))
+        _sc_bl = bool(use_blender_3d) or bool(r.get("use_blender_3d"))
+        _bl_layout = str(r.get("blender_layout") or "").strip()
+        _bl_cam = str(r.get("blender_camera") or "").strip()
+        if _sc_bl and (not _bl_layout or not _bl_cam):
+            try:
+                from core.blender_engine import choose_blender_camera_move, choose_blender_layout
+
+                _synth = {"title": r.get("title"), "role": role, "visual_data": r}
+                _bl_layout = _bl_layout or choose_blender_layout(_synth, idx_0)
+                _bl_cam = _bl_cam or choose_blender_camera_move(_synth, idx_0)
+            except Exception:
+                _bl_layout = _bl_layout or "radial_3d_flythrough"
+                _bl_cam = _bl_cam or "fly_through_tunnel"
+
+        _tpl_name = str(r.get("template_name") or "").strip()
+        if _sc_mode == "studio_template" and not _tpl_name:
+            try:
+                from core.studio_templates import choose_studio_template
+
+                _tpl_name = choose_studio_template({"title": r.get("title"), "role": role, "visual_data": r}, idx_1, max(1, total_rows), topic=topic)
+            except Exception:
+                _tpl_name = "pipeline_flow"
+
+        _diag_mode = str(r.get("diagram_mode") or "").strip()
+        if _sc_mode == "living_diagram" and not _diag_mode:
+            try:
+                from core.living_diagram_engine import _extract_actors_and_edges, _extract_code, _extract_metrics, _pick_mode
+
+                _sc_stub = {"title": r.get("title"), "role": role, "visual_data": r}
+                _actors, _ = _extract_actors_and_edges(_sc_stub, r)
+                _diag_mode = _pick_mode(_sc_stub, r, _actors, _extract_code(r), _extract_metrics(r))
+            except Exception:
+                _diag_mode = "living_flow"
+
+        _radial_focus = str(r.get("radial_focus") or "").strip() or (
+            "Center Hub → Hero Overview" if idx_1 == 1 or role == "hook"
+            else ("Full Map Pull-Back → Summary" if idx_1 == total_rows or role in {"summary", "cta", "takeaway"}
+            else f"Spoke #{idx_1 - 1} Zoom/Pan Focus")
         )
-        visual_label = f'{esc(visual_grammar)} · ' if visual_grammar else ""
-        visual_plan_line = (
-            '<div class="np-scene-line"><span class="np-k">VISUAL PLAN:</span> '
-            f'<span>{visual_label}{esc(trunc(visual_brief, 180))}</span></div>'
-        ) if visual_brief else ""
-        # ▦ Card / Visual Model line — shows html25d card type or standard visual_mode
+
         _card_model_raw = str(r.get("visual_mode") or r.get("visual_type") or "auto").strip() or "auto"
-        # Check if this scene has AI-generated HTML (new Playwright render) or old Pillow render
-        _has_ai_html_scene = bool(
-            str(r.get("visual_data", {}).get("html") or r.get("visual_data", {}).get("web_code") or
-                r.get("html_card_data", {}).get("html") or "").strip()
+        _has_ai_html_scene = bool(r.get("has_ai_html")) or bool(
+            str((r.get("visual_data") or {}).get("html") or (r.get("visual_data") or {}).get("web_code") or
+                (r.get("html_card_data") or {}).get("html") or "").strip()
             if isinstance(r.get("visual_data"), dict) or isinstance(r.get("html_card_data"), dict)
             else False
         )
-        _is_web_scene = (
-            _card_model_raw.startswith("html25d")
-            or _card_model_raw == "web_scene"
-            or _has_ai_html_scene
-        )
-        if _is_web_scene:
-            _card_model_display = f'🌐 HTML 2.5D Card'
-            _render_engine_badge = (
-                '<span style="background:rgba(56,189,248,0.15);border:1px solid rgba(56,189,248,0.4);'
-                'border-radius:6px;padding:1px 8px;font-size:10px;color:#38bdf8;margin-left:4px;font-weight:600">'
-                '🌐 NEW · Playwright Render</span>'
+
+        def _pill(txt: str, bg: str, fg: str, bdr: str) -> str:
+            return (
+                f'<span style="display:inline-block;background:{bg};border:1px solid {bdr};'
+                f'border-radius:6px;padding:1px 7px;font-size:10px;color:{fg};font-weight:600;margin:0 4px 2px 0">'
+                f'{esc(txt)}</span>'
             )
-            _card_model_badge = _render_engine_badge
+
+        if _sc_bl:
+            _card_model_display = f"🧊 Blender 5.3.1 EEVEE · {_bl_layout}"
+            _card_model_badge = _pill(f"🎥 cam: {_bl_cam}", "rgba(16,185,129,0.16)", "#34d399", "rgba(52,211,153,0.45)")
+            _active_layout_txt = _bl_layout
+            _active_cam_txt = f"Blender 3D · {_bl_cam}"
+        elif _sc_mode == "radial_universe":
+            _card_model_display = "🌀 Radial Camera Universe"
+            _card_model_badge = _pill(f"Ref5 Flythrough · {_radial_focus}", "rgba(56,189,248,0.15)", "#38bdf8", "rgba(56,189,248,0.42)")
+            _active_layout_txt = f"radial_universe ({_radial_focus})"
+            _active_cam_txt = "Continuous Dolly / Zoom / Pan"
+        elif _sc_mode == "ai_direct_code":
+            _card_model_display = "🤖 AI Direct Code"
+            _card_model_badge = _pill("Groq 120B → Claude → Gemini · Bespoke HTML5", "rgba(168,85,247,0.16)", "#d8b4fe", "rgba(168,85,247,0.42)")
+            _active_layout_txt = "ai_direct_code (custom per-scene)"
+            _active_cam_txt = "Custom CSS/Canvas Camera Motion"
+        elif _sc_mode == "living_diagram":
+            _card_model_display = f"🧬 Living Vector Diagram · {_diag_mode}"
+            _card_model_badge = _pill("Studio 2.5D · Particles + Actors", "rgba(20,184,166,0.16)", "#5eead4", "rgba(45,212,191,0.42)")
+            _active_layout_txt = f"living_diagram ({_diag_mode})"
+            _active_cam_txt = f"Focused Stage Zoom · {r.get('camera_zoom') or 'zoom_in'}"
+        elif _sc_mode == "studio_template":
+            _card_model_display = f"⚡ Studio Template · {_tpl_name}"
+            _card_model_badge = _pill("Kinetic 9:16 Reveal", "rgba(245,158,11,0.15)", "#fcd34d", "rgba(245,158,11,0.42)")
+            _active_layout_txt = f"studio_template ({_tpl_name})"
+            _active_cam_txt = f"Step Reveal + {r.get('camera_zoom') or 'zoom_in'}"
+        elif _sc_mode == "html25d" or _has_ai_html_scene:
+            _card_model_display = "🌐 HTML 2.5D Card"
+            _card_model_badge = _pill("Playwright Render", "rgba(56,189,248,0.15)", "#38bdf8", "rgba(56,189,248,0.4)")
+            _active_layout_txt = str(r.get("layout") or r.get("visual_type") or _card_model_raw)
+            _active_cam_txt = str(r.get("camera_zoom") or "zoom_in")
         else:
             _card_model_display = _card_model_raw.replace("_", " ").title()
-            _card_model_badge = (
-                '<span style="background:rgba(148,163,184,0.1);border:1px solid rgba(148,163,184,0.25);'
-                f'border-radius:6px;padding:1px 7px;font-size:10px;color:#7f93b3;margin-left:4px">'
-                f'🖌 Legacy · {esc(_card_model_raw)}</span>'
-            )
+            _card_model_badge = _pill(f"🖌 Legacy Pillow · {_card_model_raw}", "rgba(148,163,184,0.1)", "#94a3b8", "rgba(148,163,184,0.28)")
+            _active_layout_txt = str(r.get("layout") or r.get("visual_type") or _card_model_raw)
+            _active_cam_txt = str(r.get("camera_zoom") or "zoom_in")
+
         _card_model_line = (
             f'<div class="np-scene-line"><span class="np-k">▦ Card / Visual Model:</span> '
-            f'<span>{esc(_card_model_display)} {_card_model_badge}</span></div>\n'
+            f'<span><b style="color:#eef6ff">{esc(_card_model_display)}</b> {_card_model_badge}</span></div>\n'
         )
+
+        # ---- Detailed VISUAL PLAN mini-blueprint box ----
+        _intent = str(r.get("scene_intent") or role).strip()
+        _grammar = str(r.get("visual_grammar") or r.get("visual_type") or "").strip()
+        _brief = str(r.get("semantic_visual_brief") or "").strip()
+        _blocks = [str(b).strip() for b in (r.get("blocks") or []) if str(b).strip()]
+        _flow = r.get("data_flow") if isinstance(r.get("data_flow"), dict) else {}
+        _flow_nodes = [n for n in (_flow.get("nodes") or []) if isinstance(n, dict)]
+        _flow_edges = [e for e in (_flow.get("edges") or []) if isinstance(e, dict)]
+        _metrics = [m for m in (r.get("metrics") or []) if isinstance(m, dict)]
+        _code_line = str(r.get("code_line") or "").strip()
+        _beats = [b for b in (r.get("beats") or []) if isinstance(b, dict)]
+        _alert_popup = r.get("alert_popup") if isinstance(r.get("alert_popup"), dict) else {}
+        _alert_badge = str(r.get("alert_badge") or "").strip()
+        _pmeta = r.get("palette_meta") if isinstance(r.get("palette_meta"), dict) else {}
+        _sw = "".join(
+            f'<span title="{esc(k)}: {esc(str(_pmeta[k]))}" style="display:inline-block;width:10px;height:10px;'
+            f'border-radius:3px;border:1px solid rgba(255,255,255,0.28);background:{esc(str(_pmeta[k]))};margin-right:2px"></span>'
+            for k in ("primary", "secondary", "accent") if _pmeta.get(k)
+        )
+
+        _vp_parts: List[str] = []
+        # 1) Route / Grammar / Layout / Camera chips
+        _vp_parts.append(
+            '<div style="margin-bottom:4px">'
+            + _pill(f"INTENT: {_intent}", "rgba(59,130,246,0.16)", "#93c5fd", "rgba(59,130,246,0.35)")
+            + (_pill(f"GRAMMAR: {_grammar}", "rgba(139,92,246,0.16)", "#c4b5fd", "rgba(139,92,246,0.35)") if _grammar else "")
+            + _pill(f"LAYOUT: {_active_layout_txt}", "rgba(14,165,233,0.14)", "#7dd3fc", "rgba(14,165,233,0.32)")
+            + _pill(f"CAM: {_active_cam_txt}", "rgba(16,185,129,0.14)", "#6ee7b7", "rgba(16,185,129,0.32)")
+            + "</div>"
+        )
+        # 2) Full concept brief + subtitle
+        if _brief or _subtitle:
+            _concept_html = (
+                (f'<div style="color:#e6f0ff;font-size:11.5px;line-height:1.45;margin-bottom:4px"><b>Concept:</b> {esc(_brief)}</div>' if _brief else "")
+                + (f'<div style="color:#9fc1e8;font-size:11px;margin-bottom:4px"><b>Subtitle / Hook Line:</b> {esc(_subtitle)}</div>' if _subtitle else "")
+            )
+            _vp_parts.append(_concept_html)
+        # 3) On-screen actors / flow / blocks / metrics / code / alerts
+        if _flow_nodes:
+            _node_map = {str(n.get("id") or ""): str(n.get("label") or n.get("title") or n.get("id") or "") for n in _flow_nodes}
+            if _flow_edges:
+                _edge_strs = [
+                    f"{_node_map.get(str(e.get('from') or ''), str(e.get('from') or ''))}"
+                    f" → {_node_map.get(str(e.get('to') or ''), str(e.get('to') or ''))}"
+                    + (f" ({e.get('label') or e.get('kind')})" if (e.get("label") or e.get("kind")) else "")
+                    for e in _flow_edges[:5]
+                ]
+                _flow_txt = "  |  ".join(_edge_strs)
+            else:
+                _flow_txt = " → ".join(str(n.get("label") or n.get("title") or "") for n in _flow_nodes[:6])
+            _vp_parts.append(
+                f'<div style="font-size:11px;color:#cbd5e1;margin-bottom:4px"><b style="color:#7fd4ff">Flow / Actors ({len(_flow_nodes)} nodes):</b> {esc(_flow_txt)}</div>'
+            )
+        elif _blocks:
+            _b_chips = "".join(_pill(b, "rgba(255,255,255,0.06)", "#e2e8f0", "rgba(148,163,184,0.28)") for b in _blocks[:4])
+            _vp_parts.append(f'<div style="font-size:11px;margin-bottom:4px"><b style="color:#7fd4ff">On-Screen Nodes:</b> {_b_chips}</div>')
+        if _metrics:
+            _m_chips = "".join(
+                _pill(
+                    f"{m.get('label', '')}: {m.get('value', '')}{m.get('unit', '')}",
+                    "rgba(245,158,11,0.14)", "#fde68a", "rgba(245,158,11,0.34)",
+                )
+                for m in _metrics[:4]
+            )
+            _vp_parts.append(f'<div style="font-size:11px;margin-bottom:4px"><b style="color:#fcd34d">Metrics:</b> {_m_chips}</div>')
+        if _code_line and not str(_code_line).lower().endswith(".svg"):
+            _vp_parts.append(
+                f'<div style="font-size:10.5px;margin-bottom:4px;font-family:monospace;background:rgba(2,6,23,0.65);'
+                f'border:1px solid rgba(56,189,248,0.25);border-radius:6px;padding:3px 7px;color:#7dd3fc">'
+                f'💻 {esc(_code_line[:120])}</div>'
+            )
+        if _alert_popup.get("title") or _alert_badge:
+            _al_txt = f"{_alert_popup.get('title', '')} — {_alert_popup.get('detail', '')}".strip(" —") if _alert_popup.get("title") else _alert_badge
+            _vp_parts.append(
+                f'<div style="font-size:10.5px;margin-bottom:4px">'
+                + _pill(f"⚠ ALERT: {_al_txt}", "rgba(239,68,68,0.15)", "#fca5a5", "rgba(239,68,68,0.38)")
+                + "</div>"
+            )
+        # 4) Beat-by-beat animation sync plan
+        if _beats:
+            _b_rows = []
+            for bi, bt in enumerate(_beats[:4], 1):
+                _act = str(bt.get("action") or "highlight").upper()
+                _call = str(bt.get("callout_text") or "").strip()
+                _trig = str(bt.get("trigger_text") or "").strip()
+                _line = f"<b style='color:#93c5fd'>B{bi} [{esc(_act)}]</b>"
+                if _call:
+                    _line += f" {esc(_call)}"
+                if _trig:
+                    _line += f" <span style='color:#7f93b3'>on “{esc(trunc(_trig, 42))}”</span>"
+                _b_rows.append(_line)
+            _vp_parts.append(
+                '<div style="font-size:10.5px;color:#cbd5e1;line-height:1.45;border-top:1px solid rgba(148,163,184,0.16);padding-top:4px;margin-top:2px">'
+                '<b style="color:#a5b4fc">Animation Beats:</b> ' + " · ".join(_b_rows) + "</div>"
+            )
+        # 5) Swatches + SFX + motion footer
+        _vp_parts.append(
+            f'<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:10.5px;color:#8fa6c8;'
+            f'border-top:1px solid rgba(148,163,184,0.14);padding-top:4px;margin-top:4px">'
+            + (f'<span>{_sw} palette</span>' if _sw else "")
+            + f'<span>♪ SFX: <b style="color:#e2e8f0">{esc(r.get("sfx_cue") or "whoosh")}</b></span>'
+            + f'<span>✧ Motion: <b style="color:#e2e8f0">{esc(_stem(r.get("motion")) or "—")}</b></span>'
+            + f'<span>▭ Caption UI: <b style="color:#e2e8f0">{esc(_stem(r.get("caption_ui")) or "—")}</b></span>'
+            + f'<span>◈ {len(r.get("icons") or [])} icons</span>'
+            + (f'<span>Style: <b style="color:#e2e8f0">{esc(r.get("style_variant"))}</b></span>' if r.get("style_variant") else "")
+            + '</div>'
+        )
+        visual_plan_line = (
+            '<div style="background:rgba(15,23,42,0.58);border:1px solid rgba(99,149,219,0.22);'
+            'border-radius:10px;padding:7px 9px;margin:4px 0 5px">'
+            '<div style="font-size:10px;font-weight:700;letter-spacing:0.6px;color:#7fd4ff;margin-bottom:4px">VISUAL PLAN</div>'
+            + "".join(_vp_parts)
+            + '</div>'
+        )
+
         out.append(
             f'<div class="np-scene">\n'
             f'<div class="np-thumb">{ico}</div>\n'
@@ -922,8 +1179,6 @@ def storyboard_html(rows: List[Dict[str, Any]]) -> str:
             f'<div class="np-scene-meta"><span class="np-k">⚙ {esc(r.get("engine"))}</span> '
             f'<span class="np-k">▦ {esc(r.get("visual_type"))}</span> '
             f'<span class="np-k">♪ {esc(r.get("sfx_cue"))}</span> '
-            f'<span class="np-k">✧ {esc(_stem(r.get("motion")) or "motion")}</span> '
-            f'<span class="np-k">▭ {esc(_stem(r.get("caption_ui")) or "caption")}</span> '
             f'<span class="np-k">◈ {len(r.get("icons") or [])} icons</span></div>\n'
             f'</div>\n</div>'
         )
@@ -2892,7 +3147,8 @@ with center:
                             st.session_state["np_topic"] = str(_cp["topic"])
                         st.rerun()
         elif _ctr_vm_sel in {"HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"}:
-            st.caption("🟢 Active: **HTML 2.5D Card Mode** — AI-Generated Scene-Wise Render")
+            _act_lbl, _act_desc, _act_cam = _renderer_mode_meta(_ctr_vm_sel, use_blender=bool(use_blender_3d and _bl_connected))
+            st.caption(f"🟢 Active: **{_act_lbl}** — {_act_desc} · 🎥 {_act_cam}")
 
             # ---- Build scene-aware content ----------------------------------
             _ctr_topic = str(topic or "Tech Topic").strip() or "Tech Topic"
@@ -3749,8 +4005,9 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
         # end ▦ Visual Model for Hero Card
         # -----------------------------------------------------------------------
 
-        st.markdown(selected_assets_html(timeline), unsafe_allow_html=True)
-        st.markdown(storyboard_html(rows), unsafe_allow_html=True)
+        _active_bl_flag = bool(use_blender_3d and _bl_connected)
+        st.markdown(selected_assets_html(timeline, active_mode=_ctr_vm_sel, use_blender_3d=_active_bl_flag), unsafe_allow_html=True)
+        st.markdown(storyboard_html(rows, active_mode=_ctr_vm_sel, use_blender_3d=_active_bl_flag, topic=str(topic or "")), unsafe_allow_html=True)
         st.markdown(timeline_html(rows), unsafe_allow_html=True)
         _tl_scenes = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
         if isinstance(_tl_scenes, list) and _tl_scenes:

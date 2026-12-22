@@ -368,31 +368,113 @@ def _audio_mean_db(audio_path: Path) -> Optional[float]:
 # Blueprint (AI Director)
 # ---------------------------------------------------------------------------
 def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Flatten a timeline into the storyboard cards the UI renders."""
+    """Flatten a timeline into the storyboard cards the UI renders.
+
+    Mirrors the exact active render engine, Blender 3D layout/camera move,
+    studio template / living diagram / radial flythrough target, and full
+    beat-by-beat visual plan so the UI matches what actually renders.
+    """
+    scenes = [sc for sc in (timeline.get("scenes") or []) if isinstance(sc, dict)]
+    total = len(scenes)
+    topic = str(timeline.get("topic") or "")
+    meta_dir = timeline.get("meta_director") if isinstance(timeline.get("meta_director"), dict) else {}
+    global_mode = str(
+        timeline.get("studio_renderer_mode")
+        or meta_dir.get("studio_renderer_mode")
+        or ""
+    ).strip().lower()
     rows: List[Dict[str, Any]] = []
-    for idx, sc in enumerate(timeline.get("scenes", []), 1):
+    for idx, sc in enumerate(scenes, 1):
         vd = sc.get("visual_data") if isinstance(sc.get("visual_data"), dict) else {}
+        hcd = sc.get("html_card_data") if isinstance(sc.get("html_card_data"), dict) else {}
+        sc_mode = str(
+            sc.get("studio_renderer_mode")
+            or vd.get("studio_renderer_mode")
+            or global_mode
+            or ""
+        ).strip().lower()
+        use_bl = bool(
+            sc.get("use_blender_3d")
+            or vd.get("use_blender_3d")
+            or hcd.get("use_blender_3d")
+            or "blender_py" in (hcd.get("active_engines") or [])
+        )
+        has_ai_html = bool(
+            str(vd.get("html") or vd.get("web_code") or hcd.get("html") or "").strip()
+        )
+        bl_layout = ""
+        bl_camera = ""
+        try:
+            from core.blender_engine import choose_blender_camera_move, choose_blender_layout
+
+            bl_layout = choose_blender_layout(sc, idx - 1)
+            bl_camera = choose_blender_camera_move(sc, idx - 1)
+        except Exception:
+            pass
+        tpl_name = ""
+        try:
+            from core.studio_templates import choose_studio_template
+
+            tpl_name = choose_studio_template(sc, idx, max(1, total), topic=topic)
+        except Exception:
+            pass
+        diag_mode = ""
+        try:
+            from core.living_diagram_engine import _extract_actors_and_edges, _extract_code, _extract_metrics, _pick_mode
+
+            _actors, _edges = _extract_actors_and_edges(sc, vd)
+            diag_mode = _pick_mode(sc, vd, _actors, _extract_code(vd), _extract_metrics(vd))
+        except Exception:
+            pass
+        role = str(sc.get("role") or "content")
+        if idx == 1 or role.lower() == "hook":
+            radial_focus = "Center Hub → Hero Overview"
+        elif idx == total or role.lower() in {"summary", "cta", "takeaway"}:
+            radial_focus = "Full Map Pull-Back → Summary"
+        else:
+            radial_focus = f"Spoke #{idx - 1} Zoom/Pan Focus"
+        raw_metrics = [
+            dict(m) for m in (vd.get("metrics") or vd.get("bars") or [])
+            if isinstance(m, dict)
+        ][:4]
+        raw_table_rows = [
+            dict(tr) for tr in (vd.get("table_rows") or [])
+            if isinstance(tr, dict)
+        ][:4]
+        palette_meta = dict(vd.get("palette_meta") or {}) if isinstance(vd.get("palette_meta"), dict) else {}
+        alert_popup = dict(vd.get("alert_popup") or {}) if isinstance(vd.get("alert_popup"), dict) else {}
         rows.append(
             {
                 "scene_id": sc.get("scene_id", idx),
                 "index": idx,
                 "title": str(vd.get("title") or sc.get("title") or f"Scene {idx}"),
-                "role": str(sc.get("role") or "content"),
+                "role": role,
                 "start_time": round(float(sc.get("start_time", 0.0)), 2),
                 "end_time": round(float(sc.get("end_time", float(sc.get("duration", 5.0)))), 2),
                 "duration": round(float(sc.get("duration", 5.0)), 2),
                 "narration": str(sc.get("narration") or ""),
                 "engine": str(sc.get("routed_engine") or timeline.get("engine") or "Auto (Topic-Matched)"),
+                "studio_renderer_mode": sc_mode,
+                "use_blender_3d": use_bl,
+                "blender_layout": bl_layout,
+                "blender_camera": bl_camera,
+                "template_name": tpl_name,
+                "diagram_mode": diag_mode,
+                "radial_focus": radial_focus,
+                "has_ai_html": has_ai_html,
                 # ``visual_type`` remains topic_block for New-flow validation;
                 # the user-facing storyboard should show the real per-scene
                 # layout selected by the dynamic router.
                 "visual_type": str(vd.get("layout") or sc.get("visual_type") or "topic_block"),
+                "layout": str(vd.get("layout") or ""),
+                "archetype": str(vd.get("archetype") or ""),
                 "visual_mode": str(vd.get("visual_mode") or vd.get("layout") or sc.get("visual_type") or "auto"),
                 "scene_intent": str(vd.get("scene_intent") or sc.get("scene_intent") or ""),
                 "visual_grammar": str(vd.get("visual_grammar") or sc.get("visual_grammar") or ""),
                 "semantic_visual_brief": str(vd.get("semantic_visual_brief") or sc.get("semantic_visual_brief") or ""),
                 "camera_zoom": str(sc.get("camera_zoom") or vd.get("camera_zoom") or ("zoom_in" if idx % 2 else "zoom_out")),
                 "alert_badge": str(vd.get("alert_badge") or vd.get("callout_badge") or ""),
+                "alert_popup": alert_popup,
                 "clay_sprite": str(vd.get("clay_sprite") or ""),
                 "sfx_cue": str(sc.get("sfx_cue") or "whoosh"),
                 "subtitle": str(vd.get("subtitle") or vd.get("layer_2_diagram") or ""),
@@ -401,6 +483,14 @@ def scene_storyboard(timeline: Dict[str, Any]) -> List[Dict[str, Any]]:
                     str((b.get("label") if isinstance(b, dict) else b) or "")
                     for b in (vd.get("blocks") or [])
                 ],
+                "metrics": raw_metrics,
+                "table_rows": raw_table_rows,
+                "palette_meta": palette_meta,
+                "style_variant": str(vd.get("style_variant") or ""),
+                "interactive_motion": str(vd.get("interactive_motion") or ""),
+                "scene_visual_category": str(vd.get("scene_visual_category") or ""),
+                "extended_visual_category": str(vd.get("extended_visual_category") or ""),
+                "brand_icon": str(vd.get("brand_icon") or ""),
                 "icons": [str(p) for p in (vd.get("icons") or []) if p][:4],
                 "motion": str(vd.get("motion") or ""),
                 "repository_source": str(vd.get("public_hero_source") or vd.get("repository_source") or ""),

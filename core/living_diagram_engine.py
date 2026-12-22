@@ -496,7 +496,7 @@ function drawActor25D(g, kind, col, gradFill, idx) {{
 function highlightCode(line) {{
   let h = line.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
   h = h.replace(/(".*?"|'.*?')/g, '<span class="str">$1</span>');
-  h = h.replace(/(\s--?[a-zA-Z0-9\-]+)/g, '<span class="flg">$1</span>');
+  h = h.replace(/(\\s--?[a-zA-Z0-9\\-]+)/g, '<span class="flg">$1</span>');
   h = h.replace(/^(FROM|COPY|USER|RUN|CMD|SELECT|CREATE|TABLE|INSERT|DELETE|docker|kubectl|aws|spark-submit)\b/i, '<span class="kw">$1</span>');
   return h;
 }}

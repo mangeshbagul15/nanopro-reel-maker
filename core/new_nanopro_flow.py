@@ -1125,7 +1125,6 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                 client = genai.Client(api_key=gemini_key)
             for model in (
                 "gemini-3-flash-preview",
-                "gemini-2.5-flash",
                 "gemini-3.5-flash-lite",
                 "gemini-3.1-flash-lite",
                 "gemini-flash-lite-latest",
@@ -3096,33 +3095,56 @@ def route_scene_layout(
     prev_layout: str = "",
     variation_offset: int = 0,
 ) -> str:
-    """Choose a visual layout from the scene's narrative job, not its topic.
+    """Choose a visual layout strictly matching the scene's narrative job.
 
-    Keeps layouts strictly unique across the first 13 scenes, avoids adjacent
-    repeats when dynamic deep topics expand to 14–18 micro-scenes, and rotates
-    preferred order when ``variation_offset`` > 0 so repeated runs on the same
-    topic explore fresh compositions.
+    Role-locked layouts (hook cards, summary/CTA cards, terminal logs) are
+    never randomly assigned to unrelated middle scenes even on 14+ scene reels.
     """
     text = f"{stage} {narration}".lower()
+    role_l = str(role or "").lower()
     used = used_layouts if used_layouts is not None else set()
-    if index <= 0 or str(role).lower() == "hook":
-        preferred = ("split_vs_hook", "hero_alert_card") if prefer_compare or any(w in text for w in (" vs ", "versus", "compare", "difference")) else ("hero_alert_card", "split_vs_hook")
-    elif index >= max(0, total - 1) or str(role).lower() in {"summary", "cta", "takeaway"}:
-        preferred = ("cta_summary_card", "checklist_takeaway", "layers", "hub") if any(w in text for w in ("follow", "save", "subscribe", "cta")) else ("checklist_takeaway", "cta_summary_card", "layers", "hub")
-    elif any(w in text for w in ("log", "logs", "debug", "error", "alert", "incident", "monitor", "check")):
-        preferred = ("terminal_log_view", "radar", "compare", "timeline")
-    elif any(w in text for w in ("flow", "pipeline", "input", "output")):
-        preferred = ("dag_flow_pipeline", "pipeline", "hub", "layers")
+    is_compare = prefer_compare or any(w in text for w in (" vs ", "versus", "compare", "comparison", "difference", "tradeoff"))
+    is_cli_or_log = any(w in text for w in ("terminal", "bash", "cli", "command", "stack trace", "stderr", "debug log", "crash log", "exception"))
+    is_metric = any(w in text for w in ("latency", "throughput", "error rate", "cloudwatch", "metric", "kpi", "sla", "benchmark", "monitoring", "alarm", "cost", "lifecycle", "glacier", "partition", "tuning", "performance"))
+    is_flow = any(w in text for w in ("flow", "pipeline", "input", "output", "trigger", "lambda", "event", "ingest", "lineage", "replication", "sync", "failover", "stream"))
+    is_security = any(w in text for w in ("governance", "security", "iam", "kms", "encryption", "policy", "compliance", "audit", "rbac"))
+    is_schema = any(w in text for w in ("schema", "evolution", "column", "iceberg", "parquet", "acid", "snapshot", "time travel", "clean", "duplicat", "transform"))
+
+    if index <= 0 or role_l == "hook":
+        # Strictly pick hook-appropriate layouts (only split_vs_hook on real comparisons).
+        return "split_vs_hook" if is_compare else "hero_alert_card"
+
+    if index >= max(0, total - 1) or role_l in {"summary", "cta", "takeaway"}:
+        # Summary/outro MUST always get a takeaway/CTA card — never layers/hub/error.
+        return "cta_summary_card" if any(w in text for w in ("follow", "save", "subscribe", "start building", "cta")) else "checklist_takeaway"
+
+    # Middle content scenes: exclude hook-only & summary-only archetypes from fallback!
+    content_pool = ("pipeline", "dag_flow_pipeline", "layers", "timeline", "step_timeline_card", "radar", "hub", "compare")
+    if is_cli_or_log:
+        preferred = ("terminal_log_view", "radar", "step_timeline_card", "timeline")
+        content_pool = ("terminal_log_view",) + content_pool
+    elif is_security:
+        preferred = ("layers", "hub", "step_timeline_card", "compare")
+    elif is_metric:
+        preferred = ("radar", "compare", "layers", "step_timeline_card")
+    elif is_flow:
+        preferred = ("dag_flow_pipeline", "pipeline", "hub", "timeline")
+    elif is_schema:
+        preferred = ("layers", "step_timeline_card", "timeline", "compare")
+    elif is_compare:
+        preferred = ("compare", "layers", "hub", "step_timeline_card")
     else:
-        preferred = ("step_timeline_card", "timeline", "layers", "radar", "hub", "compare")
+        preferred = ("step_timeline_card", "timeline", "layers", "hub", "pipeline", "radar")
 
     v_off = abs(int(variation_offset or 0))
     if v_off and len(preferred) > 1:
-        rot = v_off % len(preferred)
-        preferred = preferred[rot:] + preferred[:rot]
+        # Keep the top semantic match if it's strongly typed; otherwise lightly rotate
+        if not (is_cli_or_log or is_security or is_metric or is_flow or is_schema):
+            rot = v_off % len(preferred)
+            preferred = preferred[rot:] + preferred[:rot]
 
-    ordered = tuple(preferred) + tuple(layout for layout in SCENE_LAYOUT_ARCHETYPES if layout not in preferred)
-    available = [layout for layout in ordered if layout not in used]
+    ordered = tuple(dict.fromkeys(list(preferred) + list(content_pool)))
+    available = [layout for layout in ordered if layout not in used and layout != prev_layout]
     if available:
         return available[0]
     non_adjacent = [layout for layout in ordered if layout != prev_layout]

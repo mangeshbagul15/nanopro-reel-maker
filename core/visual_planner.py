@@ -13,13 +13,13 @@ _WORD_RE = re.compile(r"[a-z0-9]+", re.I)
 
 # Ordered from specific visual evidence to broad semantic categories.
 _RULES: Tuple[Tuple[str, Tuple[str, ...], Tuple[str, ...]], ...] = (
-    ("comparison", (" vs ", "versus", "compare", "comparison", "tradeoff", "before", "after", "legacy", "patched", "vulnerable"), ("comparison_matrix", "side_by_side_vs")),
-    ("table_transformation", ("schema", "table", "join", "row", "column", "pii", "mask", "sql"), ("table_transformation", "sql_table")),
+    ("comparison", (" vs ", "versus", "compare", "comparison", "tradeoff", "before", "after", "legacy", "patched", "vulnerable", "lifecycle", "tier", "glacier", "archive", "infrequent", "standard vs"), ("comparison_matrix", "side_by_side_vs")),
+    ("table_transformation", ("schema", "table", "join", "row", "column", "pii", "mask", "sql", "iceberg", "parquet", "acid", "snapshot", "time travel", "time-travel", "dedup", "cleanse", "cleansing", "evolution", "rewrite", "delta lake"), ("table_transformation", "sql_table")),
     ("live_typing_terminal", ("code", "query", "python", "bash", "cli", "command", "script", "function", "select ", "terminal", "yaml", "json"), ("live_typing_terminal", "code_snippet")),
-    ("animated_sla_gauge", ("kpi", "metric", "latency", "throughput", "uptime", "sla", "slo", "benchmark", "score", "cost", "p99", "performance"), ("animated_sla_gauge", "metric_bars")),
-    ("dynamic_architecture_diagram", ("architecture", "topology", "system design", "component", "service", "microservice", "deployment", "state machine", "sequence", "flowchart", "er diagram"), ("dynamic_architecture_diagram", "architecture_flow")),
-    ("animated_beam_flow", ("pipeline", "stream", "event", "producer", "consumer", "kafka", "cdc", "api flow", "data flow", "request", "message"), ("animated_beam_flow", "pipeline")),
-    ("spatial_depth_scene", ("spatial", "layer", "relationship", "network topology", "3d concept", "depth", "orbit"), ("spatial_depth_scene", "spatial_layers")),
+    ("animated_sla_gauge", ("kpi", "metric", "latency", "throughput", "uptime", "sla", "slo", "benchmark", "score", "cost", "p99", "performance", "cloudwatch", "monitor", "monitoring", "alarm", "error rate", "partition", "prefix", "caching", "scan performance", "tuning"), ("animated_sla_gauge", "metric_bars")),
+    ("dynamic_architecture_diagram", ("architecture", "topology", "system design", "component", "service", "microservice", "deployment", "state machine", "sequence", "flowchart", "er diagram", "governance", "security", "kms", "iam", "encryption", "bucket policy", "compliance", "audit", "rbac", "policy"), ("dynamic_architecture_diagram", "architecture_flow")),
+    ("animated_beam_flow", ("pipeline", "stream", "event", "producer", "consumer", "kafka", "cdc", "api flow", "data flow", "request", "message", "trigger", "lambda", "upload", "ingest", "landing", "lineage", "origin", "replication", "failover", "multi-region", "sync", "disaster recovery"), ("animated_beam_flow", "pipeline")),
+    ("spatial_depth_scene", ("spatial", "3d concept", "orbit", "constellation", "radial universe", "mind map", "mindmap", "depth parallax", "network topology"), ("spatial_depth_scene", "spatial_layers")),
 )
 
 
@@ -35,18 +35,46 @@ def _text(scene: Mapping[str, Any]) -> str:
 def infer_scene_intent(scene: Mapping[str, Any]) -> str:
     """Return a compact semantic intent, never a topic-specific hardcoded card."""
     text = _text(scene)
+    role = str(scene.get("role") or "").strip().lower()
+    if role == "hook":
+        return "hook"
+    if role in {"summary", "cta", "takeaway"}:
+        return "summary"
     declared_intent = str(scene.get("scene_intent") or "").strip().lower().replace("-", "_")
-    if declared_intent in {"hook", "concept", "mechanism", "architecture", "process", "comparison", "transformation", "metric", "failure", "optimization", "application", "summary"}:
+    # Ignore lazy 'spatial_depth_scene' / repeated generic concept declarations when content clearly says something sharper
+    if declared_intent in {"hook", "mechanism", "architecture", "process", "comparison", "transformation", "metric", "failure", "optimization", "application", "summary", "security", "lineage", "cost"}:
         return declared_intent
+    if any(x in text for x in ("governance", "security", "kms", "iam", "encryption", "compliance", "audit", "rbac", "policy")):
+        return "security"
+    if any(x in text for x in ("lineage", "trace", "origin", "impact analysis")):
+        return "lineage"
+    if any(x in text for x in ("monitor", "cloudwatch", "latency", "error rate", "alarm", "throughput", "sla", "kpi")):
+        return "metric"
+    if any(x in text for x in ("lifecycle", "glacier", "infrequent", "storage tier", "cost optimization", "cost bachana", "save cost", "billing")):
+        return "optimization"
+    if any(x in text for x in ("partition", "tuning", "caching", "fast", "optimize", "prefix")):
+        return "optimization"
+    if any(x in text for x in ("replication", "failover", "disaster recovery", "multi-region", "sync")):
+        return "architecture"
+    if any(x in text for x in ("risk", "failure", "incident", "attack", "pitfall", "error", "outage", "crash")):
+        return "failure"
+    if any(x in text for x in ("schema", "evolution", "clean", "duplicate", "acid", "iceberg", "parquet", "transform", "snapshot")):
+        return "transformation"
+    if any(x in text for x in ("trigger", "lambda", "event", "upload", "ingest", "raw data", "stream", "pipeline", "step", "first", "then", "workflow")):
+        return "process"
     if any(x in text for x in ("hook", "why", "problem", "question")):
         return "hook"
     adapter, _ = _candidate(scene)
     if adapter:
-        return {"comparison_matrix": "comparison", "table_transformation": "transformation"}.get(adapter, adapter)
-    if any(x in text for x in ("step", "first", "then", "process", "workflow", "how")):
-        return "process"
-    if any(x in text for x in ("risk", "failure", "incident", "attack", "pitfall", "error")):
-        return "failure"
+        return {
+            "comparison_matrix": "comparison",
+            "table_transformation": "transformation",
+            "animated_sla_gauge": "metric",
+            "animated_beam_flow": "process",
+            "dynamic_architecture_diagram": "architecture",
+            "live_typing_terminal": "mechanism",
+            "spatial_depth_scene": "concept",
+        }.get(adapter, "concept")
     return "concept"
 
 
@@ -124,9 +152,45 @@ def _beats(scene: Mapping[str, Any]) -> list[Dict[str, Any]]:
 def _candidate(scene: Mapping[str, Any]) -> Tuple[Optional[str], str]:
     text = _text(scene)
     data = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    role = str(scene.get("role") or "").strip().lower()
+    if role in {"summary", "cta", "takeaway"}:
+        return None, "summary_roadmap"
     graph_kind = _relationship_graph_kind(scene)
     if graph_kind in {"star_schema", "snowflake_schema", "scd_type_1", "scd_type_2"}:
         return "dynamic_architecture_diagram", "architecture_flow"
+    if any(k in text for k in ("cloudwatch", "monitoring", "alarm", "error rate", "latency", "throughput", "sla", "kpi")):
+        return "animated_sla_gauge", "metric_bars"
+    if any(k in text for k in ("governance", "security", "kms", "iam", "encryption", "bucket policy", "rbac", "compliance", "audit")):
+        return "dynamic_architecture_diagram", "security_matrix"
+    if any(k in text for k in ("lineage", "trace origin", "origin", "tracing")):
+        return "animated_beam_flow", "lineage_flow"
+    if any(k in text for k in ("replication", "multi-region", "failover", "disaster recovery")):
+        return "dynamic_architecture_diagram", "replication_topology"
+    if any(k in text for k in ("trigger", "lambda", "event stream", "file upload", "ingest", "raw data landing")):
+        return "animated_beam_flow", "pipeline"
+    if any(k in text for k in ("lifecycle", "glacier", "infrequent", "storage tier", "cost optimization")):
+        return "comparison_matrix", "lifecycle_tiers"
+    if any(k in text for k in ("schema evolution", "add column", "drop column", "acid", "time travel", "time-travel", "snapshot", "de-dup", "duplicat", "cleans")):
+        return "table_transformation", "sql_table"
+    if any(k in text for k in ("partition", "prefix optimization", "scan performance", "caching", "query fast", "performance tuning")):
+        return "animated_sla_gauge", "performance_bars"
+    if role == "hook":
+        return None, "hook_hero"
+    scored = []
+    for order, (adapter, terms, pair) in enumerate(_RULES):
+        score = 0
+        for term in terms:
+            if term in text:
+                score += 2 + min(4, len(term) // 4)
+                if term in {"join", "schema", "sql", "pii", "mask", "architecture", "topology", "versus", "tradeoff", "kafka", "cdc", "lineage", "iam", "kms", "cloudwatch", "lifecycle", "replication"}:
+                    score += 5
+        if score:
+            scored.append((score, -order, pair[0], pair[1]))
+    if scored:
+        _, _, adapter, grammar = max(scored)
+        # Never let broad 'spatial' beat concrete visual evidence unless explicitly orbital/3D
+        if adapter != "spatial_depth_scene":
+            return adapter, grammar
     declared = str(scene.get("visual_grammar") or data.get("visual_grammar") or "").strip().lower().replace("-", "_")
     declared_map = {
         "architecture": ("dynamic_architecture_diagram", "architecture_flow"),
@@ -138,22 +202,11 @@ def _candidate(scene: Mapping[str, Any]) -> Tuple[Optional[str], str]:
         "metric": ("animated_sla_gauge", "metric_bars"),
         "flow": ("animated_beam_flow", "pipeline"),
         "pipeline": ("animated_beam_flow", "pipeline"),
+        "timeline": ("animated_beam_flow", "timeline_flow"),
         "spatial": ("spatial_depth_scene", "spatial_layers"),
     }
-    if declared in declared_map:
+    if declared in declared_map and declared != "spatial":
         return declared_map[declared]
-    scored = []
-    for order, (adapter, terms, pair) in enumerate(_RULES):
-        score = 0
-        for term in terms:
-            if term in text:
-                # Specific evidence should dominate broad words such as
-                # "before", "service", or "row" when concepts overlap.
-                score += 2 + min(4, len(term) // 4)
-                if term in {"join", "schema", "sql", "pii", "mask", "architecture", "topology", "versus", "tradeoff", "kafka", "cdc"}:
-                    score += 5
-        if score:
-            scored.append((score, -order, pair[0], pair[1]))
     if scored:
         _, _, adapter, grammar = max(scored)
         return adapter, grammar
@@ -257,9 +310,10 @@ def director_visual_grammar_prompt() -> str:
     """Compact guidance kept next to the executable semantic planner."""
     return (
         "SEMANTIC VISUAL GRAMMAR GUIDANCE (scene by scene): "
-        "architecture/topology→dynamic_architecture_diagram; comparison/before-after/tradeoff→comparison_matrix; "
-        "schema/join/PII/table transformation→table_transformation; code/query/CLI→live_typing_terminal; "
-        "metrics/latency/KPI→animated_sla_gauge; producer/consumer/pipeline/events→animated_beam_flow; "
-        "genuine spatial relationships→spatial_depth_scene. Choose based on the exact narration beat, not topic keywords alone; "
-        "the local planner validates slots and falls back to native rendering when evidence is weak.\n"
+        "architecture/topology/governance/security→architecture; comparison/before-after/tradeoff/tiers→comparison; "
+        "schema/join/PII/table transformation/evolution→table; code/query/CLI→terminal; "
+        "metrics/latency/KPI/monitoring/tuning→metric; producer/consumer/pipeline/events/lineage/triggers→flow; "
+        "step sequences/milestones→timeline; genuine 3D orbital relationships ONLY→spatial. "
+        "NEVER repeat the same visual_grammar on more than 2 scenes or default everything to 'spatial'; "
+        "choose based on the exact narration beat. The local planner validates slots and ensures variety.\n"
     )

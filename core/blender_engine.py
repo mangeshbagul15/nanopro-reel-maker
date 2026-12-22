@@ -521,7 +521,13 @@ if LAYOUT == "radial_3d_flythrough":
     hub_eq.rotation_euler = (1.18, 0.25, 0.0)
     hub_eq.data.materials.append(make_mat("HubEq", (1.0, 0.92, 0.78), emit_strength=5.2))
     short_hub = TITLE[:14]
-    add_text(short_hub, (0.0, -0.62, 0.15), size=0.17, color=(1.0, 1.0, 1.0), emit=4.8, extrude=0.015)
+    # Dark obsidian plaque behind hub text so white text stays crisp over glowing sphere
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, -0.58, 0.15))
+    hub_plaque = bpy.context.active_object
+    hub_plaque.scale = (1.18, 0.06, 0.34)
+    add_bevel(hub_plaque, width=0.05, segs=3)
+    hub_plaque.data.materials.append(make_mat("HubPlaque", (0.02, 0.03, 0.07), emit_strength=0.08, metallic=0.3, roughness=0.28, coat=0.6))
+    add_text(short_hub, (0.0, -0.64, 0.15), size=0.175, color=(1.0, 1.0, 1.0), emit=5.2, extrude=0.015)
 
     cnt = max(4, min(6, len(BLOCKS) if len(BLOCKS) >= 4 else 4))
     rad_x, rad_z = 1.62, 1.72
@@ -559,7 +565,7 @@ if LAYOUT == "radial_3d_flythrough":
         ico = bpy.context.active_object
         ico.data.materials.append(make_mat(f"RadIco_{{i}}", col, emit_strength=2.6, metallic=0.25, roughness=0.2))
         parent_to(ico, root)
-        t_lbl = add_text(lbl[:14], (nx, -0.18, nz - 0.50), size=0.155, color=(0.98, 0.99, 1.0), emit=3.6, extrude=0.015)
+        t_lbl = add_text(lbl[:14], (nx, -0.20, nz - 0.50), size=0.175, color=(0.98, 0.99, 1.0), emit=4.2, extrude=0.016)
         parent_to(t_lbl, root)
         nodes.append((root, (nx, 0.0, nz)))
         spoke_targets.append((nx, 0.0, nz))
