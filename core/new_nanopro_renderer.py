@@ -5994,8 +5994,37 @@ def render_new_scene_frames(
     # -----------------------------------------------------------------------
     _visual_mode = str(data.get("visual_mode") or scene.get("visual_mode") or "")
     _renderer_mode = str(scene.get("studio_renderer_mode") or data.get("studio_renderer_mode") or "").strip().lower()
-    if _renderer_mode in {"html25d", "studio_template", "legacy_static"}:
-        _is_html25d = _renderer_mode in {"html25d", "studio_template"}
+    # -----------------------------------------------------------------------
+    # AI Cinema 3D route — generates or loads a 9:16 cinema keyframe per scene
+    # (Gemini Nano Banana -> OpenRouter -> Eden AI, or local keyframe_image)
+    # and animates it with smooth Ken Burns zoom/pan motion. Falls through
+    # gracefully to Studio Templates when no image API credits are available.
+    # -----------------------------------------------------------------------
+    if _renderer_mode == "ai_cinema" or bool(str(data.get("keyframe_image") or scene.get("keyframe_image") or "").strip()):
+        try:
+            from core.ai_cinema_frames import generate_scene_keyframe, render_ken_burns_frames
+            _kf_topic = str(scene.get("topic") or data.get("topic") or data.get("title") or "")
+            _kf_path, _kf_src = generate_scene_keyframe(scene, topic=_kf_topic, scene_idx=scene_idx)
+            if _kf_path and _kf_path.exists():
+                print(f"[AI Cinema] Scene {scene_idx} keyframe ready via {_kf_src}: {_kf_path.name}")
+                _kb_frames = render_ken_burns_frames(
+                    _kf_path,
+                    scene_idx,
+                    duration=float(scene.get("audio_duration_sec") or scene.get("duration") or 4.0),
+                    fps=fps,
+                    format_ratio=format_ratio,
+                    res_scale=res_scale,
+                    frame_ext=frame_ext,
+                    progress_callback=progress_callback,
+                )
+                if _kb_frames:
+                    return _kb_frames
+            else:
+                print(f"[AI Cinema] Scene {scene_idx} unavailable ({_kf_src}); falling back to Studio Templates.")
+        except Exception as _ac_exc:
+            print(f"[AI Cinema] Scene {scene_idx} failed ({_ac_exc}); falling back to Studio Templates.")
+    if _renderer_mode in {"html25d", "studio_template", "ai_cinema", "legacy_static"}:
+        _is_html25d = _renderer_mode in {"html25d", "studio_template", "ai_cinema"}
     else:
         _is_html25d = (
             _visual_mode.startswith("html25d")
