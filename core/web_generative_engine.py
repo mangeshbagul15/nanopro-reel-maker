@@ -1301,7 +1301,9 @@ def _extra_engine_markup(key: str, code: Any, width: int, height: int) -> str:
         f"try{{var r=window.__np{name}(pv);if(r&&typeof r.catch==='function'){{r.catch(function(err){{window.__npEngineErrors[key]=String(err&&err.message||err);}});}}}}"
         "catch(e){window.__npEngineErrors[key]=String(e&&e.message||e);}}};"
         f"if(typeof window.__np{name}Setup==='function'){{"
-        f"try{{var sr=window.__np{name}Setup(host,{int(width)},{int(height)},'');"
+        "var _hw=Math.max(100,host.clientWidth||" + str(int(width)) + ");"
+        "var _hh=Math.max(100,host.clientHeight||" + str(int(height)) + ");"
+        f"try{{var sr=window.__np{name}Setup(host,_hw,_hh,'');"
         "if(sr&&typeof sr.then==='function'){"
         f"window.__npEngineReady[key]=sr.then(function(){{window.__npSeek{name}Progress(window.__npEngineLastP[key]||0);}})"
         ".catch(function(err){window.__npEngineErrors[key]=String(err&&err.message||err);});"
@@ -1347,6 +1349,53 @@ def _engine_runtime_js(engine: str) -> str:
             "if(ch&&ch.setOption){var _so=ch.setOption.bind(ch);"
             "ch.setOption=function(opt,a,b){if(opt&&typeof opt==='object'){opt=Object.assign({},opt,{animation:false,animationDuration:0,animationDurationUpdate:0});}return _so(opt,a,b);};}"
             "return ch;};window.echarts.__npNoAnim=true;}})();\n"
+        )
+    if str(engine or "").lower() == "litegraph":
+        # Eliminate LiteGraph's legacy 2016 grey tile grid & tiny dark grey node titles
+        # across EVERY AI-authored LiteGraph scene!
+        text = text + (
+            "\n(function(){var LG=window.LiteGraph;if(!LG||!LG.LGraphCanvas||LG.__npObsidian)return;"
+            "LG.NODE_TITLE_COLOR='#f8fafc';LG.NODE_SELECTED_TITLE_COLOR='#ffffff';"
+            "LG.NODE_TEXT_COLOR='#f1f5f9';LG.DEFAULT_SHADOW_COLOR='rgba(0,0,0,0.45)';"
+            "LG.NODE_TITLE_HEIGHT=36;LG.NODE_SLOT_HEIGHT=26;"
+            "var P=LG.LGraphCanvas.prototype;"
+            "P.drawBackCanvas=function(){var bc=this.bgcanvas;if(!bc)return;var ctx=this.bgctx||bc.getContext('2d');if(!ctx)return;"
+            "ctx.clearRect(0,0,bc.width,bc.height);"
+            "if(typeof this.onDrawBackground==='function'){try{this.onDrawBackground(ctx);}catch(e){}}};"
+            "var _dn=P.drawNode;if(typeof _dn==='function'){P.drawNode=function(node,ctx){"
+            "this.node_title_color='#f8fafc';this.background_image=null;this.render_canvas_border=false;this.show_info=false;"
+            "this.title_text_font='bold 20px Inter,sans-serif';this.inner_text_font='bold 16px Inter,sans-serif';"
+            "if(node){node.title_text_color='#f8fafc';node.color=node.color||'#1e293b';}"
+            "return _dn.call(this,node,ctx);};}"
+            "LG.__npObsidian=true;})();\n"
+        )
+    if str(engine or "").lower() == "vis":
+        # Guarantee deterministic, crisp, ZERO-OVERLAP vertical 9:16 vis-network layouts!
+        text = text + (
+            "\n(function(){if(!window.vis||!window.vis.Network||window.vis.__npDet)return;"
+            "var _ON=window.vis.Network;"
+            "var W=function(container,data,options){"
+            "var opt=Object.assign({},options||{});"
+            "opt.nodes=Object.assign({shape:'box',margin:{top:16,bottom:16,left:26,right:26},borderWidth:2,widthConstraint:{minimum:300,maximum:560}},opt.nodes||{});"
+            "opt.nodes.font=Object.assign({color:'#f8fafc',size:26,face:'Inter,sans-serif',multi:true},opt.nodes.font||{});"
+            "opt.edges=Object.assign({color:'#38bdf8',width:4,smooth:{type:'cubicBezier',forceDirection:'vertical',roundness:0.35},arrows:{to:{enabled:true,scaleFactor:1.0}}},opt.edges||{});"
+            "var ns=data&&data.nodes;var arr=(ns&&typeof ns.get==='function')?ns.get():(Array.isArray(ns)?ns:[]);"
+            "var needStack=arr.length>1;"
+            "if(needStack){"
+            "var hasXY=arr.every(function(n){return n&&typeof n.x==='number'&&typeof n.y==='number';});"
+            "var collides=!hasXY;"
+            "if(hasXY){for(var i=0;i<arr.length;i++){for(var j=i+1;j<arr.length;j++){"
+            "if(Math.abs(arr[i].y-arr[j].y)<120&&Math.abs(arr[i].x-arr[j].x)<340){collides=true;break;}}if(collides)break;}}"
+            "if(collides){"
+            "var gap=175;var y0=-((arr.length-1)*gap)/2;"
+            "for(var k=0;k<arr.length;k++){var nd=Object.assign({},arr[k],{x:0,y:Math.round(y0+k*gap),fixed:true});"
+            "if(ns&&typeof ns.update==='function'){try{ns.update(nd);}catch(e){}}else if(Array.isArray(ns)){ns[k]=nd;}}"
+            "opt.layout={hierarchical:{enabled:false}};}}"
+            "opt.physics={enabled:false};"
+            "var net=new _ON(container,data,opt);"
+            "try{net.fit({animation:false});var sc=net.getScale?net.getScale():1;if(sc>1.35&&net.moveTo)net.moveTo({scale:1.18,animation:false});}catch(e){}"
+            "return net;};"
+            "W.prototype=_ON.prototype;window.vis.Network=W;window.vis.__npDet=true;})();\n"
         )
     _ENGINE_RUNTIME_CACHE[filename] = text
     return text
@@ -1534,25 +1583,41 @@ def _wrap_custom_html(
     _extra_hosts_fb = ",".join(f"[data-nanopro-{_k}-host]" for _k in _EXTRA_ENGINE_SPECS if _k in _full_bleed_keys)
     _extra_hosts_sb = ",".join(f"[data-nanopro-{_k}-host]" for _k in _safe_band_keys)
     _extra_canvas = ",".join(f"[data-nanopro-{_k}-host] canvas" for _k in _EXTRA_ENGINE_SPECS)
-    # Only expand top-level diagram SVGs (`> svg`); NEVER blow up nested inline
-    # icon SVGs (shields, locks, DB cylinders) inside cards to full viewport!
+    # Only expand top-level diagram SVGs (`> svg`) on true SVG/chart engines;
+    # NEVER blow up nested or canvas-host inline icon SVGs (shields, locks,
+    # hexagons, DB cylinders) to full viewport!
+    _svg_diagram_engines = {
+        "d3", "rough", "two", "paper", "svgjs", "plotly", "oplot",
+        "echarts", "chartjs",
+    }
     _extra_svg = ",".join(
         f"[data-nanopro-{_k}-host]>svg"
         for _k in _EXTRA_ENGINE_SPECS
-        if _k not in ("lucide", "simpleicons", "skillicons", "tremor", "magicui", "flow", "hljs", "mermaid", "graphviz")
+        if _k in _svg_diagram_engines
+    )
+    _non_diagram_icon_hosts = ",".join(
+        f"[data-nanopro-{_k}-host] svg:not([data-full-svg]):not(.recharts-surface)"
+        for _k in _EXTRA_ENGINE_SPECS
+        if _k not in _svg_diagram_engines
+        and _k not in ("lucide", "simpleicons", "skillicons", "mermaid", "graphviz", "flow", "magicui", "autoanimate", "framermotion", "anime")
     )
     _icon_svg_clamp = (
         "[data-nanopro-skillicons-host] svg,[data-nanopro-simpleicons-host] svg,[data-nanopro-lucide-host] svg"
-        "{max-width:96px!important;max-height:96px!important;object-fit:contain!important;display:inline-block!important;}"
+        "{max-width:120px!important;max-height:120px!important;object-fit:contain!important;display:inline-block!important;}"
         ".np-engine-layer span svg,.np-engine-layer button svg,.np-engine-layer li svg"
-        "{max-width:72px!important;max-height:72px!important;flex-shrink:0!important;}"
-        ".np-engine-layer div svg[width][height]"
-        "{max-width:128px!important;max-height:128px!important;}"
+        "{max-width:64px!important;max-height:64px!important;flex-shrink:0!important;}"
+        + (f"{_non_diagram_icon_hosts}{{max-width:120px!important;max-height:120px!important;flex-shrink:0!important;}}" if _non_diagram_icon_hosts else "")
+        + ".np-engine-layer .mermaid svg,[data-nanopro-mermaid-host] svg,[data-nanopro-graphviz-host] svg,[data-nanopro-d3-host]>svg"
+        "{max-width:100%!important;max-height:100%!important;}"
+    )
+    _canvas_mask = (
+        "mask-image:linear-gradient(180deg,transparent 0%,#000 6%,#000 94%,transparent 100%)!important;"
+        "-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 6%,#000 94%,transparent 100%)!important;"
     )
     extra_host_css = (
-        (f"{_extra_hosts_fb}{{position:absolute!important;inset:0!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;}}" if _extra_hosts_fb else "")
-        + (f"{_extra_hosts_sb}{{position:absolute!important;top:17%!important;bottom:20%!important;left:0!important;right:0!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;box-sizing:border-box!important;}}" if _extra_hosts_sb else "")
-        + f"{_extra_canvas}{{width:100%!important;height:100%!important;display:block!important;}}"
+        (f"{_extra_hosts_fb}{{position:absolute!important;top:18%!important;bottom:22%!important;left:3%!important;right:3%!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;box-sizing:border-box!important;background:transparent!important;}}" if _extra_hosts_fb else "")
+        + (f"{_extra_hosts_sb}{{position:absolute!important;top:18%!important;bottom:22%!important;left:3%!important;right:3%!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;box-sizing:border-box!important;background:transparent!important;}}" if _extra_hosts_sb else "")
+        + f"{_extra_canvas}{{width:100%!important;height:100%!important;display:block!important;{_canvas_mask}}}"
         + f"{_extra_svg}{{width:100%!important;height:100%!important;}}"
         + _icon_svg_clamp
     )
@@ -1584,13 +1649,13 @@ def _wrap_custom_html(
         "window.__npWordPulse=function(p,curWord){"
         f"if(window.__npApplyTransition)window.__npApplyTransition(p,{json.dumps(str(entry_transition or ''))},{json.dumps(str(visual_effect or ''))});"
         "var list=window.__npWordTriggers||[];"
-        "var active=null;"
+        "var active=null;var cw=(typeof curWord==='string'?curWord:String(curWord||'')).toLowerCase();"
         "for(var i=0;i<list.length;i++){var tr=list[i];"
-        "if((curWord&&curWord.toLowerCase().indexOf(String(tr.word||'').toLowerCase())>=0)||Math.abs(p-Number(tr.p||0))<0.11){active=tr;break;}}"
+        "if((cw&&cw.indexOf(String(tr.word||'').toLowerCase())>=0)||Math.abs(p-Number(tr.p||0))<0.11){active=tr;break;}}"
         "var pill=document.getElementById('np-word-pulse-pill');"
         "var acc=(window.__npMood&&window.__npMood.accent)||'#38bdf8';"
         "if(!pill&&document.body&&list.length){pill=document.createElement('div');pill.id='np-word-pulse-pill';"
-        "pill.style.cssText='position:fixed;left:50%;bottom:21.2%;transform:translateX(-50%);z-index:9;padding:6px 18px;border-radius:999px;font:800 clamp(12px,2vw,20px) Inter,sans-serif;letter-spacing:1.6px;text-transform:uppercase;pointer-events:none;background:rgba(7,11,22,0.92);border:2px solid '+acc+';color:#f8fafc;box-shadow:0 0 26px '+acc+'66;opacity:0;';document.body.appendChild(pill);}"
+        "pill.style.cssText='position:fixed;left:50%;bottom:17.6%;transform:translateX(-50%);z-index:9;padding:6px 18px;border-radius:999px;font:800 clamp(12px,2vw,20px) Inter,sans-serif;letter-spacing:1.6px;text-transform:uppercase;pointer-events:none;background:rgba(7,11,22,0.94);border:2px solid '+acc+';color:#f8fafc;box-shadow:0 0 26px '+acc+'66;opacity:0;';document.body.appendChild(pill);}"
         "if(pill){if(active){pill.textContent='⚡ '+String(active.word||'').toUpperCase();pill.style.opacity='1';pill.style.transform='translateX(-50%) scale(1.06)';pill.style.borderColor=acc;pill.style.boxShadow='0 0 28px '+acc+'88';}else{pill.style.opacity='0';}}"
         "var nodes=document.querySelectorAll('.np-engine-layer div,.np-engine-layer span,.np-engine-layer code,.np-engine-layer li');"
         "var kw=active?String(active.word||'').toLowerCase():'';"
@@ -1603,7 +1668,7 @@ def _wrap_custom_html(
         "else if(nd.dataset.npOrigShadow){nd.style.boxShadow=nd.dataset.npOrigShadow;nd.style.outline=nd.dataset.npOrigOutline;delete nd.dataset.npOrigShadow;delete nd.dataset.npOrigOutline;}}"
         "};"
         "window.__npApplyTransition=function(p,tr,fx){"
-        "var k=Math.max(0,Math.min(1,p/0.16));"
+        "var k=Math.max(0,Math.min(1,p/0.10));"
         "var e=1-Math.pow(1-k,3);"
         "var layers=document.querySelectorAll('.np-engine-layer');"
         "for(var li=0;li<layers.length;li++){var el=layers[li];"
@@ -1621,6 +1686,13 @@ def _wrap_custom_html(
         "if(fxEl&&fx==='scanline_sweep'){fxEl.style.background='linear-gradient(180deg,transparent '+(p*88-4)+'%, '+acc+'22 '+(p*88)+'%, transparent '+(p*88+6)+'%)';}"
         "else if(fxEl&&fx==='spotlight_beam'){fxEl.style.background='radial-gradient(ellipse 46% 32% at '+(25+p*50)+'% 38%, '+acc+'18, transparent 70%)';}"
         "else if(fxEl&&fx==='halo_ripple'){var r=14+p*48;fxEl.style.background='radial-gradient(circle at 50% 48%, transparent '+(r-2)+'%, '+acc+'1e '+r+'%, transparent '+(r+4)+'%)';}"
+        "var ls=document.querySelectorAll('.np-engine-layer > div, .np-engine-layer > section');"
+        "for(var bi=0;bi<ls.length;bi++){var bx=ls[bi];var cs=getComputedStyle(bx);var hr=bx.parentElement?bx.parentElement.getBoundingClientRect():null;"
+        "var br=bx.getBoundingClientRect();"
+        "if(hr&&br.width>=hr.width*0.92&&br.height>=hr.height*0.86&&parseFloat(cs.borderTopWidth||'0')<1){"
+        "var m=(cs.backgroundColor||'').match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)(?:,\\s*([\\d.]+))?\\)/);"
+        "if(m&&Number(m[1])<22&&Number(m[2])<26&&Number(m[3])<40&&(m[4]==null||Number(m[4])>0.35)){"
+        "bx.style.background='transparent';bx.style.backgroundColor='transparent';}}}"
         "};"
         "</script>"
     )
@@ -2319,11 +2391,11 @@ def render_web_generative_frames(
         from core.render_control import raise_if_cancelled
         for f in range(total_frames):
             raise_if_cancelled(msg="Render stopped by user during frame capture.")
-            lin_p = 0.5 if preview_only else f / max(1, total_frames - 1)
+            lin_p = 0.68 if preview_only else f / max(1, total_frames - 1)
             cur_t = sc_start + lin_p * duration
             energy = 0.55
             word_p = lin_p
-            if scene_words:
+            if scene_words and not preview_only:
                 spoken = 0
                 for w in scene_words:
                     ws = float(w.get("start", 0.0))
@@ -2333,8 +2405,12 @@ def render_web_generative_frames(
                     if ws <= cur_t <= we:
                         energy = 0.95
                 word_p = spoken / max(1, len(scene_words))
-            raw_p = min(1.0, (0.65 * word_p + 0.35 * lin_p) * pace_boost)
-            eff_p = 1.0 if lin_p >= 0.94 else min(1.0, (raw_p ** web_rev_pow) * (1.05 if web_rev_pow < 0.95 else 1.02))
+            if preview_only:
+                # Settled mid-late preview so transitions finished & progressive cards/icons read brightly
+                eff_p = 0.72
+            else:
+                raw_p = min(1.0, (0.65 * word_p + 0.35 * lin_p) * pace_boost)
+                eff_p = 1.0 if lin_p >= 0.94 else min(1.0, (raw_p ** web_rev_pow) * (1.05 if web_rev_pow < 0.95 else 1.02))
             fx_st = eval_voice_gates(voice_tl, lin_p)
             page.evaluate(
                     "(args) => { if (window.__setStudioProgress) window.__setStudioProgress(args.p, args.t, args.e, args.g, args.w, args.fxl, args.act); if (window.__npSeekLottieProgress) window.__npSeekLottieProgress(args.p); if (window.__npSeekCanvasProgress) window.__npSeekCanvasProgress(args.p); if (window.__npSeekThreeProgress) window.__npSeekThreeProgress(args.p); if (window.__npSeekMotionProgress) window.__npSeekMotionProgress(args.p); if (window.__npSeekRiveProgress) window.__npSeekRiveProgress(args.p); if (window.__npWordPulse) window.__npWordPulse(args.p, args.w);" + _extra_seek_js + " }",
@@ -2348,6 +2424,63 @@ def render_web_generative_frames(
                     "act": fx_st["active_idx"],
                 },
             )
+            if f == 0:
+                try:
+                    _eng_errs = page.evaluate("() => window.__npEngineErrors || {}")
+                    if _eng_errs:
+                        print(f"[EngineJS] Scene {scene_idx} runtime errors: {_eng_errs}")
+                    _has_fatal = bool(_eng_errs or page_errors)
+                except Exception:
+                    _eng_errs = {}
+                    _has_fatal = False
+                if _has_fatal and not scene.get("_js_self_healed") and _force_adv:
+                    try:
+                        _dom_score = page.evaluate(
+                            "() => { const h = document.querySelector('.np-engine-layer'); "
+                            "if (!h) return 0; const t = (h.innerText || '').trim().length; "
+                            "const prim = h.querySelectorAll('svg path,svg rect,svg circle,svg text,svg polygon,svg line,svg ellipse,svg polyline').length; "
+                            "const cv = h.querySelectorAll('canvas').length; return (t >= 18 ? t : 0) + prim * 5 + cv * 15; }"
+                        )
+                    except Exception:
+                        _dom_score = 0
+                    if int(_dom_score or 0) < 25:
+                        _err_txt = "; ".join(list(_eng_errs.values()) + page_errors)[:220]
+                        print(f"[EngineJS Self-Heal] Scene {scene_idx} empty after JS error ({_err_txt}); requesting 1x AI repair...")
+                        try:
+                            from core.html25d_engines import author_scene_engines_batch
+                            from core.new_nanopro_flow import _llm_complete_raw_json
+                            _ek_list = [k for k, v in extra_codes.items() if v] or list((card_data.get("active_engines") or [])[:1])
+                            if _ek_list:
+                                _healed_scene = dict(scene)
+                                _healed_scene["_js_self_healed"] = True
+                                _healed_vd = dict(visual_data)
+                                _healed_vd["director_cut"] = (
+                                    str(_healed_vd.get("director_cut") or "")
+                                    + f" [FIX RUNTIME JS ERROR: {_err_txt}. ALWAYS use document.createElementNS, check null refs, render crisp visible DOM/SVG nodes inside (w,h)!]"
+                                )
+                                _healed_scene["visual_data"] = _healed_vd
+                                _healed_scene["html_card_data"] = dict(card_data)
+                                _outcomes = author_scene_engines_batch(
+                                    _healed_scene,
+                                    str(scene.get("topic") or visual_data.get("title") or ""),
+                                    _ek_list[:1],
+                                    _llm_complete_raw_json,
+                                    idx=max(0, scene_idx - 1),
+                                    allow_local_fallback=False,
+                                    strict_validation=True,
+                                )
+                                if _outcomes.get(_ek_list[0]) == "ai":
+                                    return render_web_generative_frames(
+                                        _healed_scene, scene_idx, total_scenes=total_scenes,
+                                        format_ratio=format_ratio, watermark=watermark,
+                                        scene_words=scene_words, tone=tone, fps=fps,
+                                        res_scale=res_scale, frame_ext=frame_ext,
+                                        progress_callback=progress_callback,
+                                        out_dir_override=out_dir_override,
+                                        out_filename_override=out_filename_override,
+                                    )
+                        except Exception as _sh_exc:
+                            print(f"[EngineJS Self-Heal] skipped ({_sh_exc})")
             fpath = (
                 scene_frames_dir / str(out_filename_override)
                 if (preview_only and out_filename_override)

@@ -248,7 +248,9 @@ def test_html_harness_includes_transitions_fx_and_anti_duplicate_css():
     assert "window.__npEase" in doc
     assert "window.__npWordPulse" in doc
     assert ".np-engine-layer h1{display:none!important;}" in doc
-    assert "[data-nanopro-vis-host]>svg" in doc
+    assert "[data-nanopro-d3-host]>svg" in doc
+    assert "[data-nanopro-vis-host] svg:not([data-full-svg]):not(.recharts-surface)" in doc
+    assert "[data-nanopro-vis-host]>svg" not in doc
     assert "wipe_up_blur" in doc and "spotlight_beam" in doc
 
 
