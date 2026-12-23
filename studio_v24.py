@@ -2150,7 +2150,7 @@ with st.sidebar:
 
     language = st.selectbox("Language", ["🇮🇳 Hindi", "All", "🇺🇸 English", "🇮🇳 Marathi"], key="np_language")
 
-    with st.expander("🚀 Viral Content Toolkit", expanded=True):
+    with st.expander("🚀 Viral Content Toolkit", expanded=False):
         viral_mode = st.selectbox(
             "Hook / Story Format",
             list(HOOK_STYLES.values()),
@@ -2177,11 +2177,13 @@ with st.sidebar:
 
     voice_engine = st.radio("Voice Engine", ["Edge-TTS (Free)", "ElevenLabs AI"], key="np_voice_engine")
     st.caption("AI Director Gemini/itar provider script ani scene plan sathi aahe. Voiceover veglya engine ne tayar hoto: Edge-TTS kiwa ElevenLabs; Gemini TTS ya app madhye vaparla jat nahi.")
+    if "np_voice_mode" not in st.session_state:
+        st.session_state["np_voice_mode"] = "👨 Male"
     voice_mode = st.selectbox(
         "Voice Mode",
-        [AI_STUDIO_SENTINEL, "👨 Male", "🗣️ Dual Pair", "👩 Female", "All"],
+        ["👨 Male", "👩 Female", "🗣️ Dual Pair", "All", AI_STUDIO_SENTINEL],
         key="np_voice_mode",
-        help="'🤖 AI Decides' lets the Director pick the voice gender from your topic and settings. Pick Male/Female/Dual/All to override.",
+        help="Defaults to Male so Madhur (Hindi/Hinglish) is immediately visible & ready. Switch freely anytime.",
     )
     _eff_voice_mode = _ai_auto["voice_mode"] if str(voice_mode).startswith("🤖") else voice_mode
 
@@ -2200,8 +2202,11 @@ with st.sidebar:
         chosen_voice, voice_label = pick[0], pick[1]
     else:
         pool = [(v["id"], v["label"]) for v in edge_voice_pool(language, _eff_voice_mode)]
-        if st.session_state.get("np_edge_voice") not in pool:
-            st.session_state["np_edge_voice"] = pool[0]
+        _cur_ev = st.session_state.get("np_edge_voice")
+        if _cur_ev not in pool:
+            _cur_ev_id = _cur_ev[0] if isinstance(_cur_ev, (tuple, list)) and _cur_ev else str(_cur_ev or "")
+            _matched_ev = next((x for x in pool if x[0] == _cur_ev_id), None)
+            st.session_state["np_edge_voice"] = _matched_ev if _matched_ev is not None else pool[0]
         pick = st.selectbox("Edge-TTS Voice", pool, format_func=lambda x: x[1], key="np_edge_voice")
         chosen_voice, voice_label = pick[0], pick[1]
 
@@ -2281,7 +2286,25 @@ with st.sidebar:
         "architecture_brands": "🏗️ Cloud & Brand Nodes (AWS, Snowflake, Kafka)",
         "code_benchmark": "🧑‍💻 SQL/Python Code & Live Metrics",
     }
-    with st.expander("🎛️ Creator Studio Pro Controls", expanded=False):
+    quality_opts = new_export_quality_options(EXPORT_QUALITY_OPTIONS, EXPORT_QUALITY_PROFILES)
+    if not IS_LOCAL:
+        quality_opts = [
+            (key, "⚡ Auto · 720p · 24 FPS (fast cloud render)" if key == "auto_hardware" else label)
+            for key, label in quality_opts
+        ]
+    q_map = dict(quality_opts)
+    export_key = st.selectbox("🎞️ Export Quality", [k for k, _ in quality_opts],
+                              format_func=lambda k: q_map.get(k, str(k)), key="np_export")
+    # The online Streamlit service renders on CPU. Render the default reel at
+    # 720p/24 FPS; keep explicit higher-quality choices available to the user.
+    FORMAT_SPECS["9:16"].update(
+        width=720 if (not IS_LOCAL and export_key == "auto_hardware") else 1080,
+        height=1280 if (not IS_LOCAL and export_key == "auto_hardware") else 1920,
+    )
+
+
+    with st.expander("⚙️ Advanced Studio Options (Captions · BGM · Theme · Repos)", expanded=False):
+
         _cap_raw = st.selectbox(
             "Karaoke Caption Style",
             [AI_STUDIO_SENTINEL] + [k for k, _ in CAPTION_STYLE_OPTIONS],
@@ -2310,111 +2333,96 @@ with st.sidebar:
             format_func=lambda k: _emphasis_labels.get(k, str(k)),
             key="np_visual_emphasis",
         )
+        has_ai_keys = bool(
+            runtime_gemini or runtime_groq or runtime_claude or runtime_claude_1 or runtime_openrouter or runtime_mistral
+        )
+        auto_gen_clay = st.toggle(
+            "✨ Auto-Generate Missing 3D Sprite (Gemini)",
+            value=has_ai_keys,
+            help="Reuses matching sprites from assets/clay_3d first; generates & saves max 1 missing 3D sprite per reel to manifests + Cloudflare R2.",
+            key="np_auto_gen_clay",
+        )
+        auto_vary_cards = st.toggle(
+            "🎲 Auto-Rotate Cards & Style Every Run",
+            value=True,
+            help="Automatically selects fresh card models, layouts, backgrounds, and color palettes each time you generate or re-render the same topic.",
+            key="np_auto_vary_cards",
+        )
+        hero_theme_label = st.selectbox(
+            "🎨 Hero-card theme",
+            [AI_STUDIO_SENTINEL, "Auto palette", "Light glass", "Neon cyberpunk"],
+            index=0,
+            help="'🤖 AI Decides' picks the palette from your topic and settings. Or force a readable light-glass palette / high-contrast neon cyberpunk palette for every scene card.",
+            key="np_hero_theme",
+        )
+        if str(hero_theme_label).startswith("🤖"):
+            hero_theme_mode = _ai_auto["hero_theme"]
+        else:
+            hero_theme_mode = {"Auto palette": "auto", "Light glass": "light", "Neon cyberpunk": "neon_cyberpunk"}.get(hero_theme_label, "auto")
+        public_hero_cards = st.toggle(
+            "🌐 Public GitHub Card Sources (Flowbite · AntV · Tabler · More)",
+            value=False,
+            help="Scenes can use topic-matched repository artwork alongside NanoPro's own animated diagrams and card layouts. Supported image files are rasterized locally; animated GIF/APNG artwork is frame-seeked with the scene clock.",
+            key="np_public_hero_cards",
+        )
+        st.markdown("**Repository Visual Source**")
+        default_repository_sources = """https://github.com/magicuidesign/magicui
+    https://github.com/ibelick/ui-snippets
+    https://github.com/mermaid-js/mermaid
+    https://github.com/mingrammer/diagrams
+    https://github.com/tremorlabs/tremor
+    https://github.com/lucide-icons/lucide
+    https://github.com/tandpfun/skill-icons
+    https://github.com/simple-icons/simple-icons
+    https://github.com/xyflow/xyflow
+    https://github.com/motion-canvas/motion-canvas
+    https://github.com/remotion-dev/remotion
+    https://github.com/3b1b/manim
+    https://github.com/apache/echarts
+    https://github.com/shikijs/shiki
+    https://github.com/d2lang/d2
+    https://github.com/pmndrs/react-three-fiber
+    https://github.com/airbnb/lottie-web
+    https://github.com/VincentGarreau/particles.js
+    https://github.com/mattboldt/typed.js
+    https://github.com/rough-stuff/rough"""
+        repository_input = st.text_area(
+            "Selected public GitHub repositories (one URL per line)",
+            value=st.session_state.get("np_repository_source", default_repository_sources),
+            key="np_repository_source",
+            placeholder="https://github.com/owner/repository-one\nhttps://github.com/owner/repository-two",
+            height=160,
+            help="Add public GitHub repositories, one per line. Supported image and 3D files are selected per scene. Source-code libraries are not executed as plugins; NanoPro's renderer creates the scene diagrams, code cards, charts, and motion.",
+        )
+        configured_repository_sources = normalize_github_repos(repository_input)
+        # The toggle is authoritative. Default URLs remain visible as a convenient
+        # source list, but must not silently turn the feature on while the toggle is
+        # OFF. This keeps preview, stale detection, and export behavior consistent.
+        repository_sources = configured_repository_sources if public_hero_cards else []
+        repository_source = "|".join(repository_sources)
+        if public_hero_cards and repository_sources:
+            st.caption(f"✓ Active repository sources: {len(repository_sources)} · scene-specific layouts retained, matching repository artwork added")
+        elif public_hero_cards:
+            st.caption("✓ Bundled public sources active · add a repository URL to use repository-specific assets")
+        elif configured_repository_sources:
+            st.caption("○ Repository URLs saved but inactive · turn ON the switch to add public artwork")
+        if public_hero_cards:
+            st.caption("✓ Repository artwork is an additive layer; the AI storyboard still chooses each scene's visual layout")
+            with st.expander("Asset format guide"):
+                st.markdown(
+                    "**Direct image assets:** PNG, JPG/JPEG, WebP, BMP, GIF/APNG, TIFF and SVG. "
+                    "**3D assets:** GLB/GLTF, FBX and OBJ are rendered as local previews. "
+                    "GIF/APNG frames follow scene time; the final reel still uses NanoPro's scene animation and transitions.\n\n"
+                    "**Canva:** export artwork as PNG or SVG. **HTML5/CSS:** NanoPro renders its vetted local card templates; public repository scripts are not executed. "
+                    "**WebGL/WebGPU:** rendering technologies, not image-file types; 3D model files use the supported 3D preview path. "
+                    "**Lottie:** `.json` animation artifacts are mounted in the cinematic scene stage and synchronized to scene progress; SVG fallback remains available when a runtime or asset is unavailable.\n\n"
+                    "**Needs conversion before use as card art:** EPS, Illustrator AI, CorelDRAW CDR, Affinity Designer, DXF/DWG, WMF and EMF. Export these to SVG or PNG. "
+                    "OTF/TTF/WOFF2 are typefaces, not artwork; this GitHub visual picker does not import repository fonts. Configure local OTF/TTF fonts in NanoPro's font assets."
+                )
 
-    quality_opts = new_export_quality_options(EXPORT_QUALITY_OPTIONS, EXPORT_QUALITY_PROFILES)
-    if not IS_LOCAL:
-        quality_opts = [
-            (key, "⚡ Auto · 720p · 24 FPS (fast cloud render)" if key == "auto_hardware" else label)
-            for key, label in quality_opts
-        ]
-    q_map = dict(quality_opts)
-    export_key = st.selectbox("🎞️ Export Quality", [k for k, _ in quality_opts],
-                              format_func=lambda k: q_map.get(k, str(k)), key="np_export")
-    # The online Streamlit service renders on CPU. Render the default reel at
-    # 720p/24 FPS; keep explicit higher-quality choices available to the user.
-    FORMAT_SPECS["9:16"].update(
-        width=720 if (not IS_LOCAL and export_key == "auto_hardware") else 1080,
-        height=1280 if (not IS_LOCAL and export_key == "auto_hardware") else 1920,
-    )
 
-    has_ai_keys = bool(
-        runtime_gemini or runtime_groq or runtime_claude or runtime_claude_1 or runtime_openrouter or runtime_mistral
-    )
-    auto_gen_clay = st.toggle(
-        "✨ Auto-Generate Missing 3D Sprite (Gemini)",
-        value=has_ai_keys,
-        help="Reuses matching sprites from assets/clay_3d first; generates & saves max 1 missing 3D sprite per reel to manifests + Cloudflare R2.",
-        key="np_auto_gen_clay",
-    )
-    auto_vary_cards = st.toggle(
-        "🎲 Auto-Rotate Cards & Style Every Run",
-        value=True,
-        help="Automatically selects fresh card models, layouts, backgrounds, and color palettes each time you generate or re-render the same topic.",
-        key="np_auto_vary_cards",
-    )
-    hero_theme_label = st.selectbox(
-        "🎨 Hero-card theme",
-        [AI_STUDIO_SENTINEL, "Auto palette", "Light glass", "Neon cyberpunk"],
-        index=0,
-        help="'🤖 AI Decides' picks the palette from your topic and settings. Or force a readable light-glass palette / high-contrast neon cyberpunk palette for every scene card.",
-        key="np_hero_theme",
-    )
-    if str(hero_theme_label).startswith("🤖"):
-        hero_theme_mode = _ai_auto["hero_theme"]
-    else:
-        hero_theme_mode = {"Auto palette": "auto", "Light glass": "light", "Neon cyberpunk": "neon_cyberpunk"}.get(hero_theme_label, "auto")
-    public_hero_cards = st.toggle(
-        "🌐 Public GitHub Card Sources (Flowbite · AntV · Tabler · More)",
-        value=False,
-        help="Scenes can use topic-matched repository artwork alongside NanoPro's own animated diagrams and card layouts. Supported image files are rasterized locally; animated GIF/APNG artwork is frame-seeked with the scene clock.",
-        key="np_public_hero_cards",
-    )
-    st.markdown("**Repository Visual Source**")
-    default_repository_sources = """https://github.com/magicuidesign/magicui
-https://github.com/ibelick/ui-snippets
-https://github.com/mermaid-js/mermaid
-https://github.com/mingrammer/diagrams
-https://github.com/tremorlabs/tremor
-https://github.com/lucide-icons/lucide
-https://github.com/tandpfun/skill-icons
-https://github.com/simple-icons/simple-icons
-https://github.com/xyflow/xyflow
-https://github.com/motion-canvas/motion-canvas
-https://github.com/remotion-dev/remotion
-https://github.com/3b1b/manim
-https://github.com/apache/echarts
-https://github.com/shikijs/shiki
-https://github.com/d2lang/d2
-https://github.com/pmndrs/react-three-fiber
-https://github.com/airbnb/lottie-web
-https://github.com/VincentGarreau/particles.js
-https://github.com/mattboldt/typed.js
-https://github.com/rough-stuff/rough"""
-    repository_input = st.text_area(
-        "Selected public GitHub repositories (one URL per line)",
-        value=st.session_state.get("np_repository_source", default_repository_sources),
-        key="np_repository_source",
-        placeholder="https://github.com/owner/repository-one\nhttps://github.com/owner/repository-two",
-        height=160,
-        help="Add public GitHub repositories, one per line. Supported image and 3D files are selected per scene. Source-code libraries are not executed as plugins; NanoPro's renderer creates the scene diagrams, code cards, charts, and motion.",
-    )
-    configured_repository_sources = normalize_github_repos(repository_input)
-    # The toggle is authoritative. Default URLs remain visible as a convenient
-    # source list, but must not silently turn the feature on while the toggle is
-    # OFF. This keeps preview, stale detection, and export behavior consistent.
-    repository_sources = configured_repository_sources if public_hero_cards else []
-    repository_source = "|".join(repository_sources)
-    if public_hero_cards and repository_sources:
-        st.caption(f"✓ Active repository sources: {len(repository_sources)} · scene-specific layouts retained, matching repository artwork added")
-    elif public_hero_cards:
-        st.caption("✓ Bundled public sources active · add a repository URL to use repository-specific assets")
-    elif configured_repository_sources:
-        st.caption("○ Repository URLs saved but inactive · turn ON the switch to add public artwork")
-    if public_hero_cards:
-        st.caption("✓ Repository artwork is an additive layer; the AI storyboard still chooses each scene's visual layout")
-        with st.expander("Asset format guide"):
-            st.markdown(
-                "**Direct image assets:** PNG, JPG/JPEG, WebP, BMP, GIF/APNG, TIFF and SVG. "
-                "**3D assets:** GLB/GLTF, FBX and OBJ are rendered as local previews. "
-                "GIF/APNG frames follow scene time; the final reel still uses NanoPro's scene animation and transitions.\n\n"
-                "**Canva:** export artwork as PNG or SVG. **HTML5/CSS:** NanoPro renders its vetted local card templates; public repository scripts are not executed. "
-                "**WebGL/WebGPU:** rendering technologies, not image-file types; 3D model files use the supported 3D preview path. "
-                "**Lottie:** `.json` animation artifacts are mounted in the cinematic scene stage and synchronized to scene progress; SVG fallback remains available when a runtime or asset is unavailable.\n\n"
-                "**Needs conversion before use as card art:** EPS, Illustrator AI, CorelDRAW CDR, Affinity Designer, DXF/DWG, WMF and EMF. Export these to SVG or PNG. "
-                "OTF/TTF/WOFF2 are typefaces, not artwork; this GitHub visual picker does not import repository fonts. Configure local OTF/TTF fonts in NanoPro's font assets."
-            )
+    generate_clicked = st.button("⚡ Generate AI Video Blueprint", type="primary", use_container_width=True)
 
-    generate_clicked = st.button("Generate AI Video Blueprint (JSON)", type="primary", use_container_width=True)
 
     st.markdown("---")
     st.markdown("### ⚡ Compute & Studio Switcher")
@@ -2439,12 +2447,13 @@ https://github.com/rough-stuff/rough"""
         )
 
     st.markdown("---")
-    st.markdown('<div class="field-label" style="font-size:11.5px;font-weight:600;color:#8da0bd">'
-                f'Assets Tree (manifest.json · GitHub Synced) · <span class="np-chip-mini">{manifest.get("total_indexed", len(manifest.get("assets", [])))}</span></div>',
-                unsafe_allow_html=True)
-    st.caption(f"📁 {len(manifest.get('categories', {}))} Categories · Brand watermark `{DEFAULT_BRAND_WATERMARK}`")
-    st.caption("Indexed = full manifest catalog · Shown = lightweight UI samples; blueprint selection remains deterministic and memory-safe.")
-    st.markdown(assets_tree_html(manifest), unsafe_allow_html=True)
+    with st.expander(f"📁 Assets Tree ({manifest.get('total_indexed', len(manifest.get('assets', [])))} assets)", expanded=False):
+        st.markdown('<div class="field-label" style="font-size:11.5px;font-weight:600;color:#8da0bd">'
+                    f'Assets Tree (manifest.json · GitHub Synced) · <span class="np-chip-mini">{manifest.get("total_indexed", len(manifest.get("assets", [])))}</span></div>',
+                    unsafe_allow_html=True)
+        st.caption(f"📁 {len(manifest.get('categories', {}))} Categories · Brand watermark `{DEFAULT_BRAND_WATERMARK}`")
+        st.caption("Indexed = full manifest catalog · Shown = lightweight UI samples; blueprint selection remains deterministic and memory-safe.")
+        st.markdown(assets_tree_html(manifest), unsafe_allow_html=True)
 
 # derived export spec
 is_local_machine = IS_LOCAL
@@ -2942,7 +2951,7 @@ _need_auto_refresh = False
 reroll_requested = bool(st.session_state.pop("np_reroll_requested", False))
 html25d_pending = bool(st.session_state.pop("np_html25d_pending", False))
 _saved_renderer_mode = _timeline_renderer_mode(st.session_state.get("timeline"))
-_selected_vm = str(st.session_state.get("np_ctr_vm_sel") or "hybrid_auto")
+_selected_vm = "hybrid_auto"
 _use_hybrid_auto = _selected_vm == "hybrid_auto"
 _use_radial_universe = _selected_vm == "radial_universe"
 _use_ai_direct_code = _selected_vm == "ai_direct_code"
@@ -2969,10 +2978,7 @@ effective_notes = (
     else str(director_notes or "").strip()
 )
 # Only the dedicated HTML 2.5D action should ask the Director for HTML cards.
-_html25d_note = "HTML 2.5D CARD MODE: generate visual_data.html + visual_data.css + visual_data.svg per scene."
-if _html25d_requested:
-    if _html25d_note not in effective_notes:
-        effective_notes = (effective_notes + "\n" + _html25d_note).strip()
+_html25d_note = ""
 
 if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending:
     if not topic.strip():
@@ -3192,29 +3198,9 @@ with center:
             st.session_state["np_reroll_requested"] = True
             st.rerun()
 
-        # -----------------------------------------------------------------------
-        # ▦ Visual Model for Hero Card  — inside AI Storyboard tab
-        # -----------------------------------------------------------------------
-        _ctr_vm_options = ["hero_card", "HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "hybrid_auto"]
-        _ctr_vm_labels  = {
-            "hero_card":       "hero_card (Legacy Static)",
-            "HTML 2.5D Card":  "HTML 2.5D Card (Legacy 45 Engines)",
-            "studio_template": "Studio Templates (Kinetic Cards)",
-            "living_diagram":  "Living Vector Diagrams (Studio 2.5D)",
-            "ai_direct_code":  "AI Direct Code (Groq 120B Custom Code)",
-            "radial_universe": "Radial Camera Universe (Ref5 Mind-Map Flythrough)",
-            "hybrid_auto":     "🔥 Hybrid Auto-Director (Best Engine Per Scene) [DEFAULT]",
-        }
-        _ctr_vm_sel = st.selectbox(
-            "▦ Visual Model for Hero Card",
-            _ctr_vm_options,
-            format_func=lambda k: _ctr_vm_labels.get(k, k),
-            index=6,
-            key="np_ctr_vm_sel",
-        )
-        # Save index so selection persists across reruns
-
-        if _ctr_vm_sel in {"hybrid_auto", "HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"} and not timeline:
+        # Automatic AI Direct Director (zero manual 45-engine tabs or starter code dumps)
+        _ctr_vm_sel = "hybrid_auto"
+        if not timeline:
             _w_lbl, _w_desc, _w_cam = _renderer_mode_meta(_ctr_vm_sel, use_blender=bool(use_blender_3d and _bl_connected))
             st.markdown(
                 f"""<div style="padding:26px 26px;border-radius:18px;border:1px solid rgba(56,189,248,0.28);
@@ -3224,20 +3210,15 @@ with center:
                 <div style="font-size:12px;color:#7dd3fc;margin-bottom:10px;">
                 <b>{esc(_w_lbl)}</b> · {esc(_w_desc)} · 🎥 {esc(_w_cam)}</div>
                 <div style="font-size:13.5px;color:#9fb2cc;line-height:1.6;">
-                1️⃣ डाव्या बाजूला <b>Enter Topic / Scenario</b> टाका (किंवा <b>1-Click Creator Hook Starter</b> निवडा).<br/>
-                2️⃣ खालील <b>Generate Blueprint ({esc(_w_lbl)})</b> क्लिक करा.<br/>
-                3️⃣ Storyboard व 1-Click Scene Preview पाहून <b>RENDER FINAL 9:16 REEL (.MP4)</b> वर क्लिक करा.
+                1️⃣ डाव्या बाजूला <b>Topic / Scenario</b> टाका.<br/>
+                2️⃣ खालील <b>⚡ Generate AI Video Blueprint</b> क्लिक करा — AI स्वतः प्रत्येक scene साठी best visual निवडेल.<br/>
+                3️⃣ Storyboard पाहून <b>RENDER FINAL 9:16 REEL (.MP4)</b> क्लिक करा.
                 </div></div>""",
                 unsafe_allow_html=True,
             )
             _hc1, _hc2 = st.columns([2.2, 1.0])
             with _hc1:
-                if st.button(
-                    f"⚡ Generate Blueprint ({_ctr_vm_sel.replace('_', ' ').title()})",
-                    type="primary",
-                    use_container_width=True,
-                    key="np_gen_html25d_bp_home",
-                ):
+                if st.button("⚡ Generate AI Video Blueprint", type="primary", use_container_width=True, key="np_gen_ai_bp_home"):
                     if not topic.strip():
                         st.warning("आधी डाव्या बाजूला Topic / Scenario टाका.")
                     else:
@@ -3260,864 +3241,10 @@ with center:
                             st.session_state[_topic_key()] = str(_cp["topic"])
                             st.session_state["np_topic"] = str(_cp["topic"])
                         st.rerun()
-        elif _ctr_vm_sel in {"hybrid_auto", "HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"}:
+        else:
             _act_lbl, _act_desc, _act_cam = _renderer_mode_meta(_ctr_vm_sel, use_blender=bool(use_blender_3d and _bl_connected))
-            st.caption(f"🟢 Active: **{_act_lbl}** — {_act_desc} · 🎥 {_act_cam}")
+            st.caption(f"🟢 Active AI Engine: **{_act_lbl}** — {_act_desc} · 🎥 {_act_cam}")
 
-            # ---- Build scene-aware content ----------------------------------
-            _ctr_topic = str(topic or "Tech Topic").strip() or "Tech Topic"
-
-            # ----------------------------------------------------------------
-            # Pick the best available scene for preview
-            # ----------------------------------------------------------------
-            _ctr_tl_scenes = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
-            _ctr_scene_title = "Scene 1"
-            _ctr_scene_html: str = ""
-            _ctr_scene_css: str = ""
-            _ctr_scene_svg: str = ""
-            _ctr_scene_lottie: Dict[str, Any] = {}
-            _ctr_scene_canvas: str = ""
-            _ctr_scene_three: str = ""
-            _ctr_scene_gsap: str = ""
-            _ctr_scene_rive: str = ""
-            _ctr_scene_rive_url: str = ""
-            # Extended engine family (see core.web_generative_engine._EXTRA_ENGINE_SPECS).
-            _np_extra_keys = (
-                "babylon", "anime", "typed", "particles", "d3", "echarts",
-                "chartjs", "mermaid", "cytoscape", "rough", "two", "matter",
-                "glsl", "webgpu", "framermotion", "popmotion", "lucide",
-                "simpleicons", "skillicons", "paper", "theatre", "sigma",
-                "rapier", "graphviz", "r3f", "flow", "tremor", "magicui",
-                "p5", "fabric", "konva", "zdog", "pts",
-                "plotly", "vis", "oplot",
-                "hljs", "svgjs", "autoanimate",
-                "litegraph", "regl",
-            )
-            _ctr_scene_extra: Dict[str, str] = {_k: "" for _k in _np_extra_keys}
-            _ctr_scene_badge: str = "CONTENT"
-            _ctr_sel_idx = 0
-
-            if isinstance(_ctr_tl_scenes, list) and _ctr_tl_scenes:
-                # Scene selector — let user browse per-scene AI-generated code
-                _sc_labels = [
-                    f"Scene {i+1}: {((_ctr_tl_scenes[i].get('visual_data') or {}).get('title') or _ctr_tl_scenes[i].get('title') or 'Untitled')[:40]}"
-                    for i in range(len(_ctr_tl_scenes))
-                ]
-                _ctr_sel_idx = st.selectbox(
-                    "Scene to preview",
-                    list(range(len(_ctr_tl_scenes))),
-                    format_func=lambda i: _sc_labels[i],
-                    key="np_html25d_scene_sel",
-                )
-                _ctr_sc = _ctr_tl_scenes[_ctr_sel_idx]
-                _ctr_vd  = _ctr_sc.get("visual_data") or {}
-                # html_card_data is the authoritative store after blueprint; fall back to visual_data
-                _ctr_hcd = _ctr_sc.get("html_card_data") or {}
-                _ctr_scene_title = str(_ctr_hcd.get("title") or _ctr_vd.get("title") or _ctr_sc.get("title") or f"Scene {_ctr_sel_idx+1}")
-                _ctr_scene_html = str(_ctr_hcd.get("html") or _ctr_vd.get("html") or _ctr_vd.get("web_code") or "").strip()
-                _ctr_scene_css  = str(_ctr_hcd.get("css")  or _ctr_vd.get("css") or "").strip()
-                _ctr_scene_svg  = str(_ctr_hcd.get("svg")  or _ctr_vd.get("svg") or "").strip()
-                _ctr_scene_lottie = _ctr_hcd.get("lottie") or _ctr_vd.get("lottie") or {}
-                _ctr_scene_canvas = str(_ctr_hcd.get("canvas") or _ctr_vd.get("canvas") or "").strip()
-                _ctr_scene_three  = str(_ctr_hcd.get("three")  or _ctr_vd.get("three")  or "").strip()
-                _ctr_scene_gsap   = str(_ctr_hcd.get("gsap")   or _ctr_vd.get("gsap")   or "").strip()
-                _ctr_scene_rive   = str(_ctr_hcd.get("rive")   or _ctr_vd.get("rive")   or "").strip()
-                _ctr_scene_rive_url = str(_ctr_hcd.get("rive_url") or _ctr_vd.get("rive_url") or "").strip()
-                for _k in _np_extra_keys:
-                    _ctr_scene_extra[_k] = str(_ctr_hcd.get(_k) or _ctr_vd.get(_k) or "").strip()
-                _ctr_scene_badge  = str(_ctr_hcd.get("badge") or _ctr_sc.get("role") or "content").upper()
-
-            _has_ai_html = bool(_ctr_scene_html)
-
-            # ----------------------------------------------------------------
-            # Fallback template (shown before blueprint or when AI skipped HTML)
-            # ----------------------------------------------------------------
-            if not _ctr_scene_html:
-                _ctr_scene_html = f"""<!DOCTYPE html>
-<html style="width:100vw;height:100vh;overflow:hidden;margin:0">
-<head><meta charset="utf-8"/>
-<style>
-*{{box-sizing:border-box;margin:0;padding:0}}
-html,body{{width:100vw;height:100vh;overflow:hidden;
-  font-family:'Noto Sans Devanagari','Inter',system-ui,sans-serif;background:#0f172a;line-height:1.42}}
-.card{{
-  position:absolute;top:50%;left:50%;
-  transform:translate(-50%,-50%);
-  width:min(85vw,920px);max-width:calc(100vw - 2 * clamp(24px,5vw,64px));min-width:0;min-height:min(600px,50vh);
-  background:linear-gradient(145deg,rgba(15,23,42,0.95),rgba(30,41,59,0.95));
-  border:1px solid rgba(99,179,237,0.3);border-radius:clamp(16px,3vw,32px);
-  padding:clamp(28px,6vw,64px);overflow:hidden;color:#eaf2ff;line-height:1.42;
-}}
-.glow{{position:absolute;top:-30%;left:-10%;width:60%;height:60%;
-  background:radial-gradient(circle,rgba(96,165,250,0.15) 0%,transparent 70%);
-  pointer-events:none;animation:pulse 3s ease-in-out infinite}}
-@keyframes pulse{{0%,100%{{opacity:.5}}50%{{opacity:1}}}}
-.top-bar{{position:absolute;top:0;left:0;right:0;height:4px;
-  background:linear-gradient(90deg,#38bdf8,#818cf8,#a855f7);border-radius:32px 32px 0 0}}
-.eyebrow{{font-size:clamp(12px,1.7vw,18px);font-weight:600;letter-spacing:clamp(1px,.4vw,4px);text-transform:uppercase;
-  color:rgba(148,163,184,0.7);margin-bottom:28px}}
-.title{{font-size:clamp(32px,6vw,64px);font-weight:900;line-height:1.1;max-width:100%;overflow-wrap:anywhere;word-break:break-word;hyphens:auto;
-  background:linear-gradient(135deg,#93c5fd,#e0f2fe);
-  -webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:24px}}
-.subtitle{{font-size:clamp(18px,2.8vw,30px);max-width:100%;overflow-wrap:anywhere;color:rgba(203,213,225,0.7);margin-bottom:clamp(24px,4.5vw,48px)}}
-.badge{{display:inline-block;background:rgba(56,189,248,0.1);
-  border:1px solid rgba(56,189,248,0.3);border-radius:50px;padding:8px 28px;
-  font-size:18px;color:#38bdf8;letter-spacing:2px}}
-.wm{{position:absolute;bottom:40px;right:48px;font-size:16px;
-  color:rgba(148,163,184,0.4);letter-spacing:1px}}
-</style></head>
-<body>
-<div class="card">
-  <div class="top-bar"></div>
-  <div class="glow"></div>
-  <div class="eyebrow">NanoPro · HTML 2.5D Card</div>
-  <div class="title">{_ctr_topic[:48]}</div>
-  <div class="subtitle">{_ctr_scene_title[:64]}</div>
-  <div class="badge">▦ AI-Generated Scene Card</div>
-  <div class="wm">@MangeshDataAI</div>
-</div>
-<script>
-window.__setStudioProgress = function(p, curTime, energy) {{
-  var c = document.querySelector('.card');
-  if(c) c.style.opacity = 0.6 + 0.4 * p;
-}};
-(function loop() {{
-  requestAnimationFrame(loop);
-  window.__setStudioProgress && window.__setStudioProgress(0.5, 0, 0.6);
-}})();
-</script>
-</body></html>"""
-                _ctr_scene_css = """.card {
-  /* glassmorphism 2.5D card — 1080×1920px */
-  background: linear-gradient(145deg, rgba(15,23,42,0.95), rgba(30,41,59,0.95));
-  border: 1px solid rgba(99,179,237,0.3);
-  border-radius: 32px; padding: 72px 64px;
-}
-.title {
-  font-size: 64px; font-weight: 900;
-  background: linear-gradient(135deg, #93c5fd, #e0f2fe);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-}"""
-                _ctr_scene_svg = f"""<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="400" viewBox="0 0 1080 400">
-  <defs>
-    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e293b"/>
-    </linearGradient>
-    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#818cf8"/>
-    </linearGradient>
-  </defs>
-  <rect width="1080" height="400" rx="24" fill="url(#g1)"/>
-  <rect y="0" width="1080" height="5" rx="2" fill="url(#g2)"/>
-  <text x="54" y="88" font-family="Inter,sans-serif" font-size="18"
-    fill="rgba(148,163,184,0.7)" letter-spacing="3">NANOPRO · HTML 2.5D CARD</text>
-  <text x="54" y="168" font-family="Inter,sans-serif" font-size="54" font-weight="900"
-    fill="url(#g2)">{_ctr_topic[:40]}</text>
-  <text x="54" y="230" font-family="Inter,sans-serif" font-size="28"
-    fill="rgba(203,213,225,0.7)">{_ctr_scene_title[:60]}</text>
-</svg>"""
-
-            # These editor values are keyed by scene, so changing one card never
-            # leaks into another scene. Streamlit reruns on every edit; hydrate
-            # the live source before rendering the preview below.
-            _html_editor_keys = {
-                "html": f"np_html25d_html_{_ctr_sel_idx}",
-                "css": f"np_html25d_css_{_ctr_sel_idx}",
-                "svg": f"np_html25d_svg_{_ctr_sel_idx}",
-                "lottie": f"np_html25d_lottie_{_ctr_sel_idx}",
-                "canvas": f"np_html25d_canvas_{_ctr_sel_idx}",
-                "three": f"np_html25d_three_{_ctr_sel_idx}",
-                "gsap": f"np_html25d_gsap_{_ctr_sel_idx}",
-                "rive": f"np_html25d_rive_{_ctr_sel_idx}",
-                "rive_url": f"np_html25d_rive_url_{_ctr_sel_idx}",
-            }
-            for _k in _np_extra_keys:
-                _html_editor_keys[_k] = f"np_html25d_{_k}_{_ctr_sel_idx}"
-            _lottie_editor_default = json.dumps(_ctr_scene_lottie or {}, ensure_ascii=False, indent=2)
-            _editor_defaults = {
-                "html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg,
-                "lottie": _lottie_editor_default, "canvas": _ctr_scene_canvas,
-                "three": _ctr_scene_three, "gsap": _ctr_scene_gsap,
-                "rive": _ctr_scene_rive, "rive_url": _ctr_scene_rive_url,
-            }
-            for _k in _np_extra_keys:
-                _editor_defaults[_k] = _ctr_scene_extra.get(_k, "")
-            for _editor_name, _editor_key in _html_editor_keys.items():
-                st.session_state.setdefault(_editor_key, str(_editor_defaults.get(_editor_name, "") or ""))
-            _ctr_scene_html = str(st.session_state.get(_html_editor_keys["html"], _ctr_scene_html) or "")
-            _ctr_scene_css = str(st.session_state.get(_html_editor_keys["css"], _ctr_scene_css) or "")
-            _ctr_scene_svg = str(st.session_state.get(_html_editor_keys["svg"], _ctr_scene_svg) or "")
-            _ctr_scene_lottie_text = str(st.session_state.get(_html_editor_keys["lottie"], _lottie_editor_default) or "")
-            _ctr_scene_canvas = str(st.session_state.get(_html_editor_keys["canvas"], _ctr_scene_canvas) or "")
-            _ctr_scene_three = str(st.session_state.get(_html_editor_keys["three"], _ctr_scene_three) or "")
-            _ctr_scene_gsap = str(st.session_state.get(_html_editor_keys["gsap"], _ctr_scene_gsap) or "")
-            _ctr_scene_rive = str(st.session_state.get(_html_editor_keys["rive"], _ctr_scene_rive) or "")
-            _ctr_scene_rive_url = str(st.session_state.get(_html_editor_keys["rive_url"], _ctr_scene_rive_url) or "")
-            for _k in _np_extra_keys:
-                _ctr_scene_extra[_k] = str(st.session_state.get(_html_editor_keys[_k], _ctr_scene_extra.get(_k, "")) or "")
-            if _ctr_tl_scenes and 0 <= _ctr_sel_idx < len(_ctr_tl_scenes):
-                _live_scene = _ctr_tl_scenes[_ctr_sel_idx]
-                _live_hcd = _live_scene.setdefault("html_card_data", {})
-                _live_vd = _live_scene.setdefault("visual_data", {})
-                # A non-empty editor value is treated as authored so a hand-edit
-                # (or a freshly generated engine) is mounted on the next render.
-                _engine_prov = {
-                    "ai_authored_canvas": bool(_ctr_scene_canvas.strip()),
-                    "ai_authored_three": bool(_ctr_scene_three.strip()),
-                    "ai_authored_gsap": bool(_ctr_scene_gsap.strip()),
-                    "ai_authored_rive": bool(_ctr_scene_rive.strip()),
-                }
-                for _k in _np_extra_keys:
-                    _engine_prov[f"ai_authored_{_k}"] = bool(_ctr_scene_extra.get(_k, "").strip())
-                _extra_hcd_values = {_k: _ctr_scene_extra.get(_k, "") for _k in _np_extra_keys}
-                _live_hcd.update({
-                    "html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg,
-                    "canvas": _ctr_scene_canvas, "three": _ctr_scene_three,
-                    "gsap": _ctr_scene_gsap, "rive": _ctr_scene_rive, "rive_url": _ctr_scene_rive_url,
-                    "title": _ctr_scene_title, "badge": _ctr_scene_badge,
-                    **_extra_hcd_values, **_engine_prov,
-                })
-                try:
-                    _live_hcd["lottie"] = json.loads(_ctr_scene_lottie_text) if _ctr_scene_lottie_text.strip() else {}
-                except json.JSONDecodeError:
-                    _live_hcd["lottie"] = _ctr_scene_lottie or {}
-                _live_vd.update({
-                    "html": _ctr_scene_html, "css": _ctr_scene_css, "svg": _ctr_scene_svg,
-                    "canvas": _ctr_scene_canvas, "three": _ctr_scene_three,
-                    "gsap": _ctr_scene_gsap, "rive": _ctr_scene_rive, "rive_url": _ctr_scene_rive_url,
-                    "visual_mode": "html25d", "renderer_mode": "html25d",
-                    **_extra_hcd_values, **_engine_prov,
-                })
-                if isinstance(timeline, dict):
-                    timeline["scenes"] = _ctr_tl_scenes
-                    st.session_state.timeline = timeline
-                    st.session_state["_user_edited_timeline"] = True
-
-            # ----------------------------------------------------------------
-            # Engine coverage summary + on-demand AI authoring for all 45 tabs
-            # ----------------------------------------------------------------
-            from core.html25d_engines import (
-                ALL_ENGINE_KEYS as _np_all_ek,
-                ENGINE_SPECS as _np_eng_specs,
-                enrich_scene_engines as _np_enrich_scene,
-                enrich_timeline_engines as _np_enrich_tl,
-            )
-            from core.new_nanopro_flow import _llm_complete_raw_json as _np_raw_llm
-            _cur_all_vals = {
-                "canvas": _ctr_scene_canvas, "three": _ctr_scene_three,
-                "gsap": _ctr_scene_gsap, "rive": _ctr_scene_rive,
-                **{k: _ctr_scene_extra.get(k, "") for k in _np_extra_keys},
-            }
-            _populated_keys = [k for k in _np_all_ek if str(_cur_all_vals.get(k) or "").strip()]
-            _live_src_map = (
-                (_ctr_tl_scenes[_ctr_sel_idx].get("html_card_data") or {})
-                if (_ctr_tl_scenes and 0 <= _ctr_sel_idx < len(_ctr_tl_scenes)) else {}
-            )
-            _ai_cnt = sum(1 for k in _populated_keys if str(_live_src_map.get(f"engine_source_{k}") or "ai") == "ai")
-            _starter_cnt = sum(1 for k in _populated_keys if str(_live_src_map.get(f"engine_source_{k}") or "") == "local_adapter")
-            _reel_unique_ek = set()
-            if isinstance(_ctr_tl_scenes, list):
-                for _rsc in _ctr_tl_scenes:
-                    _rhcd = _rsc.get("html_card_data") or {}
-                    _rvd = _rsc.get("visual_data") or {}
-                    for _k in _np_all_ek:
-                        if str(_rhcd.get(_k) or _rvd.get(_k) or "").strip():
-                            _reel_unique_ek.add(_k)
-            _active_eng_list = list(_live_src_map.get("active_engines") or [])
-            st.caption(
-                f"🧩 Scene {_ctr_sel_idx+1}: **{len(_populated_keys)}/45** engines ready "
-                f"(AI: {_ai_cnt} · Starter: {_starter_cnt}) · "
-                f"Reel coverage: **{len(_reel_unique_ek)}/45** unique · "
-                f"Active in MP4: `{', '.join(_active_eng_list) if _active_eng_list else 'all AI layers'}`"
-            )
-            if _ctr_tl_scenes and 0 <= _ctr_sel_idx < len(_ctr_tl_scenes):
-                _eb1, _eb2, _eb3, _eb4 = st.columns([1.1, 1.2, 1.1, 1.2])
-                with _eb1:
-                    if st.button("✨ AI Fill Required (This Scene)", key=f"np_ai_fill_sc_{_ctr_sel_idx}", use_container_width=True):
-                        with st.spinner("Generating scene engine code via AI..."):
-                            _np_enrich_scene(
-                                _ctr_tl_scenes[_ctr_sel_idx],
-                                _ctr_topic,
-                                llm_complete_fn=_np_raw_llm,
-                                idx=_ctr_sel_idx,
-                                allow_local_fallback=True,
-                            )
-                            for _k in _np_all_ek:
-                                st.session_state.pop(f"np_html25d_{_k}_{_ctr_sel_idx}", None)
-                            st.session_state.timeline = timeline
-                            st.rerun()
-                with _eb2:
-                    if st.button("🚀 Populate All 45 Engines (This Scene)", key=f"np_fill_all_sc_{_ctr_sel_idx}", use_container_width=True):
-                        with st.spinner("Populating all 45 engine tabs (AI required + topic-adaptive starter)..."):
-                            _np_enrich_scene(
-                                _ctr_tl_scenes[_ctr_sel_idx],
-                                _ctr_topic,
-                                llm_complete_fn=_np_raw_llm,
-                                idx=_ctr_sel_idx,
-                                target_keys=list(_np_all_ek[:3]),
-                                allow_local_fallback=True,
-                            )
-                            _np_enrich_scene(
-                                _ctr_tl_scenes[_ctr_sel_idx],
-                                _ctr_topic,
-                                llm_complete_fn=None,
-                                idx=_ctr_sel_idx,
-                                target_keys=list(_np_all_ek),
-                                allow_local_fallback=True,
-                            )
-                            for _k in _np_all_ek:
-                                st.session_state.pop(f"np_html25d_{_k}_{_ctr_sel_idx}", None)
-                            st.session_state.timeline = timeline
-                            st.rerun()
-                with _eb3:
-                    if st.button("🌐 Populate All Scenes (Reel)", key="np_fill_all_reel", use_container_width=True):
-                        with st.spinner("Populating engines across all scenes..."):
-                            _np_enrich_tl(_ctr_tl_scenes, _ctr_topic, llm_complete_fn=_np_raw_llm, mode="all")
-                            for _old_k in [k for k in list(st.session_state.keys()) if k.startswith("np_html25d_") and k not in ("np_html25d_scene_sel", "np_html25d_pending", "np_html25d_preview_layer")]:
-                                st.session_state.pop(_old_k, None)
-                            st.session_state.timeline = timeline
-                            st.rerun()
-                with _eb4:
-                    if st.button("🎯 Auto Mix Mode (Creator Formula)", key="np_auto_mix_btn", use_container_width=True, help="Hook=Blender 3D, Diagram=Mermaid/Flow, Code=hljs, Stats=ECharts/D3, Recap=SimpleIcons/AutoAnimate (max 2 Blender scenes for speed)."):
-                        from core.html25d_engines import apply_auto_mix_routing as _np_auto_mix
-                        _mx = _np_auto_mix(_ctr_tl_scenes, _ctr_topic, blender_available=_bl_connected, max_blender_scenes=2)
-                        for _old_k in [k for k in list(st.session_state.keys()) if k.startswith(("np_active_eng_sel_", "np_bpy_mount_"))]:
-                            st.session_state.pop(_old_k, None)
-                        st.session_state.timeline = timeline
-                        st.toast(f"Auto Mix applied · {_mx['blender_scenes']} Blender 3D + {_mx['total_scenes'] - _mx['blender_scenes']} HTML 2.5D scenes", icon="🎯")
-                        st.rerun()
-                if _populated_keys:
-                    _sel_active = st.multiselect(
-                        "Active engines mounted in this scene's MP4 video (pick 1-3 for crisp visuals)",
-                        options=_populated_keys,
-                        default=[k for k in (_active_eng_list or _populated_keys[:2]) if k in _populated_keys],
-                        format_func=lambda k: _np_eng_specs.get(k, {}).get("label", k),
-                        key=f"np_active_eng_sel_{_ctr_sel_idx}",
-                    )
-                    _keep_bl = ["blender_py"] if ("blender_py" in _active_eng_list) else []
-                    _ctr_tl_scenes[_ctr_sel_idx].setdefault("html_card_data", {})["active_engines"] = list(_sel_active) + [x for x in _keep_bl if x not in _sel_active]
-                    _ctr_tl_scenes[_ctr_sel_idx].setdefault("visual_data", {})["active_engines"] = list(_sel_active) + [x for x in _keep_bl if x not in _sel_active]
-                    _active_eng_list = list(_sel_active) + [x for x in _keep_bl if x not in _sel_active]
-
-            # ----------------------------------------------------------------
-            # 21-tab sub-panel (9 core + 12 extended AI engines)
-            # ----------------------------------------------------------------
-            (
-                _ct1, _ct2, _ct3, _ct4, _ct5, _ct6, _ct7, _ct8, _ct9,
-                _ct10, _ct11, _ct12, _ct13, _ct14, _ct15, _ct16, _ct17,
-                _ct18, _ct19, _ct20, _ct21,
-            ) = st.tabs([
-                "🔍 HTML Live Preview",
-                "📄 HTML Code",
-                "🧩 CSS-3D",
-                "⚡ SVG Vectors",
-                "📦 Lottie Asset",
-                "🎬 Remotion / Canvas",
-                "🧊 Three.js / WebGL",
-                "✨ GSAP / Pixi",
-                "🕹️ Rive Interactive",
-                "🏛️ Babylon.js 3D",
-                "🌀 Anime.js",
-                "⌨️ Typed.js",
-                "🌌 Particles.js",
-                "📊 D3.js",
-                "📈 ECharts",
-                "📉 Chart.js",
-                "🧭 Mermaid",
-                "🕸️ Cytoscape.js",
-                "✏️ Rough.js",
-                "➿ Two.js",
-                "⚙️ Matter.js",
-            ])
-
-            with _ct1:
-                if _has_ai_html:
-                    st.success(f"✅ AI-generated HTML for Scene {_ctr_sel_idx+1}: **{_ctr_scene_title}**")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी HTML 2.5D card बनवेल आणि इथे दिसेल.")
-                # Render the live per-scene source in an iframe. Separate
-                # artifact tabs must affect this preview exactly as they affect
-                # the Playwright source used for the final MP4.
-                _preview_source = _ctr_scene_html
-                if _ctr_scene_css:
-                    _preview_style = f"<style data-nanopro-card-css>{_ctr_scene_css}</style>"
-                    _preview_source = (_preview_source.replace("</head>", _preview_style + "</head>", 1)
-                                       if "</head>" in _preview_source.lower()
-                                       else _preview_style + _preview_source)
-                if _ctr_scene_svg and "<svg" not in _preview_source.lower():
-                    _preview_source += f'<div data-nanopro-svg="1">{_ctr_scene_svg}</div>'
-                if _ctr_scene_lottie:
-                    _preview_source += f'<script type="application/json" data-nanopro-lottie>{json.dumps(_ctr_scene_lottie, ensure_ascii=False)}</script>'
-                _preview_doc = _preview_source if len(_preview_source) > 200 else f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"/>
-<style>*{{box-sizing:border-box;margin:0;padding:0}}
-body{{background:#060d1a;display:flex;align-items:center;justify-content:center;
-  min-height:100vh;font-family:'Noto Sans Devanagari',Inter,system-ui,sans-serif;line-height:1.42}}
-*,*::before,*::after{{box-sizing:border-box;max-width:100%}}
-h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:auto}}
-</style></head>
-<body>{_preview_source}</body></html>"""
-                # Mount the AI-authored advanced engines (Canvas / Three.js /
-                # GSAP+Pixi / Rive) into the live preview too, so this editor
-                # shows the very layers Playwright captures for the final MP4.
-                _preview_engine_markup = ""
-                try:
-                    from core.web_generative_engine import (
-                        _engine_layers_markup as _np_engine_markup,
-                        _EXTRA_ENGINE_SPECS as _np_extra_specs,
-                    )
-                    _preview_opts = ["__active__"] + list(_populated_keys)
-                    _pv_choice = st.selectbox(
-                        "Preview engine layer",
-                        options=_preview_opts,
-                        format_func=lambda x: "🎬 Active Scene Video Layers (MP4)" if x == "__active__" else f"🧪 {_np_eng_specs.get(x, {}).get('label', x)}",
-                        key=f"np_html25d_preview_layer_{_ctr_sel_idx}",
-                    )
-                    _pv_set = (
-                        {_pv_choice} if _pv_choice != "__active__"
-                        else (set(_active_eng_list) if _active_eng_list else set(_populated_keys[:2]))
-                    )
-                    _preview_extra_codes = {
-                        _k: _ctr_scene_extra.get(_k, "") for _k in _np_extra_specs
-                        if _k in _pv_set and str(_ctr_scene_extra.get(_k, "") or "").strip()
-                    }
-                    _preview_engine_markup = _np_engine_markup(
-                        _ctr_scene_canvas if "canvas" in _pv_set else "",
-                        _ctr_scene_three if "three" in _pv_set else "",
-                        _ctr_scene_gsap if "gsap" in _pv_set else "",
-                        _ctr_scene_rive if "rive" in _pv_set else "",
-                        _ctr_scene_rive_url if "rive" in _pv_set else "",
-                        540, 960,
-                        extra_codes=_preview_extra_codes,
-                    )
-                    _preview_seek_hooks = (
-                        ["__npSeekCanvasProgress", "__npSeekThreeProgress",
-                         "__npSeekMotionProgress", "__npSeekRiveProgress"]
-                        + [f"__npSeek{_spec['name']}Progress" for _spec in _np_extra_specs.values()]
-                    )
-                except Exception:
-                    _preview_engine_markup = ""
-                    _preview_seek_hooks = []
-                if _preview_engine_markup:
-                    # Preview-only wall clock: the captured render stays
-                    # progress-driven, but here we loop the seek hooks so the
-                    # engines read as "live" inside the Streamlit iframe.
-                    _preview_engine_markup += (
-                        "<script data-nanopro-preview-clock>(function(){"
-                        "var s=performance.now();var hooks="
-                        + json.dumps(_preview_seek_hooks) + ";"
-                        "function f(){var p=((performance.now()-s)%4000)/4000;"
-                        "hooks.forEach(function(n){"
-                        "if(typeof window[n]==='function'){try{window[n](p);}catch(e){}}});"
-                        "requestAnimationFrame(f);}requestAnimationFrame(f);})();</script>"
-                    )
-                    if "</body>" in _preview_doc.lower():
-                        _preview_doc = re.sub(
-                            "</body>", _preview_engine_markup + "</body>",
-                            _preview_doc, count=1, flags=re.IGNORECASE,
-                        )
-                    else:
-                        _preview_doc += _preview_engine_markup
-                st.components.v1.html(_preview_doc, height=500, scrolling=True)
-                st.caption(f"Live preview · Scene {_ctr_sel_idx+1} · 1080×1920 → scaled")
-
-            with _ct2:
-                if _has_ai_html:
-                    st.success(f"✅ AI-generated HTML — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("Blueprint generate केल्यावर AI-generated HTML इथे येईल.")
-                st.text_area("Live HTML source", key=_html_editor_keys["html"], height=360, label_visibility="collapsed")
-                st.caption("Saved to this scene's html_card_data and used by Playwright on the next render.")
-
-            with _ct3:
-                if _ctr_scene_css:
-                    st.success(f"✅ AI-generated CSS — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("Blueprint generate केल्यावर AI-generated CSS इथे येईल.")
-                st.text_area("Live CSS source", key=_html_editor_keys["css"], height=300, label_visibility="collapsed")
-                st.caption("Cloud capture appends the responsive safe-zone rules after this stylesheet.")
-
-            with _ct4:
-                if _ctr_scene_svg:
-                    st.success(f"✅ AI-generated SVG — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("Blueprint generate केल्यावर AI-generated SVG इथे येईल.")
-                st.text_area("Live SVG source", key=_html_editor_keys["svg"], height=280, label_visibility="collapsed")
-                st.caption("Saved per scene and composited as an additive layer when the HTML does not already contain SVG.")
-
-            with _ct5:
-                # Use AI-generated lottie if available; otherwise show skeleton
-                if isinstance(locals().get("_ctr_scene_lottie"), dict) and _ctr_scene_lottie:
-                    _lottie_data = _ctr_scene_lottie
-                    st.success(f"AI-generated Lottie JSON — Scene {_ctr_sel_idx + 1}")
-                else:
-                    _lottie_data = {
-                        "v": "5.9.0", "fr": 30, "ip": 0, "op": 90,
-                        "w": 1080, "h": 1920,
-                        "nm": f"NanoPro HTML 2.5D · {_ctr_scene_title}",
-                        "ddd": 0, "assets": [],
-                        "layers": [{
-                            "ddd": 0, "ind": 1, "ty": 1, "nm": "HTML 2.5D BG",
-                            "sr": 1,
-                            "ks": {
-                                "o": {"a": 1, "k": [
-                                    {"t": 0,  "s": [0],   "h": 0},
-                                    {"t": 15, "s": [100], "h": 0},
-                                    {"t": 90, "s": [100], "h": 0},
-                                ]},
-                                "p": {"a": 0, "k": [540, 960, 0]},
-                                "s": {"a": 0, "k": [100, 100, 100]},
-                            },
-                            "ao": 0, "sw": 1080, "sh": 1920, "sc": "#0f172a",
-                            "ip": 0, "op": 90,
-                        }],
-                        "_nanopro": {
-                            "mode": "html25d",
-                            "scene_idx": _ctr_sel_idx + 1,
-                            "topic": _ctr_topic,
-                            "scene_title": _ctr_scene_title,
-                            "has_ai_html": _has_ai_html,
-                            "note": "Playwright renders HTML card to PNG frames at 30fps. Replace layers[] for Lottie export.",
-                        },
-                    }
-                st.caption("Lottie JSON — Playwright renders HTML card to frames at 30fps; this skeleton is for Lottie-compatible export.")
-                if not st.session_state.get(_html_editor_keys["lottie"]):
-                    st.session_state[_html_editor_keys["lottie"]] = json.dumps(_lottie_data, indent=2, ensure_ascii=False)
-                st.text_area("Live Lottie JSON", key=_html_editor_keys["lottie"], height=320, label_visibility="collapsed")
-                st.caption("Valid JSON is persisted into html_card_data['lottie']; invalid edits retain the last valid artifact.")
-
-            with _ct6:
-                # 🎬 Remotion / Canvas — frame-accurate <canvas> layer authored by AI.
-                if _ctr_scene_canvas:
-                    st.success(f"✅ AI-generated Canvas (Remotion-style) — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी frame-accurate Canvas JS बनवेल आणि इथे दिसेल.")
-                st.text_area("Live Canvas JS", key=_html_editor_keys["canvas"], height=320, label_visibility="collapsed")
-                st.caption("Deterministic Canvas layer. Define __npCanvas(ctx, w, h, p) — Playwright drives it per frame.")
-
-            with _ct7:
-                # 🧊 Three.js / WebGL — real 3D scenes authored by AI.
-                if _ctr_scene_three:
-                    st.success(f"✅ AI-generated Three.js / WebGL — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Three.js scene (camera/lighting/mesh) बनवेल.")
-                st.text_area("Live Three.js code", key=_html_editor_keys["three"], height=320, label_visibility="collapsed")
-                st.caption("Configure via __npThreeSetup(THREE, scene, camera, renderer, w, h); animate via __npThree(THREE, scene, camera, p).")
-
-            with _ct8:
-                # ✨ GSAP / Pixi — smooth path + particle motion authored by AI.
-                if _ctr_scene_gsap:
-                    st.success(f"✅ AI-generated GSAP / Pixi — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी GSAP/Pixi motion code बनवेल.")
-                st.text_area("Live GSAP / Pixi code", key=_html_editor_keys["gsap"], height=320, label_visibility="collapsed")
-                st.caption("Container via document.querySelector('[data-nanopro-motion-host]'); expose __npMotionSetup(host, w, h) and __npMotion(p).")
-
-            with _ct9:
-                # 🕹️ Rive Interactive — state-machine assets authored by AI.
-                if _ctr_scene_rive:
-                    st.success(f"✅ AI-generated Rive asset — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Rive state-machine code / .riv URL देईल.")
-                st.text_input("Rive .riv asset URL (optional)", key=_html_editor_keys["rive_url"])
-                st.text_area("Live Rive code", key=_html_editor_keys["rive"], height=280, label_visibility="collapsed")
-                st.caption("Expose __npRiveSetup(host, w, h, url) and __npRive(p); the vendored Rive runtime mounts it per frame.")
-
-            with _ct10:
-                # 🏛️ Babylon.js 3D — real WebGL 3D scenes authored by AI.
-                if _ctr_scene_extra["babylon"]:
-                    st.success(f"✅ AI-generated Babylon.js 3D — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Babylon.js 3D scene बनवेल.")
-                st.text_area("Live Babylon.js code", key=_html_editor_keys["babylon"], height=320, label_visibility="collapsed")
-                st.caption("Expose __npBabylonSetup(host, w, h) and __npBabylon(p); the vendored Babylon runtime renders each capture frame.")
-
-            with _ct11:
-                # 🌀 Anime.js — timeline / morph motion authored by AI.
-                if _ctr_scene_extra["anime"]:
-                    st.success(f"✅ AI-generated Anime.js motion — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Anime.js timeline बनवेल.")
-                st.text_area("Live Anime.js code", key=_html_editor_keys["anime"], height=320, label_visibility="collapsed")
-                st.caption("Expose __npAnimeSetup(host, w, h) and __npAnime(p); the timeline is seeked to progress p per frame.")
-
-            with _ct12:
-                # ⌨️ Typed.js — typewriter / text reveal authored by AI.
-                if _ctr_scene_extra["typed"]:
-                    st.success(f"✅ AI-generated Typed.js reveal — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Typed.js text reveal बनवेल.")
-                st.text_area("Live Typed.js code", key=_html_editor_keys["typed"], height=320, label_visibility="collapsed")
-                st.caption("Expose __npTypedSetup(host, w, h) and __npTyped(p); the typewriter state advances to progress p.")
-
-            with _ct13:
-                # 🌌 Particles.js — particle field motion authored by AI.
-                if _ctr_scene_extra["particles"]:
-                    st.success(f"✅ AI-generated Particles.js field — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Particles.js field बनवेल.")
-                st.text_area("Live Particles.js code", key=_html_editor_keys["particles"], height=320, label_visibility="collapsed")
-                st.caption("Expose __npParticlesSetup(host, w, h) and __npParticles(p); the particle canvas is driven to progress p.")
-
-            with _ct14:
-                # 📊 D3.js — data-driven SVG charts authored by AI.
-                if _ctr_scene_extra["d3"]:
-                    st.success(f"✅ AI-generated D3.js chart — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी D3.js chart बनवेल.")
-                st.text_area("Live D3.js code", key=_html_editor_keys["d3"], height=320, label_visibility="collapsed")
-                st.caption("Expose __npD3Setup(host, w, h) and __npD3(p); the chart redraws at progress p.")
-
-            with _ct15:
-                # 📈 ECharts — declarative charts authored by AI.
-                if _ctr_scene_extra["echarts"]:
-                    st.success(f"✅ AI-generated ECharts — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी ECharts chart बनवेल.")
-                st.text_area("Live ECharts code", key=_html_editor_keys["echarts"], height=320, label_visibility="collapsed")
-                st.caption("Expose __npEchartsSetup(host, w, h) and __npEcharts(p); the chart series update at progress p.")
-
-            with _ct16:
-                # 📉 Chart.js — canvas charts authored by AI.
-                if _ctr_scene_extra["chartjs"]:
-                    st.success(f"✅ AI-generated Chart.js — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Chart.js chart बनवेल.")
-                st.text_area("Live Chart.js code", key=_html_editor_keys["chartjs"], height=320, label_visibility="collapsed")
-                st.caption("Expose __npChartjsSetup(host, w, h) and __npChartjs(p); the dataset animates to progress p.")
-
-            with _ct17:
-                # 🧭 Mermaid — flowcharts / sequence diagrams authored by AI.
-                if _ctr_scene_extra["mermaid"]:
-                    st.success(f"✅ AI-generated Mermaid diagram — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Mermaid diagram बनवेल.")
-                st.text_area("Live Mermaid code", key=_html_editor_keys["mermaid"], height=320, label_visibility="collapsed")
-                st.caption("Expose __npMermaidSetup(host, w, h) and __npMermaid(p); the diagram renders once, then highlights at p.")
-
-            with _ct18:
-                # 🕸️ Cytoscape.js — network / graph visuals authored by AI.
-                if _ctr_scene_extra["cytoscape"]:
-                    st.success(f"✅ AI-generated Cytoscape graph — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Cytoscape graph बनवेल.")
-                st.text_area("Live Cytoscape.js code", key=_html_editor_keys["cytoscape"], height=320, label_visibility="collapsed")
-                st.caption("Expose __npCytoscapeSetup(host, w, h) and __npCytoscape(p); graph elements highlight at progress p.")
-
-            with _ct19:
-                # ✏️ Rough.js — hand-drawn sketch shapes authored by AI.
-                if _ctr_scene_extra["rough"]:
-                    st.success(f"✅ AI-generated Rough.js sketch — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Rough.js sketch बनवेल.")
-                st.text_area("Live Rough.js code", key=_html_editor_keys["rough"], height=320, label_visibility="collapsed")
-                st.caption("Expose __npRoughSetup(host, w, h) and __npRough(p); the sketch redraws at progress p.")
-
-            with _ct20:
-                # ➿ Two.js — 2D vector scenes authored by AI.
-                if _ctr_scene_extra["two"]:
-                    st.success(f"✅ AI-generated Two.js vectors — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Two.js vector scene बनवेल.")
-                st.text_area("Live Two.js code", key=_html_editor_keys["two"], height=320, label_visibility="collapsed")
-                st.caption("Expose __npTwoSetup(host, w, h) and __npTwo(p); the vector scene updates at progress p.")
-
-            with _ct21:
-                # ⚙️ Matter.js — client-side physics authored by AI.
-                if _ctr_scene_extra["matter"]:
-                    st.success(f"✅ AI-generated Matter.js physics — Scene {_ctr_sel_idx+1}")
-                else:
-                    st.info("💡 Blueprint generate करा → AI प्रत्येक scene साठी Matter.js physics बनवेल.")
-                st.text_area("Live Matter.js code", key=_html_editor_keys["matter"], height=320, label_visibility="collapsed")
-                st.caption("Expose __npMatterSetup(host, w, h) and __npMatter(p); the physics world is stepped deterministically to progress p.")
-
-            # ------- Advanced engines: shaders · icons · motion · vector/graph/physics -------
-            st.markdown("**🧩 Advanced engines (shaders · icons · motion · vector · graph · physics)**")
-            # (key, tab label, title, empty hint, contract caption)
-            _np_adv_tabs = [
-                ("glsl", "🌈 GLSL Shader", "GLSL shader", "💡 Blueprint generate करा → AI प्रत्येक scene साठी raw GLSL shader बनवेल.", "Use the NPShader helper: NPShader.create(host, w, h, fragSource) then set('u_progress', p) and draw()."),
-                ("webgpu", "🧬 WebGPU / WGSL", "WebGPU shader", "💡 Blueprint generate करा → AI प्रत्येक scene साठी WGSL shader बनवेल.", "Use the NPWebGPU helper: NPWebGPU.create(host, w, h, wgslSource) then set .progress = p and .render()."),
-                ("framermotion", "🎞️ Framer Motion", "Framer Motion", "💡 Blueprint generate करा → AI प्रत्येक scene साठी motion.dev animation बनवेल.", "Vanilla motion.dev API via global Motion — set styles/attributes as a function of progress p."),
-                ("popmotion", "🎛️ Popmotion", "Popmotion", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Popmotion values बनवेल.", "Popmotion via global popmotion — drive values as a function of progress p."),
-                ("lucide", "🔆 Lucide Icons", "Lucide icons", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Lucide icon grid बनवेल.", "Global lucide — inject <i data-lucide=\"name\"> then call lucide.createIcons(); reveal at progress p."),
-                ("simpleicons", "🏷️ Simple Icons", "Simple Icons", "💡 Blueprint generate करा → AI प्रत्येक scene साठी brand-logo grid बनवेल.", "window.SIMPLE_ICONS[slug] = {t, d, h}; draw brand logos as <svg viewBox=\"0 0 24 24\"><path d=... /></svg>."),
-                ("skillicons", "🧰 Skill Icons", "Skill Icons", "💡 Blueprint generate करा → AI प्रत्येक scene साठी tech-stack icons बनवेल.", "window.SKILL_ICONS[key] = a complete inline <svg>; inject tech-stack icons directly."),
-                ("paper", "📐 Paper.js", "Paper.js", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Paper.js vector scene बनवेल.", "Expose __npPaperSetup(host, w, h) and __npPaper(p); the Paper.js vector scene redraws at progress p."),
-                ("theatre", "🎭 Theatre.js", "Theatre.js", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Theatre.js sequence बनवेल.", "Expose __npTheatreSetup(host, w, h) and __npTheatre(p); scrub the Theatre.js sequence to progress p."),
-                ("sigma", "🕹️ Sigma.js", "Sigma.js graph", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Sigma.js WebGL graph बनवेल.", "Expose __npSigmaSetup(host, w, h) and __npSigma(p); the WebGL graph highlights at progress p."),
-                ("rapier", "🧮 Rapier Physics", "Rapier physics", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Rapier2D physics बनवेल.", "Expose __npRapierSetup(host, w, h) and __npRapier(p); await RAPIER.init() in setup, then step the world to p."),
-                ("graphviz", "🗺️ Graphviz", "Graphviz DOT", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Graphviz diagram बनवेल.", "Expose __npGraphvizSetup(host, w, h) and __npGraphviz(p); render DOT with the global Viz, then highlight at p."),
-                ("r3f", "⚛️ React Three Fiber", "React Three Fiber", "💡 Blueprint generate करा → AI प्रत्येक scene साठी React Three Fiber scene बनवेल.", "Global NPR3F — build the scene with NPR3F.h + NPR3F.THREE, mount with NPR3F.mount(host,w,h,el) and drive capture with handle.advance(p)."),
-                ("flow", "🪢 React Flow", "React Flow", "💡 Blueprint generate करा → AI प्रत्येक scene साठी React Flow node graph बनवेल.", "Global NPFlow — build nodes/edges with NPFlow.h(NPFlow.ReactFlow,{nodes,edges,fitView:true}) and NPFlow.mount(host,w,h,el); re-render per progress p."),
-                ("tremor", "📊 Tremor", "Tremor dashboard", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Tremor KPI/dashboard cards बनवेल.", "Global NPTremor — build with NPTremor.h using Card/Metric/AreaChart/BarList/DonutChart/Tracker and NPTremor.mount(host,w,h,el); re-render with progress-driven props."),
-                ("magicui", "✨ MagicUI", "MagicUI motion", "💡 Blueprint generate करा → AI प्रत्येक scene साठी MagicUI motion accents बनवेल.", "Global NPMagicUI — build with NPMagicUI.h using Meteors/ShimmerButton/AnimatedGradientText/NumberTicker/Marquee/BorderBeam and NPMagicUI.mount(host,w,h,el); pass progress p to each component."),
-                ("p5", "🎨 p5.js", "p5.js sketch", "💡 Blueprint generate करा → AI प्रत्येक scene साठी p5.js creative-coding sketch बनवेल.", "Expose __npP5Setup(host, w, h) and __npP5(p); global p5 — instance mode with new p5(sketch, host), redraw for progress p."),
-                ("fabric", "🧵 Fabric.js", "Fabric.js canvas", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Fabric.js layered canvas बनवेल.", "Expose __npFabricSetup(host, w, h) and __npFabric(p); global fabric — new fabric.StaticCanvas(canvasEl), set object props for p."),
-                ("konva", "🎯 Konva.js", "Konva.js stage", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Konva.js layered stage बनवेल.", "Expose __npKonvaSetup(host, w, h) and __npKonva(p); global Konva — new Konva.Stage({container:host}), mutate node attrs for p and stage.draw()."),
-                ("zdog", "🧊 Zdog", "Zdog 3D-look", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Zdog pseudo-3D vectors बनवेल.", "Expose __npZdogSetup(host, w, h) and __npZdog(p); global Zdog — new Zdog.Illustration({element:canvas}), update shapes and updateRenderGraph()."),
-                ("pts", "🔷 Pts.js", "Pts.js motion", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Pts.js point/vector motion बनवेल.", "Expose __npPtsSetup(host, w, h) and __npPts(p); global Pts — CanvasSpace/CanvasForm (or Pts.quickStart) redrawn for progress p."),
-                ("plotly", "📈 Plotly", "Plotly chart", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Plotly interactive chart बनवेल.", "Expose __npPlotlySetup(host, w, h) and __npPlotly(p); global Plotly — Plotly.newPlot then Plotly.react with progress-driven data."),
-                ("vis", "🕸️ vis-network", "vis-network graph", "💡 Blueprint generate करा → AI प्रत्येक scene साठी vis-network node graph बनवेल.", "Expose __npVisSetup(host, w, h) and __npVis(p); global vis — new vis.Network(host,{nodes,edges},opts), highlight for p."),
-                ("oplot", "📊 Observable Plot", "Observable Plot", "💡 Blueprint generate करा → AI प्रत्येक scene साठी Observable Plot data-viz बनवेल.", "Expose __npOplotSetup(host, w, h) and __npOplot(p); global Plot (+ d3) — host.appendChild(Plot.plot({...})), re-plot for p."),
-                ("hljs", "💡 highlight.js", "highlight.js code", "💡 Blueprint generate करा → AI प्रत्येक scene साठी syntax-highlighted code panel बनवेल.", "Expose __npHljsSetup(host, w, h) and __npHljs(p); global hljs — inject <pre><code>, call hljs.highlightElement(el); GitHub-dark theme preloaded."),
-                ("svgjs", "✒️ SVG.js", "SVG.js vectors", "💡 Blueprint generate करा → AI प्रत्येक scene साठी SVG.js vector timeline बनवेल.", "Expose __npSvgjsSetup(host, w, h) and __npSvgjs(p); global SVG — SVG().addTo(host).size(w,h), redraw vectors for p."),
-                ("autoanimate", "🌀 AutoAnimate", "AutoAnimate list", "💡 Blueprint generate करा → AI प्रत्येक scene साठी AutoAnimate list transitions बनवेल.", "Expose __npAutoanimateSetup(host, w, h) and __npAutoanimate(p); global autoAnimate — call once, then mutate children as p advances."),
-                ("litegraph", "🔗 LiteGraph", "LiteGraph node editor", "💡 Blueprint generate करा → AI प्रत्येक scene साठी LiteGraph node-editor canvas बनवेल.", "Expose __npLitegraphSetup(host, w, h) and __npLitegraph(p); global LiteGraph — new LiteGraph.LGraph + LGraphCanvas, redraw for p."),
-                ("regl", "🧪 regl", "regl WebGL", "💡 Blueprint generate करा → AI प्रत्येक scene साठी regl WebGL shader बनवेल.", "Expose __npReglSetup(host, w, h) and __npRegl(p); global createREGL — createREGL({container:host}), draw with a u_progress uniform = p."),
-            ]
-            _np_adv_refs = st.tabs([_t[1] for _t in _np_adv_tabs])
-            for _ti, (_tkey, _tlabel, _ttitle, _thint, _tcap) in enumerate(_np_adv_tabs):
-                with _np_adv_refs[_ti]:
-                    if _ctr_scene_extra.get(_tkey):
-                        _src_tag = str(_live_src_map.get(f"engine_source_{_tkey}") or "ai")
-                        if _src_tag == "local_adapter":
-                            st.info(f"⚙️ Topic-Adaptive Starter {_ttitle} — Scene {_ctr_sel_idx+1} (click 'AI Fill Required' to upgrade with AI)")
-                        else:
-                            st.success(f"✅ AI-generated {_ttitle} — Scene {_ctr_sel_idx+1}")
-                    else:
-                        st.info(_thint)
-                    st.text_area(f"Live {_ttitle} code", key=_html_editor_keys[_tkey], height=320, label_visibility="collapsed")
-                    st.caption(_tcap)
-
-            # ----------------------------------------------------------------
-            # 🧊 Local Blender 3D (bpy) Engine Tab — live status, AI code, preview
-            # ----------------------------------------------------------------
-            st.markdown("---")
-            with st.expander(
-                f"🧊 Blender 3D (bpy) — {'Connected v' + str(_bl_info.get('version')) if _bl_connected else 'Not Connected'}",
-                expanded=True,
-            ):
-                if _bl_connected:
-                    st.success(f"🟢 **Live Connected:** Blender **{ _bl_info.get('version') }** · `{_bl_info.get('engine')}` · `{_bl_info.get('path')}`")
-                else:
-                    st.warning(f"🔴 **Not Connected:** {_bl_info.get('detail')} (bpy code stays editable & ready for local rendering)")
-                if _ctr_tl_scenes and 0 <= _ctr_sel_idx < len(_ctr_tl_scenes):
-                    from core.blender_engine import (
-                        author_blender_script as _np_author_bpy,
-                        generate_local_blender_script as _np_gen_bpy,
-                        render_blender_preview_frame as _np_render_bpy_prev,
-                    )
-                    _bl_sc = _ctr_tl_scenes[_ctr_sel_idx]
-                    _bl_hcd = _bl_sc.setdefault("html_card_data", {})
-                    _bl_vd = _bl_sc.setdefault("visual_data", {})
-                    _bpy_key = f"np_blender_py_{_ctr_sel_idx}"
-                    _bpy_existing = str(_bl_hcd.get("blender_py") or _bl_vd.get("blender_py") or "").strip()
-                    if not _bpy_existing:
-                        _bpy_existing = _np_gen_bpy(_bl_sc, _ctr_topic, _ctr_sel_idx)
-                        _bl_hcd["blender_py"] = _bpy_existing
-                        _bl_vd["blender_py"] = _bpy_existing
-                        _bl_hcd["engine_source_blender_py"] = "local_adapter"
-                        _bl_vd["engine_source_blender_py"] = "local_adapter"
-                    st.session_state.setdefault(_bpy_key, _bpy_existing)
-                    _bpy_src_tag = str(_bl_hcd.get("engine_source_blender_py") or _bl_vd.get("engine_source_blender_py") or "local_adapter")
-                    if _bpy_src_tag == "ai":
-                        st.success(f"✅ AI-generated Blender 5.3 (bpy) script — Scene {_ctr_sel_idx+1}")
-                    else:
-                        st.info(f"⚙️ Topic-Adaptive Blender 5.3 (bpy) starter — Scene {_ctr_sel_idx+1} (click AI Generate below to customize)")
-                    _bc1, _bc2, _bc3 = st.columns([1.3, 1.4, 1.1])
-                    with _bc1:
-                        if st.button("✨ AI Generate Blender Code", key=f"np_bpy_ai_btn_{_ctr_sel_idx}", use_container_width=True):
-                            with st.spinner("Generating scene Blender 5.3 (bpy) code via AI..."):
-                                _new_code, _new_src = _np_author_bpy(
-                                    _bl_sc,
-                                    _ctr_topic,
-                                    notes=effective_notes,
-                                    settings_ctx={
-                                        "topic": _ctr_topic, "duration_mode": dur_key,
-                                        "language": language, "voice": chosen_voice,
-                                        "format": chosen_format, "visual_emphasis": visual_emphasis,
-                                        "viral_mode": viral_mode, "platform": viral_platform,
-                                    },
-                                    llm_complete_fn=_np_raw_llm,
-                                    idx=_ctr_sel_idx,
-                                    allow_local_fallback=True,
-                                )
-                                st.session_state[_bpy_key] = _new_code
-                                st.session_state.timeline = timeline
-                                st.rerun()
-                    with _bc2:
-                        if st.button("🎬 Render Blender Preview Frame", key=f"np_bpy_prev_btn_{_ctr_sel_idx}", disabled=not _bl_connected, use_container_width=True):
-                            with st.spinner("Rendering live Blender 5.3 EEVEE 3D frame…"):
-                                _bp_res = _np_render_bpy_prev(str(st.session_state.get(_bpy_key) or _bpy_existing), width=540, height=960, progress_p=0.55)
-                            if _bp_res.get("ok"):
-                                st.session_state[f"np_bpy_prev_path_{_ctr_sel_idx}"] = _bp_res["path"]
-                                st.success(f"Blender {_bp_res.get('version')} frame rendered!")
-                            else:
-                                st.error(f"Blender preview failed: {_bp_res.get('error')}")
-                                if _bp_res.get("log"):
-                                    st.code(_bp_res["log"][-1200:], language="text")
-                    with _bc3:
-                        _sc_bl_on = st.checkbox(
-                            "Mount in MP4",
-                            value=bool(_bl_hcd.get("use_blender_3d") or _bl_vd.get("use_blender_3d") or "blender_py" in (_bl_hcd.get("active_engines") or [])),
-                            key=f"np_bpy_mount_{_ctr_sel_idx}",
-                            help="Use local Blender 5.3 EEVEE to render this scene's frames in the final 9:16 MP4.",
-                        )
-                        _bl_hcd["use_blender_3d"] = bool(_sc_bl_on)
-                        _bl_vd["use_blender_3d"] = bool(_sc_bl_on)
-                        _act_l = list(_bl_hcd.get("active_engines") or _bl_vd.get("active_engines") or [])
-                        if _sc_bl_on and "blender_py" not in _act_l:
-                            _act_l.append("blender_py")
-                        elif not _sc_bl_on and "blender_py" in _act_l:
-                            _act_l = [x for x in _act_l if x != "blender_py"]
-                        _bl_hcd["active_engines"] = _act_l
-                        _bl_vd["active_engines"] = _act_l
-                    _edited_bpy = st.text_area("Live Blender Python (bpy) code", key=_bpy_key, height=300, label_visibility="collapsed")
-                    _bl_hcd["blender_py"] = _edited_bpy
-                    _bl_vd["blender_py"] = _edited_bpy
-                    _bl_hcd["ai_authored_blender_py"] = bool(str(_edited_bpy or "").strip())
-                    _bl_vd["ai_authored_blender_py"] = bool(str(_edited_bpy or "").strip())
-                    _prev_p = st.session_state.get(f"np_bpy_prev_path_{_ctr_sel_idx}")
-                    if _prev_p and Path(str(_prev_p)).is_file():
-                        st.image(str(_prev_p), caption=f"Live Blender {_bl_info.get('version')} EEVEE Preview · Scene {_ctr_sel_idx+1}", width=300)
-
-            # ----------------------------------------------------------------
-            # Generate AI Blueprint with HTML 2.5D mode
-            # ----------------------------------------------------------------
-            st.markdown("---")
-            _html_scene_count = sum(
-                bool(
-                    str((scene.get("visual_data") or {}).get("html") or
-                        (scene.get("visual_data") or {}).get("web_code") or
-                        (scene.get("html_card_data") or {}).get("html") or "").strip()
-                )
-                for scene in (_ctr_tl_scenes or [])
-            )
-            _all_scenes_have_html = bool(_ctr_tl_scenes) and _html_scene_count == len(_ctr_tl_scenes)
-            if not _all_scenes_have_html:
-                st.markdown(
-                    f"**🚀 HTML 2.5D coverage: {_html_scene_count}/{len(_ctr_tl_scenes or [])} scenes.** "
-                    "Missing scenes साठी blueprint regenerate करा; प्रत्येक scene ला HTML + CSS + SVG लागेल:"
-                )
-                if st.button(
-                    f"⚡ Generate / Repair Blueprint ({_ctr_vm_sel.replace('_', ' ').title()})",
-                    type="primary",
-                    use_container_width=True,
-                    key="np_gen_html25d_bp",
-                ):
-                    if not topic.strip():
-                        st.error("Topic enter करा आधी.")
-                    else:
-                        st.session_state["np_html25d_pending"] = True
-                        st.rerun()
-            else:
-                st.success(
-                    f"✅ प्रत्येक scene साठी HTML 2.5D card तयार — {_html_scene_count}/{len(_ctr_tl_scenes)} scenes. "
-                    "**Render Final 9:16 Reel** button दाबा → Playwright ने frames render होतील."
-                )
-                if st.button(
-                    f"🔄 Re-Generate Blueprint ({_ctr_vm_sel.replace('_', ' ').title()})",
-                    use_container_width=True,
-                    key="np_regen_html25d_bp",
-                ):
-                    st.session_state["np_html25d_pending"] = True
-                    st.rerun()
-
-
-        st.markdown("---")
-        # -----------------------------------------------------------------------
-        # end ▦ Visual Model for Hero Card
-        # -----------------------------------------------------------------------
 
         _active_bl_flag = bool(use_blender_3d and _bl_connected)
         st.markdown(selected_assets_html(timeline, active_mode=_ctr_vm_sel, use_blender_3d=_active_bl_flag), unsafe_allow_html=True)
@@ -4424,50 +3551,8 @@ h1,h2,h3,h4,p,li,span,div{{overflow-wrap:anywhere;word-break:break-word;hyphens:
         # HTML 2.5D Card scene-wise status monitor
         # -------------------------------------------------------------------
         _mon_scenes = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
-        if _mon_scenes and str(st.session_state.get("np_ctr_vm_sel") or "") == "HTML 2.5D Card":
-            st.markdown("---")
-            st.markdown("### 🌐 HTML 2.5D Card — Scene-wise Status")
-            st.caption("Each scene: generated HTML / CSS / SVG ready check + Playwright render status. Scene content comes from the AI Director when its provider call succeeds.")
-            try:
-                from core.web_generative_engine import detect_web_engine as _det_we
-                _pw_ok, _pw_path = _det_we()
-            except Exception:
-                _pw_ok, _pw_path = False, None
-            _mn_total = len(_mon_scenes)
-            _mn_html = sum(1 for s in _mon_scenes if str((s.get("visual_data") or {}).get("html") or (s.get("visual_data") or {}).get("web_code") or "").strip())
-            _mn_css  = sum(1 for s in _mon_scenes if str((s.get("visual_data") or {}).get("css") or "").strip())
-            _mn_svg  = sum(1 for s in _mon_scenes if str((s.get("visual_data") or {}).get("svg") or "").strip())
-            _mc1, _mc2, _mc3, _mc4 = st.columns(4)
-            _mc1.metric("Total Scenes", _mn_total)
-            _mc2.metric("HTML Ready", f"{_mn_html}/{_mn_total}", delta="All done" if _mn_html == _mn_total else f"{_mn_total - _mn_html} pending", delta_color="normal" if _mn_html == _mn_total else "inverse")
-            _mc3.metric("CSS Ready", f"{_mn_css}/{_mn_total}")
-            _mc4.metric("Playwright", "Ready" if _pw_ok else "Not found", help="Install: pip install playwright && playwright install chromium")
-            if not _pw_ok:
-                st.warning("Playwright not found — HTML 2.5D will fall back to Pillow renderer.")
-            _mn_rows = []
-            for _mni, _mnsc in enumerate(_mon_scenes):
-                _mnvd = _mnsc.get("visual_data") or {}
-                _mn_hh = bool(str(_mnvd.get("html") or _mnvd.get("web_code") or "").strip())
-                _mn_rows.append({
-                    "Scene":       f"Scene {_mni + 1}",
-                    "Title":       str(_mnvd.get("title") or _mnsc.get("title") or "Untitled")[:36],
-                    "Visual Mode": str(_mnvd.get("visual_mode") or "auto")[:24],
-                    "HTML":        "Yes" if _mn_hh else "Pending",
-                    "CSS":         "Yes" if str(_mnvd.get("css") or "").strip() else "Pending",
-                    "SVG":         "Yes" if str(_mnvd.get("svg") or "").strip() else "Pending",
-                    "HTML Size":   f"{len(str(_mnvd.get('html') or '')):,} ch" if _mn_hh else "-",
-                    "Render":      "Playwright" if (_mn_hh and _pw_ok) else ("Pillow" if _mn_hh else "pending"),
-                })
-            st.dataframe(_mn_rows, use_container_width=True, hide_index=True)
-            _mn_pct = _mn_html / max(1, _mn_total)
-            st.progress(_mn_pct, text=f"{_mn_html}/{_mn_total} scenes HTML ready ({int(_mn_pct * 100)}%)")
-            if _mn_html == _mn_total:
-                st.success("All scenes ready! Click Render Final 9:16 Reel.")
-            elif _mn_html == 0:
-                st.info("Click Generate AI Blueprint with HTML 2.5D Cards to generate HTML per scene.")
-            else:
-                st.warning(f"{_mn_total - _mn_html} scenes still pending. Re-generate blueprint.")
-        elif _mon_scenes:
+        if _mon_scenes:
+
             _mn_vm: Dict[str, int] = {}
             for _mnsc in _mon_scenes:
                 _mnk = str((_mnsc.get("visual_data") or {}).get("visual_mode") or _mnsc.get("visual_type") or "auto")

@@ -2586,14 +2586,15 @@ def _resolve_meaning_visuals(
             continue
 
         # Attach purposeful animated popup badge ONLY when the scene discusses a real risk, drift, security lock, or audit check.
+        # Strict word-boundary checks prevent false matches (e.g. "memory leak" must NEVER trigger "PII SHIELD ENFORCED").
         if not vd.get("alert_popup"):
-            if any(k in probe for k in ("schema drift", "drift", "mismatch")):
+            if re.search(r"\b(schema drift|schema mismatch|drift detected)\b", probe):
                 vd["alert_popup"] = {"title": "SCHEMA DRIFT ALERT", "detail": "Auto-check before write", "level": "warn"}
-            elif any(k in probe for k in ("oom", "out of memory", "spill", "crash", "bottleneck", "memory spike")):
+            elif re.search(r"\b(oom|out of memory|memory ?error|memory spill|memory leaks?|heap crash|memory spike)\b", probe):
                 vd["alert_popup"] = {"title": "MEMORY SPILL WARNING", "detail": "Partition guard active", "level": "crit"}
-            elif any(k in probe for k in ("pii", "masking", "aes-256", "encrypt", "unmasked", "leak", "breach")):
+            elif re.search(r"\b(pii|data masking|aes-256|encrypt(?:ion|ed)?|unmasked|data leak|security breach)\b", probe):
                 vd["alert_popup"] = {"title": "PII SHIELD ENFORCED", "detail": "AES-256 masking active", "level": "sec"}
-            elif any(k in probe for k in ("audit", "compliance", "rbi", "gdpr", "verified", "checksum", "recon")):
+            elif re.search(r"\b(audit trail|compliance|rbi|gdpr|checksum|reconciliation)\b", probe):
                 vd["alert_popup"] = {"title": "AUDIT TRAIL LOCKED", "detail": "100% lineage verified", "level": "ok"}
 
         # Keep valid explicit semantic modes from LLM, otherwise infer from the sentence.
@@ -3527,32 +3528,24 @@ def generate_new_timeline(
             _real_provider_ok = _st_code.startswith(
                 ("gemini:", "groq:", "claude:", "openrouter:", "mistral:")
             ) and "test-model" not in _st_code
-            _enrich_mode = str((viral_context or {}).get("html25d_engine_mode") or "required").strip().lower()
+            # Only run the optional 45-engine starter enrichment when explicitly requested.
+            # Default direct-AI flow uses Hybrid Auto-Director cleanly with zero starter GLSL/JS dumps.
+            _explicit_engine_mode = str((viral_context or {}).get("html25d_engine_mode") or "").strip().lower()
             _llm_fn = _llm_complete_raw_json if _real_provider_ok else None
-            if _real_provider_ok or (viral_context or {}).get("html25d_engine_mode"):
-                enrich_timeline_engines(scenes, text, llm_complete_fn=_llm_fn, mode=_enrich_mode)
+            if _explicit_engine_mode:
+                enrich_timeline_engines(scenes, text, llm_complete_fn=_llm_fn, mode=_explicit_engine_mode)
             else:
                 for _sc_e in scenes:
                     _vd_e = _sc_e.setdefault("visual_data", {})
                     _hcd_e = _sc_e.setdefault("html_card_data", {})
                     _have = [k for k in _ALL_EK if str(_hcd_e.get(k) or _vd_e.get(k) or "").strip()]
                     if _have and not _hcd_e.get("active_engines"):
-                        _vd_e["active_engines"] = _have[:2]
-                        _hcd_e["active_engines"] = _have[:2]
-            # Author Blender 5.3 (bpy) script per scene synced with all left-panel settings.
-            from core.blender_engine import author_blender_script as _author_bpy, detect_blender as _detect_blender
+                        _vd_e["active_engines"] = _have[:1]
+                        _hcd_e["active_engines"] = _have[:1]
+            # Use the verified, grid-free Blender 5.3 EEVEE studio script cleanly per scene
+            # when local Blender is enabled (never slows down blueprint generation with broken AI bpy code).
+            from core.blender_engine import detect_blender as _detect_blender, generate_local_blender_script as _gen_bpy
             _vc = viral_context or {}
-            _bl_settings = {
-                "topic": text,
-                "duration_mode": duration_mode,
-                "language": str(_content_language(voice)),
-                "voice": voice,
-                "format_ratio": format_ratio,
-                "visual_emphasis": str(_vc.get("visual_emphasis") or "auto"),
-                "hook_mode": str(_vc.get("mode") or ""),
-                "platform": str(_vc.get("platform") or ""),
-                "use_blender_3d": bool(_vc.get("use_blender_3d", False)),
-            }
             _bl_avail = bool(_detect_blender().get("available"))
             _want_bl_mp4 = bool(_vc.get("use_blender_3d", False)) and _bl_avail
             for _bi, _bsc in enumerate(scenes):
@@ -3560,18 +3553,11 @@ def generate_new_timeline(
                 _bhcd = _bsc.setdefault("html_card_data", {})
                 _existing_bpy = str(_bhcd.get("blender_py") or _bvd.get("blender_py") or "").strip()
                 if not _existing_bpy:
-                    _author_bpy(
-                        _bsc,
-                        text,
-                        notes=notes,
-                        settings_ctx=_bl_settings,
-                        llm_complete_fn=_llm_fn if _bi < 2 else None,
-                        idx=_bi,
-                        allow_local_fallback=True,
-                    )
-            if _want_bl_mp4:
-                from core.html25d_engines import apply_auto_mix_routing as _auto_mix
-                _auto_mix(scenes, text, blender_available=True, max_blender_scenes=2)
+                    _bpy_src = _gen_bpy(_bsc, text, _bi)
+                    _bvd["blender_py"] = _bpy_src
+                    _bhcd["blender_py"] = _bpy_src
+                    _bvd["engine_source_blender_py"] = "studio_5layout"
+                    _bhcd["engine_source_blender_py"] = "studio_5layout"
         except Exception:
             pass
     # Additive public repository art. With a selected repository, all scenes

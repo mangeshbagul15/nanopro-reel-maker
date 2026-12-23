@@ -894,6 +894,15 @@ def _validate_blender_script(code: str) -> bool:
     txt = str(code or "").strip()
     if len(txt) < 120 or "import bpy" not in txt or "render" not in txt:
         return False
+    # Reject known broken AI-generated Blender 5.3 patterns before launching Blender.
+    if "BLENDER_EEVEE_NEXT" in txt:
+        return False
+    if re.search(r"bpy\.ops\.mesh\.primitive_[a-z_]+_size\s*=", txt):
+        return False
+    if "material_slots[0]" in txt and ".data.materials.append(" not in txt:
+        return False
+    if re.search(r"^\s*mat\.use_nodes\s*=\s*True", txt, flags=re.MULTILINE) and "node_tree" not in txt:
+        return False
     try:
         ast.parse(txt)
         return True
@@ -928,7 +937,7 @@ def author_blender_script(
             "Write a COMPLETE self-contained Blender 5.3 Python script returning STRICT JSON ONLY: "
             '{"blender_py": "<python source>"}\n'
             "HARD RULES:\n"
-            "- Use Blender 5.3 API: engine 'BLENDER_EEVEE' (never BLENDER_EEVEE_NEXT), AgX High Contrast look, avoid deprecated Material.use_nodes=True when node_tree exists.\n"
+            "- Use Blender 5.3 API: engine 'BLENDER_EEVEE' (never BLENDER_EEVEE_NEXT), AgX High Contrast look, ALWAYS guard material nodes with `if getattr(mat, 'node_tree', None) is None: mat.use_nodes = True`, ALWAYS assign materials with `obj.data.materials.append(mat)` (NEVER `material_slots[0]` on a new primitive!), and NEVER invent `bpy.ops.mesh.primitive_plane_size =`.\n"
             "- Build a RICH cinematic 3D studio: clean dark reflective obsidian floor (no grid lines), 3-point + neon rim area lights, sculpted matte-clay beveled 3D models (database cylinders, server towers, crystal shields, processor cores — NEVER flat rectangles!), curved glowing conduits, animated data packets, floating bokeh orbs, and smooth camera crane/orbit motion.\n"
             "- Read env vars: NANOPRO_BLENDER_OUT (dir), NANOPRO_BLENDER_W, NANOPRO_BLENDER_H, NANOPRO_BLENDER_FRAMES, NANOPRO_BLENDER_FPS, NANOPRO_BLENDER_EXT ('PNG'/'JPG'), NANOPRO_BLENDER_SINGLE_P (if non-empty render 1 frame preview.<ext>).\n"
             "- Write frame_{f:04d}.<ext> and print(f'NP_FRAME_DONE {f+1} {TOTAL}', flush=True) after each frame.\n"
@@ -1100,7 +1109,7 @@ def render_blender_scene_frames(
 
     duration = max(0.2, float(scene.get("audio_duration_sec") or scene.get("duration") or 2.5))
     target_frames = max(1, round(duration * max(1, int(fps))))
-    key_frames = max(4, min(target_frames, max(6, min(18, round(duration * 4)))))
+    key_frames = max(4, min(target_frames, min(8, max(4, round(duration * 1.5)))))
     ext = "png" if str(frame_ext).lower() == "png" else "jpg"
     out_dir = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"
     if out_dir.exists():
