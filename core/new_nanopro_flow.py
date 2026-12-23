@@ -1380,13 +1380,8 @@ def _llm_plan_scenes(
         # exceeded provider output limits and caused deterministic fallback.
         if str(viral_context.get("html25d_mode") or "").strip():
             intent_lines += (
-                "===CRITICAL HTML25D OVERRIDE===\n"
-                "This mode is locked to html25d for every scene. Return a compact, "
-                "topic-specific executable visual_code bundle for each scene: HTML "
-                "fragment, CSS, SVG markup, and JavaScript animation hook. Keep each "
-                "bundle self-contained and short; do not return a huge full document. "
-                "NanoPro validates and executes the AI-authored bundle, then captures "
-                "it into the final video.\n===END OVERRIDE===\n"
+                "Keep every scene's title, subtitle, blocks, metrics, data_flow and narration "
+                "deeply specific to the TOPIC — Stage 2 renders each scene with Advance JS/WebGL/Blender engines.\n"
             )
     if int(variation_run or 0) >= 1:
         v_idx = int(variation_run) - 1
@@ -1455,95 +1450,13 @@ def _llm_plan_scenes(
     # The same authoritative model list, routing policy and JSON contract are
     # prepended once here and passed unchanged to Gemini/Groq/Claude/etc.
     prompt = provider_neutral_director_prompt(prompt)
-    # Full per-scene HTML documents are a poor fit for a single plan response.
-    # Use a small JSON contract in HTML25D mode, then build each
-    # complete card locally from the returned topic-specific title/blocks/voice.
+    # Keep the director JSON contract compact (~1.5K-2.5K output tokens) so
+    # Gemini / Groq / Claude / OpenRouter / Mistral ALWAYS return valid,
+    # natural creator-grade script & voiceover in 2-4 seconds.
+    # Stage 2 (`enrich_timeline_engines`) then authors the real Advance 50
+    # engine code per scene in tiny focused calls.
     if str((viral_context or {}).get("html25d_mode") or "").strip():
-        prompt = provider_neutral_director_prompt(
-            "You are NanoPro, a senior motion designer AND front-end engineer. "
-            "For every scene you author a COMPLETE animated 9:16 HTML5 visual "
-            "(the real code that will be rendered to video), then write the voiceover.\n"
-            f"TOPIC: {topic}\n"
-            + (f"DIRECTOR NOTES: {str(notes).strip()}\n" if str(notes).strip() else "")
-            + (f"STRUCTURE INTENT: {str(intent.get('lead') or '').strip()}\n" if intent and intent.get("lead") else "")
-            + (f"HOOK FORMAT: {str((viral_context or {}).get('mode') or '').strip()}\n" if (viral_context or {}).get("mode") else "")
-            + (f"TARGET PLATFORM: {str((viral_context or {}).get('platform') or '').strip()}\n" if (viral_context or {}).get("platform") else "")
-            + f"Write EXACTLY {scene_count} scenes in order: hook, useful explanation, takeaway.\n"
-            + (pacing + "\n" if pacing else "")
-            + narration_rule + "\n"
-            + "Decide the visual scenario yourself from TOPIC + the scene narration, then return STRICT JSON in this schema:\n"
-            '{"scenes":[{"title":"specific short English title","subtitle":"short gist",'
-            '"blocks":["specific label","specific label","specific label"],'
-            '"visual_code":{'
-            '"html":"<section class=\\"np-scene np-stage\\"><header class=\\"np-head\\"><h2>..</h2><p>..</p></header>'
-            '<div class=\\"visual-stage\\"><div class=\\"flow-node is-active\\" data-node=\\"n1\\">..</div>'
-            '<div class=\\"flow-node\\" data-node=\\"n2\\">..</div><svg class=\\"stage-wire\\">..</svg></div>'
-            '<div class=\\"code-panel\\"><pre>..</pre></div></section>",'
-            '"css":"/* complete stylesheet, 400+ chars */ .np-scene{..} .np-stage{..} .np-head{..} '
-            '.visual-stage{..} .flow-node{..} .flow-node.is-active{..} .code-panel{..} @keyframes npReveal{..}",'
-            '"svg":"<svg viewBox=\\"0 0 1080 600\\"><g>..paths/circles/arrows for THIS scene..</g></svg>",'
-            '"js":"window.__setStudioProgress=function(p){/* p=0..1; reveal + highlight flow-node/code-panel */};",'
-            '"lottie":{"v":"5.7.4","fr":30,"ip":0,"op":90,"w":1080,"h":1920,"layers":[/* optional small Lottie */]},'
-            '"canvas":"window.__npCanvas=function(p,ctx,w,h){/* OPTIONAL: draw the whole frame for progress p (0..1) on a 2D context sized w x h */};",'
-            '"three":"window.__npThreeSetup=function(host,w,h){/* OPTIONAL: build a THREE.js scene into host */};window.__npThree=function(p){/* render frame at progress p */};",'
-            '"gsap":"window.__npMotionSetup=function(host,w,h){/* OPTIONAL: build a paused GSAP timeline / PIXI app into host */};window.__npMotion=function(p){/* seek to progress p */};",'
-            '"rive":"window.__npRiveSetup=function(host,w,h,url){/* OPTIONAL Rive: load the .riv at url into host */};window.__npRive=function(p){/* scrub to progress p */};",'
-            '"rive_url":"https://host/asset.riv (only when rive is used)",'
-            '"babylon":"window.__npBabylonSetup=function(host,w,h){/* OPTIONAL: build a BABYLON scene into host */};window.__npBabylon=function(p){/* render frame at p */};",'
-            '"anime":"window.__npAnimeSetup=function(host,w,h){/* OPTIONAL anime.js timeline */};window.__npAnime=function(p){/* seek to p */};",'
-            '"typed":"window.__npTypedSetup=function(host,w,h){/* OPTIONAL Typed.js typewriter */};window.__npTyped=function(p){/* reveal up to p */};",'
-            '"particles":"window.__npParticlesSetup=function(host,w,h){/* OPTIONAL particles.js canvas */};window.__npParticles=function(p){/* drive to p */};",'
-            '"d3":"window.__npD3Setup=function(host,w,h){/* OPTIONAL D3 SVG chart */};window.__npD3=function(p){/* draw at p */};",'
-            '"echarts":"window.__npEchartsSetup=function(host,w,h){/* OPTIONAL ECharts chart */};window.__npEcharts=function(p){/* update at p */};",'
-            '"chartjs":"window.__npChartjsSetup=function(host,w,h){/* OPTIONAL Chart.js chart */};window.__npChartjs=function(p){/* update at p */};",'
-            '"mermaid":"window.__npMermaidSetup=function(host,w,h){/* OPTIONAL Mermaid flowchart */};window.__npMermaid=function(p){/* highlight at p */};",'
-            '"cytoscape":"window.__npCytoscapeSetup=function(host,w,h){/* OPTIONAL Cytoscape graph */};window.__npCytoscape=function(p){/* highlight at p */};",'
-            '"rough":"window.__npRoughSetup=function(host,w,h){/* OPTIONAL Rough.js hand-drawn shapes */};window.__npRough=function(p){/* draw at p */};",'
-            '"two":"window.__npTwoSetup=function(host,w,h){/* OPTIONAL Two.js vectors */};window.__npTwo=function(p){/* draw at p */};",'
-            '"matter":"window.__npMatterSetup=function(host,w,h){/* OPTIONAL Matter.js physics */};window.__npMatter=function(p){/* step to p */};",'
-            '"glsl":"window.__npGlslSetup=function(host,w,h){/* OPTIONAL raw GLSL: window.__sh=NPShader.create(host,w,h,FRAG_SRC) */};window.__npGlsl=function(p){/* window.__sh.set(\'u_progress\',p); window.__sh.draw(); */};",'
-            '"webgpu":"window.__npWebgpuSetup=function(host,w,h){/* OPTIONAL WGSL: window.__gpu=NPWebGPU.create(host,w,h,WGSL_SRC with vs/fs entry points) */};window.__npWebgpu=function(p){/* window.__gpu.progress=p; window.__gpu.render(); */};",'
-            '"framermotion":"window.__npFramermotionSetup=function(host,w,h){/* OPTIONAL motion.dev (global Motion) */};window.__npFramermotion=function(p){/* Motion.animate / set styles for p */};",'
-            '"popmotion":"window.__npPopmotionSetup=function(host,w,h){/* OPTIONAL popmotion.js (global popmotion) */};window.__npPopmotion=function(p){/* set values for p */};",'
-            '"lucide":"window.__npLucideSetup=function(host,w,h){/* OPTIONAL Lucide icons: lucide.createIcons() on <i data-lucide=name> */};window.__npLucide=function(p){/* reveal at p */};",'
-            '"simpleicons":"window.__npSimpleiconsSetup=function(host,w,h){/* OPTIONAL brand logos from window.SIMPLE_ICONS[slug]={t,d,h} */};window.__npSimpleicons=function(p){/* reveal at p */};",'
-            '"skillicons":"window.__npSkilliconsSetup=function(host,w,h){/* OPTIONAL tech icons from window.SKILL_ICONS[key] (full svg string) */};window.__npSkillicons=function(p){/* reveal at p */};",'
-            '"paper":"window.__npPaperSetup=function(host,w,h){/* OPTIONAL Paper.js vector scene on a canvas */};window.__npPaper=function(p){/* draw at p */};",'
-            '"theatre":"window.__npTheatreSetup=function(host,w,h){/* OPTIONAL Theatre.js (global Theatre.getProject) */};window.__npTheatre=function(p){/* scrub sequence to p */};",'
-            '"sigma":"window.__npSigmaSetup=function(host,w,h){/* OPTIONAL Sigma.js WebGL graph (global sigma) */};window.__npSigma=function(p){/* highlight at p */};",'
-            '"rapier":"window.__npRapierSetup=function(host,w,h){/* OPTIONAL Rapier2D physics (await RAPIER.init() then build world) */};window.__npRapier=function(p){/* step deterministically to p */};",'
-            '"graphviz":"window.__npGraphvizSetup=function(host,w,h){/* OPTIONAL Graphviz DOT (global Viz) rendered to svg */};window.__npGraphviz=function(p){/* highlight at p */};",'
-            '"r3f":"window.__npR3fSetup=function(host,w,h){/* OPTIONAL React Three Fiber: var s=NPR3F.h(\'mesh\',{},NPR3F.h(\'boxGeometry\'),NPR3F.h(\'meshStandardMaterial\')); window.__r3f=NPR3F.mount(host,w,h,NPR3F.h(NPR3F.THREE.Scene?NPR3F.THREE.Scene:\'group\',{},s)); */};window.__npR3f=function(p){/* window.__r3f.advance(p); */};",'
-            '"flow":"window.__npFlowSetup=function(host,w,h){/* OPTIONAL React Flow: window.__flow=NPFlow.mount(host,w,h,NPFlow.h(NPFlow.ReactFlow,{nodes:nodes,edges:edges,fitView:true})) */};window.__npFlow=function(p){/* recompute nodes/edges for p and re-render */};",'
-            '"tremor":"window.__npTremorSetup=function(host,w,h){/* OPTIONAL Tremor dashboard: NPTremor.mount(host,w,h,NPTremor.h(NPTremor.Card,{},NPTremor.h(NPTremor.Metric,{value:\'42ms\'}),NPTremor.h(NPTremor.AreaChart,{data:data}))) */};window.__npTremor=function(p){/* re-render with progress-driven props */};",'
-            '"magicui":"window.__npMagicuiSetup=function(host,w,h){/* OPTIONAL MagicUI motion: NPMagicUI.mount(host,w,h,NPMagicUI.h(NPMagicUI.Meteors,{progress:0})) */};window.__npMagicui=function(p){/* re-render with progress:p on each component */};",'
-            '"p5":"window.__npP5Setup=function(host,w,h){/* OPTIONAL p5.js (global p5): new p5(function(s){/* s.createCanvas(w,h) inside host */}) */};window.__npP5=function(p){/* redraw the sketch at progress p */};",'
-            '"fabric":"window.__npFabricSetup=function(host,w,h){/* OPTIONAL Fabric.js (global fabric): new fabric.StaticCanvas(canvasEl) */};window.__npFabric=function(p){/* set object props for p, requestRenderAll() */};",'
-            '"konva":"window.__npKonvaSetup=function(host,w,h){/* OPTIONAL Konva (global Konva): new Konva.Stage({container:host,width:w,height:h}) */};window.__npKonva=function(p){/* mutate node attrs for p, stage.draw() */};",'
-            '"zdog":"window.__npZdogSetup=function(host,w,h){/* OPTIONAL Zdog (global Zdog): new Zdog.Illustration({element:canvas}) */};window.__npZdog=function(p){/* rotate/update shapes for p, illustration.updateRenderGraph() */};",'
-            '"pts":"window.__npPtsSetup=function(host,w,h){/* OPTIONAL Pts.js (global Pts): use Pts.CanvasSpace / Pts.quickStart */};window.__npPts=function(p){/* redraw the space for p */};",'
-            '"plotly":"window.__npPlotlySetup=function(host,w,h){/* OPTIONAL Plotly (global Plotly): Plotly.newPlot(host,data,layout) */};window.__npPlotly=function(p){/* Plotly.react with progress-driven data */};",'
-            '"vis":"window.__npVisSetup=function(host,w,h){/* OPTIONAL vis-network (global vis): new vis.Network(host,{nodes,edges},opts) */};window.__npVis=function(p){/* highlight nodes/edges for p */};",'
-            '"oplot":"window.__npOplotSetup=function(host,w,h){/* OPTIONAL Observable Plot (global Plot + d3): host.appendChild(Plot.plot({...})) */};window.__npOplot=function(p){/* re-plot with progress-driven marks */};",'
-            '"hljs":"window.__npHljsSetup=function(host,w,h){/* OPTIONAL highlight.js (global hljs): inject <pre><code class=\\"hljs language-js\\">..</code></pre> then hljs.highlightElement(el) */};window.__npHljs=function(p){/* reveal the code panel up to p */};",'
-            '"svgjs":"window.__npSvgjsSetup=function(host,w,h){/* OPTIONAL SVG.js (global SVG): var draw=SVG().addTo(host).size(w,h) */};window.__npSvgjs=function(p){/* animate/redraw vectors for p */};",'
-            '"autoanimate":"window.__npAutoanimateSetup=function(host,w,h){/* OPTIONAL AutoAnimate (global autoAnimate): autoAnimate(listEl) then mutate children */};window.__npAutoanimate=function(p){/* add/reorder/remove children so transitions play at p */};",'
-            '"litegraph":"window.__npLitegraphSetup=function(host,w,h){/* OPTIONAL LiteGraph (global LiteGraph): new LiteGraph.LGraph + LGraphCanvas(canvasEl,graph) */};window.__npLitegraph=function(p){/* set node title/color for p, graphcanvas.draw(true) */};",'
-            '"regl":"window.__npReglSetup=function(host,w,h){/* OPTIONAL regl (global createREGL): window.__regl=createREGL({container:host}) */};window.__npRegl=function(p){/* window.__regl.clear + draw with progress uniform p */};",'
-            '"narration":"spoken line","narration_hinglish":"caption line"}]}\n'
-            + "HARD RULES for visual_code:\n"
-            "- Every scene MUST return all four non-empty fields: html, css, svg, js.\n"
-            "- The scene count is small on purpose: spend the whole budget per scene. html must be 420+ characters of rich semantic markup containing a visual-stage (or np-stage) container plus several flow-node / data-flow elements and a code-panel; use the scene's real labels and numbers, never lorem.\n"
-            "- css must be 400+ characters that fully style that markup (dark cinematic 9:16 canvas, accent glow, depth/shadow) and define at least one @keyframes animation.\n"
-            "- svg must be a real inline vector diagram (120+ characters) whose geometry and labels match this scene.\n"
-            "- js must define window.__setStudioProgress(p) where p is scene progress 0..1 and progressively reveals/highlights nodes, wires and the code panel — this drives the 2.5D/3D motion.\n"
-            "- lottie is OPTIONAL: include a small valid Lottie JSON (layers[]) only when a vector motion accent genuinely helps; otherwise omit the key.\n"
-            "- canvas / three / gsap / rive / babylon / anime / typed / particles / d3 / echarts / chartjs / mermaid / cytoscape / rough / two / matter / glsl / webgpu / framermotion / popmotion / lucide / simpleicons / skillicons / paper / theatre / sigma / rapier / graphviz / r3f / flow / tremor / magicui / p5 / fabric / konva / zdog / pts / plotly / vis / oplot / hljs / svgjs / autoanimate / litegraph / regl are advanced-engine layers, and THEY ARE MANDATORY: every scene MUST include at least ONE engine (target 1-2, maximum 3) that best fits it — never return a scene with every engine key empty. Pick the engine(s) that most clearly raise the visual bar for THIS specific scene (e.g. babylon for real 3D, glsl/webgpu/regl for custom shaders, d3/echarts/chartjs/plotly/oplot for data charts, mermaid for a flowchart, cytoscape/sigma/vis for a network graph, graphviz for DOT diagrams, matter/rapier for physics, rough/two/paper/svgjs for hand-drawn / vector scenes, theatre/framermotion/popmotion for choreographed motion, anime/typed/particles/autoanimate for motion accents, p5/fabric/konva/zdog/pts for interactive 2D & creative-coding scenes, litegraph for a node-editor canvas, hljs for a syntax-highlighted code panel, lucide/simpleicons/skillicons for crisp icon grids of tech logos and tools, tremor for a polished KPI/dashboard card row, magicui for shimmer/meteor/marquee motion accents). Each included engine must be fully self-contained deterministic JS that paints purely as a function of the p argument (p is scene progress 0..1): NO requestAnimationFrame loops, NO Date.now/performance.now, NO setTimeout/setInterval, NO autoplay — the renderer pushes p on every captured frame.\n"
-            "- Engine contracts (the vendor bundles are already loaded as globals — never add a <script src>): canvas defines window.__npCanvas(p,ctx,w,h); three defines window.__npThreeSetup(host,w,h) then window.__npThree(p); gsap defines window.__npMotionSetup(host,w,h) then window.__npMotion(p); rive defines window.__npRiveSetup(host,w,h,url) then window.__npRive(p) and also returns a real rive_url. Every extended engine follows one pattern: define window.__np<Name>Setup(host,w,h) to build the scene into `host`, then window.__np<Name>(p) to paint progress p. The <Name> and their loaded globals are: Babylon (BABYLON), Anime (anime), Typed (Typed), Particles (particlesJS), D3 (d3), Echarts (echarts), Chartjs (Chart), Mermaid (mermaid), Cytoscape (cytoscape), Rough (rough), Two (Two), Matter (Matter), Glsl (raw GLSL — use the provided helper NPShader.create(host,w,h,fragSrc) returning {set(name,val),draw()}; pass progress via window.__sh.set('u_progress',p)), Webgpu (raw WGSL — use the provided helper NPWebGPU.create(host,w,h,wgslSrc) returning {progress,render()} with WGSL entry points vs/fs and uniform binding @group(0) @binding(0) whose first f32 is progress), Framermotion (Motion — motion.dev vanilla animate/set API), Popmotion (popmotion), Lucide (lucide — call lucide.createIcons() after injecting <i data-lucide=\"name\"> or inline the icon node), Simpleicons (window.SIMPLE_ICONS[slug] = {t,d,h} brand-logo path data for <svg viewBox=\"0 0 24 24\"><path d=SIMPLE_ICONS[slug].d/></svg>), Skillicons (window.SKILL_ICONS[key] = a complete inline <svg> string), Paper (paper — Paper.js), Theatre (Theatre — Theatre.getProject), Sigma (sigma — Sigma.js v1), Rapier (RAPIER — call await RAPIER.init() inside setup before building the world), Graphviz (Viz — const v=new Viz(); then v.renderSVGElement(dotString)), R3f (NPR3F — React Three Fiber; build the scene with NPR3F.h (React.createElement) using NPR3F.THREE classes or R3F intrinsics like 'mesh'/'boxGeometry', then window.__r3f=NPR3F.mount(host,w,h,sceneEl) and drive capture with window.__r3f.advance(p) in window.__npR3f(p)), Flow (NPFlow — React Flow; build a node/edge graph with NPFlow.h(NPFlow.ReactFlow,{nodes,edges,fitView:true}) and window.__flow=NPFlow.mount(host,w,h,el); in window.__npFlow(p) recompute node/edge data for p and call window.__flow.rerender(nextEl)), Tremor (NPTremor — Tremor-style dashboard primitives; build with NPTremor.h (React.createElement) using NPTremor.Card/Title/Text/Metric/Badge/ProgressBar/BarList/AreaChart/DonutChart/Tracker, then window.__tremor=NPTremor.mount(host,w,h,el); in window.__npTremor(p) re-render with progress-driven props), Magicui (NPMagicUI — MagicUI motion primitives; build with NPMagicUI.h using NPMagicUI.Meteors/ShimmerButton/AnimatedGradientText/AnimatedShinyText/NumberTicker/Marquee/BorderBeam, then window.__magicui=NPMagicUI.mount(host,w,h,el); in window.__npMagicui(p) re-render passing progress:p to each component), P5 (p5 — instance mode: new p5(function(s){...}, hostEl) then redraw the sketch for p), Fabric (fabric — new fabric.StaticCanvas(canvasEl,{width:w,height:h}) then set object props for p and canvas.requestRenderAll()), Konva (Konva — new Konva.Stage({container:host,width:w,height:h}) then mutate node attrs for p and stage.draw()), Zdog (Zdog — new Zdog.Illustration({element:canvas}) then update shapes for p and illustration.updateRenderGraph()), Pts (Pts — build a CanvasSpace+CanvasForm or Pts.quickStart and redraw the space for p), Plotly (Plotly — Plotly.newPlot(host,data,layout) in setup then Plotly.react for p), Vis (vis — new vis.Network(host,{nodes,edges},options) then update node/edge colors for p), Oplot (Plot + d3 — host.appendChild(Plot.plot({...})) in setup then re-plot for p), Hljs (hljs — inject <pre><code> markup then hljs.highlightElement(el); a GitHub-dark theme is already loaded), Svgjs (SVG — SVG().addTo(host).size(w,h) then animate/redraw vectors for p), Autoanimate (autoAnimate — call autoAnimate(containerEl) once, then add/reorder/remove children as p advances), Litegraph (LiteGraph — new LiteGraph.LGraph() plus new LGraphCanvas(canvasEl,graph), then set node attrs for p and graphcanvas.draw(true)), Regl (createREGL — createREGL({container:host}) in setup then window.__regl.clear + draw with a u_progress uniform = p each frame).\n"
-            "- Write fewer, denser scenes: make each returned bundle self-contained and different from the others.\n"
-            "- Keep every field specific to the topic so the auto-renderer can mount it full-bleed on a 2.5D/3D stage.\n"
-            + "Do not include markdown fences, extra fields, or commentary. Return JSON only. The only external URL you may include is an optional rive_url when the rive engine is used."
-        )
+        pass
     llm_temp = 0.2 if int(variation_run or 0) <= 0 else min(0.75, 0.45 + 0.08 * ((int(variation_run) - 1) % 4))
     raw_llm = _llm_complete(prompt, temperature=llm_temp) if len(inspect.signature(_llm_complete).parameters) >= 2 else _llm_complete(prompt)
     global AI_DIRECTOR_LAST_RAW, AI_DIRECTOR_DIAGNOSTICS
@@ -1736,14 +1649,20 @@ def _llm_plan_scenes(
     planned = [p for p in planned if p["title"] or p["narration"]]
     mode_low = str(duration_mode).lower()
     if mode_low == "ai":
-        # The provider chooses scene count in AI mode. Keep a broad safety
-        # envelope instead of comparing its choice with the local estimate.
-        if not _AI_SCENE_MIN <= len(planned) <= _AI_SCENE_MAX:
+        # The provider chooses scene count in AI mode. Trim gracefully if slightly
+        # above _AI_SCENE_MAX and accept >= 3 scenes — NEVER discard a real AI
+        # script just to fall back to robotic template sentences!
+        if len(planned) > _AI_SCENE_MAX:
+            planned = planned[: _AI_SCENE_MAX - 1] + [planned[-1]]
+        elif len(planned) < 3:
             _set_ai_director_status("scene_plan_rejected_scene_count")
             return None
     elif len(planned) != int(scene_count):
-        _set_ai_director_status("scene_plan_rejected_scene_count")
-        return None
+        if len(planned) >= 3:
+            planned = planned[: int(scene_count)] if len(planned) > int(scene_count) else planned
+        else:
+            _set_ai_director_status("scene_plan_rejected_scene_count")
+            return None
     word_cap = 16 if (mode_low == "short" or _content_language(voice) == "en") else 22
     if mode_low in {"short", "auto", "smooth"} and planned:
         counts = [len(str(item.get("narration") or "").split()) for item in planned]

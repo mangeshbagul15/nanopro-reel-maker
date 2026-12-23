@@ -980,9 +980,19 @@ def selected_assets_html(
         if (bl_active or tl_mode in {"radial_universe", "ai_direct_code", "living_diagram", "studio_template"})
         else ""
     )
+    _ai_src_raw = str((timeline.get("meta_director") or {}).get("ai_content_status") or "unknown")
+    _ai_is_live = _ai_src_raw.startswith(("gemini:", "groq:", "claude:", "openrouter:", "mistral:"))
+    _ai_badge_html = (
+        f'<div style="background:{"rgba(16,185,129,0.14)" if _ai_is_live else "rgba(245,158,11,0.16)"};'
+        f'border:1px solid {"rgba(52,211,153,0.45)" if _ai_is_live else "rgba(251,191,36,0.5)"};'
+        f'border-radius:8px;padding:4px 9px;margin-bottom:6px;font-size:11.5px;'
+        f'color:{"#6ee7b7" if _ai_is_live else "#fcd34d"}">'
+        f'{"✅ Real AI Script & Voiceover: " if _ai_is_live else "⚠️ Fallback Template Used (AI failed): "}<b>{esc(_ai_src_raw)}</b></div>'
+    )
     return (
         f'<div style="{box}"><div style="{head}">◍ Active Render Blueprint &amp; Selected Assets · manifest v3.0'
         f'<span style="display:inline-flex;gap:4px">{swatches}</span></div>'
+        + _ai_badge_html
         + f'<div style="background:rgba(56,189,248,0.09);border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:6px 9px;margin-bottom:6px;font-size:12px">'
         + f'<b style="color:#eaf6ff">{esc(eng_label)}</b> <span style="color:#9fc1e8">· {esc(eng_desc)}</span><br>'
         + f'<span style="color:#7fd4ff;font-size:11px">🎥 Camera System: {esc(cam_sys)}</span></div>'
