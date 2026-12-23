@@ -4633,7 +4633,14 @@ with right:
         if _vqa_sum.get("checked"):
             _vqa_avg = int(_vqa_sum.get("avg_score") or 0)
             _vqa_rep = _vqa_sum.get("repaired") or []
-            st.caption(f"👁️ **AI Visual Critic (Vision QA):** Avg **{_vqa_avg}/100** across {_vqa_sum['checked']} scenes" + (f" · Auto-Repaired: `{_vqa_rep}`" if _vqa_rep else ""))
+            _vqa_b2 = _vqa_sum.get("rescued_plan_b2") or []
+            _vqa_pc = _vqa_sum.get("rescued_plan_c") or []
+            st.caption(
+                f"👁️ **AI Visual Critic (Vision QA):** Avg **{_vqa_avg}/100** across {_vqa_sum['checked']} scenes"
+                + (f" · Plan B1 Fix: `{_vqa_rep}`" if _vqa_rep else "")
+                + (f" · Plan B2 Alt-AI: `{_vqa_b2}`" if _vqa_b2 else "")
+                + (f" · Plan C Kinetic: `{_vqa_pc}`" if _vqa_pc else "")
+            )
         _cov_p = str(result.get("cover_thumbnail_path") or "")
         if _cov_p and Path(_cov_p).is_file():
             with st.expander("🖼️ Auto Cover Thumbnail (High-CTR 9:16)", expanded=True):

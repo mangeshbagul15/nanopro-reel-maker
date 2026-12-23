@@ -114,3 +114,22 @@ def test_generate_cover_thumbnail_outputs_crisp_1080x1920_jpeg():
         assert res.is_file() and res.stat().st_size > 15000
         with Image.open(res) as cov:
             assert cov.size == (1080, 1920)
+
+
+def test_validator_blocks_static_raster_images_in_video_scenes():
+    from core.html25d_engines import validate_engine_code
+
+    base = (
+        "(function(){var d; window.__npHljsSetup=function(h,w,ht){if(!h)return;h.innerHTML='';"
+        "d=document.createElement('div');d.textContent='SQL';d.style.cssText='color:#fff;font-size:24px;';"
+        "h.appendChild(d);window.__npHljs(0.5);};window.__npHljs=function(p){if(d)d.style.opacity=String(p);};})();"
+    )
+    assert validate_engine_code("hljs", base, strict=True)[0]
+    for bad in (
+        base.replace("'SQL'", "'<img src=\"x.png\">'"),
+        base.replace("'SQL'", "'data:image/png;base64,AAA'"),
+        base + "\nvar _i = new Image();",
+    ):
+        ok, msg = validate_engine_code("hljs", bad, strict=True)
+        assert not ok and "image" in msg.lower(), f"Failed to block static image: {bad}"
+

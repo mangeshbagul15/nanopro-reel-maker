@@ -1918,6 +1918,7 @@ def validate_engine_code(key: str, code: str, *, strict: bool = False) -> Tuple[
             (r"<\s*script\b", "<script> tag is forbidden inside JS code"),
             (r"\bdocument\.write\s*\(", "document.write is forbidden"),
             (r"<\s*h1\b|createElement\(\s*['\"]h1['\"]\s*\)", "Do NOT render <h1> duplicate headline (outer studio frame already draws scene title)"),
+            (r"<\s*img\b|createElement\(\s*['\"]img['\"]\s*\)|data:image/|new\s+Image\s*\(", "NO static raster images allowed inside video scenes (use pure HTML/CSS/SVG/Canvas/WebGL/3D)"),
         )
         for pat, msg in forbidden:
             if re.search(pat, txt):
