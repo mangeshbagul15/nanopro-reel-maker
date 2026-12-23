@@ -3519,6 +3519,11 @@ def generate_new_timeline(
             _vc = viral_context or {}
             _bl_avail = bool(_detect_blender().get("available"))
             _want_bl_mp4 = bool(_vc.get("use_blender_3d", False)) and _bl_avail
+            _bl_mode = str(_vc.get("blender_mode") or ("heavy" if _want_bl_mp4 else "off")).strip().lower()
+            if not _want_bl_mp4:
+                _bl_mode = "off"
+            elif _bl_mode not in {"balanced", "heavy", "full"}:
+                _bl_mode = "heavy"
             for _bi, _bsc in enumerate(scenes):
                 _bvd = _bsc.setdefault("visual_data", {})
                 _bhcd = _bsc.setdefault("html_card_data", {})
@@ -3541,9 +3546,16 @@ def generate_new_timeline(
                     _bhcd["lottie"] = _safe_l
                 _bsc["studio_renderer_mode"] = "advance_50"
                 _bvd["studio_renderer_mode"] = "advance_50"
+                _bvd["blender_mode"] = _bl_mode
 
             # STEP 1: Route FIRST so every scene locks its exact final engine
-            _auto_mix(scenes, text, blender_available=_want_bl_mp4, max_blender_scenes=3, variation_seed=eff_variation_run)
+            _auto_mix(
+                scenes, text,
+                blender_available=_want_bl_mp4,
+                blender_mode=_bl_mode,
+                max_blender_scenes=3,
+                variation_seed=eff_variation_run,
+            )
 
             # STEP 2: AI writes bespoke code for THAT exact final engine on EVERY scene
             _st_code = get_ai_director_status()
@@ -3556,8 +3568,9 @@ def generate_new_timeline(
                 text,
                 llm_complete_fn=_llm_fn,
                 notes=str(notes or ""),
-                settings_ctx={"duration_mode": duration_mode, "format_ratio": format_ratio, "variation_run": eff_variation_run},
+                settings_ctx={"duration_mode": duration_mode, "format_ratio": format_ratio, "variation_run": eff_variation_run, "blender_mode": _bl_mode},
                 blender_available=_want_bl_mp4,
+                blender_mode=_bl_mode,
                 overwrite_ai=False,
                 allow_local_fallback=True,
                 allow_engine_escalation=True,

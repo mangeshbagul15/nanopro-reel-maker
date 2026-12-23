@@ -58,14 +58,14 @@ def test_author_blender_script_prefers_ai_and_falls_back():
         })
 
     code, src = author_blender_script(
-        sc, "AI RAG", settings_ctx={"duration_mode": "ai", "language": "Hindi"}, llm_complete_fn=fake_ai, idx=0
+        sc, "AI RAG", settings_ctx={"duration_mode": "ai", "language": "Hindi"}, llm_complete_fn=fake_ai, idx=0, allow_raw_ai_bpy=True
     )
     assert src == "ai"
     assert "custom ai script" in code
     assert sc["html_card_data"]["engine_source_blender_py"] == "ai"
 
     sc2 = {"title": "Fallback Test", "visual_data": {"title": "Fallback Test"}}
-    code2, src2 = author_blender_script(sc2, "Fallback", llm_complete_fn=lambda *a, **kw: "bad json", idx=1)
+    code2, src2 = author_blender_script(sc2, "Fallback", llm_complete_fn=lambda *a, **kw: "bad json", idx=1, allow_raw_ai_bpy=True)
     assert src2 == "local_adapter"
     assert _validate_blender_script(code2)
 

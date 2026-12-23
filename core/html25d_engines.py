@@ -2113,6 +2113,7 @@ def author_active_engines_for_timeline(
     notes: str = "",
     settings_ctx: Optional[Mapping[str, Any]] = None,
     blender_available: bool = False,
+    blender_mode: str = "balanced",
     overwrite_ai: bool = False,
     allow_local_fallback: bool = True,
     allow_engine_escalation: bool = True,
@@ -2123,9 +2124,13 @@ def author_active_engines_for_timeline(
     to ``director_cut`` — running concurrently across up to 4 worker threads for speed,
     escalating across providers AND alternate high-craft engines if a niche engine fails.
 
+    When ``blender_mode == "full"`` and ``blender_available``, scenes stay strictly on
+    Blender 5.3 EEVEE (3-attempt AI ``bpy`` escalation instead of downgrading to 2D JS).
     When ``allow_local_fallback=False`` (strict 100% AI mode), raises ``RuntimeError``
     if any scene still cannot obtain valid AI-authored (or user-edited) code.
     """
+    _bmode = str(blender_mode or "balanced").strip().lower()
+    _keep_blender_only = bool(blender_available and _bmode == "full")
     ai_count = 0
     fallback_count = 0
     user_count = 0
@@ -2149,8 +2154,8 @@ def author_active_engines_for_timeline(
 
         if cur_src == "user" and cur_code:
             final_src = "user"
-        elif cur_src == "ai" and cur_code and not overwrite_ai:
-            final_src = "ai"
+        elif cur_src in {"ai", "ai_directed_3d"} and cur_code and not overwrite_ai:
+            final_src = cur_src
         elif llm_complete_fn is None:
             if allow_local_fallback:
                 if ek == "blender_py":
@@ -2172,9 +2177,16 @@ def author_active_engines_for_timeline(
             _, final_src = author_blender_script(
                 sc, topic, notes=notes, settings_ctx=sc_ctx,
                 llm_complete_fn=llm_complete_fn, idx=idx,
-                allow_local_fallback=(allow_local_fallback and not allow_engine_escalation),
+                allow_local_fallback=(allow_local_fallback and (_keep_blender_only or not allow_engine_escalation)),
             )
-            if final_src != "ai" and allow_engine_escalation:
+            if final_src not in {"ai", "ai_directed_3d"} and _keep_blender_only:
+                if allow_local_fallback:
+                    from core.blender_engine import generate_local_blender_script
+                    _sync_engine_fields_into_scene(sc, "blender_py", generate_local_blender_script(sc, topic, idx), "local_adapter", str(vd.get("engine_author_error_blender_py") or "Blender AI authoring failed"))
+                    final_src = "local_adapter"
+                else:
+                    final_src = "failed"
+            elif final_src not in {"ai", "ai_directed_3d"} and allow_engine_escalation:
                 alt_ek = _ESC_POOL[idx % len(_ESC_POOL)]
                 alt_res = author_scene_engines_batch(
                     sc, topic, [alt_ek], llm_complete_fn, idx=idx,
@@ -2238,7 +2250,7 @@ def author_active_engines_for_timeline(
             results = [f.result() for f in concurrent.futures.as_completed(futs)]
 
     for idx, ek, final_src in sorted(results, key=lambda t: t[0]):
-        if final_src == "ai":
+        if final_src in {"ai", "ai_directed_3d"}:
             ai_count += 1
         elif final_src == "user":
             user_count += 1
@@ -2389,25 +2401,43 @@ def apply_auto_mix_routing(
     topic: str = "",
     *,
     blender_available: bool = False,
+    blender_mode: str = "balanced",
     max_blender_scenes: int = 2,
     variation_seed: int = 0,
 ) -> Dict[str, Any]:
     """Assign every scene a DISTINCT, semantically accurate engine with strict numeric gating:
-    - Charts (echarts/d3/chartjs/plotly/tremor/oplot) ONLY when visual_data['metrics'] has >= 2 real positive numbers!
-    - Hook (Scene 1): Blender 3D (if local) or GLSL 2.5D Concept Cards / MagicUI
-    - SQL / Code / CLI / Recovery: hljs / typed
-    - Architecture / Flow / Layers / Lineage / Pipeline: Blender 3D (if local under cap) else mermaid / flow / cytoscape / graphviz / vis
-    - Security / Governance / Steps / Timeline / Incident: glsl / magicui / autoanimate
-    - Recap / Summary / Stack: simpleicons / skillicons / lucide
-    Per-topic SHA1 rotation guarantees DIFFERENT topics get fresh visual sequences.
+    - ``blender_mode == "off"``: 0 Blender scenes (100% Playwright 2.5D — Cloud safe).
+    - ``blender_mode == "balanced"``: ~3 scenes (hook + up to ``max_blender_scenes`` pipeline/arch).
+    - ``blender_mode == "heavy"``: ~75%-85% Blender 5.3 EEVEE 3D! Keeps ONLY explicit SQL/Code scenes
+      on ``hljs/typed`` and real numeric-metric scenes on charts (at most 2 2D scenes for >=4-scene reels);
+      Hook, Flow, Architecture, Security, Governance, Concept & Summary ALL render in Blender 3D!
+    - ``blender_mode == "full"``: 100% Full Blender 5.3 Cinema (every scene routes to ``blender_py``
+      with rotated distinct 3D layouts & camera moves!).
     """
     import hashlib as _rhl
+    _bmode = str(blender_mode or "balanced").strip().lower()
+    if not blender_available or _bmode == "off":
+        blender_available = False
+        _bmode = "off"
+    elif _bmode not in {"balanced", "heavy", "full"}:
+        _bmode = "balanced"
     _CHART_ENGINES = {"echarts", "d3", "chartjs", "plotly", "tremor", "oplot"}
     _rot_seed = (int(_rhl.sha1(str(topic or "").encode("utf-8")).hexdigest()[:6], 16) + int(variation_seed or 0)) % 7
     blender_used = 0
     used_engines: List[str] = []
+    used_2d_count = 0
+    used_bl_combos: List[Tuple[str, str]] = []
     assignments: List[Dict[str, Any]] = []
     n = len(scenes)
+    if _bmode == "full":
+        eff_bl_cap = n
+        max_2d_in_heavy = 0
+    elif _bmode == "heavy":
+        eff_bl_cap = max(1, n - 2) if n >= 4 else n
+        max_2d_in_heavy = max(0, n - eff_bl_cap)
+    else:
+        eff_bl_cap = int(max_blender_scenes)
+        max_2d_in_heavy = n
 
     def _has_real_metrics(sc_obj: Mapping[str, Any]) -> bool:
         _vd = sc_obj.get("visual_data") if isinstance(sc_obj.get("visual_data"), Mapping) else {}
@@ -2458,13 +2488,35 @@ def apply_auto_mix_routing(
         chosen: List[str] = []
         use_bl = False
 
-        if idx == 0 or role == "hook":
-            if blender_available and blender_used < max_blender_scenes:
+        if blender_available and _bmode == "full":
+            chosen = ["blender_py"]
+            use_bl = True
+            blender_used += 1
+        elif idx == 0 or role == "hook":
+            if blender_available and blender_used < eff_bl_cap:
                 chosen = ["blender_py"]
                 use_bl = True
                 blender_used += 1
             else:
                 chosen = [_pick_unused(_rotate(["glsl", "typed", "hljs", "magicui"]), _NON_CHART_FALLBACK, allow_charts=False)]
+        elif _bmode == "heavy" and blender_available:
+            _is_explicit_code = bool(code_ln or re.search(r"\b(sql|query|undrop|drop table|delete|select|python|code|script|yaml|kubectl|command)\b", probe))
+            if has_metrics and used_2d_count < max_2d_in_heavy:
+                chosen = [_pick_unused(_rotate(["echarts", "d3", "chartjs", "plotly", "tremor", "oplot"]), ALL_ENGINE_KEYS, allow_charts=True)]
+                used_2d_count += 1
+            elif _is_explicit_code and used_2d_count < max_2d_in_heavy:
+                chosen = [_pick_unused(_rotate(["hljs", "typed"]), _NON_CHART_FALLBACK, allow_charts=False)]
+                used_2d_count += 1
+            elif blender_used < eff_bl_cap:
+                chosen = ["blender_py"]
+                use_bl = True
+                blender_used += 1
+            elif has_metrics:
+                chosen = [_pick_unused(_rotate(["echarts", "d3", "chartjs", "plotly", "tremor", "oplot"]), ALL_ENGINE_KEYS, allow_charts=True)]
+                used_2d_count += 1
+            else:
+                chosen = [_pick_unused(_rotate(["hljs", "typed", "simpleicons", "autoanimate"]), _NON_CHART_FALLBACK, allow_charts=False)]
+                used_2d_count += 1
         elif idx == n - 1 or role in ("summary", "cta"):
             chosen = [_pick_unused(["simpleicons", "skillicons", "lucide", "glsl"], _NON_CHART_FALLBACK, allow_charts=False)]
         elif code_ln or re.search(r"\b(sql|query|undrop|drop table|delete|select|clone|offset|python|code|script|config|yaml|kubectl|docker|api|json|func|git|pr|pandas|polars|duckdb|command)\b", probe):
@@ -2472,7 +2524,7 @@ def apply_auto_mix_routing(
         elif has_metrics:
             chosen = [_pick_unused(_rotate(["echarts", "d3", "chartjs", "plotly", "tremor", "oplot"]), ALL_ENGINE_KEYS, allow_charts=True)]
         elif re.search(r"\b(pipeline|architecture|warehouse|layer|layers|partition|snapshot|kafka|spark|airflow|etl|cdc|schema|mesh|cluster|flow|stream|lineage|consumer|lag|rebalance|rag|vector|chunk|immutable|protection)\b", probe):
-            if blender_available and blender_used < max_blender_scenes:
+            if blender_available and blender_used < eff_bl_cap:
                 chosen = ["blender_py"]
                 use_bl = True
                 blender_used += 1
@@ -2503,15 +2555,26 @@ def apply_auto_mix_routing(
         if use_bl:
             try:
                 from core.blender_engine import choose_blender_camera_move, choose_blender_layout
+                _bl_layouts_all = ("radial_3d_flythrough", "stack_hero", "vs_split_3d", "pipeline_ring_3d", "bar_chart_3d")
+                _bl_cams_all = ("fly_through_tunnel", "crane_drop", "fpv_swoop", "turntable", "whip_pan", "layer_explode", "rack_focus", "dutch_impact")
                 _bl_l = choose_blender_layout(sc, idx)
                 _bl_c = choose_blender_camera_move(sc, idx)
+                # Ensure Heavy/Full Blender reels rotate DISTINCT 3D layout + camera pairs across scenes!
+                if (_bl_l, _bl_c) in used_bl_combos or (used_bl_combos and _bl_l == used_bl_combos[-1][0]):
+                    for _off in range(len(_bl_layouts_all)):
+                        _cand_l = _bl_layouts_all[(idx + _rot_seed + _off) % len(_bl_layouts_all)]
+                        _cand_c = _bl_cams_all[(idx + _rot_seed + _off) % len(_bl_cams_all)]
+                        if (_cand_l, _cand_c) not in used_bl_combos and (not used_bl_combos or _cand_l != used_bl_combos[-1][0]):
+                            _bl_l, _bl_c = _cand_l, _cand_c
+                            break
+                used_bl_combos.append((_bl_l, _bl_c))
                 sc["blender_layout"] = _bl_l
                 vd["blender_layout"] = _bl_l
                 sc["blender_camera"] = _bl_c
                 vd["blender_camera"] = _bl_c
             except Exception:
                 pass
-        assignments.append({"scene": idx + 1, "role": role, "active_engines": list(chosen), "blender": use_bl, "metrics_gate": has_metrics})
+        assignments.append({"scene": idx + 1, "role": role, "active_engines": list(chosen), "blender": use_bl, "metrics_gate": has_metrics, "blender_mode": _bmode})
 
-    return {"blender_scenes": blender_used, "total_scenes": n, "assignments": assignments}
+    return {"blender_scenes": blender_used, "total_scenes": n, "blender_mode": _bmode, "assignments": assignments}
 

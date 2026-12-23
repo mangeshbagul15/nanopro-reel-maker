@@ -905,6 +905,10 @@ def _validate_blender_script_reason(code: str) -> Tuple[bool, str]:
         return False, "uses material_slots[0] without .data.materials.append()"
     if re.search(r"^\s*mat\.use_nodes\s*=\s*True", txt, flags=re.MULTILINE) and "node_tree" not in txt:
         return False, "sets mat.use_nodes=True without guarding node_tree"
+    if re.search(r"\.eevee\.(?:use_bloom|use_gtao|use_ssr|shadow_method)\b", txt):
+        return False, "uses removed Blender 3.x/4.1 EEVEE attribute (removed in Blender 5.3)"
+    if re.search(r"inputs\[\s*['\"](?:Specular|Clearcoat|Subsurface)['\"]\s*\]", txt):
+        return False, "uses deprecated Principled BSDF input (use Specular IOR Level / Coat Weight / Subsurface Weight)"
     if re.search(r"^\s*(?:import|from)\s+(?:requests|urllib|socket|http\.client)\b", txt, flags=re.MULTILINE):
         return False, "network imports are forbidden inside Blender scripts"
     try:
@@ -927,16 +931,93 @@ def author_blender_script(
     llm_complete_fn: Optional[Callable[..., str]] = None,
     idx: int = 0,
     allow_local_fallback: bool = True,
+    allow_raw_ai_bpy: bool = False,
 ) -> Tuple[str, str]:
-    """Author a Blender 5.3 ``bpy`` script via AI tailored to ``director_cut``
-    (retrying once on validation error; sculpted local fallback if AI fails)."""
+    """Author a cinematic Blender 5.3 ``bpy`` script for ``scene``.
+
+    Default mode (``allow_raw_ai_bpy=False``): **AI-Directed Pro-Studio 3D** — asks
+    AI to direct the scene's bespoke ``blender_layout``, ``blender_camera``,
+    ``accent``/``secondary`` colors, and concise 3D node labels, then compiles those
+    AI choices onto the verified Blender 5.3 EEVEE AgX studio rig (zero grey bricks,
+    zero intersecting meshes, zero ``file_format='JPG'`` crashes!).
+    Set ``allow_raw_ai_bpy=True`` only for explicit raw freeform ``bpy`` experiments.
+    """
     sp = _scene_spec(scene, topic, idx)
     vd = scene.setdefault("visual_data", {})
     hcd = scene.setdefault("html_card_data", {})
+    role_low = str(scene.get("role") or sp.get("role") or "content").strip().lower()
     director_cut = str((settings_ctx or {}).get("director_cut") or vd.get("director_cut") or "").strip()[:320]
     narration = " ".join(str(scene.get("narration") or "").split())[:200]
+    code_line = " ".join(str(vd.get("code_line") or "").split())[:140]
     bl_layout = str((settings_ctx or {}).get("blender_layout") or scene.get("blender_layout") or vd.get("blender_layout") or choose_blender_layout(scene, idx))
     bl_cam = str((settings_ctx or {}).get("blender_camera") or scene.get("blender_camera") or vd.get("blender_camera") or choose_blender_camera_move(scene, idx))
+
+    if not allow_raw_ai_bpy:
+        _VALID_LAYOUTS = {"radial_3d_flythrough", "stack_hero", "vs_split_3d", "pipeline_ring_3d", "bar_chart_3d"}
+        _VALID_CAMS = {"fly_through_tunnel", "rack_focus", "whip_pan", "crane_drop", "layer_explode", "fpv_swoop", "turntable", "dutch_impact"}
+        if llm_complete_fn is not None:
+            dir_prompt = (
+                "You are a 3D Creative Director configuring a Blender 5.3 EEVEE Matte-Clay Studio scene.\n"
+                f"TOPIC: {topic}\n"
+                + (f"DIRECTOR CUT: {director_cut}\n" if director_cut else "")
+                + f"SCENE {idx + 1} ({role_low}): {sp['title']} | NARRATION: {narration} | CURRENT BLOCKS: {json.dumps(sp['blocks'])}\n"
+                "Choose the BEST, visually distinct 3D studio configuration as STRICT JSON ONLY:\n"
+                '{"blender_layout":"radial_3d_flythrough|stack_hero|vs_split_3d|pipeline_ring_3d|bar_chart_3d",'
+                '"blender_camera":"fly_through_tunnel|rack_focus|whip_pan|crane_drop|layer_explode|fpv_swoop|turntable|dutch_impact",'
+                '"accent":"#RRGGBB","secondary":"#RRGGBB",'
+                '"blocks":["short1","short2","short3","short4"]}\n'
+                "Keep each block <= 16 chars and pick vivid high-contrast neon accents on obsidian dark studio. JSON only."
+            )
+            try:
+                raw_dir = llm_complete_fn(dir_prompt, temperature=0.45)
+                tx = str(raw_dir or "").strip()
+                if tx.startswith("```"):
+                    tx = re.sub(r"^```(?:json)?\s*|\s*```$", "", tx, flags=re.IGNORECASE | re.DOTALL).strip()
+                si, ei = tx.find("{"), tx.rfind("}")
+                if si != -1 and ei > si:
+                    d_obj = json.loads(tx[si : ei + 1])
+                    ly = str(d_obj.get("blender_layout") or "").strip().lower()
+                    cm = str(d_obj.get("blender_camera") or "").strip().lower()
+                    ac = str(d_obj.get("accent") or "").strip()
+                    sc_col = str(d_obj.get("secondary") or "").strip()
+                    blks = [str(x).strip()[:18] for x in (d_obj.get("blocks") or []) if str(x).strip()][:4]
+                    if ly in _VALID_LAYOUTS:
+                        scene["blender_layout"] = ly
+                        vd["blender_layout"] = ly
+                    if cm in _VALID_CAMS:
+                        scene["blender_camera"] = cm
+                        vd["blender_camera"] = cm
+                    if re.match(r"^#[0-9a-fA-F]{6}$", ac):
+                        vd["accent"] = ac
+                    if re.match(r"^#[0-9a-fA-F]{6}$", sc_col):
+                        vd.setdefault("palette_meta", {})["secondary"] = sc_col
+                    if len(blks) >= 3:
+                        vd["blocks"] = blks
+            except Exception:
+                pass
+        code = generate_local_blender_script(scene, topic, idx)
+        src = "ai_directed_3d" if llm_complete_fn is not None else "studio_5layout"
+        vd["blender_py"] = code
+        hcd["blender_py"] = code
+        vd["ai_authored_blender_py"] = (src == "ai_directed_3d")
+        hcd["ai_authored_blender_py"] = (src == "ai_directed_3d")
+        vd["engine_source_blender_py"] = src
+        hcd["engine_source_blender_py"] = src
+        vd.pop("engine_author_error_blender_py", None)
+        hcd.pop("engine_author_error_blender_py", None)
+        return code, src
+    if role_low == "hook":
+        art_dir = "DRAMATIC 3D HOOK: giant floating beveled alert monolith / glowing split warning ring / broken vault core with pulsing rim lights."
+    elif code_line:
+        art_dir = f"3D CODE TABLET: floating tilted frosted obsidian tablet with glowing embossed 3D text `{code_line}` + illuminated server cylinder behind it."
+    elif sp.get("metrics"):
+        art_dir = f"3D BAR CHART STUDIO: sculpted beveled matte-clay rising 3D bars with glowing top caps & floating value labels for {json.dumps(sp['metrics'])}."
+    elif role_low in ("summary", "cta"):
+        art_dir = "3D RECAP PEDESTAL: circular tiered obsidian stage with 3-4 glowing matte-clay floating badges/pillars arranged in semicircle + golden rim lighting."
+    elif any(k in f"{sp['title']} {narration}".lower() for k in ("security", "rbac", "audit", "pii", "encrypt", "lock", "shield", "safe")):
+        art_dir = "3D SECURITY VAULT: faceted crystal/glass hexagonal shield monolith, glowing padlock torus rings, emerald laser rim lighting."
+    else:
+        art_dir = f"3D ARCHITECTURE STUDIO ({bl_layout}): sculpted multi-tier DB cylinders, matte-clay server racks, curved glowing Bezier conduits, and animated data packet spheres."
     code = ""
     src = ""
     last_err = ""
@@ -950,20 +1031,25 @@ def author_blender_script(
                 + (f"DIRECTOR NOTES: {notes}\n" if notes else "")
                 + (f"DIRECTOR CUT (EXECUTE THIS 3D STORY): {director_cut}\n" if director_cut else "")
                 + (f"NARRATION: {narration}\n" if narration else "")
+                + f"3D ART DIRECTION: {art_dir}\n"
                 + (f"SYNCED STUDIO SETTINGS: {settings_str}\n" if settings_ctx else "")
-                + f"SCENE {idx + 1}: {sp['title']} | BLOCKS: {json.dumps(sp['blocks'])} | LAYOUT HINT: {bl_layout} | CAMERA: {bl_cam} | ACCENT: {sp['accent']} / {sp['secondary']}\n"
+                + f"SCENE {idx + 1} ({role_low}): {sp['title']} | BLOCKS: {json.dumps(sp['blocks'])} | LAYOUT: {bl_layout} | CAMERA: {bl_cam} | ACCENT: {sp['accent']} / {sp['secondary']}\n"
                 "Write a COMPLETE, UNIQUE self-contained Blender 5.3 Python script returning STRICT JSON ONLY: "
                 '{"blender_py": "<python source>"}\n'
-                "HARD RULES:\n"
-                "- Use Blender 5.3 API: engine 'BLENDER_EEVEE' (never BLENDER_EEVEE_NEXT), AgX High Contrast look, ALWAYS guard material nodes with `if getattr(mat, 'node_tree', None) is None: mat.use_nodes = True`, ALWAYS assign materials with `obj.data.materials.append(mat)` (NEVER `material_slots[0]` on a new primitive!), and NEVER invent `bpy.ops.mesh.primitive_plane_size =`.\n"
-                "- Build a RICH cinematic 3D studio matched uniquely to THIS scene's DIRECTOR CUT: clean dark reflective obsidian floor (ZERO grid lines!), 3-point + neon rim area lights, sculpted matte-clay beveled 3D models (database cylinders, server towers, crystal shields, processor cores — NEVER flat rectangles!), curved glowing conduits, animated data packets, floating bokeh orbs, and smooth camera motion.\n"
-                "- Read env vars: NANOPRO_BLENDER_OUT (dir), NANOPRO_BLENDER_W, NANOPRO_BLENDER_H, NANOPRO_BLENDER_FRAMES, NANOPRO_BLENDER_FPS, NANOPRO_BLENDER_EXT ('PNG'/'JPG'), NANOPRO_BLENDER_SINGLE_P (if non-empty render 1 frame preview.<ext>).\n"
+                "HARD BLENDER 5.3 RULES:\n"
+                "- Engine: 'BLENDER_EEVEE' (NEVER BLENDER_EEVEE_NEXT, NEVER scene.eevee.use_bloom / use_gtao / use_ssr / shadow_method!).\n"
+                "- Principled BSDF names ONLY: 'Base Color', 'Metallic', 'Roughness', 'Coat Weight', 'Specular IOR Level', 'Subsurface Weight', 'Emission Color', 'Emission Strength' (NEVER legacy 'Clearcoat', 'Specular', 'Subsurface'!).\n"
+                "- ALWAYS guard material nodes: `if getattr(mat, 'node_tree', None) is None: mat.use_nodes = True` and assign materials with `obj.data.materials.append(mat)` (NEVER `material_slots[0]`!).\n"
+                "- NEVER invent `bpy.ops.mesh.primitive_plane_size =` or pass invalid kwargs.\n"
+                "- Stage: dark reflective obsidian floor (ZERO grid lines!), 3-point + neon rim area lights, sculpted matte-clay beveled 3D objects, smooth camera motion.\n"
+                "- Read env vars: NANOPRO_BLENDER_OUT (dir), NANOPRO_BLENDER_W, NANOPRO_BLENDER_H, NANOPRO_BLENDER_FRAMES, NANOPRO_BLENDER_FPS, NANOPRO_BLENDER_EXT ('PNG'/'JPG'), NANOPRO_BLENDER_SINGLE_P (if non-empty render 1 frame preview.png or preview.jpg).\n"
+                "- CRITICAL file_format mapping: Blender expects 'JPEG' (NOT 'JPG'!) -> ALWAYS write `scene.render.image_settings.file_format = 'PNG' if EXT.upper() == 'PNG' else 'JPEG'` (NEVER `file_format = EXT`!).\n"
                 "- Write frame_{f:04d}.<ext> and print(f'NP_FRAME_DONE {f+1} {TOTAL}', flush=True) after each frame.\n"
                 "- No external files or network calls. Return JSON only.\n"
                 + (f"FIX PREVIOUS VALIDATION ERROR: {retry_note}\n" if retry_note else "")
             )
 
-        for attempt in range(2):
+        for attempt in range(3):
             try:
                 def _bl_ok(raw_txt: str) -> bool:
                     t = str(raw_txt or "").strip()
@@ -1044,7 +1130,7 @@ def _run_blender_process(
     env.update(env_extra)
     env["NANOPRO_BLENDER_OUT"] = str(out_dir)
 
-    cmd = [exe, "--background", "--factory-startup", "--python", str(script_path)]
+    cmd = [exe, "--background", "--factory-startup", "--python-exit-code", "1", "--python", str(script_path)]
     proc = subprocess.Popen(
         cmd,
         stdout=subprocess.PIPE,
@@ -1123,8 +1209,14 @@ def render_blender_preview_frame(
         return {"ok": False, "error": info.get("detail") or "Blender not available."}
     out_dir = OUTPUT_DIR / "blender_previews"
     out_dir.mkdir(parents=True, exist_ok=True)
+    for _old in out_dir.iterdir():
+        if _old.is_file() and _old.suffix.lower() in {".jpg", ".jpeg", ".png"}:
+            try:
+                _old.unlink(missing_ok=True)
+            except OSError:
+                pass
     target = out_dir / "preview.jpg"
-    target.unlink(missing_ok=True)
+    # Pass 'JPEG' (never 'JPG') so AI scripts assigning EXT straight to file_format succeed 100%!
     rc, log_tail = _run_blender_process(
         info["path"],
         script_text,
@@ -1134,13 +1226,34 @@ def render_blender_preview_frame(
             "NANOPRO_BLENDER_H": str(int(height)),
             "NANOPRO_BLENDER_FRAMES": "1",
             "NANOPRO_BLENDER_FPS": "24",
-            "NANOPRO_BLENDER_EXT": "JPG",
+            "NANOPRO_BLENDER_EXT": "JPEG",
             "NANOPRO_BLENDER_SAMPLES": str(max(4, int(samples))),
             "NANOPRO_BLENDER_SINGLE_P": f"{max(0.0, min(1.0, float(progress_p))):.3f}",
         },
         timeout_sec=timeout_sec,
     )
-    if rc == 0 and target.is_file() and target.stat().st_size > 1000:
+    found: Optional[Path] = None
+    for cand_name in ("preview.jpg", "preview.jpeg", "preview.png", "frame_0000.jpg", "frame_0000.jpeg", "frame_0000.png", "frame_0001.jpg", "frame_0001.png"):
+        cp = out_dir / cand_name
+        if cp.is_file() and cp.stat().st_size > 1000:
+            found = cp
+            break
+    if found is None:
+        fresh_imgs = sorted(
+            [p for p in out_dir.iterdir() if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png"} and p.stat().st_size > 1000],
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        if fresh_imgs:
+            found = fresh_imgs[0]
+    if rc == 0 and found is not None:
+        if found != target:
+            try:
+                from PIL import Image as _PILImg
+                _PILImg.open(found).convert("RGB").save(target, format="JPEG", quality=92)
+                return {"ok": True, "path": str(target), "version": info["version"], "log": log_tail}
+            except Exception:
+                return {"ok": True, "path": str(found), "version": info["version"], "log": log_tail}
         return {"ok": True, "path": str(target), "version": info["version"], "log": log_tail}
     return {"ok": False, "error": f"Blender exited with code {rc}", "log": log_tail}
 

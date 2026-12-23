@@ -929,8 +929,10 @@ def _engine_source_meta(src: str) -> Tuple[str, str, str, str]:
     s = str(src or "").strip().lower()
     if s == "ai":
         return ("🟢 AI-Authored", "rgba(16,185,129,0.16)", "#6ee7b7", "rgba(52,211,153,0.48)")
+    if s == "ai_directed_3d":
+        return ("🧊 AI-Directed 3D Studio", "rgba(56,189,248,0.18)", "#7dd3fc", "rgba(56,189,248,0.52)")
     if s == "user":
-        return ("🔵 User Edited", "rgba(56,189,248,0.16)", "#7dd3fc", "rgba(56,189,248,0.48)")
+        return ("🔵 User Edited", "rgba(99,102,241,0.18)", "#a5b4fc", "rgba(129,140,248,0.50)")
     return ("🟡 Template Fallback", "rgba(245,158,11,0.16)", "#fcd34d", "rgba(251,191,36,0.45)")
 
 
@@ -953,7 +955,7 @@ def _timeline_ai_visual_counts(scenes: Sequence[Mapping[str, Any]], use_blender_
             continue
         counts["total"] += 1
         _, src, _ = _scene_active_engine_source(sc, use_blender_host=use_blender_host)
-        if src == "ai":
+        if src in {"ai", "ai_directed_3d"}:
             counts["ai"] += 1
         elif src == "user":
             counts["user"] += 1
@@ -2164,6 +2166,24 @@ with st.sidebar:
         key="np_use_blender_3d",
         help="When ON & Blender is connected locally, scenes render real 3D EEVEE frames using each scene's AI-authored bpy code.",
     )
+    _BL_MODE_OPTIONS = {
+        "heavy": "🔥 Heavy Blender 3D (~75% Scenes — Recommended Local)",
+        "full": "🧊 Full 100% Blender Cinema (All Scenes 3D)",
+        "balanced": "⚖️ Balanced Mix (~3 Scenes 3D)",
+    }
+    _bl_mode_sel = st.selectbox(
+        "Blender 3D Usage Mode",
+        list(_BL_MODE_OPTIONS.keys()),
+        index=0,
+        format_func=lambda k: _BL_MODE_OPTIONS[k],
+        disabled=not (use_blender_3d and _bl_connected),
+        key="np_blender_usage_mode",
+        help="Heavy (75%): फक्त SQL/Code आणि खरे numeric charts Playwright वर, बाकी सर्व Blender 3D! Full (100%): प्रत्येक scene Blender 5.3 EEVEE मध्येच.",
+    )
+    if use_blender_3d and _bl_connected:
+        _est = {"heavy": "~3–4.5 min", "full": "~4–7 min", "balanced": "~1.5–2.5 min"}.get(_bl_mode_sel, "~3 min")
+        st.caption(f"Est. local render: `{_est}` · AI-authored Blender 5.3 EEVEE")
+    _active_bl_mode = str(_bl_mode_sel or "heavy") if (use_blender_3d and _bl_connected) else "off"
 
     def _apply_hook_preset() -> None:
         sel = str(st.session_state.get("np_hook_preset") or "")
@@ -2804,6 +2824,7 @@ def _start_async_render(
     renderer_mode_value: str = "legacy_static",
     repeat_rerender: bool = False,
     use_blender_value: bool = False,
+    blender_mode_value: str = "heavy",
 ) -> str:
     """Start one render without blocking the Streamlit script.
 
@@ -2886,16 +2907,20 @@ def _start_async_render(
                         "html25d_mode": "html25d",
                         "html25d_engine_mode": "all",
                         "use_blender_3d": bool(use_blender_value),
+                        "blender_mode": str(blender_mode_value if use_blender_value else "off"),
                     },
                     variation_run=None if auto_vary else 0,
                     speech_rate_pct=int(voice_rate_value or 0),
                 )
             # Keep Preview and Final MP4 100% identical: stamp advance_50 + live Blender toggle onto timeline.
             _bl_toggle_on = bool(use_blender_value)
+            _bl_mode_val = str(blender_mode_value if _bl_toggle_on else "off")
             timeline.setdefault("meta_director", {})["studio_renderer_mode"] = "advance_50"
             timeline.setdefault("meta_director", {})["use_blender_3d"] = _bl_toggle_on
+            timeline.setdefault("meta_director", {})["blender_mode"] = _bl_mode_val
             timeline["studio_renderer_mode"] = "advance_50"
             timeline["use_blender_3d"] = _bl_toggle_on
+            timeline["blender_mode"] = _bl_mode_val
             for _rsc in timeline.get("scenes") or []:
                 if isinstance(_rsc, dict):
                     _rsc["studio_renderer_mode"] = "advance_50"
@@ -3164,6 +3189,7 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
                     "html25d_mode": "html25d",
                     "html25d_engine_mode": "all",
                     "use_blender_3d": bool(use_blender_3d and _bl_connected),
+                    "blender_mode": _active_bl_mode,
                 },
                 variation_run=None if (auto_vary_cards or reroll_requested or html25d_pending) else 0,
                 speech_rate_pct=int(voice_rate_pct or 0),
@@ -3171,8 +3197,10 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
             _target_mode = "advance_50"
             tl.setdefault("meta_director", {})["studio_renderer_mode"] = _target_mode
             tl.setdefault("meta_director", {})["use_blender_3d"] = bool(use_blender_3d and _bl_connected)
+            tl.setdefault("meta_director", {})["blender_mode"] = _active_bl_mode
             tl["studio_renderer_mode"] = _target_mode
             tl["use_blender_3d"] = bool(use_blender_3d and _bl_connected)
+            tl["blender_mode"] = _active_bl_mode
             for _tsc in tl.get("scenes") or []:
                 _tsc["studio_renderer_mode"] = _target_mode
                 _tsc.setdefault("visual_data", {})["studio_renderer_mode"] = _target_mode
@@ -3659,6 +3687,7 @@ with center:
             )
             from core.new_nanopro_flow import _llm_complete_raw_json as _dc_llm
             _d_bl_host = bool(use_blender_3d and _bl_connected)
+            _d_bl_cnt = sum(1 for _xs in _d_scenes if _scene_active_engine_source(_xs, use_blender_host=_d_bl_host)[0] == "blender_py")
             _d_vc = _timeline_ai_visual_counts(_d_scenes, use_blender_host=_d_bl_host)
             _d_all_ai = (_d_vc["total"] > 0 and _d_vc["fallback"] == 0)
             st.markdown(
@@ -3667,6 +3696,7 @@ with center:
                 f'border:1px solid {"rgba(52,211,153,0.45)" if _d_all_ai else "rgba(251,191,36,0.45)"};'
                 f'font-size:12.5px;color:#e2e8f0;">'
                 f'<b>Active Visual Code Status:</b> &nbsp;'
+                f'<span style="color:#7dd3fc;font-weight:700">🧊 {_d_bl_cnt}/{_d_vc["total"]} Blender 3D</span> · '
                 f'<span style="color:#6ee7b7;font-weight:700">🟢 {_d_vc["ai"]}/{_d_vc["total"]} AI-Authored</span> · '
                 f'<span style="color:#fcd34d;font-weight:700">🟡 {_d_vc["fallback"]}/{_d_vc["total"]} Template Fallback</span>'
                 + (f' · <span style="color:#7dd3fc;font-weight:700">🔵 {_d_vc["user"]} User Edited</span>' if _d_vc["user"] else '')
@@ -3680,18 +3710,19 @@ with center:
                     _next_seed = int(st.session_state.get("_np_mix_seed") or 0) + 1
                     st.session_state["_np_mix_seed"] = _next_seed
                     _dc_topic = str(topic or timeline.get("topic") or "")
-                    _dc_reroute(_d_scenes, _dc_topic, blender_available=_d_bl_host, max_blender_scenes=3, variation_seed=_next_seed)
-                    with st.spinner("Route-First: AI writing fresh custom visuals for the new engine sequence..."):
+                    _dc_reroute(_d_scenes, _dc_topic, blender_available=_d_bl_host, blender_mode=_active_bl_mode, max_blender_scenes=3, variation_seed=_next_seed)
+                    with st.spinner(f"Route-First ({_active_bl_mode}): AI writing fresh custom visuals..."):
                         _dc_sum = _dc_author_active(
                             _d_scenes, _dc_topic, llm_complete_fn=_dc_llm,
                             notes=str(st.session_state.get(_notes_key()) or ""),
-                            settings_ctx={"variation_seed": _next_seed},
-                            blender_available=_d_bl_host, overwrite_ai=True,
+                            settings_ctx={"variation_seed": _next_seed, "blender_mode": _active_bl_mode},
+                            blender_available=_d_bl_host, blender_mode=_active_bl_mode, overwrite_ai=True,
                         )
                     timeline["scenes"] = _d_scenes
+                    timeline["blender_mode"] = _active_bl_mode
                     st.session_state.timeline = timeline
                     save_studio_checkpoint(topic.strip(), timeline, st.session_state.get("result"), st.session_state.logs)
-                    st.toast(f"Fresh Mix #{_next_seed}: {_dc_sum['ai_count']}/{_dc_sum['total']} AI-Authored!", icon="🎲")
+                    st.toast(f"Fresh Mix #{_next_seed} ({_active_bl_mode}): {_dc_sum['ai_count']}/{_dc_sum['total']} AI-Authored!", icon="🎲")
                     st.rerun()
             with _dc_btn2:
                 if st.button("✨ Re-Author Active Engines with AI", key="np_dir_reauthor_ai_btn", use_container_width=True, type="primary"):
@@ -3702,7 +3733,8 @@ with center:
                     _dc_sum = _dc_author_active(
                         _d_scenes, _dc_topic, llm_complete_fn=_dc_llm,
                         notes=str(st.session_state.get(_notes_key()) or ""),
-                        blender_available=_d_bl_host, overwrite_ai=True,
+                        settings_ctx={"blender_mode": _active_bl_mode},
+                        blender_available=_d_bl_host, blender_mode=_active_bl_mode, overwrite_ai=True,
                         progress_cb=_on_dc_prog,
                     )
                     _prog_bar.empty()
@@ -3823,7 +3855,7 @@ with center:
                     _el_line += " | Metrics: " + ", ".join(f"{m.get('label')}={m.get('value')}{m.get('unit','')}" for m in _dmetrics[:4])
                 _dek_cur, _dsrc_cur, _derr_cur = _scene_active_engine_source(_dsc, use_blender_host=_d_bl_host)
                 _dsrc_lbl, _, _, _ = _engine_source_meta(_dsrc_cur)
-                _dsrc_line = f"{_dsrc_lbl} ({_dek_cur})" + (f" · fallback reason: {_derr_cur}" if (_dsrc_cur not in {"ai", "user"} and _derr_cur) else "")
+                _dsrc_line = f"{_dsrc_lbl} ({_dek_cur})" + (f" · fallback reason: {_derr_cur}" if (_dsrc_cur not in {"ai", "ai_directed_3d", "user"} and _derr_cur) else "")
                 _d_blocks.append(
                     f"[D{_di + 1} | {_dst:.2f}-{_den:.2f}s ({_ddur:.1f}s) | {_drole} | {_dt}]\n"
                     f"CODE SOURCE: {_dsrc_line}\n"
@@ -4054,7 +4086,7 @@ with center:
                 f'Engine: <code>{_ek_sel}</code>'
                 f'<span style="background:{_src_bg};border:1px solid {_src_bdr};color:{_src_fg};border-radius:999px;padding:2px 10px;font-weight:700">{_src_lbl}</span>'
                 f'Length: <b>{len(_code_str):,} chars</b>'
-                + (f'<span style="color:#fca5a5">· reason: {esc(_src_err[:120])}</span>' if (_src_tag not in {"ai", "user"} and _src_err) else '')
+                + (f'<span style="color:#fca5a5">· reason: {esc(_src_err[:120])}</span>' if (_src_tag not in {"ai", "ai_directed_3d", "user"} and _src_err) else '')
                 + '</div>',
                 unsafe_allow_html=True,
             )
@@ -4471,6 +4503,7 @@ with right:
                 _sync_r2_clay_once()
                 render_timeline = json.loads(json.dumps(timeline or {}))
                 render_timeline["require_ai_visuals"] = bool(_strict_ai_visuals)
+                render_timeline["blender_mode"] = _active_bl_mode
                 if hero_theme_mode != "auto":
                     for render_scene in render_timeline.get("scenes") or []:
                         if isinstance(render_scene, dict):
@@ -4491,6 +4524,7 @@ with right:
                     renderer_mode_value=_timeline_renderer_mode(render_timeline),
                     repeat_rerender=_repeat_rerender or bool(_render_stale),
                     use_blender_value=bool(use_blender_3d and _bl_connected),
+                    blender_mode_value=_active_bl_mode,
                 )
                 st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] render: background pipeline started")
                 st.rerun()

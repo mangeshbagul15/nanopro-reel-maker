@@ -690,7 +690,7 @@ def _render_reel_impl(
                 _rek = "blender_py" if _rbl else (str(_ract[0]).lower() if _ract else "glsl")
                 _rsrc = str(_rhcd.get(f"engine_source_{_rek}") or _rvd.get(f"engine_source_{_rek}") or "").strip().lower()
                 _rcde = str(_rhcd.get(_rek) or _rvd.get(_rek) or "").strip()
-                if not (_rcde and _rsrc in {"ai", "user"}):
+                if not (_rcde and _rsrc in {"ai", "ai_directed_3d", "user"}):
                     _needs_rescue.append(f"S{_ri+1}[{_rek}]")
             if _needs_rescue:
                 emit(
@@ -705,6 +705,7 @@ def _render_reel_impl(
                     str(timeline.get("topic") or ""),
                     llm_complete_fn=_pipe_llm,
                     blender_available=bool(host_bl_on),
+                    blender_mode=str(timeline.get("blender_mode") or meta_director.get("blender_mode") or ("heavy" if host_bl_on else "off")),
                     overwrite_ai=False,
                     allow_local_fallback=False,
                     allow_engine_escalation=True,

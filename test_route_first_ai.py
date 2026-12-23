@@ -190,7 +190,7 @@ def test_blender_author_includes_director_cut_and_retries_once():
             )
         })
 
-    code, src = author_blender_script(sc, "AES-256 Vault", llm_complete_fn=fake_bl_llm, idx=0)
+    code, src = author_blender_script(sc, "AES-256 Vault", llm_complete_fn=fake_bl_llm, idx=0, allow_raw_ai_bpy=True)
     assert len(calls) == 2
     assert src == "ai"
     assert "custom ai vault 3d" in code
@@ -297,4 +297,73 @@ def test_pipeline_strict_ai_guard_blocks_template_into_mp4():
             assert "Strict 100% AI Visuals blocked template fallback" in str(exc)
     finally:
         _nf._llm_complete_raw_json = orig_llm
+
+
+def test_blender_heavy_mode_routes_75pct_or_more_and_keeps_code_and_metrics():
+    scenes = [
+        {"role": "hook", "title": "Prod Outage", "narration": "Outage hit."},
+        {"role": "content", "title": "Architecture Flow", "narration": "Data flows through warehouse."},
+        {"role": "content", "title": "SQL Query Fix", "narration": "Run UNDROP SQL query.", "visual_data": {"code_line": "UNDROP TABLE orders;"}},
+        {"role": "content", "title": "Latency Benchmark", "narration": "Before vs after", "visual_data": {"metrics": [{"label": "Before", "value": 900, "unit": "ms"}, {"label": "After", "value": 110, "unit": "ms"}]}},
+        {"role": "content", "title": "Security Shield", "narration": "Encrypt PII with AES-256."},
+        {"role": "content", "title": "Governance Audit", "narration": "RBAC and audit trail."},
+        {"role": "content", "title": "Monitoring Alerts", "narration": "Real-time anomaly alerts."},
+        {"role": "summary", "title": "Golden Checklist", "narration": "Final recap rules."},
+    ]
+    res = apply_auto_mix_routing(scenes, "Warehouse Security", blender_available=True, blender_mode="heavy")
+    assert res["blender_mode"] == "heavy"
+    assert res["blender_scenes"] == 6, f"Expected 6/8 (75%) Blender scenes, got {res['blender_scenes']}"
+    assert scenes[2]["html_card_data"]["active_engines"][0] in ("hljs", "typed")
+    assert scenes[3]["html_card_data"]["active_engines"][0] in ("echarts", "d3", "chartjs", "plotly", "tremor", "oplot")
+    assert scenes[0]["html_card_data"]["active_engines"] == ["blender_py"]
+    assert scenes[7]["html_card_data"]["active_engines"] == ["blender_py"]
+
+
+def test_blender_full_mode_routes_100pct_with_distinct_adjacent_layouts():
+    scenes = [{"role": "hook" if i == 0 else ("summary" if i == 7 else "content"), "title": f"Step {i+1}", "narration": f"Detail {i+1}"} for i in range(8)]
+    res = apply_auto_mix_routing(scenes, "Kafka Architecture", blender_available=True, blender_mode="full")
+    assert res["blender_scenes"] == 8
+    layouts = [s["blender_layout"] for s in scenes]
+    for i in range(len(layouts) - 1):
+        assert layouts[i] != layouts[i + 1], f"Adjacent duplicate Blender layout at {i}: {layouts}"
+
+
+def test_blender_validator_blocks_removed_blender53_apis():
+    pad = "# line\n" * 40
+    for bad_snippet in (
+        "scene.eevee.use_bloom = True",
+        "scene.eevee.shadow_method = 'ESM'",
+        "bsdf.inputs['Clearcoat'].default_value = 0.2",
+        "bsdf.inputs['Specular'].default_value = 0.5",
+        "bsdf.inputs['Subsurface'].default_value = 0.1",
+    ):
+        ok, _ = _validate_blender_script_reason(f"import bpy\n# render\n{bad_snippet}\n{pad}")
+        assert not ok, f"Validator failed to block removed API: {bad_snippet}"
+
+
+def test_blender_default_is_ai_directed_3d_studio():
+    sc = {
+        "role": "content",
+        "title": "Snowflake Time Travel",
+        "narration": "Recover dropped table instantly.",
+        "visual_data": {"title": "Snowflake Time Travel", "blocks": ["A", "B", "C", "D"]},
+        "html_card_data": {},
+    }
+
+    def fake_dir(prompt, temperature=0.45):
+        return json.dumps({
+            "blender_layout": "vs_split_3d",
+            "blender_camera": "whip_pan",
+            "accent": "#10b981",
+            "secondary": "#f59e0b",
+            "blocks": ["Time Travel", "90 Days", "Fail-safe", "7 Days"],
+        })
+
+    code, src = author_blender_script(sc, "Snowflake Recovery", llm_complete_fn=fake_dir, idx=2)
+    assert src == "ai_directed_3d"
+    assert sc["blender_layout"] == "vs_split_3d"
+    assert sc["blender_camera"] == "whip_pan"
+    assert "Time Travel" in code and "vs_split_3d" in code and "whip_pan" in code
+
+
 
