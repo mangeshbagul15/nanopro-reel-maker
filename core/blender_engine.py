@@ -96,7 +96,7 @@ def detect_blender(force_refresh: bool = False) -> Dict[str, Any]:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True,
-                timeout=8,
+                timeout=20,
             )
             out = (proc.stdout or "") + "\n" + (proc.stderr or "")
             if proc.returncode == 0 and "Blender" in out:

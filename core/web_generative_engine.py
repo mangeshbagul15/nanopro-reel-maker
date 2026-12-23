@@ -1542,10 +1542,10 @@ def _wrap_custom_html(
         "-webkit-mask-image:linear-gradient(to top,rgba(0,0,0,0.65),transparent 85%);}"
         "[data-nanopro-fit]{z-index:2!important;background:transparent!important;pointer-events:none!important;}"
         "[data-nanopro-fit]>*{background:transparent!important;}"
-        "html body .scene{position:relative!important;z-index:3!important;justify-content:center!important;align-items:center!important;text-align:center!important;padding:88px 48px 340px!important;gap:20px!important;pointer-events:none!important;}"
-        "html body .title{font-size:clamp(42px,5.6vw,68px)!important;line-height:1.12!important;margin:0!important;text-shadow:0 6px 32px rgba(56,189,248,0.35)!important;padding-bottom:14px!important;border-bottom:3px solid rgba(56,189,248,0.55)!important;}"
-        "html body .visual-stage{position:relative!important;z-index:3!important;display:flex!important;flex-direction:column!important;width:100%!important;}"
-        "html body .glow{opacity:.42!important;}"
+        "html body .scene{position:absolute!important;inset:0!important;z-index:3!important;justify-content:flex-start!important;align-items:center!important;text-align:center!important;padding:128px 64px 460px!important;gap:0!important;pointer-events:none!important;}"
+        "html body .title{font-size:clamp(42px,5.6vw,68px)!important;line-height:1.10!important;margin:0!important;text-shadow:0 6px 32px rgba(56,189,248,0.35)!important;padding-bottom:18px!important;border-bottom:3px solid rgba(56,189,248,0.55)!important;}"
+        "html body .visual-stage,html body .code-panel,html body .flow-nodes,html body .tl-steps,html body .cmp-grid,html body .mt-grid,[data-nanopro-svg],[data-nanopro-lottie-host]{display:none!important;}"
+        "html body .glow{opacity:.35!important;}"
         if engine_markup else ""
     )
     responsive_css = f"""
@@ -1971,16 +1971,26 @@ def render_web_generative_frames(
         if isinstance(_active_raw, (list, tuple, set)) and len(_active_raw) > 0
         else None
     )
+    # Enforce AT MOST 1 active full-stage JS engine per scene inside rendered MP4
+    # frames so two full-screen engines NEVER pile on top of each other.
+    _mounted_engine_chosen = False
     if _active_set is not None:
-        if "canvas" not in _active_set:
+        _picked_core = ""
+        for _ck in ("three", "gsap", "rive", "canvas"):
+            _cv = {"three": card_three, "gsap": card_motion, "rive": card_rive, "canvas": card_canvas}[_ck]
+            if _ck in _active_set and _cv and not _picked_core:
+                _picked_core = _ck
+        if _picked_core != "canvas":
             card_canvas = ""
-        if "three" not in _active_set:
+        if _picked_core != "three":
             card_three = ""
-        if "gsap" not in _active_set:
+        if _picked_core != "gsap":
             card_motion = ""
-        if "rive" not in _active_set:
+        if _picked_core != "rive":
             card_rive = ""
             card_rive_url = ""
+        if _picked_core:
+            _mounted_engine_chosen = True
     extra_codes: Dict[str, str] = {}
     for _key in _EXTRA_ENGINE_SPECS:
         _val = str(card_data.get(_key) or visual_data.get(_key) or "").strip()
@@ -1988,6 +1998,10 @@ def render_web_generative_frames(
             _val = ""
         if _active_set is not None and _key not in _active_set:
             _val = ""
+        if _val and _mounted_engine_chosen:
+            _val = ""
+        elif _val:
+            _mounted_engine_chosen = True
         extra_codes[_key] = _val
     needs_webgl = bool(card_three or card_motion or card_rive) or any(
         extra_codes[_k] for _k in _EXTRA_ENGINE_SPECS if _EXTRA_ENGINE_SPECS[_k].get("webgl")

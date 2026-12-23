@@ -188,9 +188,56 @@ def _scene_ctx(scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> Dict[
             if _sb not in _sk_bases:
                 _sk_bases.add(_sb)
                 sk_keys.append(sk)
-    for _, si, sk in _TECH_ICON_MAP:
+    # Domain-matched fallback icon sets so different topics NEVER show the same 6 logos!
+    # Word-boundary regex avoids false substring matches (e.g. "ai" inside "trail").
+    if re.search(r"\b(security|pii|encrypt|aes|rbi|audit|compliance|iam|rbac|auth|vault)\b", probe):
+        _dom_si = ["letsencrypt", "cloudflare", "vault", "okta", "linux", "postgresql"]
+        _dom_sk = ["Linux-Dark", "Cloudflare-Dark", "PostgreSQL-Dark", "AWS-Dark", "Docker", "Nginx"]
+        stack_badge = "SECURITY & AUDIT CONTROLS"
+        stack_cta = "🔒 PROTECT PII DATA →"
+        code_fname = "security_policy.sql"
+        code_lang = "sql"
+        code_badge = "COMPLIANCE POLICY · SQL"
+        accent, secondary, accent3 = "#10b981", "#f59e0b", "#38bdf8"
+    elif re.search(r"\b(rag|ai|llm|vector|ml|agent|openai|prompt|embedding)\b", probe):
+        _dom_si = ["openai", "huggingface", "pytorch", "langchain", "python", "fastapi"]
+        _dom_sk = ["PyTorch-Dark", "Python-Dark", "FastAPI", "Docker", "Kubernetes", "Redis-Dark"]
+        stack_badge = "AI & RAG STACK · VERIFIED"
+        stack_cta = "⚡ DEPLOY AI WORKFLOW →"
+        code_fname = "rag_agent.py"
+        code_lang = "python"
+        code_badge = "LIVE AI PIPELINE · PYTHON"
+        accent, secondary, accent3 = "#a855f7", "#ec4899", "#38bdf8"
+    elif re.search(r"\b(kubernetes|k8s|docker|devops|helm|terraform|deploy)\b", probe):
+        _dom_si = ["kubernetes", "docker", "terraform", "githubactions", "prometheus", "grafana"]
+        _dom_sk = ["Kubernetes", "Docker", "Terraform-Dark", "GithubActions-Dark", "Prometheus", "Grafana-Dark"]
+        stack_badge = "CLOUD-NATIVE DEVOPS STACK"
+        stack_cta = "🚀 SCALE CLUSTER →"
+        code_fname = "deployment.yaml"
+        code_lang = "yaml"
+        code_badge = "LIVE MANIFEST · K8S YAML"
+        accent, secondary, accent3 = "#f59e0b", "#38bdf8", "#a855f7"
+    elif re.search(r"\b(sql|where|having|join|index|postgres|mysql|query)\b", probe):
+        _dom_si = ["postgresql", "mysql", "duckdb", "snowflake", "databricks", "sqlite"]
+        _dom_sk = ["PostgreSQL-Dark", "MySQL-Dark", "SQLite", "Python-Dark", "Docker", "Git"]
+        stack_badge = "SQL & QUERY ENGINE STACK"
+        stack_cta = "📊 MASTER SQL QUERIES →"
+        code_fname = "query_optimize.sql"
+        code_lang = "sql"
+        code_badge = "QUERY EXECUTION · SQL"
+        accent, secondary, accent3 = "#f43f5e", "#10b981", "#fbbf24"
+    else:
+        _dom_si = ["apachekafka", "apachespark", "snowflake", "apacheairflow", "python", "postgresql"]
+        _dom_sk = ["Kafka", "Python-Dark", "PostgreSQL-Dark", "Docker", "AWS-Dark", "Git"]
+        stack_badge = "DATA ENGINEERING STACK"
+        stack_cta = "⚡ BUILD PIPELINE →"
+        code_fname = "pipeline_stream.py"
+        code_lang = "python"
+        code_badge = "LIVE CODE · 2.5D IDE"
+    for si in _dom_si:
         if len(si_slugs) < 6 and si not in si_slugs:
             si_slugs.append(si)
+    for sk in _dom_sk:
         _sb = sk.split("-")[0].lower()
         if len(sk_keys) < 6 and _sb not in _sk_bases:
             _sk_bases.add(_sb)
@@ -208,6 +255,11 @@ def _scene_ctx(scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> Dict[
         "accent3": accent3,
         "si_slugs": si_slugs[:6],
         "sk_keys": sk_keys[:6],
+        "stack_badge": stack_badge,
+        "stack_cta": stack_cta,
+        "code_fname": code_fname,
+        "code_lang": code_lang,
+        "code_badge": code_badge,
         "idx": idx,
     }
 
@@ -896,7 +948,7 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     stage.style.cssText = 'position:absolute;left:5%;right:5%;top:19%;bottom:21%;display:flex;flex-direction:column;justify-content:center;gap:clamp(18px,3vh,32px);transform:perspective(1400px) rotateX(4deg);';
     var badge = document.createElement('div');
     badge.style.cssText = 'align-self:center;padding:clamp(7px,1.2vw,12px) clamp(16px,3vw,28px);border-radius:999px;background:rgba(56,189,248,0.14);border:1.5px solid rgba(56,189,248,0.55);color:#7dd3fc;font:800 clamp(11px,1.9vw,19px) Inter,sans-serif;letter-spacing:2.5px;text-transform:uppercase;box-shadow:0 0 28px rgba(56,189,248,0.28);';
-    badge.textContent = 'PRODUCTION TECH STACK · VERIFIED';
+    badge.textContent = {j(c['stack_badge'])};
     stage.appendChild(badge);
     var grid = document.createElement('div');
     grid.style.cssText = 'position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(12px,2vw,22px);padding:clamp(16px,2.5vw,28px);border-radius:28px;background:linear-gradient(155deg,rgba(15,23,42,0.88),rgba(7,11,22,0.92));border:1.5px solid rgba(148,163,184,0.28);box-shadow:0 28px 80px rgba(0,0,0,0.65),inset 0 1px 0 rgba(255,255,255,0.14),0 0 60px ' + {acc_j} + '22;backdrop-filter:blur(18px);';
@@ -925,7 +977,7 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     stage.appendChild(row);
     hub = document.createElement('div');
     hub.style.cssText = 'align-self:center;padding:clamp(10px,1.7vw,18px) clamp(22px,4vw,44px);border-radius:999px;background:linear-gradient(90deg,' + {acc_j} + ',' + {sec_j} + ');color:#04070f;font:900 clamp(13px,2.2vw,24px) Inter,sans-serif;letter-spacing:1px;box-shadow:0 0 38px ' + {acc_j} + '66;';
-    hub.textContent = '⚡ SAVE FOR INTERVIEW PREP →';
+    hub.textContent = {j(c['stack_cta'])};
     stage.appendChild(hub);
     host.appendChild(stage);
   }};
@@ -1455,7 +1507,7 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     stage.style.cssText = 'position:absolute;left:5%;right:5%;top:19%;bottom:21%;display:flex;flex-direction:column;justify-content:center;gap:clamp(16px,2.6vh,28px);transform:perspective(1400px) rotateX(4deg) rotateY(-2deg);';
     var badge = document.createElement('div');
     badge.style.cssText = 'align-self:center;padding:clamp(7px,1.2vw,12px) clamp(16px,3vw,28px);border-radius:999px;background:rgba(168,85,247,0.16);border:1.5px solid rgba(168,85,247,0.6);color:#d8b4fe;font:800 clamp(11px,1.9vw,19px) Inter,sans-serif;letter-spacing:2.4px;text-transform:uppercase;box-shadow:0 0 28px rgba(168,85,247,0.3);';
-    badge.textContent = 'LIVE CODE EXECUTION · 2.5D IDE';
+    badge.textContent = {j(c['code_badge'])};
     stage.appendChild(badge);
     var win = document.createElement('div');
     win.style.cssText = 'border-radius:26px;background:linear-gradient(160deg,rgba(13,17,28,0.97),rgba(8,12,22,0.98));border:2px solid ' + {acc_j} + '88;box-shadow:0 32px 86px rgba(0,0,0,0.75),0 0 65px ' + {acc_j} + '26,inset 0 1px 0 rgba(255,255,255,0.14);overflow:hidden;';
@@ -1465,7 +1517,7 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
       + '<span style="width:14px;height:14px;border-radius:50%;background:#ef4444;box-shadow:0 0 8px #ef4444"></span>'
       + '<span style="width:14px;height:14px;border-radius:50%;background:#facc15;box-shadow:0 0 8px #facc15"></span>'
       + '<span style="width:14px;height:14px;border-radius:50%;background:#34d399;box-shadow:0 0 8px #34d399"></span>'
-      + '<span style="margin-left:10px;color:#cbd5e1;font:700 clamp(12px,2vw,20px) monospace">pipeline_transform.py</span></div>'
+      + '<span style="margin-left:10px;color:#cbd5e1;font:700 clamp(12px,2vw,20px) monospace">{c['code_fname']}</span></div>'
       + '<span style="padding:5px 14px;border-radius:999px;background:rgba(16,185,129,0.2);border:1px solid #34d399;color:#6ee7b7;font:800 clamp(10px,1.6vw,16px) Inter,sans-serif">● RUNNING</span>';
     win.appendChild(bar);
     var body = document.createElement('div');
@@ -1477,7 +1529,7 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
       num.style.cssText = 'color:#64748b;min-width:28px;text-align:right;user-select:none;font-weight:700;';
       num.textContent = String(i + 1).padStart(2, '0');
       var codeEl = document.createElement('code');
-      codeEl.className = 'language-python';
+      codeEl.className = 'language-{c["code_lang"]}';
       codeEl.style.cssText = 'background:transparent;padding:0;white-space:pre-wrap;word-break:break-word;flex:1;';
       codeEl.textContent = ln;
       if (window.hljs && hljs.highlightElement) hljs.highlightElement(codeEl);
@@ -1896,7 +1948,9 @@ def apply_auto_mix_routing(
             else:
                 chosen = ["mermaid" if idx % 2 == 0 else "flow"]
         else:
-            chosen = [select_recommended_engines(sc, topic, idx, count=1)[0]]
+            rec_pool = select_recommended_engines(sc, topic, idx, count=10)
+            used_now = {a["active_engines"][0] for a in assignments if a.get("active_engines")}
+            chosen = [next((k for k in rec_pool if k not in used_now), rec_pool[0])]
 
         # Ensure starter code exists for every chosen browser JS engine so the MP4 & tab always have code.
         for ek in chosen:
