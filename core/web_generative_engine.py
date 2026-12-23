@@ -1507,6 +1507,9 @@ def _wrap_custom_html(
     rive_code: Any = "",
     rive_url: Any = "",
     extra_codes: Optional[Dict[str, Any]] = None,
+    mood_profile: Optional[Dict[str, Any]] = None,
+    motion_curve: Optional[Dict[str, Any]] = None,
+    word_triggers: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     txt = str(raw_html or "").strip()
     sub_safe = 470 if height >= 1600 else (180 if height >= 1000 else 130)
@@ -1545,10 +1548,57 @@ def _wrap_custom_html(
         + f"{_extra_svg}{{width:100%!important;height:100%!important;}}"
         + _icon_svg_clamp
     )
+    _mood = mood_profile if isinstance(mood_profile, dict) else {}
+    _m_acc = str(_mood.get("accent") or "#38bdf8")
+    _m_sec = str(_mood.get("secondary") or "#a855f7")
+    _m_fw = int(_mood.get("font_weight") or 900)
+    _m_ls = str(_mood.get("letter_spacing") or "-0.02em")
+    _m_name = str(_mood.get("name") or "")
+    _curve = motion_curve if isinstance(motion_curve, dict) else {"name": "fluid_bezier", "bezier": "cubic-bezier(0.22,1,0.36,1)", "stagger": 0.12, "overshoot": 0.0}
+    _triggers = word_triggers if isinstance(word_triggers, list) else []
+    _pure_motion_runtime = (
+        "<script data-nanopro-pure-motion>"
+        f"window.__npMotionCurve={json.dumps(_curve)};"
+        f"window.__npMood={json.dumps(_mood)};"
+        f"window.__npWordTriggers={json.dumps(_triggers)};"
+        "window.__npEase=function(t){t=Math.max(0,Math.min(1,Number(t)||0));"
+        "var c=window.__npMotionCurve||{};"
+        "if(c.name==='spring_snap'){var s=1.70158*(1+(c.overshoot||0.14)*2);return 1+(--t)*t*((s+1)*t+s);}"
+        "if(c.name==='crisp_step'){return t===1?1:1-Math.pow(2,-10*t);}"
+        "if(c.name==='settle_glide'){return t<0.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}"
+        "return 1-Math.pow(1-t,3);};"
+        "window.__npDrawPath=function(el,p,s,e){if(!el||!el.getTotalLength)return;"
+        "var len=el.__npLen||(el.__npLen=el.getTotalLength());"
+        "var sp=s==null?0:s,ep=e==null?1:e;"
+        "var k=Math.max(0,Math.min(1,(p-sp)/Math.max(0.01,ep-sp)));"
+        "el.style.strokeDasharray=String(len);"
+        "el.style.strokeDashoffset=String(len*(1-window.__npEase(k)));};"
+        "window.__npWordPulse=function(p,curWord){"
+        "var list=window.__npWordTriggers||[];"
+        "var active=null;"
+        "for(var i=0;i<list.length;i++){var tr=list[i];"
+        "if((curWord&&curWord.toLowerCase().indexOf(String(tr.word||'').toLowerCase())>=0)||Math.abs(p-Number(tr.p||0))<0.11){active=tr;break;}}"
+        "var pill=document.getElementById('np-word-pulse-pill');"
+        "var acc=(window.__npMood&&window.__npMood.accent)||'#38bdf8';"
+        "if(!pill&&document.body&&list.length){pill=document.createElement('div');pill.id='np-word-pulse-pill';"
+        "pill.style.cssText='position:fixed;left:50%;bottom:21.2%;transform:translateX(-50%);z-index:9;padding:6px 18px;border-radius:999px;font:800 clamp(12px,2vw,20px) Inter,sans-serif;letter-spacing:1.6px;text-transform:uppercase;pointer-events:none;background:rgba(7,11,22,0.92);border:2px solid '+acc+';color:#f8fafc;box-shadow:0 0 26px '+acc+'66;opacity:0;';document.body.appendChild(pill);}"
+        "if(pill){if(active){pill.textContent='⚡ '+String(active.word||'').toUpperCase();pill.style.opacity='1';pill.style.transform='translateX(-50%) scale(1.06)';pill.style.borderColor=acc;pill.style.boxShadow='0 0 28px '+acc+'88';}else{pill.style.opacity='0';}}"
+        "var nodes=document.querySelectorAll('.np-engine-layer div,.np-engine-layer span,.np-engine-layer code,.np-engine-layer li');"
+        "var kw=active?String(active.word||'').toLowerCase():'';"
+        "for(var j=0;j<nodes.length&&j<120;j++){var nd=nodes[j];"
+        "if(nd.children.length>2)continue;"
+        "var txt=(nd.textContent||'').toLowerCase();"
+        "var hit=kw&&kw.length>=3&&txt.indexOf(kw)>=0&&txt.length<48;"
+        "if(hit){if(!nd.dataset.npOrigShadow){nd.dataset.npOrigShadow=nd.style.boxShadow||'none';nd.dataset.npOrigOutline=nd.style.outline||'none';}"
+        "nd.style.outline='2px solid '+acc;nd.style.boxShadow='0 0 22px '+acc+'66';}"
+        "else if(nd.dataset.npOrigShadow){nd.style.boxShadow=nd.dataset.npOrigShadow;nd.style.outline=nd.dataset.npOrigOutline;delete nd.dataset.npOrigShadow;delete nd.dataset.npOrigOutline;}}"
+        "};"
+        "</script>"
+    )
     _engine_reveal_css = (
-        "html,body{background:radial-gradient(ellipse 90% 55% at 50% 8%,rgba(56,189,248,0.18),transparent 62%),"
-        "radial-gradient(ellipse 80% 50% at 85% 78%,rgba(168,85,247,0.17),transparent 65%),"
-        "radial-gradient(ellipse 70% 40% at 15% 68%,rgba(52,211,153,0.10),transparent 68%),"
+        f"html,body{{background:radial-gradient(ellipse 90% 55% at 50% 8%,{_m_acc}2b,transparent 62%),"
+        f"radial-gradient(ellipse 80% 50% at 85% 78%,{_m_sec}28,transparent 65%),"
+        "radial-gradient(ellipse 70% 40% at 15% 68%,rgba(52,211,153,0.09),transparent 68%),"
         "#050914!important;}"
         "body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;"
         "background-image:radial-gradient(rgba(148,163,184,0.18) 1.5px,transparent 1.5px);"
@@ -1559,7 +1609,7 @@ def _wrap_custom_html(
         "[data-nanopro-fit]{z-index:2!important;background:transparent!important;pointer-events:none!important;}"
         "[data-nanopro-fit]>*{background:transparent!important;}"
         "html body .scene{position:absolute!important;inset:0!important;z-index:3!important;justify-content:flex-start!important;align-items:center!important;text-align:center!important;padding:128px 64px 460px!important;gap:0!important;pointer-events:none!important;}"
-        "html body .title{font-size:clamp(42px,5.6vw,68px)!important;line-height:1.10!important;margin:0!important;text-shadow:0 6px 32px rgba(56,189,248,0.35)!important;padding-bottom:18px!important;border-bottom:3px solid rgba(56,189,248,0.55)!important;}"
+        f"html body .title{{font-size:clamp(42px,5.6vw,68px)!important;font-weight:{_m_fw}!important;letter-spacing:{_m_ls}!important;line-height:1.10!important;margin:0!important;text-shadow:0 6px 32px {_m_acc}66!important;padding-bottom:18px!important;border-bottom:3px solid {_m_acc}aa!important;}}"
         "html body .visual-stage,html body .code-panel,html body .flow-nodes,html body .tl-steps,html body .cmp-grid,html body .mt-grid,[data-nanopro-svg],[data-nanopro-lottie-host]{display:none!important;}"
         "html body .glow{opacity:.35!important;}"
         if engine_markup else ""
@@ -1664,7 +1714,7 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
         "</noscript></iframe></noembed></noframes>"
     )
     if "<html" in txt.lower():
-        out = txt.replace("</head>", _STUDIO_HELPER_SCRIPT + safe_css + fit_runtime + "</head>", 1) if "</head>" in txt else (_STUDIO_HELPER_SCRIPT + safe_css + fit_runtime + txt)
+        out = txt.replace("</head>", _STUDIO_HELPER_SCRIPT + _pure_motion_runtime + safe_css + fit_runtime + "</head>", 1) if "</head>" in txt else (_STUDIO_HELPER_SCRIPT + _pure_motion_runtime + safe_css + fit_runtime + txt)
         if "</body>" in out:
             out = out.replace("</body>", raw_text_fence + "</body>", 1)
         elif "</html>" in out:
@@ -1704,7 +1754,7 @@ window.__setStudioProgress=window.__setStudioProgress||function(p,curTime,energy
     # a large empty area beneath it.
     return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"/>
-{_STUDIO_HELPER_SCRIPT}{safe_css}
+{_STUDIO_HELPER_SCRIPT}{_pure_motion_runtime}{safe_css}
 <style>{fit_css}</style>{fallback_hook}{fit_runtime}
 </head><body>{hud}{artifact_markup}<div data-nanopro-fit>{txt}{raw_text_fence}</div>{engine_markup}{lottie_runtime}</body></html>"""
 
@@ -2154,6 +2204,9 @@ def render_web_generative_frames(
             lottie_data=card_lottie, canvas_code=card_canvas, three_code=card_three,
             motion_code=card_motion, rive_code=card_rive, rive_url=card_rive_url,
             extra_codes=extra_codes,
+            mood_profile=visual_data.get("mood_profile") if isinstance(visual_data.get("mood_profile"), dict) else None,
+            motion_curve=(scene.get("motion_curve") or visual_data.get("motion_curve")) if isinstance(scene.get("motion_curve") or visual_data.get("motion_curve"), dict) else None,
+            word_triggers=(visual_data.get("word_triggers") or card_data.get("word_triggers")) if isinstance(visual_data.get("word_triggers") or card_data.get("word_triggers"), list) else None,
         )
         if raw_html
         else fallback_html
@@ -2251,7 +2304,7 @@ def render_web_generative_frames(
             eff_p = 1.0 if lin_p >= 0.94 else min(1.0, (raw_p ** web_rev_pow) * (1.05 if web_rev_pow < 0.95 else 1.02))
             fx_st = eval_voice_gates(voice_tl, lin_p)
             page.evaluate(
-                    "(args) => { if (window.__setStudioProgress) window.__setStudioProgress(args.p, args.t, args.e, args.g, args.w, args.fxl, args.act); if (window.__npSeekLottieProgress) window.__npSeekLottieProgress(args.p); if (window.__npSeekCanvasProgress) window.__npSeekCanvasProgress(args.p); if (window.__npSeekThreeProgress) window.__npSeekThreeProgress(args.p); if (window.__npSeekMotionProgress) window.__npSeekMotionProgress(args.p); if (window.__npSeekRiveProgress) window.__npSeekRiveProgress(args.p);" + _extra_seek_js + " }",
+                    "(args) => { if (window.__setStudioProgress) window.__setStudioProgress(args.p, args.t, args.e, args.g, args.w, args.fxl, args.act); if (window.__npSeekLottieProgress) window.__npSeekLottieProgress(args.p); if (window.__npSeekCanvasProgress) window.__npSeekCanvasProgress(args.p); if (window.__npSeekThreeProgress) window.__npSeekThreeProgress(args.p); if (window.__npSeekMotionProgress) window.__npSeekMotionProgress(args.p); if (window.__npSeekRiveProgress) window.__npSeekRiveProgress(args.p); if (window.__npWordPulse) window.__npWordPulse(args.p, args.w);" + _extra_seek_js + " }",
                 {
                     "p": round(eff_p, 5),
                     "t": round(cur_t, 4),

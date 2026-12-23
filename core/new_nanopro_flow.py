@@ -3557,12 +3557,29 @@ def generate_new_timeline(
                 variation_seed=eff_variation_run,
             )
 
-            # STEP 2: AI writes bespoke code for THAT exact final engine on EVERY scene
+            # STEP 1b: Pure-Motion AI Visual Power Pack (Mood Arc, Choreography Curves,
+            # Code Diff Animator & Spoken Word-Trigger Map) — run BEFORE AI engine authoring
+            # so every single AI visual script directly inherits its mood, easing curve, diff & keywords!
             _st_code = get_ai_director_status()
             _real_provider_ok = _st_code.startswith(
                 ("gemini:", "groq:", "claude:", "openrouter:", "mistral:")
             ) and "test-model" not in _st_code
             _llm_fn = _llm_complete_raw_json if _real_provider_ok else None
+            try:
+                from core.ai_creator_suite import (
+                    apply_emotional_mood_palette as _pm_mood,
+                    assign_motion_choreography as _pm_curve,
+                    build_word_trigger_map as _pm_triggers,
+                    detect_and_build_code_diff as _pm_diff,
+                )
+                _pm_mood(scenes, text)
+                _pm_curve(scenes)
+                _pm_diff(scenes, text, llm_complete_fn=_llm_fn)
+                _pm_triggers(scenes, word_timestamps=None)
+            except Exception as _pm_exc:
+                print(f"[PureMotionPack] skipped: {_pm_exc}")
+
+            # STEP 2: AI writes bespoke code for THAT exact final engine on EVERY scene
             _active_summary = _author_active(
                 scenes,
                 text,

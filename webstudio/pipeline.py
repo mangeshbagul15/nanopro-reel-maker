@@ -924,12 +924,16 @@ def _render_reel_impl(
         audio_duration,
     )
     word_timestamps = normalize_word_timestamps(word_timestamps, aligned_scenes)
-    # AI Pacing & B-Roll Cut Director on REAL measured voice durations (>= 6.0s -> 2 camera cuts!)
+    # AI Pacing & B-Roll Cut Director + Exact-Millisecond Word-Trigger Highlights on REAL Whisper timestamps!
     _pacing_info: Dict[str, Any] = {"cuts_added": 0, "scenes": []}
     try:
-        from core.ai_creator_suite import plan_pacing_broll_cuts as _pipe_pacing
+        from core.ai_creator_suite import (
+            build_word_trigger_map as _pipe_word_triggers,
+            plan_pacing_broll_cuts as _pipe_pacing,
+        )
         from core.new_nanopro_flow import _llm_complete_raw_json as _pipe_llm_pc
         _pacing_info = _pipe_pacing(aligned_scenes, str(timeline.get("topic") or ""), min_cut_sec=6.0, llm_complete_fn=_pipe_llm_pc)
+        _pipe_word_triggers(aligned_scenes, word_timestamps=word_timestamps)
     except Exception:
         pass
     stage_timings["voice_and_word_sync"] = round(time.perf_counter() - voice_started, 2)

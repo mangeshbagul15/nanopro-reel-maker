@@ -133,3 +133,71 @@ def test_validator_blocks_static_raster_images_in_video_scenes():
         ok, msg = validate_engine_code("hljs", bad, strict=True)
         assert not ok and "image" in msg.lower(), f"Failed to block static image: {bad}"
 
+
+def test_emotional_mood_palette_shifts_hook_solution_summary():
+    from core.ai_creator_suite import apply_emotional_mood_palette
+
+    scenes = [
+        {"role": "hook", "title": "Prod Table Deleted!", "narration": "Someone wiped orders.", "visual_data": {}},
+        {"role": "content", "title": "Partition Lag Spike", "narration": "Slow consumer bottleneck.", "visual_data": {}},
+        {"role": "content", "title": "UNDROP Instant Fix", "narration": "Restore table safely.", "visual_data": {}},
+        {"role": "summary", "title": "Golden Checklist", "narration": "Remember these rules.", "visual_data": {}},
+    ]
+    moods = apply_emotional_mood_palette(scenes, "Snowflake Recovery")
+    assert moods == ["TENSION", "FRICTION", "SOLUTION", "AUTHORITY"]
+    # Every scene has a distinct accent color matching its emotional arc!
+    accents = [s["visual_data"]["accent"] for s in scenes]
+    assert len(set(accents)) == 4
+
+
+def test_motion_choreography_assigns_distinct_physics_curves():
+    from core.ai_creator_suite import apply_emotional_mood_palette, assign_motion_choreography
+
+    scenes = [
+        {"role": "hook", "title": "Crash Alert", "narration": "Outage!", "visual_data": {}},
+        {"role": "content", "title": "SQL Query Fix", "narration": "Fix query.", "visual_data": {"code_line": "UNDROP TABLE t;"}},
+        {"role": "content", "title": "Pipeline Flow", "narration": "Data streams.", "visual_data": {}},
+        {"role": "summary", "title": "Recap", "narration": "Stay safe.", "visual_data": {}},
+    ]
+    apply_emotional_mood_palette(scenes, "Topic")
+    curves = assign_motion_choreography(scenes)
+    assert curves == ["spring_snap", "crisp_step", "fluid_bezier", "settle_glide"]
+    assert "cubic-bezier" in scenes[0]["motion_curve"]["bezier"]
+
+
+def test_code_diff_animator_builds_before_after_morph():
+    from core.ai_creator_suite import detect_and_build_code_diff
+
+    scenes = [
+        {"title": "Buggy DELETE", "narration": "No WHERE clause!", "visual_data": {"code_line": "DELETE FROM prod_orders;"}},
+        {"title": "Heavy SELECT", "narration": "Slow scan.", "visual_data": {"code_line": "SELECT * FROM events;"}},
+    ]
+    n = detect_and_build_code_diff(scenes, "SQL Safety", llm_complete_fn=None)
+    assert n == 2
+    assert "WHERE" in scenes[0]["visual_data"]["code_diff"]["after"]
+    assert "SELECT *" in scenes[1]["visual_data"]["code_diff"]["before"]
+    assert "SELECT id" in scenes[1]["visual_data"]["code_diff"]["after"]
+
+
+def test_word_trigger_map_uses_exact_whisper_timestamps():
+    from core.ai_creator_suite import build_word_trigger_map
+
+    scenes = [
+        {
+            "start_time": 10.0, "end_time": 14.0, "duration": 4.0,
+            "narration": "Always check WHERE and run UNDROP fast.",
+            "visual_data": {"title": "Recovery", "blocks": ["WHERE", "UNDROP"]},
+        }
+    ]
+    words = [
+        {"word": "Always", "start": 10.2},
+        {"word": "WHERE", "start": 11.0},
+        {"word": "UNDROP", "start": 13.0},
+    ]
+    cnt = build_word_trigger_map(scenes, word_timestamps=words)
+    assert cnt == 2
+    trigs = scenes[0]["visual_data"]["word_triggers"]
+    assert trigs[0]["word"].upper() == "WHERE" and abs(trigs[0]["p"] - 0.25) < 0.01 and trigs[0]["source"] == "whisper"
+    assert trigs[1]["word"].upper() == "UNDROP" and abs(trigs[1]["p"] - 0.75) < 0.01
+
+

@@ -1746,7 +1746,7 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     gcanvas = new LiteGraph.LGraphCanvas(cv, graph);
     gcanvas.clear_background = true;
     gcanvas.background_image = null;
-    gcanvas.background_color = '#070b14';
+    gcanvas.background_color = '#050811';
     gcanvas.render_canvas_border = false;
     gcanvas.show_info = false;
     gcanvas.render_shadows = true;
@@ -1755,17 +1755,13 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     gcanvas.title_text_font = 'bold ' + Math.max(15, Math.round(w * 0.032)) + 'px Inter,sans-serif';
     gcanvas.node_title_color = '#f8fafc';
     gcanvas.onDrawBackground = function(ctx) {{
-      var g = ctx.createRadialGradient(w * 0.5, h * 0.45, w * 0.05, w * 0.5, h * 0.45, h * 0.65);
-      g.addColorStop(0, {acc_j} + '1f');
+      ctx.fillStyle = '#050811';
+      ctx.fillRect(0, 0, w, h);
+      var g = ctx.createRadialGradient(w * 0.5, h * 0.45, w * 0.04, w * 0.5, h * 0.45, w * 0.52);
+      g.addColorStop(0, {acc_j} + '16');
       g.addColorStop(1, '#050811');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = 'rgba(148,163,184,0.12)';
-      for (var gx = 32; gx < w; gx += 48) {{
-        for (var gy = 32; gy < h; gy += 48) {{
-          ctx.fillRect(gx, gy, 2, 2);
-        }}
-      }}
       // Clean glowing Bezier flow conduits between staggered nodes (since basic/const has no input slot)
       for (var ci = 0; ci < nodes.length - 1; ci++) {{
         var a = nodes[ci], b = nodes[ci + 1];
@@ -2014,6 +2010,11 @@ def author_scene_engines_batch(
             + (f"NUMERIC METRICS: {json.dumps(ctx['metrics'], ensure_ascii=False)}\n" if vd.get("metrics") else "")
             + f"BRAND ICONS AVAILABLE: {json.dumps(ctx['si_slugs'][:6])}\n"
             + f"THEME COLORS: primary={ctx['accent']}, secondary={ctx['secondary']}, highlight={ctx['accent3']}\n"
+            + (f"DYNAMIC EMOTIONAL MOOD: {vd['mood_profile'].get('name')} (energy={vd['mood_profile'].get('energy')}, weight={vd['mood_profile'].get('font_weight')})\n" if isinstance(vd.get("mood_profile"), Mapping) else "")
+            + (f"MOTION CHOREOGRAPHY CURVE: {vd['motion_curve'].get('name')} ({vd['motion_curve'].get('bezier')}, stagger={vd['motion_curve'].get('stagger')}) — use window.__npEase(k) for progress curves!\n" if isinstance(vd.get("motion_curve"), Mapping) else "")
+            + (f"CODE DIFF ANIMATOR (MANDATORY!): BEFORE (red buggy, p<0.45): `{vd['code_diff'].get('before')}` -> AFTER (emerald fixed, p>=0.45): `{vd['code_diff'].get('after')}` ({vd['code_diff'].get('reason')}). Morph smoothly from red buggy code into emerald safe code as p goes 0..1!\n" if isinstance(vd.get("code_diff"), Mapping) and vd["code_diff"].get("before") and vd["code_diff"].get("after") else "")
+            + (f"WORD-TRIGGERED PULSE KEYWORDS: {json.dumps([t.get('word') for t in (vd.get('word_triggers') or [])[:5]])} — include these EXACT labels in cards/code so window.__npWordPulse(p) pulses them on the spoken millisecond!\n" if vd.get("word_triggers") else "")
+            + "SVG DRAW-ON HINT: For flow/architecture/pipeline/security diagrams, draw inline <svg> connector paths and call window.__npDrawPath(pathEl, p, startP, endP) for silky stroke-dashoffset draw-on!\n"
             "LAYOUT & QUALITY RULES (CRITICAL):\n"
             "1. Design a BESPOKE visual composition that uniquely explains THIS scene — NEVER emit a generic 4-box template!\n"
             "2. DO NOT render the scene title/headline or any <h1> again — NanoPro's outer frame ALREADY renders the glowing scene title above the host! Focus 100% on rich diagrams, code, charts, cards, icons, metrics, and motion.\n"

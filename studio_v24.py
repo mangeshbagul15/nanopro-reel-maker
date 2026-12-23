@@ -3884,10 +3884,24 @@ with center:
                     f"PACING CUTS (B-ROLL): Cut 1 Wide (0-{int(_d_pcuts[0].get('end_p',0.5)*100)}%) -> Cut 2 Punch-In {_d_pcuts[1].get('zoom')}x on '{_d_pcuts[1].get('focus')}' ({_d_pcuts[1].get('label')})\n"
                     if len(_d_pcuts) >= 2 else ""
                 )
+                _d_mood = _dvd.get("mood_profile") if isinstance(_dvd.get("mood_profile"), dict) else {}
+                _d_curve = _dsc.get("motion_curve") or _dvd.get("motion_curve") or {}
+                _d_diff = _dvd.get("code_diff") if isinstance(_dvd.get("code_diff"), dict) else {}
+                _d_trigs = _dvd.get("word_triggers") or []
+                _d_extra_lines = ""
+                if _d_mood:
+                    _d_extra_lines += f"MOOD & TYPOGRAPHY: {_d_mood.get('name')} ({_d_mood.get('energy')}, weight={_d_mood.get('font_weight')}, tracking={_d_mood.get('letter_spacing')})\n"
+                if _d_curve:
+                    _d_extra_lines += f"MOTION CURVE: {_d_curve.get('name')} ({_d_curve.get('bezier')}, stagger={_d_curve.get('stagger')})\n"
+                if _d_diff.get("before") and _d_diff.get("after"):
+                    _d_extra_lines += f"CODE DIFF MORPH: `{_d_diff['before']}` [RED] -> `{_d_diff['after']}` [GREEN] ({_d_diff.get('reason','')})\n"
+                if _d_trigs:
+                    _d_extra_lines += "WORD PULSE TRIGGERS: " + ", ".join(f"'{t.get('word')}'@{int(float(t.get('p',0))*100)}%" for t in _d_trigs[:5]) + "\n"
                 _d_blocks.append(
                     f"[D{_di + 1} | {_dst:.2f}-{_den:.2f}s ({_ddur:.1f}s) | {_drole} | {_dt}]\n"
                     f"CODE SOURCE: {_dsrc_line}\n"
                     + _d_pcuts_line
+                    + _d_extra_lines
                     + f"STYLE & MOOD: {_dfmt}\n"
                     f"COLOR PALETTE: {_dpal_txt}\n"
                     f"ENGINE & CAMERA: {_d_eng_desc}\n"

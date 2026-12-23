@@ -590,3 +590,274 @@ def generate_cover_thumbnail(
     comp = Image.alpha_composite(comp, overlay).convert("RGB")
     comp.save(dst, format="JPEG", quality=93)
     return dst
+
+
+# ---------------------------------------------------------------------------
+# 6. Pure-Motion AI Visual Power Pack (Zero Static Images!)
+#    - Dynamic Color & Typography Mood Arc
+#    - Motion Choreography Curves (spring / bezier / crisp_step / settle_glide)
+#    - AI Code Diff Animator (Before red -> After emerald live morph)
+#    - AI Word-Triggered Visual Highlights (exact millisecond Whisper pulse)
+#    - Interactive SVG Draw-On Path Hint
+# ---------------------------------------------------------------------------
+
+_MOOD_ARCS: Dict[str, Dict[str, Any]] = {
+    "tension": {
+        "name": "TENSION",
+        "accent": "#f43f5e",
+        "secondary": "#38bdf8",
+        "highlight": "#fbbf24",
+        "font_weight": 900,
+        "letter_spacing": "-0.025em",
+        "energy": "high",
+    },
+    "friction": {
+        "name": "FRICTION",
+        "accent": "#f97316",
+        "secondary": "#a855f7",
+        "highlight": "#38bdf8",
+        "font_weight": 850,
+        "letter_spacing": "-0.018em",
+        "energy": "medium-high",
+    },
+    "solution": {
+        "name": "SOLUTION",
+        "accent": "#10b981",
+        "secondary": "#38bdf8",
+        "highlight": "#34d399",
+        "font_weight": 800,
+        "letter_spacing": "-0.01em",
+        "energy": "calm-confident",
+    },
+    "authority": {
+        "name": "AUTHORITY",
+        "accent": "#fbbf24",
+        "secondary": "#38bdf8",
+        "highlight": "#10b981",
+        "font_weight": 900,
+        "letter_spacing": "-0.012em",
+        "energy": "closing-punch",
+    },
+}
+
+_CHOREOGRAPHY_CURVES: Dict[str, Dict[str, Any]] = {
+    "spring_snap": {
+        "name": "spring_snap",
+        "bezier": "cubic-bezier(0.34, 1.56, 0.64, 1)",
+        "stagger": 0.09,
+        "overshoot": 0.14,
+        "label": "Spring Snap (Hook / Alert Punch)",
+    },
+    "fluid_bezier": {
+        "name": "fluid_bezier",
+        "bezier": "cubic-bezier(0.22, 1.0, 0.36, 1)",
+        "stagger": 0.14,
+        "overshoot": 0.0,
+        "label": "Fluid Bezier (Flow / Architecture Glide)",
+    },
+    "crisp_step": {
+        "name": "crisp_step",
+        "bezier": "cubic-bezier(0.16, 1.0, 0.3, 1)",
+        "stagger": 0.11,
+        "overshoot": 0.0,
+        "label": "Crisp Step (Code / Diff Precision)",
+    },
+    "settle_glide": {
+        "name": "settle_glide",
+        "bezier": "cubic-bezier(0.25, 0.8, 0.25, 1)",
+        "stagger": 0.12,
+        "overshoot": 0.04,
+        "label": "Settle Glide (Summary / Authority Hold)",
+    },
+}
+
+
+def apply_emotional_mood_palette(scenes: List[Dict[str, Any]], topic: str = "") -> List[str]:
+    """Shift color & typography mood dynamically across the story arc:
+    Hook (crimson tension) -> Problem (amber friction) -> Solution (emerald calm) -> Summary (gold authority).
+    """
+    import colorsys
+    import hashlib
+
+    seed_shift = ((int(hashlib.sha1(str(topic or "").encode("utf-8")).hexdigest()[:4], 16) % 21) - 10)  # -10..+10 deg
+
+    def _shift_hex(hx: str, deg: int) -> str:
+        r, g, b = _hex_rgb(hx)
+        h, l, s = colorsys.rgb_to_hls(r / 255.0, g / 255.0, b / 255.0)
+        rn, gn, bn = colorsys.hls_to_rgb(((h * 360.0 + deg) % 360.0) / 360.0, l, s)
+        return f"#{int(round(rn*255)):02x}{int(round(gn*255)):02x}{int(round(bn*255)):02x}"
+
+    moods_out: List[str] = []
+    n = len(scenes)
+    for idx, sc in enumerate(scenes):
+        vd = sc.setdefault("visual_data", {})
+        hcd = sc.setdefault("html_card_data", {})
+        role = str(sc.get("role") or "content").strip().lower()
+        probe = f"{vd.get('title') or sc.get('title') or ''} {sc.get('narration') or ''}".lower()
+        if idx == 0 or role == "hook" or re.search(r"\b(delete|wipe|crash|oom|disaster|panic|nightmare|alert|bug|fail|error|kill|outage)\b", probe):
+            key = "tension"
+        elif idx == n - 1 or role in ("summary", "cta"):
+            key = "authority"
+        elif re.search(r"\b(fix|solve|solution|undrop|clone|restore|recover|safe|rbac|encrypt|optimize|salt|balance|healthy|prevent|best practice|clean|protect)\b", probe):
+            key = "solution"
+        elif re.search(r"\b(lag|skew|slow|bottleneck|issue|problem|cost|risk|missing|duplicate|conflict|hit|spike)\b", probe):
+            key = "friction"
+        else:
+            key = "solution" if idx >= n // 2 else "friction"
+
+        base = dict(_MOOD_ARCS[key])
+        base["accent"] = _shift_hex(base["accent"], seed_shift)
+        base["secondary"] = _shift_hex(base["secondary"], seed_shift)
+        vd["mood_profile"] = base
+        hcd["mood_profile"] = base
+        vd["accent"] = base["accent"]
+        vd.setdefault("palette_meta", {}).update({
+            "primary": base["accent"],
+            "secondary": base["secondary"],
+            "accent": base["highlight"],
+        })
+        moods_out.append(base["name"])
+    return moods_out
+
+
+def assign_motion_choreography(scenes: List[Dict[str, Any]]) -> List[str]:
+    """Assign each scene a distinct physics easing & stagger choreography curve."""
+    out: List[str] = []
+    for sc in scenes:
+        vd = sc.setdefault("visual_data", {})
+        hcd = sc.setdefault("html_card_data", {})
+        role = str(sc.get("role") or "content").strip().lower()
+        mood = str((vd.get("mood_profile") or {}).get("name") or "").upper()
+        has_code = bool(str(vd.get("code_line") or "").strip())
+        if role == "hook" or mood == "TENSION":
+            ck = "spring_snap"
+        elif role in ("summary", "cta") or mood == "AUTHORITY":
+            ck = "settle_glide"
+        elif has_code:
+            ck = "crisp_step"
+        else:
+            ck = "fluid_bezier"
+        curve = dict(_CHOREOGRAPHY_CURVES[ck])
+        vd["motion_curve"] = curve
+        hcd["motion_curve"] = curve
+        sc["motion_curve"] = curve
+        out.append(ck)
+    return out
+
+
+def detect_and_build_code_diff(
+    scenes: List[Dict[str, Any]],
+    topic: str = "",
+    *,
+    llm_complete_fn: Optional[Callable[..., str]] = None,
+) -> int:
+    """Attach animated Before (Red) -> After (Emerald) code diffs to bug/fix code scenes."""
+    count = 0
+    for sc in scenes:
+        vd = sc.setdefault("visual_data", {})
+        hcd = sc.setdefault("html_card_data", {})
+        code_ln = " ".join(str(vd.get("code_line") or "").split())
+        probe = f"{vd.get('title') or sc.get('title') or ''} {sc.get('narration') or ''} {code_ln}".lower()
+        if not code_ln and not re.search(r"\b(delete|select \*|drop table|fix|before|after|where|auto_commit|index|limit)\b", probe):
+            continue
+        if isinstance(vd.get("code_diff"), Mapping) and vd["code_diff"].get("before") and vd["code_diff"].get("after"):
+            count += 1
+            continue
+        diff: Optional[Dict[str, str]] = None
+        if llm_complete_fn is not None and code_ln:
+            prompt = (
+                "Create a crisp 1-line Before (buggy/risky) vs After (fixed/safe) code diff for a 9:16 tech Reel.\n"
+                f"TOPIC: {topic}\nSCENE: {vd.get('title') or sc.get('title') or ''}\nCODE: {code_ln}\n"
+                'Return STRICT JSON ONLY: {"before":"...","after":"...","reason":"<=8 words"}'
+            )
+            try:
+                obj = _parse_json_dict(llm_complete_fn(prompt, temperature=0.2))
+                if obj and str(obj.get("before") or "").strip() and str(obj.get("after") or "").strip():
+                    b, a = str(obj["before"]).strip()[:90], str(obj["after"]).strip()[:90]
+                    if b.lower() != a.lower():
+                        diff = {"before": b, "after": a, "reason": str(obj.get("reason") or "Safer production pattern")[:60]}
+            except Exception:
+                pass
+        if diff is None and code_ln:
+            low_c = code_ln.lower()
+            if "delete from" in low_c and "where" not in low_c:
+                diff = {"before": code_ln, "after": code_ln.rstrip(";") + " WHERE id = 1042;", "reason": "Always scope DELETE with WHERE"}
+            elif "select *" in low_c:
+                diff = {"before": code_ln, "after": re.sub(r"select\s+\*", "SELECT id, status, updated_at", code_ln, flags=re.I), "reason": "Select only required columns"}
+            elif "auto_commit=true" in low_c.replace(" ", ""):
+                diff = {"before": code_ln, "after": re.sub(r"auto_commit\s*=\s*true", "enable_auto_commit=False", code_ln, flags=re.I), "reason": "Commit offsets after processing"}
+            elif "undrop" in low_c:
+                diff = {"before": "DROP TABLE prod_orders; -- 0 rows", "after": code_ln, "reason": "Instant metadata pointer restore"}
+        if diff:
+            vd["code_diff"] = diff
+            hcd["code_diff"] = diff
+            count += 1
+    return count
+
+
+def build_word_trigger_map(
+    scenes: List[Dict[str, Any]],
+    word_timestamps: Optional[Sequence[Mapping[str, Any]]] = None,
+) -> int:
+    """Build exact-millisecond spoken keyword -> normalized p triggers per scene."""
+    total_triggers = 0
+    _stop = {
+        "the", "and", "for", "with", "that", "this", "from", "into", "your", "have",
+        "will", "what", "when", "where_stop", "about", "kaise", "karta", "karte", "hota",
+        "hoti", "hote", "nahi", "hain", "mein", "aur", "par", "toh", "bhi", "ek", "ye", "wo",
+        "karo", "kara", "ahe", "ahet", "madhe", "tyala", "sathi", "pahije", "aani", "kya", "hai",
+        "ki", "ko", "se", "ka", "ke", "ne", "me", "in", "on", "to", "of", "is", "it", "be",
+    }
+    for sc in scenes:
+        vd = sc.setdefault("visual_data", {})
+        hcd = sc.setdefault("html_card_data", {})
+        sc_start = float(sc.get("start_time") or 0.0)
+        sc_dur = max(0.5, float(sc.get("duration") or 3.0))
+        sc_end = float(sc.get("end_time") or (sc_start + sc_dur))
+
+        # Collect candidate power terms from title/blocks/code/narration
+        raw_terms: List[str] = []
+        for blk in (vd.get("blocks") or [])[:5]:
+            lbl = str((blk.get("label") if isinstance(blk, Mapping) else blk) or "")
+            raw_terms.extend(re.findall(r"[A-Za-z0-9_\-]{3,}", lbl))
+        raw_terms.extend(re.findall(r"[A-Za-z0-9_\-]{4,}", str(vd.get("code_line") or "")))
+        raw_terms.extend(re.findall(r"\b(?:WHERE|UNDROP|DELETE|SELECT|RBAC|MFA|Lag|Skew|Clone|Index|Kafka|Spark|Snowflake|Airflow|Docker|K8s|Pod|OOM|PII|AES|TLS|SIEM|AML|SCD|Parquet|RAG|Vector|Token|Timeout|Retry|Backup|Audit|Cache|Limit|Probe)\b", str(sc.get("narration") or ""), flags=re.I))
+
+        want_low: Dict[str, str] = {}
+        for rt in raw_terms:
+            k = rt.lower().strip("_-")
+            if len(k) >= 3 and k not in _stop and k not in want_low:
+                want_low[k] = rt
+
+        triggers: List[Dict[str, Any]] = []
+        if word_timestamps:
+            matched = set()
+            for wt in word_timestamps:
+                ws = float(wt.get("start") or 0.0)
+                if ws < sc_start - 0.1 or ws > sc_end + 0.1:
+                    continue
+                wtxt = re.sub(r"[^A-Za-z0-9_\-]", "", str(wt.get("word") or "")).strip()
+                wl = wtxt.lower()
+                if wl in want_low and wl not in matched:
+                    p_val = max(0.0, min(1.0, (ws - sc_start) / sc_dur))
+                    triggers.append({"word": want_low[wl], "p": round(p_val, 3), "source": "whisper"})
+                    matched.add(wl)
+        if not triggers:
+            # Estimate evenly across narration word order when Whisper timestamps aren't built yet
+            nwords = [re.sub(r"[^A-Za-z0-9_\-]", "", x) for x in str(sc.get("narration") or "").split()]
+            nwords = [x for x in nwords if x]
+            matched = set()
+            for wi, nw in enumerate(nwords):
+                wl = nw.lower()
+                if wl in want_low and wl not in matched:
+                    p_val = max(0.05, min(0.92, wi / max(1, len(nwords))))
+                    triggers.append({"word": want_low[wl], "p": round(p_val, 3), "source": "script_est"})
+                    matched.add(wl)
+                if len(triggers) >= 6:
+                    break
+        triggers.sort(key=lambda x: x["p"])
+        vd["word_triggers"] = triggers[:6]
+        hcd["word_triggers"] = triggers[:6]
+        total_triggers += len(triggers[:6])
+    return total_triggers
+
