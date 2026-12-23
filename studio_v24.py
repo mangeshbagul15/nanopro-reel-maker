@@ -3646,6 +3646,13 @@ with center:
                 else:
                     st.warning("कोणताही वैध `[S1 | ...]` scene block सापडला नाही — header तसाच ठेवा.")
 
+            with st.expander("🗣️ AI Pronunciation Fixer (Pre-TTS Devanagari for Madhur/Prabhat)", expanded=False):
+                _pmap = ((_v_scenes[0].get("visual_data") or {}).get("ai_pronunciation_map") or {}) if _v_scenes else {}
+                if _pmap:
+                    st.dataframe([{"Tech Term": k, "Spoken Devanagari": v} for k, v in _pmap.items()], use_container_width=True, hide_index=True)
+                else:
+                    st.caption("या blueprint मध्ये अजून topic-specific AI pronunciation dictionary नाही — नवीन blueprint जनरेट करा किंवा Render वेळी आपोआप तयार होईल.")
+
             with st.expander("🔤 Scene-wise Karaoke Word Sync Preview", expanded=True):
                 for _vi, _vsc in enumerate(_v_scenes):
                     _vt = str((_vsc.get("visual_data") or {}).get("title") or _vsc.get("title") or f"Scene {_vi + 1}")
@@ -3687,6 +3694,22 @@ with center:
             )
             from core.new_nanopro_flow import _llm_complete_raw_json as _dc_llm
             _d_bl_host = bool(use_blender_3d and _bl_connected)
+            _d_hook_data = ((_d_scenes[0].get("visual_data") or {}).get("ai_hook_scorer") or {}) if _d_scenes else {}
+            if isinstance(_d_hook_data, dict) and (_d_hook_data.get("options") or []):
+                with st.expander("🎣 AI Hook Scorer (Top 3 Viral 3s Openers — Retention Ranked)", expanded=False):
+                    for _hi, _ho in enumerate(_d_hook_data.get("options") or [], start=1):
+                        _hsc = float(_ho.get("retention_score") or 0)
+                        _is_w = (_hi == 1)
+                        st.markdown(
+                            f'<div style="padding:7px 11px;border-radius:9px;margin-bottom:6px;'
+                            f'background:{"rgba(16,185,129,0.14)" if _is_w else "rgba(15,23,42,0.7)"};'
+                            f'border:1px solid {"rgba(52,211,153,0.48)" if _is_w else "rgba(148,163,184,0.22)"};font-size:12px;">'
+                            f'<b>{"🏆 WINNER · " if _is_w else ""}{esc(str(_ho.get("angle") or "Hook"))} · Score {_hsc:.1f}/10</b> '
+                            f'<span style="color:#7dd3fc">· Cover: {esc(str(_ho.get("cover_headline") or ""))}</span><br/>'
+                            f'<span style="color:#f8fafc">{esc(str(_ho.get("text") or ""))}</span><br/>'
+                            f'<span style="color:#94a3b8;font-size:11px">{esc(str(_ho.get("reason") or ""))}</span></div>',
+                            unsafe_allow_html=True,
+                        )
             _d_bl_cnt = sum(1 for _xs in _d_scenes if _scene_active_engine_source(_xs, use_blender_host=_d_bl_host)[0] == "blender_py")
             _d_vc = _timeline_ai_visual_counts(_d_scenes, use_blender_host=_d_bl_host)
             _d_all_ai = (_d_vc["total"] > 0 and _d_vc["fallback"] == 0)
@@ -3856,10 +3879,16 @@ with center:
                 _dek_cur, _dsrc_cur, _derr_cur = _scene_active_engine_source(_dsc, use_blender_host=_d_bl_host)
                 _dsrc_lbl, _, _, _ = _engine_source_meta(_dsrc_cur)
                 _dsrc_line = f"{_dsrc_lbl} ({_dek_cur})" + (f" · fallback reason: {_derr_cur}" if (_dsrc_cur not in {"ai", "ai_directed_3d", "user"} and _derr_cur) else "")
+                _d_pcuts = _dsc.get("pacing_cuts") or _dvd.get("pacing_cuts") or []
+                _d_pcuts_line = (
+                    f"PACING CUTS (B-ROLL): Cut 1 Wide (0-{int(_d_pcuts[0].get('end_p',0.5)*100)}%) -> Cut 2 Punch-In {_d_pcuts[1].get('zoom')}x on '{_d_pcuts[1].get('focus')}' ({_d_pcuts[1].get('label')})\n"
+                    if len(_d_pcuts) >= 2 else ""
+                )
                 _d_blocks.append(
                     f"[D{_di + 1} | {_dst:.2f}-{_den:.2f}s ({_ddur:.1f}s) | {_drole} | {_dt}]\n"
                     f"CODE SOURCE: {_dsrc_line}\n"
-                    f"STYLE & MOOD: {_dfmt}\n"
+                    + _d_pcuts_line
+                    + f"STYLE & MOOD: {_dfmt}\n"
                     f"COLOR PALETTE: {_dpal_txt}\n"
                     f"ENGINE & CAMERA: {_d_eng_desc}\n"
                     f"ON-SCREEN ELEMENTS: {_el_line}\n"
@@ -4600,6 +4629,24 @@ with right:
             f'{result.get("scenes")} scenes · {result.get("words")} words · '
             f'Render: {_render_engine_used} · audio: {result.get("audio_status", "ready")} · encoded in {result.get("elapsed_sec")}s'
         )
+        _vqa_sum = result.get("vision_qa_summary") or {}
+        if _vqa_sum.get("checked"):
+            _vqa_avg = int(_vqa_sum.get("avg_score") or 0)
+            _vqa_rep = _vqa_sum.get("repaired") or []
+            st.caption(f"👁️ **AI Visual Critic (Vision QA):** Avg **{_vqa_avg}/100** across {_vqa_sum['checked']} scenes" + (f" · Auto-Repaired: `{_vqa_rep}`" if _vqa_rep else ""))
+        _cov_p = str(result.get("cover_thumbnail_path") or "")
+        if _cov_p and Path(_cov_p).is_file():
+            with st.expander("🖼️ Auto Cover Thumbnail (High-CTR 9:16)", expanded=True):
+                st.image(_cov_p, caption="Ready for Instagram Reels / YouTube Shorts cover", width=220)
+                with open(_cov_p, "rb") as _cf:
+                    st.download_button(
+                        "⬇ Download Cover Thumbnail (.JPG)",
+                        data=_cf.read(),
+                        file_name=Path(_cov_p).name,
+                        mime="image/jpeg",
+                        use_container_width=True,
+                        key="np_dl_cover_thumb",
+                    )
         with st.expander("☁️ Cloud Export (Shotstack / Creatomate)"):
             st.caption(
                 "Online-only: uploads this finished MP4 to a hosted video API and returns a permanent CDN URL. "

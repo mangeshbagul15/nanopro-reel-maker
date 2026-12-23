@@ -1,0 +1,116 @@
+"""Unit tests for core.ai_creator_suite (Hook Scorer, Pronunciation Fixer, Pacing Cuts, Vision QA, Cover Thumbnail)."""
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from core.ai_creator_suite import (
+    apply_broll_cuts_to_frame_dir,
+    build_ai_pronunciation_map,
+    critique_scene_frame_with_vision,
+    extract_tricky_tech_terms,
+    generate_cover_thumbnail,
+    plan_pacing_broll_cuts,
+    score_and_select_best_hook,
+)
+from core.voice import _normalize_hinglish_for_hindi_tts, set_dynamic_pronunciations
+
+
+def test_hook_scorer_ranks_and_selects_highest_retention_hook():
+    def fake_llm(prompt, temperature=0.55):
+        return json.dumps({
+            "hooks": [
+                {"text": "Aaj Snowflake Time Travel samajhte hain.", "angle": "Curiosity", "retention_score": 6.4, "reason": "Safe", "cover_headline": "TIME TRAVEL"},
+                {"text": "Ek galat DELETE ne prod ki 10M rows uda di!", "angle": "Disaster", "retention_score": 9.3, "reason": "Strong pain", "cover_headline": "10M ROWS GONE?"},
+                {"text": "Backup ke bina bhi data wapas aa sakta hai.", "angle": "Myth-Buster", "retention_score": 8.1, "reason": "Solid gap", "cover_headline": "NO BACKUP FIX"},
+            ]
+        })
+
+    res = score_and_select_best_hook("Snowflake DELETE Recovery", "Old hook", llm_complete_fn=fake_llm)
+    assert res["source"] == "ai"
+    assert res["winner"]["retention_score"] == 9.3
+    assert res["winner"]["cover_headline"] == "10M ROWS GONE?"
+    assert len(res["options"]) == 3
+
+
+def test_pronunciation_map_registers_and_normalizes_for_hindi_tts():
+    scenes = [{"title": "K8s CrashLoopBackOff", "narration": "Aaj CrashLoopBackOff aur Parquet compression fix karte hain."}]
+    terms = extract_tricky_tech_terms(scenes, "Kubernetes CrashLoopBackOff")
+    assert any(t.lower() == "crashloopbackoff" for t in terms)
+    assert any(t.lower() == "parquet" for t in terms)
+
+    def fake_llm(prompt, temperature=0.1):
+        return json.dumps({"pronunciations": {"CrashLoopBackOff": "क्रैश लूप बैक ऑफ़", "Parquet": "पारके"}})
+
+    pm = build_ai_pronunciation_map(scenes, "Kubernetes", llm_complete_fn=fake_llm)
+    assert pm["CrashLoopBackOff"] == "क्रैश लूप बैक ऑफ़"
+    set_dynamic_pronunciations(pm)
+    try:
+        spoken = _normalize_hinglish_for_hindi_tts("Aaj CrashLoopBackOff aur Parquet samjho.")
+        assert "क्रैश लूप बैक ऑफ़" in spoken
+        assert "पारके" in spoken
+    finally:
+        set_dynamic_pronunciations({})
+
+
+def test_pacing_broll_cuts_splits_long_scenes_and_zooms_frames():
+    scenes = [
+        {"title": "Short Hook", "duration": 3.2, "narration": "Fast hook."},
+        {"title": "Long SQL Scene", "duration": 7.6, "narration": "Detailed UNDROP query.", "visual_data": {"code_line": "UNDROP TABLE orders;"}},
+    ]
+    info = plan_pacing_broll_cuts(scenes, "Snowflake", min_cut_sec=6.0, llm_complete_fn=None)
+    assert info["cuts_added"] == 1
+    assert info["scenes"] == [2]
+    assert "pacing_cuts" not in scenes[0]
+    assert len(scenes[1]["pacing_cuts"]) == 2
+    assert scenes[1]["pacing_cuts"][1]["focus"] == "code"
+
+    with tempfile.TemporaryDirectory() as td:
+        fdir = Path(td)
+        for i in range(10):
+            im = Image.new("RGB", (360, 640), (10, 15, 30))
+            dr = ImageDraw.Draw(im)
+            dr.rectangle((60, 200, 300, 420), fill=(56, 189, 248))
+            im.save(fdir / f"frame_{i:04d}.jpg", quality=90)
+        before_bytes = (fdir / "frame_0009.jpg").read_bytes()
+        changed = apply_broll_cuts_to_frame_dir(fdir, scenes[1]["pacing_cuts"])
+        assert changed >= 4
+        assert (fdir / "frame_0009.jpg").read_bytes() != before_bytes
+
+
+def test_vision_qa_catches_blank_frame_and_accepts_rich_frame():
+    with tempfile.TemporaryDirectory() as td:
+        blank_p = Path(td) / "blank.jpg"
+        Image.new("RGB", (360, 640), (5, 8, 17)).save(blank_p)
+        qa_b = critique_scene_frame_with_vision(blank_p, {"title": "Empty"}, "Topic", api_key="")
+        assert not qa_b["ok"] and qa_b["score"] <= 30
+
+        rich_p = Path(td) / "rich.jpg"
+        im = Image.new("RGB", (360, 640), (7, 11, 22))
+        dr = ImageDraw.Draw(im)
+        dr.rounded_rectangle((40, 140, 320, 460), radius=24, fill=(20, 45, 90), outline=(56, 189, 248), width=4)
+        dr.ellipse((110, 230, 250, 370), fill=(168, 85, 247))
+        im.save(rich_p)
+        qa_r = critique_scene_frame_with_vision(rich_p, {"title": "Rich"}, "Topic", api_key="")
+        assert qa_r["ok"] and qa_r["score"] >= 70
+
+
+def test_generate_cover_thumbnail_outputs_crisp_1080x1920_jpeg():
+    with tempfile.TemporaryDirectory() as td:
+        hero = Path(td) / "hero.jpg"
+        out = Path(td) / "cover.jpg"
+        im = Image.new("RGB", (540, 960), (9, 14, 28))
+        ImageDraw.Draw(im).rounded_rectangle((80, 260, 460, 700), radius=30, fill=(30, 58, 138), outline=(56, 189, 248), width=6)
+        im.save(hero)
+        res = generate_cover_thumbnail(hero, out, "Snowflake DELETE Recovery", hook_headline="10M ROWS WIPED?", badge_text="SNOWFLAKE 3D", accent_hex="#f43f5e", watermark="@MangeshDataAI")
+        assert res.is_file() and res.stat().st_size > 15000
+        with Image.open(res) as cov:
+            assert cov.size == (1080, 1920)

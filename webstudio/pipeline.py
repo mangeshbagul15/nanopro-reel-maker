@@ -873,9 +873,22 @@ def _render_reel_impl(
     out_w = int(round(fmt_spec["width"] * res_scale))
     out_h = int(round(fmt_spec["height"] * res_scale))
 
-    # --- 1. Voiceover + word alignment --------------------------------------
+    # --- 1. Voiceover + word alignment (+ AI Pre-TTS Pronunciation Fixer) ---
     voice_started = time.perf_counter()
-    emit(stage="voice", progress=20, message="Synthesizing voiceover & word-level timestamps...")
+    emit(stage="voice", progress=20, message="Tuning Hinglish tech pronunciation & synthesizing voiceover...")
+    try:
+        from core.ai_creator_suite import build_ai_pronunciation_map as _pipe_pron_map
+        from core.voice import set_dynamic_pronunciations as _pipe_set_pron
+        _saved_pron = ((scenes[0].get("visual_data") or {}).get("ai_pronunciation_map") if scenes else None) or {}
+        if not _saved_pron:
+            from core.new_nanopro_flow import _llm_complete_raw_json as _pipe_llm_p
+            _saved_pron = _pipe_pron_map(scenes, str(timeline.get("topic") or ""), llm_complete_fn=_pipe_llm_p)
+            if _saved_pron and scenes:
+                scenes[0].setdefault("visual_data", {})["ai_pronunciation_map"] = _saved_pron
+        if _saved_pron:
+            _pipe_set_pron(dict(_saved_pron))
+    except Exception:
+        pass
     _dur_mode = str(timeline.get("duration_mode") or (timeline.get("meta_director") or {}).get("duration_mode") or "auto").lower()
     _preset = CREATOR_DELIVERY_PRESETS.get(str(voice_delivery or "punchy_creator"), CREATOR_DELIVERY_PRESETS["punchy_creator"])
     _rp = int(_preset["rate_pct"]) if voice_rate_pct is None else int(voice_rate_pct)
@@ -911,6 +924,14 @@ def _render_reel_impl(
         audio_duration,
     )
     word_timestamps = normalize_word_timestamps(word_timestamps, aligned_scenes)
+    # AI Pacing & B-Roll Cut Director on REAL measured voice durations (>= 6.0s -> 2 camera cuts!)
+    _pacing_info: Dict[str, Any] = {"cuts_added": 0, "scenes": []}
+    try:
+        from core.ai_creator_suite import plan_pacing_broll_cuts as _pipe_pacing
+        from core.new_nanopro_flow import _llm_complete_raw_json as _pipe_llm_pc
+        _pacing_info = _pipe_pacing(aligned_scenes, str(timeline.get("topic") or ""), min_cut_sec=6.0, llm_complete_fn=_pipe_llm_pc)
+    except Exception:
+        pass
     stage_timings["voice_and_word_sync"] = round(time.perf_counter() - voice_started, 2)
     emit(
         stage="voice",
@@ -1124,6 +1145,72 @@ def _render_reel_impl(
             message=f"Fallback frames used for scene(s) {', '.join(map(str, scene_fallbacks))}",
         )
 
+    # --- 4b. AI Visual Critic (Gemini Vision QA + 1-shot self-repair) & B-Roll Cuts ---
+    _vision_qa_summary: Dict[str, Any] = {"avg_score": 0, "checked": 0, "repaired": [], "scenes": []}
+    _broll_frames_modified = 0
+    _best_hero_frame: Optional[Path] = None
+    _best_hero_rank = -1.0
+    try:
+        from core.ai_creator_suite import (
+            apply_broll_cuts_to_frame_dir as _apply_broll,
+            critique_scene_frame_with_vision as _vision_critique,
+        )
+        from core.html25d_engines import author_scene_engines_batch as _fix_batch
+        from core.new_nanopro_flow import _llm_complete_raw_json as _fix_llm
+
+        emit(stage="frames", progress=80, message="Running AI Visual Critic (Gemini Vision QA) & B-roll camera cuts...")
+        _vscores: List[int] = []
+        for _qi, _qfdir in enumerate(frame_dirs):
+            if _qi >= len(aligned_scenes) or not _qfdir or not _qfdir.is_dir():
+                continue
+            _qframes = sorted(p for p in _qfdir.iterdir() if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png"})
+            if not _qframes:
+                continue
+            _mid_fp = _qframes[len(_qframes) // 2]
+            _qsc = aligned_scenes[_qi]
+            _qa = _vision_critique(_mid_fp, _qsc, str(timeline.get("topic") or ""))
+            # Auto-repair 1x if Vision QA detects overlap / blank / clipped / giant broken SVG on a JS engine scene
+            if not _qa.get("ok") and _qa.get("fix_instruction"):
+                _qvd = _qsc.setdefault("visual_data", {})
+                _qhcd = _qsc.setdefault("html_card_data", {})
+                _qact = list(_qhcd.get("active_engines") or _qvd.get("active_engines") or [])
+                _qbl = bool(_qsc.get("use_blender_3d") or _qvd.get("use_blender_3d"))
+                if (not _qbl) and _qact and _qact[0] != "blender_py":
+                    _qek = str(_qact[0]).lower()
+                    _orig_dc = str(_qvd.get("director_cut") or "")
+                    _qvd["director_cut"] = (_orig_dc + " | QA FIX: " + str(_qa["fix_instruction"]))[:420]
+                    _fix_res = _fix_batch(_qsc, str(timeline.get("topic") or ""), [_qek], _fix_llm, idx=_qi, allow_local_fallback=False, strict_validation=True)
+                    if _fix_res.get(_qek) == "ai":
+                        try:
+                            _render_one(scene_inputs[_qi])
+                            _qframes2 = sorted(p for p in _qfdir.iterdir() if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png"})
+                            if _qframes2:
+                                _mid_fp2 = _qframes2[len(_qframes2) // 2]
+                                _qa2 = _vision_critique(_mid_fp2, _qsc, str(timeline.get("topic") or ""))
+                                if int(_qa2.get("score") or 0) >= int(_qa.get("score") or 0):
+                                    _qa = _qa2
+                                    _mid_fp = _mid_fp2
+                                    _vision_qa_summary["repaired"].append(_qi + 1)
+                        except Exception:
+                            pass
+            _sc_score = int(_qa.get("score") or 0)
+            _vscores.append(_sc_score)
+            _qsc["vision_qa"] = _qa
+            _vision_qa_summary["scenes"].append({"scene": _qi + 1, "score": _sc_score, "ok": bool(_qa.get("ok")), "defects": list(_qa.get("defects") or [])})
+            # Rank best frame for Auto Cover Thumbnail (prefer hook + Blender 3D + high QA score)
+            _rank = float(_sc_score) + (15.0 if _qi == 0 else 0.0) + (8.0 if _qsc.get("use_blender_3d") else 0.0)
+            if _rank > _best_hero_rank:
+                _best_hero_rank = _rank
+                _best_hero_frame = _mid_fp
+            # Apply physical B-roll punch-in zoom on scenes >= 6.0s
+            _pcuts = _qsc.get("pacing_cuts") or (_qsc.get("visual_data") or {}).get("pacing_cuts") or []
+            if _pcuts and len(_pcuts) >= 2:
+                _broll_frames_modified += _apply_broll(_qfdir, _pcuts)
+        _vision_qa_summary["checked"] = len(_vscores)
+        _vision_qa_summary["avg_score"] = int(round(sum(_vscores) / len(_vscores))) if _vscores else 0
+    except Exception as _vqa_exc:
+        print(f"[AICreatorSuite QA] skipped: {_vqa_exc}")
+
     # --- 5. Captions + SFX + MP4 encode -------------------------------------
     raise_if_cancelled(cancel_event)
     encode_started = time.perf_counter()
@@ -1165,6 +1252,30 @@ def _render_reel_impl(
     )
     stage_timings["final_encoding"] = round(time.perf_counter() - encode_started, 2)
     used_encoder = last_encoder_label() or enc_label
+
+    # --- 5b. Auto Cover Thumbnail (1080x1920 High-CTR JPEG beside MP4) ------
+    cover_thumb_path = ""
+    try:
+        from core.ai_creator_suite import generate_cover_thumbnail as _gen_cover
+        _vd0 = (aligned_scenes[0].get("visual_data") or {}) if aligned_scenes else {}
+        _cover_dst = Path(final_video).with_name(Path(final_video).stem + "_cover.jpg")
+        _hero_src = _best_hero_frame
+        if (_hero_src is None or not _hero_src.is_file()) and frame_dirs:
+            _f0 = sorted(p for p in frame_dirs[0].iterdir() if p.is_file() and p.suffix.lower() in {".jpg", ".jpeg", ".png"})
+            _hero_src = _f0[len(_f0) // 2] if _f0 else None
+        if _hero_src and _hero_src.is_file():
+            _gen_cover(
+                _hero_src, _cover_dst, str(timeline.get("topic") or ""),
+                hook_headline=str(_vd0.get("cover_headline") or ""),
+                badge_text="AI EXPLAINER · 3D",
+                accent_hex=str(_vd0.get("accent") or "#38bdf8"),
+                watermark=brand,
+                size=(out_w, out_h),
+            )
+            cover_thumb_path = str(_cover_dst)
+    except Exception as _cov_exc:
+        print(f"[AICreatorSuite Cover] skipped: {_cov_exc}")
+
     emit(stage="encode", progress=100, message=f"Reel ready in {time.perf_counter() - t0:.1f}s · encode {stage_timings['final_encoding']:.1f}s · {used_encoder}")
 
     timeline["scenes"] = aligned_scenes
@@ -1226,6 +1337,11 @@ def _render_reel_impl(
         "video_path": str(final_video),
         "video_url": f"/api/media/{Path(final_video).name}",
         "blueprint_json": str(sidecar_path) if sidecar_path else "",
+        "cover_thumbnail_path": cover_thumb_path,
+        "vision_qa_summary": _vision_qa_summary,
+        "pacing_cuts_applied": _pacing_info,
+        "broll_frames_modified": _broll_frames_modified,
+        "pronunciation_map": dict(((aligned_scenes[0].get("visual_data") or {}).get("ai_pronunciation_map") or {}) if aligned_scenes else {}),
         "audio_filename": Path(audio_path).name,
         "audio_path": str(audio_path),
         "audio_status": audio_status,

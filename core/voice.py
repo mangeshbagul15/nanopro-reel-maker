@@ -1196,6 +1196,26 @@ _HINGLISH_TO_DEVANAGARI_TECH: List[Tuple[str, str]] = [
 ]
 
 
+_DYNAMIC_PRONUNCIATIONS: Dict[str, str] = {}
+
+
+def set_dynamic_pronunciations(mapping: Optional[Dict[str, str]]) -> None:
+    """Register topic-specific AI Devanagari phonetics applied before the static table."""
+    global _DYNAMIC_PRONUNCIATIONS
+    clean: Dict[str, str] = {}
+    if isinstance(mapping, dict):
+        for k, v in mapping.items():
+            kk = str(k or "").strip()
+            vv = str(v or "").strip()
+            if kk and vv and re.search(r"[\u0900-\u097F]", vv):
+                clean[kk] = vv
+    _DYNAMIC_PRONUNCIATIONS = clean
+
+
+def get_dynamic_pronunciations() -> Dict[str, str]:
+    return dict(_DYNAMIC_PRONUNCIATIONS)
+
+
 def _normalize_hinglish_for_hindi_tts(text: str) -> str:
     """
     Converts Roman-Hinglish grammar words and ambiguous tech tokens (like `use` -> `यूज़`)
@@ -1205,6 +1225,10 @@ def _normalize_hinglish_for_hindi_tts(text: str) -> str:
     s = str(text or "")
     if not s:
         return s
+    if _DYNAMIC_PRONUNCIATIONS:
+        # Longest tokens first so compound identifiers match before substrings
+        for term, dev in sorted(_DYNAMIC_PRONUNCIATIONS.items(), key=lambda kv: len(kv[0]), reverse=True):
+            s = re.sub(rf"(?<!\w){re.escape(term)}(?!\w)", dev, s, flags=re.IGNORECASE)
     for pat, repl in _HINGLISH_TO_DEVANAGARI_TECH:
         s = re.sub(pat, repl, s, flags=re.IGNORECASE)
     return s

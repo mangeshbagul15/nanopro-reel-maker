@@ -3577,6 +3577,37 @@ def generate_new_timeline(
             )
             if scenes:
                 scenes[0].setdefault("visual_data", {})["ai_visual_summary"] = dict(_active_summary)
+                # AI Creator Suite: Hook Scorer, Pre-TTS Pronunciation Fixer & Pacing B-Roll Cuts
+                try:
+                    from core.ai_creator_suite import (
+                        build_ai_pronunciation_map as _ai_pron_map,
+                        plan_pacing_broll_cuts as _ai_pacing,
+                        score_and_select_best_hook as _ai_hook_score,
+                    )
+                    from core.voice import set_dynamic_pronunciations as _set_dyn_pron
+
+                    _hook_res = _ai_hook_score(
+                        text,
+                        str(scenes[0].get("narration") or ""),
+                        language=str(_vc.get("language") or "Hinglish"),
+                        llm_complete_fn=_llm_fn,
+                    )
+                    scenes[0].setdefault("visual_data", {})["ai_hook_scorer"] = _hook_res
+                    _win_h = _hook_res.get("winner") or {}
+                    if _hook_res.get("source") == "ai" and float(_win_h.get("retention_score") or 0) >= 8.2 and str(_win_h.get("text") or "").strip():
+                        scenes[0]["narration"] = str(_win_h["text"]).strip()
+                        scenes[0]["narration_hinglish"] = str(_win_h["text"]).strip()
+                    if _win_h.get("cover_headline"):
+                        scenes[0].setdefault("visual_data", {})["cover_headline"] = str(_win_h["cover_headline"])
+
+                    _pron_map = _ai_pron_map(scenes, text, llm_complete_fn=_llm_fn)
+                    if _pron_map:
+                        scenes[0].setdefault("visual_data", {})["ai_pronunciation_map"] = _pron_map
+                        _set_dyn_pron(_pron_map)
+
+                    _ai_pacing(scenes, text, min_cut_sec=6.0, llm_complete_fn=_llm_fn)
+                except Exception as _cs_exc:
+                    print(f"[AICreatorSuite] blueprint enrichment skipped: {_cs_exc}")
 
             # STEP 3: Fill remaining idle tabs WITHOUT touching AI-authored / user-edited active engines
             _explicit_engine_mode = str(_vc.get("html25d_engine_mode") or "all").strip().lower()
