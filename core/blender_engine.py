@@ -371,17 +371,17 @@ bpy.ops.mesh.primitive_plane_add(size=32.0, location=(0.0, 2.0, -2.55))
 floor = bpy.context.active_object
 floor.data.materials.append(make_mat("FloorMat", (0.012, 0.018, 0.038), emit_strength=0.0, metallic=0.45, roughness=0.24, coat=0.6))
 
-grid_mat_a = make_mat("GridA", PALETTE[0], emit_strength=1.9, metallic=0.0, roughness=0.2)
-grid_mat_b = make_mat("GridB", PALETTE[1], emit_strength=1.4, metallic=0.0, roughness=0.2)
+grid_mat_a = make_mat("GridA", PALETTE[0], emit_strength=0.36, metallic=0.0, roughness=0.35)
+grid_mat_b = make_mat("GridB", PALETTE[1], emit_strength=0.22, metallic=0.0, roughness=0.35)
 for gx in range(-6, 7):
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(gx * 1.15, 2.0, -2.535))
     ln = bpy.context.active_object
-    ln.scale = (0.016, 14.0, 0.01)
+    ln.scale = (0.008, 14.0, 0.008)
     ln.data.materials.append(grid_mat_a if gx % 2 == 0 else grid_mat_b)
 for gy in range(-4, 9):
     bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, gy * 1.15, -2.535))
     ln = bpy.context.active_object
-    ln.scale = (14.0, 0.016, 0.01)
+    ln.scale = (14.0, 0.008, 0.008)
     ln.data.materials.append(grid_mat_a if gy % 2 == 0 else grid_mat_b)
 
 # Soft dark obsidian cyclorama backdrop disc behind the 3D stage (subtle glow, never washed out)
@@ -390,16 +390,20 @@ halo = bpy.context.active_object
 halo.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
 halo.data.materials.append(make_mat("HaloMat", (0.008, 0.016, 0.042), emit_strength=0.02, metallic=0.0, roughness=0.95, coat=0.0))
 
-# Giant sculpted background architectural rings kept strictly behind the cards for depth parallax
-bpy.ops.mesh.primitive_torus_add(major_radius=2.15, minor_radius=0.032, location=(0.0, 2.65, 0.15))
-bg_ring_1 = bpy.context.active_object
-bg_ring_1.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
-bg_ring_1.data.materials.append(make_mat("BgRing1", PALETTE[0], emit_strength=3.0, metallic=0.5, roughness=0.2))
+LAYOUT = {layout_lit}
+# Subtle architectural depth rings ONLY on radial/ring layouts (never cutting across split/bar/stack cards)
+bg_ring_1 = None
+bg_ring_2 = None
+if LAYOUT in ("radial_3d_flythrough", "pipeline_ring_3d"):
+    bpy.ops.mesh.primitive_torus_add(major_radius=2.48, minor_radius=0.016, location=(0.0, 3.35, 0.15))
+    bg_ring_1 = bpy.context.active_object
+    bg_ring_1.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
+    bg_ring_1.data.materials.append(make_mat("BgRing1", PALETTE[0], emit_strength=0.85, metallic=0.5, roughness=0.25))
 
-bpy.ops.mesh.primitive_torus_add(major_radius=1.72, minor_radius=0.022, location=(0.0, 3.05, 0.15))
-bg_ring_2 = bpy.context.active_object
-bg_ring_2.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
-bg_ring_2.data.materials.append(make_mat("BgRing2", PALETTE[1], emit_strength=2.6, metallic=0.5, roughness=0.2))
+    bpy.ops.mesh.primitive_torus_add(major_radius=1.96, minor_radius=0.012, location=(0.0, 3.75, 0.15))
+    bg_ring_2 = bpy.context.active_object
+    bg_ring_2.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
+    bg_ring_2.data.materials.append(make_mat("BgRing2", PALETTE[1], emit_strength=0.65, metallic=0.5, roughness=0.25))
 
 # ---------------------------------------------------------------------------
 # 2. Floating Top Title Plaque & Role Eyebrow
@@ -508,7 +512,6 @@ def detect_kind(lbl):
         return "server"
     return "core"
 
-LAYOUT = {layout_lit}
 n = len(BLOCKS)
 nodes = []
 if LAYOUT == "radial_3d_flythrough":
@@ -565,7 +568,14 @@ if LAYOUT == "radial_3d_flythrough":
         ico = bpy.context.active_object
         ico.data.materials.append(make_mat(f"RadIco_{{i}}", col, emit_strength=2.6, metallic=0.25, roughness=0.2))
         parent_to(ico, root)
-        t_lbl = add_text(lbl[:14], (nx, -0.20, nz - 0.50), size=0.175, color=(0.98, 0.99, 1.0), emit=4.2, extrude=0.016)
+        # Dark backing pill behind label so text stays razor-sharp even over bright spokes
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(nx, -0.14, nz - 0.50))
+        lbl_bg = bpy.context.active_object
+        lbl_bg.scale = (1.16, 0.04, 0.24)
+        add_bevel(lbl_bg, width=0.04, segs=2)
+        lbl_bg.data.materials.append(make_mat(f"RadLblBg_{{i}}", (0.02, 0.03, 0.07), emit_strength=0.06, metallic=0.25, roughness=0.35, coat=0.4))
+        parent_to(lbl_bg, root)
+        t_lbl = add_text(lbl[:14], (nx, -0.22, nz - 0.50), size=0.145, color=(0.98, 0.99, 1.0), emit=4.2, extrude=0.015)
         parent_to(t_lbl, root)
         nodes.append((root, (nx, 0.0, nz)))
         spoke_targets.append((nx, 0.0, nz))
@@ -588,19 +598,23 @@ elif LAYOUT == "vs_split_3d":
         bar.scale = (1.35, 0.06, 0.06)
         bar.data.materials.append(make_mat(f"TowerTrim_{{side_i}}", col, emit_strength=5.0))
         parent_to(bar, root)
-        tag = add_text(f"PATH 0{{side_i+1}}", (x_pos, -0.08, 1.02), size=0.14, color=col, emit=4.2, extrude=0.01)
-        nm = add_text(lbl, (x_pos, -0.08, 0.55), size=0.22, color=(0.98, 0.99, 1.0), emit=3.0, extrude=0.025)
+        tag = add_text(f"PATH 0{{side_i+1}}", (x_pos, -0.08, 1.02), size=0.125, color=col, emit=4.2, extrude=0.01)
+        nm = add_text(lbl, (x_pos, -0.08, 0.56), size=0.162, color=(0.98, 0.99, 1.0), emit=3.0, extrude=0.02)
         sub_lbl = BLOCKS[side_i + 2] if n > side_i + 2 else ("Low Ops" if side_i == 0 else "Full Control")
-        sb = add_text(sub_lbl, (x_pos, -0.08, -0.45), size=0.16, color=(0.78, 0.86, 0.98), emit=2.0, extrude=0.01)
+        sb = add_text(sub_lbl, (x_pos, -0.08, -0.50), size=0.125, color=(0.82, 0.89, 0.98), emit=2.2, extrude=0.01)
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.28, location=(x_pos, -0.18, 0.05))
         gem = bpy.context.active_object
         gem.data.materials.append(make_mat(f"VSGem_{{side_i}}", col, emit_strength=1.4, metallic=0.3, roughness=0.22, coat=0.6))
         parent_to(tag, root); parent_to(nm, root); parent_to(sb, root); parent_to(gem, root)
         nodes.append((root, (x_pos, 0.0, 0.15)))
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.24, location=(0.0, -0.25, 0.15))
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.26, location=(0.0, -0.25, 0.15))
     vs_orb = bpy.context.active_object
-    vs_orb.data.materials.append(make_mat("VSOrb", PALETTE[3], emit_strength=6.5))
-    add_text("VS", (0.0, -0.52, 0.15), size=0.24, color=(1.0, 1.0, 1.0), emit=5.0, extrude=0.02)
+    vs_orb.data.materials.append(make_mat("VSOrb", (0.04, 0.03, 0.02), emit_strength=0.15, metallic=0.4, roughness=0.25, coat=0.7))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.275, minor_radius=0.024, location=(0.0, -0.25, 0.15))
+    vs_ring = bpy.context.active_object
+    vs_ring.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
+    vs_ring.data.materials.append(make_mat("VSRing", PALETTE[3], emit_strength=5.2))
+    add_text("VS", (0.0, -0.54, 0.15), size=0.22, color=(1.0, 0.96, 0.85), emit=4.8, extrude=0.02)
 elif LAYOUT == "bar_chart_3d":
     # Real sculpted 3D rising chart pillars strictly from AI-supplied metrics
     METRICS = {metrics_lit}
@@ -633,7 +647,7 @@ elif LAYOUT == "bar_chart_3d":
             v_str = f"{{int(m_item['value']) if m_item['value'].is_integer() else round(m_item['value'], 1)}}{{m_item['unit']}}"
             pct = add_text(v_str, (x_pos, -0.32, -1.25 + h_val + 0.36), size=0.19, color=col, emit=4.4, extrude=0.015)
             parent_to(pct, root)
-        nm = add_text(lbl, (x_pos, -0.36, -1.58), size=0.145, color=(0.98, 0.99, 1.0), emit=3.0, extrude=0.015)
+        nm = add_text(lbl, (x_pos, -0.36, -1.52), size=0.145, color=(0.98, 0.99, 1.0), emit=3.2, extrude=0.015)
         parent_to(nm, root)
         nodes.append((root, (x_pos, 0.0, z_center)))
 elif LAYOUT == "pipeline_ring_3d":
@@ -673,7 +687,7 @@ else:
         col = PALETTE[i % len(PALETTE)]
         root = build_clay_prop(detect_kind(label), (x, y, z), col, i)
         idx_txt = add_text(f"0{{i+1}}", (x + 0.16, y - 0.12, z + 0.16), size=0.12, color=col, emit=4.2, extrude=0.01)
-        lbl_txt = add_text(label, (x + 0.24, y - 0.12, z - 0.06), size=0.18, color=(0.98, 0.99, 1.0), emit=2.8, extrude=0.02)
+        lbl_txt = add_text(label[:14], (x + 0.24, y - 0.12, z - 0.06), size=0.155, color=(0.98, 0.99, 1.0), emit=2.8, extrude=0.018)
         parent_to(idx_txt, root)
         parent_to(lbl_txt, root)
         nodes.append((root, (x, y, z)))
@@ -701,24 +715,25 @@ else:
         waypoints.append(nodes[i][1])
 
 packets = []
-for pi in range(3):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.135 - pi * 0.022, location=(0.0, -0.35, 1.5))
-    pkt = bpy.context.active_object
-    pcol = (1.0, 1.0, 1.0) if pi == 0 else (PALETTE[0] if pi == 1 else PALETTE[1])
-    pkt.data.materials.append(make_mat(f"Pkt{{pi}}", pcol, emit_strength=11.0 - pi * 2.5))
-    packets.append(pkt)
+if LAYOUT in ("stack_hero", "pipeline_ring_3d"):
+    for pi in range(3):
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.125 - pi * 0.022, location=(0.0, -0.35, 1.5))
+        pkt = bpy.context.active_object
+        pcol = (1.0, 1.0, 1.0) if pi == 0 else (PALETTE[0] if pi == 1 else PALETTE[1])
+        pkt.data.materials.append(make_mat(f"Pkt{{pi}}", pcol, emit_strength=9.0 - pi * 2.0))
+        packets.append(pkt)
 
-# Ambient 3D floating bokeh orbs for genuine cinema depth
+# Ambient 3D floating bokeh orbs kept strictly BEHIND foreground cards/text (y >= 1.9)
 dust_objs = []
 for di in range(18):
     ang = di * 1.9
-    rad = 2.4 + (di % 4) * 0.65
+    rad = 2.6 + (di % 4) * 0.65
     dx = math.cos(ang) * rad
-    dy = 0.6 + math.sin(ang * 1.3) * 1.9
-    dz = -2.0 + (di / 17.0) * 5.2
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.045 + (di % 3) * 0.022, location=(dx, dy, dz))
+    dy = 2.0 + abs(math.sin(ang * 1.3)) * 1.8
+    dz = -1.6 + (di / 17.0) * 4.8
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.036 + (di % 3) * 0.018, location=(dx, dy, dz))
     orb = bpy.context.active_object
-    orb.data.materials.append(make_mat(f"Orb{{di}}", PALETTE[di % len(PALETTE)], emit_strength=5.5))
+    orb.data.materials.append(make_mat(f"Orb{{di}}", PALETTE[di % len(PALETTE)], emit_strength=3.6))
     dust_objs.append((orb, (dx, dy, dz), di))
 
 # ---------------------------------------------------------------------------
@@ -758,10 +773,10 @@ scene.camera = cam
 tunnel_rings = []
 if CAM_MOVE == "fly_through_tunnel":
     for ti in range(4):
-        bpy.ops.mesh.primitive_torus_add(major_radius=3.4 - ti * 0.18, minor_radius=0.042, location=(0.0, -5.8 + ti * 1.9, 0.15))
+        bpy.ops.mesh.primitive_torus_add(major_radius=3.55 - ti * 0.18, minor_radius=0.022, location=(0.0, -5.8 + ti * 1.9, 0.15))
         tr = bpy.context.active_object
         tr.rotation_euler = (math.pi / 2.0, 0.0, 0.0)
-        tr.data.materials.append(make_mat(f"TunRing_{{ti}}", PALETTE[ti % len(PALETTE)], emit_strength=4.6))
+        tr.data.materials.append(make_mat(f"TunRing_{{ti}}", PALETTE[ti % len(PALETTE)], emit_strength=1.5))
         tunnel_rings.append(tr)
 
 def set_pose(p):
@@ -840,8 +855,10 @@ def set_pose(p):
     eul.rotate_axis("Z", roll)
     cam.rotation_euler = eul
 
-    bg_ring_1.rotation_euler = (math.pi / 2.0 + math.sin(p * math.pi * 2.0) * 0.08, p * 0.18, 0.0)
-    bg_ring_2.rotation_euler = (math.pi / 2.0 - math.sin(p * math.pi * 2.0) * 0.10, -p * 0.22, 0.0)
+    if bg_ring_1 is not None:
+        bg_ring_1.rotation_euler = (math.pi / 2.0 + math.sin(p * math.pi * 2.0) * 0.08, p * 0.18, 0.0)
+    if bg_ring_2 is not None:
+        bg_ring_2.rotation_euler = (math.pi / 2.0 - math.sin(p * math.pi * 2.0) * 0.10, -p * 0.22, 0.0)
 
     explode_k = (0.45 * math.sin(p * math.pi)) if CAM_MOVE == "layer_explode" else 0.0
     for i, (root, base) in enumerate(nodes):
@@ -850,7 +867,7 @@ def set_pose(p):
         root.location = (base[0], base[1] + dy, base[2] + dz)
         root.rotation_euler = (0.0, 0.0, math.sin(p * math.pi * 2.0 + i) * 0.04)
 
-    if len(waypoints) > 1:
+    if len(waypoints) > 1 and packets:
         for pi, pkt in enumerate(packets):
             pp = (p * 1.35 - pi * 0.09) % 1.0
             seg = pp * (len(waypoints) - 1)
