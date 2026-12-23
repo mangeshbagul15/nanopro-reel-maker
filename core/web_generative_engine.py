@@ -1,5 +1,6 @@
 import hashlib
 import base64
+import html
 import json
 import os
 import re
@@ -1955,9 +1956,17 @@ def render_web_generative_frames(
         card_rive_url = ""
     # Extended engine family (Babylon / Anime / Typed / Particles / D3 /
     # ECharts / Chart.js / Mermaid / Cytoscape / Rough / Two / Matter / ...).
-    # When active_engines is declared on the scene, mount ONLY that curated
-    # subset (1-3 layers) into the MP4 frame so all 45 tabs can hold code
-    # without piling 45 canvases on top of each other.
+    # Enforce AT MOST 1 active full-stage JS engine per scene inside rendered MP4
+    # frames so two full-screen engines NEVER pile on top of each other.
+    _srm_early = str(scene.get("studio_renderer_mode") or visual_data.get("studio_renderer_mode") or "").strip().lower()
+    _force_adv = _srm_early in {"advance_50", "advance_engines"}
+    if _force_adv:
+        # In Advance 50 mode, honor topic-adaptive engine adapters even when ai_authored_* wasn't set.
+        card_canvas = str(card_data.get("canvas") or visual_data.get("canvas") or "").strip()
+        card_three = str(card_data.get("three") or visual_data.get("three") or "").strip()
+        card_motion = str(card_data.get("gsap") or visual_data.get("gsap") or "").strip()
+        card_rive = str(card_data.get("rive") or visual_data.get("rive") or "").strip()
+        card_rive_url = str(card_data.get("rive_url") or visual_data.get("rive_url") or "").strip()
     _active_raw = card_data.get("active_engines")
     if _active_raw is None:
         _active_raw = visual_data.get("active_engines")
@@ -1966,8 +1975,6 @@ def render_web_generative_frames(
         if isinstance(_active_raw, (list, tuple, set)) and len(_active_raw) > 0
         else None
     )
-    # Enforce AT MOST 1 active full-stage JS engine per scene inside rendered MP4
-    # frames so two full-screen engines NEVER pile on top of each other.
     _mounted_engine_chosen = False
     if _active_set is not None:
         _picked_core = ""
@@ -1989,7 +1996,7 @@ def render_web_generative_frames(
     extra_codes: Dict[str, str] = {}
     for _key in _EXTRA_ENGINE_SPECS:
         _val = str(card_data.get(_key) or visual_data.get(_key) or "").strip()
-        if _val and not bool(card_data.get(f"ai_authored_{_key}") or visual_data.get(f"ai_authored_{_key}")):
+        if _val and not _force_adv and not bool(card_data.get(f"ai_authored_{_key}") or visual_data.get(f"ai_authored_{_key}")):
             _val = ""
         if _active_set is not None and _key not in _active_set:
             _val = ""
@@ -2047,7 +2054,14 @@ def render_web_generative_frames(
         scene, world, canvas_w, canvas_h, watermark, scene_idx=scene_idx, total_scenes=total_scenes
     )
     _srm = str(scene.get("studio_renderer_mode") or visual_data.get("studio_renderer_mode") or "").strip().lower()
-    if _srm == "radial_universe":
+    _has_advance_engine = bool(card_canvas or card_three or card_motion or card_rive or any(extra_codes.values()))
+    if _srm in {"advance_50", "advance_engines"} or _has_advance_engine:
+        # Forcefully mount the real Advance JS/WebGL/Shader/Chart/Graph/Physics engine
+        # via _wrap_custom_html — NEVER let legacy templates/diagrams wipe it out!
+        if not raw_html:
+            _t_adv = html.escape(str(visual_data.get("title") or scene.get("title") or f"Scene {scene_idx}").strip())
+            raw_html = f'<div class="scene"><h1 class="title">{_t_adv}</h1></div>'
+    elif _srm == "radial_universe":
         try:
             from core.radial_canvas_engine import build_radial_universe_html
             _ru_scenes = list(scene.get("_all_scenes") or visual_data.get("_all_scenes") or [scene])
@@ -2093,8 +2107,12 @@ def render_web_generative_frames(
         except Exception as _ld_exc:
             print(f"[LivingDiagram] skipped ({_ld_exc})")
     _use_studio_tpl = (
-        _srm == "studio_template"
-        or (_srm not in {"living_diagram", "ai_direct_code", "radial_universe"} and (_is_sparse_ai_html or (_is_html25d and not raw_html) or (not raw_html)))
+        not _has_advance_engine
+        and _srm not in {"advance_50", "advance_engines"}
+        and (
+            _srm == "studio_template"
+            or (_srm not in {"living_diagram", "ai_direct_code", "radial_universe"} and (_is_sparse_ai_html or (_is_html25d and not raw_html) or (not raw_html)))
+        )
     )
     if _use_studio_tpl:
         try:

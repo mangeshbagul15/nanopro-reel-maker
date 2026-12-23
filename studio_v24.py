@@ -780,7 +780,7 @@ def _stem(path: Any) -> str:
 
 def _normalize_ui_renderer_mode(raw: str) -> str:
     val = str(raw or "").strip().lower()
-    if val in {"hybrid_auto", "radial_universe", "ai_direct_code", "living_diagram", "studio_template", "html25d", "legacy_static"}:
+    if val in {"advance_50", "advance_engines", "hybrid_auto", "radial_universe", "ai_direct_code", "living_diagram", "studio_template", "html25d", "legacy_static"}:
         return val
     if val in {"html 2.5d card", "html_25d", "web_scene"}:
         return "html25d"
@@ -859,6 +859,18 @@ def _wireframe_thumb_svg(layout_key: str, role: str = "content", is_blender: boo
 def _renderer_mode_meta(mode_key: str, use_blender: bool = False) -> Tuple[str, str, str]:
     """Return (label, subtitle, camera_system) matching the exact real renderer."""
     mk = _normalize_ui_renderer_mode(mode_key)
+    if mk in {"advance_50", "advance_engines"}:
+        if use_blender:
+            return (
+                "⚡ Advance 50 Engines + Blender 5.3 EEVEE",
+                "45 JS/WebGL/Shader/Chart/Graph/Physics Engines + Core HTML/CSS/SVG/Lottie + Grid-Free Blender 5.3 (bpy)",
+                "Per-Scene Real Engine Execution (Zero Legacy Templates · Zero Overlap)",
+            )
+        return (
+            "⚡ Advance 50 Engines (Playwright Chromium)",
+            "45 JS/WebGL/Shader/Chart/Graph/Physics Engines + Core HTML/CSS/SVG/Lottie (No GPU Blender detected)",
+            "Per-Scene Real Engine Execution (Zero Legacy Templates · Zero Overlap)",
+        )
     if mk == "hybrid_auto":
         if use_blender:
             return (
@@ -990,6 +1002,7 @@ def storyboard_html(
     active_mode: str = "",
     use_blender_3d: bool = False,
     topic: str = "",
+    timeline_scenes: Optional[List[Dict[str, Any]]] = None,
 ) -> str:
     if not rows:
         return '<div class="np-empty">No blueprint yet — enter a topic and click <b>Generate AI Video Blueprint</b>.</div>'
@@ -1113,11 +1126,27 @@ def storyboard_html(
                 f'{esc(txt)}</span>'
             )
 
+        _tl_sc_ref = timeline_scenes[idx_0] if (timeline_scenes and idx_0 < len(timeline_scenes) and isinstance(timeline_scenes[idx_0], dict)) else {}
+        _tl_hcd = (_tl_sc_ref.get("html_card_data") or {}) if isinstance(_tl_sc_ref, dict) else {}
+        _tl_vd = (_tl_sc_ref.get("visual_data") or {}) if isinstance(_tl_sc_ref, dict) else {}
+        _tl_active = list(_tl_hcd.get("active_engines") or _tl_vd.get("active_engines") or [])
+        _tl_bl_on = bool(_tl_hcd.get("use_blender_3d") or _tl_vd.get("use_blender_3d") or _tl_sc_ref.get("use_blender_3d") or ("blender_py" in _tl_active))
+        if _sc_mode in {"advance_50", "advance_engines"} and _tl_sc_ref:
+            _sc_bl = bool(use_blender_3d and _tl_bl_on)
         if _sc_bl:
-            _card_model_display = f"🧊 Blender 5.3.1 EEVEE · {_bl_layout}"
+            _card_model_display = f"🧊 Blender 5.3 EEVEE · {_bl_layout}"
             _card_model_badge = _pill(f"🎥 cam: {_bl_cam}", "rgba(16,185,129,0.16)", "#34d399", "rgba(52,211,153,0.45)")
             _active_layout_txt = _bl_layout
             _active_cam_txt = f"Blender 3D · {_bl_cam}"
+        elif _sc_mode in {"advance_50", "advance_engines"} and _tl_active:
+            _ek0 = str(_tl_active[0]).lower()
+            if _ek0 == "blender_py":
+                _ek0 = "three"
+            _card_model_display = f"⚡ Advance Engine · {_ek0.upper()}"
+            _card_model_badge = _pill("Playwright WebGL/JS · Zero Legacy", "rgba(56,189,248,0.16)", "#38bdf8", "rgba(56,189,248,0.45)")
+            _active_layout_txt = _ek0
+            _active_cam_txt = "Real Engine Frame Capture"
+
         elif _sc_mode == "radial_universe":
             _card_model_display = "🌀 Radial Camera Universe"
             _card_model_badge = _pill(f"Ref5 Flythrough · {_radial_focus}", "rgba(56,189,248,0.15)", "#38bdf8", "rgba(56,189,248,0.42)")
@@ -2951,18 +2980,14 @@ _need_auto_refresh = False
 reroll_requested = bool(st.session_state.pop("np_reroll_requested", False))
 html25d_pending = bool(st.session_state.pop("np_html25d_pending", False))
 _saved_renderer_mode = _timeline_renderer_mode(st.session_state.get("timeline"))
-_selected_vm = "hybrid_auto"
-_use_hybrid_auto = _selected_vm == "hybrid_auto"
-_use_radial_universe = _selected_vm == "radial_universe"
-_use_ai_direct_code = _selected_vm == "ai_direct_code"
-_use_living_diagram = _selected_vm == "living_diagram"
-_use_studio_templates = _selected_vm in {"hybrid_auto", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"}
+_selected_vm = "advance_50"
+_use_hybrid_auto = False
+_use_radial_universe = False
+_use_ai_direct_code = False
+_use_living_diagram = False
+_use_studio_templates = False
 _use_ai_cinema = False
-_html25d_requested = bool(
-    html25d_pending
-    or _selected_vm in {"hybrid_auto", "HTML 2.5D Card", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"}
-    or (not generate_clicked and not html25d_pending and _saved_renderer_mode in {"hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe"})
-)
+_html25d_requested = True
 _is_html25d_active = _html25d_requested
 
 _emphasis_note_map = {
@@ -3012,32 +3037,21 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
                     "public_hero_cards": bool(public_hero_cards),
                     "repository_source": repository_source,
                     "repository_sources": repository_sources,
-                    "html25d_mode": "html25d" if _html25d_requested else "",
+                    "html25d_mode": "html25d",
+                    "html25d_engine_mode": "all",
                     "use_blender_3d": bool(use_blender_3d and _bl_connected),
                 },
                 variation_run=None if (auto_vary_cards or reroll_requested or html25d_pending) else 0,
                 speech_rate_pct=int(voice_rate_pct or 0),
             )
-            _target_mode = (
-                "hybrid_auto" if _use_hybrid_auto
-                else ("radial_universe" if _use_radial_universe
-                else ("ai_direct_code" if _use_ai_direct_code
-                else ("living_diagram" if _use_living_diagram
-                else ("studio_template" if _use_studio_templates else ("html25d" if _html25d_requested else "legacy_static")))))
-            )
+            _target_mode = "advance_50"
             tl.setdefault("meta_director", {})["studio_renderer_mode"] = _target_mode
             tl["studio_renderer_mode"] = _target_mode
-            if _use_hybrid_auto:
-                from core.hybrid_director import apply_hybrid_routes
-                apply_hybrid_routes(tl, blender_connected=bool(use_blender_3d and _bl_connected))
-                for _tsc in tl.get("scenes") or []:
-                    _tsc["topic"] = topic.strip()
-                tl["storyboard"] = scene_storyboard(tl)
-            elif _use_studio_templates or _use_ai_cinema:
-                for _tsc in tl.get("scenes") or []:
-                    _tsc["studio_renderer_mode"] = _target_mode
-                    _tsc.setdefault("visual_data", {})["studio_renderer_mode"] = _target_mode
-                    _tsc["topic"] = topic.strip()
+            for _tsc in tl.get("scenes") or []:
+                _tsc["studio_renderer_mode"] = _target_mode
+                _tsc.setdefault("visual_data", {})["studio_renderer_mode"] = _target_mode
+                _tsc["topic"] = topic.strip()
+            tl["storyboard"] = scene_storyboard(tl)
             clay_st = str((tl.get("assets") or {}).get("clay_3d_status") or "")
             if clay_st == "generated":
                 st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] clay_3d: generated & saved new 3D sprite (+ manifests/R2)")
@@ -3182,15 +3196,15 @@ with center:
         f'<span class="np-chip">{total_duration:.1f}s</span>'
         f'{_var_chip}'
         f'<span class="np-chip">{res_label}</span>'
-        + (f'<span class="np-chip" style="background:rgba(56,189,248,0.15);border-color:rgba(56,189,248,0.4);color:#38bdf8">🌐 HTML 2.5D · Playwright</span>' if _is_html25d_active else '<span class="np-chip">🖌 Legacy Pillow Render</span>')
+        + f'<span class="np-chip" style="background:rgba(56,189,248,0.15);border-color:rgba(56,189,248,0.4);color:#38bdf8">⚡ Advance 50 Engines{" + Blender 5.3" if (use_blender_3d and _bl_connected) else ""}</span>' 
         + f'<span class="np-chip ok"><i></i>FFmpeg Render Ready</span>'
         f'<span class="np-chip">Manifest: {manifest.get("total_indexed", len(manifest.get("assets", [])))} Assets</span>'
         f'</div></div>',
         unsafe_allow_html=True,
     )
 
-    tab_story, tab_viral, tab_monitor, tab_json, tab_assets, tab_queue = st.tabs(
-        ["▤ AI Storyboard", "🚀 Viral Toolkit", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
+    tab_story, tab_engines, tab_viral, tab_monitor, tab_json, tab_assets, tab_queue = st.tabs(
+        ["▤ AI Storyboard", "⚡ Engines & Code (50)", "🚀 Viral Toolkit", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
     )
 
     with tab_story:
@@ -3199,7 +3213,7 @@ with center:
             st.rerun()
 
         # Automatic AI Direct Director (zero manual 45-engine tabs or starter code dumps)
-        _ctr_vm_sel = "hybrid_auto"
+        _ctr_vm_sel = "advance_50"
         if not timeline:
             _w_lbl, _w_desc, _w_cam = _renderer_mode_meta(_ctr_vm_sel, use_blender=bool(use_blender_3d and _bl_connected))
             st.markdown(
@@ -3248,7 +3262,7 @@ with center:
 
         _active_bl_flag = bool(use_blender_3d and _bl_connected)
         st.markdown(selected_assets_html(timeline, active_mode=_ctr_vm_sel, use_blender_3d=_active_bl_flag), unsafe_allow_html=True)
-        st.markdown(storyboard_html(rows, active_mode=_ctr_vm_sel, use_blender_3d=_active_bl_flag, topic=str(topic or "")), unsafe_allow_html=True)
+        st.markdown(storyboard_html(rows, active_mode=_ctr_vm_sel, use_blender_3d=_active_bl_flag, topic=str(topic or ""), timeline_scenes=list((timeline or {}).get("scenes") or []) if isinstance(timeline, dict) else None), unsafe_allow_html=True)
         if isinstance(timeline, dict) and (timeline.get("scenes") or []):
             with st.expander("🎬 1-Click Single Scene Frame Preview (Test Before Full Render)", expanded=False):
                 _pv_scenes = list(timeline.get("scenes") or [])
@@ -3269,52 +3283,32 @@ with center:
                             _pv_sc = dict(_pv_scenes[_pv_idx])
                             _pv_sc["topic"] = str(topic or timeline.get("topic") or "")
                             _pv_sc["_all_scenes"] = _pv_scenes
-                            _pv_bl = False
-                            if _ctr_vm_sel == "hybrid_auto":
-                                from core.hybrid_director import choose_hybrid_scene_route
-                                _hr_pv = choose_hybrid_scene_route(_pv_sc, _pv_idx, len(_pv_scenes), blender_connected=_active_bl_flag)
-                                _pv_mode = _hr_pv["mode"]
-                                _pv_bl = bool(_hr_pv["use_blender_3d"])
-                                _pv_sc["studio_renderer_mode"] = _pv_mode
-                                if _hr_pv["blender_layout"]:
-                                    _pv_sc["blender_layout"] = _hr_pv["blender_layout"]
-                                if _hr_pv["blender_camera"]:
-                                    _pv_sc["blender_camera"] = _hr_pv["blender_camera"]
-                            else:
-                                _pv_mode = _normalize_ui_renderer_mode(_ctr_vm_sel)
-                                _pv_bl = _active_bl_flag
-                                _pv_sc["studio_renderer_mode"] = _pv_mode
-                            _pv_out = OUTPUT_DIR / f"single_preview_s{_pv_idx + 1}.jpg"
+                            _pv_vd = _pv_sc.get("visual_data") or {}
+                            _pv_hcd = _pv_sc.get("html_card_data") or {}
+                            _pv_active = list(_pv_hcd.get("active_engines") or _pv_vd.get("active_engines") or [])
+                            _pv_bl = bool(_active_bl_flag and (_pv_hcd.get("use_blender_3d") or _pv_vd.get("use_blender_3d") or _pv_sc.get("use_blender_3d") or ("blender_py" in _pv_active)))
+                            _pv_sc["studio_renderer_mode"] = "advance_50"
                             if _pv_bl and _bl_connected:
-                                from core.blender_engine import generate_local_blender_script, render_blender_preview_frame
-                                _bl_script = generate_local_blender_script(_pv_sc, topic=_pv_sc["topic"], idx=_pv_idx)
-                                _pv_res = render_blender_preview_frame(_bl_script, width=480, height=854, progress_p=0.72)
+                                from core.blender_engine import generate_local_blender_script, render_blender_preview_frame, _validate_blender_script
+                                _bl_script = str(_pv_hcd.get("blender_py") or _pv_vd.get("blender_py") or "").strip()
+                                if not _validate_blender_script(_bl_script):
+                                    _bl_script = generate_local_blender_script(_pv_sc, topic=_pv_sc["topic"], idx=_pv_idx)
+                                _pv_res = render_blender_preview_frame(_bl_script, width=480, height=854, progress_p=0.55)
                                 if not _pv_res.get("ok"):
                                     raise RuntimeError(_pv_res.get("error") or "Blender preview failed")
                                 st.session_state["np_single_pv_path"] = str(_pv_res["path"])
-                                st.session_state["np_single_pv_lbl"] = f"Scene {_pv_idx + 1} · Blender 5.3.1 EEVEE ({_pv_sc.get('blender_layout') or 'auto'} / {_pv_sc.get('blender_camera') or 'auto'})"
+                                st.session_state["np_single_pv_lbl"] = f"Scene {_pv_idx + 1} · Blender 5.3 EEVEE"
                             else:
-                                from core.radial_canvas_engine import build_radial_universe_html
-                                from core.living_diagram_engine import build_living_diagram_html
-                                from core.studio_templates import build_studio_template_html
-                                from playwright.sync_api import sync_playwright
-                                if _pv_mode == "radial_universe":
-                                    _pv_html = build_radial_universe_html(topic=_pv_sc["topic"], scenes=_pv_scenes, active_scene_idx=_pv_idx + 1, width=540, height=960)
-                                elif _pv_mode == "living_diagram":
-                                    _pv_html = build_living_diagram_html(_pv_sc, scene_idx=_pv_idx + 1, total_scenes=len(_pv_scenes), width=540, height=960, topic=_pv_sc["topic"])
-                                else:
-                                    _pv_html = build_studio_template_html(_pv_sc, scene_idx=_pv_idx + 1, total_scenes=len(_pv_scenes), width=540, height=960, topic=_pv_sc["topic"])
-                                with sync_playwright() as _pw:
-                                    _br = _pw.chromium.launch()
-                                    _pg = _br.new_page(viewport={"width": 540, "height": 960})
-                                    _pg.set_content(_pv_html)
-                                    _pg.wait_for_timeout(350)
-                                    _pg.evaluate("() => { if (window.__setStudioProgress) window.__setStudioProgress(0.72); if (window.__setRadialProgress) window.__setRadialProgress(0.72); }")
-                                    _pg.wait_for_timeout(120)
-                                    _pg.screenshot(path=str(_pv_out), type="jpeg", quality=88)
-                                    _br.close()
-                                st.session_state["np_single_pv_path"] = str(_pv_out)
-                                st.session_state["np_single_pv_lbl"] = f"Scene {_pv_idx + 1} · {_pv_mode} (Playwright Frame)"
+                                from core.web_generative_engine import render_web_generative_frames
+                                _pv_frames = render_web_generative_frames(
+                                    _pv_sc, _pv_idx + 1, len(_pv_scenes), "9:16",
+                                    watermark="@MangeshDataAI", fps=1, res_scale=0.5,
+                                    frame_ext="jpg",
+                                )
+                                if not _pv_frames:
+                                    raise RuntimeError("Playwright Advance Engine preview returned no frame")
+                                st.session_state["np_single_pv_path"] = str(_pv_frames[0])
+                                st.session_state["np_single_pv_lbl"] = f"Scene {_pv_idx + 1} · Advance Engine ({', '.join(_pv_active) or 'html25d'})"
                         except Exception as _pv_exc:
                             st.error(f"Preview failed: {_pv_exc}")
                 _pv_saved = str(st.session_state.get("np_single_pv_path") or "")
@@ -3421,6 +3415,212 @@ with center:
                     save_studio_checkpoint(topic.strip(), st.session_state.timeline, st.session_state.get("result"), st.session_state.logs)
                     st.toast(f"Scene {_sel_idx + 1} updated on timeline!", icon="💾")
                     st.rerun()
+
+    with tab_engines:
+        st.markdown("### ⚡ Advance 50 Engines + Blender 5.3 Code Inspector")
+        st.caption("सर्व 50 engines (`4 Core Web + 45 Advance JS/WebGL/Shader/Chart/Graph/Physics/UI/Icons + 1 Blender 5.3 EEVEE`) येथे clean categories मध्ये पाहता, edit करता, preview करता आणि कोणत्याही scene वर mount करता येतात.")
+        _e_scenes = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
+        if not isinstance(_e_scenes, list) or not _e_scenes:
+            st.info("आधी डाव्या बाजूला Topic टाकून **⚡ Generate AI Video Blueprint** वर क्लिक करा — सर्व 50 engines चा topic-specific code प्रत्येक scene साठी आपोआप तयार होईल.")
+        else:
+            from core.html25d_engines import ALL_ENGINE_KEYS as _ADV_KEYS, enrich_scene_engines as _adv_enrich, generate_local_engine_code as _adv_local
+            from core.blender_engine import generate_local_blender_script as _adv_bpy_gen, render_blender_preview_frame as _adv_bpy_prev, _validate_blender_script as _adv_bpy_ok
+            from core.new_nanopro_flow import _llm_complete_raw_json as _adv_llm
+
+            _sc_names = [
+                f"Scene {i+1}: {((_e_scenes[i].get('visual_data') or {}).get('title') or _e_scenes[i].get('title') or 'Untitled')[:40]}"
+                for i in range(len(_e_scenes))
+            ]
+            _ei = st.selectbox("Select Scene", list(range(len(_e_scenes))), format_func=lambda i: _sc_names[i], key="np_adv_sc_idx")
+            _esc = _e_scenes[_ei]
+            _evd = _esc.setdefault("visual_data", {})
+            _ehcd = _esc.setdefault("html_card_data", {})
+            _e_topic = str(topic or (timeline or {}).get("topic") or "Tech Topic").strip()
+            _e_active = list(_ehcd.get("active_engines") or _evd.get("active_engines") or [])
+
+            _core_ready = sum(
+                1 for _ck in ("html", "css", "svg", "lottie")
+                if bool(_ehcd.get(_ck) or _evd.get(_ck))
+            )
+            _js_ready = sum(
+                1 for _jk in _ADV_KEYS
+                if bool(str(_ehcd.get(_jk) or _evd.get(_jk) or "").strip())
+            )
+            _bl_ready = 1 if bool(str(_ehcd.get("blender_py") or _evd.get("blender_py") or "").strip()) else 0
+            _tot_ready = _core_ready + _js_ready + _bl_ready
+
+            _m1, _m2, _m3, _m4 = st.columns(4)
+            _m1.metric("Core Web", f"{_core_ready}/4")
+            _m2.metric("Advance JS / WebGL", f"{_js_ready}/{len(_ADV_KEYS)}")
+            _m3.metric("Blender 5.3 (bpy)", f"{_bl_ready}/1")
+            _m4.metric("Total Ready", f"{_tot_ready}/50")
+            st.success(
+                f"🎬 **ACTIVE IN MP4 (Scene {_ei+1}):** "
+                + ("🧊 **Blender 5.3 EEVEE (`blender_py`)**" if bool(_ehcd.get("use_blender_3d") or _evd.get("use_blender_3d") or ("blender_py" in _e_active)) else f"⚡ **`{', '.join(_e_active) or 'auto'}`** (Playwright Chromium)")
+            )
+
+            _ENG_GROUPS = {
+                "Core Web (4)": [
+                    ("html", "📄 HTML Code"), ("css", "🧩 CSS-3D"),
+                    ("svg", "⚡ SVG Vectors"), ("lottie", "📦 Lottie Asset"),
+                ],
+                "3D & Shaders (7)": [
+                    ("three", "🧊 Three.js / WebGL"), ("babylon", "🏛️ Babylon.js 3D"),
+                    ("r3f", "⚛️ React Three Fiber"), ("glsl", "🌈 GLSL Shader"),
+                    ("webgpu", "🧬 WebGPU / WGSL"), ("regl", "🧪 regl"), ("zdog", "🧊 Zdog"),
+                ],
+                "Charts & Data (6)": [
+                    ("d3", "📊 D3.js"), ("echarts", "📈 ECharts"), ("chartjs", "📉 Chart.js"),
+                    ("plotly", "📈 Plotly"), ("oplot", "📊 Observable Plot"), ("tremor", "📊 Tremor"),
+                ],
+                "Graphs & Flows (7)": [
+                    ("mermaid", "🧭 Mermaid"), ("cytoscape", "🕸️ Cytoscape.js"),
+                    ("flow", "🪢 React Flow"), ("graphviz", "🗺️ Graphviz"),
+                    ("vis", "🕸️ vis-network"), ("sigma", "🕹️ Sigma.js"), ("litegraph", "🔗 LiteGraph"),
+                ],
+                "Motion & Animation (7)": [
+                    ("canvas", "🎬 Remotion / Canvas"), ("gsap", "✨ GSAP / Pixi"),
+                    ("framermotion", "🎞️ Framer Motion"), ("anime", "🌀 Anime.js"),
+                    ("popmotion", "🎛️ Popmotion"), ("theatre", "🎭 Theatre.js"), ("autoanimate", "🌀 AutoAnimate"),
+                ],
+                "Physics, Vector & Code (15)": [
+                    ("rive", "🕹️ Rive Interactive"), ("typed", "⌨️ Typed.js"),
+                    ("particles", "🌌 Particles.js"), ("rough", "✏️ Rough.js"),
+                    ("two", "➿ Two.js"), ("matter", "⚙️ Matter.js"),
+                    ("rapier", "🧮 Rapier Physics"), ("paper", "📐 Paper.js"),
+                    ("magicui", "✨ MagicUI"), ("p5", "🎨 p5.js"),
+                    ("fabric", "🧵 Fabric.js"), ("konva", "🎯 Konva.js"),
+                    ("pts", "🔷 Pts.js"), ("hljs", "💡 highlight.js"), ("svgjs", "✒️ SVG.js"),
+                ],
+                "Icons (3)": [
+                    ("lucide", "🔆 Lucide Icons"), ("simpleicons", "🏷️ Simple Icons"), ("skillicons", "🧰 Skill Icons"),
+                ],
+                "Local 3D (1)": [
+                    ("blender_py", f"🧊 Blender 5.3 (bpy) — {'Connected' if _bl_connected else 'Not Detected'}"),
+                ],
+            }
+
+            _ec1, _ec2 = st.columns([1.2, 1.8])
+            with _ec1:
+                _grp_sel = st.selectbox("Engine Category", list(_ENG_GROUPS.keys()), key="np_adv_grp")
+            _grp_items = _ENG_GROUPS[_grp_sel]
+            with _ec2:
+                _ek_sel = st.selectbox(
+                    "Select Engine",
+                    [k for k, _ in _grp_items],
+                    format_func=lambda k: dict(_grp_items).get(k, k),
+                    key="np_adv_ek",
+                )
+
+            _cur_val = _ehcd.get(_ek_sel) if _ek_sel in _ehcd else _evd.get(_ek_sel)
+            if _ek_sel == "lottie":
+                _code_str = json.dumps(_cur_val or {}, indent=2) if isinstance(_cur_val, (dict, list)) else str(_cur_val or "{}")
+            else:
+                _code_str = str(_cur_val or "").strip()
+            if not _code_str:
+                if _ek_sel == "blender_py":
+                    _code_str = _adv_bpy_gen(_esc, _e_topic, _ei)
+                elif _ek_sel in _ADV_KEYS:
+                    _code_str = _adv_local(_ek_sel, _esc, _e_topic, _ei)
+                _ehcd[_ek_sel] = _code_str
+                _evd[_ek_sel] = _code_str
+                st.session_state.timeline = timeline
+
+            _src_tag = str(_ehcd.get(f"engine_source_{_ek_sel}") or _evd.get(f"engine_source_{_ek_sel}") or "local_adapter")
+            _lang = "python" if _ek_sel == "blender_py" else ("html" if _ek_sel == "html" else ("css" if _ek_sel == "css" else ("xml" if _ek_sel == "svg" else ("json" if _ek_sel == "lottie" else "javascript"))))
+            st.caption(f"Engine: **`{_ek_sel}`** · Source: **`{_src_tag}`** · Length: **`{len(_code_str):,} chars`**")
+
+            _eb1, _eb2, _eb3 = st.columns(3)
+            with _eb1:
+                if st.button("📌 Mount in MP4", key=f"np_adv_mount_{_ei}_{_ek_sel}", use_container_width=True, type="primary", disabled=_ek_sel in {"html", "css", "svg", "lottie"}):
+                    _esc["studio_renderer_mode"] = "advance_50"
+                    _evd["studio_renderer_mode"] = "advance_50"
+                    _ehcd["active_engines"] = [_ek_sel]
+                    _evd["active_engines"] = [_ek_sel]
+                    _is_bl_m = _ek_sel == "blender_py"
+                    _ehcd["use_blender_3d"] = _is_bl_m
+                    _evd["use_blender_3d"] = _is_bl_m
+                    _esc["use_blender_3d"] = _is_bl_m
+                    st.session_state.timeline = timeline
+                    st.success(f"Scene {_ei+1} → `{_ek_sel}` mounted in MP4!")
+                    st.rerun()
+            with _eb2:
+                if st.button("✨ AI Fill All 45", key=f"np_adv_fill_{_ei}", use_container_width=True):
+                    with st.spinner(f"AI populating Advance engines for Scene {_ei+1}..."):
+                        _adv_enrich(_esc, _e_topic, llm_complete_fn=_adv_llm, idx=_ei, target_keys=list(_ADV_KEYS), batch_size=3, allow_local_fallback=True, overwrite_existing=False)
+                        st.session_state.timeline = timeline
+                    st.rerun()
+            with _eb3:
+                if st.button("📸 Preview Frame", key=f"np_adv_prev_{_ei}_{_ek_sel}", use_container_width=True):
+                    with st.spinner(f"Rendering live `{_ek_sel}` frame for Scene {_ei+1}..."):
+                        try:
+                            if _ek_sel == "blender_py":
+                                if not _bl_connected:
+                                    raise RuntimeError("Local Blender not detected.")
+                                _bs = _code_str if _adv_bpy_ok(_code_str) else _adv_bpy_gen(_esc, _e_topic, _ei)
+                                _br = _adv_bpy_prev(_bs, width=480, height=854, progress_p=0.55)
+                                if not _br.get("ok"):
+                                    raise RuntimeError(_br.get("error") or "Blender preview failed")
+                                st.session_state[f"np_adv_pv_p_{_ei}"] = str(_br["path"])
+                                st.session_state[f"np_adv_pv_l_{_ei}"] = f"Scene {_ei+1} · Blender 5.3 EEVEE"
+                            else:
+                                from core.web_generative_engine import render_web_generative_frames
+                                _tmp_sc = dict(_esc)
+                                _tmp_vd = dict(_evd)
+                                _tmp_hcd = dict(_ehcd)
+                                _tmp_sc["studio_renderer_mode"] = "advance_50"
+                                if _ek_sel not in {"html", "css", "svg", "lottie"}:
+                                    _tmp_vd["active_engines"] = [_ek_sel]
+                                    _tmp_hcd["active_engines"] = [_ek_sel]
+                                _tmp_sc["visual_data"] = _tmp_vd
+                                _tmp_sc["html_card_data"] = _tmp_hcd
+                                _fr = render_web_generative_frames(
+                                    _tmp_sc, _ei + 1, len(_e_scenes), "9:16",
+                                    watermark="@MangeshDataAI", fps=1, res_scale=0.5,
+                                    frame_ext="jpg",
+                                )
+                                if not _fr:
+                                    raise RuntimeError("No frame rendered.")
+                                st.session_state[f"np_adv_pv_p_{_ei}"] = str(_fr[0])
+                                st.session_state[f"np_adv_pv_l_{_ei}"] = f"Scene {_ei+1} · {_ek_sel} (Playwright Live)"
+                        except Exception as _ae:
+                            st.error(f"Preview error: {_ae}")
+
+            _edited_eng = st.text_area(f"Code ({_ek_sel})", value=_code_str, height=340, key=f"np_adv_ta_{_ei}_{_ek_sel}_{len(_code_str)}")
+            if _ek_sel == "lottie":
+                try:
+                    _lj = json.loads(_edited_eng)
+                    _ehcd["lottie"] = _lj
+                    _evd["lottie"] = _lj
+                except Exception:
+                    pass
+            else:
+                _ehcd[_ek_sel] = _edited_eng
+                _evd[_ek_sel] = _edited_eng
+                if _ek_sel in _ADV_KEYS or _ek_sel == "blender_py":
+                    _ehcd[f"ai_authored_{_ek_sel}"] = bool(_edited_eng.strip())
+                    _evd[f"ai_authored_{_ek_sel}"] = bool(_edited_eng.strip())
+
+            _pv_eng_p = str(st.session_state.get(f"np_adv_pv_p_{_ei}") or "")
+            if _pv_eng_p and Path(_pv_eng_p).is_file():
+                st.image(_pv_eng_p, caption=str(st.session_state.get(f"np_adv_pv_l_{_ei}") or ""), width=320)
+
+            with st.expander("📋 Full 50-Engine Status Matrix (Current Scene)", expanded=False):
+                _mat = []
+                for _gname, _gitems in _ENG_GROUPS.items():
+                    for _k, _lbl in _gitems:
+                        _v = _ehcd.get(_k) if _k in _ehcd else _evd.get(_k)
+                        _has = bool(json.dumps(_v) if _k == "lottie" and _v else str(_v or "").strip())
+                        _is_on = (_k in _e_active) or (_k == "blender_py" and bool(_ehcd.get("use_blender_3d") or _evd.get("use_blender_3d")))
+                        _mat.append({
+                            "Category": _gname,
+                            "Engine": _lbl,
+                            "Key": _k,
+                            "Status": "READY" if _has else "MISSING",
+                            "In MP4": "ACTIVE" if _is_on else "",
+                            "Source": str(_ehcd.get(f"engine_source_{_k}") or _evd.get(f"engine_source_{_k}") or "-"),
+                        })
+                st.dataframe(_mat, use_container_width=True, hide_index=True)
 
     with tab_viral:
         st.markdown("### Viral Content Toolkit")

@@ -152,7 +152,7 @@ def _scene_ctx(scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> Dict[
             lbl = str(m.get("label") or "").strip()[:18]
             if lbl and val > 0:
                 metrics.append({"label": lbl, "value": val, "unit": str(m.get("unit") or "")[:6]})
-    if len(metrics) < 4:
+    if len(metrics) < 2:
         defaults = [
             {"label": blocks[0][:14], "value": 82, "unit": "%"},
             {"label": blocks[1][:14], "value": 64, "unit": "%"},
@@ -372,8 +372,8 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     renderer.setSize(w, h); renderer.setPixelRatio(1);
     host.appendChild(renderer.domElement);
     scene = new THREE.Scene();
-    camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 100);
-    camera.position.set(0, 0.4, 7.2);
+    camera = new THREE.PerspectiveCamera(44, w / h, 0.1, 100);
+    camera.position.set(0, 0.55, 11.4);
     scene.add(new THREE.AmbientLight(0xffffff, 0.65));
     var dir = new THREE.DirectionalLight({acc_j}, 2.0); dir.position.set(4, 6, 5); scene.add(dir);
     var p2 = new THREE.PointLight({sec_j}, 2.2, 20); p2.position.set(-4, -2, 4); scene.add(p2);
@@ -396,7 +396,7 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     group.rotation.x = Math.sin(p * Math.PI * 2) * 0.28;
     group.children.forEach(function(ch, i) {{ ch.rotation.x = p * 4 + i; ch.rotation.y = p * 3 + i; }});
     ring.rotation.z = p * Math.PI * 2;
-    camera.position.z = 7.4 - Math.sin(p * Math.PI) * 1.1;
+    camera.position.z = 11.8 - Math.sin(p * Math.PI) * 1.2;
     renderer.render(scene, camera);
   }};
 }})();"""
@@ -619,17 +619,20 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     box.style.cssText = 'position:absolute;left:6%;right:6%;top:28%;height:44%;';
     host.appendChild(box);
     chart = echarts.init(box);
+    var barCols = [{acc_j}, {sec_j}, {ac3_j}, '#60a5fa'];
+    var maxVal = Math.max.apply(null, base.map(function(d){{return Number(d.value)||0;}}).concat([10]));
     chart.setOption({{
       backgroundColor: 'transparent',
-      grid: {{ left: 60, right: 24, top: 28, bottom: 48 }},
-      xAxis: {{ type: 'category', data: base.map(function(d){{return d.label;}}), axisLabel: {{ color: '#cbd5e1', fontSize: 13 }} }},
-      yAxis: {{ type: 'value', max: 110, axisLabel: {{ color: '#94a3b8' }}, splitLine: {{ lineStyle: {{ color: 'rgba(148,163,184,0.16)' }} }} }},
-      series: [{{ type: 'bar', data: base.map(function(){{return 0;}}), itemStyle: {{ color: {acc_j}, borderRadius: [10,10,0,0] }}, animation: false }}]
+      grid: {{ left: 68, right: 30, top: 44, bottom: 56 }},
+      xAxis: {{ type: 'category', data: base.map(function(d){{return d.label;}}), axisLabel: {{ color: '#f1f5f9', fontSize: 15, fontWeight: 700 }} }},
+      yAxis: {{ type: 'value', max: Math.ceil(maxVal * 1.18), axisLabel: {{ color: '#94a3b8', fontSize: 13 }}, splitLine: {{ lineStyle: {{ color: 'rgba(148,163,184,0.16)' }} }} }},
+      series: [{{ type: 'bar', barMaxWidth: 74, label: {{ show: true, position: 'top', color: '#f8fafc', fontSize: 16, fontWeight: 800 }}, data: base.map(function(d, i){{return {{ value: 0, itemStyle: {{ color: barCols[i % 4], borderRadius: [12,12,0,0] }} }};}}), animation: false }}]
     }});
   }};
   window.__npEcharts = function(p) {{
     if (!chart) return;
-    chart.setOption({{ series: [{{ data: base.map(function(d, i){{ var v = Math.max(0, Math.min(1, p * 1.25 - i * 0.1)); return Math.round(d.value * v); }}), animation: false }}] }});
+    var barCols = [{acc_j}, {sec_j}, {ac3_j}, '#60a5fa'];
+    chart.setOption({{ series: [{{ data: base.map(function(d, i){{ var v = Math.max(0, Math.min(1, p * 1.25 - i * 0.1)); return {{ value: Math.round((Number(d.value)||0) * v), itemStyle: {{ color: barCols[i % 4], borderRadius: [12,12,0,0] }} }};}}), animation: false }}] }});
   }};
 }})();"""
 
@@ -670,11 +673,16 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     box.style.cssText = 'position:absolute;left:7%;right:7%;top:26%;bottom:24%;display:flex;align-items:center;justify-content:center;';
     host.appendChild(box);
     try {{
-      mermaid.initialize({{ startOnLoad: false, theme: 'dark', securityLevel: 'loose' }});
+      mermaid.initialize({{ startOnLoad: false, theme: 'base', securityLevel: 'loose', themeVariables: {{ primaryColor: '#1e293b', primaryTextColor: '#f8fafc', primaryBorderColor: {acc_j}, lineColor: {acc_j}, fontSize: '24px', fontFamily: 'Inter,sans-serif' }}, flowchart: {{ nodeSpacing: 42, rankSpacing: 58, padding: 24, htmlLabels: false }} }});
       return mermaid.render('np_mmd_' + Math.floor(Math.random()*99999), {j(def_str)}).then(function(res){{
         box.innerHTML = res.svg || '';
         var msvg = box.querySelector('svg');
-        if (msvg) {{ msvg.removeAttribute('width'); msvg.style.width = 'auto'; msvg.style.maxWidth = '92%'; msvg.style.height = '440px'; msvg.style.maxHeight = '100%'; }}
+        if (msvg) {{
+          msvg.removeAttribute('width'); msvg.removeAttribute('height');
+          msvg.style.width = '78%'; msvg.style.height = 'auto'; msvg.style.maxHeight = '520px'; msvg.style.display = 'block';
+          [].slice.call(msvg.querySelectorAll('text, tspan')).forEach(function(t){{ t.setAttribute('fill', '#f8fafc'); t.style.fontWeight = '700'; }});
+          [].slice.call(msvg.querySelectorAll('.node rect, .node polygon')).forEach(function(r){{ r.setAttribute('fill', '#132038'); r.setAttribute('stroke', {acc_j}); r.setAttribute('stroke-width', '2.5'); }});
+        }}
         nodes = [].slice.call(box.querySelectorAll('.node'));
       }}).catch(function(){{ box.innerHTML = '<pre style="color:#e2e8f0;font-size:18px">' + {j(def_str)} + '</pre>'; }});
     }} catch(e) {{
@@ -1914,8 +1922,19 @@ def apply_auto_mix_routing(
     Keeps max ``max_blender_scenes`` Blender scenes so local renders stay fast & crisp.
     """
     blender_used = 0
+    used_engines: List[str] = []
     assignments: List[Dict[str, Any]] = []
     n = len(scenes)
+
+    def _pick_unused(candidates: Sequence[str], fallback_pool: Sequence[str]) -> str:
+        for ck in candidates:
+            if ck not in used_engines:
+                return ck
+        for ck in fallback_pool:
+            if ck not in used_engines:
+                return ck
+        return candidates[0] if candidates else fallback_pool[0]
+
     for idx, sc in enumerate(scenes):
         vd = sc.setdefault("visual_data", {})
         hcd = sc.setdefault("html_card_data", {})
@@ -1933,26 +1952,28 @@ def apply_auto_mix_routing(
                 use_bl = True
                 blender_used += 1
             else:
-                chosen = ["glsl", "magicui"]
-        elif idx == n - 1 or role == "summary":
-            chosen = ["simpleicons"]
-        elif any(k in probe for k in ("sql", "query", "python", "code", "script", "config", "api", "json", "func", "git", "pr")):
-            chosen = ["hljs"]
-        elif any(k in probe for k in ("speed", "latency", "cost", "benchmark", "percent", "compare", "vs", "metric", "throughput", "ratio", "kpi")):
-            chosen = ["echarts" if idx % 2 == 0 else "d3"]
-        elif any(k in probe for k in ("pipeline", "architecture", "warehouse", "layer", "kafka", "spark", "airflow", "etl", "cdc", "schema", "mesh")):
+                chosen = [_pick_unused(["glsl", "three", "babylon", "magicui", "particles"], ALL_ENGINE_KEYS)]
+        elif idx == n - 1 or role in ("summary", "cta"):
+            chosen = [_pick_unused(["simpleicons", "skillicons", "lucide", "tremor", "magicui"], ALL_ENGINE_KEYS)]
+        elif re.search(r"\b(sql|query|python|code|script|config|api|json|func|git|pr|pandas|polars|duckdb|csv)\b", probe):
+            chosen = [_pick_unused(["hljs", "typed", "magicui", "rough", "autoanimate"], ALL_ENGINE_KEYS)]
+        elif re.search(r"\b(speed|latency|cost|benchmark|percent|compare|vs|versus|metric|throughput|ratio|kpi|ram|memory|size|fast)\b", probe):
+            chosen = [_pick_unused(["echarts", "d3", "chartjs", "plotly", "tremor", "oplot"], ALL_ENGINE_KEYS)]
+        elif re.search(r"\b(pipeline|architecture|warehouse|layer|kafka|spark|airflow|etl|cdc|schema|mesh|cluster|flow|stream|chunk|parallel)\b", probe):
             if blender_available and blender_used < max_blender_scenes:
                 chosen = ["blender_py"]
                 use_bl = True
                 blender_used += 1
             else:
-                chosen = ["mermaid" if idx % 2 == 0 else "flow"]
+                chosen = [_pick_unused(["mermaid", "flow", "cytoscape", "graphviz", "vis", "sigma", "litegraph"], ALL_ENGINE_KEYS)]
         else:
-            rec_pool = select_recommended_engines(sc, topic, idx, count=10)
-            used_now = {a["active_engines"][0] for a in assignments if a.get("active_engines")}
-            chosen = [next((k for k in rec_pool if k not in used_now), rec_pool[0])]
+            rec_pool = select_recommended_engines(sc, topic, idx, count=14)
+            chosen = [_pick_unused(rec_pool, ALL_ENGINE_KEYS)]
 
-        # Ensure starter code exists for every chosen browser JS engine so the MP4 & tab always have code.
+        if chosen and chosen[0] != "blender_py":
+            used_engines.append(chosen[0])
+
+        # Ensure runnable code exists for every chosen browser JS engine so the MP4 & UI always have real code.
         for ek in chosen:
             if ek == "blender_py":
                 continue
@@ -1964,6 +1985,7 @@ def apply_auto_mix_routing(
         hcd["active_engines"] = list(chosen)
         vd["use_blender_3d"] = bool(use_bl)
         hcd["use_blender_3d"] = bool(use_bl)
+        sc["use_blender_3d"] = bool(use_bl)
         assignments.append({"scene": idx + 1, "role": role, "active_engines": list(chosen), "blender": use_bl})
 
     return {"blender_scenes": blender_used, "total_scenes": n, "assignments": assignments}

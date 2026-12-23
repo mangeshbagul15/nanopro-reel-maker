@@ -3528,29 +3528,38 @@ def generate_new_timeline(
             _real_provider_ok = _st_code.startswith(
                 ("gemini:", "groq:", "claude:", "openrouter:", "mistral:")
             ) and "test-model" not in _st_code
-            # Only run the optional 45-engine starter enrichment when explicitly requested.
-            # Default direct-AI flow uses Hybrid Auto-Director cleanly with zero starter GLSL/JS dumps.
-            _explicit_engine_mode = str((viral_context or {}).get("html25d_engine_mode") or "").strip().lower()
+            # Forcefully populate ALL 45 Advance JS/WebGL/Shader/Chart/Graph/Physics engines
+            # (AI writes each scene's recommended trio; verified topic-matched adapters fill the rest)
+            # + grid-free Blender 5.3 studio script on every scene, with zero legacy template overrides.
+            _explicit_engine_mode = str((viral_context or {}).get("html25d_engine_mode") or "all").strip().lower()
             _llm_fn = _llm_complete_raw_json if _real_provider_ok else None
-            if _explicit_engine_mode:
-                enrich_timeline_engines(scenes, text, llm_complete_fn=_llm_fn, mode=_explicit_engine_mode)
-            else:
-                for _sc_e in scenes:
-                    _vd_e = _sc_e.setdefault("visual_data", {})
-                    _hcd_e = _sc_e.setdefault("html_card_data", {})
-                    _have = [k for k in _ALL_EK if str(_hcd_e.get(k) or _vd_e.get(k) or "").strip()]
-                    if _have and not _hcd_e.get("active_engines"):
-                        _vd_e["active_engines"] = _have[:1]
-                        _hcd_e["active_engines"] = _have[:1]
-            # Use the verified, grid-free Blender 5.3 EEVEE studio script cleanly per scene
-            # when local Blender is enabled (never slows down blueprint generation with broken AI bpy code).
+            enrich_timeline_engines(scenes, text, llm_complete_fn=_llm_fn, mode=_explicit_engine_mode)
             from core.blender_engine import detect_blender as _detect_blender, generate_local_blender_script as _gen_bpy
+            from core.html25d_engines import apply_auto_mix_routing as _auto_mix
             _vc = viral_context or {}
             _bl_avail = bool(_detect_blender().get("available"))
             _want_bl_mp4 = bool(_vc.get("use_blender_3d", False)) and _bl_avail
             for _bi, _bsc in enumerate(scenes):
                 _bvd = _bsc.setdefault("visual_data", {})
                 _bhcd = _bsc.setdefault("html_card_data", {})
+                # Guarantee Core Web (HTML / CSS / SVG / Lottie) are populated for every scene
+                _st_t = str(_bvd.get("title") or _bsc.get("title") or f"Scene {_bi + 1}").strip()
+                if not str(_bhcd.get("html") or _bvd.get("html") or "").strip():
+                    _safe_h = f'<div class="scene"><h1 class="title">{_st_t}</h1></div>'
+                    _bvd["html"] = _safe_h
+                    _bhcd["html"] = _safe_h
+                if not str(_bhcd.get("css") or _bvd.get("css") or "").strip():
+                    _safe_c = ".scene{display:flex;flex-direction:column;align-items:center;padding:120px 64px;text-align:center;}.title{font-weight:900;letter-spacing:-0.02em;color:#f8fafc;}"
+                    _bvd["css"] = _safe_c
+                    _bhcd["css"] = _safe_c
+                if not str(_bhcd.get("svg") or _bvd.get("svg") or "").strip():
+                    _safe_s = '<svg viewBox="0 0 1080 1920" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="g" cx="50%" cy="35%" r="55%"><stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/><stop offset="100%" stop-color="#050914" stop-opacity="0"/></radialGradient></defs><rect width="1080" height="1920" fill="url(#g)"/></svg>'
+                    _bvd["svg"] = _safe_s
+                    _bhcd["svg"] = _safe_s
+                if not (_bhcd.get("lottie") or _bvd.get("lottie")):
+                    _safe_l = {"v": "5.7.4", "fr": 30, "ip": 0, "op": 90, "w": 540, "h": 960, "nm": f"Scene {_bi + 1}", "ddd": 0, "assets": [], "layers": []}
+                    _bvd["lottie"] = _safe_l
+                    _bhcd["lottie"] = _safe_l
                 _existing_bpy = str(_bhcd.get("blender_py") or _bvd.get("blender_py") or "").strip()
                 if not _existing_bpy:
                     _bpy_src = _gen_bpy(_bsc, text, _bi)
@@ -3558,6 +3567,9 @@ def generate_new_timeline(
                     _bhcd["blender_py"] = _bpy_src
                     _bvd["engine_source_blender_py"] = "studio_5layout"
                     _bhcd["engine_source_blender_py"] = "studio_5layout"
+                _bsc["studio_renderer_mode"] = "advance_50"
+                _bvd["studio_renderer_mode"] = "advance_50"
+            _auto_mix(scenes, text, blender_available=_want_bl_mp4, max_blender_scenes=3)
         except Exception:
             pass
     # Additive public repository art. With a selected repository, all scenes
