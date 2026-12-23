@@ -1337,6 +1337,17 @@ def _engine_runtime_js(engine: str) -> str:
     text = _safe_js_block(text)
     if str(engine or "").lower() == "theatre":
         text = text + _THEATRE_SHIM_JS
+    if str(engine or "").lower() == "echarts":
+        # Guarantee deterministic frame-0 rendering: disable ECharts' 1000ms tween animation
+        # so AI-authored bars/lines/pies are NEVER captured as empty axes!
+        text = text + (
+            "\n(function(){if(window.echarts&&window.echarts.init&&!window.echarts.__npNoAnim){"
+            "var _orig=window.echarts.init.bind(window.echarts);"
+            "window.echarts.init=function(){var ch=_orig.apply(window.echarts,arguments);"
+            "if(ch&&ch.setOption){var _so=ch.setOption.bind(ch);"
+            "ch.setOption=function(opt,a,b){if(opt&&typeof opt==='object'){opt=Object.assign({},opt,{animation:false,animationDuration:0,animationDurationUpdate:0});}return _so(opt,a,b);};}"
+            "return ch;};window.echarts.__npNoAnim=true;}})();\n"
+        )
     _ENGINE_RUNTIME_CACHE[filename] = text
     return text
 
@@ -1513,17 +1524,27 @@ def _wrap_custom_html(
     engine_markup = _engine_layers_markup(
         canvas_code, three_code, motion_code, rive_code, rive_url, width, height, extra_codes
     )
-    _extra_hosts = ",".join(f"[data-nanopro-{_k}-host]" for _k in _EXTRA_ENGINE_SPECS)
+    _full_bleed_keys = {"three", "babylon", "glsl", "webgpu", "regl", "particles", "p5", "zdog", "pts", "matter", "rapier", "r3f", "litegraph", "canvas", "gsap", "rive"}
+    _safe_band_keys = [k for k in _EXTRA_ENGINE_SPECS if k not in _full_bleed_keys]
+    _extra_hosts_fb = ",".join(f"[data-nanopro-{_k}-host]" for _k in _EXTRA_ENGINE_SPECS if _k in _full_bleed_keys)
+    _extra_hosts_sb = ",".join(f"[data-nanopro-{_k}-host]" for _k in _safe_band_keys)
     _extra_canvas = ",".join(f"[data-nanopro-{_k}-host] canvas" for _k in _EXTRA_ENGINE_SPECS)
     _extra_svg = ",".join(
         f"[data-nanopro-{_k}-host] svg"
         for _k in _EXTRA_ENGINE_SPECS
         if _k not in ("lucide", "simpleicons", "skillicons", "tremor", "magicui", "flow", "hljs", "mermaid", "graphviz")
     )
+    _icon_svg_clamp = (
+        "[data-nanopro-skillicons-host] svg,[data-nanopro-simpleicons-host] svg,[data-nanopro-lucide-host] svg"
+        "{max-width:96px!important;max-height:96px!important;object-fit:contain!important;display:inline-block!important;}"
+    )
     extra_host_css = (
-        f"{_extra_hosts}{{position:absolute!important;inset:0!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;}}"
-        f"{_extra_canvas}{{width:100%!important;height:100%!important;display:block!important;}}"
-        f"{_extra_svg}{{width:100%!important;height:100%!important;}}"
+        (f"{_extra_hosts_fb}{{position:absolute!important;inset:0!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;}}" if _extra_hosts_fb else "")
+        + (f"{_extra_hosts_sb}{{position:absolute!important;top:17%!important;bottom:20%!important;left:0!important;right:0!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;box-sizing:border-box!important;}}" if _extra_hosts_sb else "")
+        + "[data-nanopro-litegraph-host]>div{position:relative!important;margin-top:19%!important;max-height:60%!important;overflow:hidden!important;}"
+        + f"{_extra_canvas}{{width:100%!important;height:100%!important;display:block!important;}}"
+        + f"{_extra_svg}{{width:100%!important;height:100%!important;}}"
+        + _icon_svg_clamp
     )
     _engine_reveal_css = (
         "html,body{background:radial-gradient(ellipse 90% 55% at 50% 8%,rgba(56,189,248,0.18),transparent 62%),"

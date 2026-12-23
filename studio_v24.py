@@ -924,6 +924,44 @@ def _renderer_mode_meta(mode_key: str, use_blender: bool = False) -> Tuple[str, 
     return mapping.get(mk, ("🌀 Radial Camera Universe (Ref5)", "Programmatic motion canvas", "Smooth Camera Flythrough"))
 
 
+def _engine_source_meta(src: str) -> Tuple[str, str, str, str]:
+    """Return (label, bg, fg, border) for an engine's true provenance tag."""
+    s = str(src or "").strip().lower()
+    if s == "ai":
+        return ("🟢 AI-Authored", "rgba(16,185,129,0.16)", "#6ee7b7", "rgba(52,211,153,0.48)")
+    if s == "user":
+        return ("🔵 User Edited", "rgba(56,189,248,0.16)", "#7dd3fc", "rgba(56,189,248,0.48)")
+    return ("🟡 Template Fallback", "rgba(245,158,11,0.16)", "#fcd34d", "rgba(251,191,36,0.45)")
+
+
+def _scene_active_engine_source(scene: Mapping[str, Any], use_blender_host: bool = False) -> Tuple[str, str, str]:
+    """Return (active_engine_key, provenance_tag, fallback_error) for one scene."""
+    vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    hcd = scene.get("html_card_data") if isinstance(scene.get("html_card_data"), Mapping) else {}
+    act = list(hcd.get("active_engines") or vd.get("active_engines") or [])
+    use_bl = bool(use_blender_host and (hcd.get("use_blender_3d") or vd.get("use_blender_3d") or scene.get("use_blender_3d") or ("blender_py" in act)))
+    ek = "blender_py" if use_bl else (str(act[0]).lower() if act else "glsl")
+    src = str(hcd.get(f"engine_source_{ek}") or vd.get(f"engine_source_{ek}") or "local_adapter").strip().lower()
+    err = str(hcd.get(f"engine_author_error_{ek}") or vd.get(f"engine_author_error_{ek}") or "").strip()
+    return ek, src, err
+
+
+def _timeline_ai_visual_counts(scenes: Sequence[Mapping[str, Any]], use_blender_host: bool = False) -> Dict[str, int]:
+    counts = {"total": 0, "ai": 0, "user": 0, "fallback": 0}
+    for sc in (scenes or []):
+        if not isinstance(sc, Mapping):
+            continue
+        counts["total"] += 1
+        _, src, _ = _scene_active_engine_source(sc, use_blender_host=use_blender_host)
+        if src == "ai":
+            counts["ai"] += 1
+        elif src == "user":
+            counts["user"] += 1
+        else:
+            counts["fallback"] += 1
+    return counts
+
+
 def selected_assets_html(
     timeline: Optional[Dict[str, Any]],
     active_mode: str = "",
@@ -989,10 +1027,22 @@ def selected_assets_html(
         f'color:{"#6ee7b7" if _ai_is_live else "#fcd34d"}">'
         f'{"✅ Real AI Script & Voiceover: " if _ai_is_live else "⚠️ Fallback Template Used (AI failed): "}<b>{esc(_ai_src_raw)}</b></div>'
     )
+    _vc = _timeline_ai_visual_counts(scenes, use_blender_host=bl_active)
+    _vc_all_ai = (_vc["total"] > 0 and _vc["fallback"] == 0)
+    _vc_badge_html = (
+        f'<div style="background:{"rgba(16,185,129,0.12)" if _vc_all_ai else "rgba(245,158,11,0.12)"};'
+        f'border:1px solid {"rgba(52,211,153,0.40)" if _vc_all_ai else "rgba(251,191,36,0.42)"};'
+        f'border-radius:8px;padding:4px 9px;margin-bottom:6px;font-size:11.5px;color:#e2e8f0">'
+        f'Visual Code Provenance: <b style="color:#6ee7b7">🟢 {_vc["ai"]}/{_vc["total"]} AI-Authored</b> · '
+        f'<b style="color:#fcd34d">🟡 {_vc["fallback"]}/{_vc["total"]} Template Fallback</b>'
+        + (f' · <b style="color:#7dd3fc">🔵 {_vc["user"]} User Edited</b>' if _vc["user"] else '')
+        + '</div>'
+    )
     return (
         f'<div style="{box}"><div style="{head}">◍ Active Render Blueprint &amp; Selected Assets · manifest v3.0'
         f'<span style="display:inline-flex;gap:4px">{swatches}</span></div>'
         + _ai_badge_html
+        + _vc_badge_html
         + f'<div style="background:rgba(56,189,248,0.09);border:1px solid rgba(56,189,248,0.28);border-radius:10px;padding:6px 9px;margin-bottom:6px;font-size:12px">'
         + f'<b style="color:#eaf6ff">{esc(eng_label)}</b> <span style="color:#9fc1e8">· {esc(eng_desc)}</span><br>'
         + f'<span style="color:#7fd4ff;font-size:11px">🎥 Camera System: {esc(cam_sys)}</span></div>'
@@ -1145,15 +1195,23 @@ def storyboard_html(
             _sc_bl = bool(use_blender_3d and _tl_bl_on)
         if _sc_bl:
             _card_model_display = f"🧊 Blender 5.3 EEVEE · {_bl_layout}"
-            _card_model_badge = _pill(f"🎥 cam: {_bl_cam}", "rgba(16,185,129,0.16)", "#34d399", "rgba(52,211,153,0.45)")
+            _b_lbl, _b_bg, _b_fg, _b_bdr = _engine_source_meta(str(_tl_hcd.get("engine_source_blender_py") or _tl_vd.get("engine_source_blender_py") or "local_adapter"))
+            _card_model_badge = (
+                _pill(f"🎥 cam: {_bl_cam}", "rgba(16,185,129,0.16)", "#34d399", "rgba(52,211,153,0.45)")
+                + _pill(_b_lbl, _b_bg, _b_fg, _b_bdr)
+            )
             _active_layout_txt = _bl_layout
             _active_cam_txt = f"Blender 3D · {_bl_cam}"
         elif _sc_mode in {"advance_50", "advance_engines"} and _tl_active:
             _ek0 = str(_tl_active[0]).lower()
             if _ek0 == "blender_py":
                 _ek0 = "three"
+            _e_lbl, _e_bg, _e_fg, _e_bdr = _engine_source_meta(str(_tl_hcd.get(f"engine_source_{_ek0}") or _tl_vd.get(f"engine_source_{_ek0}") or "local_adapter"))
             _card_model_display = f"⚡ Advance Engine · {_ek0.upper()}"
-            _card_model_badge = _pill("Playwright WebGL/JS · Zero Legacy", "rgba(56,189,248,0.16)", "#38bdf8", "rgba(56,189,248,0.45)")
+            _card_model_badge = (
+                _pill("Playwright WebGL/JS", "rgba(56,189,248,0.16)", "#38bdf8", "rgba(56,189,248,0.45)")
+                + _pill(_e_lbl, _e_bg, _e_fg, _e_bdr)
+            )
             _active_layout_txt = _ek0
             _active_cam_txt = "Real Engine Frame Capture"
 
@@ -3594,17 +3652,64 @@ with center:
             st.info("आधी डाव्या बाजूला Topic टाकून **⚡ Generate AI Video Blueprint** क्लिक करा.")
         else:
             from core.blender_engine import choose_blender_camera_move as _dc_cam, choose_blender_layout as _dc_lay
-            from core.html25d_engines import _scene_ctx as _dc_sctx, apply_auto_mix_routing as _dc_reroute
+            from core.html25d_engines import (
+                _scene_ctx as _dc_sctx,
+                apply_auto_mix_routing as _dc_reroute,
+                author_active_engines_for_timeline as _dc_author_active,
+            )
+            from core.new_nanopro_flow import _llm_complete_raw_json as _dc_llm
             _d_bl_host = bool(use_blender_3d and _bl_connected)
-            if st.button("🎲 Fresh Visual Mix (New Engines + New Colors)", key="np_dir_fresh_mix_btn", use_container_width=True):
-                _next_seed = int(st.session_state.get("_np_mix_seed") or 0) + 1
-                st.session_state["_np_mix_seed"] = _next_seed
-                _dc_reroute(_d_scenes, str(topic or timeline.get("topic") or ""), blender_available=_d_bl_host, max_blender_scenes=3, variation_seed=_next_seed)
-                timeline["scenes"] = _d_scenes
-                st.session_state.timeline = timeline
-                save_studio_checkpoint(topic.strip(), timeline, st.session_state.get("result"), st.session_state.logs)
-                st.toast(f"Applied Fresh Visual Mix #{_next_seed}!", icon="🎲")
-                st.rerun()
+            _d_vc = _timeline_ai_visual_counts(_d_scenes, use_blender_host=_d_bl_host)
+            _d_all_ai = (_d_vc["total"] > 0 and _d_vc["fallback"] == 0)
+            st.markdown(
+                f'<div style="padding:8px 12px;border-radius:10px;margin-bottom:8px;'
+                f'background:{"rgba(16,185,129,0.12)" if _d_all_ai else "rgba(245,158,11,0.12)"};'
+                f'border:1px solid {"rgba(52,211,153,0.45)" if _d_all_ai else "rgba(251,191,36,0.45)"};'
+                f'font-size:12.5px;color:#e2e8f0;">'
+                f'<b>Active Visual Code Status:</b> &nbsp;'
+                f'<span style="color:#6ee7b7;font-weight:700">🟢 {_d_vc["ai"]}/{_d_vc["total"]} AI-Authored</span> · '
+                f'<span style="color:#fcd34d;font-weight:700">🟡 {_d_vc["fallback"]}/{_d_vc["total"]} Template Fallback</span>'
+                + (f' · <span style="color:#7dd3fc;font-weight:700">🔵 {_d_vc["user"]} User Edited</span>' if _d_vc["user"] else '')
+                + '</div>',
+                unsafe_allow_html=True,
+            )
+            _dc_btn1, _dc_btn2 = st.columns(2)
+            with _dc_btn1:
+                if st.button("🎲 Fresh Visual Mix (New Engines + AI Rewrite)", key="np_dir_fresh_mix_btn", use_container_width=True):
+                    _next_seed = int(st.session_state.get("_np_mix_seed") or 0) + 1
+                    st.session_state["_np_mix_seed"] = _next_seed
+                    _dc_topic = str(topic or timeline.get("topic") or "")
+                    _dc_reroute(_d_scenes, _dc_topic, blender_available=_d_bl_host, max_blender_scenes=3, variation_seed=_next_seed)
+                    with st.spinner("Route-First: AI writing fresh custom visuals for the new engine sequence..."):
+                        _dc_sum = _dc_author_active(
+                            _d_scenes, _dc_topic, llm_complete_fn=_dc_llm,
+                            notes=str(st.session_state.get(_notes_key()) or ""),
+                            settings_ctx={"variation_seed": _next_seed},
+                            blender_available=_d_bl_host, overwrite_ai=True,
+                        )
+                    timeline["scenes"] = _d_scenes
+                    st.session_state.timeline = timeline
+                    save_studio_checkpoint(topic.strip(), timeline, st.session_state.get("result"), st.session_state.logs)
+                    st.toast(f"Fresh Mix #{_next_seed}: {_dc_sum['ai_count']}/{_dc_sum['total']} AI-Authored!", icon="🎲")
+                    st.rerun()
+            with _dc_btn2:
+                if st.button("✨ Re-Author Active Engines with AI", key="np_dir_reauthor_ai_btn", use_container_width=True, type="primary"):
+                    _dc_topic = str(topic or timeline.get("topic") or "")
+                    _prog_bar = st.progress(0.0, text="AI writing bespoke scene code...")
+                    def _on_dc_prog(cur: int, tot: int, msg: str) -> None:
+                        _prog_bar.progress(min(1.0, cur / max(1, tot)), text=msg)
+                    _dc_sum = _dc_author_active(
+                        _d_scenes, _dc_topic, llm_complete_fn=_dc_llm,
+                        notes=str(st.session_state.get(_notes_key()) or ""),
+                        blender_available=_d_bl_host, overwrite_ai=True,
+                        progress_cb=_on_dc_prog,
+                    )
+                    _prog_bar.empty()
+                    timeline["scenes"] = _d_scenes
+                    st.session_state.timeline = timeline
+                    save_studio_checkpoint(topic.strip(), timeline, st.session_state.get("result"), st.session_state.logs)
+                    st.toast(f"Re-Authored: {_dc_sum['ai_count']}/{_dc_sum['total']} AI-Authored, {_dc_sum['fallback_count']} Template Fallback", icon="✨")
+                    st.rerun()
 
             _d_blocks: List[str] = []
             for _di, _dsc in enumerate(_d_scenes):
@@ -3715,8 +3820,12 @@ with center:
                     _el_line += f" | Code: `{_dcode}`"
                 if _dmetrics:
                     _el_line += " | Metrics: " + ", ".join(f"{m.get('label')}={m.get('value')}{m.get('unit','')}" for m in _dmetrics[:4])
+                _dek_cur, _dsrc_cur, _derr_cur = _scene_active_engine_source(_dsc, use_blender_host=_d_bl_host)
+                _dsrc_lbl, _, _, _ = _engine_source_meta(_dsrc_cur)
+                _dsrc_line = f"{_dsrc_lbl} ({_dek_cur})" + (f" · fallback reason: {_derr_cur}" if (_dsrc_cur not in {"ai", "user"} and _derr_cur) else "")
                 _d_blocks.append(
                     f"[D{_di + 1} | {_dst:.2f}-{_den:.2f}s ({_ddur:.1f}s) | {_drole} | {_dt}]\n"
+                    f"CODE SOURCE: {_dsrc_line}\n"
                     f"STYLE & MOOD: {_dfmt}\n"
                     f"COLOR PALETTE: {_dpal_txt}\n"
                     f"ENGINE & CAMERA: {_d_eng_desc}\n"
@@ -3936,8 +4045,18 @@ with center:
                 st.session_state.timeline = timeline
 
             _src_tag = str(_ehcd.get(f"engine_source_{_ek_sel}") or _evd.get(f"engine_source_{_ek_sel}") or "local_adapter")
+            _src_lbl, _src_bg, _src_fg, _src_bdr = _engine_source_meta(_src_tag)
+            _src_err = str(_ehcd.get(f"engine_author_error_{_ek_sel}") or _evd.get(f"engine_author_error_{_ek_sel}") or "").strip()
             _lang = "python" if _ek_sel == "blender_py" else ("html" if _ek_sel == "html" else ("css" if _ek_sel == "css" else ("xml" if _ek_sel == "svg" else ("json" if _ek_sel == "lottie" else "javascript"))))
-            st.caption(f"Engine: **`{_ek_sel}`** · Source: **`{_src_tag}`** · Length: **`{len(_code_str):,} chars`**")
+            st.markdown(
+                f'<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0 8px 0;font-size:12px;color:#cbd5e1">'
+                f'Engine: <code>{_ek_sel}</code>'
+                f'<span style="background:{_src_bg};border:1px solid {_src_bdr};color:{_src_fg};border-radius:999px;padding:2px 10px;font-weight:700">{_src_lbl}</span>'
+                f'Length: <b>{len(_code_str):,} chars</b>'
+                + (f'<span style="color:#fca5a5">· reason: {esc(_src_err[:120])}</span>' if (_src_tag not in {"ai", "user"} and _src_err) else '')
+                + '</div>',
+                unsafe_allow_html=True,
+            )
 
             _eb1, _eb2, _eb3 = st.columns(3)
             with _eb1:
@@ -4008,11 +4127,14 @@ with center:
                 except Exception:
                     pass
             else:
-                _ehcd[_ek_sel] = _edited_eng
-                _evd[_ek_sel] = _edited_eng
-                if _ek_sel in _ADV_KEYS or _ek_sel == "blender_py":
-                    _ehcd[f"ai_authored_{_ek_sel}"] = bool(_edited_eng.strip())
-                    _evd[f"ai_authored_{_ek_sel}"] = bool(_edited_eng.strip())
+                if _edited_eng != _code_str:
+                    _ehcd[_ek_sel] = _edited_eng
+                    _evd[_ek_sel] = _edited_eng
+                    if _ek_sel in _ADV_KEYS or _ek_sel == "blender_py":
+                        _ehcd[f"ai_authored_{_ek_sel}"] = bool(_edited_eng.strip())
+                        _evd[f"ai_authored_{_ek_sel}"] = bool(_edited_eng.strip())
+                        _ehcd[f"engine_source_{_ek_sel}"] = "user"
+                        _evd[f"engine_source_{_ek_sel}"] = "user"
 
             _pv_eng_p = str(st.session_state.get(f"np_adv_pv_p_{_ei}") or "")
             if _pv_eng_p and Path(_pv_eng_p).is_file():
@@ -4025,13 +4147,15 @@ with center:
                         _v = _ehcd.get(_k) if _k in _ehcd else _evd.get(_k)
                         _has = bool(json.dumps(_v) if _k == "lottie" and _v else str(_v or "").strip())
                         _is_on = (_k in _e_active) or (_k == "blender_py" and bool(_ehcd.get("use_blender_3d") or _evd.get("use_blender_3d")))
+                        _msrc_raw = str(_ehcd.get(f"engine_source_{_k}") or _evd.get(f"engine_source_{_k}") or "-")
+                        _msrc_disp = _engine_source_meta(_msrc_raw)[0] if _has else "-"
                         _mat.append({
                             "Category": _gname,
                             "Engine": _lbl,
                             "Key": _k,
                             "Status": "READY" if _has else "MISSING",
                             "In MP4": "ACTIVE" if _is_on else "",
-                            "Source": str(_ehcd.get(f"engine_source_{_k}") or _evd.get(f"engine_source_{_k}") or "-"),
+                            "Source": _msrc_disp,
                         })
                 st.dataframe(_mat, use_container_width=True, hide_index=True)
 

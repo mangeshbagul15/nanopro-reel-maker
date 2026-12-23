@@ -18,8 +18,14 @@ Provenance is tracked honestly per engine key:
 """
 from __future__ import annotations
 
+import concurrent.futures
 import json
+import os
 import re
+import shutil
+import subprocess
+import tempfile
+import threading
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 CORE_ENGINE_KEYS: Tuple[str, ...] = ("canvas", "three", "gsap", "rive")
@@ -1855,20 +1861,103 @@ def _parse_json_dict(raw: str) -> Optional[Dict[str, Any]]:
     return obj if isinstance(obj, dict) else None
 
 
-def _looks_valid_engine_code(key: str, code: str) -> bool:
+_ENGINE_RUNTIME_HINTS: Dict[str, str] = {
+    "mermaid": "Call mermaid.initialize({startOnLoad:false,theme:'dark',flowchart:{htmlLabels:false,curve:'basis'}}); render SVG via mermaid.render('m'+Date.now_placeholder_no_date, def) inside an async IIFE or Promise — better yet use unique static id 'np-mmd-1'. Wrap container width:92%, top:21%.",
+    "echarts": "Mount echarts.init(el) inside host (left:4%,right:4%,top:6%,height:82%), MUST set animation:false in setOption, dark transparent background, dynamic yAxis.max (NEVER hardcode 110), BIG crisp white axis & data labels (fontSize:16+), update via chart.setOption() inside __npEcharts(p).",
+    "d3": "Use d3.select(host).append('svg').attr('viewBox','0 0 '+w+' '+h) with bold, full-width topic-specific geometry (scales, paths, arcs, nodes, or animated chart), dark high-contrast palette, BIG legible text (>=16px at w=540), update attributes deterministically from p.",
+    "chartjs": "Create <canvas> inside host, new Chart(ctx,{type:..., options:{animation:false, responsive:false}}) with dynamic max scale, update dataset values deterministically from p.",
+    "plotly": "Use Plotly.react(div, traces, layout, {displayModeBar:false}) with paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)', font:{color:'#f8fafc'}, dynamic yaxis range.",
+    "oplot": "Render Plot.plot({...}) inside host div (clear innerHTML on redraw) with transparent background and '#f8fafc' foreground.",
+    "tremor": "Use NPTremor.h / Card / Title / Metric / ProgressBar / BarList mounted via NPTremor.mount(box,w,h,el), dark obsidian card borders, update via tr.rerender(makeEl(p)).",
+    "magicui": "Use NPMagicUI.h / Meteors / AnimatedGradientText / NumberTicker / ShimmerButton mounted via NPMagicUI.mount(host,w,h,el), bespoke visual layout for this exact scene.",
+    "three": "Use THREE.WebGLRenderer({alpha:true,antialias:true}), camera.position.z=11.8 (keep ALL 3D objects inside vertical 9:16 frustum!), 3-point neon lighting, update rotations/positions from p.",
+    "babylon": "Use BABYLON.Engine/Scene with clearColor=(0,0,0,0), crisp beveled meshes/lights, deterministic camera & mesh transforms from p.",
+    "glsl": "Build a subtle dark ambient NPShader.create(host,w,h,fragSrc) backdrop PLUS crisp, bold, high-contrast foreground HTML/CSS matte concept cards/timeline/metrics directly executing DIRECTOR_CUT inside top:20%..76% (NEVER emit shader-only blank background!).",
+    "hljs": "Build a bespoke dark macOS IDE/SQL/diff/inspector UI displaying the scene's REAL code_line/snippet, highlight lines via hljs.highlightElement(codeEl), active-line sweep driven by p, responsive clamp() typography.",
+    "typed": "Build a bespoke macOS terminal / live log / prompt runner revealing headline, real command/code_line, and step outputs progressively from p with blinking cursor (no Typed loop timers!).",
+    "litegraph": "Use LiteGraph.LGraph + LGraphCanvas on a canvas (or staggered node flow) with clear_background=true, background_color='#070b14', show_info=false, custom onDrawBackground dark obsidian radial gradient + glowing Bezier connectors. Keep ALL nodes, bars, and text strictly inside top:22%..76% (NEVER above top:20% — title occupies 0..17%!).",
+    "simpleicons": "Read window.SIMPLE_ICONS[slug] ({t,d,h}) to render real crisp SVG brand logos using <svg viewBox='0 0 24 24' width='44' height='44'><path fill='currentColor' d='...'/></svg> inside a bespoke scene layout (stack diagram, comparison, or checklist CTA) revealed progressively by p.",
+    "skillicons": "Read window.SKILL_ICONS[key] inline SVG strings and ALWAYS wrap each inside <div style='width:68px;height:68px;overflow:hidden;flex-shrink:0'> with svg forced to width='100%' height='100%' (NEVER inject un-sized raw SVG!). Arrange in a bespoke 9:16 dark glass layout driven by p.",
+    "autoanimate": "Build a crisp ByteByteGo-style progressive reveal layout (show ALL steps from frame 1: active step bright & scaled, past steps checked, upcoming steps softly dimmed) driven by p.",
+}
+
+
+def validate_engine_code(key: str, code: str, *, strict: bool = False) -> Tuple[bool, str]:
+    """Validate deterministic JS engine code. In strict mode (AI authoring),
+    also blocks infinite timers/external URLs and runs ``node --check`` when available."""
     txt = str(code or "").strip()
-    if len(txt) < 40:
-        return False
+    min_len = 180 if strict else 40
+    if len(txt) < min_len:
+        return False, f"code too short ({len(txt)} chars < {min_len})"
     spec = ENGINE_SPECS.get(key)
     if not spec:
-        return False
-    if key == "canvas":
-        return "__npCanvas" in txt
+        return False, f"unknown engine key '{key}'"
     name = spec["name"]
-    return (f"__np{name}Setup" in txt or f"__np{name}(" in txt or f"__np{name} =" in txt or f"__np{name}=" in txt)
+    if key == "canvas":
+        if "__npCanvas" not in txt:
+            return False, "missing window.__npCanvas hook"
+    else:
+        has_setup = f"__np{name}Setup" in txt
+        has_draw = (f"__np{name}(" in txt or f"__np{name} =" in txt or f"__np{name}=" in txt)
+        if strict and not (has_setup and has_draw):
+            return False, f"missing __np{name}Setup and/or __np{name} hook"
+        if not strict and not (has_setup or has_draw):
+            return False, f"missing __np{name}Setup/__np{name} hook"
+    if strict and key == "glsl":
+        if len(txt) < 900 or ("createElement" not in txt and "innerHTML" not in txt):
+            return False, "glsl must include bold foreground HTML/CSS cards or diagram alongside ambient shader (>=900 chars)"
+    if strict:
+        forbidden = (
+            (r"\brequestAnimationFrame\s*\(", "requestAnimationFrame is forbidden (use progress p)"),
+            (r"\bsetInterval\s*\(", "setInterval is forbidden"),
+            (r"\bsetTimeout\s*\(", "setTimeout is forbidden"),
+            (r"\bDate\.now\s*\(", "Date.now is forbidden (must be deterministic)"),
+            (r"\bperformance\.now\s*\(", "performance.now is forbidden"),
+            (r"\bfetch\s*\(", "fetch() is forbidden (no network)"),
+            (r"\bXMLHttpRequest\b", "XMLHttpRequest is forbidden"),
+            (r"<\s*script\b", "<script> tag is forbidden inside JS code"),
+            (r"\bdocument\.write\s*\(", "document.write is forbidden"),
+            (r"<\s*h1\b|createElement\(\s*['\"]h1['\"]\s*\)", "Do NOT render <h1> duplicate headline (outer studio frame already draws scene title)"),
+        )
+        for pat, msg in forbidden:
+            if re.search(pat, txt):
+                return False, msg
+        sanitized_ns = re.sub(r"http://www\.w3\.org/[0-9a-zA-Z/\-_]+", "", txt)
+        if re.search(r"https?://", sanitized_ns):
+            return False, "external http(s) URL is forbidden"
+        node_exe = shutil.which("node")
+        if node_exe:
+            tmp_path = ""
+            try:
+                with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as tf:
+                    tf.write(txt)
+                    tmp_path = tf.name
+                proc = subprocess.run(
+                    [node_exe, "--check", tmp_path],
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    timeout=8,
+                )
+                if proc.returncode != 0:
+                    err_line = ((proc.stderr or proc.stdout or "").strip().splitlines() or ["syntax error"])[0][:160]
+                    return False, f"JS syntax error: {err_line}"
+            except Exception:
+                pass
+            finally:
+                if tmp_path:
+                    try:
+                        os.unlink(tmp_path)
+                    except OSError:
+                        pass
+    return True, "ok"
 
 
-def _sync_engine_fields_into_scene(scene: Dict[str, Any], engine_key: str, code: str, source: str) -> None:
+def _looks_valid_engine_code(key: str, code: str) -> bool:
+    return validate_engine_code(key, code, strict=False)[0]
+
+
+def _sync_engine_fields_into_scene(scene: Dict[str, Any], engine_key: str, code: str, source: str, error: str = "") -> None:
     vd = scene.setdefault("visual_data", {})
     hcd = scene.setdefault("html_card_data", {})
     clean = str(code or "").strip()
@@ -1878,6 +1967,12 @@ def _sync_engine_fields_into_scene(scene: Dict[str, Any], engine_key: str, code:
     hcd[f"ai_authored_{engine_key}"] = bool(clean)
     vd[f"engine_source_{engine_key}"] = source if clean else ""
     hcd[f"engine_source_{engine_key}"] = source if clean else ""
+    if error:
+        vd[f"engine_author_error_{engine_key}"] = str(error)[:220]
+        hcd[f"engine_author_error_{engine_key}"] = str(error)[:220]
+    else:
+        vd.pop(f"engine_author_error_{engine_key}", None)
+        hcd.pop(f"engine_author_error_{engine_key}", None)
 
 
 def author_scene_engines_batch(
@@ -1887,52 +1982,199 @@ def author_scene_engines_batch(
     llm_complete_fn: Callable[..., str],
     idx: int = 0,
     allow_local_fallback: bool = True,
+    strict_validation: bool = False,
 ) -> Dict[str, str]:
-    """Ask the AI provider chain to write deterministic code for `engine_keys`
-    for ONE scene, returning {engine_key: source_tag}."""
+    """Ask the AI provider chain to write BESPOKE, deterministic code for `engine_keys`
+    for ONE scene (retrying once on validation/syntax error), returning {engine_key: source_tag}."""
     ctx = _scene_ctx(scene, topic, idx)
+    vd = scene.get("visual_data") if isinstance(scene.get("visual_data"), Mapping) else {}
+    director_cut = " ".join(str(vd.get("director_cut") or vd.get("semantic_visual_brief") or "").split())[:360]
+    code_line = " ".join(str(vd.get("code_line") or "").split())[:180]
     keys = [k for k in engine_keys if k in ENGINE_SPECS]
     if not keys:
         return {}
-    specs_txt = "\n".join(f'- "{k}": {ENGINE_SPECS[k]["contract"]}' for k in keys)
-    prompt = (
-        "You are a senior motion graphics & frontend engineer for NanoPro 9:16 vertical videos.\n"
-        f"TOPIC: {topic}\n"
-        f"SCENE {idx+1}: {ctx['title']}\n"
-        f"SUBTITLE: {ctx['subtitle']}\n"
-        f"NARRATION: {ctx['narr']}\n"
-        f"KEY LABELS: {json.dumps(ctx['blocks'], ensure_ascii=False)}\n"
-        f"METRICS: {json.dumps(ctx['metrics'], ensure_ascii=False)}\n"
-        f"ACCENT COLOR: {ctx['accent']} (secondary {ctx['secondary']})\n"
-        "Return STRICT JSON ONLY: {\"engines\": {\"<key>\": \"<self-contained JS code>\", ...}}\n"
-        "Author REAL, rich, topic-specific, deterministic JS (NO requestAnimationFrame, NO Date.now, "
-        "NO setTimeout, NO external URLs, NO <script> tags). Use ONLY scene progress p (0..1).\n"
-        "Every requested key below MUST be included in \"engines\":\n"
-        f"{specs_txt}\n"
-        "JSON only."
+    specs_txt = "\n".join(
+        f'- "{k}": {ENGINE_SPECS[k]["contract"]}'
+        + (f"\n  RUNTIME GUIDE: {_ENGINE_RUNTIME_HINTS[k]}" if k in _ENGINE_RUNTIME_HINTS else "")
+        for k in keys
     )
+
+    def _build_prompt(retry_note: str = "") -> str:
+        return (
+            "You are a world-class Motion Graphics Director & Creative Frontend Engineer crafting "
+            "a UNIQUE, bespoke 9:16 vertical tech explainer visual for NanoPro.\n"
+            f"TOPIC: {topic}\n"
+            f"SCENE {idx+1} ({ctx['role']}): {ctx['title']}\n"
+            f"SUBTITLE: {ctx['subtitle']}\n"
+            f"NARRATION: {ctx['narr']}\n"
+            + (f"DIRECTOR CUT (EXECUTE THIS VISUAL STORY EXACTLY): {director_cut}\n" if director_cut else "")
+            + f"KEY LABELS: {json.dumps(ctx['blocks'], ensure_ascii=False)}\n"
+            + (f"REAL CODE LINE ({ctx['code_fname']} / {ctx['code_lang']}): {code_line}\n" if code_line else "")
+            + (f"NUMERIC METRICS: {json.dumps(ctx['metrics'], ensure_ascii=False)}\n" if vd.get("metrics") else "")
+            + f"BRAND ICONS AVAILABLE: {json.dumps(ctx['si_slugs'][:6])}\n"
+            + f"THEME COLORS: primary={ctx['accent']}, secondary={ctx['secondary']}, highlight={ctx['accent3']}\n"
+            "LAYOUT & QUALITY RULES (CRITICAL):\n"
+            "1. Design a BESPOKE visual composition that uniquely explains THIS scene — NEVER emit a generic 4-box template!\n"
+            "2. DO NOT render the scene title/headline or any <h1> again — NanoPro's outer frame ALREADY renders the glowing scene title above the host! Focus 100% on rich diagrams, code, charts, cards, icons, metrics, and motion.\n"
+            "3. Safe zone: keep ALL elements cleanly inside left:5%..95% (avoid placing pills at the extreme bottom edge). For DOM/UI/chart/icon hosts, the host container ALREADY sits below the title and above karaoke captions — fill it cleanly with top:2%..96% height using flex/grid centered layout and overflow:hidden! For full-bleed canvas/glsl/three/litegraph, place main foreground elements inside top:20%..76%.\n"
+            "4. Transparent/obsidian dark background (NEVER solid white!), crisp #f8fafc text, ZERO overlapping labels.\n"
+            "5. MOBILE 9:16 BIG TYPOGRAPHY & COMPACT CARDS: viewport width is w (540px preview / 1080px final). Use BIG readable fonts: hero metrics clamp(28px,6vw,64px), card titles clamp(16px,3.1vw,30px), body/code clamp(13px,2.4vw,24px) — NEVER tiny 9px-12px text! Use flex/grid with align-content:center and height:auto cards (NEVER stretch empty cards to fill 100% height!).\n"
+            "6. Wrap JS in (function(){ ... })();. In window.__np<Name>Setup(host, w, h), clear host.innerHTML='', build everything, AND call window.__np<Name>(0.55) so frame 0 is immediately rich.\n"
+            "7. Deterministic ONLY: drive ALL animations/reveals from progress p in [0..1]. NO requestAnimationFrame, NO setTimeout, NO setInterval, NO Date.now, NO fetch, NO external URLs, NO <script> tags.\n"
+            "8. Return STRICT JSON ONLY: {\"engines\": {\"<key>\": \"<self-contained JS code>\"}}\n"
+            "REQUIRED ENGINES:\n"
+            f"{specs_txt}\n"
+            + (f"FIX PREVIOUS VALIDATION ERROR: {retry_note}\n" if retry_note else "")
+            + "Output STRICT valid JSON only."
+        )
+
     outcomes: Dict[str, str] = {}
     returned: Dict[str, str] = {}
-    try:
-        raw = llm_complete_fn(prompt, temperature=0.25)
-        obj = _parse_json_dict(raw)
-        eng_map = (obj.get("engines") if isinstance(obj, dict) and isinstance(obj.get("engines"), dict) else obj) or {}
-        for k in keys:
-            val = str(eng_map.get(k) or "").strip()
-            if _looks_valid_engine_code(k, val):
-                returned[k] = val
-    except Exception:
-        pass
+    errors: Dict[str, str] = {}
+    max_attempts = 2 if strict_validation else 1
+    retry_msg = ""
+
+    for attempt in range(max_attempts):
+        pending = [k for k in keys if k not in returned]
+        if not pending:
+            break
+        try:
+            raw = llm_complete_fn(_build_prompt(retry_msg), temperature=0.35 if attempt == 0 else 0.15)
+            obj = _parse_json_dict(raw)
+            if not isinstance(obj, dict):
+                retry_msg = "Response was not valid JSON object with 'engines' map."
+                for k in pending:
+                    errors[k] = retry_msg
+                continue
+            eng_map = (obj.get("engines") if isinstance(obj.get("engines"), dict) else obj) or {}
+            attempt_errs: List[str] = []
+            for k in pending:
+                val = str(eng_map.get(k) or "").strip()
+                if not val and len(keys) == 1 and isinstance(eng_map, dict):
+                    for _alt in ("code", "js", "script"):
+                        _cand = str(eng_map.get(_alt) or "").strip()
+                        if _cand:
+                            val = _cand
+                            break
+                ok, reason = validate_engine_code(k, val, strict=strict_validation)
+                if ok:
+                    returned[k] = val
+                    errors.pop(k, None)
+                else:
+                    errors[k] = reason
+                    attempt_errs.append(f"{k}: {reason}")
+            retry_msg = "; ".join(attempt_errs)[:260]
+        except Exception as exc:
+            retry_msg = f"LLM call failed: {str(exc)[:180]}"
+            for k in pending:
+                errors[k] = retry_msg
 
     for k in keys:
         if k in returned:
-            _sync_engine_fields_into_scene(scene, k, returned[k], "ai")
+            _sync_engine_fields_into_scene(scene, k, returned[k], "ai", "")
             outcomes[k] = "ai"
         elif allow_local_fallback:
             local_code = generate_local_engine_code(k, scene, topic, idx)
-            _sync_engine_fields_into_scene(scene, k, local_code, "local_adapter")
+            _sync_engine_fields_into_scene(scene, k, local_code, "local_adapter", errors.get(k, "AI omitted engine"))
             outcomes[k] = "local_adapter"
     return outcomes
+
+
+def author_active_engines_for_timeline(
+    scenes: List[Dict[str, Any]],
+    topic: str,
+    llm_complete_fn: Optional[Callable[..., str]] = None,
+    *,
+    notes: str = "",
+    settings_ctx: Optional[Mapping[str, Any]] = None,
+    blender_available: bool = False,
+    overwrite_ai: bool = False,
+    progress_cb: Optional[Callable[[int, int, str], None]] = None,
+) -> Dict[str, Any]:
+    """Route-First Step 2: For every scene's ALREADY-ROUTED exact final engine
+    (``blender_py`` or ``active_engines[0]``), author fresh AI code directly tailored
+    to ``director_cut`` — running concurrently across up to 4 worker threads for speed,
+    and falling back honestly to ``local_adapter`` only if AI fails."""
+    ai_count = 0
+    fallback_count = 0
+    user_count = 0
+    per_scene: List[Optional[Dict[str, Any]]] = [None] * len(scenes)
+    n = len(scenes)
+    lock = threading.Lock()
+    done_count = [0]
+
+    def _work(idx: int, sc: Dict[str, Any]) -> Tuple[int, str, str]:
+        vd = sc.setdefault("visual_data", {})
+        hcd = sc.setdefault("html_card_data", {})
+        act = list(hcd.get("active_engines") or vd.get("active_engines") or [])
+        use_bl = bool(blender_available and (hcd.get("use_blender_3d") or vd.get("use_blender_3d") or sc.get("use_blender_3d") or ("blender_py" in act)))
+        ek = "blender_py" if use_bl else (str(act[0]).lower() if act else "glsl")
+        if ek != "blender_py" and ek not in ENGINE_SPECS:
+            ek = "glsl"
+        cur_src = str(hcd.get(f"engine_source_{ek}") or vd.get(f"engine_source_{ek}") or "").strip().lower()
+        cur_code = str(hcd.get(ek) or vd.get(ek) or "").strip()
+
+        if cur_src == "user" and cur_code:
+            final_src = "user"
+        elif cur_src == "ai" and cur_code and not overwrite_ai:
+            final_src = "ai"
+        elif llm_complete_fn is None:
+            if ek == "blender_py":
+                from core.blender_engine import generate_local_blender_script
+                _sync_engine_fields_into_scene(sc, "blender_py", generate_local_blender_script(sc, topic, idx), "local_adapter", "No live AI provider configured")
+            else:
+                _sync_engine_fields_into_scene(sc, ek, generate_local_engine_code(ek, sc, topic, idx), "local_adapter", "No live AI provider configured")
+            final_src = "local_adapter"
+        elif ek == "blender_py":
+            from core.blender_engine import author_blender_script
+            sc_ctx = dict(settings_ctx or {})
+            dc = str(vd.get("director_cut") or "").strip()
+            if dc:
+                sc_ctx["director_cut"] = dc[:320]
+            sc_ctx["blender_layout"] = str(sc.get("blender_layout") or vd.get("blender_layout") or "")
+            sc_ctx["blender_camera"] = str(sc.get("blender_camera") or vd.get("blender_camera") or "")
+            _, final_src = author_blender_script(
+                sc, topic, notes=notes, settings_ctx=sc_ctx,
+                llm_complete_fn=llm_complete_fn, idx=idx, allow_local_fallback=True,
+            )
+        else:
+            res = author_scene_engines_batch(
+                sc, topic, [ek], llm_complete_fn, idx=idx,
+                allow_local_fallback=True, strict_validation=True,
+            )
+            final_src = res.get(ek, "local_adapter")
+
+        with lock:
+            done_count[0] += 1
+            if progress_cb:
+                badge = "AI-Authored" if final_src == "ai" else ("User Edited" if final_src == "user" else "Template Fallback")
+                progress_cb(done_count[0], n, f"Scene {idx+1}/{n} · {ek} → {badge}")
+        return idx, ek, final_src
+
+    workers = 1 if (llm_complete_fn is None or n <= 1) else min(4, n)
+    if workers == 1:
+        results = [_work(idx, sc) for idx, sc in enumerate(scenes)]
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as ex:
+            futs = [ex.submit(_work, idx, sc) for idx, sc in enumerate(scenes)]
+            results = [f.result() for f in concurrent.futures.as_completed(futs)]
+
+    for idx, ek, final_src in sorted(results, key=lambda t: t[0]):
+        if final_src == "ai":
+            ai_count += 1
+        elif final_src == "user":
+            user_count += 1
+        else:
+            fallback_count += 1
+        per_scene[idx] = {"scene": idx + 1, "engine": ek, "source": final_src}
+
+    return {
+        "total": n,
+        "ai_count": ai_count,
+        "fallback_count": fallback_count,
+        "user_count": user_count,
+        "per_scene": [p for p in per_scene if p is not None],
+    }
 
 
 def enrich_scene_engines(
@@ -2164,7 +2406,7 @@ def apply_auto_mix_routing(
                 continue
             existing = str(hcd.get(ek) or vd.get(ek) or "").strip()
             if not existing:
-                _sync_engine_fields_into_scene(sc, ek, generate_local_engine_code(ek, sc, topic, idx), "local_adapter")
+                _sync_engine_fields_into_scene(sc, ek, generate_local_engine_code(ek, sc, topic, idx), "local_adapter", "pending AI authoring")
 
         vd["active_engines"] = list(chosen)
         hcd["active_engines"] = list(chosen)

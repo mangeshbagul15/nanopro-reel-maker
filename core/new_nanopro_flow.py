@@ -3449,30 +3449,26 @@ def generate_new_timeline(
             )
             _h25d_vd["lottie"] = _h25d_lottie
             _sync_html_card_data(_h25d_sc, _h25d_vd, lottie_data=_h25d_lottie)
-        # Ensure every HTML 2.5D scene carries runnable engine code (never silently
-        # dropped). Trigger live AI enrichment when a real provider ran OR when
-        # the caller explicitly requests html25d_engine_mode.
+        # Route-First → AI Writes Final Engine → Fill Idle Tabs:
+        # 1) Guarantee Core Web defaults (HTML / CSS / SVG / Lottie) on every scene.
+        # 2) Route FIRST (`apply_auto_mix_routing`) so each scene locks its exact 1 final engine.
+        # 3) Author THAT exact final engine with live AI (`author_active_engines_for_timeline`)
+        #    directly matching `director_cut` (falling back honestly to `local_adapter` only on failure).
+        # 4) Fill the remaining idle tabs via `enrich_timeline_engines(llm_complete_fn=None)` without
+        #    overwriting AI-authored or user-edited active engine code.
         try:
-            from core.html25d_engines import enrich_timeline_engines, ALL_ENGINE_KEYS as _ALL_EK
-            _st_code = get_ai_director_status()
-            _real_provider_ok = _st_code.startswith(
-                ("gemini:", "groq:", "claude:", "openrouter:", "mistral:")
-            ) and "test-model" not in _st_code
-            # Forcefully populate ALL 45 Advance JS/WebGL/Shader/Chart/Graph/Physics engines
-            # (AI writes each scene's recommended trio; verified topic-matched adapters fill the rest)
-            # + grid-free Blender 5.3 studio script on every scene, with zero legacy template overrides.
-            _explicit_engine_mode = str((viral_context or {}).get("html25d_engine_mode") or "all").strip().lower()
-            _llm_fn = _llm_complete_raw_json if _real_provider_ok else None
-            enrich_timeline_engines(scenes, text, llm_complete_fn=_llm_fn, mode=_explicit_engine_mode)
             from core.blender_engine import detect_blender as _detect_blender, generate_local_blender_script as _gen_bpy
-            from core.html25d_engines import apply_auto_mix_routing as _auto_mix
+            from core.html25d_engines import (
+                apply_auto_mix_routing as _auto_mix,
+                author_active_engines_for_timeline as _author_active,
+                enrich_timeline_engines,
+            )
             _vc = viral_context or {}
             _bl_avail = bool(_detect_blender().get("available"))
             _want_bl_mp4 = bool(_vc.get("use_blender_3d", False)) and _bl_avail
             for _bi, _bsc in enumerate(scenes):
                 _bvd = _bsc.setdefault("visual_data", {})
                 _bhcd = _bsc.setdefault("html_card_data", {})
-                # Guarantee Core Web (HTML / CSS / SVG / Lottie) are populated for every scene
                 _st_t = str(_bvd.get("title") or _bsc.get("title") or f"Scene {_bi + 1}").strip()
                 if not str(_bhcd.get("html") or _bvd.get("html") or "").strip():
                     _safe_h = f'<div class="scene"><h1 class="title">{_st_t}</h1></div>'
@@ -3490,18 +3486,44 @@ def generate_new_timeline(
                     _safe_l = {"v": "5.7.4", "fr": 30, "ip": 0, "op": 90, "w": 540, "h": 960, "nm": f"Scene {_bi + 1}", "ddd": 0, "assets": [], "layers": []}
                     _bvd["lottie"] = _safe_l
                     _bhcd["lottie"] = _safe_l
-                _existing_bpy = str(_bhcd.get("blender_py") or _bvd.get("blender_py") or "").strip()
-                if not _existing_bpy:
+                _bsc["studio_renderer_mode"] = "advance_50"
+                _bvd["studio_renderer_mode"] = "advance_50"
+
+            # STEP 1: Route FIRST so every scene locks its exact final engine
+            _auto_mix(scenes, text, blender_available=_want_bl_mp4, max_blender_scenes=3, variation_seed=eff_variation_run)
+
+            # STEP 2: AI writes bespoke code for THAT exact final engine on EVERY scene
+            _st_code = get_ai_director_status()
+            _real_provider_ok = _st_code.startswith(
+                ("gemini:", "groq:", "claude:", "openrouter:", "mistral:")
+            ) and "test-model" not in _st_code
+            _llm_fn = _llm_complete_raw_json if _real_provider_ok else None
+            _active_summary = _author_active(
+                scenes,
+                text,
+                llm_complete_fn=_llm_fn,
+                notes=str(notes or ""),
+                settings_ctx={"duration_mode": duration_mode, "format_ratio": format_ratio, "variation_run": eff_variation_run},
+                blender_available=_want_bl_mp4,
+                overwrite_ai=False,
+            )
+            if scenes:
+                scenes[0].setdefault("visual_data", {})["ai_visual_summary"] = dict(_active_summary)
+
+            # STEP 3: Fill remaining idle tabs WITHOUT touching AI-authored / user-edited active engines
+            _explicit_engine_mode = str(_vc.get("html25d_engine_mode") or "all").strip().lower()
+            enrich_timeline_engines(scenes, text, llm_complete_fn=None, mode=_explicit_engine_mode)
+            for _bi, _bsc in enumerate(scenes):
+                _bvd = _bsc.setdefault("visual_data", {})
+                _bhcd = _bsc.setdefault("html_card_data", {})
+                if not str(_bhcd.get("blender_py") or _bvd.get("blender_py") or "").strip():
                     _bpy_src = _gen_bpy(_bsc, text, _bi)
                     _bvd["blender_py"] = _bpy_src
                     _bhcd["blender_py"] = _bpy_src
                     _bvd["engine_source_blender_py"] = "studio_5layout"
                     _bhcd["engine_source_blender_py"] = "studio_5layout"
-                _bsc["studio_renderer_mode"] = "advance_50"
-                _bvd["studio_renderer_mode"] = "advance_50"
-            _auto_mix(scenes, text, blender_available=_want_bl_mp4, max_blender_scenes=3, variation_seed=int(variation_run or 0))
-        except Exception:
-            pass
+        except Exception as _rf_exc:
+            print(f"[RouteFirst AI] error: {_rf_exc}")
     # Additive public repository art. With a selected repository, all scenes
     # keep their Director-chosen visual modes and receive a matching asset layer.
     repository_sources = normalize_github_repos((viral_context or {}).get("repository_sources") or (viral_context or {}).get("repository_source"))

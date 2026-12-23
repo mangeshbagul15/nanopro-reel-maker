@@ -890,24 +890,32 @@ else:
 '''
 
 
-def _validate_blender_script(code: str) -> bool:
+def _validate_blender_script_reason(code: str) -> Tuple[bool, str]:
     txt = str(code or "").strip()
-    if len(txt) < 120 or "import bpy" not in txt or "render" not in txt:
-        return False
+    if len(txt) < 160:
+        return False, f"script too short ({len(txt)} chars)"
+    if "import bpy" not in txt or "render" not in txt:
+        return False, "missing 'import bpy' or render call"
     # Reject known broken AI-generated Blender 5.3 patterns before launching Blender.
     if "BLENDER_EEVEE_NEXT" in txt:
-        return False
+        return False, "uses deprecated BLENDER_EEVEE_NEXT (must use BLENDER_EEVEE)"
     if re.search(r"bpy\.ops\.mesh\.primitive_[a-z_]+_size\s*=", txt):
-        return False
+        return False, "invalid primitive_*_size attribute assignment"
     if "material_slots[0]" in txt and ".data.materials.append(" not in txt:
-        return False
+        return False, "uses material_slots[0] without .data.materials.append()"
     if re.search(r"^\s*mat\.use_nodes\s*=\s*True", txt, flags=re.MULTILINE) and "node_tree" not in txt:
-        return False
+        return False, "sets mat.use_nodes=True without guarding node_tree"
+    if re.search(r"^\s*(?:import|from)\s+(?:requests|urllib|socket|http\.client)\b", txt, flags=re.MULTILINE):
+        return False, "network imports are forbidden inside Blender scripts"
     try:
         ast.parse(txt)
-        return True
-    except SyntaxError:
-        return False
+        return True, "ok"
+    except SyntaxError as exc:
+        return False, f"Python SyntaxError: {exc.msg} (line {exc.lineno})"
+
+
+def _validate_blender_script(code: str) -> bool:
+    return _validate_blender_script_reason(code)[0]
 
 
 def author_blender_script(
@@ -920,43 +928,62 @@ def author_blender_script(
     idx: int = 0,
     allow_local_fallback: bool = True,
 ) -> Tuple[str, str]:
-    """Author a Blender 5.3 ``bpy`` script via AI (with sculpted local fallback)."""
+    """Author a Blender 5.3 ``bpy`` script via AI tailored to ``director_cut``
+    (retrying once on validation error; sculpted local fallback if AI fails)."""
     sp = _scene_spec(scene, topic, idx)
     vd = scene.setdefault("visual_data", {})
     hcd = scene.setdefault("html_card_data", {})
+    director_cut = str((settings_ctx or {}).get("director_cut") or vd.get("director_cut") or "").strip()[:320]
+    narration = " ".join(str(scene.get("narration") or "").split())[:200]
+    bl_layout = str((settings_ctx or {}).get("blender_layout") or scene.get("blender_layout") or vd.get("blender_layout") or choose_blender_layout(scene, idx))
+    bl_cam = str((settings_ctx or {}).get("blender_camera") or scene.get("blender_camera") or vd.get("blender_camera") or choose_blender_camera_move(scene, idx))
     code = ""
     src = ""
+    last_err = ""
     if llm_complete_fn is not None:
         settings_str = json.dumps(dict(settings_ctx or {}), ensure_ascii=False)[:800]
-        prompt = (
-            "You are a senior Blender 5.3 Technical Director & Claymorphism 3D Artist.\n"
-            f"TOPIC: {topic}\n"
-            + (f"DIRECTOR NOTES: {notes}\n" if notes else "")
-            + (f"SYNCED STUDIO SETTINGS: {settings_str}\n" if settings_ctx else "")
-            + f"SCENE {idx + 1}: {sp['title']} | BLOCKS: {json.dumps(sp['blocks'])} | ACCENT: {sp['accent']}\n"
-            "Write a COMPLETE self-contained Blender 5.3 Python script returning STRICT JSON ONLY: "
-            '{"blender_py": "<python source>"}\n'
-            "HARD RULES:\n"
-            "- Use Blender 5.3 API: engine 'BLENDER_EEVEE' (never BLENDER_EEVEE_NEXT), AgX High Contrast look, ALWAYS guard material nodes with `if getattr(mat, 'node_tree', None) is None: mat.use_nodes = True`, ALWAYS assign materials with `obj.data.materials.append(mat)` (NEVER `material_slots[0]` on a new primitive!), and NEVER invent `bpy.ops.mesh.primitive_plane_size =`.\n"
-            "- Build a RICH cinematic 3D studio: clean dark reflective obsidian floor (no grid lines), 3-point + neon rim area lights, sculpted matte-clay beveled 3D models (database cylinders, server towers, crystal shields, processor cores — NEVER flat rectangles!), curved glowing conduits, animated data packets, floating bokeh orbs, and smooth camera crane/orbit motion.\n"
-            "- Read env vars: NANOPRO_BLENDER_OUT (dir), NANOPRO_BLENDER_W, NANOPRO_BLENDER_H, NANOPRO_BLENDER_FRAMES, NANOPRO_BLENDER_FPS, NANOPRO_BLENDER_EXT ('PNG'/'JPG'), NANOPRO_BLENDER_SINGLE_P (if non-empty render 1 frame preview.<ext>).\n"
-            "- Write frame_{f:04d}.<ext> and print(f'NP_FRAME_DONE {f+1} {TOTAL}', flush=True) after each frame.\n"
-            "- No external files or network calls. Return JSON only."
-        )
-        try:
-            raw = llm_complete_fn(prompt, temperature=0.25)
-            txt = str(raw or "").strip()
-            if txt.startswith("```"):
-                txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.IGNORECASE | re.DOTALL).strip()
-            s, e = txt.find("{"), txt.rfind("}")
-            if s != -1 and e > s:
-                obj = json.loads(txt[s : e + 1])
-                cand = str(obj.get("blender_py") or "").strip()
-                if _validate_blender_script(cand):
-                    code = cand
-                    src = "ai"
-        except Exception:
-            pass
+
+        def _build_bl_prompt(retry_note: str = "") -> str:
+            return (
+                "You are a senior Blender 5.3 Technical Director & Claymorphism 3D Artist.\n"
+                f"TOPIC: {topic}\n"
+                + (f"DIRECTOR NOTES: {notes}\n" if notes else "")
+                + (f"DIRECTOR CUT (EXECUTE THIS 3D STORY): {director_cut}\n" if director_cut else "")
+                + (f"NARRATION: {narration}\n" if narration else "")
+                + (f"SYNCED STUDIO SETTINGS: {settings_str}\n" if settings_ctx else "")
+                + f"SCENE {idx + 1}: {sp['title']} | BLOCKS: {json.dumps(sp['blocks'])} | LAYOUT HINT: {bl_layout} | CAMERA: {bl_cam} | ACCENT: {sp['accent']} / {sp['secondary']}\n"
+                "Write a COMPLETE, UNIQUE self-contained Blender 5.3 Python script returning STRICT JSON ONLY: "
+                '{"blender_py": "<python source>"}\n'
+                "HARD RULES:\n"
+                "- Use Blender 5.3 API: engine 'BLENDER_EEVEE' (never BLENDER_EEVEE_NEXT), AgX High Contrast look, ALWAYS guard material nodes with `if getattr(mat, 'node_tree', None) is None: mat.use_nodes = True`, ALWAYS assign materials with `obj.data.materials.append(mat)` (NEVER `material_slots[0]` on a new primitive!), and NEVER invent `bpy.ops.mesh.primitive_plane_size =`.\n"
+                "- Build a RICH cinematic 3D studio matched uniquely to THIS scene's DIRECTOR CUT: clean dark reflective obsidian floor (ZERO grid lines!), 3-point + neon rim area lights, sculpted matte-clay beveled 3D models (database cylinders, server towers, crystal shields, processor cores — NEVER flat rectangles!), curved glowing conduits, animated data packets, floating bokeh orbs, and smooth camera motion.\n"
+                "- Read env vars: NANOPRO_BLENDER_OUT (dir), NANOPRO_BLENDER_W, NANOPRO_BLENDER_H, NANOPRO_BLENDER_FRAMES, NANOPRO_BLENDER_FPS, NANOPRO_BLENDER_EXT ('PNG'/'JPG'), NANOPRO_BLENDER_SINGLE_P (if non-empty render 1 frame preview.<ext>).\n"
+                "- Write frame_{f:04d}.<ext> and print(f'NP_FRAME_DONE {f+1} {TOTAL}', flush=True) after each frame.\n"
+                "- No external files or network calls. Return JSON only.\n"
+                + (f"FIX PREVIOUS VALIDATION ERROR: {retry_note}\n" if retry_note else "")
+            )
+
+        for attempt in range(2):
+            try:
+                raw = llm_complete_fn(_build_bl_prompt(last_err), temperature=0.3 if attempt == 0 else 0.15)
+                txt = str(raw or "").strip()
+                if txt.startswith("```"):
+                    txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.IGNORECASE | re.DOTALL).strip()
+                s, e = txt.find("{"), txt.rfind("}")
+                if s != -1 and e > s:
+                    obj = json.loads(txt[s : e + 1])
+                    cand = str(obj.get("blender_py") or "").strip()
+                    ok, reason = _validate_blender_script_reason(cand)
+                    if ok:
+                        code = cand
+                        src = "ai"
+                        last_err = ""
+                        break
+                    last_err = reason
+                else:
+                    last_err = "Response did not contain valid JSON object"
+            except Exception as exc:
+                last_err = str(exc)[:180]
 
     if not code and allow_local_fallback:
         code = generate_local_blender_script(scene, topic, idx)
@@ -969,6 +996,12 @@ def author_blender_script(
         hcd["ai_authored_blender_py"] = True
         vd["engine_source_blender_py"] = src
         hcd["engine_source_blender_py"] = src
+        if src == "ai":
+            vd.pop("engine_author_error_blender_py", None)
+            hcd.pop("engine_author_error_blender_py", None)
+        elif last_err:
+            vd["engine_author_error_blender_py"] = last_err[:220]
+            hcd["engine_author_error_blender_py"] = last_err[:220]
     return code, src
 
 
