@@ -3228,8 +3228,8 @@ with center:
         unsafe_allow_html=True,
     )
 
-    tab_story, tab_engines, tab_viral, tab_monitor, tab_json, tab_assets, tab_queue = st.tabs(
-        ["▤ AI Storyboard", "⚡ Engines & Code (50)", "🚀 Viral Toolkit", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
+    tab_story, tab_voice, tab_director, tab_engines, tab_viral, tab_monitor, tab_json, tab_assets, tab_queue = st.tabs(
+        ["▤ AI Storyboard", "🎙️ Voice & Karaoke Script", "🎬 Director Cut / Visual Script", "⚡ Engines & Code (50)", "🚀 Viral Toolkit", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
     )
 
     with tab_story:
@@ -3455,6 +3455,260 @@ with center:
                     save_studio_checkpoint(topic.strip(), st.session_state.timeline, st.session_state.get("result"), st.session_state.logs)
                     st.toast(f"Scene {_sel_idx + 1} updated on timeline!", icon="💾")
                     st.rerun()
+
+    with tab_voice:
+        st.markdown("### 🎙️ Complete Voice & Karaoke Script (Scene-by-Scene)")
+        st.caption("संपूर्ण व्हिडिओचा scene-by-scene voiceover आणि karaoke script एकाच text box मध्ये वाचा किंवा थेट edit करा.")
+        _v_scenes = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
+        if not isinstance(_v_scenes, list) or not _v_scenes:
+            st.info("आधी डाव्या बाजूला Topic टाकून **⚡ Generate AI Video Blueprint** क्लिक करा.")
+        else:
+            _v_ai_src = str(((timeline or {}).get("meta_director") or {}).get("ai_content_status") or "unknown")
+            _v_is_ai = _v_ai_src.startswith(("gemini:", "groq:", "claude:", "openrouter:", "mistral:"))
+            _v_total_words = sum(len(str(s.get("narration") or "").split()) for s in _v_scenes)
+            _v_total_dur = sum(float(s.get("duration") or 0.0) for s in _v_scenes)
+            _vm1, _vm2, _vm3, _vm4 = st.columns(4)
+            _vm1.metric("Scenes", len(_v_scenes))
+            _vm2.metric("Total Words", _v_total_words)
+            _vm3.metric("Total Duration", f"{_v_total_dur:.1f}s")
+            _vm4.metric("Script Source", "REAL AI ✅" if _v_is_ai else "Fallback ⚠️")
+
+            _v_lines: List[str] = []
+            for _vi, _vsc in enumerate(_v_scenes):
+                _vvd = _vsc.get("visual_data") or {}
+                _vst = float(_vsc.get("start_time") or 0.0)
+                _vdur = float(_vsc.get("duration") or 0.0)
+                _ven = float(_vsc.get("end_time") or (_vst + _vdur))
+                _vrole = str(_vsc.get("role") or "content").upper()
+                _vt = str(_vvd.get("title") or _vsc.get("title") or f"Scene {_vi + 1}").strip()
+                _vn = " ".join(str(_vsc.get("narration") or "").split())
+                _v_lines.append(f"[S{_vi + 1} | {_vst:.2f}-{_ven:.2f}s | {_vrole} | {_vt}]\n{_vn}")
+            _voice_full_txt = "\n\n".join(_v_lines)
+
+            _v_sig = f"{len(_v_scenes)}_{hashlib.sha1(_voice_full_txt.encode('utf-8')).hexdigest()[:10]}"
+            _edited_voice_txt = st.text_area(
+                "Complete Scene-by-Scene Voiceover & Karaoke Script (Editable)",
+                value=_voice_full_txt,
+                height=420,
+                key=f"np_voice_full_ta_{_v_sig}",
+                help="प्रत्येक scene चा [S1 | ...] header तसाच ठेवून खालील voiceover ओळ edit करा आणि 'Apply Voice Script' क्लिक करा.",
+            )
+            if st.button("💾 Apply Voice Script to Timeline", type="primary", use_container_width=True, key="np_apply_voice_script_btn"):
+                _parsed_updates = 0
+                _blocks = re.split(r"(?=\[S\d+\s*\|)", str(_edited_voice_txt or "").strip())
+                for _blk in _blocks:
+                    _m = re.match(r"^\[S(\d+)\s*\|[^\]]*\]\s*\n(.+)$", _blk.strip(), flags=re.DOTALL)
+                    if not _m:
+                        continue
+                    _idx_u = int(_m.group(1)) - 1
+                    _new_n = " ".join(_m.group(2).split())
+                    if 0 <= _idx_u < len(_v_scenes) and _new_n:
+                        _v_scenes[_idx_u]["narration"] = _new_n
+                        _v_scenes[_idx_u]["narration_hinglish"] = _new_n
+                        _parsed_updates += 1
+                if _parsed_updates:
+                    timeline["scenes"] = _v_scenes
+                    st.session_state.timeline = _rebalance_timeline_rows(timeline)
+                    st.session_state["_user_edited_timeline"] = True
+                    save_studio_checkpoint(topic.strip(), st.session_state.timeline, st.session_state.get("result"), st.session_state.logs)
+                    st.toast(f"Updated voiceover for {_parsed_updates} scenes!", icon="🎙️")
+                    st.rerun()
+                else:
+                    st.warning("कोणताही वैध `[S1 | ...]` scene block सापडला नाही — header तसाच ठेवा.")
+
+            with st.expander("🔤 Scene-wise Karaoke Word Sync Preview", expanded=True):
+                for _vi, _vsc in enumerate(_v_scenes):
+                    _vt = str((_vsc.get("visual_data") or {}).get("title") or _vsc.get("title") or f"Scene {_vi + 1}")
+                    _words = str(_vsc.get("narration") or "").split()
+                    _chips = " ".join(
+                        f'<span style="display:inline-block;padding:2px 7px;margin:2px 2px;border-radius:6px;'
+                        f'background:{"rgba(56,189,248,0.22)" if _wi % 4 == 0 else "rgba(30,41,59,0.85)"};'
+                        f'border:1px solid {"rgba(56,189,248,0.55)" if _wi % 4 == 0 else "rgba(148,163,184,0.25)"};'
+                        f'color:#f1f5f9;font-size:12px;">{esc(_w)}</span>'
+                        for _wi, _w in enumerate(_words)
+                    )
+                    st.markdown(
+                        f'<div style="padding:8px 10px;border-radius:10px;background:rgba(15,23,42,0.7);'
+                        f'border:1px solid rgba(148,163,184,0.18);margin-bottom:6px;">'
+                        f'<div style="font-size:11px;color:#7dd3fc;font-weight:700;margin-bottom:4px;">S{_vi + 1} · {esc(_vt)} ({len(_words)} words)</div>'
+                        f'{_chips}</div>',
+                        unsafe_allow_html=True,
+                    )
+
+    with tab_director:
+        st.markdown("### 🎬 Director Cut / Visual Script (Complete Motion Blueprint)")
+        st.markdown(
+            """<div style="padding:10px 14px;border-radius:10px;background:rgba(14,23,42,0.85);
+            border:1px solid rgba(56,189,248,0.28);font-size:12px;color:#cbd5e1;line-height:1.55;margin-bottom:10px;">
+            <b style="color:#7dd3fc;">1. मुख्य प्रकार:</b> Motion Graphics · Animated Flowchart / Node Diagram Video · Kinetic UI / Explainer Animation<br/>
+            <b style="color:#7dd3fc;">2. घटक:</b> Shape Reveal / Text Animation / Lower-Third · Connector Line Animation / Path Trim / Node Link · Pop-up / Callout / Tooltip · Scene-by-Scene Animated Diagram / Storyboard Motion
+            </div>""",
+            unsafe_allow_html=True,
+        )
+        _d_scenes = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
+        if not isinstance(_d_scenes, list) or not _d_scenes:
+            st.info("आधी डाव्या बाजूला Topic टाकून **⚡ Generate AI Video Blueprint** क्लिक करा.")
+        else:
+            _d_bl_host = bool(use_blender_3d and _bl_connected)
+            _d_blocks: List[str] = []
+            for _di, _dsc in enumerate(_d_scenes):
+                _dvd = _dsc.get("visual_data") or {}
+                _dhcd = _dsc.get("html_card_data") or {}
+                _dt = str(_dvd.get("title") or _dsc.get("title") or f"Scene {_di + 1}").strip()
+                _drole = str(_dsc.get("role") or "content").upper()
+                _dst = float(_dsc.get("start_time") or 0.0)
+                _ddur = float(_dsc.get("duration") or 0.0)
+                _den = float(_dsc.get("end_time") or (_dst + _ddur))
+                _dact = list(_dhcd.get("active_engines") or _dvd.get("active_engines") or [])
+                _dbl = bool(_d_bl_host and (_dhcd.get("use_blender_3d") or _dvd.get("use_blender_3d") or _dsc.get("use_blender_3d") or ("blender_py" in _dact)))
+                _dek = "blender_py" if _dbl else (str(_dact[0]).lower() if _dact else "advance_50")
+                _dnodes = []
+                for _nb in (_dvd.get("blocks") or [])[:4]:
+                    _nl = str((_nb.get("label") if isinstance(_nb, dict) else _nb) or "").strip()
+                    if _nl:
+                        _dnodes.append(_nl)
+                if not _dnodes:
+                    _dnodes = ["Core Concept", "Process", "Output"]
+                _dflow = _dvd.get("data_flow") if isinstance(_dvd.get("data_flow"), dict) else {}
+                _dedges = _dflow.get("edges") if isinstance(_dflow.get("edges"), list) else []
+                _dalert = _dvd.get("alert_popup") if isinstance(_dvd.get("alert_popup"), dict) else None
+
+                if _dek in {"mermaid", "flow", "cytoscape", "graphviz", "vis", "sigma", "litegraph"} or _dedges:
+                    _dfmt = "Animated Flowchart / Node Diagram Video"
+                elif _dek in {"hljs", "typed", "echarts", "d3", "chartjs", "plotly", "oplot", "tremor", "magicui", "simpleicons", "skillicons", "lucide"}:
+                    _dfmt = "Kinetic UI / Explainer Animation"
+                else:
+                    _dfmt = "Motion Graphics"
+
+                _d_eng_desc = (
+                    f"Blender 5.3 EEVEE ({_dsc.get('blender_layout') or _dvd.get('blender_layout') or 'auto'} / {_dsc.get('blender_camera') or _dvd.get('blender_camera') or 'auto'})"
+                    if _dbl
+                    else f"Advance Engine: {_dek.upper()} (Playwright WebGL/JS)"
+                )
+                _d_conn_desc = (
+                    " -> ".join(_dnodes[:4])
+                    if len(_dnodes) >= 2
+                    else "Single Hero Focus (no connector line)"
+                )
+                _d_pop_desc = (
+                    f"{_dalert.get('title')} — {_dalert.get('detail')}"
+                    if _dalert and _dalert.get("title")
+                    else "None (clean frame)"
+                )
+                _saved_dc = str(_dvd.get("director_cut") or "").strip()
+                if not _saved_dc:
+                    _saved_dc = (
+                        f"{_dfmt}, "
+                        + f"box 1 ({_dnodes[0]}) reveals with text, "
+                        + (f"connector line draws to box 2 ({_dnodes[1]}), " if len(_dnodes) >= 2 else "")
+                        + (f"path trims to box 3 ({_dnodes[2]}), " if len(_dnodes) >= 3 else "")
+                        + (f"callout pop-up ({_dalert.get('title')}) appears mid-scene, " if _dalert and _dalert.get("title") else "lower-third title locks cleanly, ")
+                        + f"rendered via {_d_eng_desc}."
+                    )
+                _d_blocks.append(
+                    f"[D{_di + 1} | {_dst:.2f}-{_den:.2f}s | {_drole} | {_dt}]\n"
+                    f"FORMAT: {_dfmt}\n"
+                    f"ENGINE: {_d_eng_desc}\n"
+                    f"SHAPE REVEAL / TEXT / LOWER-THIRD: Headline '{_dt}' · Boxes: {', '.join(_dnodes)}\n"
+                    f"CONNECTOR LINE / PATH TRIM: {_d_conn_desc}\n"
+                    f"POP-UP / CALLOUT / TOOLTIP: {_d_pop_desc}\n"
+                    f"DIRECTOR CUT: {_saved_dc}"
+                )
+            _dir_full_txt = "\n\n".join(_d_blocks)
+            _d_sig = f"{len(_d_scenes)}_{hashlib.sha1(_dir_full_txt.encode('utf-8')).hexdigest()[:10]}"
+            _edited_dir_txt = st.text_area(
+                "Complete Scene-by-Scene Director Cut / Visual Script (Editable)",
+                value=_dir_full_txt,
+                height=440,
+                key=f"np_dir_full_ta_{_d_sig}",
+                help="प्रत्येक scene ची 'DIRECTOR CUT:' ओळ थेट edit करू शकता आणि खाली लगेच preview पाहू शकता.",
+            )
+            if st.button("💾 Apply Visual Script / Director Cut", type="primary", use_container_width=True, key="np_apply_dir_script_btn"):
+                _d_upd = 0
+                for _dblk in re.split(r"(?=\[D\d+\s*\|)", str(_edited_dir_txt or "").strip()):
+                    _dm_h = re.match(r"^\[D(\d+)\s*\|", _dblk.strip())
+                    _dm_c = re.search(r"DIRECTOR CUT:\s*(.+)$", _dblk.strip(), flags=re.MULTILINE)
+                    if _dm_h and _dm_c:
+                        _di_u = int(_dm_h.group(1)) - 1
+                        if 0 <= _di_u < len(_d_scenes):
+                            _dline = _dm_c.group(1).strip()
+                            _d_scenes[_di_u].setdefault("visual_data", {})["director_cut"] = _dline
+                            _d_scenes[_di_u].setdefault("visual_data", {})["semantic_visual_brief"] = _dline
+                            _d_upd += 1
+                if _d_upd:
+                    timeline["scenes"] = _d_scenes
+                    st.session_state.timeline = timeline
+                    save_studio_checkpoint(topic.strip(), timeline, st.session_state.get("result"), st.session_state.logs)
+                    st.toast(f"Saved Director Cut for {_d_upd} scenes!", icon="🎬")
+                    st.rerun()
+
+            st.markdown("---")
+            st.markdown("#### 📸 Live Scene Preview (इथेच तपासा — Exact 1:1 MP4 Match)")
+            _dp1, _dp2 = st.columns([2.4, 1.0])
+            with _dp1:
+                _dp_idx = st.selectbox(
+                    "Choose Scene to Preview with Director Cut",
+                    list(range(len(_d_scenes))),
+                    format_func=lambda i: f"Scene {i + 1}: {(_d_scenes[i].get('visual_data') or {}).get('title') or _d_scenes[i].get('title') or 'Untitled'}",
+                    key="np_dir_pv_idx",
+                )
+            with _dp2:
+                st.write("")
+                _do_dpv = st.button("📸 Preview This Scene", use_container_width=True, key="np_dir_pv_btn")
+            if _do_dpv:
+                with st.spinner(f"Rendering exact MP4-matched Scene {_dp_idx + 1} preview..."):
+                    try:
+                        _dp_sc = dict(_d_scenes[_dp_idx])
+                        _dp_sc["topic"] = str(topic or timeline.get("topic") or "")
+                        _dp_sc["_all_scenes"] = _d_scenes
+                        _dp_vd = dict(_dp_sc.get("visual_data") or {})
+                        _dp_hcd = dict(_dp_sc.get("html_card_data") or {})
+                        _dp_active = list(_dp_hcd.get("active_engines") or _dp_vd.get("active_engines") or [])
+                        _dp_bl = bool(_d_bl_host and (_dp_hcd.get("use_blender_3d") or _dp_vd.get("use_blender_3d") or _dp_sc.get("use_blender_3d") or ("blender_py" in _dp_active)))
+                        _dp_sc["studio_renderer_mode"] = "advance_50"
+                        _dp_sc["host_blender_enabled"] = _d_bl_host
+                        _dp_vd["studio_renderer_mode"] = "advance_50"
+                        _dp_sc["visual_data"] = _dp_vd
+                        _dp_sc["html_card_data"] = _dp_hcd
+                        _dp_scale = max(0.5, min(1.0, float(out_w) / 1080.0))
+                        if _dp_bl and _bl_connected:
+                            from core.blender_engine import generate_local_blender_script, render_blender_preview_frame, _validate_blender_script
+                            _bs = str(_dp_hcd.get("blender_py") or _dp_vd.get("blender_py") or "").strip()
+                            if not _validate_blender_script(_bs):
+                                _bs = generate_local_blender_script(_dp_sc, topic=_dp_sc["topic"], idx=_dp_idx)
+                            _bw, _bh = min(720, int(out_w)), min(1280, int(out_h))
+                            _bres = render_blender_preview_frame(_bs, width=_bw, height=_bh, progress_p=0.50, samples=8)
+                            if not _bres.get("ok"):
+                                raise RuntimeError(_bres.get("error") or "Blender preview failed")
+                            _dp_dst = OUTPUT_DIR / "single_previews" / f"dir_scene_{_dp_idx + 1:02d}_blender.jpg"
+                            _dp_dst.parent.mkdir(parents=True, exist_ok=True)
+                            import shutil as _sh_dp
+                            _sh_dp.copy2(str(_bres["path"]), str(_dp_dst))
+                            st.session_state["np_dir_pv_path"] = str(_dp_dst)
+                            st.session_state["np_dir_pv_lbl"] = f"Scene {_dp_idx + 1} · Exact MP4 Match · Blender 5.3 EEVEE ({_bw}x{_bh})"
+                        else:
+                            from core.web_generative_engine import render_web_generative_frames
+                            _dp_dst = OUTPUT_DIR / "single_previews" / f"dir_scene_{_dp_idx + 1:02d}_adv.jpg"
+                            _dp_dst.parent.mkdir(parents=True, exist_ok=True)
+                            _dfr = render_web_generative_frames(
+                                _dp_sc, _dp_idx + 1, len(_d_scenes), "9:16",
+                                watermark="@MangeshDataAI", fps=1, res_scale=_dp_scale,
+                                frame_ext="jpg", out_dir_override=_dp_dst.parent,
+                                out_filename_override=_dp_dst.name,
+                            )
+                            if not _dfr:
+                                raise RuntimeError("Playwright preview returned no frame")
+                            st.session_state["np_dir_pv_path"] = str(_dfr[0])
+                            st.session_state["np_dir_pv_lbl"] = f"Scene {_dp_idx + 1} · Exact MP4 Match · {', '.join(_dp_active) or 'advance_50'}"
+                    except Exception as _dp_exc:
+                        st.error(f"Preview failed: {_dp_exc}")
+            _dp_saved = str(st.session_state.get("np_dir_pv_path") or "")
+            if _dp_saved and Path(_dp_saved).exists():
+                _dpc1, _dpc2 = st.columns([1.0, 1.8])
+                with _dpc1:
+                    st.image(_dp_saved, caption=str(st.session_state.get("np_dir_pv_lbl") or ""), width=300)
+                with _dpc2:
+                    st.info(f"**Director Cut (Scene {_dp_idx + 1}):**\n\n{_d_blocks[_dp_idx]}")
 
     with tab_engines:
         st.markdown("### ⚡ Advance 50 Engines + Blender 5.3 Code Inspector")
