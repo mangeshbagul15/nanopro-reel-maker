@@ -2019,7 +2019,7 @@ def author_scene_engines_batch(
             "3. Safe zone: keep ALL elements cleanly inside left:5%..95% (avoid placing pills at the extreme bottom edge). For DOM/UI/chart/icon hosts, the host container ALREADY sits below the title and above karaoke captions — fill it cleanly with top:2%..96% height using flex/grid centered layout and overflow:hidden! For full-bleed canvas/glsl/three/litegraph, place main foreground elements inside top:20%..76%.\n"
             "4. Transparent/obsidian dark background (NEVER solid white!), crisp #f8fafc text, ZERO overlapping labels.\n"
             "5. MOBILE 9:16 BIG TYPOGRAPHY & COMPACT CARDS: viewport width is w (540px preview / 1080px final). Use BIG readable fonts: hero metrics clamp(28px,6vw,64px), card titles clamp(16px,3.1vw,30px), body/code clamp(13px,2.4vw,24px) — NEVER tiny 9px-12px text! Use flex/grid with align-content:center and height:auto cards (NEVER stretch empty cards to fill 100% height!).\n"
-            "6. Wrap JS in (function(){ ... })();. In window.__np<Name>Setup(host, w, h), clear host.innerHTML='', build everything, AND call window.__np<Name>(0.55) so frame 0 is immediately rich.\n"
+            "6. Wrap JS in (function(){ ... })();. In window.__np<Name>Setup(host, w, h), start with `if (!host) return;`, clear host.innerHTML='', save `var _host=host;` if needed later, build everything, AND call window.__np<Name>(0.55) so frame 0 is immediately rich. NEVER reference `host` outside Setup!\n"
             "7. Deterministic ONLY: drive ALL animations/reveals from progress p in [0..1]. NO requestAnimationFrame, NO setTimeout, NO setInterval, NO Date.now, NO fetch, NO external URLs, NO <script> tags.\n"
             "8. Return STRICT JSON ONLY: {\"engines\": {\"<key>\": \"<self-contained JS code>\"}}\n"
             "REQUIRED ENGINES:\n"
@@ -2034,28 +2034,47 @@ def author_scene_engines_batch(
     max_attempts = 2 if strict_validation else 1
     retry_msg = ""
 
+    def _extract_engine_code(obj: Dict[str, Any], k: str, multi: bool) -> str:
+        eng_map = (obj.get("engines") if isinstance(obj.get("engines"), dict) else obj) or {}
+        val = str(eng_map.get(k) or "").strip()
+        if not val and not multi and isinstance(eng_map, dict):
+            for _alt in ("code", "js", "script"):
+                _cand = str(eng_map.get(_alt) or "").strip()
+                if _cand:
+                    return _cand
+        return val
+
+    def _call_llm_validated(prompt_txt: str, temp: float, pending_keys: Sequence[str], strong: bool) -> str:
+        def _resp_ok(raw_txt: str) -> bool:
+            parsed = _parse_json_dict(raw_txt)
+            if not isinstance(parsed, dict):
+                return False
+            for pk in pending_keys:
+                cand_v = _extract_engine_code(parsed, pk, len(keys) > 1)
+                if not validate_engine_code(pk, cand_v, strict=strict_validation)[0]:
+                    return False
+            return True
+
+        try:
+            return llm_complete_fn(prompt_txt, temperature=temp, validator=_resp_ok, prefer_strong=strong)
+        except TypeError:
+            return llm_complete_fn(prompt_txt, temperature=temp)
+
     for attempt in range(max_attempts):
         pending = [k for k in keys if k not in returned]
         if not pending:
             break
         try:
-            raw = llm_complete_fn(_build_prompt(retry_msg), temperature=0.35 if attempt == 0 else 0.15)
+            raw = _call_llm_validated(_build_prompt(retry_msg), 0.35 if attempt == 0 else 0.15, pending, strong=(attempt >= 1))
             obj = _parse_json_dict(raw)
             if not isinstance(obj, dict):
                 retry_msg = "Response was not valid JSON object with 'engines' map."
                 for k in pending:
                     errors[k] = retry_msg
                 continue
-            eng_map = (obj.get("engines") if isinstance(obj.get("engines"), dict) else obj) or {}
             attempt_errs: List[str] = []
             for k in pending:
-                val = str(eng_map.get(k) or "").strip()
-                if not val and len(keys) == 1 and isinstance(eng_map, dict):
-                    for _alt in ("code", "js", "script"):
-                        _cand = str(eng_map.get(_alt) or "").strip()
-                        if _cand:
-                            val = _cand
-                            break
+                val = _extract_engine_code(obj, k, len(keys) > 1)
                 ok, reason = validate_engine_code(k, val, strict=strict_validation)
                 if ok:
                     returned[k] = val
@@ -2077,6 +2096,12 @@ def author_scene_engines_batch(
             local_code = generate_local_engine_code(k, scene, topic, idx)
             _sync_engine_fields_into_scene(scene, k, local_code, "local_adapter", errors.get(k, "AI omitted engine"))
             outcomes[k] = "local_adapter"
+        else:
+            vd_err = scene.setdefault("visual_data", {})
+            hcd_err = scene.setdefault("html_card_data", {})
+            vd_err[f"engine_author_error_{k}"] = str(errors.get(k) or "AI failed validation")[:220]
+            hcd_err[f"engine_author_error_{k}"] = str(errors.get(k) or "AI failed validation")[:220]
+            outcomes[k] = "failed"
     return outcomes
 
 
@@ -2089,19 +2114,27 @@ def author_active_engines_for_timeline(
     settings_ctx: Optional[Mapping[str, Any]] = None,
     blender_available: bool = False,
     overwrite_ai: bool = False,
+    allow_local_fallback: bool = True,
+    allow_engine_escalation: bool = True,
     progress_cb: Optional[Callable[[int, int, str], None]] = None,
 ) -> Dict[str, Any]:
     """Route-First Step 2: For every scene's ALREADY-ROUTED exact final engine
     (``blender_py`` or ``active_engines[0]``), author fresh AI code directly tailored
     to ``director_cut`` — running concurrently across up to 4 worker threads for speed,
-    and falling back honestly to ``local_adapter`` only if AI fails."""
+    escalating across providers AND alternate high-craft engines if a niche engine fails.
+
+    When ``allow_local_fallback=False`` (strict 100% AI mode), raises ``RuntimeError``
+    if any scene still cannot obtain valid AI-authored (or user-edited) code.
+    """
     ai_count = 0
     fallback_count = 0
     user_count = 0
+    failed_scenes: List[str] = []
     per_scene: List[Optional[Dict[str, Any]]] = [None] * len(scenes)
     n = len(scenes)
     lock = threading.Lock()
     done_count = [0]
+    _ESC_POOL: Tuple[str, ...] = ("autoanimate", "rough", "hljs", "typed", "magicui", "d3")
 
     def _work(idx: int, sc: Dict[str, Any]) -> Tuple[int, str, str]:
         vd = sc.setdefault("visual_data", {})
@@ -2119,12 +2152,15 @@ def author_active_engines_for_timeline(
         elif cur_src == "ai" and cur_code and not overwrite_ai:
             final_src = "ai"
         elif llm_complete_fn is None:
-            if ek == "blender_py":
-                from core.blender_engine import generate_local_blender_script
-                _sync_engine_fields_into_scene(sc, "blender_py", generate_local_blender_script(sc, topic, idx), "local_adapter", "No live AI provider configured")
+            if allow_local_fallback:
+                if ek == "blender_py":
+                    from core.blender_engine import generate_local_blender_script
+                    _sync_engine_fields_into_scene(sc, "blender_py", generate_local_blender_script(sc, topic, idx), "local_adapter", "No live AI provider configured")
+                else:
+                    _sync_engine_fields_into_scene(sc, ek, generate_local_engine_code(ek, sc, topic, idx), "local_adapter", "No live AI provider configured")
+                final_src = "local_adapter"
             else:
-                _sync_engine_fields_into_scene(sc, ek, generate_local_engine_code(ek, sc, topic, idx), "local_adapter", "No live AI provider configured")
-            final_src = "local_adapter"
+                final_src = "failed"
         elif ek == "blender_py":
             from core.blender_engine import author_blender_script
             sc_ctx = dict(settings_ctx or {})
@@ -2135,19 +2171,61 @@ def author_active_engines_for_timeline(
             sc_ctx["blender_camera"] = str(sc.get("blender_camera") or vd.get("blender_camera") or "")
             _, final_src = author_blender_script(
                 sc, topic, notes=notes, settings_ctx=sc_ctx,
-                llm_complete_fn=llm_complete_fn, idx=idx, allow_local_fallback=True,
+                llm_complete_fn=llm_complete_fn, idx=idx,
+                allow_local_fallback=(allow_local_fallback and not allow_engine_escalation),
             )
+            if final_src != "ai" and allow_engine_escalation:
+                alt_ek = _ESC_POOL[idx % len(_ESC_POOL)]
+                alt_res = author_scene_engines_batch(
+                    sc, topic, [alt_ek], llm_complete_fn, idx=idx,
+                    allow_local_fallback=False, strict_validation=True,
+                )
+                if alt_res.get(alt_ek) == "ai":
+                    ek = alt_ek
+                    final_src = "ai"
+                    vd["active_engines"] = [alt_ek]
+                    hcd["active_engines"] = [alt_ek]
+                    vd["use_blender_3d"] = False
+                    hcd["use_blender_3d"] = False
+                    sc["use_blender_3d"] = False
+                elif allow_local_fallback:
+                    from core.blender_engine import generate_local_blender_script
+                    _sync_engine_fields_into_scene(sc, "blender_py", generate_local_blender_script(sc, topic, idx), "local_adapter", str(vd.get("engine_author_error_blender_py") or "Blender AI authoring failed"))
+                    final_src = "local_adapter"
+                else:
+                    final_src = "failed"
         else:
             res = author_scene_engines_batch(
                 sc, topic, [ek], llm_complete_fn, idx=idx,
-                allow_local_fallback=True, strict_validation=True,
+                allow_local_fallback=False, strict_validation=True,
             )
-            final_src = res.get(ek, "local_adapter")
+            final_src = res.get(ek, "failed")
+            if final_src != "ai" and allow_engine_escalation:
+                # Escalate across up to 2 high-craft engines so a niche engine never forces a template!
+                alt_candidates = [a for a in _ESC_POOL[idx % len(_ESC_POOL):] + _ESC_POOL[:idx % len(_ESC_POOL)] if a != ek][:2]
+                for alt_ek in alt_candidates:
+                    alt_res = author_scene_engines_batch(
+                        sc, topic, [alt_ek], llm_complete_fn, idx=idx,
+                        allow_local_fallback=False, strict_validation=True,
+                    )
+                    if alt_res.get(alt_ek) == "ai":
+                        ek = alt_ek
+                        final_src = "ai"
+                        vd["active_engines"] = [alt_ek]
+                        hcd["active_engines"] = [alt_ek]
+                        break
+            if final_src != "ai":
+                if allow_local_fallback:
+                    reason = str(hcd.get(f"engine_author_error_{ek}") or vd.get(f"engine_author_error_{ek}") or "All AI providers failed validation")
+                    _sync_engine_fields_into_scene(sc, ek, generate_local_engine_code(ek, sc, topic, idx), "local_adapter", reason)
+                    final_src = "local_adapter"
+                else:
+                    final_src = "failed"
 
         with lock:
             done_count[0] += 1
             if progress_cb:
-                badge = "AI-Authored" if final_src == "ai" else ("User Edited" if final_src == "user" else "Template Fallback")
+                badge = "AI-Authored" if final_src == "ai" else ("User Edited" if final_src == "user" else ("Failed" if final_src == "failed" else "Template Fallback"))
                 progress_cb(done_count[0], n, f"Scene {idx+1}/{n} · {ek} → {badge}")
         return idx, ek, final_src
 
@@ -2164,9 +2242,18 @@ def author_active_engines_for_timeline(
             ai_count += 1
         elif final_src == "user":
             user_count += 1
+        elif final_src == "failed":
+            failed_scenes.append(f"S{idx+1}[{ek}]")
         else:
             fallback_count += 1
         per_scene[idx] = {"scene": idx + 1, "engine": ek, "source": final_src}
+
+    if not allow_local_fallback and failed_scenes:
+        raise RuntimeError(
+            f"Strict 100% AI Visuals blocked template fallback on {len(failed_scenes)}/{n} scene(s): "
+            + ", ".join(failed_scenes)
+            + ". Retry AI authoring or disable 'Strict 100% AI Visuals' to allow template fallback."
+        )
 
     return {
         "total": n,

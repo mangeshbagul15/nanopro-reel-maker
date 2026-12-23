@@ -194,3 +194,107 @@ def test_blender_author_includes_director_cut_and_retries_once():
     assert len(calls) == 2
     assert src == "ai"
     assert "custom ai vault 3d" in code
+
+
+def test_author_batch_escalates_on_empty_code_via_validator_and_prefer_strong():
+    sc = {"role": "summary", "title": "Recap", "visual_data": {"title": "Recap"}, "html_card_data": {}}
+    seen_strong = []
+
+    def fake_llm(prompt, temperature=0.25, validator=None, prefer_strong=False):
+        seen_strong.append(bool(prefer_strong))
+        if not prefer_strong:
+            empty_json = json.dumps({"engines": {"simpleicons": ""}})
+            assert validator is not None and not validator(empty_json)
+            return empty_json
+        good_json = json.dumps({"engines": {"simpleicons": _valid_hljs_js("STACK AI").replace("Hljs", "Simpleicons")}})
+        assert validator is not None and validator(good_json)
+        return good_json
+
+    res = author_scene_engines_batch(
+        sc, "Kafka Recap", ["simpleicons"], fake_llm, idx=3, allow_local_fallback=False, strict_validation=True
+    )
+    assert seen_strong == [False, True]
+    assert res["simpleicons"] == "ai"
+    assert sc["html_card_data"]["engine_source_simpleicons"] == "ai"
+
+
+def test_author_active_escalates_niche_engine_to_ai_before_ever_failing():
+    scenes = [
+        {
+            "role": "summary",
+            "title": "Stack Summary",
+            "visual_data": {"title": "Stack Summary", "active_engines": ["simpleicons"]},
+            "html_card_data": {"active_engines": ["simpleicons"]},
+        }
+    ]
+
+    def fake_llm(prompt, temperature=0.25, validator=None, prefer_strong=False):
+        if '- "simpleicons":' in prompt:
+            return json.dumps({"engines": {"simpleicons": ""}})
+        for alt, nm in (
+            ("autoanimate", "Autoanimate"), ("rough", "Rough"), ("hljs", "Hljs"),
+            ("typed", "Typed"), ("magicui", "Magicui"), ("d3", "D3"),
+        ):
+            if f'- "{alt}":' in prompt:
+                return json.dumps({"engines": {alt: _valid_hljs_js(f"ESC {alt}").replace("Hljs", nm)}})
+        return "{}"
+
+    summary = author_active_engines_for_timeline(
+        scenes, "Kafka Stack", fake_llm,
+        allow_local_fallback=False, allow_engine_escalation=True,
+    )
+    assert summary["ai_count"] == 1
+    assert summary["fallback_count"] == 0
+    new_ek = scenes[0]["html_card_data"]["active_engines"][0]
+    assert new_ek != "simpleicons"
+    assert scenes[0]["html_card_data"][f"engine_source_{new_ek}"] == "ai"
+
+
+def test_strict_mode_blocks_template_fallback_loudly():
+    scenes = [
+        {
+            "role": "content",
+            "title": "Offline Test",
+            "visual_data": {"title": "Offline Test", "active_engines": ["hljs"]},
+            "html_card_data": {"active_engines": ["hljs"]},
+        }
+    ]
+    try:
+        author_active_engines_for_timeline(
+            scenes, "Offline", lambda *a, **kw: "broken",
+            allow_local_fallback=False, allow_engine_escalation=True,
+        )
+        raise AssertionError("Expected RuntimeError when strict AI mode cannot author a scene")
+    except RuntimeError as exc:
+        assert "Strict 100% AI Visuals blocked template fallback" in str(exc)
+
+
+def test_pipeline_strict_ai_guard_blocks_template_into_mp4():
+    import core.new_nanopro_flow as _nf
+    from webstudio.pipeline import render_reel
+
+    orig_llm = _nf._llm_complete_raw_json
+    _nf._llm_complete_raw_json = lambda *a, **kw: ""
+    try:
+        tl = {
+            "topic": "Kafka Lag",
+            "studio_renderer_mode": "advance_50",
+            "require_ai_visuals": True,
+            "scenes": [
+                {
+                    "role": "hook",
+                    "title": "Lag Spike",
+                    "duration": 3.0,
+                    "visual_data": {"title": "Lag Spike", "active_engines": ["hljs"], "engine_source_hljs": "local_adapter", "hljs": "// template"},
+                    "html_card_data": {"active_engines": ["hljs"], "engine_source_hljs": "local_adapter", "hljs": "// template"},
+                }
+            ],
+        }
+        try:
+            render_reel(lambda **_kw: None, tl)
+            raise AssertionError("Expected RuntimeError blocking template fallback MP4 render")
+        except RuntimeError as exc:
+            assert "Strict 100% AI Visuals blocked template fallback" in str(exc)
+    finally:
+        _nf._llm_complete_raw_json = orig_llm
+

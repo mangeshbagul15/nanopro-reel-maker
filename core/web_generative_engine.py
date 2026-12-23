@@ -1524,7 +1524,7 @@ def _wrap_custom_html(
     engine_markup = _engine_layers_markup(
         canvas_code, three_code, motion_code, rive_code, rive_url, width, height, extra_codes
     )
-    _full_bleed_keys = {"three", "babylon", "glsl", "webgpu", "regl", "particles", "p5", "zdog", "pts", "matter", "rapier", "r3f", "litegraph", "canvas", "gsap", "rive"}
+    _full_bleed_keys = {"three", "babylon", "glsl", "webgpu", "regl", "particles", "p5", "zdog", "pts", "matter", "rapier", "r3f", "canvas", "gsap", "rive"}
     _safe_band_keys = [k for k in _EXTRA_ENGINE_SPECS if k not in _full_bleed_keys]
     _extra_hosts_fb = ",".join(f"[data-nanopro-{_k}-host]" for _k in _EXTRA_ENGINE_SPECS if _k in _full_bleed_keys)
     _extra_hosts_sb = ",".join(f"[data-nanopro-{_k}-host]" for _k in _safe_band_keys)
@@ -1541,7 +1541,6 @@ def _wrap_custom_html(
     extra_host_css = (
         (f"{_extra_hosts_fb}{{position:absolute!important;inset:0!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;}}" if _extra_hosts_fb else "")
         + (f"{_extra_hosts_sb}{{position:absolute!important;top:17%!important;bottom:20%!important;left:0!important;right:0!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;box-sizing:border-box!important;}}" if _extra_hosts_sb else "")
-        + "[data-nanopro-litegraph-host]>div{position:relative!important;margin-top:19%!important;max-height:60%!important;overflow:hidden!important;}"
         + f"{_extra_canvas}{{width:100%!important;height:100%!important;display:block!important;}}"
         + f"{_extra_svg}{{width:100%!important;height:100%!important;}}"
         + _icon_svg_clamp

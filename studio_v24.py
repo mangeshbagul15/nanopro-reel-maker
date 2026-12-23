@@ -3670,6 +3670,7 @@ with center:
                 f'<span style="color:#6ee7b7;font-weight:700">🟢 {_d_vc["ai"]}/{_d_vc["total"]} AI-Authored</span> · '
                 f'<span style="color:#fcd34d;font-weight:700">🟡 {_d_vc["fallback"]}/{_d_vc["total"]} Template Fallback</span>'
                 + (f' · <span style="color:#7dd3fc;font-weight:700">🔵 {_d_vc["user"]} User Edited</span>' if _d_vc["user"] else '')
+                + (' &nbsp;· <b style="color:#34d399">ZERO TEMPLATE ✓</b>' if _d_all_ai else '')
                 + '</div>',
                 unsafe_allow_html=True,
             )
@@ -4411,6 +4412,12 @@ with right:
     if _running_jid_now and not st.session_state.get("np_async_render_job"):
         st.session_state["np_async_render_job"] = _running_jid_now
     _is_any_rendering = bool(_running_jid_now)
+    _strict_ai_visuals = st.checkbox(
+        "🛡️ Strict 100% AI Visuals (Block Template Fallback)",
+        value=True,
+        key="np_strict_ai_visuals",
+        help="ON असताना MP4 मध्ये एकही hardcoded local_adapter साचा जाऊ देत नाही — कोणताही scene AI कडून राहिला असेल तर render सुरू करतानाच Gemini → Groq → Claude → OpenRouter → Mistral वर पुन्हा AI ने बनवून घेतो किंवा थांबवतो.",
+    )
     render_clicked = st.button(
         "⏳ Rendering in progress…" if _is_any_rendering else "RENDER FINAL 9:16 REEL (.MP4)",
         type="primary",
@@ -4463,6 +4470,7 @@ with right:
                 )
                 _sync_r2_clay_once()
                 render_timeline = json.loads(json.dumps(timeline or {}))
+                render_timeline["require_ai_visuals"] = bool(_strict_ai_visuals)
                 if hero_theme_mode != "auto":
                     for render_scene in render_timeline.get("scenes") or []:
                         if isinstance(render_scene, dict):

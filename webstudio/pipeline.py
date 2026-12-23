@@ -675,6 +675,40 @@ def _render_reel_impl(
             if host_bl_on is not None:
                 scene["host_blender_enabled"] = bool(host_bl_on)
             scene["topic"] = str(timeline.get("topic") or "")
+        # HARD ZERO-TEMPLATE GUARANTEE: when Strict 100% AI Visuals is ON (default),
+        # never silently bake a `local_adapter` / `studio_5layout` template into the MP4.
+        # Auto-rescue any non-AI scene across Gemini -> Groq -> Claude -> OpenRouter -> Mistral
+        # (including alternate engine escalation); fail loudly if any scene still lacks AI code.
+        _require_ai_v = bool(timeline.get("require_ai_visuals", meta_director.get("require_ai_visuals", True)))
+        if _require_ai_v:
+            _needs_rescue = []
+            for _ri, _rsc in enumerate(scenes):
+                _rvd = _rsc.get("visual_data") if isinstance(_rsc.get("visual_data"), dict) else {}
+                _rhcd = _rsc.get("html_card_data") if isinstance(_rsc.get("html_card_data"), dict) else {}
+                _ract = list(_rhcd.get("active_engines") or _rvd.get("active_engines") or [])
+                _rbl = bool(host_bl_on and (_rhcd.get("use_blender_3d") or _rvd.get("use_blender_3d") or _rsc.get("use_blender_3d") or ("blender_py" in _ract)))
+                _rek = "blender_py" if _rbl else (str(_ract[0]).lower() if _ract else "glsl")
+                _rsrc = str(_rhcd.get(f"engine_source_{_rek}") or _rvd.get(f"engine_source_{_rek}") or "").strip().lower()
+                _rcde = str(_rhcd.get(_rek) or _rvd.get(_rek) or "").strip()
+                if not (_rcde and _rsrc in {"ai", "user"}):
+                    _needs_rescue.append(f"S{_ri+1}[{_rek}]")
+            if _needs_rescue:
+                emit(
+                    stage="blueprint",
+                    progress=14,
+                    message=f"Strict 100% AI Visuals: auto-authoring {len(_needs_rescue)} template scene(s) with AI ({', '.join(_needs_rescue)})...",
+                )
+                from core.html25d_engines import author_active_engines_for_timeline as _pipe_author_ai
+                from core.new_nanopro_flow import _llm_complete_raw_json as _pipe_llm
+                _pipe_author_ai(
+                    scenes,
+                    str(timeline.get("topic") or ""),
+                    llm_complete_fn=_pipe_llm,
+                    blender_available=bool(host_bl_on),
+                    overwrite_ai=False,
+                    allow_local_fallback=False,
+                    allow_engine_escalation=True,
+                )
     elif renderer_mode == "hybrid_auto":
         try:
             from core.blender_engine import detect_blender as _det_bl_pipe
@@ -1147,6 +1181,7 @@ def _render_reel_impl(
             "video": Path(final_video).name,
             "topic": str(timeline.get("topic") or ""),
             "ai_content_status": str((timeline.get("meta_director") or {}).get("ai_content_status") or "unknown"),
+            "require_ai_visuals": bool(timeline.get("require_ai_visuals", (timeline.get("meta_director") or {}).get("require_ai_visuals", True))),
             "renderer_mode": str(timeline.get("studio_renderer_mode") or "advance_50"),
             "resolution": f"{out_w}x{out_h}",
             "fps": int(fps),
@@ -1161,6 +1196,15 @@ def _render_reel_impl(
                     "end_sec": round(float(s.get("end_time") or 0.0), 2),
                     "title": str((s.get("visual_data") or {}).get("title") or s.get("title") or ""),
                     "active_engines": list((s.get("html_card_data") or {}).get("active_engines") or (s.get("visual_data") or {}).get("active_engines") or []),
+                    "engine_source": str(
+                        (s.get("html_card_data") or {}).get(
+                            f"engine_source_{'blender_py' if (s.get('use_blender_3d') or (s.get('visual_data') or {}).get('use_blender_3d')) else ((list((s.get('html_card_data') or {}).get('active_engines') or (s.get('visual_data') or {}).get('active_engines') or ['glsl']))[0])}"
+                        )
+                        or (s.get("visual_data") or {}).get(
+                            f"engine_source_{'blender_py' if (s.get('use_blender_3d') or (s.get('visual_data') or {}).get('use_blender_3d')) else ((list((s.get('html_card_data') or {}).get('active_engines') or (s.get('visual_data') or {}).get('active_engines') or ['glsl']))[0])}"
+                        )
+                        or "local_adapter"
+                    ),
                     "use_blender_3d": bool(s.get("use_blender_3d") or (s.get("visual_data") or {}).get("use_blender_3d")),
                     "blender_layout": str(s.get("blender_layout") or (s.get("visual_data") or {}).get("blender_layout") or (choose_blender_layout(s, i) if s.get("use_blender_3d") else "")),
                     "blender_camera": str(s.get("blender_camera") or (s.get("visual_data") or {}).get("blender_camera") or (choose_blender_camera_move(s, i) if s.get("use_blender_3d") else "")),

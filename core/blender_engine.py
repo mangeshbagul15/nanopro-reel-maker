@@ -965,7 +965,28 @@ def author_blender_script(
 
         for attempt in range(2):
             try:
-                raw = llm_complete_fn(_build_bl_prompt(last_err), temperature=0.3 if attempt == 0 else 0.15)
+                def _bl_ok(raw_txt: str) -> bool:
+                    t = str(raw_txt or "").strip()
+                    if t.startswith("```"):
+                        t = re.sub(r"^```(?:json)?\s*|\s*```$", "", t, flags=re.IGNORECASE | re.DOTALL).strip()
+                    si, ei = t.find("{"), t.rfind("}")
+                    if si == -1 or ei <= si:
+                        return False
+                    try:
+                        c = str(json.loads(t[si : ei + 1]).get("blender_py") or "").strip()
+                    except Exception:
+                        return False
+                    return _validate_blender_script_reason(c)[0]
+
+                try:
+                    raw = llm_complete_fn(
+                        _build_bl_prompt(last_err),
+                        temperature=0.3 if attempt == 0 else 0.15,
+                        validator=_bl_ok,
+                        prefer_strong=(attempt >= 1),
+                    )
+                except TypeError:
+                    raw = llm_complete_fn(_build_bl_prompt(last_err), temperature=0.3 if attempt == 0 else 0.15)
                 txt = str(raw or "").strip()
                 if txt.startswith("```"):
                     txt = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.IGNORECASE | re.DOTALL).strip()

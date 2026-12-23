@@ -962,11 +962,20 @@ def _summarize_plan_diagnostics(raw_scenes: Any, raw_text: str) -> Dict[str, Any
     }
 
 
-def _llm_complete_raw_json(prompt: str, temperature: float = 0.25) -> str:
-    """Return any valid JSON object from Gemini -> Groq -> Claude -> OpenRouter -> Mistral.
+def _llm_complete_raw_json(
+    prompt: str,
+    temperature: float = 0.25,
+    *,
+    validator: Optional[Callable[[str], bool]] = None,
+    prefer_strong: bool = False,
+) -> str:
+    """Return a valid JSON object from Gemini -> Groq -> Claude -> OpenRouter -> Mistral.
 
-    Used by secondary authoring passes (such as per-scene HTML 2.5D engine code)
-    whose schema is ``{"engines": {...}}`` rather than a full ``{"scenes": [...]}`` plan.
+    When ``validator`` is provided, any response that parses as JSON but fails
+    ``validator(out)`` (for example, an empty engine payload ``{"engines": {"k": ""}}``
+    or broken JS syntax) is rejected so execution immediately escalates to the
+    next model and next provider!
+    When ``prefer_strong=True``, Groq 120B & Claude run BEFORE lighter Gemini models.
     """
     try:
         import core.config as _cfg
@@ -984,14 +993,31 @@ def _llm_complete_raw_json(prompt: str, temperature: float = 0.25) -> str:
     openrouter_key = str(getattr(_cfg, "OPENROUTER_API_KEY", "") or "").strip()
     mistral_key = str(getattr(_cfg, "MISTRAL_API_KEY", "") or "").strip()
 
-    if gemini_key:
+    def _accept(out_txt: str) -> bool:
+        if not out_txt or not isinstance(_parse_json_object(out_txt), dict):
+            return False
+        if validator is not None:
+            try:
+                return bool(validator(out_txt))
+            except Exception:
+                return False
+        return True
+
+    def _try_gemini() -> str:
+        if not gemini_key:
+            return ""
         try:
             from google import genai
             try:
-                client = genai.Client(api_key=gemini_key, http_options={"api_version": "v1beta", "timeout": 30000})
+                client = genai.Client(api_key=gemini_key, http_options={"api_version": "v1beta", "timeout": 35000})
             except Exception:
                 client = genai.Client(api_key=gemini_key)
-            for model in ("gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview"):
+            models = (
+                ("gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-flash-lite-latest")
+                if prefer_strong
+                else ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest")
+            )
+            for model in models:
                 try:
                     res = client.models.generate_content(
                         model=model,
@@ -999,13 +1025,17 @@ def _llm_complete_raw_json(prompt: str, temperature: float = 0.25) -> str:
                         config={"response_mime_type": "application/json", "max_output_tokens": 16384},
                     )
                     out = (getattr(res, "text", "") or "").strip()
-                    if out and isinstance(_parse_json_object(out), dict):
+                    if _accept(out):
                         return out
                 except Exception:
                     continue
         except Exception:
             pass
-    if groq_key:
+        return ""
+
+    def _try_groq() -> str:
+        if not groq_key:
+            return ""
         try:
             from groq import Groq
             client = Groq(api_key=groq_key)
@@ -1016,32 +1046,36 @@ def _llm_complete_raw_json(prompt: str, temperature: float = 0.25) -> str:
                         messages=[{"role": "user", "content": prompt}],
                         temperature=float(temperature),
                         max_completion_tokens=8192,
-                        timeout=30,
+                        timeout=35,
                         response_format={"type": "json_object"},
                     )
                     out = (res.choices[0].message.content or "").strip() if res.choices else ""
-                    if out and isinstance(_parse_json_object(out), dict):
+                    if _accept(out):
                         return out
                 except Exception:
                     continue
         except Exception:
             pass
-    if claude_keys:
+        return ""
+
+    def _try_claude() -> str:
+        if not claude_keys:
+            return ""
         try:
             import requests
             for ckey in claude_keys:
-                for cmodel in ("claude-3-5-haiku-latest", "claude-3-7-sonnet-latest"):
+                for cmodel in ("claude-3-7-sonnet-latest", "claude-3-5-haiku-latest"):
                     try:
                         resp = requests.post(
                             "https://api.anthropic.com/v1/messages",
                             headers={"x-api-key": ckey, "anthropic-version": "2023-06-01", "content-type": "application/json"},
                             json={"model": cmodel, "max_tokens": 8192, "temperature": float(temperature), "messages": [{"role": "user", "content": prompt + "\n\nReturn ONLY raw JSON."}]},
-                            timeout=30,
+                            timeout=35,
                         )
                         if resp.status_code == 200:
                             blocks = resp.json().get("content") or []
                             out = "".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict)).strip()
-                            if out and isinstance(_parse_json_object(out), dict):
+                            if _accept(out):
                                 return out
                         elif resp.status_code in (400, 401, 403):
                             break
@@ -1049,7 +1083,11 @@ def _llm_complete_raw_json(prompt: str, temperature: float = 0.25) -> str:
                         continue
         except Exception:
             pass
-    if openrouter_key:
+        return ""
+
+    def _try_openrouter() -> str:
+        if not openrouter_key:
+            return ""
         try:
             import requests
             for om in ("google/gemma-4-31b-it:free", "meta-llama/llama-3.3-70b-instruct:free"):
@@ -1058,18 +1096,22 @@ def _llm_complete_raw_json(prompt: str, temperature: float = 0.25) -> str:
                         "https://openrouter.ai/api/v1/chat/completions",
                         headers={"Authorization": f"Bearer {openrouter_key}", "Content-Type": "application/json"},
                         json={"model": om, "messages": [{"role": "user", "content": prompt}], "temperature": float(temperature), "max_tokens": 8192},
-                        timeout=30,
+                        timeout=35,
                     )
                     if resp.status_code == 200:
                         msg = (resp.json().get("choices") or [{}])[0].get("message") or {}
                         out = str(msg.get("content") or "").strip()
-                        if out and isinstance(_parse_json_object(out), dict):
+                        if _accept(out):
                             return out
                 except Exception:
                     continue
         except Exception:
             pass
-    if mistral_key:
+        return ""
+
+    def _try_mistral() -> str:
+        if not mistral_key:
+            return ""
         try:
             import requests
             for mm in ("mistral-small-latest", "open-mistral-nemo"):
@@ -1078,17 +1120,28 @@ def _llm_complete_raw_json(prompt: str, temperature: float = 0.25) -> str:
                         "https://api.mistral.ai/v1/chat/completions",
                         headers={"Authorization": f"Bearer {mistral_key}", "Content-Type": "application/json"},
                         json={"model": mm, "messages": [{"role": "user", "content": prompt}], "temperature": float(temperature), "max_tokens": 8192, "response_format": {"type": "json_object"}},
-                        timeout=30,
+                        timeout=35,
                     )
                     if resp.status_code == 200:
                         msg = (resp.json().get("choices") or [{}])[0].get("message") or {}
                         out = str(msg.get("content") or "").strip()
-                        if out and isinstance(_parse_json_object(out), dict):
+                        if _accept(out):
                             return out
                 except Exception:
                     continue
         except Exception:
             pass
+        return ""
+
+    chain = (
+        (_try_groq, _try_claude, _try_gemini, _try_openrouter, _try_mistral)
+        if prefer_strong
+        else (_try_gemini, _try_groq, _try_claude, _try_openrouter, _try_mistral)
+    )
+    for _step in chain:
+        _res = _step()
+        if _res:
+            return _res
     return ""
 
 
@@ -3506,6 +3559,8 @@ def generate_new_timeline(
                 settings_ctx={"duration_mode": duration_mode, "format_ratio": format_ratio, "variation_run": eff_variation_run},
                 blender_available=_want_bl_mp4,
                 overwrite_ai=False,
+                allow_local_fallback=True,
+                allow_engine_escalation=True,
             )
             if scenes:
                 scenes[0].setdefault("visual_data", {})["ai_visual_summary"] = dict(_active_summary)
