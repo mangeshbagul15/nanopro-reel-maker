@@ -194,7 +194,7 @@ def _scene_ctx(scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> Dict[
         _dom_si = ["letsencrypt", "cloudflare", "vault", "okta", "linux", "postgresql"]
         _dom_sk = ["Linux-Dark", "Cloudflare-Dark", "PostgreSQL-Dark", "AWS-Dark", "Docker", "Nginx"]
         stack_badge = "SECURITY & AUDIT CONTROLS"
-        stack_cta = "🔒 PROTECT PII DATA →"
+        stack_cta = "🔒 PROTECT PII DATA →" if re.search(r"\bpii\b", probe) else "🛡️ APPLY GOVERNANCE RULES →"
         code_fname = "security_policy.sql"
         code_lang = "sql"
         code_badge = "COMPLIANCE POLICY · SQL"
@@ -529,21 +529,45 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
 
     if key == "typed":
         return f"""(function(){{
-  var lines, el;
+  var lines, el, pills = [];
   window.__npTypedSetup = function(host, w, h) {{
     host.innerHTML = '';
     lines = [{title_j}].concat({blocks_j});
-    var card = document.createElement('div');
-    card.style.cssText = 'position:absolute;left:8%;right:8%;top:36%;padding:28px 30px;border-radius:20px;background:rgba(7,11,20,.9);border:1.5px solid ' + {acc_j} + '77;font-family:monospace;box-shadow:0 18px 50px rgba(0,0,0,.5)';
-    card.innerHTML = '<div style="color:' + {acc_j} + ';font-size:16px;margin-bottom:14px;">$ nanopro explain</div><div id="np-typed-out" style="color:#f8fafc;font-size:26px;line-height:1.45;white-space:pre-wrap;min-height:180px;"></div>';
-    host.appendChild(card); el = card.querySelector('#np-typed-out');
+    var wrap = document.createElement('div');
+    wrap.style.cssText = 'position:absolute;left:5%;right:5%;top:22%;bottom:23%;display:flex;flex-direction:column;justify-content:center;gap:22px;';
+    var term = document.createElement('div');
+    term.style.cssText = 'width:100%;border-radius:24px;background:rgba(9,14,26,0.96);border:2px solid ' + {acc_j} + '99;overflow:hidden;box-shadow:0 28px 80px rgba(0,0,0,0.68),0 0 38px rgba(56,189,248,0.16);';
+    term.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;padding:16px 22px;background:rgba(15,23,42,0.95);border-bottom:1px solid rgba(148,163,184,0.22);">'
+      + '<div style="display:flex;align-items:center;gap:10px;"><span style="width:14px;height:14px;border-radius:50%;background:#ff5f57;display:inline-block;"></span><span style="width:14px;height:14px;border-radius:50%;background:#febc2e;display:inline-block;"></span><span style="width:14px;height:14px;border-radius:50%;background:#28c840;display:inline-block;"></span>'
+      + '<span style="margin-left:10px;color:#cbd5e1;font:700 22px monospace;">nanopro-terminal — zsh</span></div>'
+      + '<span style="padding:5px 14px;border-radius:999px;background:rgba(56,189,248,0.18);border:1px solid ' + {acc_j} + ';color:#e0f2fe;font:800 15px Inter,sans-serif;">● LIVE</span></div>'
+      + '<div style="padding:32px 30px;font-family:Consolas,monospace;"><div style="color:' + {acc_j} + ';font-size:24px;font-weight:700;margin-bottom:18px;">$ explain --step-by-step</div>'
+      + '<div id="np-typed-out" style="color:#f8fafc;font-size:32px;font-weight:700;line-height:1.58;white-space:pre-wrap;min-height:290px;"></div></div>';
+    wrap.appendChild(term);
+    var prow = document.createElement('div');
+    prow.style.cssText = 'display:grid;grid-template-columns:repeat(2,1fr);gap:14px;';
+    {blocks_j}.slice(0, 4).forEach(function(b, i){{
+      var p = document.createElement('div');
+      p.style.cssText = 'padding:16px 18px;border-radius:16px;background:rgba(15,23,42,0.88);border:1.5px solid rgba(148,163,184,0.28);color:#e2e8f0;font:700 21px Inter,sans-serif;text-align:center;';
+      p.textContent = (i + 1) + '. ' + b;
+      prow.appendChild(p); pills.push(p);
+    }});
+    wrap.appendChild(prow);
+    host.appendChild(wrap);
+    el = term.querySelector('#np-typed-out');
   }};
   window.__npTyped = function(p) {{
     if (!el) return;
-    var full = lines.map(function(l, i) {{ return (i === 0 ? '> ' : '• ') + l; }}).join('\\n');
-    var n = Math.floor(full.length * p);
+    var full = lines.map(function(l, i) {{ return (i === 0 ? '> ' : '✓ ') + l; }}).join('\\n');
+    var n = Math.floor(full.length * Math.min(1, p * 1.15));
     var cur = Math.floor(p * 12) % 2 === 0 ? '▌' : '';
     el.textContent = full.slice(0, n) + cur;
+    pills.forEach(function(pl, i){{
+      var on = p >= (i / Math.max(1, pills.length)) * 0.78;
+      pl.style.opacity = on ? '1' : '0.32';
+      pl.style.borderColor = on ? {acc_j} : 'rgba(148,163,184,0.22)';
+      pl.style.transform = on ? 'scale(1)' : 'scale(0.95)';
+    }});
   }};
 }})();"""
 
@@ -623,8 +647,8 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     var maxVal = Math.max.apply(null, base.map(function(d){{return Number(d.value)||0;}}).concat([10]));
     chart.setOption({{
       backgroundColor: 'transparent',
-      grid: {{ left: 68, right: 30, top: 44, bottom: 56 }},
-      xAxis: {{ type: 'category', data: base.map(function(d){{return d.label;}}), axisLabel: {{ color: '#f1f5f9', fontSize: 15, fontWeight: 700 }} }},
+      grid: {{ left: 68, right: 30, top: 48, bottom: 78 }},
+      xAxis: {{ type: 'category', data: base.map(function(d){{return d.label;}}), axisLabel: {{ color: '#f1f5f9', fontSize: 16, fontWeight: 700, interval: 0, width: 120, overflow: 'break', lineHeight: 20 }} }},
       yAxis: {{ type: 'value', max: Math.ceil(maxVal * 1.18), axisLabel: {{ color: '#94a3b8', fontSize: 13 }}, splitLine: {{ lineStyle: {{ color: 'rgba(148,163,184,0.16)' }} }} }},
       series: [{{ type: 'bar', barMaxWidth: 74, label: {{ show: true, position: 'top', color: '#f8fafc', fontSize: 16, fontWeight: 800 }}, data: base.map(function(d, i){{return {{ value: 0, itemStyle: {{ color: barCols[i % 4], borderRadius: [12,12,0,0] }} }};}}), animation: false }}]
     }});
@@ -679,7 +703,7 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
         var msvg = box.querySelector('svg');
         if (msvg) {{
           msvg.removeAttribute('width'); msvg.removeAttribute('height');
-          msvg.style.width = '78%'; msvg.style.height = 'auto'; msvg.style.maxHeight = '520px'; msvg.style.display = 'block';
+          msvg.style.width = '90%'; msvg.style.maxWidth = '94%'; msvg.style.height = 'auto'; msvg.style.maxHeight = '700px'; msvg.style.display = 'block';
           [].slice.call(msvg.querySelectorAll('text, tspan')).forEach(function(t){{ t.setAttribute('fill', '#f8fafc'); t.style.fontWeight = '700'; }});
           [].slice.call(msvg.querySelectorAll('.node rect, .node polygon')).forEach(function(r){{ r.setAttribute('fill', '#132038'); r.setAttribute('stroke', {acc_j}); r.setAttribute('stroke-width', '2.5'); }});
         }}
@@ -822,22 +846,40 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
         frag = (
             "precision mediump float;uniform float u_progress;uniform vec2 u_res;"
             "void main(){vec2 uv=gl_FragCoord.xy/vec2(540.0,960.0);"
-            "float d=length(uv-vec2(0.5,0.52));"
-            "float w=0.5+0.5*sin(d*24.0-u_progress*12.566);"
-            "float ring=smoothstep(0.08,0.0,abs(d-(0.12+0.32*u_progress)));"
-            "vec3 c=mix(vec3(0.02,0.04,0.09),vec3(0.22,0.74,0.97),w*0.35+ring*0.85);"
-            "c+=vec3(0.66,0.33,0.97)*(1.0-smoothstep(0.0,0.45,d))*0.35;"
-            "gl_FragColor=vec4(c,0.78);}"
+            "float d=length(uv-vec2(0.5,0.48));"
+            "float w=0.5+0.5*sin(d*14.0-u_progress*6.283);"
+            "vec3 c=mix(vec3(0.02,0.035,0.08),vec3(0.08,0.22,0.42),w*0.28);"
+            "c+=vec3(0.18,0.09,0.34)*(1.0-smoothstep(0.0,0.62,d))*0.35;"
+            "gl_FragColor=vec4(c,0.92);}"
         )
         return f"""(function(){{
-  var sh;
+  var sh, cards = [];
   window.__npGlslSetup = function(host, w, h) {{
     host.innerHTML = '';
     sh = NPShader.create(host, w, h, {j(frag)});
+    var overlay = document.createElement('div');
+    overlay.style.cssText = 'position:absolute;left:6%;right:6%;top:22%;bottom:24%;display:flex;flex-direction:column;justify-content:center;gap:18px;pointer-events:none;z-index:2;';
+    var badge = document.createElement('div');
+    badge.style.cssText = 'align-self:center;padding:9px 24px;border-radius:999px;background:rgba(56,189,248,0.16);border:1.5px solid ' + {acc_j} + ';color:#e0f2fe;font:800 18px Inter,sans-serif;letter-spacing:2px;text-transform:uppercase;';
+    badge.textContent = {j(c["subtitle"] or "KEY CONCEPT BREAKDOWN")};
+    overlay.appendChild(badge);
+    {blocks_j}.slice(0, 4).forEach(function(b, i){{
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:20px;padding:24px 28px;border-radius:20px;background:rgba(9,15,29,0.88);border:2px solid rgba(148,163,184,0.30);box-shadow:0 16px 40px rgba(0,0,0,0.45);';
+      row.innerHTML = '<div style="width:48px;height:48px;border-radius:14px;background:' + {acc_j} + '28;border:2px solid ' + {acc_j} + ';display:flex;align-items:center;justify-content:center;color:#f8fafc;font:900 22px Inter,sans-serif;flex-shrink:0;">0' + (i+1) + '</div>'
+        + '<div style="color:#f8fafc;font:800 30px Inter,sans-serif;line-height:1.2;">' + b + '</div>';
+      overlay.appendChild(row); cards.push(row);
+    }});
+    host.appendChild(overlay);
   }};
   window.__npGlsl = function(p) {{
-    if (!sh) return;
-    sh.set('u_progress', p); sh.draw(p * 6.283);
+    if (sh) {{ sh.set('u_progress', p); sh.draw(p * 6.283); }}
+    cards.forEach(function(r, i){{
+      var on = p >= (i / Math.max(1, cards.length)) * 0.65;
+      r.style.opacity = on ? '1' : '0.32';
+      r.style.borderColor = on ? {acc_j} : 'rgba(148,163,184,0.22)';
+      r.style.transform = on ? 'translateX(0) scale(1.01)' : 'translateX(-14px) scale(0.97)';
+    }});
   }};
 }})();"""
 
@@ -1952,7 +1994,7 @@ def apply_auto_mix_routing(
                 use_bl = True
                 blender_used += 1
             else:
-                chosen = [_pick_unused(["glsl", "three", "babylon", "magicui", "particles"], ALL_ENGINE_KEYS)]
+                chosen = [_pick_unused(["glsl", "magicui", "hljs", "mermaid", "three"], ALL_ENGINE_KEYS)]
         elif idx == n - 1 or role in ("summary", "cta"):
             chosen = [_pick_unused(["simpleicons", "skillicons", "lucide", "tremor", "magicui"], ALL_ENGINE_KEYS)]
         elif re.search(r"\b(sql|query|python|code|script|config|api|json|func|git|pr|pandas|polars|duckdb|csv)\b", probe):

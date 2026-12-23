@@ -3573,22 +3573,50 @@ with center:
                 _dedges = _dflow.get("edges") if isinstance(_dflow.get("edges"), list) else []
                 _dalert = _dvd.get("alert_popup") if isinstance(_dvd.get("alert_popup"), dict) else None
 
-                if _dek in {"mermaid", "flow", "cytoscape", "graphviz", "vis", "sigma", "litegraph"} or _dedges:
+                if _dek in {"mermaid", "flow", "cytoscape", "graphviz", "vis", "sigma", "litegraph"}:
                     _dfmt = "Animated Flowchart / Node Diagram Video"
-                elif _dek in {"hljs", "typed", "echarts", "d3", "chartjs", "plotly", "oplot", "tremor", "magicui", "simpleicons", "skillicons", "lucide"}:
-                    _dfmt = "Kinetic UI / Explainer Animation"
+                    _d_conn_desc = " -> ".join(_dnodes[:4]) if len(_dnodes) >= 2 else "Single Node"
+                    _d_anim_line = (
+                        f"Animated node flowchart, box 1 ({_dnodes[0]}) reveals with text, "
+                        + (f"connector line draws to box 2 ({_dnodes[1]}), " if len(_dnodes) >= 2 else "")
+                        + (f"path trims to box 3 ({_dnodes[2]}), " if len(_dnodes) >= 3 else "")
+                        + (f"callout pop-up ({_dalert.get('title')}) appears mid-scene." if _dalert and _dalert.get("title") else "active node glows sequentially synced to voiceover.")
+                    )
+                elif _dek in {"hljs"}:
+                    _dfmt = "Kinetic UI / Code IDE Explainer"
+                    _d_conn_desc = "Line-by-line active highlight bar sweep (no flowchart arrows)"
+                    _d_anim_line = f"macOS dark code IDE opens with syntax-highlighted code for '{_dt}', glowing active-line sweep highlights each statement, status pill pulses RUNNING, bottom telemetry tiles reveal."
+                elif _dek in {"typed"}:
+                    _dfmt = "Kinetic UI / Terminal Typewriter"
+                    _d_conn_desc = "Sequential command & bullet reveal (no flowchart arrows)"
+                    _d_anim_line = f"macOS terminal window opens, headline '{_dt}' and key points ({', '.join(_dnodes[:3])}) type out live with blinking cursor while 2x2 summary pills light up."
+                elif _dek in {"echarts", "d3", "chartjs", "plotly", "oplot", "tremor"}:
+                    _dfmt = "Kinetic UI / Animated Data Chart"
+                    _d_conn_desc = "Axis grid + progressive bar/series rise (no flowchart arrows)"
+                    _d_anim_line = f"Animated data chart axes fade in, colored metric bars ({', '.join(_dnodes[:4])}) rise bottom-to-top with live count-up value labels synced to voiceover."
+                elif _dek in {"simpleicons", "skillicons", "lucide"}:
+                    _dfmt = "Kinetic UI / Tech Stack Grid"
+                    _d_conn_desc = "2x3 staggered brand logo reveal (no flowchart arrows)"
+                    _d_anim_line = f"Frosted 2x3 official brand icon grid pops in sequentially for '{_dt}', bottom checklist ticks turn green, closing governance/action CTA glows."
+                elif _dek == "blender_py":
+                    _bl_ly = _dsc.get("blender_layout") or _dvd.get("blender_layout") or "auto"
+                    _bl_cm = _dsc.get("blender_camera") or _dvd.get('blender_camera') or "auto"
+                    _dfmt = f"3D Matte-Clay Studio (Blender 5.3 · {_bl_ly})"
+                    _d_conn_desc = "Sculpted 3D nodes & depth conduit (grid-free obsidian floor)"
+                    _d_anim_line = f"Blender 5.3 EEVEE 3D '{_bl_ly}' stage showcasing {', '.join(_dnodes[:4])} with smooth '{_bl_cm}' cinema camera motion and 3-point neon rim lighting."
+                elif _dek == "glsl":
+                    _dfmt = "2.5D Hero Concept Card + Ambient Shader"
+                    _d_conn_desc = "Numbered step cards (01 -> 04) reveal sequentially"
+                    _d_anim_line = f"Subtle dark ambient WebGL shader backdrop with bold numbered concept cards ({', '.join(_dnodes[:4])}) sliding in & lighting up synced to narration."
                 else:
                     _dfmt = "Motion Graphics"
+                    _d_conn_desc = " -> ".join(_dnodes[:4]) if len(_dnodes) >= 2 else "Single Hero Stage"
+                    _d_anim_line = f"Motion Graphics driven by {_dek.upper()} revealing '{_dt}' and key elements ({', '.join(_dnodes[:4])}) synced to voiceover."
 
                 _d_eng_desc = (
                     f"Blender 5.3 EEVEE ({_dsc.get('blender_layout') or _dvd.get('blender_layout') or 'auto'} / {_dsc.get('blender_camera') or _dvd.get('blender_camera') or 'auto'})"
                     if _dbl
                     else f"Advance Engine: {_dek.upper()} (Playwright WebGL/JS)"
-                )
-                _d_conn_desc = (
-                    " -> ".join(_dnodes[:4])
-                    if len(_dnodes) >= 2
-                    else "Single Hero Focus (no connector line)"
                 )
                 _d_pop_desc = (
                     f"{_dalert.get('title')} — {_dalert.get('detail')}"
@@ -3597,14 +3625,7 @@ with center:
                 )
                 _saved_dc = str(_dvd.get("director_cut") or "").strip()
                 if not _saved_dc:
-                    _saved_dc = (
-                        f"{_dfmt}, "
-                        + f"box 1 ({_dnodes[0]}) reveals with text, "
-                        + (f"connector line draws to box 2 ({_dnodes[1]}), " if len(_dnodes) >= 2 else "")
-                        + (f"path trims to box 3 ({_dnodes[2]}), " if len(_dnodes) >= 3 else "")
-                        + (f"callout pop-up ({_dalert.get('title')}) appears mid-scene, " if _dalert and _dalert.get("title") else "lower-third title locks cleanly, ")
-                        + f"rendered via {_d_eng_desc}."
-                    )
+                    _saved_dc = _d_anim_line
                 _d_blocks.append(
                     f"[D{_di + 1} | {_dst:.2f}-{_den:.2f}s | {_drole} | {_dt}]\n"
                     f"FORMAT: {_dfmt}\n"

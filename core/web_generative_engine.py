@@ -2182,7 +2182,7 @@ def render_web_generative_frames(
             page.evaluate(
                 "() => Promise.race(["
                 "Promise.allSettled(Object.values(window.__npEngineReady || {})),"
-                "new Promise(r => setTimeout(r, 1500))"
+                "new Promise(r => setTimeout(r, 3000))"
                 "])"
             )
         except Exception:
@@ -2274,7 +2274,8 @@ def render_web_generative_frames(
                 progress_callback(f + 1, total_frames)
 
         return frame_paths
-    except Exception:
+    except Exception as _wge_exc:
+        print(f"[WebGen ERROR] Scene {scene_idx} failed: {type(_wge_exc).__name__}: {_wge_exc}")
         return None
     finally:
         try:

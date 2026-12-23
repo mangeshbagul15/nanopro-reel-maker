@@ -1001,9 +1001,9 @@ def _render_reel_impl(
         except RenderCancelled:
             raise
         except Exception as exc:  # noqa: BLE001 - preserve legacy recovery only
-            if renderer_mode in {"hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema"}:
+            if renderer_mode in {"advance_50", "advance_engines", "hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema"}:
                 raise RuntimeError(
-                    f"HTML 2.5D scene {idx + 1} failed; no legacy fallback was used: {exc}"
+                    f"Advance Engine scene {idx + 1} failed; refusing silent recovery frame: {exc}"
                 ) from exc
             print(f"[Pipeline] Scene {idx + 1} render failed ({exc}); emitting fallback frames.")
             render_fallback_scene_frames(
@@ -1046,7 +1046,7 @@ def _render_reel_impl(
     # HTML 2.5D scenes share a deterministic Playwright timeline; preserve
     # storyboard order and avoid concurrent browser captures. Legacy rendering
     # keeps its existing bounded parallelism.
-    workers = 1 if renderer_mode in {"hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema"} else _scene_render_worker_count(total_scenes)
+    workers = 1 if renderer_mode in {"advance_50", "advance_engines", "hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema"} else _scene_render_worker_count(total_scenes)
     if workers > 1:
         done_count = 0
         with ThreadPoolExecutor(max_workers=workers) as pool:
