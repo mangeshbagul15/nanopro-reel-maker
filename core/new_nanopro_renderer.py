@@ -5960,10 +5960,14 @@ def render_new_scene_frames(
     # is dynamically detected, render real EEVEE 3D frames into scene_XX_frames.
     # -----------------------------------------------------------------------
     _bl_active_list = list(_hcd_bl.get("active_engines") or data.get("active_engines") or [])
+    _host_bl = scene.get("host_blender_enabled")
     _wants_blender = bool(
-        _hcd_bl.get("use_blender_3d")
-        or data.get("use_blender_3d")
-        or "blender_py" in _bl_active_list
+        (_host_bl is not False)
+        and (
+            _hcd_bl.get("use_blender_3d")
+            or data.get("use_blender_3d")
+            or "blender_py" in _bl_active_list
+        )
     )
     if _wants_blender:
         from core.blender_engine import detect_blender as _det_bl, render_blender_scene_frames as _rnd_bl

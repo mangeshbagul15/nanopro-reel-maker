@@ -657,8 +657,25 @@ def _render_reel_impl(
     if not scenes:
         raise ValueError("No scenes found in the blueprint. Generate a blueprint first.")
     meta_director = timeline.get("meta_director") if isinstance(timeline.get("meta_director"), dict) else {}
-    renderer_mode = str(timeline.get("studio_renderer_mode") or meta_director.get("studio_renderer_mode") or "").strip().lower()
-    if renderer_mode == "hybrid_auto":
+    renderer_mode = str(timeline.get("studio_renderer_mode") or meta_director.get("studio_renderer_mode") or "advance_50").strip().lower()
+    host_bl_on = timeline.get("use_blender_3d")
+    if host_bl_on is None:
+        host_bl_on = meta_director.get("use_blender_3d")
+    # Force old drafts cleanly onto advance_50 when Advance engine code is present,
+    # guaranteeing 1-Click Preview and Final MP4 always execute the EXACT same engine!
+    has_adv_code = any(
+        bool((sc.get("html_card_data") or {}).get("active_engines") or (sc.get("visual_data") or {}).get("active_engines"))
+        for sc in scenes
+    )
+    if renderer_mode in {"advance_50", "advance_engines"} or (has_adv_code and renderer_mode in {"", "hybrid_auto", "radial_universe", "living_diagram", "studio_template", "html25d"}):
+        renderer_mode = "advance_50"
+        for scene in scenes:
+            scene["studio_renderer_mode"] = "advance_50"
+            scene.setdefault("visual_data", {})["studio_renderer_mode"] = "advance_50"
+            if host_bl_on is not None:
+                scene["host_blender_enabled"] = bool(host_bl_on)
+            scene["topic"] = str(timeline.get("topic") or "")
+    elif renderer_mode == "hybrid_auto":
         try:
             from core.blender_engine import detect_blender as _det_bl_pipe
             from core.hybrid_director import apply_hybrid_routes
@@ -668,9 +685,9 @@ def _render_reel_impl(
             apply_hybrid_routes(_tl_hybrid, blender_connected=_bl_live_ok)
             scenes = _tl_hybrid["scenes"]
         except Exception as _hy_exc:
-            print(f"[HybridDirector] routing warning ({_hy_exc}); falling back to radial_universe")
+            print(f"[HybridDirector] routing warning ({_hy_exc}); falling back to advance_50")
             for scene in scenes:
-                scene.setdefault("studio_renderer_mode", "radial_universe")
+                scene.setdefault("studio_renderer_mode", "advance_50")
         for scene in scenes:
             if str(scene.get("studio_renderer_mode") or "") == "radial_universe":
                 scene["_all_scenes"] = scenes
@@ -678,6 +695,8 @@ def _render_reel_impl(
     elif renderer_mode in {"html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema", "legacy_static"}:
         for scene in scenes:
             scene["studio_renderer_mode"] = renderer_mode
+            if host_bl_on is not None:
+                scene["host_blender_enabled"] = bool(host_bl_on)
             if renderer_mode == "radial_universe":
                 scene["_all_scenes"] = scenes
                 scene["topic"] = str(timeline.get("topic") or "")

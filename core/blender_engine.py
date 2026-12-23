@@ -1060,6 +1060,7 @@ def render_blender_preview_frame(
     width: int = 540,
     height: int = 960,
     progress_p: float = 0.55,
+    samples: int = 8,
     timeout_sec: float = 90.0,
 ) -> Dict[str, Any]:
     """Render one live Blender 3D preview still from ``script_text``."""
@@ -1080,7 +1081,7 @@ def render_blender_preview_frame(
             "NANOPRO_BLENDER_FRAMES": "1",
             "NANOPRO_BLENDER_FPS": "24",
             "NANOPRO_BLENDER_EXT": "JPG",
-            "NANOPRO_BLENDER_SAMPLES": "12",
+            "NANOPRO_BLENDER_SAMPLES": str(max(4, int(samples))),
             "NANOPRO_BLENDER_SINGLE_P": f"{max(0.0, min(1.0, float(progress_p))):.3f}",
         },
         timeout_sec=timeout_sec,

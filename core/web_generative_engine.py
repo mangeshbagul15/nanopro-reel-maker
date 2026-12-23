@@ -1896,6 +1896,8 @@ def render_web_generative_frames(
     res_scale: float = 1.0,
     frame_ext: str = "jpg",
     progress_callback: Optional[Callable[[int, int], None]] = None,
+    out_dir_override: Optional[Path] = None,
+    out_filename_override: Optional[str] = None,
 ) -> Optional[List[Path]]:
     """
     Renders true HTML5 / CSS3 / Canvas 3D / SVG motion graphics deterministically at 30/60fps via Playwright + Chromium.
@@ -1916,8 +1918,8 @@ def render_web_generative_frames(
     canvas_w = spec.get("width", VIDEO_WIDTH)
     canvas_h = spec.get("height", VIDEO_HEIGHT)
 
-    scene_frames_dir = OUTPUT_DIR / f"scene_{scene_idx:02d}_frames"
-    if scene_frames_dir.exists():
+    scene_frames_dir = Path(out_dir_override) if out_dir_override else (OUTPUT_DIR / f"scene_{scene_idx:02d}_frames")
+    if not out_dir_override and scene_frames_dir.exists():
         for old_f in scene_frames_dir.glob("frame_*.*"):
             try:
                 old_f.unlink()
@@ -2194,8 +2196,10 @@ def render_web_generative_frames(
             except Exception:
                 body_len = 0
                 page_errors.append("eval_error")
-            if page_errors or (body_len or 0) < 2:
+            if (page_errors or (body_len or 0) < 2) and not _force_adv:
                 page.set_content(fallback_html, wait_until="domcontentloaded", timeout=10000)
+            elif page_errors and _force_adv:
+                print(f"[Advance50] Scene {scene_idx} JS note (kept Advance Engine, zero template swap): {page_errors[:2]}")
 
         from core.interactive_fx import compute_voice_stage_timeline, eval_voice_gates
         voice_tl = scene.get("_voice_tl") or compute_voice_stage_timeline(scene, duration, scene_words)
@@ -2238,7 +2242,11 @@ def render_web_generative_frames(
                     "act": fx_st["active_idx"],
                 },
             )
-            fpath = scene_frames_dir / f"frame_{f:04d}.{ext}"
+            fpath = (
+                scene_frames_dir / str(out_filename_override)
+                if (preview_only and out_filename_override)
+                else (scene_frames_dir / f"frame_{f:04d}.{ext}")
+            )
             try:
                 if cdp is None:
                     raise RuntimeError("CDP screenshot capture unavailable")

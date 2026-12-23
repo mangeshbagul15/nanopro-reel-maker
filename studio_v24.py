@@ -2515,7 +2515,7 @@ def _timeline_renderer_mode(tl: Optional[Dict[str, Any]]) -> str:
         return "legacy_static"
     meta = tl.get("meta_director") if isinstance(tl.get("meta_director"), dict) else {}
     recorded = str(meta.get("studio_renderer_mode") or tl.get("studio_renderer_mode") or "").strip().lower()
-    if recorded in {"hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema", "legacy_static"}:
+    if recorded in {"advance_50", "advance_engines", "hybrid_auto", "html25d", "studio_template", "living_diagram", "ai_direct_code", "radial_universe", "ai_cinema", "legacy_static"}:
         return recorded
     for scene in tl.get("scenes") or []:
         if not isinstance(scene, dict):
@@ -2771,12 +2771,24 @@ def _start_async_render(
                         "visual_emphasis": visual_emphasis,
                         "public_hero_cards": bool(public_sources),
                         "repository_source": repository_value,
-                        "html25d_mode": "html25d" if renderer_mode_value == "html25d" else "",
+                        "html25d_mode": "html25d",
+                        "html25d_engine_mode": "all",
                         "use_blender_3d": bool(st.session_state.get("np_use_blender_3d", False)),
                     },
                     variation_run=None if auto_vary else 0,
                     speech_rate_pct=int(voice_rate_value or 0),
                 )
+            # Keep Preview and Final MP4 100% identical: stamp advance_50 + live Blender toggle onto timeline.
+            _bl_toggle_on = bool(st.session_state.get("np_use_blender_3d", False))
+            timeline.setdefault("meta_director", {})["studio_renderer_mode"] = "advance_50"
+            timeline.setdefault("meta_director", {})["use_blender_3d"] = _bl_toggle_on
+            timeline["studio_renderer_mode"] = "advance_50"
+            timeline["use_blender_3d"] = _bl_toggle_on
+            for _rsc in timeline.get("scenes") or []:
+                if isinstance(_rsc, dict):
+                    _rsc["studio_renderer_mode"] = "advance_50"
+                    _rsc.setdefault("visual_data", {})["studio_renderer_mode"] = "advance_50"
+                    _rsc["host_blender_enabled"] = _bl_toggle_on
             with _ASYNC_RENDER_LOCK:
                 _ASYNC_RENDER_JOBS[job_id]["timeline"] = timeline
             result = render_reel(
@@ -3046,10 +3058,13 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
             )
             _target_mode = "advance_50"
             tl.setdefault("meta_director", {})["studio_renderer_mode"] = _target_mode
+            tl.setdefault("meta_director", {})["use_blender_3d"] = bool(use_blender_3d and _bl_connected)
             tl["studio_renderer_mode"] = _target_mode
+            tl["use_blender_3d"] = bool(use_blender_3d and _bl_connected)
             for _tsc in tl.get("scenes") or []:
                 _tsc["studio_renderer_mode"] = _target_mode
                 _tsc.setdefault("visual_data", {})["studio_renderer_mode"] = _target_mode
+                _tsc["host_blender_enabled"] = bool(use_blender_3d and _bl_connected)
                 _tsc["topic"] = topic.strip()
             tl["storyboard"] = scene_storyboard(tl)
             clay_st = str((tl.get("assets") or {}).get("clay_3d_status") or "")
@@ -3283,32 +3298,47 @@ with center:
                             _pv_sc = dict(_pv_scenes[_pv_idx])
                             _pv_sc["topic"] = str(topic or timeline.get("topic") or "")
                             _pv_sc["_all_scenes"] = _pv_scenes
-                            _pv_vd = _pv_sc.get("visual_data") or {}
-                            _pv_hcd = _pv_sc.get("html_card_data") or {}
+                            _pv_vd = dict(_pv_sc.get("visual_data") or {})
+                            _pv_hcd = dict(_pv_sc.get("html_card_data") or {})
                             _pv_active = list(_pv_hcd.get("active_engines") or _pv_vd.get("active_engines") or [])
                             _pv_bl = bool(_active_bl_flag and (_pv_hcd.get("use_blender_3d") or _pv_vd.get("use_blender_3d") or _pv_sc.get("use_blender_3d") or ("blender_py" in _pv_active)))
                             _pv_sc["studio_renderer_mode"] = "advance_50"
+                            _pv_sc["host_blender_enabled"] = _active_bl_flag
+                            _pv_vd["studio_renderer_mode"] = "advance_50"
+                            _pv_sc["visual_data"] = _pv_vd
+                            _pv_sc["html_card_data"] = _pv_hcd
+                            # Match the EXACT resolution scale used by the Final MP4 Render target!
+                            _pv_scale = max(0.5, min(1.0, float(out_w) / 1080.0))
                             if _pv_bl and _bl_connected:
                                 from core.blender_engine import generate_local_blender_script, render_blender_preview_frame, _validate_blender_script
                                 _bl_script = str(_pv_hcd.get("blender_py") or _pv_vd.get("blender_py") or "").strip()
                                 if not _validate_blender_script(_bl_script):
                                     _bl_script = generate_local_blender_script(_pv_sc, topic=_pv_sc["topic"], idx=_pv_idx)
-                                _pv_res = render_blender_preview_frame(_bl_script, width=480, height=854, progress_p=0.55)
+                                _bw = min(720, int(out_w))
+                                _bh = min(1280, int(out_h))
+                                _pv_res = render_blender_preview_frame(_bl_script, width=_bw, height=_bh, progress_p=0.50, samples=8)
                                 if not _pv_res.get("ok"):
                                     raise RuntimeError(_pv_res.get("error") or "Blender preview failed")
-                                st.session_state["np_single_pv_path"] = str(_pv_res["path"])
-                                st.session_state["np_single_pv_lbl"] = f"Scene {_pv_idx + 1} · Blender 5.3 EEVEE"
+                                _pv_dst = OUTPUT_DIR / "single_previews" / f"scene_{_pv_idx + 1:02d}_blender.jpg"
+                                _pv_dst.parent.mkdir(parents=True, exist_ok=True)
+                                import shutil as _sh_pv
+                                _sh_pv.copy2(str(_pv_res["path"]), str(_pv_dst))
+                                st.session_state["np_single_pv_path"] = str(_pv_dst)
+                                st.session_state["np_single_pv_lbl"] = f"Scene {_pv_idx + 1} · Exact MP4 Match · Blender 5.3 EEVEE ({_bw}x{_bh})"
                             else:
                                 from core.web_generative_engine import render_web_generative_frames
+                                _pv_dst = OUTPUT_DIR / "single_previews" / f"scene_{_pv_idx + 1:02d}_adv.jpg"
+                                _pv_dst.parent.mkdir(parents=True, exist_ok=True)
                                 _pv_frames = render_web_generative_frames(
                                     _pv_sc, _pv_idx + 1, len(_pv_scenes), "9:16",
-                                    watermark="@MangeshDataAI", fps=1, res_scale=0.5,
-                                    frame_ext="jpg",
+                                    watermark="@MangeshDataAI", fps=1, res_scale=_pv_scale,
+                                    frame_ext="jpg", out_dir_override=_pv_dst.parent,
+                                    out_filename_override=_pv_dst.name,
                                 )
                                 if not _pv_frames:
                                     raise RuntimeError("Playwright Advance Engine preview returned no frame")
                                 st.session_state["np_single_pv_path"] = str(_pv_frames[0])
-                                st.session_state["np_single_pv_lbl"] = f"Scene {_pv_idx + 1} · Advance Engine ({', '.join(_pv_active) or 'html25d'})"
+                                st.session_state["np_single_pv_lbl"] = f"Scene {_pv_idx + 1} · Exact MP4 Match · {', '.join(_pv_active) or 'advance_50'} ({int(round(1080*_pv_scale))}x{int(round(1920*_pv_scale))})"
                         except Exception as _pv_exc:
                             st.error(f"Preview failed: {_pv_exc}")
                 _pv_saved = str(st.session_state.get("np_single_pv_path") or "")
@@ -3574,10 +3604,14 @@ with center:
                                     _tmp_hcd["active_engines"] = [_ek_sel]
                                 _tmp_sc["visual_data"] = _tmp_vd
                                 _tmp_sc["html_card_data"] = _tmp_hcd
+                                _pv_scale2 = max(0.5, min(1.0, float(out_w) / 1080.0))
+                                _pv_dst2 = OUTPUT_DIR / "single_previews" / f"scene_{_ei + 1:02d}_{_ek_sel}.jpg"
+                                _pv_dst2.parent.mkdir(parents=True, exist_ok=True)
                                 _fr = render_web_generative_frames(
                                     _tmp_sc, _ei + 1, len(_e_scenes), "9:16",
-                                    watermark="@MangeshDataAI", fps=1, res_scale=0.5,
-                                    frame_ext="jpg",
+                                    watermark="@MangeshDataAI", fps=1, res_scale=_pv_scale2,
+                                    frame_ext="jpg", out_dir_override=_pv_dst2.parent,
+                                    out_filename_override=_pv_dst2.name,
                                 )
                                 if not _fr:
                                     raise RuntimeError("No frame rendered.")
