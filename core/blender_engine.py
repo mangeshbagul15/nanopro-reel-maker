@@ -365,24 +365,11 @@ BLOCKS = {blocks_lit}
 PALETTE = [{c1}, {c2}, {c3}, {c4}]
 
 # ---------------------------------------------------------------------------
-# 1. Studio Stage: Reflective Dark Obsidian Floor + Recessed Neon Grid + Backdrop
+# 1. Studio Stage: Clean Dark Reflective Obsidian Floor (No Grid Lines) + Backdrop
 # ---------------------------------------------------------------------------
 bpy.ops.mesh.primitive_plane_add(size=32.0, location=(0.0, 2.0, -2.55))
 floor = bpy.context.active_object
-floor.data.materials.append(make_mat("FloorMat", (0.012, 0.018, 0.038), emit_strength=0.0, metallic=0.45, roughness=0.24, coat=0.6))
-
-grid_mat_a = make_mat("GridA", PALETTE[0], emit_strength=0.36, metallic=0.0, roughness=0.35)
-grid_mat_b = make_mat("GridB", PALETTE[1], emit_strength=0.22, metallic=0.0, roughness=0.35)
-for gx in range(-6, 7):
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(gx * 1.15, 2.0, -2.535))
-    ln = bpy.context.active_object
-    ln.scale = (0.008, 14.0, 0.008)
-    ln.data.materials.append(grid_mat_a if gx % 2 == 0 else grid_mat_b)
-for gy in range(-4, 9):
-    bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, gy * 1.15, -2.535))
-    ln = bpy.context.active_object
-    ln.scale = (14.0, 0.008, 0.008)
-    ln.data.materials.append(grid_mat_a if gy % 2 == 0 else grid_mat_b)
+floor.data.materials.append(make_mat("FloorMat", (0.008, 0.012, 0.026), emit_strength=0.0, metallic=0.35, roughness=0.30, coat=0.55))
 
 # Soft dark obsidian cyclorama backdrop disc behind the 3D stage (subtle glow, never washed out)
 bpy.ops.mesh.primitive_circle_add(vertices=64, radius=6.4, fill_type="NGON", location=(0.0, 4.2, 0.35))
@@ -942,7 +929,7 @@ def author_blender_script(
             '{"blender_py": "<python source>"}\n'
             "HARD RULES:\n"
             "- Use Blender 5.3 API: engine 'BLENDER_EEVEE' (never BLENDER_EEVEE_NEXT), AgX High Contrast look, avoid deprecated Material.use_nodes=True when node_tree exists.\n"
-            "- Build a RICH cinematic 3D studio: reflective dark obsidian floor with glowing perspective grid, 3-point + neon rim area lights, sculpted matte-clay beveled 3D models (database cylinders, server towers, crystal shields, processor cores — NEVER flat rectangles!), curved glowing conduits, animated data packets, floating bokeh orbs, and smooth camera crane/orbit motion.\n"
+            "- Build a RICH cinematic 3D studio: clean dark reflective obsidian floor (no grid lines), 3-point + neon rim area lights, sculpted matte-clay beveled 3D models (database cylinders, server towers, crystal shields, processor cores — NEVER flat rectangles!), curved glowing conduits, animated data packets, floating bokeh orbs, and smooth camera crane/orbit motion.\n"
             "- Read env vars: NANOPRO_BLENDER_OUT (dir), NANOPRO_BLENDER_W, NANOPRO_BLENDER_H, NANOPRO_BLENDER_FRAMES, NANOPRO_BLENDER_FPS, NANOPRO_BLENDER_EXT ('PNG'/'JPG'), NANOPRO_BLENDER_SINGLE_P (if non-empty render 1 frame preview.<ext>).\n"
             "- Write frame_{f:04d}.<ext> and print(f'NP_FRAME_DONE {f+1} {TOTAL}', flush=True) after each frame.\n"
             "- No external files or network calls. Return JSON only."
