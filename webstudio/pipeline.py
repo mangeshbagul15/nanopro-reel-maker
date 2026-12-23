@@ -1137,10 +1137,50 @@ def _render_reel_impl(
     timeline["watermark"] = brand
     timeline["storyboard"] = scene_storyboard(timeline)
 
+    # Write a compact visual blueprint sidecar JSON beside every finished MP4
+    # so every scene's real engine, layout, camera, palette, boxes & narration
+    # are permanently auditable with zero guesswork.
+    sidecar_path = Path(final_video).with_suffix(".blueprint.json")
+    try:
+        from core.blender_engine import choose_blender_camera_move, choose_blender_layout
+        _sidecar = {
+            "video": Path(final_video).name,
+            "topic": str(timeline.get("topic") or ""),
+            "ai_content_status": str((timeline.get("meta_director") or {}).get("ai_content_status") or "unknown"),
+            "renderer_mode": str(timeline.get("studio_renderer_mode") or "advance_50"),
+            "resolution": f"{out_w}x{out_h}",
+            "fps": int(fps),
+            "duration_sec": round(audio_duration, 2),
+            "audio_status": audio_status,
+            "encoder": used_encoder,
+            "scenes": [
+                {
+                    "scene": i + 1,
+                    "role": str(s.get("role") or "content"),
+                    "start_sec": round(float(s.get("start_time") or 0.0), 2),
+                    "end_sec": round(float(s.get("end_time") or 0.0), 2),
+                    "title": str((s.get("visual_data") or {}).get("title") or s.get("title") or ""),
+                    "active_engines": list((s.get("html_card_data") or {}).get("active_engines") or (s.get("visual_data") or {}).get("active_engines") or []),
+                    "use_blender_3d": bool(s.get("use_blender_3d") or (s.get("visual_data") or {}).get("use_blender_3d")),
+                    "blender_layout": str(s.get("blender_layout") or (s.get("visual_data") or {}).get("blender_layout") or (choose_blender_layout(s, i) if s.get("use_blender_3d") else "")),
+                    "blender_camera": str(s.get("blender_camera") or (s.get("visual_data") or {}).get("blender_camera") or (choose_blender_camera_move(s, i) if s.get("use_blender_3d") else "")),
+                    "blocks": [str((b.get("label") if isinstance(b, dict) else b) or "") for b in ((s.get("visual_data") or {}).get("blocks") or [])[:4]],
+                    "code_line": str((s.get("visual_data") or {}).get("code_line") or ""),
+                    "metrics": list((s.get("visual_data") or {}).get("metrics") or [])[:4],
+                    "narration": str(s.get("narration") or ""),
+                }
+                for i, s in enumerate(aligned_scenes)
+            ],
+        }
+        sidecar_path.write_text(json.dumps(_sidecar, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        sidecar_path = None
+
     return {
         "video_filename": Path(final_video).name,
         "video_path": str(final_video),
         "video_url": f"/api/media/{Path(final_video).name}",
+        "blueprint_json": str(sidecar_path) if sidecar_path else "",
         "audio_filename": Path(audio_path).name,
         "audio_path": str(audio_path),
         "audio_status": audio_status,

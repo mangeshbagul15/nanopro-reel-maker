@@ -3593,90 +3593,140 @@ with center:
         if not isinstance(_d_scenes, list) or not _d_scenes:
             st.info("आधी डाव्या बाजूला Topic टाकून **⚡ Generate AI Video Blueprint** क्लिक करा.")
         else:
+            from core.blender_engine import choose_blender_camera_move as _dc_cam, choose_blender_layout as _dc_lay
+            from core.html25d_engines import _scene_ctx as _dc_sctx, apply_auto_mix_routing as _dc_reroute
             _d_bl_host = bool(use_blender_3d and _bl_connected)
+            if st.button("🎲 Fresh Visual Mix (New Engines + New Colors)", key="np_dir_fresh_mix_btn", use_container_width=True):
+                _next_seed = int(st.session_state.get("_np_mix_seed") or 0) + 1
+                st.session_state["_np_mix_seed"] = _next_seed
+                _dc_reroute(_d_scenes, str(topic or timeline.get("topic") or ""), blender_available=_d_bl_host, max_blender_scenes=3, variation_seed=_next_seed)
+                timeline["scenes"] = _d_scenes
+                st.session_state.timeline = timeline
+                save_studio_checkpoint(topic.strip(), timeline, st.session_state.get("result"), st.session_state.logs)
+                st.toast(f"Applied Fresh Visual Mix #{_next_seed}!", icon="🎲")
+                st.rerun()
+
             _d_blocks: List[str] = []
             for _di, _dsc in enumerate(_d_scenes):
                 _dvd = _dsc.get("visual_data") or {}
                 _dhcd = _dsc.get("html_card_data") or {}
+                _dctx = _dc_sctx(_dsc, str(topic or timeline.get("topic") or ""), _di)
                 _dt = str(_dvd.get("title") or _dsc.get("title") or f"Scene {_di + 1}").strip()
+                _dsub = str(_dvd.get("subtitle") or _dctx.get("subtitle") or "").strip()
                 _drole = str(_dsc.get("role") or "content").upper()
                 _dst = float(_dsc.get("start_time") or 0.0)
                 _ddur = float(_dsc.get("duration") or 0.0)
                 _den = float(_dsc.get("end_time") or (_dst + _ddur))
+                _dsfx = str(_dsc.get("sfx_cue") or "pop_snap")
                 _dact = list(_dhcd.get("active_engines") or _dvd.get("active_engines") or [])
                 _dbl = bool(_d_bl_host and (_dhcd.get("use_blender_3d") or _dvd.get("use_blender_3d") or _dsc.get("use_blender_3d") or ("blender_py" in _dact)))
-                _dek = "blender_py" if _dbl else (str(_dact[0]).lower() if _dact else "advance_50")
+                _dek = "blender_py" if _dbl else (str(_dact[0]).lower() if _dact else "glsl")
                 _dnodes = []
                 for _nb in (_dvd.get("blocks") or [])[:4]:
                     _nl = str((_nb.get("label") if isinstance(_nb, dict) else _nb) or "").strip()
                     if _nl:
                         _dnodes.append(_nl)
                 if not _dnodes:
-                    _dnodes = ["Core Concept", "Process", "Output"]
-                _dflow = _dvd.get("data_flow") if isinstance(_dvd.get("data_flow"), dict) else {}
-                _dedges = _dflow.get("edges") if isinstance(_dflow.get("edges"), list) else []
+                    _dnodes = list(_dctx.get("blocks") or ["Core Concept", "Mechanism", "Outcome"])[:4]
+                _dcode = str(_dvd.get("code_line") or "").strip()
+                _dmetrics = [m for m in (_dvd.get("metrics") or []) if isinstance(m, dict) and m.get("label")]
                 _dalert = _dvd.get("alert_popup") if isinstance(_dvd.get("alert_popup"), dict) else None
+                _dpal_txt = f"{_dctx['accent']} (primary) · {_dctx['secondary']} (secondary) · {_dctx['accent3']} (highlight)"
 
                 if _dek in {"mermaid", "flow", "cytoscape", "graphviz", "vis", "sigma", "litegraph"}:
-                    _dfmt = "Animated Flowchart / Node Diagram Video"
+                    _dfmt = "Animated Flowchart / Node Diagram Video (2.5D Vector)"
                     _d_conn_desc = " -> ".join(_dnodes[:4]) if len(_dnodes) >= 2 else "Single Node"
-                    _d_anim_line = (
-                        f"Animated node flowchart, box 1 ({_dnodes[0]}) reveals with text, "
-                        + (f"connector line draws to box 2 ({_dnodes[1]}), " if len(_dnodes) >= 2 else "")
-                        + (f"path trims to box 3 ({_dnodes[2]}), " if len(_dnodes) >= 3 else "")
-                        + (f"callout pop-up ({_dalert.get('title')}) appears mid-scene." if _dalert and _dalert.get("title") else "active node glows sequentially synced to voiceover.")
-                    )
-                elif _dek in {"hljs"}:
-                    _dfmt = "Kinetic UI / Code IDE Explainer"
-                    _d_conn_desc = "Line-by-line active highlight bar sweep (no flowchart arrows)"
-                    _d_anim_line = f"macOS dark code IDE opens with syntax-highlighted code for '{_dt}', glowing active-line sweep highlights each statement, status pill pulses RUNNING, bottom telemetry tiles reveal."
-                elif _dek in {"typed"}:
-                    _dfmt = "Kinetic UI / Terminal Typewriter"
-                    _d_conn_desc = "Sequential command & bullet reveal (no flowchart arrows)"
-                    _d_anim_line = f"macOS terminal window opens, headline '{_dt}' and key points ({', '.join(_dnodes[:3])}) type out live with blinking cursor while 2x2 summary pills light up."
+                    _b1 = f"0–30%: Box 1 ('{_dnodes[0]}') reveals with border glow & title text."
+                    _b2 = f"30–65%: Connector line animates / path trims into Box 2 ('{_dnodes[1] if len(_dnodes)>1 else _dnodes[0]}')."
+                    _b3 = f"65–100%: Remaining nodes ({', '.join(_dnodes[2:4]) or 'final state'}) illuminate sequentially synced to narration."
+                    _d_anim_line = f"Animated node flowchart ({_dek.upper()}), box 1 ({_dnodes[0]}) reveals with text, connector line draws to box 2 ({_dnodes[1] if len(_dnodes)>1 else ''}), path trims through final node."
+                elif _dek == "hljs":
+                    _dfmt = "Kinetic UI / Code IDE Explainer (2.5D macOS Window)"
+                    _d_conn_desc = f"Syntax-highlighted line-by-line glow sweep (`{_dctx['code_fname']}`)"
+                    _b1 = f"0–30%: Dark macOS IDE window ({_dctx['code_fname']}) springs into focus with `● RUNNING` status pill."
+                    _b2 = f"30–70%: Active highlight bar sweeps across `{_dcode or _dctx['code_lines'][0]}` synced to spoken line."
+                    _b3 = f"70–100%: Bottom progress bar completes & telemetry tiles ({', '.join(_dnodes[:3])}) lock in."
+                    _d_anim_line = f"macOS dark SQL/Python IDE opens `{_dctx['code_fname']}`, active-line glow highlights `{_dcode or _dt}`, status pill pulses RUNNING, bottom telemetry tiles reveal."
+                elif _dek == "typed":
+                    _dfmt = "Kinetic UI / Terminal Typewriter (2.5D macOS Terminal)"
+                    _d_conn_desc = "Character-by-character live typing + blinking cursor (no flowchart arrows)"
+                    _b1 = f"0–35%: Terminal window (`nanopro-terminal — zsh · ● LIVE`) fades in with `$ explain --step-by-step`."
+                    _b2 = f"35–75%: Headline '{_dt}' & key lines ({', '.join(_dnodes[:3])}) type out live with blinking cursor."
+                    _b3 = f"75–100%: 2×2 numbered summary pills light up with accent borders."
+                    _d_anim_line = f"macOS live terminal types out '{_dt}' and key steps ({', '.join(_dnodes[:3])}) with blinking cursor while 2×2 summary pills illuminate."
                 elif _dek in {"echarts", "d3", "chartjs", "plotly", "oplot", "tremor"}:
-                    _dfmt = "Kinetic UI / Animated Data Chart"
-                    _d_conn_desc = "Axis grid + progressive bar/series rise (no flowchart arrows)"
-                    _d_anim_line = f"Animated data chart axes fade in, colored metric bars ({', '.join(_dnodes[:4])}) rise bottom-to-top with live count-up value labels synced to voiceover."
+                    _dfmt = "Kinetic UI / Animated Data Chart (2.5D Metrics)"
+                    _d_conn_desc = "Dynamic axis grid + rising vertical/radial bars (verified numeric metrics)"
+                    _mlbl = ", ".join(f"{m.get('label')}={m.get('value')}{m.get('unit','')}" for m in _dmetrics[:4]) or ", ".join(_dnodes[:4])
+                    _b1 = "0–25%: Clean dark grid & dynamic Y-axis scale fade in."
+                    _b2 = f"25–75%: Colored metric bars ({_mlbl}) rise bottom-to-top with live numeric count-up labels."
+                    _b3 = "75–100%: Winning / critical bar holds accent glow synced to voice punchline."
+                    _d_anim_line = f"Animated {_dek.upper()} data chart: metric bars ({_mlbl}) rise smoothly bottom-to-top with dynamic scale and live value labels."
                 elif _dek in {"simpleicons", "skillicons", "lucide"}:
-                    _dfmt = "Kinetic UI / Tech Stack Grid"
-                    _d_conn_desc = "2x3 staggered brand logo reveal (no flowchart arrows)"
-                    _d_anim_line = f"Frosted 2x3 official brand icon grid pops in sequentially for '{_dt}', bottom checklist ticks turn green, closing governance/action CTA glows."
+                    _dfmt = "Kinetic UI / Official Brand Stack Grid + Checklist (2.5D)"
+                    _d_conn_desc = "2×3 staggered official brand icon tiles + green checklist ticks"
+                    _b1 = f"0–40%: Official brand icons ({', '.join(_dctx['si_slugs'][:6])}) stagger-pop inside frosted cards."
+                    _b2 = f"40–75%: Checklist pills ({', '.join(_dnodes[:3])}) flip green ✓ one by one."
+                    _b3 = f"75–100%: Closing CTA button ('{_dctx['stack_cta']}') glows smoothly."
+                    _d_anim_line = f"Frosted 2×3 brand icon grid ({', '.join(_dctx['si_slugs'][:4])}) pops in, checklist ticks turn green, CTA '{_dctx['stack_cta']}' glows."
                 elif _dek == "blender_py":
-                    _bl_ly = _dsc.get("blender_layout") or _dvd.get("blender_layout") or "auto"
-                    _bl_cm = _dsc.get("blender_camera") or _dvd.get('blender_camera') or "auto"
-                    _dfmt = f"3D Matte-Clay Studio (Blender 5.3 · {_bl_ly})"
-                    _d_conn_desc = "Sculpted 3D nodes & depth conduit (grid-free obsidian floor)"
-                    _d_anim_line = f"Blender 5.3 EEVEE 3D '{_bl_ly}' stage showcasing {', '.join(_dnodes[:4])} with smooth '{_bl_cm}' cinema camera motion and 3-point neon rim lighting."
+                    _bl_ly = str(_dsc.get("blender_layout") or _dvd.get("blender_layout") or _dc_lay(_dsc, _di))
+                    _bl_cm = str(_dsc.get("blender_camera") or _dvd.get("blender_camera") or _dc_cam(_dsc, _di))
+                    _dsc["blender_layout"] = _bl_ly
+                    _dvd["blender_layout"] = _bl_ly
+                    _dsc["blender_camera"] = _bl_cm
+                    _dvd["blender_camera"] = _bl_cm
+                    _dfmt = f"3D Matte-Clay Studio (Blender 5.3 EEVEE · {_bl_ly})"
+                    _d_conn_desc = "Sculpted beveled 3D nodes & depth lighting (grid-free obsidian floor)"
+                    _b1 = f"0–30%: Camera opens wide on 3D '{_bl_ly}' stage (AgX High Contrast, 3-point neon rim lighting)."
+                    _b2 = f"30–75%: '{_bl_cm}' cinema move glides past sculpted nodes ({', '.join(_dnodes[:4])})."
+                    _b3 = "75–100%: Hero 3D focal node settles with soft rim reflection."
+                    _d_anim_line = f"Blender 5.3 EEVEE 3D '{_bl_ly}' stage showcasing {', '.join(_dnodes[:4])} with smooth '{_bl_cm}' cinema camera move (zero floor grid)."
                 elif _dek == "glsl":
-                    _dfmt = "2.5D Hero Concept Card + Ambient Shader"
-                    _d_conn_desc = "Numbered step cards (01 -> 04) reveal sequentially"
-                    _d_anim_line = f"Subtle dark ambient WebGL shader backdrop with bold numbered concept cards ({', '.join(_dnodes[:4])}) sliding in & lighting up synced to narration."
+                    _dfmt = "2.5D Numbered Concept Step Cards + Ambient WebGL Shader"
+                    _d_conn_desc = "01 → 04 stacked matte cards with left glow highlight sweep"
+                    _b1 = f"0–25%: Subtle dark ambient WebGL shader blooms behind '{_dsub[:44]}' pill."
+                    _b2 = f"25–75%: Numbered cards 01–0{len(_dnodes)} ({', '.join(_dnodes)}) slide in and brighten sequentially."
+                    _b3 = "75–100%: Final takeaway card locks crisp with accent border glow."
+                    _d_anim_line = f"Subtle ambient WebGL shader backdrop with bold numbered cards ({', '.join(_dnodes)}) lighting up 01 -> 0{len(_dnodes)} synced to narration."
                 else:
-                    _dfmt = "Motion Graphics"
+                    _dfmt = f"2.5D Motion Graphics ({_dek.upper()})"
                     _d_conn_desc = " -> ".join(_dnodes[:4]) if len(_dnodes) >= 2 else "Single Hero Stage"
-                    _d_anim_line = f"Motion Graphics driven by {_dek.upper()} revealing '{_dt}' and key elements ({', '.join(_dnodes[:4])}) synced to voiceover."
+                    _b1 = f"0–30%: Headline '{_dt}' & primary visual anchor enter cleanly."
+                    _b2 = f"30–75%: {_dek.upper()} animates elements ({', '.join(_dnodes[:4])}) driven by voiceover progress p=0..1."
+                    _b3 = "75–100%: Active highlight settles cleanly above karaoke safe zone."
+                    _d_anim_line = f"Motion Graphics driven by {_dek.upper()} revealing '{_dt}' and {', '.join(_dnodes[:4])} synced to voiceover."
 
                 _d_eng_desc = (
-                    f"Blender 5.3 EEVEE ({_dsc.get('blender_layout') or _dvd.get('blender_layout') or 'auto'} / {_dsc.get('blender_camera') or _dvd.get('blender_camera') or 'auto'})"
+                    f"Blender 5.3 EEVEE ({_dsc.get('blender_layout')} / {_dsc.get('blender_camera')})"
                     if _dbl
-                    else f"Advance Engine: {_dek.upper()} (Playwright WebGL/JS)"
+                    else f"Advance Engine: {_dek.upper()} (Playwright Chromium 1080×1920)"
                 )
                 _d_pop_desc = (
-                    f"{_dalert.get('title')} — {_dalert.get('detail')}"
+                    f"{_dalert.get('title')} — {_dalert.get('detail')} (level={_dalert.get('level')})"
                     if _dalert and _dalert.get("title")
-                    else "None (clean frame)"
+                    else "None (clean minimal frame)"
                 )
                 _saved_dc = str(_dvd.get("director_cut") or "").strip()
                 if not _saved_dc:
                     _saved_dc = _d_anim_line
+                _el_line = f"Headline: '{_dt}' | Subtitle: '{_dsub[:52]}' | Boxes: {', '.join(_dnodes)}"
+                if _dcode:
+                    _el_line += f" | Code: `{_dcode}`"
+                if _dmetrics:
+                    _el_line += " | Metrics: " + ", ".join(f"{m.get('label')}={m.get('value')}{m.get('unit','')}" for m in _dmetrics[:4])
                 _d_blocks.append(
-                    f"[D{_di + 1} | {_dst:.2f}-{_den:.2f}s | {_drole} | {_dt}]\n"
-                    f"FORMAT: {_dfmt}\n"
-                    f"ENGINE: {_d_eng_desc}\n"
-                    f"SHAPE REVEAL / TEXT / LOWER-THIRD: Headline '{_dt}' · Boxes: {', '.join(_dnodes)}\n"
-                    f"CONNECTOR LINE / PATH TRIM: {_d_conn_desc}\n"
-                    f"POP-UP / CALLOUT / TOOLTIP: {_d_pop_desc}\n"
+                    f"[D{_di + 1} | {_dst:.2f}-{_den:.2f}s ({_ddur:.1f}s) | {_drole} | {_dt}]\n"
+                    f"STYLE & MOOD: {_dfmt}\n"
+                    f"COLOR PALETTE: {_dpal_txt}\n"
+                    f"ENGINE & CAMERA: {_d_eng_desc}\n"
+                    f"ON-SCREEN ELEMENTS: {_el_line}\n"
+                    f"CONNECTOR / STRUCTURE: {_d_conn_desc}\n"
+                    f"MOTION BEATS:\n"
+                    f"  • {_b1}\n"
+                    f"  • {_b2}\n"
+                    f"  • {_b3}\n"
+                    f"POP-UP / CALLOUT / SFX: {_d_pop_desc} | Micro-SFX: `{_dsfx}`\n"
                     f"DIRECTOR CUT: {_saved_dc}"
                 )
             _dir_full_txt = "\n\n".join(_d_blocks)

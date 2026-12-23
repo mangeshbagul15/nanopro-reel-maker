@@ -234,6 +234,24 @@ def _scene_ctx(scene: Mapping[str, Any], topic: str = "", idx: int = 0) -> Dict[
         code_fname = "pipeline_stream.py"
         code_lang = "python"
         code_badge = "LIVE CODE · 2.5D IDE"
+    # Per-topic deterministic filename & harmonious palette so EVERY new topic looks genuinely distinct!
+    import colorsys as _cs
+    import hashlib as _hl
+    _topic_slug = re.sub(r"[^a-z0-9]+", "_", str(topic or title or "tech").lower()).strip("_")
+    _slug_parts = [w for w in _topic_slug.split("_") if len(w) >= 3 and w not in {"the", "and", "for", "with", "how", "what", "why", "someone", "accidentally", "without", "from", "into"}][:2]
+    _ext = ".sql" if code_lang == "sql" else (".yaml" if code_lang == "yaml" else ".py")
+    if _slug_parts:
+        code_fname = "_".join(_slug_parts)[:24] + _ext
+    if not re.match(r"^#[0-9a-fA-F]{6}$", str(vd.get("accent") or "").strip()):
+        _seed_int = int(_hl.sha1(f"{topic}".encode("utf-8")).hexdigest()[:8], 16)
+        _palette_hues = (196.0, 158.0, 266.0, 36.0, 344.0, 216.0, 140.0, 288.0, 18.0, 178.0, 322.0, 50.0)
+        _h0 = _palette_hues[_seed_int % len(_palette_hues)]
+        def _hex_h(_hv: float, _l: float = 0.62, _s: float = 0.86) -> str:
+            _r, _g, _b = _cs.hls_to_rgb((_hv % 360.0) / 360.0, _l, _s)
+            return f"#{int(_r*255):02x}{int(_g*255):02x}{int(_b*255):02x}"
+        accent = _hex_h(_h0)
+        secondary = _hex_h(_h0 + 122.0)
+        accent3 = _hex_h(_h0 + 240.0)
     for si in _dom_si:
         if len(si_slugs) < 6 and si not in si_slugs:
             si_slugs.append(si)
@@ -860,7 +878,7 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     var overlay = document.createElement('div');
     overlay.style.cssText = 'position:absolute;left:6%;right:6%;top:22%;bottom:24%;display:flex;flex-direction:column;justify-content:center;gap:18px;pointer-events:none;z-index:2;';
     var badge = document.createElement('div');
-    badge.style.cssText = 'align-self:center;padding:9px 24px;border-radius:999px;background:rgba(56,189,248,0.16);border:1.5px solid ' + {acc_j} + ';color:#e0f2fe;font:800 18px Inter,sans-serif;letter-spacing:2px;text-transform:uppercase;';
+    badge.style.cssText = 'align-self:center;max-width:92%;text-align:center;line-height:1.3;padding:9px 22px;border-radius:999px;background:rgba(56,189,248,0.16);border:1.5px solid ' + {acc_j} + ';color:#e0f2fe;font:800 16px Inter,sans-serif;letter-spacing:1.4px;text-transform:uppercase;overflow-wrap:anywhere;';
     badge.textContent = {j(c["subtitle"] or "KEY CONCEPT BREAKDOWN")};
     overlay.appendChild(badge);
     {blocks_j}.slice(0, 4).forEach(function(b, i){{
@@ -1318,27 +1336,32 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
 
     if key == "tremor":
         return f"""(function(){{
-  var tr, metrics = {metrics_j};
+  var tr, metrics = {metrics_j}, labels = {blocks_j};
   function makeEl(p){{
     var hEl = NPTremor.h;
-    var items = metrics.map(function(m){{ return {{ name: m.label, value: Math.round(m.value * (0.2 + 0.8 * p)) }}; }});
-    return hEl('div', {{ style: {{ padding: 28, display: 'flex', flexDirection: 'column', gap: 16, width: '100%' }} }},
-      hEl(NPTremor.Card, {{}},
-        hEl(NPTremor.Title, {{}}, {title_j}),
-        hEl(NPTremor.Metric, {{}}, Math.round(p * 100) + '% Complete'),
-        hEl(NPTremor.ProgressBar, {{ value: Math.round(p * 100), color: 'cyan' }})
+    var items = metrics.map(function(m){{ return {{ name: m.label + (m.unit ? ' (' + m.unit + ')' : ''), value: Math.round(m.value * (0.28 + 0.72 * p)) }}; }});
+    var pct = Math.max(8, Math.round(p * 100));
+    return hEl('div', {{ style: {{ padding: '26px 22px', display: 'flex', flexDirection: 'column', gap: 22, width: '100%', boxSizing: 'border-box' }} }},
+      hEl(NPTremor.Card, {{ style: {{ border: '1.5px solid ' + {acc_j} + '66', background: 'linear-gradient(155deg,rgba(15,23,42,0.95),rgba(7,11,22,0.98))', borderRadius: 22, padding: '26px 24px', boxShadow: '0 22px 58px rgba(0,0,0,0.58),0 0 42px ' + {acc_j} + '1f' }} }},
+        hEl('div', {{ style: {{ color: {acc_j}, fontSize: 15, fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', marginBottom: 8 }} }}, 'LIVE TELEMETRY BENCHMARK'),
+        hEl(NPTremor.Title, {{ style: {{ color: '#f8fafc', fontSize: 28, fontWeight: 800 }} }}, {title_j}),
+        hEl(NPTremor.Metric, {{ style: {{ color: '#ffffff', fontSize: 54, fontWeight: 900, marginTop: 10 }} }}, pct + '% Complete'),
+        hEl('div', {{ style: {{ marginTop: 14, height: 14, borderRadius: 999, background: 'rgba(148,163,184,0.18)', overflow: 'hidden' }} }},
+          hEl('div', {{ style: {{ height: '100%', width: pct + '%', borderRadius: 999, background: 'linear-gradient(90deg,' + {acc_j} + ',' + {sec_j} + ')', boxShadow: '0 0 18px ' + {acc_j} + '88' }} }})
+        )
       ),
-      hEl(NPTremor.Card, {{ style: {{ overflow: 'hidden', width: '100%' }} }},
-        hEl(NPTremor.BarList, {{ data: items, style: {{ width: '100%' }} }})
+      hEl(NPTremor.Card, {{ style: {{ border: '1.5px solid rgba(148,163,184,0.28)', background: 'linear-gradient(155deg,rgba(15,23,42,0.94),rgba(7,11,22,0.98))', borderRadius: 22, padding: '24px 22px', overflow: 'hidden', width: '100%', boxShadow: '0 20px 52px rgba(0,0,0,0.55)' }} }},
+        hEl('div', {{ style: {{ color: '#cbd5e1', fontSize: 15, fontWeight: 800, letterSpacing: 1.6, textTransform: 'uppercase', marginBottom: 14 }} }}, 'COMPARED METRICS'),
+        hEl(NPTremor.BarList, {{ data: items, style: {{ width: '100%', fontSize: 20 }} }})
       )
     );
   }}
   window.__npTremorSetup = function(host, w, h) {{
     host.innerHTML = '';
     var box = document.createElement('div');
-    box.style.cssText = 'position:absolute;left:6%;right:6%;top:26%;overflow:hidden;box-sizing:border-box;';
+    box.style.cssText = 'position:absolute;left:5%;right:5%;top:22%;overflow:hidden;box-sizing:border-box;';
     host.appendChild(box);
-    try {{ tr = NPTremor.mount(box, w, h, makeEl(0.5)); }} catch(e) {{}}
+    try {{ tr = NPTremor.mount(box, w, h, makeEl(0.55)); }} catch(e) {{}}
   }};
   window.__npTremor = function(p) {{
     if (tr && tr.rerender) try {{ tr.rerender(makeEl(p)); }} catch(e) {{}}
@@ -1347,19 +1370,26 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
 
     if key == "magicui":
         return f"""(function(){{
-  var mu;
+  var mu, labels = {blocks_j};
   function makeEl(p){{
     var hEl = NPMagicUI.h;
-    return hEl('div', {{ style: {{ position: 'relative', width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 30, padding: 36 }} }},
+    var active = Math.min(labels.length - 1, Math.floor(p * labels.length));
+    return hEl('div', {{ style: {{ position: 'relative', width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 28, padding: '24px 30px', boxSizing: 'border-box' }} }},
       hEl(NPMagicUI.Meteors, {{ number: 18, progress: p }}),
-      hEl('div', {{ style: {{ fontSize: 32, fontWeight: 900, textAlign: 'center', padding: '18px 26px', borderRadius: 20, border: '1.5px solid ' + {acc_j} + '88', background: 'rgba(15,23,42,0.88)', width: '90%' }} }},
+      hEl('div', {{ style: {{ fontSize: 32, fontWeight: 900, textAlign: 'center', padding: '20px 28px', borderRadius: 22, border: '2px solid ' + {acc_j} + '88', background: 'linear-gradient(155deg,rgba(15,23,42,0.92),rgba(7,11,22,0.96))', width: '92%', boxShadow: '0 22px 60px rgba(0,0,0,0.6),0 0 42px ' + {acc_j} + '22' }} }},
         hEl(NPMagicUI.AnimatedGradientText, {{ progress: p }}, {title_j})
       ),
-      hEl('div', {{ style: {{ fontSize: 64, fontWeight: 900, color: '#f8fafc', textShadow: '0 0 28px ' + {acc_j} }} }},
+      hEl('div', {{ style: {{ padding: '18px 42px', borderRadius: 28, background: 'radial-gradient(circle,' + {acc_j} + '2e 0%,rgba(7,11,22,0.0) 70%)', fontSize: 72, fontWeight: 900, color: '#f8fafc', textShadow: '0 0 34px ' + {acc_j} }} }},
         hEl(NPMagicUI.NumberTicker, {{ value: 100, progress: p }}), '%'
       ),
-      hEl('div', {{ style: {{ transform: 'scale(1.45)' }} }},
-        hEl(NPMagicUI.ShimmerButton, {{ progress: p }}, {blocks_j}[0])
+      hEl('div', {{ style: {{ transform: 'scale(1.45)', marginBottom: 8 }} }},
+        hEl(NPMagicUI.ShimmerButton, {{ progress: p }}, labels[0])
+      ),
+      hEl('div', {{ style: {{ display: 'grid', gridTemplateColumns: 'repeat(2,1fr)', gap: 14, width: '92%', marginTop: 8 }} }},
+        labels.slice(0, 4).map(function(lb, i){{
+          var on = i <= active;
+          return hEl('div', {{ style: {{ padding: '16px 14px', borderRadius: 16, textAlign: 'center', fontSize: 19, fontWeight: 800, color: on ? '#f8fafc' : '#94a3b8', background: on ? 'rgba(15,23,42,0.94)' : 'rgba(15,23,42,0.55)', border: '1.5px solid ' + (on ? {acc_j} : 'rgba(148,163,184,0.22)'), boxShadow: on ? '0 0 22px ' + {acc_j} + '33' : 'none', wordBreak: 'break-word' }} }}, '0' + (i + 1) + ' · ' + lb);
+        }})
       )
     );
   }}
@@ -1498,13 +1528,15 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     box = document.createElement('div');
     box.style.cssText = 'position:absolute;left:5%;right:5%;top:28%;height:42%;';
     host.appendChild(box);
+    var pMax = Math.ceil(Math.max.apply(null, base.map(function(d){{return Number(d.value)||0;}}).concat([10])) * 1.18);
     Plotly.newPlot(box, [{{ type: 'bar', x: base.map(function(d){{return d.label;}}), y: base.map(function(d){{return d.value * 0.2;}}), marker: {{ color: [{acc_j},{sec_j},{ac3_j},'#f59e0b'] }} }}],
-      {{ paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: {{ color: '#e2e8f0' }}, margin: {{ l: 42, r: 18, t: 24, b: 48 }}, yaxis: {{ range: [0, 110] }} }}, {{ displayModeBar: false, staticPlot: true }});
+      {{ paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: {{ color: '#e2e8f0' }}, margin: {{ l: 52, r: 18, t: 24, b: 64 }}, yaxis: {{ range: [0, pMax] }} }}, {{ displayModeBar: false, staticPlot: true }});
   }};
   window.__npPlotly = function(p) {{
     if (!box) return;
+    var pMax = Math.ceil(Math.max.apply(null, base.map(function(d){{return Number(d.value)||0;}}).concat([10])) * 1.18);
     Plotly.react(box, [{{ type: 'bar', x: base.map(function(d){{return d.label;}}), y: base.map(function(d){{return Math.round(d.value * (0.15 + 0.85 * p));}}), marker: {{ color: [{acc_j},{sec_j},{ac3_j},'#f59e0b'] }} }}],
-      {{ paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: {{ color: '#e2e8f0' }}, margin: {{ l: 42, r: 18, t: 24, b: 48 }}, yaxis: {{ range: [0, 110] }} }}, {{ displayModeBar: false, staticPlot: true }});
+      {{ paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: {{ color: '#e2e8f0' }}, margin: {{ l: 52, r: 18, t: 24, b: 64 }}, yaxis: {{ range: [0, pMax] }} }}, {{ displayModeBar: false, staticPlot: true }});
   }};
 }})();"""
 
@@ -1542,8 +1574,9 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     if (!box || !window.Plot) return;
     box.innerHTML = '';
     var data = base.map(function(d){{ return {{ label: d.label, val: Math.round(d.value * (0.1 + 0.9 * p)) }}; }});
+    var oMax = Math.ceil(Math.max.apply(null, base.map(function(d){{return Number(d.value)||0;}}).concat([10])) * 1.18);
     var el = Plot.plot({{ width: Math.min(480, Math.round(W * 0.88)), height: 320, style: {{ background: 'transparent', color: '#e2e8f0' }},
-      y: {{ domain: [0, 110], grid: true }}, marks: [Plot.barY(data, {{ x: 'label', y: 'val', fill: {acc_j}, rx: 6 }}), Plot.ruleY([0])] }});
+      y: {{ domain: [0, oMax], grid: true }}, marks: [Plot.barY(data, {{ x: 'label', y: 'val', fill: {acc_j}, rx: 6 }}), Plot.ruleY([0])] }});
     box.appendChild(el);
   }};
 }})();"""
@@ -1556,7 +1589,7 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     stage = document.createElement('div');
     stage.style.cssText = 'position:absolute;left:5%;right:5%;top:19%;bottom:21%;display:flex;flex-direction:column;justify-content:center;gap:clamp(16px,2.6vh,28px);transform:perspective(1400px) rotateX(4deg) rotateY(-2deg);';
     var badge = document.createElement('div');
-    badge.style.cssText = 'align-self:center;padding:clamp(7px,1.2vw,12px) clamp(16px,3vw,28px);border-radius:999px;background:rgba(168,85,247,0.16);border:1.5px solid rgba(168,85,247,0.6);color:#d8b4fe;font:800 clamp(11px,1.9vw,19px) Inter,sans-serif;letter-spacing:2.4px;text-transform:uppercase;box-shadow:0 0 28px rgba(168,85,247,0.3);';
+    badge.style.cssText = 'align-self:center;max-width:92%;text-align:center;line-height:1.3;padding:clamp(7px,1.2vw,12px) clamp(16px,3vw,28px);border-radius:999px;background:rgba(168,85,247,0.16);border:1.5px solid rgba(168,85,247,0.6);color:#d8b4fe;font:800 clamp(11px,1.9vw,19px) Inter,sans-serif;letter-spacing:2.4px;text-transform:uppercase;box-shadow:0 0 28px rgba(168,85,247,0.3);';
     badge.textContent = {j(c['code_badge'])};
     stage.appendChild(badge);
     var win = document.createElement('div');
@@ -1603,9 +1636,9 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
     kpiRow.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(10px,2vw,20px);';
     [{metrics_j}][0].slice(0, 3).forEach(function(m, i){{
       var card = document.createElement('div');
-      card.style.cssText = 'padding:clamp(14px,2.2vw,24px) 12px;border-radius:20px;background:linear-gradient(155deg,rgba(15,23,42,0.92),rgba(7,11,22,0.96));border:1.5px solid ' + [{acc_j},{sec_j},{ac3_j}][i % 3] + '88;text-align:center;box-shadow:0 16px 36px rgba(0,0,0,0.48);';
-      card.innerHTML = '<div style="color:' + [{acc_j},{sec_j},{ac3_j}][i % 3] + ';font:900 clamp(18px,3.2vw,36px) Inter,sans-serif">' + m.value + (m.unit || '') + '</div>'
-        + '<div style="color:#cbd5e1;font:700 clamp(10px,1.7vw,18px) Inter,sans-serif;margin-top:4px;text-transform:uppercase;letter-spacing:1px">' + m.label + '</div>';
+      card.style.cssText = 'padding:clamp(12px,2vw,20px) 8px;border-radius:20px;background:linear-gradient(155deg,rgba(15,23,42,0.92),rgba(7,11,22,0.96));border:1.5px solid ' + [{acc_j},{sec_j},{ac3_j}][i % 3] + '88;text-align:center;box-shadow:0 16px 36px rgba(0,0,0,0.48);min-width:0;';
+      card.innerHTML = '<div style="color:' + [{acc_j},{sec_j},{ac3_j}][i % 3] + ';font:900 clamp(17px,3vw,34px) Inter,sans-serif">' + m.value + (m.unit || '') + '</div>'
+        + '<div style="color:#cbd5e1;font:700 clamp(9px,1.5vw,16px) Inter,sans-serif;margin-top:5px;text-transform:uppercase;letter-spacing:0.6px;line-height:1.25;overflow-wrap:anywhere;word-break:break-word">' + m.label + '</div>';
       kpiRow.appendChild(card); chips.push(card);
     }});
     stage.appendChild(kpiRow);
@@ -1657,23 +1690,39 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
 
     if key == "autoanimate":
         return f"""(function(){{
-  var list, labels = {blocks_j}, shown = -1;
+  var list, labels = {blocks_j}, activeIdx = -1;
   window.__npAutoanimateSetup = function(host, w, h) {{
-    host.innerHTML = ''; shown = -1;
+    host.innerHTML = ''; activeIdx = -1;
     list = document.createElement('div');
-    list.style.cssText = 'position:absolute;left:9%;right:9%;top:30%;display:flex;flex-direction:column;gap:14px;';
+    list.style.cssText = 'position:absolute;left:7%;right:7%;top:24%;display:flex;flex-direction:column;gap:clamp(14px,2.4vw,24px);';
     host.appendChild(list);
     if (window.autoAnimate) autoAnimate(list, {{ duration: 1 }});
+    window.__npAutoanimate(0.5);
   }};
   window.__npAutoanimate = function(p) {{
     if (!list) return;
-    var count = Math.max(1, Math.min(labels.length, Math.ceil(p * labels.length)));
-    if (count === shown) return; shown = count;
+    var act = Math.max(0, Math.min(labels.length - 1, Math.floor(p * labels.length)));
+    if (act === activeIdx) return; activeIdx = act;
     list.innerHTML = '';
-    labels.slice(0, count).forEach(function(l, i){{
+    labels.forEach(function(l, i){{
+      var seen = i <= act, isCur = i === act;
       var d = document.createElement('div');
-      d.style.cssText = 'padding:22px 24px;border-radius:18px;background:linear-gradient(135deg,' + {acc_j} + '36,rgba(15,23,42,.96));border:2px solid ' + {acc_j} + ';color:#ffffff;font:800 23px Inter,sans-serif;box-shadow:0 10px 28px rgba(0,0,0,.45);opacity:1;';
-      d.textContent = (i + 1) + '. ' + l;
+      d.style.cssText = 'display:flex;align-items:center;gap:16px;padding:clamp(18px,3vw,28px) clamp(18px,3vw,28px);border-radius:20px;'
+        + 'background:' + (isCur ? 'linear-gradient(135deg,' + {acc_j} + '40,rgba(15,23,42,.96))' : (seen ? 'rgba(15,23,42,.90)' : 'rgba(15,23,42,.48)')) + ';'
+        + 'border:2px solid ' + (isCur ? {acc_j} : (seen ? {sec_j} + '99' : 'rgba(148,163,184,.22)')) + ';'
+        + 'color:' + (seen ? '#f8fafc' : '#94a3b8') + ';font:800 clamp(17px,2.7vw,28px) Inter,sans-serif;'
+        + 'box-shadow:' + (isCur ? '0 14px 36px rgba(0,0,0,.55),0 0 28px ' + {acc_j} + '44' : '0 8px 22px rgba(0,0,0,.38)') + ';'
+        + 'opacity:' + (seen ? '1' : '0.52') + ';transform:scale(' + (isCur ? '1.03' : '1.0') + ');';
+      var badge = document.createElement('span');
+      badge.style.cssText = 'min-width:42px;height:42px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;font:900 18px Inter,sans-serif;background:' + (isCur ? {acc_j} : (seen ? {sec_j} + '33' : 'rgba(30,41,59,.9)')) + ';color:' + (isCur ? '#050811' : '#e2e8f0') + ';';
+      badge.textContent = String(i + 1).padStart(2, '0');
+      var txt = document.createElement('span');
+      txt.style.cssText = 'flex:1;line-height:1.25;word-break:break-word;';
+      txt.textContent = l;
+      var st = document.createElement('span');
+      st.style.cssText = 'font:800 clamp(11px,1.8vw,16px) Inter,sans-serif;letter-spacing:1.2px;color:' + (isCur ? {acc_j} : (seen ? '#34d399' : '#64748b')) + ';';
+      st.textContent = isCur ? 'ACTIVE' : (seen ? 'DONE' : 'NEXT');
+      d.appendChild(badge); d.appendChild(txt); d.appendChild(st);
       list.appendChild(d);
     }});
   }};
@@ -1681,28 +1730,86 @@ def generate_local_engine_code(key: str, scene: Mapping[str, Any], topic: str = 
 
     if key == "litegraph":
         return f"""(function(){{
-  var graph, gcanvas, nodes = [];
+  var graph, gcanvas, nodes = [], labels = {blocks_j};
   window.__npLitegraphSetup = function(host, w, h) {{
     host.innerHTML = '';
     var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+    cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;background:transparent;';
     host.appendChild(cv);
     graph = new LiteGraph.LGraph();
     gcanvas = new LiteGraph.LGraphCanvas(cv, graph);
-    gcanvas.clear_background = false;
+    gcanvas.clear_background = true;
+    gcanvas.background_image = null;
+    gcanvas.background_color = '#070b14';
+    gcanvas.render_canvas_border = false;
+    gcanvas.show_info = false;
+    gcanvas.render_shadows = true;
+    gcanvas.links_render_mode = LiteGraph.SPLINE_LINK || 2;
+    gcanvas.default_link_color = {sec_j};
+    gcanvas.title_text_font = 'bold ' + Math.max(15, Math.round(w * 0.032)) + 'px Inter,sans-serif';
+    gcanvas.node_title_color = '#f8fafc';
+    gcanvas.onDrawBackground = function(ctx) {{
+      var g = ctx.createRadialGradient(w * 0.5, h * 0.45, w * 0.05, w * 0.5, h * 0.45, h * 0.65);
+      g.addColorStop(0, {acc_j} + '1f');
+      g.addColorStop(1, '#050811');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(148,163,184,0.12)';
+      for (var gx = 32; gx < w; gx += 48) {{
+        for (var gy = 32; gy < h; gy += 48) {{
+          ctx.fillRect(gx, gy, 2, 2);
+        }}
+      }}
+      // Clean glowing Bezier flow conduits between staggered nodes (since basic/const has no input slot)
+      for (var ci = 0; ci < nodes.length - 1; ci++) {{
+        var a = nodes[ci], b = nodes[ci + 1];
+        var x1 = a.pos[0] + a.size[0] * 0.5, y1 = a.pos[1] + a.size[1] + 4;
+        var x2 = b.pos[0] + b.size[0] * 0.5, y2 = b.pos[1] - 34;
+        var ym = (y1 + y2) * 0.5;
+        ctx.save();
+        ctx.strokeStyle = ci < 2 ? {sec_j} : {acc_j};
+        ctx.lineWidth = 3;
+        ctx.globalAlpha = 0.82;
+        ctx.shadowColor = ctx.strokeStyle;
+        ctx.shadowBlur = 12;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.bezierCurveTo(x1, ym, x2, ym, x2, y2);
+        ctx.stroke();
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.beginPath();
+        ctx.moveTo(x2, y2 + 4);
+        ctx.lineTo(x2 - 7, y2 - 8);
+        ctx.lineTo(x2 + 7, y2 - 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }}
+    }};
     nodes = [];
-    {blocks_j}.forEach(function(l, i){{
+    var nw = Math.round(w * 0.62), nh = Math.max(54, Math.round(h * 0.062));
+    var gap = Math.max(128, Math.round(h * 0.152));
+    var y0 = Math.round(h * 0.25);
+    labels.slice(0, 4).forEach(function(l, i){{
       var n = LiteGraph.createNode('basic/const') || new LiteGraph.LGraphNode(l);
-      n.title = l; n.pos = [w * 0.14 + (i % 2) * w * 0.36, h * 0.30 + i * 95];
-      n.size = [170, 52]; n.color = '#0f172a'; n.bgcolor = '#1e293b';
+      n.title = '0' + (i + 1) + ' · ' + l;
+      n.pos = [Math.round((w - nw) * 0.5 + (i % 2 === 0 ? -w * 0.05 : w * 0.05)), y0 + i * gap];
+      n.size = [nw, nh];
+      n.color = '#0f172a';
+      n.bgcolor = '#0b1222';
       graph.add(n); nodes.push(n);
       if (i > 0) try {{ nodes[i - 1].connect(0, n, 0); }} catch(e) {{}}
     }});
-    gcanvas.draw(true, true);
+    window.__npLitegraph(0.5);
   }};
   window.__npLitegraph = function(p) {{
     if (!gcanvas) return;
-    nodes.forEach(function(n, i){{ n.color = p >= i / Math.max(1, nodes.length) ? {acc_j} : '#334155'; }});
+    var act = Math.min(nodes.length - 1, Math.floor(p * nodes.length));
+    nodes.forEach(function(n, i){{
+      n.color = i === act ? {acc_j} : (i < act ? {sec_j} : '#1e293b');
+      n.bgcolor = i <= act ? '#0f172a' : '#090f1d';
+      n.boxcolor = i === act ? '#f8fafc' : (i < act ? {sec_j} : '#475569');
+    }});
     gcanvas.draw(true, true);
   }};
 }})();"""
@@ -1954,36 +2061,70 @@ def apply_auto_mix_routing(
     *,
     blender_available: bool = False,
     max_blender_scenes: int = 2,
+    variation_seed: int = 0,
 ) -> Dict[str, Any]:
-    """Assign each scene 1-2 best-matched engines following the Creator Mix formula:
-    - Hook (Scene 1): Blender 3D (if local) or GLSL/MagicUI
-    - Code / SQL / Config: hljs / typed
-    - Metrics / Compare / Cost / Speed: echarts / d3 / tremor
-    - Architecture / Pipeline (1 hero mid-scene): Blender 3D (if local) else mermaid/flow
-    - Recap / Summary / Stack: simpleicons / skillicons / autoanimate
-    Keeps max ``max_blender_scenes`` Blender scenes so local renders stay fast & crisp.
+    """Assign every scene a DISTINCT, semantically accurate engine with strict numeric gating:
+    - Charts (echarts/d3/chartjs/plotly/tremor/oplot) ONLY when visual_data['metrics'] has >= 2 real positive numbers!
+    - Hook (Scene 1): Blender 3D (if local) or GLSL 2.5D Concept Cards / MagicUI
+    - SQL / Code / CLI / Recovery: hljs / typed
+    - Architecture / Flow / Layers / Lineage / Pipeline: Blender 3D (if local under cap) else mermaid / flow / cytoscape / graphviz / vis
+    - Security / Governance / Steps / Timeline / Incident: glsl / magicui / autoanimate
+    - Recap / Summary / Stack: simpleicons / skillicons / lucide
+    Per-topic SHA1 rotation guarantees DIFFERENT topics get fresh visual sequences.
     """
+    import hashlib as _rhl
+    _CHART_ENGINES = {"echarts", "d3", "chartjs", "plotly", "tremor", "oplot"}
+    _rot_seed = (int(_rhl.sha1(str(topic or "").encode("utf-8")).hexdigest()[:6], 16) + int(variation_seed or 0)) % 7
     blender_used = 0
     used_engines: List[str] = []
     assignments: List[Dict[str, Any]] = []
     n = len(scenes)
 
-    def _pick_unused(candidates: Sequence[str], fallback_pool: Sequence[str]) -> str:
+    def _has_real_metrics(sc_obj: Mapping[str, Any]) -> bool:
+        _vd = sc_obj.get("visual_data") if isinstance(sc_obj.get("visual_data"), Mapping) else {}
+        _ms = _vd.get("metrics") or _vd.get("bars") or []
+        if not isinstance(_ms, list):
+            return False
+        good = 0
+        for _m in _ms:
+            if isinstance(_m, Mapping):
+                try:
+                    if float(_m.get("value") or 0) > 0:
+                        good += 1
+                except (TypeError, ValueError):
+                    pass
+        return good >= 2
+
+    def _rotate(seq: Sequence[str]) -> List[str]:
+        if not seq:
+            return []
+        off = _rot_seed % len(seq)
+        return list(seq[off:]) + list(seq[:off])
+
+    def _pick_unused(candidates: Sequence[str], fallback_pool: Sequence[str], allow_charts: bool = False) -> str:
+        def _ok(k: str) -> bool:
+            return allow_charts or (k not in _CHART_ENGINES)
         for ck in candidates:
-            if ck not in used_engines:
+            if ck not in used_engines and _ok(ck):
                 return ck
         for ck in fallback_pool:
-            if ck not in used_engines:
+            if ck not in used_engines and _ok(ck):
                 return ck
-        return candidates[0] if candidates else fallback_pool[0]
+        for ck in candidates:
+            if _ok(ck):
+                return ck
+        return "glsl"
 
+    _NON_CHART_FALLBACK = [k for k in ALL_ENGINE_KEYS if k not in _CHART_ENGINES]
     for idx, sc in enumerate(scenes):
         vd = sc.setdefault("visual_data", {})
         hcd = sc.setdefault("html_card_data", {})
         role = str(sc.get("role") or hcd.get("badge") or "content").strip().lower()
         title = str(hcd.get("title") or vd.get("title") or sc.get("title") or "").lower()
         narr = str(sc.get("narration") or "").lower()
+        code_ln = str(vd.get("code_line") or "").strip()
         probe = f"{title} {narr}".strip().lower() or str(topic or "").lower()
+        has_metrics = _has_real_metrics(sc)
 
         chosen: List[str] = []
         use_bl = False
@@ -1994,23 +2135,25 @@ def apply_auto_mix_routing(
                 use_bl = True
                 blender_used += 1
             else:
-                chosen = [_pick_unused(["glsl", "magicui", "hljs", "mermaid", "three"], ALL_ENGINE_KEYS)]
+                chosen = [_pick_unused(_rotate(["glsl", "typed", "hljs", "magicui"]), _NON_CHART_FALLBACK, allow_charts=False)]
         elif idx == n - 1 or role in ("summary", "cta"):
-            chosen = [_pick_unused(["simpleicons", "skillicons", "lucide", "tremor", "magicui"], ALL_ENGINE_KEYS)]
-        elif re.search(r"\b(sql|query|python|code|script|config|api|json|func|git|pr|pandas|polars|duckdb|csv)\b", probe):
-            chosen = [_pick_unused(["hljs", "typed", "magicui", "rough", "autoanimate"], ALL_ENGINE_KEYS)]
-        elif re.search(r"\b(speed|latency|cost|benchmark|percent|compare|vs|versus|metric|throughput|ratio|kpi|ram|memory|size|fast)\b", probe):
-            chosen = [_pick_unused(["echarts", "d3", "chartjs", "plotly", "tremor", "oplot"], ALL_ENGINE_KEYS)]
-        elif re.search(r"\b(pipeline|architecture|warehouse|layer|kafka|spark|airflow|etl|cdc|schema|mesh|cluster|flow|stream|chunk|parallel)\b", probe):
+            chosen = [_pick_unused(["simpleicons", "skillicons", "lucide", "glsl"], _NON_CHART_FALLBACK, allow_charts=False)]
+        elif code_ln or re.search(r"\b(sql|query|undrop|drop table|delete|select|clone|offset|python|code|script|config|yaml|kubectl|docker|api|json|func|git|pr|pandas|polars|duckdb|command)\b", probe):
+            chosen = [_pick_unused(_rotate(["hljs", "typed", "magicui", "autoanimate", "rough"]), _NON_CHART_FALLBACK, allow_charts=False)]
+        elif has_metrics:
+            chosen = [_pick_unused(_rotate(["echarts", "d3", "chartjs", "plotly", "tremor", "oplot"]), ALL_ENGINE_KEYS, allow_charts=True)]
+        elif re.search(r"\b(pipeline|architecture|warehouse|layer|layers|partition|snapshot|kafka|spark|airflow|etl|cdc|schema|mesh|cluster|flow|stream|lineage|consumer|lag|rebalance|rag|vector|chunk|immutable|protection)\b", probe):
             if blender_available and blender_used < max_blender_scenes:
                 chosen = ["blender_py"]
                 use_bl = True
                 blender_used += 1
             else:
-                chosen = [_pick_unused(["mermaid", "flow", "cytoscape", "graphviz", "vis", "sigma", "litegraph"], ALL_ENGINE_KEYS)]
+                chosen = [_pick_unused(_rotate(["mermaid", "flow", "cytoscape", "graphviz", "vis", "sigma", "litegraph"]), _NON_CHART_FALLBACK, allow_charts=False)]
+        elif re.search(r"\b(rbac|mfa|audit|governance|policy|access control|security|pii|fail-safe|time travel|window|retention|prevent|safety|lock|encrypt|backup|recovery)\b", probe):
+            chosen = [_pick_unused(_rotate(["glsl", "simpleicons", "magicui", "autoanimate", "mermaid"]), _NON_CHART_FALLBACK, allow_charts=False)]
         else:
             rec_pool = select_recommended_engines(sc, topic, idx, count=14)
-            chosen = [_pick_unused(rec_pool, ALL_ENGINE_KEYS)]
+            chosen = [_pick_unused(_rotate(rec_pool), _NON_CHART_FALLBACK, allow_charts=has_metrics)]
 
         if chosen and chosen[0] != "blender_py":
             used_engines.append(chosen[0])
@@ -2028,7 +2171,18 @@ def apply_auto_mix_routing(
         vd["use_blender_3d"] = bool(use_bl)
         hcd["use_blender_3d"] = bool(use_bl)
         sc["use_blender_3d"] = bool(use_bl)
-        assignments.append({"scene": idx + 1, "role": role, "active_engines": list(chosen), "blender": use_bl})
+        if use_bl:
+            try:
+                from core.blender_engine import choose_blender_camera_move, choose_blender_layout
+                _bl_l = choose_blender_layout(sc, idx)
+                _bl_c = choose_blender_camera_move(sc, idx)
+                sc["blender_layout"] = _bl_l
+                vd["blender_layout"] = _bl_l
+                sc["blender_camera"] = _bl_c
+                vd["blender_camera"] = _bl_c
+            except Exception:
+                pass
+        assignments.append({"scene": idx + 1, "role": role, "active_engines": list(chosen), "blender": use_bl, "metrics_gate": has_metrics})
 
     return {"blender_scenes": blender_used, "total_scenes": n, "assignments": assignments}
 

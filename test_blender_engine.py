@@ -91,23 +91,39 @@ def test_sync_html_card_data_preserves_blender_py():
 def test_auto_mix_routing_assigns_creator_formula():
     from core.html25d_engines import apply_auto_mix_routing
 
+    chart_set = {"echarts", "d3", "chartjs", "plotly", "tremor", "oplot"}
     scenes = [
         {"role": "hook", "title": "Kafka Hook", "narration": "Intro hook"},
         {"role": "content", "title": "SQL Query Fix", "narration": "Write SQL query code"},
-        {"role": "content", "title": "Speed vs Cost Benchmark", "narration": "Compare latency metric"},
+        {
+            "role": "content",
+            "title": "Speed vs Cost Benchmark",
+            "narration": "Compare latency metric",
+            "visual_data": {
+                "metrics": [
+                    {"label": "Before", "value": 800, "unit": "ms"},
+                    {"label": "After", "value": 120, "unit": "ms"},
+                ]
+            },
+        },
         {"role": "content", "title": "Kafka Spark Architecture Pipeline", "narration": "Data pipeline flow"},
         {"role": "summary", "title": "Recap Stack", "narration": "Final takeaway"},
     ]
     res = apply_auto_mix_routing(scenes, "Kafka SQL Pipeline", blender_available=True, max_blender_scenes=2)
     assert res["blender_scenes"] == 2
     assert scenes[0]["html_card_data"]["active_engines"] == ["blender_py"]
-    assert scenes[1]["html_card_data"]["active_engines"] == ["hljs"]
-    assert scenes[2]["html_card_data"]["active_engines"][0] in ("echarts", "d3")
+    assert scenes[1]["html_card_data"]["active_engines"][0] in ("hljs", "typed", "magicui", "autoanimate", "rough")
+    assert scenes[2]["html_card_data"]["active_engines"][0] in chart_set
     assert scenes[3]["html_card_data"]["active_engines"] == ["blender_py"]
-    assert "simpleicons" in scenes[4]["html_card_data"]["active_engines"]
+    assert scenes[4]["html_card_data"]["active_engines"][0] in ("simpleicons", "skillicons", "lucide", "glsl")
+
+    # Strict numeric gate: same benchmark title WITHOUT numeric metrics must never get a chart engine
+    scenes_nometrics = [dict(s, visual_data={}, html_card_data={}) for s in scenes]
+    apply_auto_mix_routing(scenes_nometrics, "Kafka SQL Pipeline", blender_available=False, max_blender_scenes=2)
+    assert scenes_nometrics[2]["html_card_data"]["active_engines"][0] not in chart_set
 
     # Cloud fallback (blender unavailable) must never assign blender_py
-    scenes_cloud = [dict(s, visual_data={}, html_card_data={}) for s in scenes]
+    scenes_cloud = [dict(s, visual_data=dict(s.get("visual_data") or {}), html_card_data={}) for s in scenes]
     res_cloud = apply_auto_mix_routing(scenes_cloud, "Kafka SQL Pipeline", blender_available=False, max_blender_scenes=2)
     assert res_cloud["blender_scenes"] == 0
     assert "blender_py" not in scenes_cloud[0]["html_card_data"]["active_engines"]

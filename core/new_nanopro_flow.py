@@ -1444,7 +1444,7 @@ def _llm_plan_scenes(
         "- beats: 2 to 4 substeps; each trigger_text must quote a short phrase that occurs in the spoken narration.\n"
         "- data_flow: REQUIRED whenever the scene explains a pipeline, ingest, trigger, lineage, sync, replication, schema evolution, security boundary, topology, or transformation. Include 3-6 scene-specific nodes and labeled directed edges showing exact relationships.\n"
         "- Keep all on-screen text (title/subtitle/blocks/code_line) in crisp English. Summary blocks must be technical takeaways (never Like/Follow/Share).\n"
-        "JSON only."
+        + "JSON only. Also include a concise 'director_cut' field (1 sentence describing the exact 2D/2.5D/3D visual choreography for THIS scene's boxes/code/chart/flow)."
     )
 
     # The same authoritative model list, routing policy and JSON contract are
@@ -1610,6 +1610,7 @@ def _llm_plan_scenes(
                 "scene_intent": str(item.get("scene_intent") or "").strip().lower()[:32],
                 "visual_grammar": str(item.get("visual_grammar") or "").strip().lower()[:40],
                 "semantic_visual_brief": semantic_brief,
+                "director_cut": str(item.get("director_cut") or "").strip()[:320],
                 "visual_mode": v_mode,
                 "code_line": str(item.get("code_line") or "").strip()[:120],
                 "code_lines": code_lines,
@@ -2173,6 +2174,9 @@ def _apply_plan_to_scenes(
             data["visual_grammar"] = visual_grammar
         if semantic_visual_brief:
             data["semantic_visual_brief"] = semantic_visual_brief
+        _dc_ai = str(entry.get("director_cut") or "").strip()[:320]
+        if _dc_ai:
+            data["director_cut"] = _dc_ai
         plugin_choice = entry.get("hero_card_plugin")
         if isinstance(plugin_choice, Mapping):
             try:
@@ -2915,6 +2919,13 @@ _TOPIC_STOPWORDS = {
     "beginner", "beginners", "explained", "explain", "introduction", "intro",
     "overview", "complete", "full", "step", "step-by-step", "concept",
     "concepts", "101", "should", "use", "used", "best", "real", "interview",
+    "someone", "accidentally", "accidental", "ran", "run", "running", "hours",
+    "hour", "ago", "mins", "minutes", "days", "day", "without", "before",
+    "after", "under", "over", "again", "every", "many", "much", "some",
+    "more", "less", "just", "only", "very", "even", "still", "also", "then",
+    "there", "here", "make", "know", "tell", "show", "give", "take", "keep",
+    "need", "want", "could", "would", "actually", "really", "please", "because",
+    "separate", "plan", "cost", "performance", "optimize", "index", "governance",
 }
 
 _DOMAIN_PROFILES: Dict[str, Dict[str, Any]] = {
@@ -3488,7 +3499,7 @@ def generate_new_timeline(
                     _bhcd["engine_source_blender_py"] = "studio_5layout"
                 _bsc["studio_renderer_mode"] = "advance_50"
                 _bvd["studio_renderer_mode"] = "advance_50"
-            _auto_mix(scenes, text, blender_available=_want_bl_mp4, max_blender_scenes=3)
+            _auto_mix(scenes, text, blender_available=_want_bl_mp4, max_blender_scenes=3, variation_seed=int(variation_run or 0))
         except Exception:
             pass
     # Additive public repository art. With a selected repository, all scenes
