@@ -1510,6 +1510,8 @@ def _wrap_custom_html(
     mood_profile: Optional[Dict[str, Any]] = None,
     motion_curve: Optional[Dict[str, Any]] = None,
     word_triggers: Optional[List[Dict[str, Any]]] = None,
+    entry_transition: str = "",
+    visual_effect: str = "",
 ) -> str:
     txt = str(raw_html or "").strip()
     sub_safe = 470 if height >= 1600 else (180 if height >= 1000 else 130)
@@ -1532,14 +1534,20 @@ def _wrap_custom_html(
     _extra_hosts_fb = ",".join(f"[data-nanopro-{_k}-host]" for _k in _EXTRA_ENGINE_SPECS if _k in _full_bleed_keys)
     _extra_hosts_sb = ",".join(f"[data-nanopro-{_k}-host]" for _k in _safe_band_keys)
     _extra_canvas = ",".join(f"[data-nanopro-{_k}-host] canvas" for _k in _EXTRA_ENGINE_SPECS)
+    # Only expand top-level diagram SVGs (`> svg`); NEVER blow up nested inline
+    # icon SVGs (shields, locks, DB cylinders) inside cards to full viewport!
     _extra_svg = ",".join(
-        f"[data-nanopro-{_k}-host] svg"
+        f"[data-nanopro-{_k}-host]>svg"
         for _k in _EXTRA_ENGINE_SPECS
         if _k not in ("lucide", "simpleicons", "skillicons", "tremor", "magicui", "flow", "hljs", "mermaid", "graphviz")
     )
     _icon_svg_clamp = (
         "[data-nanopro-skillicons-host] svg,[data-nanopro-simpleicons-host] svg,[data-nanopro-lucide-host] svg"
         "{max-width:96px!important;max-height:96px!important;object-fit:contain!important;display:inline-block!important;}"
+        ".np-engine-layer span svg,.np-engine-layer button svg,.np-engine-layer li svg"
+        "{max-width:72px!important;max-height:72px!important;flex-shrink:0!important;}"
+        ".np-engine-layer div svg[width][height]"
+        "{max-width:128px!important;max-height:128px!important;}"
     )
     extra_host_css = (
         (f"{_extra_hosts_fb}{{position:absolute!important;inset:0!important;z-index:1!important;pointer-events:none!important;overflow:hidden!important;}}" if _extra_hosts_fb else "")
@@ -1574,6 +1582,7 @@ def _wrap_custom_html(
         "el.style.strokeDasharray=String(len);"
         "el.style.strokeDashoffset=String(len*(1-window.__npEase(k)));};"
         "window.__npWordPulse=function(p,curWord){"
+        f"if(window.__npApplyTransition)window.__npApplyTransition(p,{json.dumps(str(entry_transition or ''))},{json.dumps(str(visual_effect or ''))});"
         "var list=window.__npWordTriggers||[];"
         "var active=null;"
         "for(var i=0;i<list.length;i++){var tr=list[i];"
@@ -1593,6 +1602,26 @@ def _wrap_custom_html(
         "nd.style.outline='2px solid '+acc;nd.style.boxShadow='0 0 22px '+acc+'66';}"
         "else if(nd.dataset.npOrigShadow){nd.style.boxShadow=nd.dataset.npOrigShadow;nd.style.outline=nd.dataset.npOrigOutline;delete nd.dataset.npOrigShadow;delete nd.dataset.npOrigOutline;}}"
         "};"
+        "window.__npApplyTransition=function(p,tr,fx){"
+        "var k=Math.max(0,Math.min(1,p/0.16));"
+        "var e=1-Math.pow(1-k,3);"
+        "var layers=document.querySelectorAll('.np-engine-layer');"
+        "for(var li=0;li<layers.length;li++){var el=layers[li];"
+        "if(k<1&&tr==='wipe_up_blur'){el.style.opacity=String(0.25+0.75*e);el.style.transform='translateY('+Math.round((1-e)*42)+'px)';el.style.filter='blur('+(1-e)*4+'px)';}"
+        "else if(k<1&&tr==='iris_expand'){el.style.opacity=String(0.3+0.7*e);el.style.clipPath='circle('+Math.round(28+95*e)+'% at 50% 48%)';}"
+        "else if(k<1&&tr==='slide_split'){el.style.opacity=String(0.3+0.7*e);el.style.transform='translateX('+Math.round((1-e)*56)+'px)';}"
+        "else if(k<1&&tr==='zoom_settle'){el.style.opacity=String(0.3+0.7*e);el.style.transform='scale('+(1.09-0.09*e).toFixed(3)+')';}"
+        "else if(k<1&&tr==='curtain_left'){el.style.opacity=String(0.3+0.7*e);el.style.clipPath='inset(0 '+Math.round((1-e)*100)+'% 0 0)';}"
+        "else if(k<1&&tr==='tilt_rise'){el.style.opacity=String(0.3+0.7*e);el.style.transform='perspective(1200px) rotateX('+((1-e)*8).toFixed(2)+'deg) translateY('+Math.round((1-e)*32)+'px)';}"
+        "else{el.style.opacity='1';el.style.transform='';el.style.filter='';el.style.clipPath='';}}"
+        "var fxEl=document.getElementById('np-fx-overlay');"
+        "var acc=(window.__npMood&&window.__npMood.accent)||'#38bdf8';"
+        "if(!fxEl&&fx&&document.body){fxEl=document.createElement('div');fxEl.id='np-fx-overlay';"
+        "fxEl.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden;';document.body.appendChild(fxEl);}"
+        "if(fxEl&&fx==='scanline_sweep'){fxEl.style.background='linear-gradient(180deg,transparent '+(p*88-4)+'%, '+acc+'22 '+(p*88)+'%, transparent '+(p*88+6)+'%)';}"
+        "else if(fxEl&&fx==='spotlight_beam'){fxEl.style.background='radial-gradient(ellipse 46% 32% at '+(25+p*50)+'% 38%, '+acc+'18, transparent 70%)';}"
+        "else if(fxEl&&fx==='halo_ripple'){var r=14+p*48;fxEl.style.background='radial-gradient(circle at 50% 48%, transparent '+(r-2)+'%, '+acc+'1e '+r+'%, transparent '+(r+4)+'%)';}"
+        "};"
         "</script>"
     )
     _engine_reveal_css = (
@@ -1608,6 +1637,8 @@ def _wrap_custom_html(
         "body::after{display:none!important;}"
         "[data-nanopro-fit]{z-index:2!important;background:transparent!important;pointer-events:none!important;}"
         "[data-nanopro-fit]>*{background:transparent!important;}"
+        ".np-engine-layer,.np-engine-layer *{box-sizing:border-box!important;min-width:0!important;}"
+        ".np-engine-layer h1{display:none!important;}"
         "html body .scene{position:absolute!important;inset:0!important;z-index:3!important;justify-content:flex-start!important;align-items:center!important;text-align:center!important;padding:128px 64px 460px!important;gap:0!important;pointer-events:none!important;}"
         f"html body .title{{font-size:clamp(42px,5.6vw,68px)!important;font-weight:{_m_fw}!important;letter-spacing:{_m_ls}!important;line-height:1.10!important;margin:0!important;text-shadow:0 6px 32px {_m_acc}66!important;padding-bottom:18px!important;border-bottom:3px solid {_m_acc}aa!important;}}"
         "html body .visual-stage,html body .code-panel,html body .flow-nodes,html body .tl-steps,html body .cmp-grid,html body .mt-grid,[data-nanopro-svg],[data-nanopro-lottie-host]{display:none!important;}"
@@ -2207,6 +2238,8 @@ def render_web_generative_frames(
             mood_profile=visual_data.get("mood_profile") if isinstance(visual_data.get("mood_profile"), dict) else None,
             motion_curve=(scene.get("motion_curve") or visual_data.get("motion_curve")) if isinstance(scene.get("motion_curve") or visual_data.get("motion_curve"), dict) else None,
             word_triggers=(visual_data.get("word_triggers") or card_data.get("word_triggers")) if isinstance(visual_data.get("word_triggers") or card_data.get("word_triggers"), list) else None,
+            entry_transition=str(visual_data.get("entry_transition") or card_data.get("entry_transition") or ""),
+            visual_effect=str(visual_data.get("visual_effect") or card_data.get("visual_effect") or ""),
         )
         if raw_html
         else fallback_html

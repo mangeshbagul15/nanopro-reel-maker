@@ -3569,12 +3569,14 @@ def generate_new_timeline(
                 from core.ai_creator_suite import (
                     apply_emotional_mood_palette as _pm_mood,
                     assign_motion_choreography as _pm_curve,
+                    assign_visual_topology_and_fx as _pm_topo,
                     build_word_trigger_map as _pm_triggers,
                     detect_and_build_code_diff as _pm_diff,
                 )
                 _pm_mood(scenes, text)
                 _pm_curve(scenes)
                 _pm_diff(scenes, text, llm_complete_fn=_llm_fn)
+                _pm_topo(scenes, text, variation_seed=eff_variation_run)
                 _pm_triggers(scenes, word_timestamps=None)
             except Exception as _pm_exc:
                 print(f"[PureMotionPack] skipped: {_pm_exc}")

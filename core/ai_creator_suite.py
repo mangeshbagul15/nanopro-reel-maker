@@ -861,3 +861,189 @@ def build_word_trigger_map(
         total_triggers += len(triggers[:6])
     return total_triggers
 
+
+# ---------------------------------------------------------------------------
+# 7. Unique Topology, Motion, Transition, Effect & Vector Objects Planner
+#    Ensures EVERY scene in a reel AND EVERY new video gets genuinely different
+#    visual structure, motion style, transition, effect, brand icons & SVG objects
+#    with strict anti-duplicate & alignment rules.
+# ---------------------------------------------------------------------------
+
+VISUAL_TOPOLOGIES: Tuple[str, ...] = (
+    "hub_and_spoke",
+    "split_vs_compare",
+    "vertical_timeline",
+    "layered_stack",
+    "code_editor_diff",
+    "data_pipeline_flow",
+    "metric_dashboard",
+    "orbital_ring",
+    "brand_stack_grid",
+    "terminal_stream",
+    "concept_quad_bento",
+    "checklist_ladder",
+)
+
+MOTION_STYLES: Tuple[str, ...] = (
+    "progressive_reveal",
+    "spring_pop_stagger",
+    "path_draw_flow",
+    "counter_ramp",
+    "parallax_float",
+    "typewriter_scan",
+    "morph_diff",
+)
+
+ENTRY_TRANSITIONS: Tuple[str, ...] = (
+    "wipe_up_blur",
+    "iris_expand",
+    "slide_split",
+    "zoom_settle",
+    "curtain_left",
+    "tilt_rise",
+)
+
+VISUAL_EFFECTS: Tuple[str, ...] = (
+    "neon_rim_pulse",
+    "ambient_orb_drift",
+    "scanline_sweep",
+    "spotlight_beam",
+    "spark_packet_travel",
+    "glass_shimmer",
+    "halo_ripple",
+)
+
+_TOPOLOGY_BLUEPRINTS: Dict[str, str] = {
+    "hub_and_spoke": "Central hero icon/node in the middle radiating 3-4 SVG draw-on spokes to surrounding aligned outer chips.",
+    "split_vs_compare": "Side-by-side 2-column grid: LEFT (Risk/Old, crimson border, X badge) vs RIGHT (Fix/New, emerald border, check badge) with centered VS pill.",
+    "vertical_timeline": "Left vertical glowing spine line (SVG draw-on) with 3-4 right-aligned milestone cards lighting up top-to-bottom.",
+    "layered_stack": "3-4 full-width horizontal architectural slabs stacked vertically (e.g. Bronze -> Silver -> Gold / API -> Queue -> DB) with animated arrow ticks between layers.",
+    "code_editor_diff": "Clean macOS dark code editor showing real topic SQL/Python/YAML with line numbers, active-line glow sweep & Before(red)->After(green) morph.",
+    "data_pipeline_flow": "Multi-stage node diagram connected by curved inline <svg> paths with window.__npDrawPath draw-on + moving neon data packet dot.",
+    "metric_dashboard": "1 big hero KPI metric card on top + 2-4 rising real-data comparison bars/gauges below (strictly numeric).",
+    "orbital_ring": "Concentric circular inline <svg> orbit ring with central concept core and 3-4 positioned orbiting badge nodes (zero overlap).",
+    "brand_stack_grid": "Balanced 2x3 grid of official SIMPLE_ICONS/SKILL_ICONS brand vector logos inside frosted dark cards + closing checklist bar.",
+    "terminal_stream": "macOS dark zsh terminal streaming real command + timestamped progressive output lines with blinking cursor & status pills.",
+    "concept_quad_bento": "Asymmetric bento CSS grid: 1 wide hero card on top, 2 side-by-side detail cards middle, 1 crisp takeaway bar bottom.",
+    "checklist_ladder": "Numbered step-by-step ladder (01..04) using ByteByteGo progressive focus (DONE emerald, ACTIVE glowing accent, NEXT dimmed).",
+}
+
+_SVG_OBJECT_LIBRARY: Tuple[Tuple[Tuple[str, ...], List[str]], ...] = (
+    (("database", "db", "sql", "snowflake", "postgres", "mysql", "table", "warehouse", "undrop", "delete"), ["DB cylinder stack", "row lock icon", "query funnel"]),
+    (("kafka", "stream", "queue", "event", "consumer", "partition", "lag"), ["message broker pipe", "partition lanes", "moving event packet"]),
+    (("security", "rbac", "pii", "aes", "encrypt", "auth", "audit", "compliance", "safe"), ["hexagonal shield", "padlock monolith", "verified checkmark badge"]),
+    (("kubernetes", "k8s", "docker", "pod", "cluster", "container", "deploy"), ["container cube cluster", "health heartbeat wave", "node server rack"]),
+    (("rag", "ai", "llm", "vector", "embed", "chunk", "prompt"), ["document chunk blocks", "vector embedding matrix", "neural node mesh"]),
+    (("api", "http", "rest", "webhook", "network", "vpn", "sftp"), ["API endpoint braces", "network globe node", "bidirectional data pulse"]),
+    (("git", "github", "ci", "cd", "branch", "pr"), ["git branch tree", "merge node ring", "pipeline check pill"]),
+)
+
+
+def _pick_svg_objects(probe: str) -> List[str]:
+    low = probe.lower()
+    objs: List[str] = []
+    for kws, items in _SVG_OBJECT_LIBRARY:
+        if any(k in low for k in kws):
+            for it in items:
+                if it not in objs:
+                    objs.append(it)
+    return objs[:4] or ["server rack module", "data flow node", "glowing status badge"]
+
+
+def assign_visual_topology_and_fx(
+    scenes: List[Dict[str, Any]],
+    topic: str = "",
+    *,
+    variation_seed: int = 0,
+) -> List[Dict[str, Any]]:
+    """Assign EVERY scene a distinct topology, motion style, entry transition,
+    visual effect & inline SVG objects — guaranteeing zero adjacent repeats AND
+    fresh combinations across every new video/topic!
+    """
+    import hashlib
+
+    seed_int = int(hashlib.sha1(f"{topic}|v{variation_seed}".encode("utf-8")).hexdigest()[:8], 16)
+    used_topologies: List[str] = []
+    used_transitions: List[str] = []
+    used_effects: List[str] = []
+    used_motions: List[str] = []
+    out: List[Dict[str, Any]] = []
+
+    def _pick_unique(pool: Sequence[str], used: List[str], offset: int) -> str:
+        n_p = len(pool)
+        # Prefer unused across the reel first, then at least never match previous scene
+        for step in range(n_p):
+            cand = pool[(offset + step) % n_p]
+            if cand not in used:
+                used.append(cand)
+                return cand
+        for step in range(n_p):
+            cand = pool[(offset + step) % n_p]
+            if not used or cand != used[-1]:
+                used.append(cand)
+                return cand
+        used.append(pool[0])
+        return pool[0]
+
+    n = len(scenes)
+    for idx, sc in enumerate(scenes):
+        vd = sc.setdefault("visual_data", {})
+        hcd = sc.setdefault("html_card_data", {})
+        role = str(sc.get("role") or "content").strip().lower()
+        title = str(vd.get("title") or sc.get("title") or "").strip()
+        narr = str(sc.get("narration") or "").strip()
+        code_ln = str(vd.get("code_line") or "").strip()
+        has_diff = bool(isinstance(vd.get("code_diff"), Mapping) and vd["code_diff"].get("before"))
+        has_metrics = isinstance(vd.get("metrics"), list) and sum(1 for m in vd["metrics"] if isinstance(m, Mapping) and float(m.get("value") or 0) > 0) >= 2
+        probe = f"{topic} {title} {narr} {code_ln}".lower()
+        ek = str((hcd.get("active_engines") or vd.get("active_engines") or [""])[0]).lower()
+
+        # Choose topology candidates strongly aligned to the scene's meaning + engine
+        cands: List[str] = []
+        if has_diff or ek == "hljs" or (code_ln and "vs" not in probe):
+            cands.extend(["code_editor_diff", "terminal_stream", "split_vs_compare"])
+        if ek == "typed":
+            cands.extend(["terminal_stream", "code_editor_diff", "checklist_ladder"])
+        if has_metrics or ek in {"echarts", "d3", "chartjs", "plotly", "tremor", "oplot"}:
+            cands.extend(["metric_dashboard", "concept_quad_bento", "split_vs_compare"])
+        if re.search(r"\b(vs|versus|compare|difference|before|after|better|instead)\b", probe):
+            cands.extend(["split_vs_compare", "concept_quad_bento", "layered_stack"])
+        if re.search(r"\b(pipeline|flow|stream|etl|cdc|partition|route|lineage|step|dag|process)\b", probe):
+            cands.extend(["data_pipeline_flow", "vertical_timeline", "hub_and_spoke"])
+        if re.search(r"\b(architecture|layer|layers|bronze|silver|gold|tier|stack|cluster|mesh|warehouse|schema)\b", probe):
+            cands.extend(["layered_stack", "hub_and_spoke", "orbital_ring"])
+        if idx == 0 or role == "hook":
+            cands.extend(["orbital_ring", "split_vs_compare", "terminal_stream", "hub_and_spoke"])
+        if idx == n - 1 or role in ("summary", "cta") or ek in {"simpleicons", "skillicons", "lucide"}:
+            cands.extend(["brand_stack_grid", "checklist_ladder", "concept_quad_bento"])
+        # Append rotated global pool so every scene still gets a unique topology
+        rot = (seed_int + idx * 3) % len(VISUAL_TOPOLOGIES)
+        for j in range(len(VISUAL_TOPOLOGIES)):
+            tk = VISUAL_TOPOLOGIES[(rot + j) % len(VISUAL_TOPOLOGIES)]
+            if tk not in cands:
+                cands.append(tk)
+
+        topo = _pick_unique(cands, used_topologies, 0)
+        motion = "morph_diff" if has_diff and "morph_diff" not in used_motions else _pick_unique(MOTION_STYLES, used_motions, seed_int + idx)
+        transition = _pick_unique(ENTRY_TRANSITIONS, used_transitions, seed_int + idx * 2)
+        effect = _pick_unique(VISUAL_EFFECTS, used_effects, seed_int + idx * 5)
+        svg_objs = _pick_svg_objects(probe)
+
+        plan = {
+            "topology": topo,
+            "topology_spec": _TOPOLOGY_BLUEPRINTS[topo],
+            "motion_style": motion,
+            "entry_transition": transition,
+            "visual_effect": effect,
+            "svg_objects": svg_objs,
+        }
+        vd["visual_plan"] = plan
+        hcd["visual_plan"] = plan
+        vd["entry_transition"] = transition
+        hcd["entry_transition"] = transition
+        vd["visual_effect"] = effect
+        hcd["visual_effect"] = effect
+        out.append(plan)
+    return out
+
+

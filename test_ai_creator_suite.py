@@ -201,3 +201,55 @@ def test_word_trigger_map_uses_exact_whisper_timestamps():
     assert trigs[1]["word"].upper() == "UNDROP" and abs(trigs[1]["p"] - 0.75) < 0.01
 
 
+def test_visual_topology_fx_never_repeats_across_scenes_or_videos():
+    from core.ai_creator_suite import assign_visual_topology_and_fx
+
+    def _make_scenes():
+        return [
+            {"role": "hook", "title": "Kafka Lag Outage", "narration": "Consumer lag spiked.", "visual_data": {"title": "Kafka Lag Outage"}},
+            {"role": "content", "title": "Partition Architecture", "narration": "Brokers and layers.", "visual_data": {"title": "Partition Architecture"}},
+            {"role": "content", "title": "Fix SQL Offset", "narration": "Tune SQL query.", "visual_data": {"title": "Fix SQL Offset", "code_line": "SELECT * FROM offsets;"}},
+            {"role": "content", "title": "Before vs After", "narration": "Compare speed.", "visual_data": {"title": "Before vs After", "metrics": [{"label": "Before", "value": 900, "unit": "ms"}, {"label": "After", "value": 80, "unit": "ms"}]}},
+            {"role": "content", "title": "Stream Flow Pipeline", "narration": "ETL DAG lineage.", "visual_data": {"title": "Stream Flow Pipeline"}},
+            {"role": "content", "title": "Security RBAC Shield", "narration": "Encrypt PII data.", "visual_data": {"title": "Security RBAC Shield"}},
+            {"role": "content", "title": "Retry Config", "narration": "Timeout backoff.", "visual_data": {"title": "Retry Config"}},
+            {"role": "summary", "title": "Golden Checklist", "narration": "Final stack recap.", "visual_data": {"title": "Golden Checklist"}},
+        ]
+
+    s1 = _make_scenes()
+    p1 = assign_visual_topology_and_fx(s1, "Apache Kafka Consumer Lag", variation_seed=0)
+    topos1 = [x["topology"] for x in p1]
+    assert len(set(topos1)) == 8, f"Expected 8 unique topologies, got {topos1}"
+    for key in ("entry_transition", "visual_effect", "motion_style"):
+        vals = [x[key] for x in p1]
+        for i in range(len(vals) - 1):
+            assert vals[i] != vals[i + 1], f"Adjacent duplicate {key}: {vals}"
+    assert any("pipe" in o.lower() or "packet" in o.lower() or "partition" in o.lower() for o in p1[0]["svg_objects"])
+
+    # Different video / variation must produce a genuinely different sequence
+    s2 = _make_scenes()
+    p2 = assign_visual_topology_and_fx(s2, "Kubernetes Pod CrashLoopBackOff", variation_seed=2)
+    assert [x["topology"] for x in p2] != topos1 or [x["entry_transition"] for x in p2] != [x["entry_transition"] for x in p1]
+
+
+def test_html_harness_includes_transitions_fx_and_anti_duplicate_css():
+    from core.web_generative_engine import _wrap_custom_html
+
+    doc = _wrap_custom_html(
+        '<div class="scene"><h1 class="title">Test</h1></div>',
+        540, 960,
+        extra_codes={"autoanimate": "window.__npAutoanimateSetup=function(){};window.__npAutoanimate=function(){};"},
+        entry_transition="wipe_up_blur",
+        visual_effect="spotlight_beam",
+        word_triggers=[{"word": "RBAC", "p": 0.4}],
+    )
+    assert "window.__npApplyTransition" in doc
+    assert "window.__npDrawPath" in doc
+    assert "window.__npEase" in doc
+    assert "window.__npWordPulse" in doc
+    assert ".np-engine-layer h1{display:none!important;}" in doc
+    assert "[data-nanopro-vis-host]>svg" in doc
+    assert "wipe_up_blur" in doc and "spotlight_beam" in doc
+
+
+

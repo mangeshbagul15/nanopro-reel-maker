@@ -3734,6 +3734,17 @@ with center:
                     st.session_state["_np_mix_seed"] = _next_seed
                     _dc_topic = str(topic or timeline.get("topic") or "")
                     _dc_reroute(_d_scenes, _dc_topic, blender_available=_d_bl_host, blender_mode=_active_bl_mode, max_blender_scenes=3, variation_seed=_next_seed)
+                    try:
+                        from core.ai_creator_suite import (
+                            apply_emotional_mood_palette as _dc_mood,
+                            assign_motion_choreography as _dc_curve,
+                            assign_visual_topology_and_fx as _dc_topo,
+                        )
+                        _dc_mood(_d_scenes, _dc_topic)
+                        _dc_curve(_d_scenes)
+                        _dc_topo(_d_scenes, _dc_topic, variation_seed=_next_seed)
+                    except Exception:
+                        pass
                     with st.spinner(f"Route-First ({_active_bl_mode}): AI writing fresh custom visuals..."):
                         _dc_sum = _dc_author_active(
                             _d_scenes, _dc_topic, llm_complete_fn=_dc_llm,
@@ -3897,6 +3908,13 @@ with center:
                     _d_extra_lines += f"CODE DIFF MORPH: `{_d_diff['before']}` [RED] -> `{_d_diff['after']}` [GREEN] ({_d_diff.get('reason','')})\n"
                 if _d_trigs:
                     _d_extra_lines += "WORD PULSE TRIGGERS: " + ", ".join(f"'{t.get('word')}'@{int(float(t.get('p',0))*100)}%" for t in _d_trigs[:5]) + "\n"
+                _d_vplan = _dvd.get("visual_plan") if isinstance(_dvd.get("visual_plan"), dict) else {}
+                if _d_vplan:
+                    _d_extra_lines += (
+                        f"TOPOLOGY & FX: {_d_vplan.get('topology')} | Motion: {_d_vplan.get('motion_style')} | "
+                        f"Transition: {_d_vplan.get('entry_transition')} | Effect: {_d_vplan.get('visual_effect')}\n"
+                        f"ICONS / SVG OBJECTS: {', '.join(_d_vplan.get('svg_objects') or [])}\n"
+                    )
                 _d_blocks.append(
                     f"[D{_di + 1} | {_dst:.2f}-{_den:.2f}s ({_ddur:.1f}s) | {_drole} | {_dt}]\n"
                     f"CODE SOURCE: {_dsrc_line}\n"

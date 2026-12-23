@@ -2014,6 +2014,17 @@ def author_scene_engines_batch(
             + (f"MOTION CHOREOGRAPHY CURVE: {vd['motion_curve'].get('name')} ({vd['motion_curve'].get('bezier')}, stagger={vd['motion_curve'].get('stagger')}) — use window.__npEase(k) for progress curves!\n" if isinstance(vd.get("motion_curve"), Mapping) else "")
             + (f"CODE DIFF ANIMATOR (MANDATORY!): BEFORE (red buggy, p<0.45): `{vd['code_diff'].get('before')}` -> AFTER (emerald fixed, p>=0.45): `{vd['code_diff'].get('after')}` ({vd['code_diff'].get('reason')}). Morph smoothly from red buggy code into emerald safe code as p goes 0..1!\n" if isinstance(vd.get("code_diff"), Mapping) and vd["code_diff"].get("before") and vd["code_diff"].get("after") else "")
             + (f"WORD-TRIGGERED PULSE KEYWORDS: {json.dumps([t.get('word') for t in (vd.get('word_triggers') or [])[:5]])} — include these EXACT labels in cards/code so window.__npWordPulse(p) pulses them on the spoken millisecond!\n" if vd.get("word_triggers") else "")
+            + (
+                f"MANDATORY VISUAL TOPOLOGY (UNIQUE FOR THIS SCENE!): {vd['visual_plan'].get('topology')} — {vd['visual_plan'].get('topology_spec')}\n"
+                f"MOTION STYLE: {vd['visual_plan'].get('motion_style')} | ENTRY TRANSITION: {vd['visual_plan'].get('entry_transition')} | EFFECT: {vd['visual_plan'].get('visual_effect')}\n"
+                f"VECTOR OBJECTS & ICONS TO INCLUDE (PURE INLINE SVG / SIMPLE_ICONS / SKILL_ICONS — ZERO <img>!): {json.dumps(vd['visual_plan'].get('svg_objects') or [])}\n"
+                "ANTI-DUPLICATE & ALIGNMENT CONTRACT (CRITICAL!):\n"
+                "  - NEVER repeat the same node label, card text, or metric twice inside a scene!\n"
+                "  - Use REAL CSS Flexbox or CSS Grid (`display:flex`/`display:grid`, `gap:14px..22px`, `align-items:center`, `min-width:0`, `box-sizing:border-box`, `overflow:hidden`) — NEVER manually stack overlapping `position:absolute` sibling boxes!\n"
+                "  - Every box MUST have crisp balanced padding, aligned left/center edges, and generous whitespace — ZERO clipping, ZERO crowding, ZERO collision!\n"
+                "  - Include at least 1 real brand icon (`window.SIMPLE_ICONS[slug]`) OR crisp inline `<svg>` tech object matching the scene concept!\n"
+                if isinstance(vd.get("visual_plan"), Mapping) else ""
+            )
             + "SVG DRAW-ON HINT: For flow/architecture/pipeline/security diagrams, draw inline <svg> connector paths and call window.__npDrawPath(pathEl, p, startP, endP) for silky stroke-dashoffset draw-on!\n"
             "LAYOUT & QUALITY RULES (CRITICAL):\n"
             "1. Design a BESPOKE visual composition that uniquely explains THIS scene — NEVER emit a generic 4-box template!\n"
