@@ -2271,7 +2271,13 @@ def render_web_generative_frames(
                 page.screenshot(**screenshot_options)
             frame_paths.append(fpath)
             if progress_callback and ((f + 1) % max(1, eff_fps // 2) == 0 or f + 1 == total_frames):
-                progress_callback(f + 1, total_frames)
+                try:
+                    progress_callback(f + 1, total_frames)
+                except Exception as _cb_exc:
+                    from core.render_control import RenderCancelled
+                    if isinstance(_cb_exc, RenderCancelled):
+                        raise
+                    print(f"[WebGen WARN] progress_callback ignored: {_cb_exc}")
 
         return frame_paths
     except Exception as _wge_exc:

@@ -2673,13 +2673,53 @@ def _active_render_job() -> Optional[Dict[str, Any]]:
         return None
 
 
-def _persist_render_job(job_id: str, job: Dict[str, Any]) -> None:
+def _persist_render_job(job_id: str, job: Dict[str, Any], *, force: bool = False) -> None:
+    """Persist render job status safely on Windows without ever crashing the worker.
+
+    Streamlit's 2s fragment poller reads ``<job_id>.json`` concurrently, which can
+    cause transient ``PermissionError: [WinError 5]`` on ``Path.replace``. Debounce
+    non-terminal writes, use a unique temp filename, retry briefly, and swallow
+    lock errors since ``_ASYNC_RENDER_JOBS`` in memory is authoritative.
+    """
+    status = str(job.get("status") or "")
+    now = time.time()
+    if not force and status == "running":
+        last_w = float(job.get("_last_disk_write") or 0.0)
+        if (now - last_w) < 0.75:
+            return
+    job["_last_disk_write"] = now
     job_dir = OUTPUT_DIR / ".render_jobs"
-    job_dir.mkdir(parents=True, exist_ok=True)
     target = job_dir / f"{job_id}.json"
-    temp = target.with_suffix(".tmp")
-    temp.write_text(json.dumps(job, ensure_ascii=False, default=str), encoding="utf-8")
-    temp.replace(target)
+    temp = job_dir / f"{job_id}.{threading.get_ident()}.{int(now * 1000)}.tmp"
+    try:
+        job_dir.mkdir(parents=True, exist_ok=True)
+        payload = json.dumps({k: v for k, v in job.items() if k != "_last_disk_write"}, ensure_ascii=False, default=str)
+        temp.write_text(payload, encoding="utf-8")
+        for attempt in range(4):
+            try:
+                temp.replace(target)
+                return
+            except OSError:
+                time.sleep(0.03 * (attempt + 1))
+        # Final fallback: write in place rather than crashing the render thread.
+        target.write_text(payload, encoding="utf-8")
+    except OSError:
+        pass
+    finally:
+        try:
+            temp.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
+def _find_running_render_job_id() -> Optional[str]:
+    """Single-flight check: return existing live running job ID if one is active."""
+    alive_names = {t.name for t in threading.enumerate() if t.is_alive()}
+    with _ASYNC_RENDER_LOCK:
+        for jid, info in _ASYNC_RENDER_JOBS.items():
+            if str((info or {}).get("status") or "") in {"running", "stopping"} and f"nanopro-render-{jid}" in alive_names:
+                return str(jid)
+    return None
 
 
 def _start_async_render(
@@ -2705,13 +2745,17 @@ def _start_async_render(
     vocal_eq_value: bool,
     renderer_mode_value: str = "legacy_static",
     repeat_rerender: bool = False,
+    use_blender_value: bool = False,
 ) -> str:
     """Start one render without blocking the Streamlit script.
 
-    The worker never touches Streamlit APIs or session state.  It only updates
-    a small shared job record; the fragment below reads that record and
-    refreshes the gallery while scene frame directories are being written.
+    Enforces single-flight execution so double clicks or multi-tab refreshes
+    NEVER spawn 2 concurrent MP4 renders. Never touches ``st.session_state``
+    inside the background thread.
     """
+    existing_jid = _find_running_render_job_id()
+    if existing_jid:
+        return existing_jid
     from core.render_control import RenderCancelled, clear_job_cancel, register_job_cancel
     job_id = uuid.uuid4().hex[:12]
     cancel_ev = register_job_cancel(job_id)
@@ -2724,7 +2768,7 @@ def _start_async_render(
             "last_update_at": time.time(), "completed_scenes": 0,
             "total_scenes": len(rows_from_timeline(timeline_value)),
         }
-        _persist_render_job(job_id, _ASYNC_RENDER_JOBS[job_id])
+        _persist_render_job(job_id, _ASYNC_RENDER_JOBS[job_id], force=True)
 
     def update(stage: str = "", progress: Optional[int] = None, message: str = "", **_kw: Any) -> None:
         if cancel_ev.is_set():
@@ -2783,13 +2827,13 @@ def _start_async_render(
                         "repository_source": repository_value,
                         "html25d_mode": "html25d",
                         "html25d_engine_mode": "all",
-                        "use_blender_3d": bool(st.session_state.get("np_use_blender_3d", False)),
+                        "use_blender_3d": bool(use_blender_value),
                     },
                     variation_run=None if auto_vary else 0,
                     speech_rate_pct=int(voice_rate_value or 0),
                 )
             # Keep Preview and Final MP4 100% identical: stamp advance_50 + live Blender toggle onto timeline.
-            _bl_toggle_on = bool(st.session_state.get("np_use_blender_3d", False))
+            _bl_toggle_on = bool(use_blender_value)
             timeline.setdefault("meta_director", {})["studio_renderer_mode"] = "advance_50"
             timeline.setdefault("meta_director", {})["use_blender_3d"] = _bl_toggle_on
             timeline["studio_renderer_mode"] = "advance_50"
@@ -2815,7 +2859,7 @@ def _start_async_render(
                 job = _ASYNC_RENDER_JOBS[job_id]
                 job.update(status="done", progress=100, stage="done", message="Reel ready", result=result, timeline=timeline)
                 job["last_update_at"] = time.time()
-                _persist_render_job(job_id, job)
+                _persist_render_job(job_id, job, force=True)
         except RenderCancelled:
             with _ASYNC_RENDER_LOCK:
                 job = _ASYNC_RENDER_JOBS.get(job_id)
@@ -2823,7 +2867,7 @@ def _start_async_render(
                     job.update(status="cancelled", stage="cancelled", message="Render stopped by user.", error="")
                     job["last_update_at"] = time.time()
                     job["logs"].append(f"[{time.strftime('%H:%M:%S')}] stopped: Render stopped cleanly by user.")
-                    _persist_render_job(job_id, job)
+                    _persist_render_job(job_id, job, force=True)
         except Exception as exc:  # noqa: BLE001
             with _ASYNC_RENDER_LOCK:
                 job = _ASYNC_RENDER_JOBS.get(job_id)
@@ -2833,7 +2877,7 @@ def _start_async_render(
                     else:
                         job.update(status="error", stage="error", error=f"{type(exc).__name__}: {exc}", message="Render failed")
                     job["last_update_at"] = time.time()
-                    _persist_render_job(job_id, job)
+                    _persist_render_job(job_id, job, force=True)
         finally:
             clear_job_cancel(job_id)
 
@@ -4189,7 +4233,16 @@ with center:
         st.code("\n".join(logs[-80:]), language="log")
 
 with right:
-    render_clicked = st.button("RENDER FINAL 9:16 REEL (.MP4)", type="primary", use_container_width=True)
+    _running_jid_now = _find_running_render_job_id()
+    if _running_jid_now and not st.session_state.get("np_async_render_job"):
+        st.session_state["np_async_render_job"] = _running_jid_now
+    _is_any_rendering = bool(_running_jid_now)
+    render_clicked = st.button(
+        "⏳ Rendering in progress…" if _is_any_rendering else "RENDER FINAL 9:16 REEL (.MP4)",
+        type="primary",
+        use_container_width=True,
+        disabled=_is_any_rendering,
+    )
     prog = st.empty()
     rstatus = st.empty()
     flash_msg = st.session_state.pop("last_render_flash", None)
@@ -4255,6 +4308,7 @@ with right:
                     voice_pitch_value=voice_pitch_hz, vocal_eq_value=vocal_eq,
                     renderer_mode_value=_timeline_renderer_mode(render_timeline),
                     repeat_rerender=_repeat_rerender or bool(_render_stale),
+                    use_blender_value=bool(use_blender_3d and _bl_connected),
                 )
                 st.session_state.logs.append(f"[{time.strftime('%H:%M:%S')}] render: background pipeline started")
                 st.rerun()
