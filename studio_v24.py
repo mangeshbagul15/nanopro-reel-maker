@@ -25,7 +25,7 @@ import traceback
 import uuid
 from html import escape
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import streamlit as st
 
