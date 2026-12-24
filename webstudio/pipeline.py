@@ -658,9 +658,17 @@ def _render_reel_impl(
         raise ValueError("No scenes found in the blueprint. Generate a blueprint first.")
     meta_director = timeline.get("meta_director") if isinstance(timeline.get("meta_director"), dict) else {}
     renderer_mode = str(timeline.get("studio_renderer_mode") or meta_director.get("studio_renderer_mode") or "advance_50").strip().lower()
+    _vdim_pipe = str(timeline.get("visual_dimension") or meta_director.get("visual_dimension") or ("3d" if timeline.get("use_blender_3d") else "2.5d")).strip().lower()
     host_bl_on = timeline.get("use_blender_3d")
     if host_bl_on is None:
         host_bl_on = meta_director.get("use_blender_3d")
+    if _vdim_pipe in {"2d", "2.5d"}:
+        host_bl_on = False
+        try:
+            from core.html25d_engines import scrub_3d_from_scenes as _pipe_scrub_3d
+            _pipe_scrub_3d(scenes)
+        except Exception:
+            pass
     # Force old drafts cleanly onto advance_50 when Advance engine code is present,
     # guaranteeing 1-Click Preview and Final MP4 always execute the EXACT same engine!
     has_adv_code = any(
@@ -1277,9 +1285,10 @@ def _render_reel_impl(
             if _mid_fp and _rank > _best_hero_rank:
                 _best_hero_rank = _rank
                 _best_hero_frame = _mid_fp
-            # Apply physical B-roll punch-in zoom on scenes >= 6.0s
+            # Apply physical B-roll punch-in zoom ONLY when explicitly enabled
+            # (disabled by default so rendered frames stay crisp native vector/CSS with ZERO blurry raster zoom!).
             _pcuts = _qsc.get("pacing_cuts") or (_qsc.get("visual_data") or {}).get("pacing_cuts") or []
-            if _pcuts and len(_pcuts) >= 2:
+            if bool(timeline.get("enable_raster_zoom", False)) and _pcuts and len(_pcuts) >= 2:
                 _broll_frames_modified += _apply_broll(_qfdir, _pcuts)
         _vision_qa_summary["checked"] = len(_vscores)
         _vision_qa_summary["avg_score"] = int(round(sum(_vscores) / len(_vscores))) if _vscores else 0

@@ -1631,6 +1631,7 @@ def _wrap_custom_html(
     _triggers = word_triggers if isinstance(word_triggers, list) else []
     _pure_motion_runtime = (
         "<script data-nanopro-pure-motion>"
+        "window.SIMPLE_ICONS=window.SIMPLE_ICONS||{};window.SKILL_ICONS=window.SKILL_ICONS||{};"
         f"window.__npMotionCurve={json.dumps(_curve)};"
         f"window.__npMood={json.dumps(_mood)};"
         f"window.__npWordTriggers={json.dumps(_triggers)};"
@@ -2322,6 +2323,7 @@ def render_web_generative_frames(
     browser = None
     playwright = None
     context = None
+    _pending_self_heal: Optional[Dict[str, Any]] = None
     try:
         from playwright.sync_api import sync_playwright
         playwright = sync_playwright().start()
@@ -2470,15 +2472,8 @@ def render_web_generative_frames(
                                     strict_validation=True,
                                 )
                                 if _outcomes.get(_ek_list[0]) == "ai":
-                                    return render_web_generative_frames(
-                                        _healed_scene, scene_idx, total_scenes=total_scenes,
-                                        format_ratio=format_ratio, watermark=watermark,
-                                        scene_words=scene_words, tone=tone, fps=fps,
-                                        res_scale=res_scale, frame_ext=frame_ext,
-                                        progress_callback=progress_callback,
-                                        out_dir_override=out_dir_override,
-                                        out_filename_override=out_filename_override,
-                                    )
+                                    _pending_self_heal = _healed_scene
+                                    break
                         except Exception as _sh_exc:
                             print(f"[EngineJS Self-Heal] skipped ({_sh_exc})")
             fpath = (
@@ -2518,7 +2513,8 @@ def render_web_generative_frames(
                         raise
                     print(f"[WebGen WARN] progress_callback ignored: {_cb_exc}")
 
-        return frame_paths
+        if _pending_self_heal is None:
+            return frame_paths
     except Exception as _wge_exc:
         print(f"[WebGen ERROR] Scene {scene_idx} failed: {type(_wge_exc).__name__}: {_wge_exc}")
         return None
@@ -2538,3 +2534,13 @@ def render_web_generative_frames(
                 playwright.stop()
         except Exception:
             pass
+    if _pending_self_heal is not None:
+        return render_web_generative_frames(
+            _pending_self_heal, scene_idx, total_scenes=total_scenes,
+            format_ratio=format_ratio, watermark=watermark,
+            scene_words=scene_words, tone=tone, fps=fps,
+            res_scale=res_scale, frame_ext=frame_ext,
+            progress_callback=progress_callback,
+            out_dir_override=out_dir_override,
+            out_filename_override=out_filename_override,
+        )

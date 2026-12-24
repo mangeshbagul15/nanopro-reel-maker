@@ -2138,6 +2138,20 @@ with st.sidebar:
     if _infra_tags:
         st.caption("Secrets Active: " + " · ".join(_infra_tags))
 
+    # Explicit Visual Dimension selector (default: 2.5D — ZERO unintended Blender 3D leaks!)
+    _VDIM_OPTIONS = {
+        "2.5d": "✨ 2.5D Kinetic UI & Glass (Recommended · Zero Blender 3D)",
+        "2d": "📐 2D Flat Motion Graphics (Vector / Charts / Code · Zero 3D)",
+        "3d": "🧊 3D Hybrid / Blender 5.3 EEVEE (Local Cinema)",
+    }
+    _active_vdim = st.selectbox(
+        "🎨 Visual Dimension",
+        list(_VDIM_OPTIONS.keys()),
+        index=0,
+        format_func=lambda k: _VDIM_OPTIONS[k],
+        key="np_visual_dimension",
+        help="2D/2.5D मध्ये Blender 3D आणि Three/Babylon 3D पूर्णपणे OFF राहतात — फक्त crisp vector, charts, code IDE, terminals & glass UI बनतात. खरे 3D फक्त '3D Hybrid / Blender' निवडल्यावरच चालू होईल.",
+    )
     # Dynamic live Blender 3D connection check (probes blender.exe --version, never hardcoded)
     from core.blender_engine import detect_blender as _np_detect_blender
     _bl_info = _np_detect_blender(force_refresh=bool(st.session_state.pop("_np_recheck_blender", False)))
@@ -2147,43 +2161,48 @@ with st.sidebar:
         st.markdown(
             '<div style="display:inline-block;font-size:11.5px;font-weight:700;padding:3px 10px;'
             'border-radius:20px;margin:2px 0 4px;'
-            f'background:{"#0e3b2e" if _bl_connected else "#3a1518"};'
-            f'color:{"#34D399" if _bl_connected else "#F87171"};'
-            f'border:1px solid {"#1f6b52" if _bl_connected else "#7a2b2f"}">'
-            f'🧊 Blender: {"Connected · v" + str(_bl_info.get("version")) if _bl_connected else "Not Detected"}</div>',
+            f'background:{"#0e3b2e" if (_bl_connected and _active_vdim == "3d") else ("#172554" if _active_vdim != "3d" else "#3a1518")};'
+            f'color:{"#34D399" if (_bl_connected and _active_vdim == "3d") else ("#93C5FD" if _active_vdim != "3d" else "#F87171")};'
+            f'border:1px solid {"#1f6b52" if (_bl_connected and _active_vdim == "3d") else ("#1d4ed8" if _active_vdim != "3d" else "#7a2b2f")}">'
+            f'{"✅ " + _active_vdim.upper() + " Mode · Zero 3D/Blender Active" if _active_vdim != "3d" else ("🧊 Blender: Connected · v" + str(_bl_info.get("version")) if _bl_connected else "🧊 Blender: Not Detected")}</div>',
             unsafe_allow_html=True,
         )
     with _bl_c2:
         if st.button("🔄", key="np_blender_recheck_btn", help="Re-check local Blender executable live"):
             st.session_state["_np_recheck_blender"] = True
             st.rerun()
-    if _bl_connected:
-        st.caption(f"Engine: `{_bl_info.get('engine')}` · `{Path(str(_bl_info.get('path'))).name}`")
-    use_blender_3d = st.toggle(
-        "🧊 Use Blender 3D Engine (Local)",
-        value=_bl_connected,
-        disabled=not _bl_connected,
-        key="np_use_blender_3d",
-        help="When ON & Blender is connected locally, scenes render real 3D EEVEE frames using each scene's AI-authored bpy code.",
-    )
-    _BL_MODE_OPTIONS = {
-        "heavy": "🔥 Heavy Blender 3D (~75% Scenes — Recommended Local)",
-        "full": "🧊 Full 100% Blender Cinema (All Scenes 3D)",
-        "balanced": "⚖️ Balanced Mix (~3 Scenes 3D)",
-    }
-    _bl_mode_sel = st.selectbox(
-        "Blender 3D Usage Mode",
-        list(_BL_MODE_OPTIONS.keys()),
-        index=0,
-        format_func=lambda k: _BL_MODE_OPTIONS[k],
-        disabled=not (use_blender_3d and _bl_connected),
-        key="np_blender_usage_mode",
-        help="Heavy (75%): फक्त SQL/Code आणि खरे numeric charts Playwright वर, बाकी सर्व Blender 3D! Full (100%): प्रत्येक scene Blender 5.3 EEVEE मध्येच.",
-    )
-    if use_blender_3d and _bl_connected:
-        _est = {"heavy": "~3–4.5 min", "full": "~4–7 min", "balanced": "~1.5–2.5 min"}.get(_bl_mode_sel, "~3 min")
-        st.caption(f"Est. local render: `{_est}` · AI-authored Blender 5.3 EEVEE")
-    _active_bl_mode = str(_bl_mode_sel or "heavy") if (use_blender_3d and _bl_connected) else "off"
+    if _active_vdim == "3d":
+        if _bl_connected:
+            st.caption(f"Engine: `{_bl_info.get('engine')}` · `{Path(str(_bl_info.get('path'))).name}`")
+        use_blender_3d = st.toggle(
+            "🧊 Use Blender 3D Engine (Local)",
+            value=_bl_connected,
+            disabled=not _bl_connected,
+            key="np_use_blender_3d",
+            help="When ON & Blender is connected locally, scenes render real 3D EEVEE frames.",
+        )
+        _BL_MODE_OPTIONS = {
+            "heavy": "🔥 Heavy Blender 3D (~75% Scenes — Recommended Local)",
+            "full": "🧊 Full 100% Blender Cinema (All Scenes 3D)",
+            "balanced": "⚖️ Balanced Mix (~3 Scenes 3D)",
+        }
+        _bl_mode_sel = st.selectbox(
+            "Blender 3D Usage Mode",
+            list(_BL_MODE_OPTIONS.keys()),
+            index=0,
+            format_func=lambda k: _BL_MODE_OPTIONS[k],
+            disabled=not (use_blender_3d and _bl_connected),
+            key="np_blender_usage_mode",
+            help="Heavy (75%): फक्त SQL/Code आणि खरे numeric charts Playwright वर, बाकी सर्व Blender 3D! Full (100%): प्रत्येक scene Blender 5.3 EEVEE मध्येच.",
+        )
+        if use_blender_3d and _bl_connected:
+            _est = {"heavy": "~3–4.5 min", "full": "~4–7 min", "balanced": "~1.5–2.5 min"}.get(_bl_mode_sel, "~3 min")
+            st.caption(f"Est. local render: `{_est}` · AI-authored Blender 5.3 EEVEE")
+        _active_bl_mode = str(_bl_mode_sel or "heavy") if (use_blender_3d and _bl_connected) else "off"
+    else:
+        use_blender_3d = False
+        _active_bl_mode = "off"
+        st.caption(f"Pure {_active_vdim.upper()} active — `blender_py`, `three`, `babylon`, `r3f`, `zdog` hard-blocked.")
 
     def _apply_hook_preset() -> None:
         sel = str(st.session_state.get("np_hook_preset") or "")
@@ -2454,11 +2473,14 @@ with st.sidebar:
             runtime_gemini or runtime_groq or runtime_claude or runtime_claude_1 or runtime_openrouter or runtime_mistral
         )
         auto_gen_clay = st.toggle(
-            "✨ Auto-Generate Missing 3D Sprite (Gemini)",
-            value=has_ai_keys,
-            help="Reuses matching sprites from assets/clay_3d first; generates & saves max 1 missing 3D sprite per reel to manifests + Cloudflare R2.",
+            "✨ Legacy: Auto-Generate Static 3D PNG Sprite",
+            value=False,
+            disabled=(_active_vdim != "3d"),
+            help="OFF by default (zero static raster images inside videos!). Only active in 3D mode if manually turned ON.",
             key="np_auto_gen_clay",
         )
+        if _active_vdim != "3d":
+            auto_gen_clay = False
         auto_vary_cards = st.toggle(
             "🎲 Auto-Rotate Cards & Style Every Run",
             value=True,
@@ -2625,6 +2647,9 @@ def _blueprint_stale_reason(tl: Optional[Dict[str, Any]], topic_val: str, dur_va
     tl_dur = _timeline_dur_mode(tl)
     if tl_dur and tl_dur != str(dur_val or "auto").strip().lower():
         return "duration_changed"
+    tl_vdim = str(tl.get("visual_dimension") or (tl.get("meta_director") or {}).get("visual_dimension") or "").strip().lower()
+    if tl_vdim and tl_vdim != str(_active_vdim or "2.5d").strip().lower():
+        return "visual_dimension_changed"
     tl_notes = str(tl.get("director_notes") or "").strip()
     if tl_notes != notes_val.strip():
         return "notes_changed"
@@ -2900,27 +2925,31 @@ def _start_async_render(
                         "mode": viral_mode,
                         "platform": viral_platform,
                         "comment": viral_comment,
-                        "auto_generate_3d": bool(auto_gen_clay),
+                        "auto_generate_3d": bool(auto_gen_clay and _active_vdim == "3d"),
                         "visual_emphasis": visual_emphasis,
                         "public_hero_cards": bool(public_sources),
                         "repository_source": repository_value,
                         "html25d_mode": "html25d",
                         "html25d_engine_mode": "all",
-                        "use_blender_3d": bool(use_blender_value),
-                        "blender_mode": str(blender_mode_value if use_blender_value else "off"),
+                        "visual_dimension": _active_vdim,
+                        "use_blender_3d": bool(use_blender_value and _active_vdim == "3d"),
+                        "blender_mode": str(blender_mode_value if (use_blender_value and _active_vdim == "3d") else "off"),
                     },
                     variation_run=None if auto_vary else 0,
                     speech_rate_pct=int(voice_rate_value or 0),
                 )
-            # Keep Preview and Final MP4 100% identical: stamp advance_50 + live Blender toggle onto timeline.
-            _bl_toggle_on = bool(use_blender_value)
+            # Keep Preview and Final MP4 100% identical: stamp advance_50 + live dimension/Blender toggle onto timeline.
+            _bl_toggle_on = bool(use_blender_value and _active_vdim == "3d")
             _bl_mode_val = str(blender_mode_value if _bl_toggle_on else "off")
             timeline.setdefault("meta_director", {})["studio_renderer_mode"] = "advance_50"
+            timeline.setdefault("meta_director", {})["visual_dimension"] = _active_vdim
             timeline.setdefault("meta_director", {})["use_blender_3d"] = _bl_toggle_on
             timeline.setdefault("meta_director", {})["blender_mode"] = _bl_mode_val
             timeline["studio_renderer_mode"] = "advance_50"
+            timeline["visual_dimension"] = _active_vdim
             timeline["use_blender_3d"] = _bl_toggle_on
             timeline["blender_mode"] = _bl_mode_val
+            timeline["enable_raster_zoom"] = False
             for _rsc in timeline.get("scenes") or []:
                 if isinstance(_rsc, dict):
                     _rsc["studio_renderer_mode"] = "advance_50"
@@ -3181,31 +3210,44 @@ if generate_clicked or _need_auto_refresh or reroll_requested or html25d_pending
                     "mode": viral_mode,
                     "platform": viral_platform,
                     "comment": viral_comment,
-                    "auto_generate_3d": bool(auto_gen_clay),
+                    "auto_generate_3d": bool(auto_gen_clay and _active_vdim == "3d"),
                     "visual_emphasis": visual_emphasis,
                     "public_hero_cards": bool(public_hero_cards),
                     "repository_source": repository_source,
                     "repository_sources": repository_sources,
                     "html25d_mode": "html25d",
                     "html25d_engine_mode": "all",
-                    "use_blender_3d": bool(use_blender_3d and _bl_connected),
+                    "visual_dimension": _active_vdim,
+                    "use_blender_3d": bool(use_blender_3d and _bl_connected and _active_vdim == "3d"),
                     "blender_mode": _active_bl_mode,
                 },
                 variation_run=None if (auto_vary_cards or reroll_requested or html25d_pending) else 0,
                 speech_rate_pct=int(voice_rate_pct or 0),
             )
             _target_mode = "advance_50"
+            _eff_bl_flag = bool(use_blender_3d and _bl_connected and _active_vdim == "3d")
             tl.setdefault("meta_director", {})["studio_renderer_mode"] = _target_mode
-            tl.setdefault("meta_director", {})["use_blender_3d"] = bool(use_blender_3d and _bl_connected)
+            tl.setdefault("meta_director", {})["visual_dimension"] = _active_vdim
+            tl.setdefault("meta_director", {})["use_blender_3d"] = _eff_bl_flag
             tl.setdefault("meta_director", {})["blender_mode"] = _active_bl_mode
             tl["studio_renderer_mode"] = _target_mode
-            tl["use_blender_3d"] = bool(use_blender_3d and _bl_connected)
+            tl["visual_dimension"] = _active_vdim
+            tl["use_blender_3d"] = _eff_bl_flag
             tl["blender_mode"] = _active_bl_mode
+            tl["enable_raster_zoom"] = False
+            if not _eff_bl_flag:
+                from core.html25d_engines import scrub_3d_from_scenes as _gen_scrub_3d
+                _gen_scrub_3d(tl.get("scenes") or [])
             for _tsc in tl.get("scenes") or []:
                 _tsc["studio_renderer_mode"] = _target_mode
                 _tsc.setdefault("visual_data", {})["studio_renderer_mode"] = _target_mode
-                _tsc["host_blender_enabled"] = bool(use_blender_3d and _bl_connected)
+                _tsc["host_blender_enabled"] = _eff_bl_flag
                 _tsc["topic"] = topic.strip()
+            # Fresh blueprint -> wipe ALL stale preview images & per-scene preview caches!
+            from core.director_cut_sync import purge_scene_preview_files as _bp_purge_pv
+            _bp_purge_pv(OUTPUT_DIR / "single_previews")
+            for _pvk in ("np_dir_pv_path", "np_dir_pv_lbl", "np_dir_pv_map", "np_single_pv_path", "np_single_pv_lbl", "np_single_pv_map", "np_all_pv_sheet"):
+                st.session_state.pop(_pvk, None)
             tl["storyboard"] = scene_storyboard(tl)
             clay_st = str((tl.get("assets") or {}).get("clay_3d_status") or "")
             if clay_st == "generated":
@@ -3351,15 +3393,15 @@ with center:
         f'<span class="np-chip">{total_duration:.1f}s</span>'
         f'{_var_chip}'
         f'<span class="np-chip">{res_label}</span>'
-        + f'<span class="np-chip" style="background:rgba(56,189,248,0.15);border-color:rgba(56,189,248,0.4);color:#38bdf8">⚡ Advance 50 Engines{" + Blender 5.3" if (use_blender_3d and _bl_connected) else ""}</span>' 
+        + f'<span class="np-chip" style="background:rgba(56,189,248,0.15);border-color:rgba(56,189,248,0.4);color:#38bdf8">{_active_vdim.upper()} · Advance Engines{" + Blender 5.3" if (use_blender_3d and _bl_connected and _active_vdim == "3d") else " (Zero 3D)"}</span>' 
         + f'<span class="np-chip ok"><i></i>FFmpeg Render Ready</span>'
         f'<span class="np-chip">Manifest: {manifest.get("total_indexed", len(manifest.get("assets", [])))} Assets</span>'
         f'</div></div>',
         unsafe_allow_html=True,
     )
 
-    tab_story, tab_voice, tab_director, tab_engines, tab_viral, tab_monitor, tab_json, tab_assets, tab_queue = st.tabs(
-        ["▤ AI Storyboard", "🎙️ Voice & Karaoke Script", "🎬 Director Cut / Visual Script", "⚡ Engines & Code (50)", "🚀 Viral Toolkit", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
+    tab_story, tab_voice, tab_director, tab_prompts, tab_engines, tab_viral, tab_monitor, tab_json, tab_assets, tab_queue = st.tabs(
+        ["▤ AI Storyboard", "🎙️ Voice & Karaoke Script", "🎬 Director Cut / Visual Script", "🔍 AI Prompt Inspector", "⚡ Engines & Code (50)", "🚀 Viral Toolkit", "◉ Monitor", "{ } JSON Editor", "◍ Asset Mapper", "≡ Render Queue"]
     )
 
     with tab_story:
@@ -3441,14 +3483,18 @@ with center:
                             _pv_vd = dict(_pv_sc.get("visual_data") or {})
                             _pv_hcd = dict(_pv_sc.get("html_card_data") or {})
                             _pv_active = list(_pv_hcd.get("active_engines") or _pv_vd.get("active_engines") or [])
-                            _pv_bl = bool(_active_bl_flag and (_pv_hcd.get("use_blender_3d") or _pv_vd.get("use_blender_3d") or _pv_sc.get("use_blender_3d") or ("blender_py" in _pv_active)))
+                            _pv_bl = bool(_active_bl_flag and _active_vdim == "3d" and (_pv_hcd.get("use_blender_3d") or _pv_vd.get("use_blender_3d") or _pv_sc.get("use_blender_3d") or ("blender_py" in _pv_active)))
                             _pv_sc["studio_renderer_mode"] = "advance_50"
-                            _pv_sc["host_blender_enabled"] = _active_bl_flag
+                            _pv_sc["host_blender_enabled"] = bool(_active_bl_flag and _active_vdim == "3d")
                             _pv_vd["studio_renderer_mode"] = "advance_50"
                             _pv_sc["visual_data"] = _pv_vd
                             _pv_sc["html_card_data"] = _pv_hcd
-                            # Match the EXACT resolution scale used by the Final MP4 Render target!
-                            _pv_scale = max(0.5, min(1.0, float(out_w) / 1080.0))
+                            _pv_scale = max(0.65, min(1.0, float(out_w) / 1080.0))
+                            _pv_rev = int(_pv_sc.get("director_cut_rev") or 0)
+                            _pv_ts = int(time.time() * 1000)
+                            from core.director_cut_sync import purge_scene_preview_files as _st_purge_pv, scene_preview_signature as _st_pv_sig
+                            _st_purge_pv(OUTPUT_DIR / "single_previews", scene_idx=_pv_idx)
+                            _pv_map = dict(st.session_state.get("np_single_pv_map") or {})
                             if _pv_bl and _bl_connected:
                                 from core.blender_engine import generate_local_blender_script, render_blender_preview_frame, _validate_blender_script
                                 _bl_script = str(_pv_hcd.get("blender_py") or _pv_vd.get("blender_py") or "").strip()
@@ -3459,15 +3505,14 @@ with center:
                                 _pv_res = render_blender_preview_frame(_bl_script, width=_bw, height=_bh, progress_p=0.50, samples=8)
                                 if not _pv_res.get("ok"):
                                     raise RuntimeError(_pv_res.get("error") or "Blender preview failed")
-                                _pv_dst = OUTPUT_DIR / "single_previews" / f"scene_{_pv_idx + 1:02d}_blender.jpg"
+                                _pv_dst = OUTPUT_DIR / "single_previews" / f"scene_{_pv_idx + 1:02d}_r{_pv_rev}_{_pv_ts}_blender.jpg"
                                 _pv_dst.parent.mkdir(parents=True, exist_ok=True)
                                 import shutil as _sh_pv
                                 _sh_pv.copy2(str(_pv_res["path"]), str(_pv_dst))
-                                st.session_state["np_single_pv_path"] = str(_pv_dst)
-                                st.session_state["np_single_pv_lbl"] = f"Scene {_pv_idx + 1} · Exact MP4 Match · Blender 5.3 EEVEE ({_bw}x{_bh})"
+                                _pv_map[str(_pv_idx)] = {"path": str(_pv_dst), "sig": _st_pv_sig(_pv_sc, _active_vdim), "lbl": f"Scene {_pv_idx + 1} · r{_pv_rev} · Blender 5.3 EEVEE ({_bw}x{_bh})"}
                             else:
                                 from core.web_generative_engine import render_web_generative_frames
-                                _pv_dst = OUTPUT_DIR / "single_previews" / f"scene_{_pv_idx + 1:02d}_adv.jpg"
+                                _pv_dst = OUTPUT_DIR / "single_previews" / f"scene_{_pv_idx + 1:02d}_r{_pv_rev}_{_pv_ts}_adv.jpg"
                                 _pv_dst.parent.mkdir(parents=True, exist_ok=True)
                                 _pv_frames = render_web_generative_frames(
                                     _pv_sc, _pv_idx + 1, len(_pv_scenes), "9:16",
@@ -3477,13 +3522,20 @@ with center:
                                 )
                                 if not _pv_frames:
                                     raise RuntimeError("Playwright Advance Engine preview returned no frame")
-                                st.session_state["np_single_pv_path"] = str(_pv_frames[0])
-                                st.session_state["np_single_pv_lbl"] = f"Scene {_pv_idx + 1} · Exact MP4 Match · {', '.join(_pv_active) or 'advance_50'} ({int(round(1080*_pv_scale))}x{int(round(1920*_pv_scale))})"
+                                _pv_map[str(_pv_idx)] = {"path": str(_pv_frames[0]), "sig": _st_pv_sig(_pv_sc, _active_vdim), "lbl": f"Scene {_pv_idx + 1} · r{_pv_rev} · {_active_vdim.upper()} · {', '.join(_pv_active) or 'advance_50'} ({int(round(1080*_pv_scale))}x{int(round(1920*_pv_scale))})"}
+                            st.session_state["np_single_pv_map"] = _pv_map
                         except Exception as _pv_exc:
                             st.error(f"Preview failed: {_pv_exc}")
-                _pv_saved = str(st.session_state.get("np_single_pv_path") or "")
+                _pv_entry = (st.session_state.get("np_single_pv_map") or {}).get(str(_pv_idx)) or {}
+                _pv_saved = str(_pv_entry.get("path") or "")
                 if _pv_saved and Path(_pv_saved).exists():
-                    st.image(_pv_saved, caption=str(st.session_state.get("np_single_pv_lbl") or ""), width=300)
+                    from core.director_cut_sync import scene_preview_signature as _st_pv_sig2
+                    _cur_s_sig = _st_pv_sig2(_pv_scenes[_pv_idx], _active_vdim)
+                    if _pv_entry.get("sig") == _cur_s_sig:
+                        st.caption(f"✅ Up to date · {_pv_entry.get('lbl', '')}")
+                    else:
+                        st.warning(f"⚠️ Stale preview — Scene {_pv_idx + 1} edited after capture. Click **📸 Preview Frame** to refresh.")
+                    st.image(Path(_pv_saved).read_bytes(), caption=str(_pv_entry.get("lbl") or ""), width=300)
         st.markdown(timeline_html(rows), unsafe_allow_html=True)
         _tl_scenes = (timeline or {}).get("scenes") if isinstance(timeline, dict) else None
         if isinstance(_tl_scenes, list) and _tl_scenes:
@@ -3691,9 +3743,22 @@ with center:
                 _scene_ctx as _dc_sctx,
                 apply_auto_mix_routing as _dc_reroute,
                 author_active_engines_for_timeline as _dc_author_active,
+                author_scene_engines_batch as _dc_author_scene,
+                scrub_3d_from_scenes as _dc_scrub_3d,
+            )
+            from core.director_cut_sync import (
+                apply_director_cut_edits as _dc_apply_edits,
+                purge_scene_preview_files as _dc_purge_pv,
+                scene_preview_signature as _dc_pv_sig,
             )
             from core.new_nanopro_flow import _llm_complete_raw_json as _dc_llm
-            _d_bl_host = bool(use_blender_3d and _bl_connected)
+            _d_bl_host = bool(use_blender_3d and _bl_connected and _active_vdim == "3d")
+            # Auto-scrub stale Blender/3D flags whenever user switches left panel to 2D/2.5D!
+            if not _d_bl_host and any(bool(_xs.get("use_blender_3d") or (_xs.get("visual_data") or {}).get("use_blender_3d")) for _xs in _d_scenes):
+                _dc_scrub_3d(_d_scenes)
+                timeline["use_blender_3d"] = False
+                timeline["visual_dimension"] = _active_vdim
+                st.session_state.timeline = timeline
             _d_hook_data = ((_d_scenes[0].get("visual_data") or {}).get("ai_hook_scorer") or {}) if _d_scenes else {}
             if isinstance(_d_hook_data, dict) and (_d_hook_data.get("options") or []):
                 with st.expander("🎣 AI Hook Scorer (Top 3 Viral 3s Openers — Retention Ranked)", expanded=False):
@@ -3727,13 +3792,18 @@ with center:
                 + '</div>',
                 unsafe_allow_html=True,
             )
-            _dc_btn1, _dc_btn2 = st.columns(2)
+            _dc_btn1, _dc_btn2, _dc_btn3 = st.columns([1.2, 1.2, 1.0])
             with _dc_btn1:
-                if st.button("🎲 Fresh Visual Mix (New Engines + AI Rewrite)", key="np_dir_fresh_mix_btn", use_container_width=True):
+                if st.button("🎲 Fresh Visual Mix (AI Rewrite)", key="np_dir_fresh_mix_btn", use_container_width=True):
                     _next_seed = int(st.session_state.get("_np_mix_seed") or 0) + 1
                     st.session_state["_np_mix_seed"] = _next_seed
                     _dc_topic = str(topic or timeline.get("topic") or "")
-                    _dc_reroute(_d_scenes, _dc_topic, blender_available=_d_bl_host, blender_mode=_active_bl_mode, max_blender_scenes=3, variation_seed=_next_seed)
+                    _dc_reroute(
+                        _d_scenes, _dc_topic,
+                        blender_available=_d_bl_host, blender_mode=_active_bl_mode,
+                        max_blender_scenes=3, variation_seed=_next_seed,
+                        visual_dimension=_active_vdim,
+                    )
                     try:
                         from core.ai_creator_suite import (
                             apply_emotional_mood_palette as _dc_mood,
@@ -3745,21 +3815,29 @@ with center:
                         _dc_topo(_d_scenes, _dc_topic, variation_seed=_next_seed)
                     except Exception:
                         pass
-                    with st.spinner(f"Route-First ({_active_bl_mode}): AI writing fresh custom visuals..."):
+                    with st.spinner(f"Route-First ({_active_vdim.upper()} / {_active_bl_mode}): AI writing fresh custom visuals..."):
                         _dc_sum = _dc_author_active(
                             _d_scenes, _dc_topic, llm_complete_fn=_dc_llm,
                             notes=str(st.session_state.get(_notes_key()) or ""),
-                            settings_ctx={"variation_seed": _next_seed, "blender_mode": _active_bl_mode},
+                            settings_ctx={"variation_seed": _next_seed, "blender_mode": _active_bl_mode, "visual_dimension": _active_vdim},
                             blender_available=_d_bl_host, blender_mode=_active_bl_mode, overwrite_ai=True,
                         )
+                    _dc_purge_pv(OUTPUT_DIR / "single_previews")
+                    for _pvk in ("np_dir_pv_path", "np_dir_pv_lbl", "np_dir_pv_map", "np_single_pv_map", "np_single_pv_path"):
+                        st.session_state.pop(_pvk, None)
+                    for _si_r, _sc_r in enumerate(_d_scenes):
+                        _sc_r["director_cut_rev"] = int(_sc_r.get("director_cut_rev") or 0) + 1
                     timeline["scenes"] = _d_scenes
+                    timeline["visual_dimension"] = _active_vdim
                     timeline["blender_mode"] = _active_bl_mode
+                    timeline["use_blender_3d"] = _d_bl_host
                     st.session_state.timeline = timeline
-                    save_studio_checkpoint(topic.strip(), timeline, st.session_state.get("result"), st.session_state.logs)
-                    st.toast(f"Fresh Mix #{_next_seed} ({_active_bl_mode}): {_dc_sum['ai_count']}/{_dc_sum['total']} AI-Authored!", icon="🎲")
+                    st.session_state.result = None
+                    save_studio_checkpoint(topic.strip(), timeline, None, st.session_state.logs)
+                    st.toast(f"Fresh Mix #{_next_seed} ({_active_vdim.upper()}): {_dc_sum['ai_count']}/{_dc_sum['total']} AI-Authored!", icon="🎲")
                     st.rerun()
             with _dc_btn2:
-                if st.button("✨ Re-Author Active Engines with AI", key="np_dir_reauthor_ai_btn", use_container_width=True, type="primary"):
+                if st.button("✨ Re-Author Active Engines", key="np_dir_reauthor_ai_btn", use_container_width=True, type="primary"):
                     _dc_topic = str(topic or timeline.get("topic") or "")
                     _prog_bar = st.progress(0.0, text="AI writing bespoke scene code...")
                     def _on_dc_prog(cur: int, tot: int, msg: str) -> None:
@@ -3767,15 +3845,36 @@ with center:
                     _dc_sum = _dc_author_active(
                         _d_scenes, _dc_topic, llm_complete_fn=_dc_llm,
                         notes=str(st.session_state.get(_notes_key()) or ""),
-                        settings_ctx={"blender_mode": _active_bl_mode},
+                        settings_ctx={"blender_mode": _active_bl_mode, "visual_dimension": _active_vdim},
                         blender_available=_d_bl_host, blender_mode=_active_bl_mode, overwrite_ai=True,
                         progress_cb=_on_dc_prog,
                     )
                     _prog_bar.empty()
+                    _dc_purge_pv(OUTPUT_DIR / "single_previews")
+                    for _pvk in ("np_dir_pv_path", "np_dir_pv_lbl", "np_dir_pv_map", "np_single_pv_map", "np_single_pv_path"):
+                        st.session_state.pop(_pvk, None)
+                    for _sc_r in _d_scenes:
+                        _sc_r["director_cut_rev"] = int(_sc_r.get("director_cut_rev") or 0) + 1
                     timeline["scenes"] = _d_scenes
+                    timeline["visual_dimension"] = _active_vdim
                     st.session_state.timeline = timeline
-                    save_studio_checkpoint(topic.strip(), timeline, st.session_state.get("result"), st.session_state.logs)
+                    st.session_state.result = None
+                    save_studio_checkpoint(topic.strip(), timeline, None, st.session_state.logs)
                     st.toast(f"Re-Authored: {_dc_sum['ai_count']}/{_dc_sum['total']} AI-Authored, {_dc_sum['fallback_count']} Template Fallback", icon="✨")
+                    st.rerun()
+            with _dc_btn3:
+                if st.button("🧹 Clear Cache & 3D", key="np_dir_clear_cache_btn", use_container_width=True, help="Delete ALL cached preview frames, clear old editor keys, and purge stale Blender/3D state if not in 3D mode."):
+                    _rm_cnt = _dc_purge_pv(OUTPUT_DIR / "single_previews")
+                    _sc_cnt = _dc_scrub_3d(_d_scenes) if _active_vdim != "3d" else 0
+                    for _k_del in [k for k in list(st.session_state.keys()) if k.startswith(("np_dir_pv", "np_single_pv", "np_adv_code_", "np_html25d_"))]:
+                        st.session_state.pop(_k_del, None)
+                    st.session_state.result = None
+                    timeline["scenes"] = _d_scenes
+                    timeline["visual_dimension"] = _active_vdim
+                    timeline["use_blender_3d"] = _d_bl_host
+                    st.session_state.timeline = timeline
+                    save_studio_checkpoint(topic.strip(), timeline, None, st.session_state.logs)
+                    st.toast(f"Cleared {_rm_cnt} preview file(s) & scrubbed {_sc_cnt} stale 3D scene(s)!", icon="🧹")
                     st.rerun()
 
             _d_blocks: List[str] = []
@@ -3933,36 +4032,93 @@ with center:
                     f"DIRECTOR CUT: {_saved_dc}"
                 )
             _dir_full_txt = "\n\n".join(_d_blocks)
-            _d_sig = f"{len(_d_scenes)}_{hashlib.sha1(_dir_full_txt.encode('utf-8')).hexdigest()[:10]}"
+            _d_rev_sum = sum(int(_xs.get("director_cut_rev") or 0) for _xs in _d_scenes)
+            _d_sig = f"{len(_d_scenes)}_{_d_rev_sum}_{hashlib.sha1(_dir_full_txt.encode('utf-8')).hexdigest()[:10]}"
             _edited_dir_txt = st.text_area(
-                "Complete Scene-by-Scene Director Cut / Visual Script (Editable)",
+                "Complete Scene-by-Scene Director Cut / Visual Script (Editable — Title, Boxes, Palette, Engine, Topology & DIRECTOR CUT)",
                 value=_dir_full_txt,
                 height=440,
                 key=f"np_dir_full_ta_{_d_sig}",
-                help="प्रत्येक scene ची 'DIRECTOR CUT:' ओळ थेट edit करू शकता आणि खाली लगेच preview पाहू शकता.",
+                help="तुम्ही 'ON-SCREEN ELEMENTS:', 'COLOR PALETTE:', 'ENGINE & CAMERA:', 'TOPOLOGY & FX:', आणि 'DIRECTOR CUT:' थेट edit करून Apply दाबल्यावर जुनी cache/code साफ होऊन बदललेल्या scenes चा नवीन AI code तयार होईल.",
+            )
+            _reauthor_on_apply = st.toggle(
+                "🤖 Re-generate changed scene code with AI on Apply (recommended — guarantees preview matches edits!)",
+                value=True,
+                key="np_dir_reauthor_on_apply",
             )
             if st.button("💾 Apply Visual Script / Director Cut", type="primary", use_container_width=True, key="np_apply_dir_script_btn"):
-                _d_upd = 0
-                for _dblk in re.split(r"(?=\[D\d+\s*\|)", str(_edited_dir_txt or "").strip()):
-                    _dm_h = re.match(r"^\[D(\d+)\s*\|", _dblk.strip())
-                    _dm_c = re.search(r"DIRECTOR CUT:\s*(.+)$", _dblk.strip(), flags=re.MULTILINE)
-                    if _dm_h and _dm_c:
-                        _di_u = int(_dm_h.group(1)) - 1
-                        if 0 <= _di_u < len(_d_scenes):
-                            _dline = _dm_c.group(1).strip()
-                            _d_scenes[_di_u].setdefault("visual_data", {})["director_cut"] = _dline
-                            _d_scenes[_di_u].setdefault("visual_data", {})["semantic_visual_brief"] = _dline
-                            _d_upd += 1
-                if _d_upd:
+                _apply_res = _dc_apply_edits(
+                    _d_scenes,
+                    _edited_dir_txt,
+                    visual_dimension=_active_vdim,
+                    blender_connected=bool(_bl_connected),
+                    preview_dir=OUTPUT_DIR / "single_previews",
+                )
+                _upd_idxs = list(_apply_res.get("updated_indices") or [])
+                if _apply_res.get("blocked_3d_notes"):
+                    st.warning("3D blocked in " + _active_vdim.upper() + " mode: " + "; ".join(_apply_res["blocked_3d_notes"]))
+                if _upd_idxs:
+                    # Purge stale in-memory previews & editor caches for every modified scene
+                    _d_pv_map_old = dict(st.session_state.get("np_dir_pv_map") or {})
+                    _s_pv_map_old = dict(st.session_state.get("np_single_pv_map") or {})
+                    for _ui in _upd_idxs:
+                        _d_pv_map_old.pop(str(_ui), None)
+                        _s_pv_map_old.pop(str(_ui), None)
+                    st.session_state["np_dir_pv_map"] = _d_pv_map_old
+                    st.session_state["np_single_pv_map"] = _s_pv_map_old
+                    for _k_clr in [k for k in list(st.session_state.keys()) if k.startswith(("np_adv_code_", "np_html25d_"))]:
+                        st.session_state.pop(_k_clr, None)
+                    st.session_state.result = None
+
+                    # Re-author changed scene code with AI immediately so Preview reflects edits!
+                    _ai_ok_list: List[str] = []
+                    _ai_fail_list: List[str] = []
+                    if _reauthor_on_apply:
+                        _dc_topic_a = str(topic or timeline.get("topic") or "")
+                        with st.spinner(f"Re-authoring {len(_upd_idxs)} edited scene(s) with AI ({', '.join(f'S{i+1}' for i in _upd_idxs)})..."):
+                            for _ui in _upd_idxs:
+                                _usc = _d_scenes[_ui]
+                                _uvd = _usc.setdefault("visual_data", {})
+                                _uhcd = _usc.setdefault("html_card_data", {})
+                                _uact = list(_uhcd.get("active_engines") or _uvd.get("active_engines") or [])
+                                _ubl = bool(_d_bl_host and (_uhcd.get("use_blender_3d") or _uvd.get("use_blender_3d") or _usc.get("use_blender_3d") or ("blender_py" in _uact)))
+                                _uek = "blender_py" if _ubl else (str(_uact[0]).lower() if _uact else "mermaid")
+                                if _uek == "blender_py":
+                                    from core.blender_engine import author_blender_script as _ab_apply
+                                    _, _asrc = _ab_apply(
+                                        _usc, _dc_topic_a,
+                                        notes=str(st.session_state.get(_notes_key()) or ""),
+                                        settings_ctx={"director_cut": str(_uvd.get("director_cut") or "")[:360], "blender_layout": str(_usc.get("blender_layout") or ""), "blender_camera": str(_usc.get("blender_camera") or ""), "visual_dimension": _active_vdim},
+                                        llm_complete_fn=_dc_llm, idx=_ui, allow_local_fallback=False,
+                                    )
+                                    (_ai_ok_list if _asrc in {"ai", "ai_directed_3d"} else _ai_fail_list).append(f"S{_ui+1}[blender]")
+                                else:
+                                    _ares = _dc_author_scene(
+                                        _usc, _dc_topic_a, [_uek], _dc_llm, idx=_ui,
+                                        allow_local_fallback=False, strict_validation=True,
+                                        stage_tag=f"director_cut_reauthor:S{_ui+1}[{_uek}]",
+                                    )
+                                    (_ai_ok_list if _ares.get(_uek) == "ai" else _ai_fail_list).append(f"S{_ui+1}[{_uek}]")
+
                     timeline["scenes"] = _d_scenes
+                    timeline["visual_dimension"] = _active_vdim
+                    timeline["director_cut_rev"] = int(timeline.get("director_cut_rev") or 0) + 1
                     st.session_state.timeline = timeline
-                    save_studio_checkpoint(topic.strip(), timeline, st.session_state.get("result"), st.session_state.logs)
-                    st.toast(f"Saved Director Cut for {_d_upd} scenes!", icon="🎬")
+                    st.session_state["_user_edited_timeline"] = True
+                    save_studio_checkpoint(topic.strip(), timeline, None, st.session_state.logs)
+                    _msg = f"Applied edits to {', '.join(f'S{i+1}' for i in _upd_idxs)} · cache cleared"
+                    if _ai_ok_list:
+                        _msg += f" · AI re-authored: {', '.join(_ai_ok_list)}"
+                    if _ai_fail_list:
+                        st.warning(f"AI re-author failed for {', '.join(_ai_fail_list)} (check AI Prompt Inspector tab).")
+                    st.toast(_msg, icon="🎬")
                     st.rerun()
+                else:
+                    st.info("No changes detected in the Director Cut script.")
 
             st.markdown("---")
-            st.markdown("#### 📸 Live Scene Preview (इथेच तपासा — Exact 1:1 MP4 Match)")
-            _dp1, _dp2 = st.columns([2.4, 1.0])
+            st.markdown("#### 📸 Live Scene Preview (इथेच तपासा — Exact Fresh Bytes · Zero Browser Cache)")
+            _dp1, _dp2, _dp3 = st.columns([2.0, 1.0, 1.2])
             with _dp1:
                 _dp_idx = st.selectbox(
                     "Choose Scene to Preview with Director Cut",
@@ -3973,60 +4129,206 @@ with center:
             with _dp2:
                 st.write("")
                 _do_dpv = st.button("📸 Preview This Scene", use_container_width=True, key="np_dir_pv_btn")
+            with _dp3:
+                st.write("")
+                _do_all_pv = st.button(f"🖼️ Preview ALL ({len(_d_scenes)})", use_container_width=True, key="np_dir_all_pv_btn")
+
+            def _render_dir_preview_one(_ti: int) -> Dict[str, str]:
+                _tsc = dict(_d_scenes[_ti])
+                _tsc["topic"] = str(topic or timeline.get("topic") or "")
+                _tsc["_all_scenes"] = _d_scenes
+                _tvd = dict(_tsc.get("visual_data") or {})
+                _thcd = dict(_tsc.get("html_card_data") or {})
+                _tact = list(_thcd.get("active_engines") or _tvd.get("active_engines") or [])
+                _tbl = bool(_d_bl_host and _active_vdim == "3d" and (_thcd.get("use_blender_3d") or _tvd.get("use_blender_3d") or _tsc.get("use_blender_3d") or ("blender_py" in _tact)))
+                _tsc["studio_renderer_mode"] = "advance_50"
+                _tsc["host_blender_enabled"] = bool(_d_bl_host and _active_vdim == "3d")
+                _tvd["studio_renderer_mode"] = "advance_50"
+                _tsc["visual_data"] = _tvd
+                _tsc["html_card_data"] = _thcd
+                _tscale = max(0.65, min(1.0, float(out_w) / 1080.0))
+                _trev = int(_tsc.get("director_cut_rev") or 0)
+                _tts = int(time.time() * 1000)
+                _dc_purge_pv(OUTPUT_DIR / "single_previews", scene_idx=_ti)
+                if _tbl and _bl_connected:
+                    from core.blender_engine import generate_local_blender_script, render_blender_preview_frame, _validate_blender_script
+                    _bs = str(_thcd.get("blender_py") or _tvd.get("blender_py") or "").strip()
+                    if not _validate_blender_script(_bs):
+                        _bs = generate_local_blender_script(_tsc, topic=_tsc["topic"], idx=_ti)
+                    _bw, _bh = min(720, int(out_w)), min(1280, int(out_h))
+                    _bres = render_blender_preview_frame(_bs, width=_bw, height=_bh, progress_p=0.50, samples=8)
+                    if not _bres.get("ok"):
+                        raise RuntimeError(_bres.get("error") or "Blender preview failed")
+                    _tdst = OUTPUT_DIR / "single_previews" / f"dir_scene_{_ti + 1:02d}_r{_trev}_{_tts}_blender.jpg"
+                    _tdst.parent.mkdir(parents=True, exist_ok=True)
+                    import shutil as _sh_dp
+                    _sh_dp.copy2(str(_bres["path"]), str(_tdst))
+                    return {"path": str(_tdst), "sig": _dc_pv_sig(_tsc, _active_vdim), "lbl": f"S{_ti + 1} · r{_trev} · Blender 5.3 ({_bw}x{_bh})"}
+                else:
+                    from core.web_generative_engine import render_web_generative_frames
+                    _tdst = OUTPUT_DIR / "single_previews" / f"dir_scene_{_ti + 1:02d}_r{_trev}_{_tts}_{(_tact[0] if _tact else 'adv')}.jpg"
+                    _tdst.parent.mkdir(parents=True, exist_ok=True)
+                    _dfr = render_web_generative_frames(
+                        _tsc, _ti + 1, len(_d_scenes), "9:16",
+                        watermark="@MangeshDataAI", fps=1, res_scale=_tscale,
+                        frame_ext="jpg", out_dir_override=_tdst.parent,
+                        out_filename_override=_tdst.name,
+                    )
+                    if not _dfr:
+                        raise RuntimeError(f"Playwright preview returned no frame for S{_ti + 1}")
+                    return {"path": str(_dfr[0]), "sig": _dc_pv_sig(_tsc, _active_vdim), "lbl": f"S{_ti + 1} · r{_trev} · {_active_vdim.upper()} · {', '.join(_tact) or 'adv'}"}
+
             if _do_dpv:
-                with st.spinner(f"Rendering exact MP4-matched Scene {_dp_idx + 1} preview..."):
+                with st.spinner(f"Rendering fresh Scene {_dp_idx + 1} preview ({_active_vdim.upper()})..."):
                     try:
-                        _dp_sc = dict(_d_scenes[_dp_idx])
-                        _dp_sc["topic"] = str(topic or timeline.get("topic") or "")
-                        _dp_sc["_all_scenes"] = _d_scenes
-                        _dp_vd = dict(_dp_sc.get("visual_data") or {})
-                        _dp_hcd = dict(_dp_sc.get("html_card_data") or {})
-                        _dp_active = list(_dp_hcd.get("active_engines") or _dp_vd.get("active_engines") or [])
-                        _dp_bl = bool(_d_bl_host and (_dp_hcd.get("use_blender_3d") or _dp_vd.get("use_blender_3d") or _dp_sc.get("use_blender_3d") or ("blender_py" in _dp_active)))
-                        _dp_sc["studio_renderer_mode"] = "advance_50"
-                        _dp_sc["host_blender_enabled"] = _d_bl_host
-                        _dp_vd["studio_renderer_mode"] = "advance_50"
-                        _dp_sc["visual_data"] = _dp_vd
-                        _dp_sc["html_card_data"] = _dp_hcd
-                        _dp_scale = max(0.5, min(1.0, float(out_w) / 1080.0))
-                        if _dp_bl and _bl_connected:
-                            from core.blender_engine import generate_local_blender_script, render_blender_preview_frame, _validate_blender_script
-                            _bs = str(_dp_hcd.get("blender_py") or _dp_vd.get("blender_py") or "").strip()
-                            if not _validate_blender_script(_bs):
-                                _bs = generate_local_blender_script(_dp_sc, topic=_dp_sc["topic"], idx=_dp_idx)
-                            _bw, _bh = min(720, int(out_w)), min(1280, int(out_h))
-                            _bres = render_blender_preview_frame(_bs, width=_bw, height=_bh, progress_p=0.50, samples=8)
-                            if not _bres.get("ok"):
-                                raise RuntimeError(_bres.get("error") or "Blender preview failed")
-                            _dp_dst = OUTPUT_DIR / "single_previews" / f"dir_scene_{_dp_idx + 1:02d}_blender.jpg"
-                            _dp_dst.parent.mkdir(parents=True, exist_ok=True)
-                            import shutil as _sh_dp
-                            _sh_dp.copy2(str(_bres["path"]), str(_dp_dst))
-                            st.session_state["np_dir_pv_path"] = str(_dp_dst)
-                            st.session_state["np_dir_pv_lbl"] = f"Scene {_dp_idx + 1} · Exact MP4 Match · Blender 5.3 EEVEE ({_bw}x{_bh})"
-                        else:
-                            from core.web_generative_engine import render_web_generative_frames
-                            _dp_dst = OUTPUT_DIR / "single_previews" / f"dir_scene_{_dp_idx + 1:02d}_adv.jpg"
-                            _dp_dst.parent.mkdir(parents=True, exist_ok=True)
-                            _dfr = render_web_generative_frames(
-                                _dp_sc, _dp_idx + 1, len(_d_scenes), "9:16",
-                                watermark="@MangeshDataAI", fps=1, res_scale=_dp_scale,
-                                frame_ext="jpg", out_dir_override=_dp_dst.parent,
-                                out_filename_override=_dp_dst.name,
-                            )
-                            if not _dfr:
-                                raise RuntimeError("Playwright preview returned no frame")
-                            st.session_state["np_dir_pv_path"] = str(_dfr[0])
-                            st.session_state["np_dir_pv_lbl"] = f"Scene {_dp_idx + 1} · Exact MP4 Match · {', '.join(_dp_active) or 'advance_50'}"
+                        _m_cur = dict(st.session_state.get("np_dir_pv_map") or {})
+                        _m_cur[str(_dp_idx)] = _render_dir_preview_one(_dp_idx)
+                        st.session_state["np_dir_pv_map"] = _m_cur
                     except Exception as _dp_exc:
                         st.error(f"Preview failed: {_dp_exc}")
-            _dp_saved = str(st.session_state.get("np_dir_pv_path") or "")
+            if _do_all_pv:
+                _all_bar = st.progress(0.0, text="Rendering fresh previews for all scenes...")
+                _m_all = dict(st.session_state.get("np_dir_pv_map") or {})
+                for _ai in range(len(_d_scenes)):
+                    try:
+                        _m_all[str(_ai)] = _render_dir_preview_one(_ai)
+                    except Exception as _ap_exc:
+                        st.warning(f"S{_ai + 1} preview failed: {_ap_exc}")
+                    _all_bar.progress((_ai + 1) / max(1, len(_d_scenes)), text=f"Rendered S{_ai + 1}/{len(_d_scenes)}")
+                _all_bar.empty()
+                st.session_state["np_dir_pv_map"] = _m_all
+                st.toast(f"Rendered fresh previews for {len(_d_scenes)} scenes!", icon="🖼️")
+
+            _dp_map = st.session_state.get("np_dir_pv_map") or {}
+            _dp_entry = _dp_map.get(str(_dp_idx)) or {}
+            _dp_saved = str(_dp_entry.get("path") or "")
+            _cur_dp_sig = _dc_pv_sig(_d_scenes[_dp_idx], _active_vdim)
             if _dp_saved and Path(_dp_saved).exists():
                 _dpc1, _dpc2 = st.columns([1.0, 1.8])
                 with _dpc1:
-                    st.image(_dp_saved, caption=str(st.session_state.get("np_dir_pv_lbl") or ""), width=300)
+                    if _dp_entry.get("sig") == _cur_dp_sig:
+                        st.caption("✅ Fresh & synced with Director Cut")
+                    else:
+                        st.warning("⚠️ Stale preview — edited after capture! Click **📸 Preview This Scene**.")
+                    st.image(Path(_dp_saved).read_bytes(), caption=str(_dp_entry.get("lbl") or ""), width=300)
                 with _dpc2:
                     st.info(f"**Director Cut (Scene {_dp_idx + 1}):**\n\n{_d_blocks[_dp_idx]}")
+            else:
+                st.caption(f"Scene {_dp_idx + 1} साठी अजून preview नाही — **📸 Preview This Scene** किंवा **🖼️ Preview ALL ({len(_d_scenes)})** क्लिक करा.")
+
+            if len(_dp_map) >= 2:
+                with st.expander(f"🖼️ All Rendered Scene Previews ({len(_dp_map)}/{len(_d_scenes)})", expanded=True):
+                    _cols_pv = st.columns(3)
+                    for _gi in range(len(_d_scenes)):
+                        _ge = _dp_map.get(str(_gi)) or {}
+                        _gp = str(_ge.get("path") or "")
+                        if _gp and Path(_gp).exists():
+                            with _cols_pv[_gi % 3]:
+                                _is_fresh_g = (_ge.get("sig") == _dc_pv_sig(_d_scenes[_gi], _active_vdim))
+                                st.image(Path(_gp).read_bytes(), caption=f"{'✅' if _is_fresh_g else '⚠️ STALE'} {_ge.get('lbl','')}", use_container_width=True)
+
+    with tab_prompts:
+        st.markdown("### 🔍 AI Prompt Inspector (Gemini / Groq / Claude ला नक्की काय जातं?)")
+        st.caption("Left panel मधल्या सध्याच्या settings नुसार AI ला पाठवला जाणारा **खरा exact prompt** आणि आतापर्यंत झालेल्या **सर्व live API calls चा log** (exact prompt + raw response + provider/model + latency).")
+        from core.ai_prompt_log import clear_ai_prompt_log as _apl_clear, get_ai_prompt_log as _apl_get
+        from core.new_nanopro_flow import build_blueprint_prompt_text as _build_bp_txt
+        from core.intent_parser import parse_intent as _pi_parse
+
+        _prov_chain = []
+        if runtime_gemini: _prov_chain.append("Gemini")
+        if runtime_groq: _prov_chain.append("Groq")
+        if runtime_claude or runtime_claude_1: _prov_chain.append("Claude")
+        if runtime_openrouter: _prov_chain.append("OpenRouter")
+        if runtime_mistral: _prov_chain.append("Mistral")
+        st.markdown(
+            f'<div style="padding:8px 12px;border-radius:10px;background:rgba(15,23,42,0.85);'
+            f'border:1px solid rgba(56,189,248,0.35);font-size:12px;color:#e2e8f0;margin-bottom:10px;">'
+            f'<b>Active Provider Chain:</b> {" → ".join(_prov_chain) if _prov_chain else "⚠️ No API key configured"} &nbsp;|&nbsp; '
+            f'<b>Dimension:</b> {_active_vdim.upper()} &nbsp;|&nbsp; '
+            f'<b>Blender:</b> {"ON (" + _active_bl_mode + ")" if (use_blender_3d and _bl_connected and _active_vdim == "3d") else "OFF"} &nbsp;|&nbsp; '
+            f'<b>Static PNG Sprites:</b> {"ON" if (auto_gen_clay and _active_vdim == "3d") else "OFF (Zero Images)"}'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+        st.markdown("#### 📤 1. Live Outgoing Blueprint Prompt Preview (Current Settings → AI)")
+        _p_topic_in = str(topic or "").strip() or "(type a Topic in the left panel)"
+        _p_cnt_preview = 10 if dur_key in {"auto", "smooth", "standard"} else (8 if dur_key == "short" else 14)
+        _p_settings = {
+            "topic": _p_topic_in,
+            "duration_mode": dur_key,
+            "voice": chosen_voice,
+            "format_ratio": chosen_format,
+            "visual_dimension": _active_vdim,
+            "use_blender_3d": bool(use_blender_3d and _bl_connected and _active_vdim == "3d"),
+            "blender_mode": _active_bl_mode,
+            "auto_generate_3d_png": bool(auto_gen_clay and _active_vdim == "3d"),
+            "director_notes": effective_notes,
+            "viral_mode": viral_mode,
+            "viral_platform": viral_platform,
+            "viral_comment": viral_comment,
+            "provider_chain": _prov_chain,
+        }
+        st.json(_p_settings, expanded=False)
+        _p_intent = _pi_parse(_p_topic_in, effective_notes) if str(topic or "").strip() else None
+        _p_live_txt = _build_bp_txt(
+            topic=_p_topic_in,
+            scene_count=_p_cnt_preview,
+            duration_mode=dur_key,
+            voice=chosen_voice,
+            notes=effective_notes,
+            intent=_p_intent,
+            viral_context={
+                "mode": viral_mode, "platform": viral_platform, "comment": viral_comment,
+                "html25d_mode": "html25d", "visual_dimension": _active_vdim,
+                "use_blender_3d": bool(use_blender_3d and _bl_connected and _active_vdim == "3d"),
+            },
+            visual_dimension=_active_vdim,
+        )
+        st.text_area(
+            f"Exact Blueprint Prompt Sent to AI ({len(_p_live_txt):,} chars)",
+            value=_p_live_txt,
+            height=260,
+            key=f"np_prompt_preview_ta_{hashlib.sha1(_p_live_txt.encode('utf-8')).hexdigest()[:8]}",
+            disabled=True,
+        )
+
+        st.markdown("---")
+        st.markdown("#### 📜 2. Actual Sent Prompts & Responses Log (Live API Calls)")
+        _pl_c1, _pl_c2 = st.columns([2.4, 1.0])
+        with _pl_c1:
+            _pl_filter = st.selectbox(
+                "Filter by Stage",
+                ["all", "blueprint_script", "engine_author", "director_cut_reauthor", "ai_json_call"],
+                key="np_prompt_log_filter",
+            )
+        with _pl_c2:
+            st.write("")
+            if st.button("🧹 Clear Prompt Log", key="np_prompt_log_clear", use_container_width=True):
+                _apl_clear()
+                st.toast("Prompt log cleared!", icon="🧹")
+                st.rerun()
+        _pl_items = _apl_get(limit=60, stage_filter=_pl_filter)
+        if not _pl_items:
+            st.info("अजून एकही live AI call या session मध्ये झालेला नाही — **⚡ Generate AI Video Blueprint** किंवा **Apply Visual Script** क्लिक केल्यावर इथे सर्व exact prompts आणि responses दिसतील.")
+        else:
+            st.caption(f"Showing {len(_pl_items)} recorded AI call(s) (newest first · API keys automatically redacted).")
+            for _li, _le in enumerate(_pl_items[:25]):
+                _l_ok = (_le.get("status") == "ok")
+                _l_hdr = (
+                    f"{'🟢' if _l_ok else '🔴'} [{_le.get('timestamp','')}] "
+                    f"**{_le.get('stage','')}** · `{_le.get('provider','')}:{_le.get('model','')}` · "
+                    f"{_le.get('status','')} · {_le.get('latency_ms',0)}ms · "
+                    f"in={_le.get('prompt_chars',0)}c / out={_le.get('response_chars',0)}c"
+                )
+                with st.expander(_l_hdr, expanded=(_li == 0)):
+                    if _le.get("error"):
+                        st.error(f"Error: {_le['error']}")
+                    st.markdown("**Exact Prompt Sent:**")
+                    st.code(str(_le.get("prompt") or ""), language="text")
+                    if _le.get("response"):
+                        st.markdown("**Raw AI Response:**")
+                        st.code(str(_le.get("response") or "")[:8000], language="json")
 
     with tab_engines:
         st.markdown("### ⚡ Advance 50 Engines + Blender 5.3 Code Inspector")

@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
@@ -1003,6 +1004,17 @@ def _llm_complete_raw_json(
                 return False
         return True
 
+    def _log_call(provider: str, model: str, out_txt: str, t_start: float, status: str, err: str = "") -> None:
+        try:
+            from core.ai_prompt_log import record_ai_prompt
+            record_ai_prompt(
+                provider=provider, model=model, prompt=prompt, response=out_txt,
+                status=status, latency_ms=int((time.perf_counter() - t_start) * 1000),
+                error=err, meta={"prefer_strong": bool(prefer_strong), "temperature": float(temperature)},
+            )
+        except Exception:
+            pass
+
     def _try_gemini() -> str:
         if not gemini_key:
             return ""
@@ -1018,6 +1030,7 @@ def _llm_complete_raw_json(
                 else ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest")
             )
             for model in models:
+                _t0 = time.perf_counter()
                 try:
                     res = client.models.generate_content(
                         model=model,
@@ -1026,8 +1039,11 @@ def _llm_complete_raw_json(
                     )
                     out = (getattr(res, "text", "") or "").strip()
                     if _accept(out):
+                        _log_call("gemini", model, out, _t0, "ok")
                         return out
-                except Exception:
+                    _log_call("gemini", model, out, _t0, "rejected_validator")
+                except Exception as exc:
+                    _log_call("gemini", model, "", _t0, "error", str(exc)[:220])
                     continue
         except Exception:
             pass
@@ -1040,6 +1056,7 @@ def _llm_complete_raw_json(
             from groq import Groq
             client = Groq(api_key=groq_key)
             for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
+                _t0 = time.perf_counter()
                 try:
                     res = client.chat.completions.create(
                         model=model,
@@ -1051,8 +1068,11 @@ def _llm_complete_raw_json(
                     )
                     out = (res.choices[0].message.content or "").strip() if res.choices else ""
                     if _accept(out):
+                        _log_call("groq", model, out, _t0, "ok")
                         return out
-                except Exception:
+                    _log_call("groq", model, out, _t0, "rejected_validator")
+                except Exception as exc:
+                    _log_call("groq", model, "", _t0, "error", str(exc)[:220])
                     continue
         except Exception:
             pass
@@ -1065,6 +1085,7 @@ def _llm_complete_raw_json(
             import requests
             for ckey in claude_keys:
                 for cmodel in ("claude-3-7-sonnet-latest", "claude-3-5-haiku-latest"):
+                    _t0 = time.perf_counter()
                     try:
                         resp = requests.post(
                             "https://api.anthropic.com/v1/messages",
@@ -1076,10 +1097,16 @@ def _llm_complete_raw_json(
                             blocks = resp.json().get("content") or []
                             out = "".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict)).strip()
                             if _accept(out):
+                                _log_call("claude", cmodel, out, _t0, "ok")
                                 return out
+                            _log_call("claude", cmodel, out, _t0, "rejected_validator")
                         elif resp.status_code in (400, 401, 403):
+                            _log_call("claude", cmodel, "", _t0, f"http_{resp.status_code}")
                             break
-                    except Exception:
+                        else:
+                            _log_call("claude", cmodel, "", _t0, f"http_{resp.status_code}")
+                    except Exception as exc:
+                        _log_call("claude", cmodel, "", _t0, "error", str(exc)[:220])
                         continue
         except Exception:
             pass
@@ -1091,6 +1118,7 @@ def _llm_complete_raw_json(
         try:
             import requests
             for om in ("google/gemma-4-31b-it:free", "meta-llama/llama-3.3-70b-instruct:free"):
+                _t0 = time.perf_counter()
                 try:
                     resp = requests.post(
                         "https://openrouter.ai/api/v1/chat/completions",
@@ -1102,8 +1130,13 @@ def _llm_complete_raw_json(
                         msg = (resp.json().get("choices") or [{}])[0].get("message") or {}
                         out = str(msg.get("content") or "").strip()
                         if _accept(out):
+                            _log_call("openrouter", om, out, _t0, "ok")
                             return out
-                except Exception:
+                        _log_call("openrouter", om, out, _t0, "rejected_validator")
+                    else:
+                        _log_call("openrouter", om, "", _t0, f"http_{resp.status_code}")
+                except Exception as exc:
+                    _log_call("openrouter", om, "", _t0, "error", str(exc)[:220])
                     continue
         except Exception:
             pass
@@ -1115,6 +1148,7 @@ def _llm_complete_raw_json(
         try:
             import requests
             for mm in ("mistral-small-latest", "open-mistral-nemo"):
+                _t0 = time.perf_counter()
                 try:
                     resp = requests.post(
                         "https://api.mistral.ai/v1/chat/completions",
@@ -1126,8 +1160,13 @@ def _llm_complete_raw_json(
                         msg = (resp.json().get("choices") or [{}])[0].get("message") or {}
                         out = str(msg.get("content") or "").strip()
                         if _accept(out):
+                            _log_call("mistral", mm, out, _t0, "ok")
                             return out
-                except Exception:
+                        _log_call("mistral", mm, out, _t0, "rejected_validator")
+                    else:
+                        _log_call("mistral", mm, "", _t0, f"http_{resp.status_code}")
+                except Exception as exc:
+                    _log_call("mistral", mm, "", _t0, "error", str(exc)[:220])
                     continue
         except Exception:
             pass
@@ -1191,6 +1230,11 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                     text = (getattr(res, "text", "") or "").strip()
                     if text and _valid_scene_plan_response(text, expected_count):
                         _set_ai_director_status(f"gemini:{model}")
+                        try:
+                            from core.ai_prompt_log import record_ai_prompt
+                            record_ai_prompt(stage="blueprint_script", provider="gemini", model=model, prompt=prompt, response=text, status="ok")
+                        except Exception:
+                            pass
                         return text
                     last_err = f"gemini_invalid_json_or_scene_count:{model}"
                     _set_ai_director_status(last_err)
@@ -1219,6 +1263,11 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                     text = (res.choices[0].message.content or "").strip() if res.choices else ""
                     if text and _valid_scene_plan_response(text, expected_count):
                         _set_ai_director_status(f"groq:{model}")
+                        try:
+                            from core.ai_prompt_log import record_ai_prompt
+                            record_ai_prompt(stage="blueprint_script", provider="groq", model=model, prompt=prompt, response=text, status="ok")
+                        except Exception:
+                            pass
                         return text
                     last_err = f"groq_invalid_json_or_scene_count:{model}"
                     _set_ai_director_status(last_err)
@@ -1255,6 +1304,11 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                             text = "".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict)).strip()
                             if text and _valid_scene_plan_response(text, expected_count):
                                 _set_ai_director_status(f"claude:{cmodel}#{k_idx}")
+                                try:
+                                    from core.ai_prompt_log import record_ai_prompt
+                                    record_ai_prompt(stage="blueprint_script", provider="claude", model=f"{cmodel}#{k_idx}", prompt=prompt, response=text, status="ok")
+                                except Exception:
+                                    pass
                                 return text
                             last_err = f"claude_invalid_json_or_scene_count:{cmodel}"
                         else:
@@ -1290,6 +1344,11 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                         text = str(msg.get("content") or msg.get("reasoning") or "").strip()
                         if text and _valid_scene_plan_response(text, expected_count):
                             _set_ai_director_status(f"openrouter:{om}")
+                            try:
+                                from core.ai_prompt_log import record_ai_prompt
+                                record_ai_prompt(stage="blueprint_script", provider="openrouter", model=om, prompt=prompt, response=text, status="ok")
+                            except Exception:
+                                pass
                             return text
                         last_err = f"openrouter_invalid_json:{om}"
                     else:
@@ -1324,6 +1383,11 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                         text = str(msg.get("content") or "").strip()
                         if text and _valid_scene_plan_response(text, expected_count):
                             _set_ai_director_status(f"mistral:{mm}")
+                            try:
+                                from core.ai_prompt_log import record_ai_prompt
+                                record_ai_prompt(stage="blueprint_script", provider="mistral", model=mm, prompt=prompt, response=text, status="ok")
+                            except Exception:
+                                pass
                             return text
                         last_err = f"mistral_invalid_json:{mm}"
                     else:
@@ -1350,27 +1414,19 @@ _CREATIVE_VARIATION_ANGLES: Tuple[str, ...] = (
 )
 
 
-def _llm_plan_scenes(
+def build_blueprint_prompt_text(
     topic: str,
     scene_count: int,
-    duration_mode: str,
-    voice: str,
+    duration_mode: str = "auto",
+    voice: str = "hi-IN-MadhurNeural",
     notes: str = "",
     intent: Mapping[str, Any] | None = None,
     viral_context: Mapping[str, Any] | None = None,
     variation_run: int = 0,
     avoid_modes: Sequence[str] = (),
-) -> Optional[List[Dict[str, Any]]]:
-    """Ask the AI Director to author the real content for ``scene_count`` scenes.
-
-    ``intent`` (from ``core.intent_parser.parse_intent``) contributes a one-line
-    structural directive and visual tone cues so the AI-ordered scenes follow the
-    creator's structural request. Returns a list of
-    ``{title, subtitle, blocks, narration, narration_hinglish}`` or ``None`` when
-    no LLM is reachable (caller then keeps the template).
-    """
-    if scene_count <= 0:
-        return None
+    visual_dimension: str = "2.5d",
+) -> str:
+    """Return the EXACT outgoing Blueprint prompt string sent to Gemini/Groq/Claude."""
     lang_override = str(((intent or {}).get("tone") or {}).get("language_override") or "").strip()
     lang = lang_override or _content_language(voice)
     if lang == "hi":
@@ -1406,10 +1462,25 @@ def _llm_plan_scenes(
         else "- narration: 1 to 2 concise spoken sentences, still conversational and uncluttered. "
     )
 
-    # Fold the parsed structural intent + tone cues into the director briefing so
-    # the AI-written scenes follow the creator's requested shape (comparison,
-    # step-by-step, quiz, pitfalls, ...) instead of a generic hook/body/takeaway.
-    intent_lines = ""
+    _vdim = str(visual_dimension or (viral_context or {}).get("visual_dimension") or "2.5d").strip().lower()
+    if _vdim not in {"2d", "2.5d", "3d"}:
+        _vdim = "2.5d"
+    if _vdim == "2d":
+        dim_line = (
+            "VISUAL DIMENSION: 2D FLAT MOTION GRAPHICS — ZERO 3D, ZERO Blender, ZERO Three.js, ZERO isometric_3d/3d_* cards, "
+            "ZERO static raster images! Use flat crisp vector flowcharts, code editors, terminals, numeric charts, comparison splits, and brand icons.\n"
+        )
+    elif _vdim == "2.5d":
+        dim_line = (
+            "VISUAL DIMENSION: 2.5D KINETIC UI & GLASS — ZERO Blender 3D, ZERO Three.js/Babylon/3D clay, ZERO static raster images! "
+            "Use sleek layered glass cards, macOS code/terminal UIs, animated vector flowcharts, numeric charts, brand icon grids, and crisp kinetic motion.\n"
+        )
+    else:
+        dim_line = (
+            "VISUAL DIMENSION: 3D HYBRID / BLENDER 5.3 EEVEE CINEMA — 3D scenes allowed where impactful (SQL/code & numeric charts stay crisp on Playwright).\n"
+        )
+
+    intent_lines = dim_line
     if intent:
         lead = str(intent.get("lead") or "").strip()
         cues = ", ".join((intent.get("tone") or {}).get("labels") or [])
@@ -1427,14 +1498,11 @@ def _llm_plan_scenes(
             intent_lines += f"VIEWER COMMENT REPLY: Directly address and answer this viewer question right in Scene 1: '{v_cmt[:160]}'.\n"
         if v_plat:
             intent_lines += f"TARGET PLATFORM: Optimize pacing and closing takeaway for {v_plat}.\n"
-        # HTML 2.5D mode: keep the director response focused on scene content.
-        # The local card builder turns that AI-authored content into complete
-        # per-scene HTML/CSS/SVG; asking for 16 full documents here routinely
-        # exceeded provider output limits and caused deterministic fallback.
         if str(viral_context.get("html25d_mode") or "").strip():
             intent_lines += (
                 "Keep every scene's title, subtitle, blocks, metrics, data_flow and narration "
-                "deeply specific to the TOPIC — Stage 2 renders each scene with Advance JS/WebGL/Blender engines.\n"
+                "deeply specific to the TOPIC — Stage 2 renders each scene strictly in "
+                f"{_vdim.upper()} mode with ZERO static images.\n"
             )
     if int(variation_run or 0) >= 1:
         v_idx = int(variation_run) - 1
@@ -1451,10 +1519,9 @@ def _llm_plan_scenes(
 
         plugin_catalog = director_capability_prompt() + "\n" + director_visual_grammar_prompt()
     except Exception:
-        # Plugin discovery is optional; the native NanoPro Director must remain usable.
         plugin_catalog = ""
 
-    prompt = (
+    raw_prompt = (
         "You are NanoPro, a script writer for 9:16 vertical tech reels (Reels / Shorts).\n"
         f"TOPIC: {topic}\n"
         + (
@@ -1472,7 +1539,9 @@ def _llm_plan_scenes(
         + intent_lines
         + (plugin_catalog + "\n" if plugin_catalog else "")
         + "Return STRICT JSON only, no markdown:\n"
-        '{"scenes":[{"title":"..","subtitle":"..","scene_intent":"hook|concept|mechanism|architecture|process|comparison|transformation|metric|failure|optimization|application|summary","visual_grammar":"architecture|comparison|table|terminal|metric|flow|spatial|timeline|native","semantic_visual_brief":"Explain the exact concept, entities, action and relationship this scene should visually show; do not mention art style.","visual_mode":"auto|mobile_app_mockup|chat_thread|pr_diff_card|mcq_quiz_card|prompt_agent_card|kpi_glass_card|notification_stack|iam_security_matrix|api_request_card|roadmap_timeline|flashcard_flip|scoreboard_leaderboard|file_transfer|bento_grid|laptop_demo|before_after_slider|marker_draw|tunnel_helix|browser_highlight|extrude_stat|page_scroll|code_snippet|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff|pie_donut_chart|network_graph|isometric_3d_card|glowing_timeline_chart|terminal_typing|git_branch_flow|data_pipeline_3d|heatmap_grid|database_schema_3d|security_lock_matrix|3d_microservices_mesh|3d_kubernetes_cluster|3d_api_request_journey|3d_deployment_rolling|3d_failure_cascade|3d_ai_agent_workflow","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
+        '{"scenes":[{"title":"..","subtitle":"..","scene_intent":"hook|concept|mechanism|architecture|process|comparison|transformation|metric|failure|optimization|application|summary","visual_grammar":"architecture|comparison|table|terminal|metric|flow|spatial|timeline|native","semantic_visual_brief":"Explain the exact concept, entities, action and relationship this scene should visually show; do not mention art style.","visual_mode":"auto|mobile_app_mockup|chat_thread|pr_diff_card|mcq_quiz_card|prompt_agent_card|kpi_glass_card|notification_stack|iam_security_matrix|api_request_card|roadmap_timeline|flashcard_flip|scoreboard_leaderboard|file_transfer|bento_grid|laptop_demo|before_after_slider|marker_draw|tunnel_helix|browser_highlight|extrude_stat|page_scroll|code_snippet|star_hub|normalized_chain|side_by_side_vs|metric_bars|sql_table|venn|tree|funnel|mistake_diff|pie_donut_chart|network_graph|glowing_timeline_chart|terminal_typing|git_branch_flow|heatmap_grid|security_lock_matrix|query_plan_waterfall|cdc_log_stream|data_lineage_graph|retry_backoff_timeline|partition_skew_visualizer|schema_evolution_diff|audit_shield_card|orbiting_metric_ring|split_diff_terminal|command_palette_overlay'
+        + ('|isometric_3d_card|data_pipeline_3d|database_schema_3d|3d_microservices_mesh|3d_kubernetes_cluster|3d_api_request_journey|3d_deployment_rolling|3d_failure_cascade|3d_ai_agent_workflow|layered_3d_stack' if _vdim == "3d" else '')
+        + '","code_line":"optional <=110 chars (ONLY on real syntax/query scenes)","blocks":["..","..",".."],'
         '"metrics":[{"label":"Full Scan","value":420,"unit":"ms","tone":"warn"}],'
         '"table_rows":[{"cols":["T-801","104","12900","MATCH"],"match":true}],'
         '"narration":"..","narration_hinglish":"..",'
@@ -1482,27 +1551,65 @@ def _llm_plan_scenes(
         "Rules:\n"
         "- title: <=42 chars, English, SPECIFIC to this topic (never generic words like 'Content').\n"
         "- subtitle: <=48 chars, English, one-line gist of the scene.\n"
-        "- TOPIC SCOPE LOCK: teach only the TOPIC and subtopics explicitly named in it or required to explain them. Do NOT add adjacent technologies, SQL features, optimization advice, or unrelated examples just to fill scenes. Every scene title, visual, and narration must directly support the named topic; if the topic is narrow, go deeper rather than broader.\n"
-        "- semantic_visual_brief: REQUIRED, 1 concise sentence naming the exact objects, action, and relationship to draw for this narration beat. Use concrete scene terms (for example: GPS pings enter a Kafka topic, Spark groups them into a 30-second event-time window, and a surge alert updates). Do not use generic business art.\n"
-        "- scene_intent and visual_grammar: classify the exact teaching beat and choose the most explanatory grammar; these are semantic labels, not art styles. Never use one grammar for the whole reel.\n"
+        "- TOPIC SCOPE LOCK: teach only the TOPIC and subtopics explicitly named in it or required to explain them. Do NOT add adjacent technologies, SQL features, optimization advice, or unrelated examples just to fill scenes.\n"
+        "- semantic_visual_brief: REQUIRED, 1 concise sentence naming the exact objects, action, and relationship to draw for this narration beat.\n"
+        "- scene_intent and visual_grammar: classify the exact teaching beat and choose the most explanatory grammar; never use one grammar for the whole reel.\n"
         "- blocks: 3 to 4 SHORT English labels (<=28 chars) naming distinct, concrete concepts on screen; avoid reusing generic labels across scenes.\n"
         "- NEVER put art/style directions (3D, Toy Robot, Claymorphism, Vinyl Toy, Glassmorphism, Cyberpunk, Neon) inside title, subtitle, blocks, or code_line.\n"
-        "- metrics: REQUIRED on monitoring, latency, cost, SLA, benchmark, or performance-tuning scenes (2 to 4 concise numeric items representing realistic directional comparisons with unit, e.g. ms / % / GB / TB); omit on pure concept/flow scenes.\n"
-        "- hero_card_plugin: OPTIONAL object {renderer_id, slots}; choose a discovered adapter only when it best explains this exact scene, vary selection scene-by-scene, and populate slots matching that adapter's input_schema. The local semantic planner will safely repair omitted choices, so never invent renderer IDs.\n"
-        "- 3D dynamic models are generic visual templates; fill scene-specific nodes, edges, labels, status, metrics and narration from ANY topic. Use 3d_microservices_mesh for connected components/services; 3d_kubernetes_cluster for cluster/node/pod hierarchy; 3d_api_request_journey for request hops; 3d_deployment_rolling for progressive version rollout; 3d_failure_cascade for cause-to-impact chains; 3d_ai_agent_workflow for agent/tool/input/output steps; prompt_to_product_hero for prompt→live output; integration_ecosystem_hero for connected platforms; live_product_dashboard_hero for live metrics; trust_compliance_proof_hero for RBAC/PII/compliance proof; soft_3d_product_stage_hero for floating product panels; query_plan_waterfall for SQL execution bars; cdc_log_stream for source-to-sink changes; data_lineage_graph for table/column impact; retry_backoff_timeline for failures and backoff; rag_vector_space for retrieval stages; agent_tool_trace for MCP/tool execution; partition_skew_visualizer for before/after skew; schema_evolution_diff for schema changes; layered_3d_stack for staged systems; audit_shield_card for controls and proof; orbiting_metric_ring for KPI progression; split_diff_terminal for before/after code or payloads; video_scrubber_zoom for temporal frames; command_palette_overlay for interactive commands. Never hard-code example domain labels. "
-        "- visual_mode: Vary visual cards across scenes (NEVER use the same visual_mode twice in adjacent scenes). Use modern full-canvas cards freely: 'mobile_app_mockup' (phone UI/live order feed), 'chat_thread' (Q&A/Slack/interview dialogue), 'pr_diff_card' (Git PR +/- diff), 'mcq_quiz_card' (A/B/C/D quiz check), 'prompt_agent_card' (Prompt -> Tool -> Output), 'kpi_glass_card' (2x2 frosted KPI sparkline tiles), 'notification_stack' (stacked 3D alert toasts), 'iam_security_matrix' (RBAC allow/deny & PII lock), 'api_request_card' (POST /v1 -> 200 OK JSON), 'roadmap_timeline' (vertical CI/CD milestone rail), 'flashcard_flip' (Myth vs Truth card), 'scoreboard_leaderboard' (ranked #1/#2/#3 leaderboard), 'pie_donut_chart' (percentages, market share, distribution, ratios), 'network_graph' (services, APIs, dependencies, integrations, mesh), 'isometric_3d_card' (layered systems, stacks, platforms, depth), 'glowing_timeline_chart' (milestones, releases, phases, progress over time), 'terminal_typing' (CLI commands and live logs), 'git_branch_flow' (branches, commits, merges, CI/CD), 'data_pipeline_3d' (source-to-warehouse stages), 'heatmap_grid' (errors, density, usage intensity), 'database_schema_3d' (tables, keys, relationships), 'security_lock_matrix' (RBAC, access policy, PII controls), '3d_microservices_mesh' (any connected entities), '3d_kubernetes_cluster' (any grouped hierarchy), '3d_api_request_journey' (any request/transaction path), '3d_deployment_rolling' (any staged rollout), '3d_failure_cascade' (any cause-impact chain), '3d_ai_agent_workflow' (any actor/tool/process workflow), 'prompt_to_product_hero' (prompt → live output), 'integration_ecosystem_hero' (connected platforms), 'live_product_dashboard_hero' (live metrics), 'trust_compliance_proof_hero' (RBAC/PII/compliance), 'soft_3d_product_stage_hero' (floating product panels), 'query_plan_waterfall', 'cdc_log_stream', 'data_lineage_graph', 'retry_backoff_timeline', 'rag_vector_space', 'agent_tool_trace', 'partition_skew_visualizer', 'schema_evolution_diff', 'layered_3d_stack', 'audit_shield_card', 'orbiting_metric_ring', 'split_diff_terminal', 'video_scrubber_zoom', 'command_palette_overlay', plus 'file_transfer', 'laptop_demo', 'before_after_slider', 'bento_grid', 'marker_draw', 'tunnel_helix', 'extrude_stat', 'page_scroll', 'browser_highlight', 'code_snippet', 'star_hub', 'normalized_chain', 'side_by_side_vs', 'metric_bars', 'sql_table', 'venn', 'tree', 'funnel', 'mistake_diff'."
+        "- metrics: REQUIRED on monitoring, latency, cost, SLA, benchmark, or performance-tuning scenes (2 to 4 concise numeric items with unit, e.g. ms / % / GB / TB); omit on pure concept/flow scenes.\n"
+        "- ZERO STATIC RASTER IMAGES: describe pure animated diagrams, code editors, terminals, charts, and brand icons.\n"
         + length_rule + narration_rule + "\n"
-        "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading a teleprompter or bullet slides. Connect adjacent scenes smoothly using conversational bridges (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`), and use commas (,) mainly for hook punchline pauses.\n"
+        "- Speak like a creator explaining an idea continuously to a friend, NOT a presenter reading bullet slides. Connect adjacent scenes smoothly (`देखो`, `मतलब`, `अब होता क्या है`, `वरना`, `सीधा नियम ये है`), end EVERY sentence with a natural spoken verb (`है / होता है / करते हैं`).\n"
         "- Do not read the title, blocks, or code aloud verbatim. Use those labels as context, then explain their connection naturally.\n"
         "- beats: 2 to 4 substeps; each trigger_text must quote a short phrase that occurs in the spoken narration.\n"
-        "- data_flow: REQUIRED whenever the scene explains a pipeline, ingest, trigger, lineage, sync, replication, schema evolution, security boundary, topology, or transformation. Include 3-6 scene-specific nodes and labeled directed edges showing exact relationships.\n"
+        "- data_flow: REQUIRED whenever the scene explains a pipeline, ingest, trigger, lineage, sync, replication, schema evolution, security boundary, topology, or transformation. Include 3-6 scene-specific nodes and labeled directed edges.\n"
         "- Keep all on-screen text (title/subtitle/blocks/code_line) in crisp English. Summary blocks must be technical takeaways (never Like/Follow/Share).\n"
-        + "JSON only. Also include a concise 'director_cut' field (1 sentence describing the exact 2D/2.5D/3D visual choreography for THIS scene's boxes/code/chart/flow)."
+        + f"JSON only. Include a concise 'director_cut' field (1 sentence describing the exact {_vdim.upper()} motion choreography for THIS scene's boxes/code/chart/flow)."
     )
+    final_prompt = provider_neutral_director_prompt(raw_prompt)
+    if _vdim in {"2d", "2.5d"}:
+        # Remove 3D model tokens from the prepended provider-neutral header so
+        # Gemini/Groq/Claude NEVER receive 3D suggestions in 2D or 2.5D mode!
+        _drop_3d = (
+            "isometric_3d_card", "data_pipeline_3d", "database_schema_3d",
+            "3d_microservices_mesh", "3d_kubernetes_cluster", "3d_api_request_journey",
+            "3d_deployment_rolling", "3d_failure_cascade", "3d_ai_agent_workflow",
+            "layered_3d_stack", "soft_3d_product_stage_hero",
+        )
+        for _tok in _drop_3d:
+            final_prompt = final_prompt.replace(f"|{_tok}", "").replace(f"{_tok}|", "").replace(_tok, "flow_diagram")
+        final_prompt = re.sub(r"For each scene, respect scene_intent\.[^\n]*\n?", "", final_prompt)
+        final_prompt = re.sub(r"\|{2,}", "|", final_prompt)
+    return final_prompt
 
-    # The same authoritative model list, routing policy and JSON contract are
-    # prepended once here and passed unchanged to Gemini/Groq/Claude/etc.
-    prompt = provider_neutral_director_prompt(prompt)
+
+def _llm_plan_scenes(
+    topic: str,
+    scene_count: int,
+    duration_mode: str,
+    voice: str,
+    notes: str = "",
+    intent: Mapping[str, Any] | None = None,
+    viral_context: Mapping[str, Any] | None = None,
+    variation_run: int = 0,
+    avoid_modes: Sequence[str] = (),
+) -> Optional[List[Dict[str, Any]]]:
+    """Ask the AI Director to author the real content for ``scene_count`` scenes."""
+    if scene_count <= 0:
+        return None
+    _vdim = str((viral_context or {}).get("visual_dimension") or ("3d" if (viral_context or {}).get("use_blender_3d") else "2.5d")).strip().lower()
+    prompt = build_blueprint_prompt_text(
+        topic=topic,
+        scene_count=scene_count,
+        duration_mode=duration_mode,
+        voice=voice,
+        notes=notes,
+        intent=intent,
+        viral_context=viral_context,
+        variation_run=variation_run,
+        avoid_modes=avoid_modes,
+        visual_dimension=_vdim,
+    )
     # Keep the director JSON contract compact (~1.5K-2.5K output tokens) so
     # Gemini / Groq / Claude / OpenRouter / Mistral ALWAYS return valid,
     # natural creator-grade script & voiceover in 2-4 seconds.
@@ -3517,13 +3624,18 @@ def generate_new_timeline(
                 enrich_timeline_engines,
             )
             _vc = viral_context or {}
+            _vdim = str(_vc.get("visual_dimension") or ("3d" if _vc.get("use_blender_3d") else "2.5d")).strip().lower()
+            if _vdim not in {"2d", "2.5d", "3d"}:
+                _vdim = "2.5d"
             _bl_avail = bool(_detect_blender().get("available"))
-            _want_bl_mp4 = bool(_vc.get("use_blender_3d", False)) and _bl_avail
+            _want_bl_mp4 = (_vdim == "3d") and bool(_vc.get("use_blender_3d", False)) and _bl_avail
             _bl_mode = str(_vc.get("blender_mode") or ("heavy" if _want_bl_mp4 else "off")).strip().lower()
             if not _want_bl_mp4:
                 _bl_mode = "off"
             elif _bl_mode not in {"balanced", "heavy", "full"}:
                 _bl_mode = "heavy"
+            timeline["visual_dimension"] = _vdim
+            timeline.setdefault("meta_director", {})["visual_dimension"] = _vdim
             for _bi, _bsc in enumerate(scenes):
                 _bvd = _bsc.setdefault("visual_data", {})
                 _bhcd = _bsc.setdefault("html_card_data", {})
@@ -3555,6 +3667,7 @@ def generate_new_timeline(
                 blender_mode=_bl_mode,
                 max_blender_scenes=3,
                 variation_seed=eff_variation_run,
+                visual_dimension=_vdim,
             )
 
             # STEP 1b: Pure-Motion AI Visual Power Pack (Mood Arc, Choreography Curves,
@@ -3634,6 +3747,8 @@ def generate_new_timeline(
             for _bi, _bsc in enumerate(scenes):
                 _bvd = _bsc.setdefault("visual_data", {})
                 _bhcd = _bsc.setdefault("html_card_data", {})
+                if not _want_bl_mp4:
+                    continue
                 if not str(_bhcd.get("blender_py") or _bvd.get("blender_py") or "").strip():
                     _bpy_src = _gen_bpy(_bsc, text, _bi)
                     _bvd["blender_py"] = _bpy_src
@@ -3745,7 +3860,8 @@ def generate_new_timeline(
         scene.setdefault("visual_data", {})["native_nanopro_visual"] = True
         scene["visual_data"]["reel_seed"] = int(timeline["render_seed"])
     clay_status: Dict[str, Any] = {}
-    if bool((viral_context or {}).get("auto_generate_3d", False)):
+    _vdim_final = str((viral_context or {}).get("visual_dimension") or "2.5d").strip().lower()
+    if bool((viral_context or {}).get("auto_generate_3d", False)) and _vdim_final == "3d":
         try:
             clay_status = ensure_topic_clay_sprite(
                 text,

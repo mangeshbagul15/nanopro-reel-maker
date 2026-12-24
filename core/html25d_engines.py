@@ -1983,6 +1983,7 @@ def author_scene_engines_batch(
     idx: int = 0,
     allow_local_fallback: bool = True,
     strict_validation: bool = False,
+    stage_tag: str = "",
 ) -> Dict[str, str]:
     """Ask the AI provider chain to write BESPOKE, deterministic code for `engine_keys`
     for ONE scene (retrying once on validation/syntax error), returning {engine_key: source_tag}."""
@@ -2088,7 +2089,17 @@ def author_scene_engines_batch(
         if not pending:
             break
         try:
+            try:
+                from core.ai_prompt_log import clear_prompt_stage, set_prompt_stage
+                _stg = stage_tag or f"engine_author:S{idx+1}[{','.join(pending)}]"
+                if attempt >= 1:
+                    _stg += f":retry{attempt}"
+                set_prompt_stage(_stg, {"scene": idx + 1, "engines": list(pending), "attempt": attempt + 1})
+            except Exception:
+                clear_prompt_stage = None
             raw = _call_llm_validated(_build_prompt(retry_msg), 0.35 if attempt == 0 else 0.15, pending, strong=(attempt >= 1))
+            if clear_prompt_stage:
+                clear_prompt_stage()
             obj = _parse_json_dict(raw)
             if not isinstance(obj, dict):
                 retry_msg = "Response was not valid JSON object with 'engines' map."
@@ -2419,6 +2430,39 @@ def enrich_timeline_engines(
     return summary
 
 
+def scrub_3d_from_scenes(scenes: Sequence[Dict[str, Any]]) -> int:
+    """Remove ALL stale Blender / 3D engine state from scenes when running 2D or 2.5D mode."""
+    scrubbed = 0
+    _THREE_D_ONLY = {"three", "babylon", "r3f", "zdog", "blender_py"}
+    for sc in scenes:
+        if not isinstance(sc, dict):
+            continue
+        vd = sc.setdefault("visual_data", {})
+        hcd = sc.setdefault("html_card_data", {})
+        changed = False
+        if sc.get("use_blender_3d") or vd.get("use_blender_3d") or hcd.get("use_blender_3d"):
+            changed = True
+        sc["use_blender_3d"] = False
+        sc["host_blender_enabled"] = False
+        vd["use_blender_3d"] = False
+        hcd["use_blender_3d"] = False
+        for k in ("blender_py", "ai_authored_blender_py", "engine_source_blender_py", "engine_author_error_blender_py", "blender_layout", "blender_camera"):
+            r1 = sc.pop(k, None)
+            r2 = vd.pop(k, None)
+            r3 = hcd.pop(k, None)
+            if r1 is not None or r2 is not None or r3 is not None:
+                changed = True
+        act = [str(e).lower() for e in (hcd.get("active_engines") or vd.get("active_engines") or []) if str(e).strip()]
+        clean_act = [e for e in act if e not in _THREE_D_ONLY]
+        if len(clean_act) != len(act):
+            changed = True
+            vd["active_engines"] = clean_act
+            hcd["active_engines"] = clean_act
+        if changed:
+            scrubbed += 1
+    return scrubbed
+
+
 def apply_auto_mix_routing(
     scenes: List[Dict[str, Any]],
     topic: str = "",
@@ -2427,23 +2471,30 @@ def apply_auto_mix_routing(
     blender_mode: str = "balanced",
     max_blender_scenes: int = 2,
     variation_seed: int = 0,
+    visual_dimension: str = "",
 ) -> Dict[str, Any]:
     """Assign every scene a DISTINCT, semantically accurate engine with strict numeric gating:
-    - ``blender_mode == "off"``: 0 Blender scenes (100% Playwright 2.5D — Cloud safe).
-    - ``blender_mode == "balanced"``: ~3 scenes (hook + up to ``max_blender_scenes`` pipeline/arch).
-    - ``blender_mode == "heavy"``: ~75%-85% Blender 5.3 EEVEE 3D! Keeps ONLY explicit SQL/Code scenes
-      on ``hljs/typed`` and real numeric-metric scenes on charts (at most 2 2D scenes for >=4-scene reels);
-      Hook, Flow, Architecture, Security, Governance, Concept & Summary ALL render in Blender 3D!
-    - ``blender_mode == "full"``: 100% Full Blender 5.3 Cinema (every scene routes to ``blender_py``
-      with rotated distinct 3D layouts & camera moves!).
+    - ``visual_dimension == "2d"``: ZERO Blender / Three / Babylon / R3F / Zdog / WebGL shaders.
+    - ``visual_dimension == "2.5d"``: ZERO Blender / Three / Babylon / R3F / Zdog (pure crisp 2.5D UI/charts/diagrams).
+    - ``visual_dimension == "3d"``: enables Blender 5.3 EEVEE per ``blender_mode`` (balanced/heavy/full).
     """
     import hashlib as _rhl
+    _vdim = str(visual_dimension or ("3d" if blender_available and str(blender_mode or "").lower() not in {"", "off"} else "2.5d")).strip().lower()
+    if _vdim not in {"2d", "2.5d", "3d"}:
+        _vdim = "2.5d"
     _bmode = str(blender_mode or "balanced").strip().lower()
-    if not blender_available or _bmode == "off":
+    if _vdim != "3d" or not blender_available or _bmode == "off":
         blender_available = False
         _bmode = "off"
+        scrub_3d_from_scenes(scenes)
     elif _bmode not in {"balanced", "heavy", "full"}:
         _bmode = "balanced"
+    _THREE_D_ENGINES = {"three", "babylon", "r3f", "zdog", "blender_py"}
+    _SHADER_ENGINES = {"glsl", "webgpu", "regl"}
+    _BLOCKED_ENGINES = (
+        (_THREE_D_ENGINES | _SHADER_ENGINES) if _vdim == "2d"
+        else (_THREE_D_ENGINES if _vdim == "2.5d" else set())
+    )
     _CHART_ENGINES = {"echarts", "d3", "chartjs", "plotly", "tremor", "oplot"}
     _rot_seed = (int(_rhl.sha1(str(topic or "").encode("utf-8")).hexdigest()[:6], 16) + int(variation_seed or 0)) % 7
     blender_used = 0
@@ -2485,7 +2536,7 @@ def apply_auto_mix_routing(
 
     def _pick_unused(candidates: Sequence[str], fallback_pool: Sequence[str], allow_charts: bool = False) -> str:
         def _ok(k: str) -> bool:
-            return allow_charts or (k not in _CHART_ENGINES)
+            return (k not in _BLOCKED_ENGINES) and (allow_charts or (k not in _CHART_ENGINES))
         for ck in candidates:
             if ck not in used_engines and _ok(ck):
                 return ck
@@ -2495,9 +2546,9 @@ def apply_auto_mix_routing(
         for ck in candidates:
             if _ok(ck):
                 return ck
-        return "glsl"
+        return "autoanimate" if _vdim == "2d" else "mermaid"
 
-    _NON_CHART_FALLBACK = [k for k in ALL_ENGINE_KEYS if k not in _CHART_ENGINES]
+    _NON_CHART_FALLBACK = [k for k in ALL_ENGINE_KEYS if k not in _CHART_ENGINES and k not in _BLOCKED_ENGINES]
     for idx, sc in enumerate(scenes):
         vd = sc.setdefault("visual_data", {})
         hcd = sc.setdefault("html_card_data", {})
