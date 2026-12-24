@@ -170,3 +170,32 @@ DIRECTOR CUT: Keep code"""
     assert stale_s2.exists()  # Unchanged preview preserved!
     assert scenes[1]["html_card_data"]["hljs"] == "KEEP_ME"
     assert scene_preview_signature(s1, "2.5d") != sig_before_s1
+
+
+def test_provider_health_circuit_breaker_cooldowns():
+    from core.provider_health import (
+        get_provider_health_snapshot,
+        is_model_available,
+        mark_model_failure,
+        mark_model_success,
+        reset_provider_health,
+    )
+
+    reset_provider_health()
+    assert is_model_available("claude", "claude-3-7-sonnet-latest#1")
+    s_400 = mark_model_failure("claude", "claude-3-7-sonnet-latest#1", "credit balance is too low", status_code=400)
+    assert s_400 == 1800
+    assert not is_model_available("claude", "claude-3-7-sonnet-latest#1")
+    s_429 = mark_model_failure("groq", "openai/gpt-oss-120b", "429 TPD limit", status_code=429)
+    assert s_429 == 600
+    assert not is_model_available("groq", "openai/gpt-oss-120b")
+    s_504 = mark_model_failure("gemini", "gemini-3.1-flash-lite", "504 DEADLINE_EXCEEDED", status_code=504)
+    assert s_504 == 120
+    assert not is_model_available("gemini", "gemini-3.1-flash-lite")
+    mark_model_success("gemini", "gemini-3.1-flash-lite")
+    assert is_model_available("gemini", "gemini-3.1-flash-lite")
+    snap = get_provider_health_snapshot()
+    assert len(snap) == 3
+    reset_provider_health()
+    assert is_model_available("claude", "claude-3-7-sonnet-latest#1")
+

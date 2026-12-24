@@ -1004,7 +1004,15 @@ def _llm_complete_raw_json(
                 return False
         return True
 
-    def _log_call(provider: str, model: str, out_txt: str, t_start: float, status: str, err: str = "") -> None:
+    def _log_call(provider: str, model: str, out_txt: str, t_start: float, status: str, err: str = "", status_code: int = 0) -> None:
+        try:
+            from core.provider_health import mark_model_failure, mark_model_success
+            if status == "ok":
+                mark_model_success(provider, model)
+            elif status != "rejected_validator":
+                mark_model_failure(provider, model, err or status, status_code=status_code)
+        except Exception:
+            pass
         try:
             from core.ai_prompt_log import record_ai_prompt
             record_ai_prompt(
@@ -1015,27 +1023,37 @@ def _llm_complete_raw_json(
         except Exception:
             pass
 
+    def _avail(provider: str, model: str) -> bool:
+        try:
+            from core.provider_health import is_model_available
+            return is_model_available(provider, model)
+        except Exception:
+            return True
+
     def _try_gemini() -> str:
         if not gemini_key:
             return ""
         try:
             from google import genai
             try:
-                client = genai.Client(api_key=gemini_key, http_options={"api_version": "v1beta", "timeout": 35000})
+                client = genai.Client(api_key=gemini_key, http_options={"api_version": "v1beta", "timeout": 18000})
             except Exception:
                 client = genai.Client(api_key=gemini_key)
+            # Prioritize live low-latency models first; circuit breaker skips 429/400/504 models automatically!
             models = (
-                ("gemini-3-flash-preview", "gemini-3.1-flash-lite", "gemini-flash-lite-latest")
+                ("gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-flash-lite-latest")
                 if prefer_strong
-                else ("gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-lite-latest")
+                else ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-3-flash-preview", "gemini-flash-lite-latest")
             )
             for model in models:
+                if not _avail("gemini", model):
+                    continue
                 _t0 = time.perf_counter()
                 try:
                     res = client.models.generate_content(
                         model=model,
                         contents=prompt,
-                        config={"response_mime_type": "application/json", "max_output_tokens": 16384},
+                        config={"response_mime_type": "application/json", "max_output_tokens": 12288},
                     )
                     out = (getattr(res, "text", "") or "").strip()
                     if _accept(out):
@@ -1043,7 +1061,9 @@ def _llm_complete_raw_json(
                         return out
                     _log_call("gemini", model, out, _t0, "rejected_validator")
                 except Exception as exc:
-                    _log_call("gemini", model, "", _t0, "error", str(exc)[:220])
+                    _es = str(exc)[:220]
+                    _sc = 429 if "429" in _es or "RESOURCE_EXHAUSTED" in _es else (504 if "504" in _es or "DEADLINE" in _es else 0)
+                    _log_call("gemini", model, "", _t0, "error", _es, status_code=_sc)
                     continue
         except Exception:
             pass
@@ -1055,15 +1075,17 @@ def _llm_complete_raw_json(
         try:
             from groq import Groq
             client = Groq(api_key=groq_key)
-            for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
+            for model in ("openai/gpt-oss-20b", "openai/gpt-oss-120b"):
+                if not _avail("groq", model):
+                    continue
                 _t0 = time.perf_counter()
                 try:
                     res = client.chat.completions.create(
                         model=model,
                         messages=[{"role": "user", "content": prompt}],
                         temperature=float(temperature),
-                        max_completion_tokens=8192,
-                        timeout=35,
+                        max_completion_tokens=6144,
+                        timeout=18,
                         response_format={"type": "json_object"},
                     )
                     out = (res.choices[0].message.content or "").strip() if res.choices else ""
@@ -1072,7 +1094,9 @@ def _llm_complete_raw_json(
                         return out
                     _log_call("groq", model, out, _t0, "rejected_validator")
                 except Exception as exc:
-                    _log_call("groq", model, "", _t0, "error", str(exc)[:220])
+                    _es = str(exc)[:220]
+                    _sc = 429 if "429" in _es or "rate limit" in _es.lower() or "tpd" in _es.lower() else 0
+                    _log_call("groq", model, "", _t0, "error", _es, status_code=_sc)
                     continue
         except Exception:
             pass
@@ -1083,30 +1107,33 @@ def _llm_complete_raw_json(
             return ""
         try:
             import requests
-            for ckey in claude_keys:
+            for k_idx, ckey in enumerate(claude_keys, 1):
                 for cmodel in ("claude-3-7-sonnet-latest", "claude-3-5-haiku-latest"):
+                    _mk = f"{cmodel}#{k_idx}"
+                    if not _avail("claude", _mk):
+                        continue
                     _t0 = time.perf_counter()
                     try:
                         resp = requests.post(
                             "https://api.anthropic.com/v1/messages",
                             headers={"x-api-key": ckey, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-                            json={"model": cmodel, "max_tokens": 8192, "temperature": float(temperature), "messages": [{"role": "user", "content": prompt + "\n\nReturn ONLY raw JSON."}]},
-                            timeout=35,
+                            json={"model": cmodel, "max_tokens": 6144, "temperature": float(temperature), "messages": [{"role": "user", "content": prompt + "\n\nReturn ONLY raw JSON."}]},
+                            timeout=18,
                         )
                         if resp.status_code == 200:
                             blocks = resp.json().get("content") or []
                             out = "".join(str(b.get("text") or "") for b in blocks if isinstance(b, dict)).strip()
                             if _accept(out):
-                                _log_call("claude", cmodel, out, _t0, "ok")
+                                _log_call("claude", _mk, out, _t0, "ok")
                                 return out
-                            _log_call("claude", cmodel, out, _t0, "rejected_validator")
+                            _log_call("claude", _mk, out, _t0, "rejected_validator")
                         elif resp.status_code in (400, 401, 403):
-                            _log_call("claude", cmodel, "", _t0, f"http_{resp.status_code}")
+                            _log_call("claude", _mk, "", _t0, f"http_{resp.status_code}", (resp.text or "")[:180], status_code=resp.status_code)
                             break
                         else:
-                            _log_call("claude", cmodel, "", _t0, f"http_{resp.status_code}")
+                            _log_call("claude", _mk, "", _t0, f"http_{resp.status_code}", (resp.text or "")[:180], status_code=resp.status_code)
                     except Exception as exc:
-                        _log_call("claude", cmodel, "", _t0, "error", str(exc)[:220])
+                        _log_call("claude", _mk, "", _t0, "error", str(exc)[:220])
                         continue
         except Exception:
             pass
@@ -1117,14 +1144,16 @@ def _llm_complete_raw_json(
             return ""
         try:
             import requests
-            for om in ("google/gemma-4-31b-it:free", "meta-llama/llama-3.3-70b-instruct:free"):
+            for om in ("google/gemma-4-31b-it:free",):
+                if not _avail("openrouter", om):
+                    continue
                 _t0 = time.perf_counter()
                 try:
                     resp = requests.post(
                         "https://openrouter.ai/api/v1/chat/completions",
                         headers={"Authorization": f"Bearer {openrouter_key}", "Content-Type": "application/json"},
-                        json={"model": om, "messages": [{"role": "user", "content": prompt}], "temperature": float(temperature), "max_tokens": 8192},
-                        timeout=35,
+                        json={"model": om, "messages": [{"role": "user", "content": prompt}], "temperature": float(temperature), "max_tokens": 6144},
+                        timeout=18,
                     )
                     if resp.status_code == 200:
                         msg = (resp.json().get("choices") or [{}])[0].get("message") or {}
@@ -1134,7 +1163,7 @@ def _llm_complete_raw_json(
                             return out
                         _log_call("openrouter", om, out, _t0, "rejected_validator")
                     else:
-                        _log_call("openrouter", om, "", _t0, f"http_{resp.status_code}")
+                        _log_call("openrouter", om, "", _t0, f"http_{resp.status_code}", (resp.text or "")[:180], status_code=resp.status_code)
                 except Exception as exc:
                     _log_call("openrouter", om, "", _t0, "error", str(exc)[:220])
                     continue
@@ -1147,14 +1176,16 @@ def _llm_complete_raw_json(
             return ""
         try:
             import requests
-            for mm in ("mistral-small-latest", "open-mistral-nemo"):
+            for mm in ("open-mistral-nemo", "mistral-small-latest"):
+                if not _avail("mistral", mm):
+                    continue
                 _t0 = time.perf_counter()
                 try:
                     resp = requests.post(
                         "https://api.mistral.ai/v1/chat/completions",
                         headers={"Authorization": f"Bearer {mistral_key}", "Content-Type": "application/json"},
-                        json={"model": mm, "messages": [{"role": "user", "content": prompt}], "temperature": float(temperature), "max_tokens": 8192, "response_format": {"type": "json_object"}},
-                        timeout=35,
+                        json={"model": mm, "messages": [{"role": "user", "content": prompt}], "temperature": float(temperature), "max_tokens": 6144, "response_format": {"type": "json_object"}},
+                        timeout=18,
                     )
                     if resp.status_code == 200:
                         msg = (resp.json().get("choices") or [{}])[0].get("message") or {}
@@ -1164,7 +1195,7 @@ def _llm_complete_raw_json(
                             return out
                         _log_call("mistral", mm, out, _t0, "rejected_validator")
                     else:
-                        _log_call("mistral", mm, "", _t0, f"http_{resp.status_code}")
+                        _log_call("mistral", mm, "", _t0, f"http_{resp.status_code}", (resp.text or "")[:180], status_code=resp.status_code)
                 except Exception as exc:
                     _log_call("mistral", mm, "", _t0, "error", str(exc)[:220])
                     continue
@@ -1173,9 +1204,9 @@ def _llm_complete_raw_json(
         return ""
 
     chain = (
-        (_try_groq, _try_claude, _try_gemini, _try_openrouter, _try_mistral)
+        (_try_groq, _try_gemini, _try_mistral, _try_openrouter, _try_claude)
         if prefer_strong
-        else (_try_gemini, _try_groq, _try_claude, _try_openrouter, _try_mistral)
+        else (_try_gemini, _try_groq, _try_mistral, _try_openrouter, _try_claude)
     )
     for _step in chain:
         _res = _step()
@@ -1216,11 +1247,19 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
             except Exception:
                 client = genai.Client(api_key=gemini_key)
             for model in (
-                "gemini-3-flash-preview",
-                "gemini-3.5-flash-lite",
                 "gemini-3.1-flash-lite",
+                "gemini-3.5-flash-lite",
+                "gemini-3-flash-preview",
                 "gemini-flash-lite-latest",
             ):
+                try:
+                    from core.provider_health import is_model_available as _bp_avail, mark_model_failure as _bp_fail, mark_model_success as _bp_ok
+                except Exception:
+                    _bp_avail = lambda *a, **k: True
+                    _bp_fail = lambda *a, **k: 0
+                    _bp_ok = lambda *a, **k: None
+                if not _bp_avail("gemini", model):
+                    continue
                 try:
                     res = client.models.generate_content(
                         model=model,
@@ -1229,6 +1268,7 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                     )
                     text = (getattr(res, "text", "") or "").strip()
                     if text and _valid_scene_plan_response(text, expected_count):
+                        _bp_ok("gemini", model)
                         _set_ai_director_status(f"gemini:{model}")
                         try:
                             from core.ai_prompt_log import record_ai_prompt
@@ -1239,7 +1279,9 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                     last_err = f"gemini_invalid_json_or_scene_count:{model}"
                     _set_ai_director_status(last_err)
                 except Exception as exc:
-                    last_err = f"gemini_failed:{model}:{str(exc)[:120]}"
+                    _es = str(exc)[:120]
+                    _bp_fail("gemini", model, _es, status_code=429 if "429" in _es or "RESOURCE_EXHAUSTED" in _es else 0)
+                    last_err = f"gemini_failed:{model}:{_es}"
                     _set_ai_director_status(last_err)
         except Exception as exc:
             last_err = f"gemini_client_failed:{str(exc)[:160]}"
@@ -1249,19 +1291,28 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
             from groq import Groq
 
             client = Groq(api_key=groq_key)
-            for model in ("openai/gpt-oss-120b", "openai/gpt-oss-20b"):
+            for model in ("openai/gpt-oss-20b", "openai/gpt-oss-120b"):
+                try:
+                    from core.provider_health import is_model_available as _bp_avail, mark_model_failure as _bp_fail, mark_model_success as _bp_ok
+                except Exception:
+                    _bp_avail = lambda *a, **k: True
+                    _bp_fail = lambda *a, **k: 0
+                    _bp_ok = lambda *a, **k: None
+                if not _bp_avail("groq", model):
+                    continue
                 try:
                     req_kw: Dict[str, Any] = {
                         "model": model,
                         "messages": [{"role": "user", "content": prompt}],
                         "temperature": float(temperature),
                         "max_completion_tokens": _plan_token_budget("groq", model),
-                        "timeout": 30,
+                        "timeout": 20,
                         "response_format": {"type": "json_object"},
                     }
                     res = client.chat.completions.create(**req_kw)
                     text = (res.choices[0].message.content or "").strip() if res.choices else ""
                     if text and _valid_scene_plan_response(text, expected_count):
+                        _bp_ok("groq", model)
                         _set_ai_director_status(f"groq:{model}")
                         try:
                             from core.ai_prompt_log import record_ai_prompt
@@ -1272,7 +1323,9 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
                     last_err = f"groq_invalid_json_or_scene_count:{model}"
                     _set_ai_director_status(last_err)
                 except Exception as exc:
-                    last_err = f"groq_failed:{model}:{str(exc)[:120]}"
+                    _es = str(exc)[:120]
+                    _bp_fail("groq", model, _es, status_code=429 if "429" in _es or "rate" in _es.lower() else 0)
+                    last_err = f"groq_failed:{model}:{_es}"
                     _set_ai_director_status(last_err)
         except Exception as exc:
             last_err = f"groq_client_failed:{str(exc)[:160]}"
@@ -1326,7 +1379,7 @@ def _llm_complete(prompt: str, temperature: float = 0.2) -> str:
         try:
             import requests
 
-            for om in ("google/gemma-4-31b-it:free", "meta-llama/llama-3.3-70b-instruct:free", "mistralai/mistral-small-3.1-24b-instruct:free"):
+            for om in ("google/gemma-4-31b-it:free",):
                 try:
                     resp = requests.post(
                         "https://openrouter.ai/api/v1/chat/completions",

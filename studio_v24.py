@@ -1589,6 +1589,8 @@ def engine_status_html(
     planned_sec: float = 0.0,
 ) -> str:
     fps_value = f"{out_w}x{out_h} @ {export_fps} FPS" + (f" · {mode}" if mode else "")
+    if int(out_w or 0) > 0 and int(out_w or 0) < 720:
+        fps_value += " ⚠️ Low-Res Draft (select Auto/1080p for sharp text)"
     scene_text = (
         f"{scenes} dynamic scenes ({planned_sec:.1f}s)"
         if scenes and planned_sec > 0
@@ -4251,6 +4253,28 @@ with center:
             unsafe_allow_html=True,
         )
 
+        from core.provider_health import get_provider_health_snapshot as _ph_snap, reset_provider_health as _ph_reset
+        _ph_rows = _ph_snap()
+        _ph_c1, _ph_c2 = st.columns([3.0, 1.0])
+        with _ph_c1:
+            if _ph_rows:
+                _chips_ph = " ".join(
+                    f'<span style="display:inline-block;padding:3px 8px;margin:2px 4px 2px 0;border-radius:14px;font-size:11px;font-weight:700;'
+                    f'background:{"rgba(16,185,129,0.16)" if r["status"]=="healthy" else "rgba(239,68,68,0.18)"};'
+                    f'color:{"#6ee7b7" if r["status"]=="healthy" else "#fca5a5"};'
+                    f'border:1px solid {"rgba(52,211,153,0.4)" if r["status"]=="healthy" else "rgba(248,113,113,0.4)"};">'
+                    f'{"🟢" if r["status"]=="healthy" else "🔴"} {esc(r["provider"])}:{esc(r["model"])}'
+                    f'{"" if r["cooldown_sec_left"]==0 else " (" + str(r["cooldown_sec_left"]) + "s cooldown)"}</span>'
+                    for r in _ph_rows
+                )
+                st.markdown(f'<div style="margin-bottom:8px;"><b>Live Model Health (Circuit Breaker):</b><br/>{_chips_ph}</div>', unsafe_allow_html=True)
+            else:
+                st.caption("Live Model Health: Circuit Breaker ready (automatically skips 429/400/404/504 models on cooldown).")
+        with _ph_c2:
+            if st.button("🔄 Reset Cooldowns", key="np_reset_ph_btn", use_container_width=True):
+                _ph_reset()
+                st.toast("All provider cooldowns reset!", icon="🔄")
+                st.rerun()
         st.markdown("#### 📤 1. Live Outgoing Blueprint Prompt Preview (Current Settings → AI)")
         _p_topic_in = str(topic or "").strip() or "(type a Topic in the left panel)"
         _p_cnt_preview = 10 if dur_key in {"auto", "smooth", "standard"} else (8 if dur_key == "short" else 14)
